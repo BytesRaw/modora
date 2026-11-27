@@ -59,7 +59,7 @@ select = [
 ignore = ["E501"]  # the formatter handles line length
 
 [tool.ruff.lint.per-file-ignores]
-"**/tests/**" = ["S", "PERF"]
+"**/tests/**" = ["S", "PERF", "PT011", "PT012"]
 "tools/bench/**" = ["S", "PERF", "T20"]
 
 [tool.ruff.lint.isort]

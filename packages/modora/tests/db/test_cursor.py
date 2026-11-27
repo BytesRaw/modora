@@ -1,0 +1,204 @@
+# SPDX-License-Identifier: Apache-2.0
+from collections.abc import Iterator
+
+import pytest
+from sqlalchemy import Column, Integer, MetaData, String, Table, insert, select
+
+from modora.db import Cursor, Database, errors
+from modora.tools import sql
+
+
+@pytest.fixture
+def items(database: Database) -> Table:
+    md = MetaData()
+    table = Table(
+        "item",
+        md,
+        Column("id", Integer, primary_key=True),
+        Column("name", String, nullable=False, unique=True),
+        Column("qty", Integer),
+    )
+    md.create_all(database.engine)
+    return table
+
+
+@pytest.fixture
+def cr(database: Database, items: Table) -> Iterator[Cursor]:
+    cursor = database.cursor()
+    yield cursor
+    cursor.close()
+
+
+def count(database: Database) -> int:
+    with database.cursor() as other:
+        return other.execute(sql("SELECT count(*) FROM item")).scalar_one()
+
+
+def test_execute_core_and_sql(cr: Cursor, items: Table) -> None:
+    cr.execute(insert(items), [{"name": "a", "qty": 1}, {"name": "b", "qty": 2}])
+    rows = cr.execute(select(items.c.name).order_by(items.c.name)).scalars().all()
+    assert rows == ["a", "b"]
+    cr.execute(sql("SELECT name, qty FROM item WHERE qty > :q", q=1))
+    assert cr.fetchall() == [("b", 2)]
+    cr.execute(sql("SELECT name FROM item WHERE name IN :names ORDER BY name", names=["a", "b"]))
+    assert [r.name for r in cr.fetchall()] == ["a", "b"]
+    cr.execute(sql("SELECT name, qty FROM item ORDER BY name"))
+    assert cr.dictfetchall() == [{"name": "a", "qty": 1}, {"name": "b", "qty": 2}]
+    cr.execute(sql("SELECT name FROM item ORDER BY name"))
+    assert cr.fetchone() == ("a",)
+    assert cr.fetchmany(5) == [("b",)]
+
+
+def test_string_statements_are_rejected(cr: Cursor) -> None:
+    with pytest.raises(TypeError, match="use sql"):
+        cr.execute("SELECT 1")  # type: ignore[arg-type]
+
+
+def test_query_count(cr: Cursor) -> None:
+    before = cr.query_count
+    cr.execute(sql("SELECT 1"))
+    cr.execute(sql("SELECT 2"))
+    assert cr.query_count == before + 2
+
+
+def test_commit_and_rollback_visibility(database: Database, cr: Cursor) -> None:
+    cr.execute(sql("INSERT INTO item (name) VALUES (:n)", n="x"))
+    assert count(database) == 0  # not committed yet
+    cr.commit()
+    assert count(database) == 1
+    cr.execute(sql("INSERT INTO item (name) VALUES (:n)", n="y"))
+    cr.rollback()
+    assert count(database) == 1
+    # the cursor stays usable after commit/rollback
+    assert cr.execute(sql("SELECT count(*) FROM item")).scalar_one() == 1
+
+
+def test_context_manager(database: Database, items: Table) -> None:
+    with database.cursor() as cr:
+        cr.execute(sql("INSERT INTO item (name) VALUES ('ok')"))
+    assert cr.closed
+    assert count(database) == 1
+    with pytest.raises(RuntimeError), database.cursor() as cr:
+        cr.execute(sql("INSERT INTO item (name) VALUES ('lost')"))
+        raise RuntimeError
+    assert count(database) == 1
+    with pytest.raises(RuntimeError, match="closed"):
+        cr.execute(sql("SELECT 1"))
+
+
+def test_savepoint(cr: Cursor) -> None:
+    cr.execute(sql("INSERT INTO item (name) VALUES ('kept')"))
+    with pytest.raises(errors.UniqueViolation), cr.savepoint():
+        cr.execute(sql("INSERT INTO item (name) VALUES ('inner')"))
+        cr.execute(sql("INSERT INTO item (name) VALUES ('kept')"))
+    with cr.savepoint():
+        cr.execute(sql("INSERT INTO item (name) VALUES ('second')"))
+    names = cr.execute(sql("SELECT name FROM item ORDER BY name")).scalars().all()
+    assert names == ["kept", "second"]
+
+
+def test_hooks(cr: Cursor) -> None:
+    calls: list[str] = []
+    cr.precommit.add(lambda: calls.append("pre"))
+    cr.postcommit.add(lambda: calls.append("post"))
+    cr.postrollback.add(lambda: calls.append("never"))
+    cr.commit()
+    assert calls == ["pre", "post"]
+    cr.prerollback.add(lambda: calls.append("pre-rb"))
+    cr.postrollback.add(lambda: calls.append("post-rb"))
+    cr.postcommit.add(lambda: calls.append("never"))
+    cr.rollback()
+    assert calls == ["pre", "post", "pre-rb", "post-rb"]
+    cr.commit()
+    assert calls == ["pre", "post", "pre-rb", "post-rb"]
+
+
+def test_hooks_dedupe_and_chain(cr: Cursor) -> None:
+    calls: list[str] = []
+
+    def second() -> None:
+        calls.append("second")
+
+    def first() -> None:
+        calls.append("first")
+        cr.precommit.add(second)
+
+    cr.precommit.add(first)
+    cr.precommit.add(first)
+    cr.commit()
+    assert calls == ["first", "second"]
+
+
+class Hooks:
+    def __init__(self) -> None:
+        self.calls: list[str] = []
+
+    def flush(self) -> None:
+        self.calls.append("flush")
+
+    def reset(self) -> None:
+        self.calls.append("reset")
+
+
+def test_transaction_hooks(cr: Cursor) -> None:
+    hooks = Hooks()
+    cr.transaction = hooks
+    cr.commit()
+    assert hooks.calls == ["flush"]
+    cr.rollback()
+    assert hooks.calls == ["flush", "reset"]
+    hooks.calls.clear()
+    with pytest.raises(ValueError), cr.savepoint():
+        raise ValueError
+    assert hooks.calls == ["flush", "reset"]
+
+
+@pytest.mark.parametrize(
+    ("statement", "error"),
+    [
+        ("INSERT INTO item (name) VALUES (NULL)", errors.NotNullViolation),
+        ("INSERT INTO item (name) VALUES ('dup'), ('dup')", errors.UniqueViolation),
+        ("SELECT * FROM missing_table", errors.ProgrammingError),
+    ],
+)
+def test_error_translation(cr: Cursor, statement: str, error: type[Exception]) -> None:
+    with pytest.raises(error), cr.savepoint():
+        cr.execute(sql(statement))
+
+
+def test_fk_and_check_violations(database: Database) -> None:
+    with database.cursor() as cr:
+        cr.execute(sql("CREATE TABLE parent (id INTEGER PRIMARY KEY)"))
+        cr.execute(
+            sql(
+                "CREATE TABLE child (id INTEGER PRIMARY KEY,"
+                " parent_id INTEGER REFERENCES parent(id),"
+                " qty INTEGER CONSTRAINT child_qty_positive CHECK (qty > 0))"
+            )
+        )
+    with database.cursor() as cr:
+        with pytest.raises(errors.ForeignKeyViolation), cr.savepoint():
+            cr.execute(sql("INSERT INTO child (id, parent_id, qty) VALUES (1, 99, 1)"))
+        with pytest.raises(errors.CheckViolation) as info, cr.savepoint():
+            cr.execute(sql("INSERT INTO child (id, qty) VALUES (2, 0)"))
+        assert info.value.constraint == "child_qty_positive"
+        assert isinstance(info.value, errors.IntegrityError)
+        assert not errors.is_retryable(info.value)
+
+
+def test_database_properties(database: Database) -> None:
+    assert database.dialect in {"sqlite", "postgresql"}
+    assert database.name
+    assert "Database(" in repr(database)
+    with pytest.raises(ValueError, match="unsupported"):
+        Database("mysql://localhost/x")
+
+
+def test_in_memory_sqlite() -> None:
+    db = Database("sqlite://")
+    with db.cursor() as cr:
+        cr.execute(sql("CREATE TABLE t (x INTEGER)"))
+        cr.execute(sql("INSERT INTO t VALUES (1)"))
+    with db.cursor() as cr:
+        assert cr.execute(sql("SELECT x FROM t")).scalar_one() == 1
+    db.dispose()
