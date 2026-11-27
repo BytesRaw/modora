@@ -86,6 +86,7 @@ class DataError(DatabaseError):
 _PG_CODES: dict[str, type[DatabaseError]] = {
     "23505": UniqueViolation,
     "23503": ForeignKeyViolation,
+    "23001": ForeignKeyViolation,  # restrict_violation: ON DELETE RESTRICT (PostgreSQL >= 18)
     "23502": NotNullViolation,
     "23514": CheckViolation,
     "40001": SerializationFailure,

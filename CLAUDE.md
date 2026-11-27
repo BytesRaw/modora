@@ -24,12 +24,13 @@ Modora is an open-source (**Apache-2.0**) Python framework for modular business 
 8. **No AI references in commits.** Commit messages, trailers and PR descriptions must not mention AI tools or assistants: no `Co-Authored-By:` lines for them, no "generated with" footers. The only trailer is the DCO `Signed-off-by:`.
 
 ## Environment
-- **OS:** Windows 11. Shells: PowerShell (primary) and Git Bash. Paths in code: `pathlib`, never hard-coded separators.
-- **Python:** 3.14 (`.python-version`), supported `>=3.13`. A free-threaded 3.14t is also installed (`uv run --python 3.14t …`).
-- **uv** manages everything. Don't use bare `pip` or `python` for project work.
+- **OS:** Ubuntu 26.04 LTS (dev server, working copy `/root/modora-project/modora`). Paths in code: `pathlib`, never hard-coded separators (CI also runs on Windows).
+- **Python:** 3.14 (`.python-version`), supported `>=3.13`. A free-threaded 3.14t is installed through uv; give it its own environment so it never replaces `.venv`: `UV_PROJECT_ENVIRONMENT=$HOME/.venvs/modora-3.14t uv run --python 3.14t --no-group pg pytest` (psycopg's binary driver has no 3.14t wheels).
+- **uv** manages everything (`~/.local/bin/uv`). Don't use bare `pip` or `python` for project work.
 - **Node 22** is installed for the future frontend (P6). pnpm is not installed yet (`npm i -g pnpm` when P6 starts).
-- **PostgreSQL 17** runs locally on `localhost:5433` with role `modora` / password `modora`; use its databases `modora_test` (tests) and `modora_bench` (benchmarks) and leave the other databases on that server alone. (A PostgreSQL 15 on `localhost:5432` has no `modora` role.) Docker is **not** available.
+- **PostgreSQL 18** runs locally on `localhost:5432` (listening on localhost only) with role `modora` / password `modora` (LOGIN, CREATEDB); use its databases `modora_test` (tests) and `modora_bench` (benchmarks) and leave other databases alone. Docker is not installed.
 - **No Rust toolchain** yet. It's needed only from P9.3 (`rustup`).
+- **Clean-room:** other frameworks' source trees on this machine (e.g. `/root/modora-project/odoo-master`) are off limits: never read, search or copy them (Hard rule 1).
 
 ## Repository layout
 ```
@@ -61,19 +62,18 @@ uv run pyright                           # type-check (basic mode)
 uv run pre-commit install                # once: run ruff + lock check on every commit
 uv add --package modora <dep>            # add a runtime dependency to the core package
 uv add --group dev <tool>                # add a dev-only tool
-UV_NO_GROUP=pg uv run --python 3.14t …  # free-threaded: psycopg's binary driver has no 3.14t wheels
 ```
 **Before calling a task done:** `uv run ruff check . && uv run ruff format --check . && uv run pyright && uv run pytest`, all green, plus the PostgreSQL run below when the task touches the DB layer.
 
 ## Testing
 - **Default backend is SQLite:** the `db_url` fixture gives a throw-away SQLite file per session.
 - **PostgreSQL:** set `MODORA_TEST_PG_URL` and choose the backend with `--db=pg` (or `MODORA_TEST_DB=pg`). Each test gets its own schema, dropped afterwards:
-  ```powershell
-  $env:MODORA_TEST_PG_URL = "postgresql://modora:modora@localhost:5433/modora_test"
+  ```bash
+  export MODORA_TEST_PG_URL=postgresql://modora:modora@localhost:5432/modora_test
   uv run pytest --db=pg
-  uv run --group bench python tools/bench/run.py --pg-url postgresql://modora:modora@localhost:5433/modora_bench
+  uv run --group bench python tools/bench/run.py --pg-url postgresql://modora:modora@localhost:5432/modora_bench
   ```
-  (Git Bash: `export MODORA_TEST_PG_URL=…`.) The core package depends on pure-Python `psycopg`; the C driver comes from the `pg` dependency group (default) or the `modora[postgresql]` extra.
+  The core package depends on pure-Python `psycopg`; the C driver comes from the `pg` dependency group (default) or the `modora[postgresql]` extra.
 - **Markers:** `pg` (skipped without `MODORA_TEST_PG_URL`), `sqlite_only`, `slow`, `bench`. Markers are strict, so register new ones in the root `pyproject.toml`.
 - **Every DB-touching feature must pass on both backends.** CI runs SQLite on Linux and Windows (3.13, 3.14, 3.14t) and PostgreSQL 16 on Linux.
 - **Performance contracts:** use `modora.tests.assert_query_count` for every batch operation (ARCHITECTURE §11), so N+1 regressions fail tests. Timing baselines: `tools/bench/baseline.json` (re-record with `run.py --only orm --json tools/bench/baseline.json` when a change is meant to alter them).
