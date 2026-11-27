@@ -678,7 +678,8 @@ Measured 2026-11-27 on the development machine (Windows 11, Python 3.14.6, SQLit
 | WeasyPrint import on Windows | ❌ (Pango missing) | Optional plugin only |
 | PostgreSQL 17: 200k rows read: raw psycopg / Core / SQLAlchemy ORM | 328 / 361 / **1814 ms** | Confirms Core only on PostgreSQL |
 | PostgreSQL 17: 200k rows → JSON: dict + orjson / `json_agg` | 608 / **675 ms** | DB-built JSON is **not** faster on PostgreSQL here (it is 3× on SQLite); P5.7 must measure before adopting the fast path |
-| Modora ORM, 10k records, SQLite / PostgreSQL | create 215 / 771 ms, cold search+read 64 / 148 ms, write+flush 65 / 225 ms, write+recompute chain 297 / 1858 ms | Batch design holds; PostgreSQL writes are bound by per-row round trips (below) |
+| Modora ORM, 10k records, SQLite / PostgreSQL | create 233 / 753 ms, cold search+read 54 / 69 ms, cold `mapped` through a Many2one 61 / 65 ms (3 queries), write+flush 69 / 233 ms | Batch design holds; PostgreSQL writes are bound by per-row round trips (below) |
+| Id lists on PostgreSQL: `IN (:p1, …, :p1000)` / `= ANY(:ids)` (one text array parameter) | cold `mapped` over 10k records 123 / 53 ms | `modora.db.functions.in_ids`; prefetch batches of 10,000 records |
 | PostgreSQL batched UPDATE of 10k rows: pipelined `executemany` / `UPDATE … FROM unnest(arrays)` / Core `VALUES` construct | 194 / **72** / 1367 ms (loopback round trip 0.4 ms) | Flush keeps `executemany`; an `unnest` flush for PostgreSQL is a P9 candidate |
 
 ### Rust strategy

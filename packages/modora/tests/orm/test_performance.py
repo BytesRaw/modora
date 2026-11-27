@@ -7,10 +7,12 @@ import math
 import pytest
 
 from modora import Command
+from modora.orm.fields import PREFETCH_MAX
 from modora.tests import assert_query_count
 
 N = 10_000
-PAGE = 1000  # rows per INSERT statement and records per prefetch batch
+PAGE = 1000  # rows per INSERT statement
+PREFETCH = PREFETCH_MAX  # records fetched together
 pytestmark = pytest.mark.bench
 
 
@@ -27,7 +29,7 @@ def big(env):
 
 def test_cold_mapped_is_bounded(env, big):
     # search + one fetch per prefetch batch of orders + one fetch of the 100 customers
-    with assert_query_count(env, 1 + N // PAGE + 1):
+    with assert_query_count(env, 1 + math.ceil(N / PREFETCH) + 1):
         names = env["shop.order"].search([]).mapped("customer_id.name")
     assert len(names) == 100
 

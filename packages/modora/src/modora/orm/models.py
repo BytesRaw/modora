@@ -19,7 +19,7 @@ from typing import TYPE_CHECKING, Any, ClassVar, Self, cast
 import sqlalchemy as sa
 
 from modora.db import errors as db_errors
-from modora.db.functions import date_trunc
+from modora.db.functions import date_trunc, in_ids
 from modora.exceptions import AccessError, MissingError, ValidationError
 from modora.orm import api
 from modora.orm import fields as f
@@ -300,7 +300,7 @@ class BaseModel:
         table = self._sa_table
         found: set[int] = set()
         for chunk in itertools.batched(real, 10_000, strict=False):
-            stmt = sa.select(table.c.id).where(table.c.id.in_(chunk))
+            stmt = sa.select(table.c.id).where(in_ids(table.c.id, chunk))
             found.update(self.env.cr.execute(stmt).scalars())
         ids = tuple(i for i in self._ids if type(i) is not int or i in found)
         return self._browse(self.env, ids, self._prefetch_ids)
@@ -564,20 +564,25 @@ class BaseModel:
             query = Query(self)
             table = query.table
             selected = [table.c.id, *(table.c[x.name] for x in columns)]
-            caches = [transaction.cache[x] for x in columns]
-            pendings = [transaction.tocompute.get(x, ()) for x in columns]
             for chunk in itertools.batched(real, 10_000, strict=False):
                 condition: Node = parse([("id", "in", list(chunk))])
                 if rule is not None:
                     condition = And((condition, rule))
                 stmt = query.select(selected, condition, order=False)
-                for row in self.env.cr.execute(stmt):
-                    id_ = row[0]
-                    for field, cache, pending, value in zip(
-                        columns, caches, pendings, row[1:], strict=True
-                    ):
-                        if id_ not in cache and id_ not in pending:
-                            cache[id_] = field.convert_from_column(value)
+                rows = self.env.cr.execute(stmt).all()
+                ids = [row[0] for row in rows]
+                for index, field in enumerate(columns, 1):
+                    cache = transaction.cache[field]
+                    pending = transaction.tocompute.get(field, ())
+                    values = [row[index] for row in rows]
+                    if type(field).convert_from_column is not f.Field.convert_from_column:
+                        values = list(map(field.convert_from_column, values))
+                    if not cache and not pending:
+                        cache.update(zip(ids, values, strict=True))
+                    else:  # never overwrite cached (possibly dirty) or pending values
+                        for id_, value in zip(ids, values, strict=True):
+                            if id_ not in cache and id_ not in pending:
+                                cache[id_] = value
         for field in fields:
             if field.type == "one2many" and field.store:
                 self._read_one2many(field)
@@ -596,7 +601,7 @@ class BaseModel:
         stmt = query.select([query.table.c.id, query.table.c[inverse]], node)
         children: dict[int, list[int]] = {id_: [] for id_ in real}
         inverse_cache = self.env.transaction.cache[comodel._fields[inverse]]
-        for row in self.env.cr.execute(stmt):
+        for row in self.env.cr.execute(stmt).all():
             child_id, parent_id = tuple(row)
             children[parent_id].append(child_id)
             inverse_cache.setdefault(child_id, parent_id)
@@ -615,11 +620,11 @@ class BaseModel:
         stmt = (
             sa.select(col1, query.table.c.id)
             .select_from(query.from_clause().join(rel, col2 == query.table.c.id))
-            .where(col1.in_(real), query.where(node))
+            .where(in_ids(col1, real), query.where(node))
             .order_by(*query.order_by(None))
         )
         links: dict[int, list[int]] = {id_: [] for id_ in real}
-        for row in self.env.cr.execute(stmt):
+        for row in self.env.cr.execute(stmt).all():
             source, target = tuple(row)
             links[source].append(target)
         cache = self.env.transaction.cache[field]
@@ -784,12 +789,12 @@ class BaseModel:
             if step.type == "many2one":
                 table = model._sa_table
                 for chunk in itertools.batched(real, 10_000, strict=False):
-                    stmt = sa.select(table.c.id).where(table.c[step.name].in_(chunk))
+                    stmt = sa.select(table.c.id).where(in_ids(table.c[step.name], chunk))
                     found.extend(i for i in env.cr.execute(stmt).scalars() if i not in dirty)
             elif step.type == "many2many":
                 rel = self.pool.relation_tables[step.relation]
                 for chunk in itertools.batched(real, 10_000, strict=False):
-                    stmt = sa.select(rel.c[step.column1]).where(rel.c[step.column2].in_(chunk))
+                    stmt = sa.select(rel.c[step.column1]).where(in_ids(rel.c[step.column2], chunk))
                     found.extend(env.cr.execute(stmt).scalars())
         elif not step.store:
             for id_, value in cache.items():
@@ -1275,7 +1280,7 @@ class BaseModel:
         table = self._sa_table
         with self._sql_errors():
             for chunk in itertools.batched(self._ids, 10_000, strict=False):
-                env.cr.execute(sa.delete(table).where(table.c.id.in_(chunk)))
+                env.cr.execute(sa.delete(table).where(in_ids(table.c.id, chunk)))
         for field in fields.values():
             transaction.invalidate([field], ids)
             pending = transaction.tocompute.get(field)
@@ -1391,7 +1396,7 @@ class BaseModel:
         transaction = self.env.transaction
         caches = [transaction.cache[x] for x in columns]
         ids = []
-        for row in self.env.cr.execute(stmt):
+        for row in self.env.cr.execute(stmt).all():
             id_ = row[0]
             ids.append(id_)
             for field, cache, value in zip(columns, caches, row[1:], strict=True):
@@ -1504,7 +1509,7 @@ class BaseModel:
         if offset:
             stmt = stmt.offset(offset)
         result = []
-        for row in self.env.cr.execute(stmt):
+        for row in self.env.cr.execute(stmt).all():
             values: dict[str, Any] = {}
             for index, (spec, _expr, field, granularity) in enumerate(group_exprs):
                 value = row[index]

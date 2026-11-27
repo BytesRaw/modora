@@ -22,6 +22,8 @@ from typing import TYPE_CHECKING, Any
 
 import sqlalchemy as sa
 
+from modora.db.functions import in_ids
+
 if TYPE_CHECKING:
     from modora.orm.fields import Field
     from modora.orm.models import BaseModel
@@ -413,7 +415,7 @@ class Query:
         id_field = model._fields["id"]
         if op in ("in", "not in"):
             ids = [v for v in _ids_of(value) if type(v) is int]
-            expr = column.in_(ids) if ids else sa.false()
+            expr = in_ids(column, ids)
             return expr if op == "in" else sa.not_(expr)
         return self._column(model, id_field, column, op, value)
 
@@ -424,7 +426,7 @@ class Query:
             raise ValueError(f"{op} needs {model._name}.{parent_name} (a Many2one to itself)")
         table = model._sa_table
         ids = [i for i in ids if type(i) is int]
-        base = sa.select(table.c.id.label("id")).where(table.c.id.in_(ids) if ids else sa.false())
+        base = sa.select(table.c.id.label("id")).where(in_ids(table.c.id, ids))
         tree = base.cte(self._unique_alias("tree"), recursive=True)
         step = table.alias(self._unique_alias("step"))
         if op == "child_of":

@@ -50,7 +50,7 @@ __all__ = [
     "Text",
 ]
 
-PREFETCH_MAX = 1000
+PREFETCH_MAX = 10_000  # records fetched together per query
 
 _BASE_ATTRS: dict[str, Any] = {
     "string": None,
@@ -860,11 +860,13 @@ class Many2one(_Relational):
         raise ValueError(f"{self}: invalid value {value!r}")
 
     def convert_to_record(self, value: Any, record: BaseModel) -> Any:
-        comodel = record.env[self.comodel_name]
+        env = record.env
+        comodel = record.pool[self.comodel_name]
         if value is None:
-            return comodel
-        prefetch = _LazyPrefetch(self, record._prefetch_ids, record.env.transaction)
-        return comodel._browse(record.env, (value,), prefetch)
+            return comodel._browse(env, (), ())
+        return comodel._browse(
+            env, (value,), _LazyPrefetch(self, record._prefetch_ids, env.transaction)
+        )
 
     def convert_to_read(self, value: Any, record: BaseModel) -> Any:
         return value.id if value else None

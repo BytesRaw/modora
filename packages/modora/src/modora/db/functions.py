@@ -8,10 +8,13 @@ from __future__ import annotations
 
 from typing import Any
 
+import sqlalchemy as sa
+from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.ext.compiler import compiles
+from sqlalchemy.sql.expression import ColumnElement
 from sqlalchemy.sql.functions import FunctionElement
 
-__all__ = ["GRANULARITIES", "date_trunc"]
+__all__ = ["GRANULARITIES", "date_trunc", "in_ids"]
 
 GRANULARITIES = ("day", "week", "month", "quarter", "year")
 
@@ -60,3 +63,37 @@ def _date_trunc_sqlite(element: date_trunc, compiler: Any, **kw: Any) -> str:
             )
         case _:
             return f"strftime('%Y-01-01', {value})"
+
+
+class in_ids(ColumnElement[bool]):
+    """``column IN (ids)`` for many integer ids, with one bind parameter where possible.
+
+    PostgreSQL renders ``column = ANY(:ids)`` with an integer array, so 10,000 ids cost one
+    parameter instead of 10,000 (much cheaper to compile and to send). Other databases render a
+    regular expanding ``IN``.
+    """
+
+    inherit_cache = False
+    type = sa.Boolean()
+
+    def __init__(self, column: Any, ids: Any) -> None:
+        self.column = column
+        self.ids = [int(i) for i in ids]
+
+
+@compiles(in_ids)
+def _in_ids_default(element: in_ids, compiler: Any, **kw: Any) -> str:
+    if not element.ids:
+        return compiler.process(sa.false(), **kw)
+    return compiler.process(element.column.in_(element.ids), **kw)
+
+
+@compiles(in_ids, "postgresql")
+def _in_ids_pg(element: in_ids, compiler: Any, **kw: Any) -> str:
+    if not element.ids:
+        return compiler.process(sa.false(), **kw)
+    # one text parameter "{1,2,3}" cast to integer[]: the ids are ints, and sending them as
+    # text avoids per-element quoting in the driver
+    literal = "{" + ",".join(map(str, element.ids)) + "}"
+    array = sa.cast(sa.bindparam(None, literal, type_=sa.Text()), ARRAY(sa.Integer()))
+    return compiler.process(element.column == sa.any_(array), **kw)
