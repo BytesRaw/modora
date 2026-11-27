@@ -84,8 +84,10 @@ uv add --group dev <tool>                # add a dev-only tool
 ## Benchmarks
 ```bash
 uv sync --group bench
-uv run --group bench python tools/bench/bench_core.py            # db, field, json, listjson, view, pdf
-uv run --group bench python tools/bench/bench_core.py --only db,json
+uv run --group bench python tools/bench/run.py                   # all suites, one table
+uv run --group bench python tools/bench/run.py --only db,json --json out.json
+uv run --group bench python tools/bench/run.py --pg-url postgresql://…   # + PostgreSQL suites
+uv run python tools/check_licenses.py                            # dependency license check
 uv run --no-project python tools/bench/bench_threads.py          # GIL build
 uv run --no-project --python 3.14t python tools/bench/bench_threads.py   # free-threaded
 ```

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import random
 import sqlite3
 import sys
@@ -32,7 +33,7 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column
 
-N_ROWS = 200_000
+N_ROWS = int(os.environ.get("MODORA_BENCH_ROWS", "200000"))
 COLS = ["id", "name", "customer_id", "amount_total", "state", "active", "company_id"]
 
 
@@ -45,7 +46,17 @@ def best(fn: Callable[[], object], reps: int = 3) -> float:
     return min(times)
 
 
+# Results of the current run, collected for tools/bench/run.py: (suite, label, seconds, per).
+RESULTS: list[tuple[str, str, float, int | None]] = []
+_SUITE = ["-"]
+
+
+def suite(name: str) -> None:
+    _SUITE[0] = name
+
+
 def report(label: str, seconds: float, per: int | None = None) -> None:
+    RESULTS.append((_SUITE[0], label, seconds, per))
     extra = f"  ({seconds / per * 1e9:6.0f} ns/item)" if per else ""
     print(f"  {label:<58} {seconds * 1000:9.2f} ms{extra}")
 
@@ -66,6 +77,7 @@ def make_sqlite(path: Path) -> sqlite3.Connection:
 
 
 def bench_db(tmp: Path) -> None:
+    suite("db")
     print("db: raw sqlite3 vs SQLAlchemy Core vs SQLAlchemy ORM")
     db = tmp / "bench.db"
     con = make_sqlite(db)
@@ -129,6 +141,7 @@ def bench_db(tmp: Path) -> None:
 
 
 def bench_field() -> None:
+    suite("field")
     print("field access: descriptor-based ORM path vs dicts vs bulk")
     ids = list(range(1, N_ROWS + 1))
     cache = {"amount": {i: float(i) for i in ids}, "qty": {i: i % 7 for i in ids}}
@@ -197,6 +210,7 @@ def bench_field() -> None:
 
 
 def bench_json() -> None:
+    suite("json")
     import msgspec
     import orjson
 
@@ -217,6 +231,7 @@ def bench_json() -> None:
 
 
 def bench_listjson(tmp: Path) -> None:
+    suite("listjson")
     import orjson
 
     print("list read -> JSON: Python dicts vs DB-built JSON")
@@ -250,6 +265,7 @@ def bench_listjson(tmp: Path) -> None:
 
 
 def bench_view() -> None:
+    suite("view")
     import orjson
     from lxml import etree
 
@@ -301,6 +317,7 @@ def bench_view() -> None:
 
 
 def bench_pdf(tmp: Path) -> None:
+    suite("pdf")
     import typst
 
     print("pdf: Typst 500-row table")

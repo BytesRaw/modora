@@ -11,7 +11,7 @@
 | Phase | Goal | Milestone | Status |
 |---|---|---|---|
 | P0 | Decisions | — | ☑ (8/8) |
-| P1 | Repository and tooling | — | ◐ (2/6) |
+| P1 | Repository and tooling | — | ◐ (4/6, P1.3 + P1.6 wait for the first CI run) |
 | P2 | ORM core | — | ☐ |
 | P3 | Module system and data loader | — | ☐ |
 | P4 | `base` addon + shell | **M1: `modora shell` on SQLite and PostgreSQL** | ☐ |
@@ -37,10 +37,10 @@
 ## P1: Repository and tooling
 - [x] **P1.1** uv workspace: `packages/modora` (core, src layout), `addons/*` (one distribution per first-party addon), `tools/`. `frontend/` is created in P6.4. *Done when:* `uv sync` works on a clean checkout.
 - [x] **P1.2** ruff, pyright (basic), pytest (+ xdist, cov; `--db` sqlite/pg switch in root `conftest.py`), pre-commit (local hooks), `.editorconfig`. *Done when:* `uv run ruff check` and `uv run pytest` pass on the skeleton.
-- [~] **P1.3** CI matrix (`.github/workflows/ci.yml` written; first run and license check pending): Python 3.13 / 3.14 / 3.14t × SQLite / PostgreSQL 16, on Linux and Windows, plus a dependency license check (OSI-approved only). *Done when:* a green CI run.
-- [ ] **P1.4** Typer CLI skeleton: `--version`, plus `shell`, `run`, `module`, `db`, `jobs`, `test`, `i18n`, `scaffold` stubs. *Done when:* `uv run modora --help` lists them.
-- [ ] **P1.5** Config loader: CLI > `MODORA_*` env > `modora.conf` (INI) > defaults. *Done when:* precedence unit tests pass.
-- [~] **P1.6** Benchmark harness `tools/bench/` (`bench_core.py` and `bench_threads.py` exist; PostgreSQL runs, `run.py` and keeping results in CI pending) (SQLAlchemy ORM vs Core vs raw, JSON encoders, descriptor access, view inheritance, Typst), with **PostgreSQL** runs added. *Done when:* `uv run python tools/bench/run.py` prints a table and CI keeps the results.
+- [~] **P1.3** CI matrix (`.github/workflows/ci.yml` written, license job runs `tools/check_licenses.py` (passes locally); waiting for the first green run on GitHub): Python 3.13 / 3.14 / 3.14t × SQLite / PostgreSQL 16, on Linux and Windows, plus a dependency license check (OSI-approved only). *Done when:* a green CI run.
+- [x] **P1.4** Typer CLI skeleton (+ `modora config`, which prints the effective config and each value's source): `--version`, plus `shell`, `run`, `module`, `db`, `jobs`, `test`, `i18n`, `scaffold` stubs. *Done when:* `uv run modora --help` lists them.
+- [x] **P1.5** Config loader (`modora.config`): CLI > `MODORA_*` env > `modora.conf` (INI) > defaults. *Done when:* precedence unit tests pass.
+- [~] **P1.6** Benchmark harness `tools/bench/` (`run.py` prints one table, saves JSON, compares with a baseline; `bench_pg.py` adds PostgreSQL; the CI `bench` job uploads the results; waiting for the first CI run) (SQLAlchemy ORM vs Core vs raw, JSON encoders, descriptor access, view inheritance, Typst), with **PostgreSQL** runs added. *Done when:* `uv run python tools/bench/run.py` prints a table and CI keeps the results.
 
 ## P2: ORM core
 - [ ] **P2.1 DB layer:** `modora.db` Cursor over SQLAlchemy Core connections (psycopg 3 / sqlite3): `execute`, fetch*, savepoints, commit/rollback, pre/post-commit hooks, `modora.db.errors`, the `sql()` helper with named binds. *Done when:* the cursor test suite is green on both DBs.

@@ -16,7 +16,15 @@ classifiers = [
 ]
 # Add runtime dependencies only together with the code that uses them:
 #   uv add --package modora <dep>
-dependencies = []
+dependencies = [
+    "orjson>=3.10",
+    "psycopg[binary]>=3.2",
+    "sqlalchemy>=2.0.36",
+    "typer>=0.15",
+]
+
+[project.scripts]
+modora = "modora.cli:main"
 
 [project.urls]
 Repository = "https://github.com/BytesRaw/modora"
