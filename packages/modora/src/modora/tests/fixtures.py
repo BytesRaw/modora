@@ -1,0 +1,151 @@
+# SPDX-License-Identifier: Apache-2.0
+"""Pytest plugin with database fixtures for Modora and addon test suites.
+
+Enable it in a ``conftest.py`` with ``pytest_plugins = ["modora.tests.fixtures"]``.
+
+Backend selection:
+
+* default: SQLite files in pytest's temporary folder;
+* ``--db=pg`` or ``MODORA_TEST_DB=pg``: PostgreSQL at ``MODORA_TEST_PG_URL``
+  (``postgresql://modora:modora@localhost:5432/modora_test``). Every database a test asks for
+  is a fresh schema in that database, dropped afterwards, so tests can run in parallel.
+
+Tests marked ``@pytest.mark.pg`` are skipped unless ``MODORA_TEST_PG_URL`` is set; tests marked
+``@pytest.mark.sqlite_only`` are skipped on PostgreSQL.
+
+Fixtures: ``db_kind``, ``db_url``, ``pg_url``, ``new_database`` (a context-manager factory),
+``database`` (one per test) and ``install_modules`` (a fresh database with modules installed).
+"""
+
+from __future__ import annotations
+
+import os
+import uuid
+from collections.abc import Callable, Iterable, Iterator
+from contextlib import AbstractContextManager, contextmanager
+from pathlib import Path
+
+import pytest
+
+from modora.db import Database
+from modora.orm import Registry
+from modora.tools import sql
+
+__all__ = ["DB_KIND_ENV", "PG_URL_ENV"]
+
+PG_URL_ENV = "MODORA_TEST_PG_URL"
+DB_KIND_ENV = "MODORA_TEST_DB"
+
+DatabaseFactory = Callable[[], AbstractContextManager[Database]]
+
+
+def pytest_addoption(parser: pytest.Parser) -> None:
+    parser.addoption(
+        "--db",
+        choices=("sqlite", "pg"),
+        default=os.environ.get(DB_KIND_ENV, "sqlite"),
+        help=f"database backend for DB tests (default: ${DB_KIND_ENV} or sqlite)",
+    )
+
+
+def pytest_configure(config: pytest.Config) -> None:
+    if config.getoption("--db") == "pg" and not os.environ.get(PG_URL_ENV):
+        raise pytest.UsageError(f"--db=pg requires {PG_URL_ENV} to be set")
+
+
+def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
+    has_pg = bool(os.environ.get(PG_URL_ENV))
+    on_pg = config.getoption("--db") == "pg"
+    skip_pg = pytest.mark.skip(reason=f"PostgreSQL not configured (set {PG_URL_ENV})")
+    skip_sqlite_only = pytest.mark.skip(reason="SQLite-only test, running on PostgreSQL")
+    for item in items:
+        if "pg" in item.keywords and not has_pg:
+            item.add_marker(skip_pg)
+        if "sqlite_only" in item.keywords and on_pg:
+            item.add_marker(skip_sqlite_only)
+
+
+@pytest.fixture(scope="session")
+def db_kind(pytestconfig: pytest.Config) -> str:
+    """``"sqlite"`` or ``"pg"``: the backend this test session runs against."""
+    return str(pytestconfig.getoption("--db"))
+
+
+@pytest.fixture(scope="session")
+def pg_url() -> str:
+    url = os.environ.get(PG_URL_ENV)
+    if not url:
+        pytest.skip(f"PostgreSQL not configured (set {PG_URL_ENV})")
+    return url
+
+
+@pytest.fixture(scope="session")
+def db_url(db_kind: str, tmp_path_factory: pytest.TempPathFactory) -> str:
+    """Database URL for the session's backend. SQLite uses a throw-away file."""
+    if db_kind == "pg":
+        return os.environ[PG_URL_ENV]
+    path: Path = tmp_path_factory.mktemp("db") / "modora_test.db"
+    return f"sqlite:///{path.as_posix()}"
+
+
+@pytest.fixture(scope="session")
+def new_database(
+    db_kind: str, db_url: str, tmp_path_factory: pytest.TempPathFactory
+) -> DatabaseFactory:
+    """``with new_database() as db:`` gives an empty database, removed afterwards."""
+
+    @contextmanager
+    def factory() -> Iterator[Database]:
+        if db_kind == "pg":
+            schema = f"t_{uuid.uuid4().hex[:16]}"
+            admin = Database(db_url)
+            with admin.cursor() as cr:
+                cr.execute(sql(f"CREATE SCHEMA {schema}"))
+            db = Database(db_url, schema=schema)
+            try:
+                yield db
+            finally:
+                db.dispose()
+                with admin.cursor() as cr:
+                    cr.execute(sql(f"DROP SCHEMA {schema} CASCADE"))
+                admin.dispose()
+        else:
+            path: Path = tmp_path_factory.mktemp("db") / "test.db"
+            db = Database(f"sqlite:///{path.as_posix()}")
+            try:
+                yield db
+            finally:
+                db.dispose()
+
+    return factory
+
+
+@pytest.fixture
+def database(new_database: DatabaseFactory) -> Iterator[Database]:
+    """An empty database for one test."""
+    with new_database() as db:
+        yield db
+
+
+@pytest.fixture(scope="session")
+def install_modules(
+    new_database: DatabaseFactory, tmp_path_factory: pytest.TempPathFactory
+) -> Callable[..., AbstractContextManager[Registry]]:
+    """``with install_modules("shop", with_demo=True) as registry:`` gives a fresh database
+    with ``base`` and the modules installed (use it in module-scoped fixtures)."""
+    from modora.modules import Loader
+
+    @contextmanager
+    def install(
+        *modules: str, with_demo: bool = False, addons_path: Iterable[str | Path] = ()
+    ) -> Iterator[Registry]:
+        with new_database() as db:
+            loader = Loader(
+                db,
+                addons_path=addons_path,
+                data_dir=tmp_path_factory.mktemp("data"),
+                with_demo=with_demo,
+            )
+            yield loader.init(modules)
+
+    return install

@@ -7,13 +7,16 @@ number of SQL statements fails as soon as a change introduces N+1 queries.
 
 from __future__ import annotations
 
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping
 from contextlib import contextmanager
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from modora.db import Cursor
 
-__all__ = ["QueryCountError", "assert_query_count"]
+if TYPE_CHECKING:
+    from modora.orm import Environment, Registry
+
+__all__ = ["QueryCountError", "assert_query_count", "rollback_env"]
 
 
 class QueryCountError(AssertionError):
@@ -38,3 +41,17 @@ def assert_query_count(target: Any, expected: int, *, exact: bool = True) -> Ite
     ran = cr.query_count - before
     if ran > expected or (exact and ran != expected):
         raise QueryCountError(f"expected {expected} queries, ran {ran}")
+
+
+@contextmanager
+def rollback_env(
+    registry: Registry, uid: int = 1, context: Mapping[str, Any] | None = None, su: bool = True
+) -> Iterator[Environment]:
+    """An environment in a transaction that is rolled back at the end of the block."""
+    from modora.orm import Environment
+
+    cr = registry.cursor()
+    try:
+        yield Environment(cr, uid, context, su)
+    finally:
+        cr.close()
