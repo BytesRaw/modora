@@ -46,6 +46,8 @@ jobs:
           --health-cmd "pg_isready -U modora" --health-interval 5s --health-timeout 5s --health-retries 10
     env:
       MODORA_TEST_DB: ${{ matrix.db }}
+      # psycopg's binary driver has no free-threaded wheels; SQLite runs need no driver
+      UV_NO_GROUP: ${{ endsWith(matrix.python, 't') && 'pg' || '' }}
       MODORA_TEST_PG_URL: ${{ matrix.db == 'pg' && 'postgresql://modora:modora@localhost:5432/modora_test' || '' }}
     steps:
       - uses: actions/checkout@v4
@@ -88,6 +90,7 @@ jobs:
           uv run --frozen --group bench python tools/bench/run.py
           --pg-url postgresql://modora:modora@localhost:5432/modora_bench
           --json bench-results.json
+          --compare tools/bench/baseline.json --max-regression 0.20
       - uses: actions/upload-artifact@v4
         with:
           name: bench-results-${{ github.sha }}

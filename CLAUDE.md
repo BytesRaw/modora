@@ -61,6 +61,7 @@ uv run pyright                           # type-check (basic mode)
 uv run pre-commit install                # once: run ruff + lock check on every commit
 uv add --package modora <dep>            # add a runtime dependency to the core package
 uv add --group dev <tool>                # add a dev-only tool
+UV_NO_GROUP=pg uv run --python 3.14t …  # free-threaded: psycopg's binary driver has no 3.14t wheels
 ```
 **Before calling a task done:** `uv run ruff check . && uv run ruff format --check . && uv run pyright && uv run pytest`, all green, plus the PostgreSQL run below when the task touches the DB layer.
 
@@ -75,10 +76,11 @@ uv add --group dev <tool>                # add a dev-only tool
   $env:MODORA_TEST_PG_URL = "postgresql://modora:modora@localhost:5432/modora_test"
   uv run pytest --db=pg
   ```
-  (Git Bash: `export MODORA_TEST_PG_URL=…`.) The PostgreSQL driver (`psycopg[binary]`) gets added to the core package in P2.1.
+  (Git Bash: `export MODORA_TEST_PG_URL=…`.) The core package depends on pure-Python `psycopg`; the C driver comes from the `pg` dependency group (default) or the `modora[postgresql]` extra.
 - **Markers:** `pg` (skipped without `MODORA_TEST_PG_URL`), `sqlite_only`, `slow`, `bench`. Markers are strict, so register new ones in the root `pyproject.toml`.
 - **Every DB-touching feature must pass on both backends.** CI runs SQLite on Linux and Windows (3.13, 3.14, 3.14t) and PostgreSQL 16 on Linux.
-- **Performance contracts:** once the ORM exists, use `assertQueryCount` for every batch operation (ARCHITECTURE §11), so N+1 regressions fail tests.
+- **Performance contracts:** use `modora.tests.assert_query_count` for every batch operation (ARCHITECTURE §11), so N+1 regressions fail tests. Timing baselines: `tools/bench/baseline.json` (re-record with `run.py --only orm --json tools/bench/baseline.json` when a change is meant to alter them).
+- **ORM test fixtures** (`packages/modora/tests/orm/conftest.py`): `env` (shop models, rolled back per test), `data` (sample records), `make_registry(*definitions)` (own registry and database per test).
 - Deprecation warnings raised from `modora.*` are errors in tests.
 
 ## Benchmarks

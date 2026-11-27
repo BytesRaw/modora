@@ -8,6 +8,8 @@ license = "Apache-2.0"
 
 [tool.uv]
 package = false
+# `pg` (psycopg's binary driver) has no free-threaded wheels: use `--no-group pg` on 3.14t.
+default-groups = ["dev", "pg"]
 
 [tool.uv.workspace]
 members = ["packages/*", "addons/*"]
@@ -25,6 +27,7 @@ dev = [
     "pyright>=1.1.390",
     "pre-commit>=4.0",
 ]
+pg = ["psycopg[binary]>=3.2"]
 # Benchmarks only (tools/bench). Install with: uv sync --group bench
 bench = [
     "sqlalchemy>=2.0",
@@ -59,7 +62,7 @@ select = [
 ignore = ["E501"]  # the formatter handles line length
 
 [tool.ruff.lint.per-file-ignores]
-"**/tests/**" = ["S", "PERF", "PT011", "PT012"]
+"**/tests/**" = ["S", "PERF", "PT011", "PT012", "PT018"]
 "tools/bench/**" = ["S", "PERF", "T20"]
 
 [tool.ruff.lint.isort]

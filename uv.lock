@@ -304,18 +304,25 @@ version = "0.0.1"
 source = { editable = "packages/modora" }
 dependencies = [
     { name = "orjson" },
-    { name = "psycopg", extra = ["binary"] },
+    { name = "psycopg" },
     { name = "sqlalchemy" },
     { name = "typer" },
+]
+
+[package.optional-dependencies]
+postgresql = [
+    { name = "psycopg", extra = ["binary"] },
 ]
 
 [package.metadata]
 requires-dist = [
     { name = "orjson", specifier = ">=3.10" },
-    { name = "psycopg", extras = ["binary"], specifier = ">=3.2" },
+    { name = "psycopg", specifier = ">=3.2" },
+    { name = "psycopg", extras = ["binary"], marker = "extra == 'postgresql'", specifier = ">=3.2" },
     { name = "sqlalchemy", specifier = ">=2.0.36" },
     { name = "typer", specifier = ">=0.15" },
 ]
+provides-extras = ["postgresql"]
 
 [[package]]
 name = "modora-workspace"
@@ -340,6 +347,9 @@ dev = [
     { name = "pytest-xdist" },
     { name = "ruff" },
 ]
+pg = [
+    { name = "psycopg", extra = ["binary"] },
+]
 
 [package.metadata]
 
@@ -361,6 +371,7 @@ dev = [
     { name = "pytest-xdist", specifier = ">=3.6" },
     { name = "ruff", specifier = ">=0.9" },
 ]
+pg = [{ name = "psycopg", extras = ["binary"], specifier = ">=3.2" }]
 
 [[package]]
 name = "msgspec"

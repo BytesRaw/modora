@@ -1,0 +1,499 @@
+# SPDX-License-Identifier: Apache-2.0
+"""The registry: concrete model classes composed for one database.
+
+Model *definitions* (classes in addon code) are shared by every database. A
+:class:`Registry` takes the definitions of the modules installed in one database, in
+dependency order, and composes one concrete class per model::
+
+    shop.order = type("shop.order", (loyalty_def, discount_def, shop_def), {...})
+
+so ``super()`` in an extension calls the previous extension, down to the original model.
+Two registries built from different definition lists coexist in one process.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import re
+import threading
+from collections import defaultdict
+from collections.abc import Iterator, Mapping, Sequence
+from contextlib import contextmanager
+from typing import Any
+
+import sqlalchemy as sa
+
+from modora.db import Cursor, Database
+from modora.orm import fields as f
+from modora.orm.environment import SUPERUSER_ID, Environment
+from modora.orm.models import (
+    MAGIC_FIELDS,
+    AbstractModel,
+    BaseModel,
+    Constraint,
+    Index,
+    Model,
+    TransientModel,
+)
+
+__all__ = ["Registry", "ident"]
+
+_BASE_CLASSES = frozenset({BaseModel, Model, AbstractModel, TransientModel})
+_ONDELETE = {"set null": "SET NULL", "restrict": "RESTRICT", "cascade": "CASCADE"}
+_SQLITE_UNIQUE = re.compile(r"UNIQUE constraint failed: (.+)$")
+
+
+def ident(name: str) -> str:
+    """A SQL identifier of at most 63 characters (PostgreSQL's limit), stable for a name."""
+    if len(name) <= 63:
+        return name
+    digest = hashlib.sha1(name.encode(), usedforsecurity=False).hexdigest()[:8]
+    return f"{name[:54]}_{digest}"
+
+
+def _as_list(value: str | Sequence[str] | None) -> list[str]:
+    if not value:
+        return []
+    return [value] if isinstance(value, str) else list(value)
+
+
+class Registry(Mapping[str, type[BaseModel]]):
+    """Concrete model classes, table metadata and dependency data for one database."""
+
+    def __init__(self, database: Database, definitions: Sequence[type[BaseModel]]) -> None:
+        self.database = database
+        self.models: dict[str, type[BaseModel]] = {}
+        self.metadata = sa.MetaData()
+        self.relation_tables: dict[str, sa.Table] = {}
+        self.field_triggers: dict[
+            f.Field[Any], list[tuple[f.Field[Any], tuple[f.Field[Any], ...]]]
+        ] = {}
+        self.field_computed: dict[f.Field[Any], list[f.Field[Any]]] = {}
+        self.inverse_one2many: dict[f.Field[Any], list[f.Field[Any]]] = {}
+        self.many2many_inverses: dict[f.Field[Any], list[f.Field[Any]]] = {}
+        self.fields_referencing: dict[str, list[f.Field[Any]]] = {}
+        self.delegated_fields: dict[tuple[str, str], set[str]] = {}
+        self.constraint_methods: dict[str, list[tuple[str, tuple[str, ...]]]] = {}
+        self.onchange_methods: dict[str, dict[str, list[str]]] = {}
+        self.constraint_messages: dict[str, str] = {}
+        self.unique_indexes: list[tuple[str, tuple[str, ...], str | None]] = []
+        self.lock = threading.RLock()
+        self.sequence = 0
+        self._compose(definitions)
+        self._setup()
+
+    @classmethod
+    def build(cls, database: Database | str, definitions: Sequence[type[BaseModel]]) -> Registry:
+        """Compose a registry for ``database`` (a :class:`Database` or a URL)."""
+        if isinstance(database, str):
+            database = Database(database)
+        return cls(database, definitions)
+
+    # ------------------------------------------------------------ mapping protocol
+    def __getitem__(self, model_name: str) -> type[BaseModel]:
+        try:
+            return self.models[model_name]
+        except KeyError:
+            raise KeyError(f"unknown model {model_name!r}") from None
+
+    def __iter__(self) -> Iterator[str]:
+        return iter(self.models)
+
+    def __len__(self) -> int:
+        return len(self.models)
+
+    def __contains__(self, model_name: object) -> bool:
+        return model_name in self.models
+
+    def __repr__(self) -> str:
+        return f"<Registry {self.database.name} ({len(self.models)} models)>"
+
+    # ------------------------------------------------------------ transactions
+    def cursor(self) -> Cursor:
+        """A new cursor on the database, attached to this registry."""
+        cr = self.database.cursor()
+        cr.registry = self
+        return cr
+
+    @contextmanager
+    def environment(
+        self, uid: int = SUPERUSER_ID, context: Mapping[str, Any] | None = None, su: bool = True
+    ) -> Iterator[Environment]:
+        """An environment on a new cursor; commits on success, rolls back on error."""
+        with self.cursor() as cr:
+            yield Environment(cr, uid, context, su)
+
+    def sync_schema(self, cr: Cursor | None = None) -> list[str]:
+        """Create or alter tables to match the models; returns the DDL statements run."""
+        from modora.orm.schema import sync_schema
+
+        if cr is not None:
+            return sync_schema(self, cr)
+        with self.cursor() as own:
+            return sync_schema(self, own)
+
+    # ------------------------------------------------------------ composition
+    def _compose(self, definitions: Sequence[type[BaseModel]]) -> None:
+        defs: dict[str, list[type[BaseModel]]] = {}
+        parents: dict[str, list[str]] = {}
+        for definition in definitions:
+            if not (isinstance(definition, type) and issubclass(definition, BaseModel)):
+                raise TypeError(f"not a model definition: {definition!r}")
+            if definition in _BASE_CLASSES:
+                raise TypeError(f"{definition.__name__} is a base class, not a model definition")
+            own = definition.__dict__
+            name = own.get("_name") or None
+            inherit = _as_list(own.get("_inherit"))
+            if name is None:
+                if not inherit:
+                    raise TypeError(f"{definition.__qualname__}: set _name or _inherit")
+                name = inherit[0]
+                if name not in defs:
+                    raise TypeError(
+                        f"{definition.__qualname__}: cannot extend unknown model {name!r}"
+                    )
+            elif name in defs and name not in inherit:
+                raise TypeError(
+                    f"{definition.__qualname__}: model {name!r} is already defined; "
+                    f"use _inherit = {name!r} to extend it"
+                )
+            elif name not in defs and name in inherit:
+                raise TypeError(f"{definition.__qualname__}: cannot extend unknown model {name!r}")
+            defs.setdefault(name, []).append(definition)
+            model_parents = parents.setdefault(name, [])
+            for parent in inherit:
+                if parent != name and parent not in model_parents:
+                    model_parents.append(parent)
+            for parent in own.get("_inherits", {}) or {}:
+                if parent not in model_parents:
+                    model_parents.append(parent)
+
+        building: set[str] = set()
+
+        def build(name: str) -> type[BaseModel]:
+            if name in self.models:
+                return self.models[name]
+            if name in building:
+                raise TypeError(f"circular inheritance involving {name!r}")
+            if name not in defs:
+                raise TypeError(f"unknown parent model {name!r}")
+            building.add(name)
+            inherits_parents = set()
+            for definition in defs[name]:
+                inherits_parents.update(definition.__dict__.get("_inherits", {}) or {})
+            for parent in parents[name]:
+                build(parent)
+            first = defs[name][0]
+            bases = [*reversed(defs[name])]
+            bases += [self.models[p] for p in parents[name] if p not in inherits_parents]
+            attrs: dict[str, Any] = {
+                "__module__": first.__module__,
+                "__qualname__": name,
+                "__slots__": (),
+                "_name": name,
+                "_abstract": first._abstract,
+                "_transient": first._transient,
+                "_definitions": tuple(defs[name]),
+                "_module": first.__dict__.get("_module") or _module_of(first),
+            }
+            cls = type(name, tuple(bases), attrs)
+            cls._table = getattr(cls, "_table", "") or name.replace(".", "_")
+            cls.pool = self
+            self.models[name] = cls
+            building.discard(name)
+            return cls
+
+        for name in defs:
+            build(name)
+
+    def _setup(self) -> None:
+        models = self.models
+        for cls in models.values():
+            self._setup_fields(cls)
+        for cls in models.values():
+            if not cls._rec_name and "name" in cls._fields:
+                cls._rec_name = "name"
+        for cls in models.values():
+            for field in cls._fields.values():
+                field.setup_full(cls, self)
+        for cls in models.values():
+            if not cls._abstract:
+                self._build_table(cls)
+        for cls in models.values():
+            self._setup_methods(cls)
+            self._wrap_create(cls)
+        self._setup_relations()
+        self._setup_triggers()
+
+    def _setup_fields(self, cls: type[BaseModel]) -> None:
+        templates: dict[str, list[f.Field[Any]]] = {}
+        for klass in reversed(cls.__mro__[1:]):
+            for attr, value in klass.__dict__.items():
+                if isinstance(value, f.Field):
+                    templates.setdefault(attr, []).append(value)
+        if not cls._abstract and cls._log_access:
+            user_model = "auth.user" in self.models
+            for name in MAGIC_FIELDS:
+                if name in templates:
+                    continue
+                if name.endswith("_uid"):
+                    template: f.Field[Any] = (
+                        f.Many2one("auth.user", readonly=True, ondelete="set null")
+                        if user_model
+                        else f.Integer(readonly=True)
+                    )
+                else:
+                    template = f.Datetime(readonly=True)
+                template._args["copy"] = False
+                templates[name] = [template]
+        for parent, link in (cls._inherits or {}).items():
+            if link not in templates:
+                raise TypeError(
+                    f"{cls._name}: _inherits needs a Many2one field {link!r} to {parent}"
+                )
+            delegated: set[str] = set()
+            for name, parent_field in self.models[parent]._fields.items():
+                if name in templates or name in ("id", "display_name", *MAGIC_FIELDS):
+                    continue
+                args: dict[str, Any] = {
+                    "related": f"{link}.{name}",
+                    "readonly": False,
+                    "copy": parent_field.copy and not parent_field.type.endswith("2many"),
+                    "string": parent_field.string,
+                }
+                proxy = type(parent_field).__new__(type(parent_field))
+                proxy._args = args
+                templates[name] = [proxy]
+                delegated.add(name)
+            self.delegated_fields[(cls._name, link)] = delegated
+        links = set((cls._inherits or {}).values())
+        fields: dict[str, f.Field[Any]] = {}
+        for name, field_templates in templates.items():
+            field = f.Field.merge(field_templates)
+            field.setup_base(cls, name)
+            if name in links:
+                field.copy = False  # a copy gets its own parent record
+            setattr(cls, name, field)
+            fields[name] = field
+        cls._fields = fields
+
+    def _build_table(self, cls: type[BaseModel]) -> None:
+        table_name = cls._table
+        columns: list[Any] = [sa.Column("id", sa.Integer, primary_key=True, autoincrement=True)]
+        indexes: list[tuple[str, list[str], bool, str | None]] = []
+        for field in cls._fields.values():
+            if not field.column:
+                continue
+            args: list[Any] = []
+            if field.type == "many2one":
+                cotable = self.models[field.comodel_name]._table
+                args.append(
+                    sa.ForeignKey(
+                        f"{cotable}.id",
+                        ondelete=_ONDELETE[field.ondelete],
+                        name=ident(f"{table_name}_{field.name}_fkey"),
+                    )
+                )
+            column = field.sa_column()
+            columns.append(sa.Column(column.name, column.type, *args, nullable=column.nullable))
+            if field.index:
+                indexes.append(
+                    (ident(f"{table_name}__{field.name}_index"), [field.name], False, None)
+                )
+        constraints: list[Any] = []
+        seen: set[str] = set()
+        for klass in cls.__mro__:
+            for attr, value in klass.__dict__.items():
+                if attr in seen or not isinstance(value, Constraint | Index):
+                    continue
+                seen.add(attr)
+                name = ident(f"{table_name}_{attr.lstrip('_')}")
+                if isinstance(value, Constraint):
+                    constraints.append(sa.CheckConstraint(value.check, name=name))
+                    if value.message:
+                        self.constraint_messages[name] = value.message
+                else:
+                    for column_name in value.columns:
+                        if column_name not in cls._fields or not (
+                            cls._fields[column_name].column or column_name == "id"
+                        ):
+                            raise TypeError(
+                                f"{cls._name}.{attr}: {column_name!r} is not a stored column"
+                            )
+                    indexes.append((name, list(value.columns), value.unique, value.where))
+                    if value.unique:
+                        self.unique_indexes.append(
+                            (table_name, tuple(value.columns), value.message)
+                        )
+                        if value.message:
+                            self.constraint_messages[name] = value.message
+        table = sa.Table(table_name, self.metadata, *columns, *constraints)
+        for name, column_names, unique, where in indexes:
+            kwargs: dict[str, Any] = {}
+            if where:
+                kwargs = {"sqlite_where": sa.text(where), "postgresql_where": sa.text(where)}
+            sa.Index(name, *(table.c[c] for c in column_names), unique=unique, **kwargs)
+        cls._sa_table = table
+
+    def _setup_methods(self, cls: type[BaseModel]) -> None:
+        constraints: dict[str, tuple[str, ...]] = {}
+        onchanges: dict[str, list[str]] = defaultdict(list)
+        seen: set[str] = set()
+        for klass in cls.__mro__:
+            for attr, value in klass.__dict__.items():
+                if attr in seen or not callable(value):
+                    continue
+                checked = getattr(value, "_constrains", None)
+                changed = getattr(value, "_onchange", None)
+                if checked is None and changed is None:
+                    continue
+                seen.add(attr)
+                if checked is not None:
+                    for name in checked:
+                        if name not in cls._fields:
+                            raise TypeError(
+                                f"{cls._name}.{attr}: @constrains on unknown field {name!r}"
+                            )
+                    constraints[attr] = checked
+                if changed is not None:
+                    for name in changed:
+                        if name not in cls._fields:
+                            raise TypeError(
+                                f"{cls._name}.{attr}: @onchange on unknown field {name!r}"
+                            )
+                        onchanges[name].append(attr)
+        self.constraint_methods[cls._name] = list(constraints.items())
+        self.onchange_methods[cls._name] = dict(onchanges)
+
+    @staticmethod
+    def _wrap_create(model_class: type[BaseModel]) -> None:
+        def create(self: BaseModel, vals_list: Any) -> BaseModel:
+            if isinstance(vals_list, Mapping):
+                vals_list = [vals_list]
+            return super(model_class, self).create(list(vals_list))  # type: ignore[misc]
+
+        create.__doc__ = BaseModel.create.__doc__
+        create.__qualname__ = f"{model_class._name}.create"
+        model_class.create = create  # type: ignore[method-assign]
+
+    def _setup_relations(self) -> None:
+        inverse_one2many: dict[f.Field[Any], list[f.Field[Any]]] = defaultdict(list)
+        referencing: dict[str, list[f.Field[Any]]] = defaultdict(list)
+        relations: dict[str, list[f.Field[Any]]] = defaultdict(list)
+        for cls in self.models.values():
+            for field in cls._fields.values():
+                if not field.relational or not field.store or field.related:
+                    continue
+                referencing[field.comodel_name].append(field)
+                if field.type == "one2many":
+                    inverse = self.models[field.comodel_name]._fields[field.inverse_name]  # type: ignore[attr-defined,index]
+                    inverse_one2many[inverse].append(field)
+                elif field.type == "many2many" and not cls._abstract:
+                    relations[field.relation].append(field)
+        for relation, rel_fields in relations.items():
+            first = rel_fields[0]
+            model_table = self.models[first.model_name]._table
+            comodel_table = self.models[first.comodel_name]._table
+            for other in rel_fields[1:]:
+                same = (other.model_name, other.comodel_name, other.column1, other.column2) == (
+                    first.model_name,
+                    first.comodel_name,
+                    first.column1,
+                    first.column2,
+                )
+                mirror = (other.model_name, other.comodel_name, other.column1, other.column2) == (
+                    first.comodel_name,
+                    first.model_name,
+                    first.column2,
+                    first.column1,
+                )
+                if not (same or mirror):
+                    raise TypeError(
+                        f"{other}: relation table {relation!r} is already used by {first}"
+                    )
+            col1, col2 = first.column1, first.column2
+            table = sa.Table(
+                relation,
+                self.metadata,
+                sa.Column(col1, sa.Integer, sa.ForeignKey(f"{model_table}.id", ondelete="CASCADE",
+                          name=ident(f"{relation}_{col1}_fkey")), primary_key=True),
+                sa.Column(col2, sa.Integer, sa.ForeignKey(f"{comodel_table}.id", ondelete="CASCADE",
+                          name=ident(f"{relation}_{col2}_fkey")), primary_key=True),
+            )  # fmt: skip
+            sa.Index(ident(f"{relation}__{col2}_index"), table.c[col2])
+            self.relation_tables[relation] = table
+            many2many_inverses: dict[f.Field[Any], list[f.Field[Any]]] = self.many2many_inverses
+            for field in rel_fields:
+                many2many_inverses[field] = [
+                    other for other in rel_fields
+                    if other is not field and other.model_name == field.comodel_name
+                    and other.column1 == field.column2
+                ]  # fmt: skip
+        self.inverse_one2many = dict(inverse_one2many)
+        self.fields_referencing = dict(referencing)
+
+    def _resolve_path(
+        self, cls: type[BaseModel], path: str, owner: f.Field[Any]
+    ) -> list[f.Field[Any]]:
+        chain: list[f.Field[Any]] = []
+        current = cls
+        for index, part in enumerate(path.split(".")):
+            field = current._fields.get(part)
+            if field is None:
+                raise TypeError(
+                    f"{owner}: dependency {path!r} has no field {part!r} on {current._name}"
+                )
+            chain.append(field)
+            if index < len(path.split(".")) - 1:
+                if not field.relational:
+                    raise TypeError(f"{owner}: dependency {path!r}: {field} is not relational")
+                current = self.models[field.comodel_name]
+        return chain
+
+    def _setup_triggers(self) -> None:
+        triggers: dict[f.Field[Any], list[tuple[f.Field[Any], tuple[f.Field[Any], ...]]]] = (
+            defaultdict(list)
+        )
+        computed: dict[tuple[str, str], list[f.Field[Any]]] = defaultdict(list)
+        for cls in self.models.values():
+            for field in cls._fields.values():
+                if not field.compute:
+                    continue
+                if isinstance(field.compute, str):
+                    computed[(cls._name, field.compute)].append(field)
+                for path in field.depends:
+                    chain = self._resolve_path(cls, path, field)
+                    for index, dependency in enumerate(chain):
+                        if dependency.name == "id":
+                            continue
+                        entry = (field, tuple(chain[:index]))
+                        if entry not in triggers[dependency]:
+                            triggers[dependency].append(entry)
+        self.field_triggers = dict(triggers)
+        for group in computed.values():
+            stored = {field.store for field in group}
+            if len(stored) > 1:
+                raise TypeError(f"fields {group} share a compute method but not the same store=")
+            for field in group:
+                self.field_computed[field] = group
+
+    def match_unique_message(self, error: str) -> str | None:
+        """The message of the unique index a SQLite error message refers to, if any."""
+        match = _SQLITE_UNIQUE.search(error)
+        if not match:
+            return None
+        parts = [part.strip() for part in match.group(1).split(",")]
+        table = parts[0].split(".", 1)[0]
+        columns = tuple(part.split(".", 1)[-1] for part in parts)
+        for index_table, index_columns, message in self.unique_indexes:
+            if index_table == table and set(index_columns) == set(columns):
+                return message
+        return None
+
+
+def _module_of(definition: type) -> str | None:
+    """The addon a definition belongs to: ``modora.addons.<name>.…`` → ``name``."""
+    parts = definition.__module__.split(".")
+    if len(parts) >= 3 and parts[0] == "modora" and parts[1] == "addons":
+        return parts[2]
+    return None

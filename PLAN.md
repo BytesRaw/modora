@@ -12,7 +12,7 @@
 |---|---|---|---|
 | P0 | Decisions | — | ☑ (8/8) |
 | P1 | Repository and tooling | — | ◐ (4/6, P1.3 + P1.6 wait for the first CI run) |
-| P2 | ORM core | — | ☐ |
+| P2 | ORM core | — | ◐ (12/12 green on SQLite, 183 tests; PostgreSQL run and first CI run pending) |
 | P3 | Module system and data loader | — | ☐ |
 | P4 | `base` addon + shell | **M1: `modora shell` on SQLite and PostgreSQL** | ☐ |
 | P5 | Server, sessions, RPC, REST | — | ☐ |
@@ -43,18 +43,18 @@
 - [~] **P1.6** Benchmark harness `tools/bench/` (`run.py` prints one table, saves JSON, compares with a baseline; `bench_pg.py` adds PostgreSQL; the CI `bench` job uploads the results; waiting for the first CI run) (SQLAlchemy ORM vs Core vs raw, JSON encoders, descriptor access, view inheritance, Typst), with **PostgreSQL** runs added. *Done when:* `uv run python tools/bench/run.py` prints a table and CI keeps the results.
 
 ## P2: ORM core
-- [~] **P2.1 DB layer** (green on SQLite; PostgreSQL run pending): `modora.db` Cursor over SQLAlchemy Core connections (psycopg 3 / sqlite3): `execute`, fetch*, savepoints, commit/rollback, pre/post-commit hooks, `modora.db.errors`, the `sql()` helper with named binds. *Done when:* the cursor test suite is green on both DBs.
-- [ ] **P2.2 Fields:** descriptor base + `Char, Text, Html, Integer, Float, Monetary, Boolean, Date, Datetime, Selection, Json, Binary, Many2one, One2many, Many2many`, typed as generics, with the column mapping from ARCHITECTURE §4.6. *Done when:* per-field conversion tests (Python ↔ cache ↔ DB) pass on both DBs.
-- [ ] **P2.3 Model classes and registry:** `Model`, `TransientModel`, `AbstractModel`; a registry per DB with class composition; `_inherit` (extend in place), `_name` + `_inherit` (mixins), `_inherits` (delegation). *Done when:* a three-module extension chain resolves `super()` correctly, and two registries with different module sets coexist.
-- [ ] **P2.4 Environment and recordsets:** env (`cr`, `uid`, `context`, `su`), `sudo`/`with_user`/`with_context`/`with_company`, recordset operations (`filtered`, `mapped`, `sorted`, `grouped`, set ops, `ensure_one`, `exists`). *Done when:* the recordset API tests pass.
-- [ ] **P2.5 Cache, prefetch, flush:** transaction cache, batch prefetch, buffered writes, `flush_*`, `invalidate_*`. *Done when:* `assertQueryCount` proves a single query for `orders.mapped("customer_id.name")`.
-- [ ] **P2.6 CRUD:** `create` (batch), `browse`, `read`, `write`, `unlink`, `copy`, `default_get`, `new` (in-memory records), `Command`. *Done when:* the CRUD tests pass, including x2many commands.
-- [ ] **P2.7 Domains:** list syntax → AST → normalization → SQLAlchemy Core (joins for dotted paths, `any`/`not any`, `child_of`/`parent_of`), ordering, `search`, `search_count`, `search_read`, `read_group` (with aggregates). *Done when:* the domain test suite passes on both DBs.
-- [ ] **P2.8 Computed fields:** `@api.depends` trigger tree compiled per registry, stored/non-stored computes, `related`, `inverse`, `search`, `precompute`, recompute on flush. *Done when:* the dependency-chain tests pass (x2many, related, deep paths).
-- [ ] **P2.9 Constraints and onchange:** `@api.constrains`, `models.Constraint`/`Index`/`UniqueIndex` table objects, `@api.onchange` + the `onchange()` RPC on new records. *Done when:* the tests pass.
-- [ ] **P2.10 Schema sync:** SQLAlchemy `Inspector` + DDL: create/alter tables and columns, m2m tables, FKs with `ondelete`, indexes, constraints; drop on uninstall. *Done when:* a model change is applied idempotently on both DBs.
-- [ ] **P2.11 Access control:** `sys.access` (operations + domain), enforcement in CRUD/search, field `groups=`, `@api.private`/`@api.readonly`. *Done when:* the access tests pass.
-- [ ] **P2.12 Performance contracts:** `assertQueryCount`, baselines for create/read/write/compute of 10k records. *Done when:* CI fails on a regression of more than 20%.
+- [~] **P2.1 DB layer** — *SQLite green; PostgreSQL run pending*: `modora.db` Cursor over SQLAlchemy Core connections (psycopg 3 / sqlite3): `execute`, fetch*, savepoints, commit/rollback, pre/post-commit hooks, `modora.db.errors`, the `sql()` helper with named binds. *Done when:* the cursor test suite is green on both DBs.
+- [~] **P2.2 Fields** — *SQLite green; PostgreSQL run pending*: descriptor base + `Char, Text, Html, Integer, Float, Monetary, Boolean, Date, Datetime, Selection, Json, Binary, Many2one, One2many, Many2many`, typed as generics, with the column mapping from ARCHITECTURE §4.6. *Done when:* per-field conversion tests (Python ↔ cache ↔ DB) pass on both DBs.
+- [x] **P2.3 Model classes and registry:** `Model`, `TransientModel`, `AbstractModel`; a registry per DB with class composition; `_inherit` (extend in place), `_name` + `_inherit` (mixins), `_inherits` (delegation). *Done when:* a three-module extension chain resolves `super()` correctly, and two registries with different module sets coexist.
+- [x] **P2.4 Environment and recordsets** (equality is set-based, ARCHITECTURE §4.12): env (`cr`, `uid`, `context`, `su`), `sudo`/`with_user`/`with_context`/`with_company`, recordset operations (`filtered`, `mapped`, `sorted`, `grouped`, set ops, `ensure_one`, `exists`). *Done when:* the recordset API tests pass.
+- [x] **P2.5 Cache, prefetch, flush:** transaction cache, batch prefetch, buffered writes, `flush_*`, `invalidate_*`. *Done when:* `assertQueryCount` proves a single query for `orders.mapped("customer_id.name")`.
+- [x] **P2.6 CRUD:** `create` (batch), `browse`, `read`, `write`, `unlink`, `copy`, `default_get`, `new` (in-memory records), `Command`. *Done when:* the CRUD tests pass, including x2many commands.
+- [~] **P2.7 Domains** — *SQLite green; PostgreSQL run pending*: list syntax → AST → normalization → SQLAlchemy Core (joins for dotted paths, `any`/`not any`, `child_of`/`parent_of`), ordering, `search`, `search_count`, `search_read`, `read_group` (with aggregates). *Done when:* the domain test suite passes on both DBs.
+- [x] **P2.8 Computed fields:** `@api.depends` trigger tree compiled per registry, stored/non-stored computes, `related`, `inverse`, `search`, `precompute`, recompute on flush. *Done when:* the dependency-chain tests pass (x2many, related, deep paths).
+- [x] **P2.9 Constraints and onchange:** `@api.constrains`, `models.Constraint`/`Index`/`UniqueIndex` table objects, `@api.onchange` + the `onchange()` RPC on new records. *Done when:* the tests pass.
+- [~] **P2.10 Schema sync** — *SQLite green; PostgreSQL run pending*: SQLAlchemy `Inspector` + DDL: create/alter tables and columns, m2m tables, FKs with `ondelete`, indexes, constraints; drop on uninstall. *Done when:* a model change is applied idempotently on both DBs.
+- [x] **P2.11 Access control** (minimal `auth.user`, `auth.group`, `sys.access`, `sys.external_id` in `modora/addons/base`; P4.1 completes them): `sys.access` (operations + domain), enforcement in CRUD/search, field `groups=`, `@api.private`/`@api.readonly`. *Done when:* the access tests pass.
+- [~] **P2.12 Performance contracts** (`assert_query_count` contracts on 10k records in `tests/orm/test_performance.py`; `tools/bench/bench_orm.py` + `baseline.json`, compared as ratios to a Core reference; CI gate written, waiting for the first CI run): `assertQueryCount`, baselines for create/read/write/compute of 10k records. *Done when:* CI fails on a regression of more than 20%.
 
 ## P3: Module system and data loader
 - [ ] **P3.1 Discovery:** entry points (`modora.addons`) ∪ `--addons-path`; `modora.addons.__path__` extension. *Done when:* an addon from a wheel and one from a folder both import as `modora.addons.<name>`.

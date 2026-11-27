@@ -28,6 +28,7 @@ import orjson
 sys.path.insert(0, str(Path(__file__).parent))
 
 import bench_core
+import bench_orm
 import bench_pg
 
 Suite = Callable[[Path, str | None], None]
@@ -39,9 +40,13 @@ SUITES: dict[str, Suite] = {
     "listjson": lambda tmp, pg: bench_core.bench_listjson(tmp),
     "view": lambda tmp, pg: bench_core.bench_view(),
     "pdf": lambda tmp, pg: bench_core.bench_pdf(tmp),
+    "orm": lambda tmp, pg: bench_orm.bench_orm(f"sqlite:///{(tmp / 'orm.db').as_posix()}", "orm"),
     "pgdb": lambda tmp, pg: bench_pg.bench_pg(pg) if pg else None,
+    "pgorm": lambda tmp, pg: bench_orm.bench_orm(pg, "pgorm") if pg else None,
 }
-PG_SUITES = {"pgdb"}
+PG_SUITES = {"pgdb", "pgorm"}
+# Suites compared as ratios to their reference case, so a baseline travels between machines.
+NORMALIZED = {"orm": bench_orm.REFERENCE, "pgorm": bench_orm.REFERENCE}
 
 
 def print_table(rows: list[dict]) -> None:
@@ -54,18 +59,28 @@ def print_table(rows: list[dict]) -> None:
         print(f"{row['suite']:<9} {row['case']:<58} {row['ms']:10.2f} {per}")
 
 
+def _normalized(rows: list[dict]) -> dict[tuple[str, str], float]:
+    """ms per case; for NORMALIZED suites, divided by the suite's reference case."""
+    refs = {r["suite"]: r["ms"] for r in rows if NORMALIZED.get(r["suite"]) == r["case"]}
+    result = {}
+    for r in rows:
+        ref = refs.get(r["suite"]) if r["suite"] in NORMALIZED else 1.0
+        if ref:
+            result[(r["suite"], r["case"])] = r["ms"] / ref
+    return result
+
+
 def compare(rows: list[dict], baseline_path: Path, max_regression: float) -> int:
-    baseline = {
-        (r["suite"], r["case"]): r["ms"]
-        for r in orjson.loads(baseline_path.read_bytes())["results"]
-    }
+    baseline = _normalized(orjson.loads(baseline_path.read_bytes())["results"])
+    current = _normalized(rows)
     failures = 0
     print(f"\ncompared with {baseline_path} (max regression {max_regression:.0%}):")
     for row in rows:
-        before = baseline.get((row["suite"], row["case"]))
-        if not before:
+        key = (row["suite"], row["case"])
+        before = baseline.get(key)
+        if not before or key not in current or NORMALIZED.get(row["suite"]) == row["case"]:
             continue
-        ratio = row["ms"] / before
+        ratio = current[key] / before
         flag = "REGRESSION" if ratio > 1 + max_regression else ""
         failures += bool(flag)
         print(f"  {row['suite']:<9} {row['case']:<58} x{ratio:5.2f} {flag}")

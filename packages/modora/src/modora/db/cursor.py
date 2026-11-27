@@ -157,14 +157,16 @@ class Cursor:
     def __init__(self, database: Database) -> None:
         self.database = database
         self.dialect: str = database.dialect
+        self.query_count = 0
         self._conn: Connection = database.engine.connect()
+        # count real round trips (a batched insert sends one statement per page of rows)
+        event.listen(self._conn, "before_cursor_execute", self._count_statement)
         self._conn.begin()
         self._result: Result[Any] | None = None
         self.precommit = Callbacks()
         self.postcommit = Callbacks()
         self.prerollback = Callbacks()
         self.postrollback = Callbacks()
-        self.query_count = 0
         self.transaction: TransactionHooks | None = None
         self.registry: Any = None  # the ORM registry that opened this cursor, if any
         self.closed = False
@@ -182,7 +184,6 @@ class Cursor:
         if isinstance(statement, str):
             raise TypeError("Cursor.execute() takes a statement, not a string; use sql()")
         self._check_open()
-        self.query_count += 1
         try:
             if params is None:
                 result = self._conn.execute(statement)
@@ -192,6 +193,10 @@ class Cursor:
             raise errors.translate(exc) from exc
         self._result = result
         return result
+
+    def _count_statement(self, _conn: Any, _cursor: Any, statement: str, *_: Any) -> None:
+        if statement != "BEGIN":  # transaction control is not a query
+            self.query_count += 1
 
     def _last(self) -> Result[Any]:
         if self._result is None:
@@ -273,6 +278,19 @@ class Cursor:
         if self.transaction is not None:
             self.transaction.reset()
         self._conn.begin()
+
+    def run_without_transaction(self, func: Callable[[Any], Any]) -> Any:
+        """Commit, then call ``func(dbapi_connection)`` outside any transaction.
+
+        For operations a transaction forbids (SQLite ``PRAGMA foreign_keys``). ``func``
+        manages its own transaction on the raw driver connection.
+        """
+        self.commit()
+        self._conn.rollback()
+        try:
+            return func(self._conn.connection.dbapi_connection)
+        finally:
+            self._conn.begin()
 
     def close(self) -> None:
         """Roll back anything uncommitted and return the connection to the pool."""

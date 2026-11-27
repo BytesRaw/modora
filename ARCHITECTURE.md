@@ -1,6 +1,6 @@
 # Modora Architecture
 
-> **Status:** design baseline, 2026-11-27. Nothing is implemented yet. Implementation order and progress are in [`PLAN.md`](PLAN.md).
+> **Status:** the database layer and the ORM core (§4) are implemented (PLAN P2); the module system, server and client are next. Implementation order and progress are in [`PLAN.md`](PLAN.md).
 
 ---
 
@@ -263,11 +263,14 @@ Performance rules from §12: access checks run once per recordset, not per field
 | `Many2one` | recordset | `int4` + FK (`ondelete`) | `INTEGER` + FK |
 | `One2many` | recordset | (inverse FK) | (inverse FK) |
 | `Many2many` | recordset | relation table `<a>_<b>_rel` | same |
-| `Binary(attachment=True)` | `bytes` | `sys.attachment` + file store | same |
+| `Binary` | `bytes` | `bytea` | `BLOB` |
+| `Binary(attachment=True)` (P4.4) | `bytes` | `sys.attachment` + file store | same |
 
 Common parameters: `string`, `help`, `required`, `readonly`, `index`, `default`, `copy`, `groups`, `compute`, `store`, `inverse`, `search`, `related`, `depends`, `precompute`, `translate`.
 
 Fields are typed generics (`fields.Char` is a `Field[str]`), so IDEs autocomplete `rec.name: str`.
+
+**Empty values.** Missing values read as `None` for text, dates, selections and JSON, `0` / `0.0` for numbers, `False` for booleans and an empty recordset for relations. Writing `False` or `None` clears a field (except `Json`, where `False` is a value). Numbers and booleans default to `0` / `False` on create, so they are rarely `NULL` in the database.
 
 ### 4.7 Domains → SQLAlchemy Core
 ```python
@@ -291,7 +294,7 @@ rows = self.env.cr.execute(
 ).fetchall()
 self.env["shop.order"].invalidate_model(["amount_total"])  # keep the cache coherent after raw writes
 ```
-Named binds work on both databases. Use `self.env.cr.dialect` when SQL genuinely differs.
+Named binds work on both databases, and list values expand for `IN :ids`. Use `self.env.cr.dialect` when SQL genuinely differs. Writes are buffered, so call `self.env.flush_all()` (or `model.flush_model([...])`) before raw SQL that reads ORM-written data. `cr.execute()` refuses plain strings: every statement is a SQLAlchemy construct or `sql()` text with binds.
 
 ### 4.9 Access control
 A single model, **`sys.access`**, holds both model-level permissions and record-level rules:
@@ -301,7 +304,12 @@ id,model,group,operations,domain
 shop_order_user,shop.order,base.group_user,crud,"[('create_uid', '=', user.id)]"
 shop_order_manager,shop.order,shop.group_manager,crud,
 ```
-It is enforced in the ORM (`check_access`) for every RPC/REST call. Use `sudo()` to bypass it in trusted server code, and field-level `groups=` to hide fields.
+`operations` uses the letters `c`reate, `r`ead, `u`pdate (write) and `d`elete (unlink). A row without `group` applies to every user. For a user and an operation:
+
+- the operation is allowed when at least one active row grants it to the user; a model without any row is closed to everyone but the superuser;
+- the allowed records are the **union** of the granting rows' domains (a row without domain allows all records).
+
+Domains are stored as text and evaluated by a small safe interpreter (`modora.tools.expr`: literals, lists, `user`, `uid`, `company_ids`, attribute access; never `eval`). The ORM enforces the rules in `search` (and everything built on it), in reads (once per record and user, in batches, including values already in the shared cache), and in `write`/`unlink`/`create` (one query per call). Use `sudo()` to bypass them in trusted server code. Field-level `groups="base.group_manager"` (external ids) hides fields from `read`/`write`/`create` for non-members. A registry without `sys.access` (a bare test registry) does not check access.
 
 ### 4.10 Conventions
 | Item | Convention |
@@ -311,6 +319,7 @@ It is enforced in the ORM (`check_access`) for every RPC/REST call. Use `sudo()`
 | Magic columns | `id`, `create_uid`, `create_date`, `write_uid`, `write_date` |
 | External ID | `<module>.<name>`, stored in `sys.external_id` |
 | Framework models | the `sys.*` namespace (§5.4) |
+| Index / constraint names | `<table>__<field>_index` for `index=True`, `<table>_<attribute>` for `models.Index`/`UniqueIndex`/`Constraint` |
 
 ### 4.11 Database support
 | | PostgreSQL ≥ 14 | SQLite ≥ 3.45 |
@@ -320,6 +329,20 @@ It is enforced in the ORM (`check_access`) for every RPC/REST call. Use `sudo()`
 | Job queue / bus | `SKIP LOCKED` + `LISTEN/NOTIFY` | `BEGIN IMMEDIATE` + polling |
 | Intended for | production | development, tests, embedded and small installs |
 | Later | MySQL/MariaDB, MSSQL through SQLAlchemy dialects | |
+
+### 4.12 Semantics fixed by the implementation
+| Topic | Rule |
+|---|---|
+| Recordset equality | `a == b` compares the model and the **set** of ids (order is ignored); `<=`, `<` are subset tests; recordsets are hashable. `a._ids` keeps the order. |
+| x2many commands | Tuples with a string operation: `("create", 0, vals)`, `("update", id, vals)`, `("delete", id)`, `("unlink", id)`, `("link", id)`, `("clear",)`, `("set", 0, ids)`, built with `Command.*`. JSON lists of the same shape are accepted; a plain list of ids or a recordset means `set`. One2many `unlink` deletes the child when the inverse is required, else clears it. |
+| `create` | Always batch: overrides receive a **list** of dicts (the registry normalises a single dict). One multi-row `INSERT … RETURNING` per page of 1000 rows; One2many `create` commands of all records go into one `create` on the comodel. |
+| Computed fields | Stored computes run lazily (on read, `search` or flush) for all pending records at once, as superuser. Explicit values given to `create`/`write` win over the computation. `precompute=True` computes before the `INSERT` (no follow-up `UPDATE`). Non-stored computes are cached per transaction and invalidated through the dependency tree. |
+| Related fields | Read-only unless declared `readonly=False` (then writes go to the target record); searchable through the path; `store=True` makes them stored computes. |
+| `_inherits` | The child gets related proxies of the parent's fields; `create` creates the parent first (one batched call); `copy` creates a new parent. |
+| In-memory records | `new()` ids are falsy `NewId` objects; changes on them never reach real records' caches or the database. `onchange()` diffs what the client sent with the result of applying the change and running `@api.onchange` methods. |
+| Schema sync | Idempotent. New required columns are filled with the field's constant default. PostgreSQL alters in place; SQLite rebuilds a table (copy, swap, foreign keys checked) when nullability, foreign keys or checks change. |
+| Query contracts | `modora.tests.assert_query_count` counts statements as the driver executes them (a batched insert counts one per page). |
+| Typing | `BaseModel` declares a type-checking-only `__getattr__`, because fields and methods from other modules are composed at runtime. `super()` calls between extensions are dynamic too: addon modules may need `# pyright: reportAttributeAccessIssue=false`. |
 
 ---
 
@@ -631,8 +654,8 @@ class TestOrder(TransactionCase):            # each test runs in a transaction t
         self.assertEqual(order.amount_total, 10)
 
     def test_list_read_queries(self):
-        with self.assertQueryCount(2):       # performance contract
-            self.env["shop.order"].search([]).mapped("customer_id.name")
+        with self.assertQueryCount(2):       # performance contract: search+fetch, then customers
+            self.env["shop.order"].search_fetch([], ["customer_id"]).mapped("customer_id.name")
 ```
 CI runs every addon's tests on PostgreSQL and SQLite, plus benchmark baselines that fail on a regression of more than 20%.
 

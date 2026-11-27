@@ -1,0 +1,71 @@
+{
+  "meta": {
+    "python": "3.14.6",
+    "platform": "Windows-11-10.0.26300-SP0",
+    "sqlite": "3.53.1",
+    "started": 1795808556.6899443,
+    "postgresql": false
+  },
+  "results": [
+    {
+      "suite": "orm",
+      "case": "Core reference: insert + select rows",
+      "ms": 41.372900013811886,
+      "ns_per_item": 4137.290001381189
+    },
+    {
+      "suite": "orm",
+      "case": "create 10000 orders (batch)",
+      "ms": 221.66090001701377,
+      "ns_per_item": 22166.090001701377
+    },
+    {
+      "suite": "orm",
+      "case": "create 10000 lines + compute subtotal/total",
+      "ms": 322.0092999981716,
+      "ns_per_item": 32200.929999817163
+    },
+    {
+      "suite": "orm",
+      "case": "search + read 10000 orders (cold cache)",
+      "ms": 65.91549998847768,
+      "ns_per_item": 6591.549998847768
+    },
+    {
+      "suite": "orm",
+      "case": "search + mapped('customer_id.name') 10000 (cold)",
+      "ms": 82.90070001385175,
+      "ns_per_item": 8290.070001385175
+    },
+    {
+      "suite": "orm",
+      "case": "loop: sum(order.amount_total) 10000 (cold)",
+      "ms": 80.31280001159757,
+      "ns_per_item": 8031.2800011597565
+    },
+    {
+      "suite": "orm",
+      "case": "write 10000 orders + flush",
+      "ms": 67.71770000341348,
+      "ns_per_item": 6771.770000341348
+    },
+    {
+      "suite": "orm",
+      "case": "write price on 10000 lines + recompute chain",
+      "ms": 330.4640999995172,
+      "ns_per_item": 33046.40999995172
+    },
+    {
+      "suite": "orm",
+      "case": "read_group by customer (500 groups)",
+      "ms": 4.125499981455505,
+      "ns_per_item": null
+    },
+    {
+      "suite": "orm",
+      "case": "unlink 10000 orders (cascade lines)",
+      "ms": 37.76559999096207,
+      "ns_per_item": 3776.5599990962073
+    }
+  ]
+}

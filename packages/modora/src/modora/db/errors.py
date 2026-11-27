@@ -135,6 +135,8 @@ def translate(exc: sa_exc.DBAPIError) -> DatabaseError:
             cls = _SQLITE_NAMES.get(name)
             if cls is CheckViolation and (match := _SQLITE_CHECK_NAME.search(message)):
                 constraint = match.group(1)
+            elif "FOREIGN KEY constraint failed" in message:  # RESTRICT reports a trigger error
+                cls = ForeignKeyViolation
 
     if cls is None:
         cls = next((mine for theirs, mine in _SA_FALLBACK if isinstance(exc, theirs)), None)

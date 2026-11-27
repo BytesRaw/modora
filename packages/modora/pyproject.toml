@@ -18,10 +18,15 @@ classifiers = [
 #   uv add --package modora <dep>
 dependencies = [
     "orjson>=3.10",
-    "psycopg[binary]>=3.2",
+    "psycopg>=3.2",
     "sqlalchemy>=2.0.36",
     "typer>=0.15",
 ]
+
+[project.optional-dependencies]
+# C-accelerated PostgreSQL driver (no free-threaded wheels yet). Without it, psycopg needs a
+# system libpq for PostgreSQL; SQLite works either way.
+postgresql = ["psycopg[binary]>=3.2"]
 
 [project.scripts]
 modora = "modora.cli:main"
