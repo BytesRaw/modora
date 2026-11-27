@@ -19,6 +19,7 @@ import threading
 from collections import defaultdict
 from collections.abc import Iterator, Mapping, Sequence
 from contextlib import contextmanager
+from pathlib import Path
 from typing import Any
 
 import sqlalchemy as sa
@@ -36,7 +37,7 @@ from modora.orm.models import (
     TransientModel,
 )
 
-__all__ = ["Registry", "ident"]
+__all__ = ["Registry", "ident", "module_of"]
 
 _BASE_CLASSES = frozenset({BaseModel, Model, AbstractModel, TransientModel})
 _ONDELETE = {"set null": "SET NULL", "restrict": "RESTRICT", "cascade": "CASCADE"}
@@ -60,8 +61,19 @@ def _as_list(value: str | Sequence[str] | None) -> list[str]:
 class Registry(Mapping[str, type[BaseModel]]):
     """Concrete model classes, table metadata and dependency data for one database."""
 
-    def __init__(self, database: Database, definitions: Sequence[type[BaseModel]]) -> None:
+    def __init__(
+        self,
+        database: Database,
+        definitions: Sequence[type[BaseModel]],
+        *,
+        modules: Sequence[str] = (),
+        data_dir: str | Path | None = None,
+    ) -> None:
         self.database = database
+        self.modules: tuple[str, ...] = tuple(modules)
+        """Names of the modules the registry was composed from, in load order."""
+        self.data_dir: Path | None = Path(data_dir) if data_dir is not None else None
+        """Folder for runtime files (the attachment file store); ``None``: not configured."""
         self.models: dict[str, type[BaseModel]] = {}
         self.metadata = sa.MetaData()
         self.relation_tables: dict[str, sa.Table] = {}
@@ -83,11 +95,13 @@ class Registry(Mapping[str, type[BaseModel]]):
         self._setup()
 
     @classmethod
-    def build(cls, database: Database | str, definitions: Sequence[type[BaseModel]]) -> Registry:
+    def build(
+        cls, database: Database | str, definitions: Sequence[type[BaseModel]], **kwargs: Any
+    ) -> Registry:
         """Compose a registry for ``database`` (a :class:`Database` or a URL)."""
         if isinstance(database, str):
             database = Database(database)
-        return cls(database, definitions)
+        return cls(database, definitions, **kwargs)
 
     # ------------------------------------------------------------ mapping protocol
     def __getitem__(self, model_name: str) -> type[BaseModel]:
@@ -114,6 +128,13 @@ class Registry(Mapping[str, type[BaseModel]]):
         cr = self.database.cursor()
         cr.registry = self
         return cr
+
+    def attach(self, cr: Cursor) -> None:
+        """Use this registry for the rest of ``cr``'s transaction (pending writes are flushed)."""
+        if cr.transaction is not None:
+            cr.transaction.flush()
+        cr.registry = self
+        cr.transaction = None
 
     @contextmanager
     def environment(
@@ -194,7 +215,7 @@ class Registry(Mapping[str, type[BaseModel]]):
                 "_abstract": first._abstract,
                 "_transient": first._transient,
                 "_definitions": tuple(defs[name]),
-                "_module": first.__dict__.get("_module") or _module_of(first),
+                "_module": first.__dict__.get("_module") or module_of(first),
             }
             cls = type(name, tuple(bases), attrs)
             cls._table = getattr(cls, "_table", "") or name.replace(".", "_")
@@ -267,15 +288,31 @@ class Registry(Mapping[str, type[BaseModel]]):
                 delegated.add(name)
             self.delegated_fields[(cls._name, link)] = delegated
         links = set((cls._inherits or {}).values())
+        owners = self._field_owners(cls)
         fields: dict[str, f.Field[Any]] = {}
         for name, field_templates in templates.items():
             field = f.Field.merge(field_templates)
             field.setup_base(cls, name)
+            field.module = owners.get(name, cls._module)
             if name in links:
                 field.copy = False  # a copy gets its own parent record
             setattr(cls, name, field)
             fields[name] = field
         cls._fields = fields
+
+    def _field_owners(self, cls: type[BaseModel]) -> dict[str, str | None]:
+        """Field name → the module whose definition brought the field to the model first."""
+        owners: dict[str, str | None] = {}
+        for definition in cls._definitions:
+            module = definition.__dict__.get("_module") or module_of(definition)
+            own = definition.__dict__
+            names = [attr for attr, value in own.items() if isinstance(value, f.Field)]
+            for parent in [*_as_list(own.get("_inherit")), *(own.get("_inherits") or {})]:
+                if parent != cls._name and parent in self.models:
+                    names.extend(self.models[parent]._fields)
+            for name in names:
+                owners.setdefault(name, module)
+        return owners
 
     def _build_table(self, cls: type[BaseModel]) -> None:
         table_name = cls._table
@@ -491,7 +528,7 @@ class Registry(Mapping[str, type[BaseModel]]):
         return None
 
 
-def _module_of(definition: type) -> str | None:
+def module_of(definition: type) -> str | None:
     """The addon a definition belongs to: ``modora.addons.<name>.…`` → ``name``."""
     parts = definition.__module__.split(".")
     if len(parts) >= 3 and parts[0] == "modora" and parts[1] == "addons":

@@ -62,6 +62,7 @@ select = [
 ignore = ["E501"]  # the formatter handles line length
 
 [tool.ruff.lint.per-file-ignores]
+"**/__manifest__.py" = ["B018"]  # a manifest is a single dict expression
 "**/tests/**" = ["S", "PERF", "PT011", "PT012", "PT018"]
 "tools/bench/**" = ["S", "PERF", "T20"]
 
@@ -88,7 +89,7 @@ filterwarnings = ["error::DeprecationWarning:modora.*"]
 # ---------------------------------------------------------------- pyright
 [tool.pyright]
 include = ["packages", "addons"]
-exclude = ["**/node_modules", "**/static/dist", "**/__pycache__", ".venv"]
+exclude = ["**/node_modules", "**/static/dist", "**/__pycache__", ".venv", "**/__manifest__.py"]
 pythonVersion = "3.13"
 typeCheckingMode = "basic"
 venvPath = "."

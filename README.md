@@ -5,8 +5,8 @@ You declare models as Python classes, extend them from other modules without for
 work with whole recordsets at a time. Modora handles caching, batch fetching, computed fields,
 access control and the database schema for you.
 
-> **Status: pre-alpha.** The ORM core runs on SQLite and PostgreSQL. The module loader,
-> server, React client and platform services are still being built; see [`PLAN.md`](PLAN.md).
+> **Status: pre-alpha.** The ORM core and the module system run on SQLite and PostgreSQL.
+> The server, React client and platform services are still being built; see [`PLAN.md`](PLAN.md).
 
 ## Why Modora
 

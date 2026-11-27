@@ -1,6 +1,6 @@
 # Modora Architecture
 
-> **Status:** the database layer and the ORM core (§4) are implemented (PLAN P2); the module system, server and client are next. Implementation order and progress are in [`PLAN.md`](PLAN.md).
+> **Status:** the database layer, the ORM core (§4) and the module system (§5, §7) are implemented (PLAN P2–P3); the server and client are next. Implementation order and progress are in [`PLAN.md`](PLAN.md).
 
 ---
 
@@ -299,10 +299,10 @@ Named binds work on both databases, and list values expand for `IN :ids`. Use `s
 ### 4.9 Access control
 A single model, **`sys.access`**, holds both model-level permissions and record-level rules:
 ```csv
-# addons/shop/.../security/access.csv
-id,model,group,operations,domain
-shop_order_user,shop.order,base.group_user,crud,"[('create_uid', '=', user.id)]"
-shop_order_manager,shop.order,shop.group_manager,crud,
+# addons/shop/.../security/sys.access.csv  (CSV data files are named after their model, §7)
+id,name,model,group_id,operations,domain
+shop_order_user,Own orders,shop.order,base.group_user,crud,"[('create_uid', '=', user.id)]"
+shop_order_manager,All orders,shop.order,group_manager,crud,
 ```
 `operations` uses the letters `c`reate, `r`ead, `u`pdate (write) and `d`elete (unlink). A row without `group` applies to every user. For a user and an operation:
 
@@ -373,7 +373,7 @@ site-packages/modora/
     ├── web/             # shipped in the `modora` wheel (+ prebuilt React bundle)
     └── shop/            # contributed by the `modora-shop` wheel
 ```
-Discovery = entry points ∪ `--addons-path` folders, so a module can be used from source during development or installed with `uv add modora-shop`. No source checkout is needed for production installs.
+Discovery = entry points ∪ `--addons-path` folders, so a module can be used from source during development or installed with `uv add modora-shop`. No source checkout is needed for production installs. An `--addons-path` folder holds addon folders directly and takes precedence over an installed addon of the same name: such folders are put first in `modora.addons.__path__`, and `modora/addons` folders found on `sys.path` (editable installs) are appended. The `modora` distribution declares `base` the same way. A module's model definitions are the model classes bound at module level in its package, in the order they were created.
 
 ### 5.2 Manifest
 ```python
@@ -383,13 +383,15 @@ Discovery = entry points ∪ `--addons-path` folders, so a module can be used fr
     "version": "0.1.0",
     "summary": "Orders and order lines",
     "depends": ["contact"],
-    "data": ["security/groups.py", "security/access.csv", "data/sequences.py"],
+    "data": ["security/groups.py", "security/sys.access.csv", "data/sequences.py"],
     "demo": ["demo/orders.py"],
     "license": "Apache-2.0",
     "application": True,
     "auto_install": False,
+    "post_init": "setup_defaults",     # a function of the addon package, called with env
 }
 ```
+The file is read with `ast.literal_eval`, never executed. Keys: `name` (required), `version` (numbers, `1.2.0`), `summary`, `description`, `author`, `website`, `category`, `license`, `depends`, `data`, `demo` (`.py`/`.csv` paths inside the addon), `application`, `auto_install` (`True`: when all `depends` are installed; a list: when those modules are), `installable`, and the hooks `pre_init` (before the schema sync), `post_init` (after the module's data) and `uninstall` (before its data and tables go), each naming a function of the addon package that receives `env`. Unknown keys and wrong types are errors that name the file.
 
 ### 5.3 Addon layout
 ```
@@ -401,7 +403,7 @@ addons/shop/
     ├── models/              # models (views may live here too, with @view)
     ├── views/               # optional: ui.* view definitions
     ├── data/  demo/         # Python records + CSV
-    ├── security/            # groups.py, access.csv
+    ├── security/            # groups.py, sys.access.csv
     ├── reports/             # modora.report components
     ├── controllers/         # @route controllers
     ├── static/dist/         # optional prebuilt React widgets
@@ -422,14 +424,20 @@ addons/shop/
 ### 5.5 Install / upgrade pipeline
 ```
 modora module install shop -d acme
- 1. resolve the dependency graph (manifest depends, topological order) → sys.module states
- 2. import packages, rebuild the Registry with the new module set
- 3. schema sync (SQLAlchemy Inspector + DDL): tables, columns, m2m tables, FKs, indexes, constraints
- 4. load data in manifest order: Python records · CSV · noupdate handling
- 5. compile views: run @view methods → ui tree → JSON arch → sys.view rows
- 6. run post_init hook, mark installed, bump the registry sequence (other workers reload)
+ 1. resolve the dependency graph (manifest depends, by depth then name) + auto_install modules
+ 2. import packages, compose a new Registry with the new module set
+ 3. pre_init hooks of new modules (pre-migrations of upgraded ones)
+ 4. schema sync (SQLAlchemy Inspector + DDL): tables, columns, m2m tables, FKs, indexes, constraints;
+    then drop the tables/columns that sys.model(.field) records but the registry no longer has
+ 5. reflect the registry in sys.model / sys.model.field; refresh the sys.module catalogue
+ 6. per module, in order: data files (Python records · CSV · noupdate handling) + demo files,
+    then the post_init hook (post-migrations); the module is marked installed
+ 7. compile views: run @view methods → ui tree → JSON arch → sys.view rows (P6)
+ 8. end-migrations, then bump the registry sequence (other workers reload)
 ```
-Upgrade (`-u`) runs `migrations/<version>/pre_*.py`, then steps 2–5, then `post_*.py` and `end_*.py`. Uninstall drops the module's tables and columns, data and views.
+Every operation runs in one transaction (on SQLite, a table rebuild commits early). Upgrade runs `migrations/<version>/pre_*.py`, then steps 2–7, then `post_*.py` and `end_*.py`, for the versions above the installed one up to the manifest's, oldest first. Each script defines `migrate(env, version)` (`version` is the one installed before; `pre_*` scripts run before the schema sync, so they should use `env.cr` and SQL). Upgrades also install dependencies a new version added, and drop the columns and tables of fields and models it removed. Uninstall also removes every installed module depending on the ones named: it runs `uninstall` hooks, deletes the records their data files created (records of tables about to be dropped go with the table), drops their tables, columns and relation tables, and deletes their external ids.
+
+`sys.model` and `sys.model.field` record each model's table and owning module, and each field's owning module (the first definition that brought it to the model), column and relation table; the loader uses them to know what to drop. The registry sequence lives in the `sys_registry_signal` table: `modora.modules.Registries` keeps one registry per database and process, checks the sequence (one query) on each `get`, and rebuilds the registry when another process changed the modules.
 
 ---
 
@@ -536,9 +544,11 @@ RECORDS = [
            line_ids=[Command.create({"product": "Pen", "quantity": 3, "price": 2.5})]),
 ]
 ```
-- Helpers: `record()`, `ref()`, `Command`, `call(model, method, *args)`, `delete(ext_id)`, `menu(...)`, `action(...)`.
-- Use CSV for large tables (`access.csv`, countries, currencies), because it is the fastest format to bulk-load.
-- `env.ref("shop.demo_order_1")` returns the record. External IDs make data upgradable and referable across modules.
+- Helpers: `record()`, `ref()`, `Command`, `call(model, method, *args)`, `delete(ext_id)`, `menu(...)`, `action(...)`. `ref()` works anywhere in the values, including inside commands. External ids are `name` (current module) or `module.name`; a module may update another module's record without taking it over.
+- Install loads every record. Upgrade skips the records of files with `NOUPDATE = True` (missing ones are recreated), rewrites the others, and deletes the module's updatable records that no data file mentions any more. `call()` and `delete()` run on install, and on upgrade unless the file is `NOUPDATE`. Demo files load when the module is installed `--with-demo`, and again on upgrades of such a module.
+- CSV files are named after their model (`security/sys.access.csv`). The `id` column holds external ids, Many2one cells hold the target's external id, x2many cells hold external ids separated by spaces or commas, and empty cells mean no value. CSV records are always updatable.
+- Consecutive new records of a model are created with one `create` call (300 CSV rows: one `INSERT` for the records, one for their external ids), so CSV is the format for large tables (access rules, countries, currencies).
+- `env.ref("shop.demo_order_1")` returns the record. External IDs make data upgradable and referable across modules. Errors name the file, the line (CSV) and the external id.
 
 ---
 

@@ -31,6 +31,9 @@ postgresql = ["psycopg[binary]>=3.2"]
 [project.scripts]
 modora = "modora.cli:main"
 
+[project.entry-points."modora.addons"]
+base = "modora.addons.base"
+
 [project.urls]
 Repository = "https://github.com/BytesRaw/modora"
 

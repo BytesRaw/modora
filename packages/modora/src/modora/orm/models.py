@@ -42,6 +42,7 @@ __all__ = [
 
 PREFETCH_MAX = f.PREFETCH_MAX
 MAGIC_FIELDS = ("create_uid", "create_date", "write_uid", "write_date")
+_definition_counter = itertools.count()  # orders model definitions by creation
 _AGGREGATES = {"sum", "avg", "min", "max", "count", "count_distinct", "bool_and", "bool_or"}
 
 
@@ -123,7 +124,13 @@ class BaseModel:
         # modules are unknown to type checkers, so attribute access on records is untyped.
         def __getattr__(self, name: str) -> Any: ...
 
+    _definition_index: ClassVar[int] = 0
+
     # ================================================================ construction
+    def __init_subclass__(cls, **kwargs: Any) -> None:
+        super().__init_subclass__(**kwargs)
+        cls._definition_index = next(_definition_counter)
+
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         raise TypeError("recordsets are created through an environment: env['model.name']")
 

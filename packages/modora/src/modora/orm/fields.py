@@ -111,6 +111,7 @@ class Field[T]:
     ondelete: Any = None
     domain: Any = None
     related_field: Any = None
+    module: str | None = None  # the module that added the field to its model (set by the registry)
 
     def __init__(self, string: str | None = None, **kwargs: Any) -> None:
         if string is not None:

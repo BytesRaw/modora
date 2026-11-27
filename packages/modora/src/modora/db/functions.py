@@ -14,7 +14,7 @@ from sqlalchemy.ext.compiler import compiles
 from sqlalchemy.sql.expression import ColumnElement
 from sqlalchemy.sql.functions import FunctionElement
 
-__all__ = ["GRANULARITIES", "date_trunc", "in_ids"]
+__all__ = ["GRANULARITIES", "date_trunc", "in_ids", "sync_id_sequence"]
 
 GRANULARITIES = ("day", "week", "month", "quarter", "year")
 
@@ -97,3 +97,16 @@ def _in_ids_pg(element: in_ids, compiler: Any, **kw: Any) -> str:
     literal = "{" + ",".join(map(str, element.ids)) + "}"
     array = sa.cast(sa.bindparam(None, literal, type_=sa.Text()), ARRAY(sa.Integer()))
     return compiler.process(element.column == sa.any_(array), **kw)
+
+
+def sync_id_sequence(cr: Any, table: sa.Table) -> None:
+    """After rows were inserted with explicit ids, make new ids continue after the largest.
+
+    PostgreSQL keeps a separate sequence for ``SERIAL`` columns; SQLite derives new ids from the
+    largest one, so nothing is needed there.
+    """
+    if cr.dialect != "postgresql":
+        return
+    largest = sa.select(sa.func.max(table.c.id)).scalar_subquery()
+    sequence = sa.func.pg_get_serial_sequence(table.name, "id")
+    cr.execute(sa.select(sa.func.setval(sequence, sa.func.greatest(largest, 1))))

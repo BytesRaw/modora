@@ -13,7 +13,7 @@
 | P0 | Decisions | — | ☑ (8/8) |
 | P1 | Repository and tooling | — | ◐ (4/6, P1.3 + P1.6 wait for the first CI run) |
 | P2 | ORM core | — | ◐ (11/12; green on SQLite and PostgreSQL 17, 184 tests; P2.12 waits for the first CI run) |
-| P3 | Module system and data loader | — | ☐ |
+| P3 | Module system and data loader | — | ☑ (5/5; green on SQLite and PostgreSQL 17) |
 | P4 | `base` addon + shell | **M1: `modora shell` on SQLite and PostgreSQL** | ☐ |
 | P5 | Server, sessions, RPC, REST | — | ☐ |
 | P6 | Views and React client | **M2: `contact` app usable in the browser** | ☐ |
@@ -57,11 +57,11 @@
 - [~] **P2.12 Performance contracts** (`assert_query_count` contracts on 10k records in `tests/orm/test_performance.py`; `tools/bench/bench_orm.py` + `baseline.json`, compared as ratios to a Core reference; CI gate written, waiting for the first CI run): `assertQueryCount`, baselines for create/read/write/compute of 10k records. *Done when:* CI fails on a regression of more than 20%.
 
 ## P3: Module system and data loader
-- [ ] **P3.1 Discovery:** entry points (`modora.addons`) ∪ `--addons-path`; `modora.addons.__path__` extension. *Done when:* an addon from a wheel and one from a folder both import as `modora.addons.<name>`.
-- [ ] **P3.2 Manifest:** parse and validate keys (ARCHITECTURE §5.2). *Done when:* invalid manifests produce clear errors.
-- [ ] **P3.3 Loader:** dependency graph, `sys.module` states, install / upgrade / uninstall, `pre_init`/`post_init`/`uninstall` hooks, registry rebuild + sequence signalling between workers. *Done when:* install → uninstall → reinstall of a test module leaves no leftover tables or external IDs.
-- [ ] **P3.4 Data loader:** Python data modules (`record`, `ref`, `Command`, `call`, `delete`, `menu`, `action`) + CSV, `NOUPDATE`, demo data with `--with-demo`, `sys.external_id`. *Done when:* the loader tests pass (update vs noupdate, references across modules).
-- [ ] **P3.5 Migrations:** `migrations/<version>/{pre,post,end}_*.py`. *Done when:* upgrading a test module from 0.1 to 0.2 runs its scripts in order.
+- [x] **P3.1 Discovery:** entry points (`modora.addons`) ∪ `--addons-path`; `modora.addons.__path__` extension (`modora.modules.discovery`; addons-path folders win over installed addons; `base` is declared as an entry point of the `modora` distribution). *Done when:* an addon from a wheel and one from a folder both import as `modora.addons.<name>`.
+- [x] **P3.2 Manifest:** parse and validate keys (ARCHITECTURE §5.2; `ast.literal_eval`, never executed). *Done when:* invalid manifests produce clear errors.
+- [x] **P3.3 Loader:** dependency graph, `sys.module` states, install / upgrade / uninstall, `pre_init`/`post_init`/`uninstall` hooks, registry rebuild + sequence signalling between workers (`modora.modules.Loader`, `Registries`; `sys.module`, `sys.module.dependency`, `sys.model` and `sys.model.field` added to `base` because the loader needs them to know what each module owns). *Done when:* install → uninstall → reinstall of a test module leaves no leftover tables or external IDs.
+- [x] **P3.4 Data loader:** Python data modules (`record`, `ref`, `Command`, `call`, `delete`, `menu`, `action`) + CSV (named after the model), `NOUPDATE`, demo data with `--with-demo`, `sys.external_id`, obsolete records deleted on upgrade, batched creates. *Done when:* the loader tests pass (update vs noupdate, references across modules).
+- [x] **P3.5 Migrations:** `migrations/<version>/{pre,post,end}_*.py`, each with `migrate(env, version)`. *Done when:* upgrading a test module from 0.1 to 0.2 runs its scripts in order.
 
 ## P4: `base` addon + shell (Milestone M1)
 - [ ] **P4.1** `base` framework models (`sys.*`, `auth.user`, `auth.group`, `org.company`; ARCHITECTURE §5.4).

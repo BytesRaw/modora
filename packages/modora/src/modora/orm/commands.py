@@ -57,7 +57,7 @@ class Command:
         return ("clear", 0, None)
 
     @staticmethod
-    def set(record_ids: Iterable[int]) -> CommandTuple:
+    def set(record_ids: Iterable[Any]) -> CommandTuple:
         """Replace all links by ``record_ids``."""
         return ("set", 0, list(record_ids))
 

@@ -1,0 +1,75 @@
+# SPDX-License-Identifier: Apache-2.0
+"""One registry per database, shared by the threads of a process.
+
+A registry is built on first use. Every module operation bumps the database's registry
+sequence (``sys_registry_signal``); :meth:`Registries.get` compares it with the sequence the
+registry was built at (one small query) and rebuilds when another process installed, upgraded
+or uninstalled modules.
+"""
+
+from __future__ import annotations
+
+import threading
+from collections.abc import Iterable
+from pathlib import Path
+
+from modora.db import Database
+from modora.modules.loader import Loader, read_sequence
+from modora.orm.registry import Registry
+
+__all__ = ["Registries"]
+
+
+class Registries:
+    """Registries by database URL, thread-safe."""
+
+    def __init__(
+        self, *, addons_path: Iterable[str | Path] = (), data_dir: str | Path | None = None
+    ) -> None:
+        self.addons_path = tuple(addons_path)
+        self.data_dir = data_dir
+        self._lock = threading.Lock()
+        self._db_locks: dict[str, threading.Lock] = {}
+        self._loaders: dict[str, Loader] = {}
+        self._registries: dict[str, Registry] = {}
+
+    def loader(self, database: str | Database) -> Loader:
+        """The loader of a database (created once)."""
+        key = _key(database)
+        with self._lock:
+            loader = self._loaders.get(key)
+            if loader is None:
+                loader = Loader(database, addons_path=self.addons_path, data_dir=self.data_dir)
+                self._loaders[key] = loader
+                self._db_locks[key] = threading.Lock()
+            return loader
+
+    def get(self, database: str | Database) -> Registry:
+        """The up-to-date registry of ``database``."""
+        loader = self.loader(database)
+        key = _key(database)
+        with self._db_locks[key]:
+            registry = self._registries.get(key)
+            if registry is not None:
+                with loader.database.cursor() as cr:
+                    if read_sequence(cr) == registry.sequence:
+                        return registry
+            registry = loader.registry()
+            self._registries[key] = registry
+            return registry
+
+    def discard(self, database: str | Database) -> None:
+        """Forget the registry of ``database`` (rebuilt on next use) and close its pool."""
+        key = _key(database)
+        with self._lock:
+            self._registries.pop(key, None)
+            loader = self._loaders.pop(key, None)
+            self._db_locks.pop(key, None)
+        if loader is not None:
+            loader.database.dispose()
+
+
+def _key(database: str | Database) -> str:
+    if isinstance(database, Database):
+        return database.url.render_as_string(hide_password=False)
+    return database

@@ -1,0 +1,278 @@
+# SPDX-License-Identifier: Apache-2.0
+"""P3.3: the module loader (install, upgrade, uninstall, hooks, registry signalling)."""
+
+import importlib
+
+import pytest
+
+from modora.modules import DatabaseNotInitialized, ModuleError, Registries, read_sequence
+from modora.orm import SUPERUSER_ID
+
+LIBRARY_MODELS = """
+from modora import fields, models
+
+
+class Book(models.Model):
+    _name = "library.book"
+    _description = "Book"
+
+    name = fields.Char(required=True)
+    pages = fields.Integer()
+    reader_group_ids = fields.Many2many("auth.group", string="Reader groups")
+
+
+class User(models.Model):
+    _inherit = "auth.user"
+
+    favourite_book_id = fields.Many2one("library.book")
+    library_card = fields.Char(index=True)
+"""
+
+LIBRARY_DATA = """
+from modora.data import Command, record, ref
+
+RECORDS = [
+    record("group_librarian", "auth.group", name="Librarian"),
+    record("book_intro", "library.book", name="Introduction", pages=120,
+           reader_group_ids=[Command.link(ref("group_librarian"))]),
+]
+"""
+
+LIBRARY_HOOKS = """
+from . import models
+
+CALLS = []
+
+
+def before(env):
+    CALLS.append(("pre_init", "library_book" in env.registry.metadata.tables))
+
+
+def after(env):
+    CALLS.append(("post_init", env["library.book"].search_count([])))
+
+
+def goodbye(env):
+    CALLS.append(("uninstall", env["library.book"].search_count([])))
+"""
+
+
+@pytest.fixture
+def library(write_addon):
+    return write_addon(
+        "library",
+        {
+            "depends": ["base"],
+            "data": ["data/books.py", "security/sys.access.csv"],
+            "pre_init": "before",
+            "post_init": "after",
+            "uninstall": "goodbye",
+        },
+        {
+            "__init__.py": LIBRARY_HOOKS,
+            "models.py": LIBRARY_MODELS,
+            "data/books.py": LIBRARY_DATA,
+            "security/sys.access.csv": (
+                "id,name,model,group_id,operations\n"
+                "access_book,Books,library.book,group_librarian,crud\n"
+            ),
+        },
+    )
+
+
+def test_init_creates_base(make_loader, table_names):
+    loader = make_loader()
+    assert not loader.is_initialized()
+    with pytest.raises(DatabaseNotInitialized, match="modora db init"):
+        loader.installed()
+    registry = loader.init()
+    assert registry.modules == ("base",)
+    assert {"sys_module", "sys_model", "auth_user", "sys_registry_signal"} <= table_names()
+    with registry.environment() as env:
+        root = env["auth.user"].with_context(active_test=False).browse(SUPERUSER_ID)
+        assert root.login == "__system__"
+        assert env.ref("base.user_root") == root
+        base = env["sys.module"].search([("name", "=", "base")])
+        assert (base.state, base.version) == ("installed", "0.1.0")
+        model = env["sys.model"].search([("name", "=", "auth.user")])
+        assert model.table == "auth_user"
+        assert {"login", "group_ids", "create_uid"} <= set(model.field_ids.mapped("name"))
+    assert set(loader.installed()) == {"base"}
+    with pytest.raises(ModuleError, match="already initialized"):
+        loader.init()
+
+
+def test_install_uninstall_reinstall_leaves_nothing(
+    make_loader, library, table_names, column_names
+):
+    loader = make_loader()
+    loader.init()
+    tables_before = table_names()
+    user_columns_before = column_names("auth_user")
+
+    registry = loader.install(["library"])
+    assert registry.modules == ("base", "library")
+    assert {"library_book", "auth_group_library_book_rel"} <= table_names()
+    assert {"favourite_book_id", "library_card"} <= column_names("auth_user")
+    with registry.environment() as env:
+        book = env.ref("library.book_intro")
+        assert book.reader_group_ids == env.ref("library.group_librarian")
+        access = env.ref("library.access_book")
+        assert (access.model, access.group_id.name) == ("library.book", "Librarian")
+        assert env["sys.model.field"].search_count([("module", "=", "library")]) > 0
+        assert env["sys.module"].search([("name", "=", "library")]).state == "installed"
+
+    def leftovers():
+        with loader.registry().environment() as env:
+            return {
+                "xids": env["sys.external_id"].search_count([("module", "=", "library")]),
+                "groups": env["auth.group"].search_count([("name", "=", "Librarian")]),
+                "access": env["sys.access"].search_count([("model", "=", "library.book")]),
+                "models": env["sys.model"].search_count([("name", "=like", "library.%")]),
+                "fields": env["sys.model.field"].search_count([("module", "=", "library")]),
+            }
+
+    for _round in range(2):  # install → uninstall → reinstall → uninstall
+        registry = loader.uninstall(["library"])
+        assert registry.modules == ("base",)
+        assert table_names() == tables_before
+        assert column_names("auth_user") == user_columns_before
+        assert leftovers() == dict.fromkeys(leftovers(), 0)
+        registry = loader.install(["library"])
+        with registry.environment() as env:
+            assert env.ref("library.book_intro").pages == 120
+            assert env["auth.group"].search_count([("name", "=", "Librarian")]) == 1
+    loader.uninstall(["library"])
+    assert table_names() == tables_before
+
+
+def test_hooks_run_in_order(make_loader, library):
+    loader = make_loader()
+    loader.init()
+    loader.install(["library"])
+    package = importlib.import_module("modora.addons.library")
+
+    assert package.CALLS == [("pre_init", True), ("post_init", 1)]
+    loader.uninstall(["library"])
+    assert package.CALLS[-1] == ("uninstall", 1)
+
+
+def test_dependencies_and_dependents(make_loader, write_addon, table_names):
+    write_addon("aa", {"depends": ["base"]}, {"__init__.py": MODEL.format(name="aa.thing")})
+    write_addon("bb", {"depends": ["aa"]}, {"__init__.py": MODEL.format(name="bb.thing")})
+    loader = make_loader()
+    loader.init()
+    registry = loader.install(["bb"])  # pulls aa in
+    assert registry.modules == ("base", "aa", "bb")
+    assert {"aa_thing", "bb_thing"} <= table_names()
+    registry = loader.uninstall(["aa"])  # takes bb with it
+    assert registry.modules == ("base",)
+    assert not {"aa_thing", "bb_thing"} & table_names()
+    with pytest.raises(ModuleError, match="base module cannot be uninstalled"):
+        loader.uninstall(["base"])
+    with pytest.raises(ModuleError, match="'aa' is not installed"):
+        loader.uninstall(["aa"])
+    with pytest.raises(ModuleError, match="'zz' is not available"):
+        loader.install(["zz"])
+
+
+MODEL = """
+from modora import fields, models
+
+
+class Thing(models.Model):
+    _name = "{name}"
+
+    name = fields.Char()
+"""
+
+
+def test_auto_install(make_loader, write_addon):
+    write_addon("left", {"depends": ["base"]})
+    write_addon("right", {"depends": ["base"]})
+    write_addon("bridge", {"depends": ["left", "right"], "auto_install": True})
+    loader = make_loader()
+    loader.init()
+    assert loader.install(["left"]).modules == ("base", "left")
+    assert loader.install(["right"]).modules == ("base", "left", "right", "bridge")
+
+
+def test_not_installable(make_loader, write_addon):
+    write_addon("frozen", {"installable": False})
+    loader = make_loader()
+    loader.init()
+    with pytest.raises(ModuleError, match="'frozen' is not installable"):
+        loader.install(["frozen"])
+
+
+def test_upgrade_drops_removed_fields_and_models(
+    make_loader, write_addon, table_names, column_names
+):
+    source = (
+        MODEL.format(name="evo.thing")
+        + "    size = fields.Integer()\n"
+        + ("\n\nclass Gone(models.Model):\n    _name = 'evo.gone'\n")
+    )
+    write_addon("evo", {"depends": ["base"]}, {"__init__.py": source})
+    loader = make_loader()
+    loader.init()
+    loader.install(["evo"])
+    assert "size" in column_names("evo_thing")
+    assert "evo_gone" in table_names()
+
+    write_addon("evo", {"depends": ["base"], "version": "0.2.0"},
+                {"__init__.py": MODEL.format(name="evo.thing") + "    weight = fields.Float()\n"})  # fmt: skip
+    loader = make_loader()
+    registry = loader.upgrade(["evo"])
+    assert column_names("evo_thing") >= {"name", "weight"}
+    assert "size" not in column_names("evo_thing")
+    assert "evo_gone" not in table_names()
+    assert loader.installed()["evo"].version == "0.2.0"
+    with registry.environment() as env:
+        assert not env["sys.model"].search([("name", "=", "evo.gone")])
+        assert not env["sys.model.field"].search(
+            [("model", "=", "evo.thing"), ("name", "=", "size")]
+        )
+
+
+def test_upgrade_installs_new_dependencies(make_loader, write_addon):
+    write_addon("core_x", {"depends": ["base"]})
+    write_addon("app_x", {"depends": ["base"]})
+    loader = make_loader()
+    loader.init()
+    loader.install(["app_x"])
+    write_addon("app_x", {"depends": ["core_x"], "version": "0.2.0"})
+    loader = make_loader()
+    assert loader.upgrade(["app_x"]).modules == ("base", "core_x", "app_x")
+    assert set(loader.installed()) == {"base", "core_x", "app_x"}
+
+
+def test_registry_sequence_signals_other_processes(make_loader, write_addon):
+    write_addon("sig", {"depends": ["base"]}, {"__init__.py": MODEL.format(name="sig.thing")})
+    loader = make_loader()
+    loader.init()
+    registries = Registries(addons_path=[make_loader().addons["sig"].path.parent])
+    first = registries.get(loader.database)
+    assert registries.get(loader.database) is first  # unchanged: same registry
+    assert "sig.thing" not in first
+    other = make_loader()  # another process installs a module
+    other.install(["sig"])
+    with loader.database.cursor() as cr:
+        assert read_sequence(cr) == first.sequence + 1
+    second = registries.get(loader.database)
+    assert second is not first
+    assert "sig.thing" in second
+
+
+def test_install_failure_rolls_back(make_loader, write_addon):
+    write_addon(
+        "broken",
+        {"depends": ["base"], "data": ["data.py"]},
+        {"__init__.py": MODEL.format(name="broken.thing"),
+         "data.py": "from modora.data import record\nRECORDS = [record('x', 'broken.nope')]\n"},
+    )  # fmt: skip
+    loader = make_loader()
+    loader.init()
+    with pytest.raises(Exception, match=r"unknown model 'broken\.nope'"):
+        loader.install(["broken"])
+    assert set(loader.installed()) == {"base"}
