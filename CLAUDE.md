@@ -5,7 +5,7 @@ Guidance for AI coding agents (and humans) working in this repository.
 ## Project in one paragraph
 Modora is an open-source (**Apache-2.0**) Python framework for modular business applications. It is a batch-oriented ORM (`_name`/`_inherit` models, recordsets, `self.env`, `@api.depends`, domains) plus a module system (manifests, dependencies, entry-point discovery), Python-defined views rendered by a React client, and a fast runtime (Granian, Starlette, SQLAlchemy Core, orjson, Typst). It supports PostgreSQL (production) and SQLite (development and tests).
 
-**Status:** design and dev tooling are done. Implementation starts at `PLAN.md` **P1.4** (then P1.5 and P2). P0.2 (`CONTRIBUTING.md`) and P0.8 (README) can be done anytime. **P0.4–P0.6 wait for the maintainer's confirmation**; until then, follow the defaults in ARCHITECTURE.md.
+**Status:** design and dev tooling are done. P0 (decisions) is complete. Continue with the first unchecked task in `PLAN.md`.
 
 ## Source of truth: read these first
 | File | Use it for |
@@ -20,7 +20,8 @@ Modora is an open-source (**Apache-2.0**) Python framework for modular business 
 4. **Licensing.** Every new source file starts with `# SPDX-License-Identifier: Apache-2.0` (or `// SPDX-…` for TS/JS). New dependencies must have an OSI-approved license compatible with Apache-2.0; record notable ones in `NOTICE`.
 5. **No SQLAlchemy ORM.** Use SQLAlchemy **Core** only (engine, pool, expressions, `Inspector`, DDL). Measured 7–34× slower otherwise (ARCHITECTURE §12).
 6. **SQL safety.** Always use bind parameters; never build SQL from f-strings or `%` with values (ruff `S608` is enabled).
-7. **Git.** Don't commit or push unless asked. When asked, work on a branch (`p2-1-db-layer`), and sign off commits (`git commit -s`, DCO).
+7. **Git.** Commit directly to `main`, one commit per finished task or task group, with the task IDs in the subject (`P2.4: environment and recordsets`). Sign off every commit (`git commit -s`, DCO). Don't push unless asked.
+8. **No AI references in commits.** Commit messages, trailers and PR descriptions must not mention AI tools or assistants: no `Co-Authored-By:` lines for them, no "generated with" footers. The only trailer is the DCO `Signed-off-by:`.
 
 ## Environment
 - **OS:** Windows 11. Shells: PowerShell (primary) and Git Bash. Paths in code: `pathlib`, never hard-coded separators.

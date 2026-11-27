@@ -10,7 +10,7 @@
 
 | Phase | Goal | Milestone | Status |
 |---|---|---|---|
-| P0 | Decisions | — | ◐ (3/8) |
+| P0 | Decisions | — | ☑ (8/8) |
 | P1 | Repository and tooling | — | ◐ (2/6) |
 | P2 | ORM core | — | ☐ |
 | P3 | Module system and data loader | — | ☐ |
@@ -26,13 +26,13 @@
 
 ## P0: Decisions
 - [x] **P0.1 License:** **Apache-2.0** for every Modora package, with no open-core split. Chosen over MIT for its patent grant and contribution terms, which help as the project grows. `LICENSE` + `NOTICE` added; `license = "Apache-2.0"` goes into each `pyproject.toml` as part of P1.1.
-- [ ] **P0.2 Contribution policy:** clean-room rule + DCO sign-off + OSI-only dependency licenses, written in `CONTRIBUTING.md`. *Done when:* committed; the CI license check is planned in P1.3.
+- [x] **P0.2 Contribution policy:** clean-room rule + DCO sign-off + OSI-only dependency licenses, written in `CONTRIBUTING.md`. *Done when:* committed; the CI license check is planned in P1.3.
 - [x] **P0.3 Naming:** core model namespaces `sys.*`, `auth.*`, `org.*`, `locale.*`, `contact.*` (ARCHITECTURE §5.4) and magic columns `create_uid`, `create_date`, `write_uid`, `write_date` (§4.10) are final.
-- [ ] **P0.4 Multi-DB:** one server serving many DBs (registry per DB, `dbfilter`). *Done when:* confirmed.
-- [ ] **P0.5 Frontend:** React 19 + TanStack. *Done when:* confirmed.
-- [ ] **P0.6 Concurrency model:** sync ORM in a thread pool under ASGI, process workers, thread-safe code. *Done when:* confirmed.
+- [x] **P0.4 Multi-DB:** one server serving many DBs (registry per DB, `dbfilter`). **Confirmed.** Each database gets its own `Registry` (its own installed module set, composed classes and SQLAlchemy metadata), built lazily on first use and guarded by a lock. Requests pick the DB by host/`dbfilter`/header; a single-DB deployment is just `dbfilter` matching one name. This is what lets SaaS-style hosting and per-tenant module sets scale without separate processes.
+- [x] **P0.5 Frontend:** React 19 + TanStack. **Confirmed.** React 19 + TypeScript + Vite, TanStack Query/Router/Table/Virtual, Radix UI primitives. It has the largest ecosystem for third-party widgets, virtualized lists handle 10k+ rows, and the client stays a metadata interpreter so addons ship prebuilt widgets through the import map (ARCHITECTURE §10).
+- [x] **P0.6 Concurrency model:** sync ORM in a thread pool under ASGI, process workers, thread-safe code. **Confirmed.** The ORM API stays synchronous (lazy relational reads need it, §3.3); Starlette runs handlers in a thread pool, Granian scales with worker processes, and the code is thread-safe from day 1 (no mutable module-level state, per-DB registries, one env per request) so the free-threaded build can become the default once P9.5 measures it.
 - [x] **P0.7 Private notes:** personal concept and reference notes stay local and are git-ignored (`.gitignore` → "Private notes" section).
-- [ ] **P0.8 README:** project pitch, feature overview and quick start. *Done when:* committed.
+- [x] **P0.8 README:** project pitch, feature overview and quick start. *Done when:* committed.
 
 ## P1: Repository and tooling
 - [x] **P1.1** uv workspace: `packages/modora` (core, src layout), `addons/*` (one distribution per first-party addon), `tools/`. `frontend/` is created in P6.4. *Done when:* `uv sync` works on a clean checkout.

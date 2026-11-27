@@ -1,0 +1,124 @@
+# Modora
+
+**Modora** is an open-source (Apache-2.0) Python framework for modular business applications.
+You declare models as Python classes, extend them from other modules without forking them, and
+work with whole recordsets at a time. Modora handles caching, batch fetching, computed fields,
+access control and the database schema for you.
+
+> **Status: pre-alpha.** The ORM core runs on SQLite and PostgreSQL. The module loader,
+> server, React client and platform services are still being built; see [`PLAN.md`](PLAN.md).
+
+## Why Modora
+
+- **Modular by design.** Modules declare models; other modules extend them in place
+  (`_inherit`) and override methods with `super()`. Each database composes its own classes
+  from the modules installed in it, so two databases on one server can run different apps.
+- **Batch first.** Every ORM operation works on recordsets with a constant number of queries.
+  Reading `order.customer_id.name` in a loop over 10,000 orders runs one query, not 10,000.
+- **Computed fields with declared dependencies.** `@api.depends("line_ids.subtotal")`
+  recomputes exactly the records that changed, across relations, in batches.
+- **One database, no extra services.** PostgreSQL in production, SQLite for development and
+  tests. Jobs, cron, sessions and the notification bus will live in the database too.
+- **Fast runtime.** SQLAlchemy Core (never its ORM), orjson, Granian, Typst. Performance
+  contracts (`assert_query_count`, CI benchmarks) keep it that way.
+- **Clean-room and Apache-2.0.** Written from scratch, with no open-core split.
+
+## A taste of the ORM
+
+```python
+from modora import api, fields, models
+from modora.exceptions import UserError
+
+
+class Order(models.Model):
+    _name = "shop.order"
+    _description = "Shop Order"
+    _order = "date desc, id desc"
+
+    name = fields.Char(required=True, default="New")
+    date = fields.Datetime(default=fields.Datetime.now)
+    line_ids = fields.One2many("shop.order.line", "order_id")
+    state = fields.Selection([("draft", "Draft"), ("confirmed", "Confirmed")], default="draft")
+    amount_total = fields.Float(compute="_compute_amount_total", store=True)
+
+    @api.depends("line_ids.subtotal")
+    def _compute_amount_total(self):
+        for order in self:
+            order.amount_total = sum(order.line_ids.mapped("subtotal"))
+
+    def action_confirm(self):
+        self.write({"state": "confirmed"})
+
+
+class OrderLine(models.Model):
+    _name = "shop.order.line"
+
+    order_id = fields.Many2one("shop.order", required=True, ondelete="cascade")
+    product = fields.Char(required=True)
+    quantity = fields.Float(default=1.0)
+    price = fields.Float()
+    subtotal = fields.Float(compute="_compute_subtotal", store=True)
+
+    @api.depends("quantity", "price")
+    def _compute_subtotal(self):
+        for line in self:
+            line.subtotal = line.quantity * line.price
+```
+
+```python
+from modora import Command
+from modora.orm import Registry
+
+registry = Registry.build("sqlite:///shop.db", [Order, OrderLine])
+registry.sync_schema()
+
+with registry.environment() as env:          # one transaction, committed on exit
+    order = env["shop.order"].create({
+        "line_ids": [Command.create({"product": "Pen", "quantity": 3, "price": 2.5})],
+    })
+    assert order.amount_total == 7.5
+    env["shop.order"].search([("amount_total", ">", 5)]).action_confirm()
+```
+
+A second module can extend the order without touching the original code:
+
+```python
+class OrderDiscount(models.Model):
+    _inherit = "shop.order"
+
+    discount = fields.Float()
+
+    def action_confirm(self):
+        if self.filtered(lambda o: o.discount > 50):
+            raise UserError("Discounts above 50% need approval.")
+        return super().action_confirm()
+```
+
+## Quick start (development)
+
+You need [uv](https://docs.astral.sh/uv/). It installs Python 3.13+ for you.
+
+```bash
+git clone https://github.com/BytesRaw/modora.git
+cd modora
+uv sync                  # virtual environment with dev tools
+uv run pytest            # test suite on SQLite
+uv run modora --help     # command-line interface
+```
+
+To run the tests on PostgreSQL as well:
+
+```bash
+export MODORA_TEST_PG_URL=postgresql://modora:modora@localhost:5432/modora_test
+uv run pytest --db=pg
+```
+
+## Documentation
+
+- [`ARCHITECTURE.md`](ARCHITECTURE.md): the design (ORM semantics, module system, views, APIs)
+- [`PLAN.md`](PLAN.md): the implementation plan and progress
+- [`CONTRIBUTING.md`](CONTRIBUTING.md): clean-room rule, DCO sign-off and the dev workflow
+
+## License
+
+Apache License 2.0. See [`LICENSE`](LICENSE) and [`NOTICE`](NOTICE).
