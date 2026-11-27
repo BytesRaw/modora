@@ -28,7 +28,7 @@ Modora is an open-source (**Apache-2.0**) Python framework for modular business 
 - **Python:** 3.14 (`.python-version`), supported `>=3.13`. A free-threaded 3.14t is also installed (`uv run --python 3.14t …`).
 - **uv** manages everything. Don't use bare `pip` or `python` for project work.
 - **Node 22** is installed for the future frontend (P6). pnpm is not installed yet (`npm i -g pnpm` when P6 starts).
-- **PostgreSQL 15** runs locally on `localhost:5432` (needs credentials, see below). Docker is **not** available.
+- **PostgreSQL 17** runs locally on `localhost:5433` with role `modora` / password `modora`; use its databases `modora_test` (tests) and `modora_bench` (benchmarks) and leave the other databases on that server alone. (A PostgreSQL 15 on `localhost:5432` has no `modora` role.) Docker is **not** available.
 - **No Rust toolchain** yet. It's needed only from P9.3 (`rustup`).
 
 ## Repository layout
@@ -67,14 +67,11 @@ UV_NO_GROUP=pg uv run --python 3.14t …  # free-threaded: psycopg's binary driv
 
 ## Testing
 - **Default backend is SQLite:** the `db_url` fixture gives a throw-away SQLite file per session.
-- **PostgreSQL:** set `MODORA_TEST_PG_URL` and choose the backend with `--db=pg` (or `MODORA_TEST_DB=pg`):
+- **PostgreSQL:** set `MODORA_TEST_PG_URL` and choose the backend with `--db=pg` (or `MODORA_TEST_DB=pg`). Each test gets its own schema, dropped afterwards:
   ```powershell
-  # one-time, as the postgres superuser (asks for its password)
-  psql -U postgres -h localhost -c "CREATE ROLE modora LOGIN PASSWORD 'modora' CREATEDB;"
-  psql -U postgres -h localhost -c "CREATE DATABASE modora_test OWNER modora;"
-  # per shell
-  $env:MODORA_TEST_PG_URL = "postgresql://modora:modora@localhost:5432/modora_test"
+  $env:MODORA_TEST_PG_URL = "postgresql://modora:modora@localhost:5433/modora_test"
   uv run pytest --db=pg
+  uv run --group bench python tools/bench/run.py --pg-url postgresql://modora:modora@localhost:5433/modora_bench
   ```
   (Git Bash: `export MODORA_TEST_PG_URL=…`.) The core package depends on pure-Python `psycopg`; the C driver comes from the `pg` dependency group (default) or the `modora[postgresql]` extra.
 - **Markers:** `pg` (skipped without `MODORA_TEST_PG_URL`), `sqlite_only`, `slow`, `bench`. Markers are strict, so register new ones in the root `pyproject.toml`.

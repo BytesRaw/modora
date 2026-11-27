@@ -70,8 +70,10 @@ def _normalized(rows: list[dict]) -> dict[tuple[str, str], float]:
     return result
 
 
-def compare(rows: list[dict], baseline_path: Path, max_regression: float) -> int:
-    baseline = _normalized(orjson.loads(baseline_path.read_bytes())["results"])
+def compare(rows: list[dict], baseline_path: Path, max_regression: float, min_ms: float) -> int:
+    baseline_rows = orjson.loads(baseline_path.read_bytes())["results"]
+    baseline = _normalized(baseline_rows)
+    too_short = {(r["suite"], r["case"]) for r in baseline_rows if r["ms"] < min_ms}
     current = _normalized(rows)
     failures = 0
     print(f"\ncompared with {baseline_path} (max regression {max_regression:.0%}):")
@@ -79,6 +81,9 @@ def compare(rows: list[dict], baseline_path: Path, max_regression: float) -> int
         key = (row["suite"], row["case"])
         before = baseline.get(key)
         if not before or key not in current or NORMALIZED.get(row["suite"]) == row["case"]:
+            continue
+        if key in too_short:  # too short to time reliably
+            print(f"  {row['suite']:<9} {row['case']:<58} (skipped, < {min_ms:g} ms)")
             continue
         ratio = current[key] / before
         flag = "REGRESSION" if ratio > 1 + max_regression else ""
@@ -96,6 +101,9 @@ def main() -> int:
     parser.add_argument("--json", type=Path, help="write results to this file")
     parser.add_argument("--compare", type=Path, help="baseline JSON to compare with")
     parser.add_argument("--max-regression", type=float, default=0.20)
+    parser.add_argument(
+        "--min-ms", type=float, default=20.0, help="ignore shorter cases in --compare"
+    )
     args = parser.parse_args()
 
     selected = args.only.split(",") if args.only else list(SUITES)
@@ -136,7 +144,7 @@ def main() -> int:
         )
         print(f"\nresults written to {args.json}")
     if args.compare:
-        return compare(rows, args.compare, args.max_regression)
+        return compare(rows, args.compare, args.max_regression, args.min_ms)
     return 0
 
 

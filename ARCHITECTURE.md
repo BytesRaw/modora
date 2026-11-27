@@ -663,7 +663,7 @@ CI runs every addon's tests on PostgreSQL and SQLite, plus benchmark baselines t
 
 ## 12. Performance design and evidence
 
-Measured 2026-11-27 on this machine (Windows 11, Python 3.14.6, SQLite). PostgreSQL numbers are still to be added (PLAN P1.6).
+Measured 2026-11-27 on the development machine (Windows 11, Python 3.14.6, SQLite 3.50, PostgreSQL 17.11 on localhost). Reproduce with `tools/bench/run.py` (§11).
 
 | Test | Result | Design decision |
 |---|---|---|
@@ -676,6 +676,10 @@ Measured 2026-11-27 on this machine (Windows 11, Python 3.14.6, SQLite). Postgre
 | 8 threads CPU-bound: GIL / free-threaded | ×0.9 / ×3.8 (but 1.9× slower single-thread) | Processes now, thread-safe code |
 | Typst 500-row table → PDF | 86 ms | Typst default |
 | WeasyPrint import on Windows | ❌ (Pango missing) | Optional plugin only |
+| PostgreSQL 17: 200k rows read: raw psycopg / Core / SQLAlchemy ORM | 328 / 361 / **1814 ms** | Confirms Core only on PostgreSQL |
+| PostgreSQL 17: 200k rows → JSON: dict + orjson / `json_agg` | 608 / **675 ms** | DB-built JSON is **not** faster on PostgreSQL here (it is 3× on SQLite); P5.7 must measure before adopting the fast path |
+| Modora ORM, 10k records, SQLite / PostgreSQL | create 215 / 771 ms, cold search+read 64 / 148 ms, write+flush 65 / 225 ms, write+recompute chain 297 / 1858 ms | Batch design holds; PostgreSQL writes are bound by per-row round trips (below) |
+| PostgreSQL batched UPDATE of 10k rows: pipelined `executemany` / `UPDATE … FROM unnest(arrays)` / Core `VALUES` construct | 194 / **72** / 1367 ms (loopback round trip 0.4 ms) | Flush keeps `executemany`; an `unnest` flush for PostgreSQL is a P9 candidate |
 
 ### Rust strategy
 - **Now:** use existing Rust/C libraries: Granian, orjson, Typst, minijinja, python-calamine, psycopg-c, lxml, rapidfuzz.
