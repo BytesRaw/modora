@@ -1,0 +1,123 @@
+# Modora Implementation Plan
+
+> Work through this top to bottom. Each task has an ID that commits and PRs can refer to (for example `P2.4`). The design is in [`ARCHITECTURE.md`](ARCHITECTURE.md).
+>
+> **Legend:** `- [ ]` todo · `- [~]` in progress · `- [x]` done · `- [-]` dropped (say why). A task is **done** only when its *Done when* line is true.
+>
+> **Clean-room rule (ARCHITECTURE §1.1):** everything is written from scratch. Don't copy code, tests, data, schema or model names from other frameworks.
+
+## Progress
+
+| Phase | Goal | Milestone | Status |
+|---|---|---|---|
+| P0 | Decisions | — | ◐ (3/8) |
+| P1 | Repository and tooling | — | ◐ (2/6) |
+| P2 | ORM core | — | ☐ |
+| P3 | Module system and data loader | — | ☐ |
+| P4 | `base` addon + shell | **M1: `modora shell` on SQLite and PostgreSQL** | ☐ |
+| P5 | Server, sessions, RPC, REST | — | ☐ |
+| P6 | Views and React client | **M2: `contact` app usable in the browser** | ☐ |
+| P7 | Platform services | — | ☐ |
+| P8 | Reference apps | **M3: `shop` app: order → confirm → PDF → email** | ☐ |
+| P9 | Performance and Rust | **M4: published benchmarks** | ☐ |
+| P10 | Release | **M5: `uv add modora` on PyPI** | ☐ |
+
+---
+
+## P0: Decisions
+- [x] **P0.1 License:** **Apache-2.0** for every Modora package, with no open-core split. Chosen over MIT for its patent grant and contribution terms, which help as the project grows. `LICENSE` + `NOTICE` added; `license = "Apache-2.0"` goes into each `pyproject.toml` as part of P1.1.
+- [ ] **P0.2 Contribution policy:** clean-room rule + DCO sign-off + OSI-only dependency licenses, written in `CONTRIBUTING.md`. *Done when:* committed; the CI license check is planned in P1.3.
+- [x] **P0.3 Naming:** core model namespaces `sys.*`, `auth.*`, `org.*`, `locale.*`, `contact.*` (ARCHITECTURE §5.4) and magic columns `create_uid`, `create_date`, `write_uid`, `write_date` (§4.10) are final.
+- [ ] **P0.4 Multi-DB:** one server serving many DBs (registry per DB, `dbfilter`). *Done when:* confirmed.
+- [ ] **P0.5 Frontend:** React 19 + TanStack. *Done when:* confirmed.
+- [ ] **P0.6 Concurrency model:** sync ORM in a thread pool under ASGI, process workers, thread-safe code. *Done when:* confirmed.
+- [x] **P0.7 Private notes:** personal concept and reference notes stay local and are git-ignored (`.gitignore` → "Private notes" section).
+- [ ] **P0.8 README:** project pitch, feature overview and quick start. *Done when:* committed.
+
+## P1: Repository and tooling
+- [x] **P1.1** uv workspace: `packages/modora` (core, src layout), `addons/*` (one distribution per first-party addon), `tools/`. `frontend/` is created in P6.4. *Done when:* `uv sync` works on a clean checkout.
+- [x] **P1.2** ruff, pyright (basic), pytest (+ xdist, cov; `--db` sqlite/pg switch in root `conftest.py`), pre-commit (local hooks), `.editorconfig`. *Done when:* `uv run ruff check` and `uv run pytest` pass on the skeleton.
+- [~] **P1.3** CI matrix (`.github/workflows/ci.yml` written; first run and license check pending): Python 3.13 / 3.14 / 3.14t × SQLite / PostgreSQL 16, on Linux and Windows, plus a dependency license check (OSI-approved only). *Done when:* a green CI run.
+- [ ] **P1.4** Typer CLI skeleton: `--version`, plus `shell`, `run`, `module`, `db`, `jobs`, `test`, `i18n`, `scaffold` stubs. *Done when:* `uv run modora --help` lists them.
+- [ ] **P1.5** Config loader: CLI > `MODORA_*` env > `modora.conf` (INI) > defaults. *Done when:* precedence unit tests pass.
+- [~] **P1.6** Benchmark harness `tools/bench/` (`bench_core.py` and `bench_threads.py` exist; PostgreSQL runs, `run.py` and keeping results in CI pending) (SQLAlchemy ORM vs Core vs raw, JSON encoders, descriptor access, view inheritance, Typst), with **PostgreSQL** runs added. *Done when:* `uv run python tools/bench/run.py` prints a table and CI keeps the results.
+
+## P2: ORM core
+- [ ] **P2.1 DB layer:** `modora.db` Cursor over SQLAlchemy Core connections (psycopg 3 / sqlite3): `execute`, fetch*, savepoints, commit/rollback, pre/post-commit hooks, `modora.db.errors`, the `sql()` helper with named binds. *Done when:* the cursor test suite is green on both DBs.
+- [ ] **P2.2 Fields:** descriptor base + `Char, Text, Html, Integer, Float, Monetary, Boolean, Date, Datetime, Selection, Json, Binary, Many2one, One2many, Many2many`, typed as generics, with the column mapping from ARCHITECTURE §4.6. *Done when:* per-field conversion tests (Python ↔ cache ↔ DB) pass on both DBs.
+- [ ] **P2.3 Model classes and registry:** `Model`, `TransientModel`, `AbstractModel`; a registry per DB with class composition; `_inherit` (extend in place), `_name` + `_inherit` (mixins), `_inherits` (delegation). *Done when:* a three-module extension chain resolves `super()` correctly, and two registries with different module sets coexist.
+- [ ] **P2.4 Environment and recordsets:** env (`cr`, `uid`, `context`, `su`), `sudo`/`with_user`/`with_context`/`with_company`, recordset operations (`filtered`, `mapped`, `sorted`, `grouped`, set ops, `ensure_one`, `exists`). *Done when:* the recordset API tests pass.
+- [ ] **P2.5 Cache, prefetch, flush:** transaction cache, batch prefetch, buffered writes, `flush_*`, `invalidate_*`. *Done when:* `assertQueryCount` proves a single query for `orders.mapped("customer_id.name")`.
+- [ ] **P2.6 CRUD:** `create` (batch), `browse`, `read`, `write`, `unlink`, `copy`, `default_get`, `new` (in-memory records), `Command`. *Done when:* the CRUD tests pass, including x2many commands.
+- [ ] **P2.7 Domains:** list syntax → AST → normalization → SQLAlchemy Core (joins for dotted paths, `any`/`not any`, `child_of`/`parent_of`), ordering, `search`, `search_count`, `search_read`, `read_group` (with aggregates). *Done when:* the domain test suite passes on both DBs.
+- [ ] **P2.8 Computed fields:** `@api.depends` trigger tree compiled per registry, stored/non-stored computes, `related`, `inverse`, `search`, `precompute`, recompute on flush. *Done when:* the dependency-chain tests pass (x2many, related, deep paths).
+- [ ] **P2.9 Constraints and onchange:** `@api.constrains`, `models.Constraint`/`Index`/`UniqueIndex` table objects, `@api.onchange` + the `onchange()` RPC on new records. *Done when:* the tests pass.
+- [ ] **P2.10 Schema sync:** SQLAlchemy `Inspector` + DDL: create/alter tables and columns, m2m tables, FKs with `ondelete`, indexes, constraints; drop on uninstall. *Done when:* a model change is applied idempotently on both DBs.
+- [ ] **P2.11 Access control:** `sys.access` (operations + domain), enforcement in CRUD/search, field `groups=`, `@api.private`/`@api.readonly`. *Done when:* the access tests pass.
+- [ ] **P2.12 Performance contracts:** `assertQueryCount`, baselines for create/read/write/compute of 10k records. *Done when:* CI fails on a regression of more than 20%.
+
+## P3: Module system and data loader
+- [ ] **P3.1 Discovery:** entry points (`modora.addons`) ∪ `--addons-path`; `modora.addons.__path__` extension. *Done when:* an addon from a wheel and one from a folder both import as `modora.addons.<name>`.
+- [ ] **P3.2 Manifest:** parse and validate keys (ARCHITECTURE §5.2). *Done when:* invalid manifests produce clear errors.
+- [ ] **P3.3 Loader:** dependency graph, `sys.module` states, install / upgrade / uninstall, `pre_init`/`post_init`/`uninstall` hooks, registry rebuild + sequence signalling between workers. *Done when:* install → uninstall → reinstall of a test module leaves no leftover tables or external IDs.
+- [ ] **P3.4 Data loader:** Python data modules (`record`, `ref`, `Command`, `call`, `delete`, `menu`, `action`) + CSV, `NOUPDATE`, demo data with `--with-demo`, `sys.external_id`. *Done when:* the loader tests pass (update vs noupdate, references across modules).
+- [ ] **P3.5 Migrations:** `migrations/<version>/{pre,post,end}_*.py`. *Done when:* upgrading a test module from 0.1 to 0.2 runs its scripts in order.
+
+## P4: `base` addon + shell (Milestone M1)
+- [ ] **P4.1** `base` framework models (`sys.*`, `auth.user`, `auth.group`, `org.company`; ARCHITECTURE §5.4).
+- [ ] **P4.2** `base` data: admin user, root user, default company, core groups, languages.
+- [ ] **P4.3** `locale` addon: countries, states, currencies, rates (data from an open source with a compatible license, e.g. ISO data through `pycountry`, LGPL-2.1, or Unicode CLDR; record the license in `NOTICE`).
+- [ ] **P4.4** `sys.sequence`, `sys.config`, `sys.attachment` + file store.
+- [ ] **P4.5** `modora db init|drop|dump|load` and `modora module install|upgrade|uninstall|list`. *Done when:* the CLI tests pass.
+- [ ] **P4.6** `modora shell` (IPython/ptpython, `env`, `Command`), default `-d sqlite:///modora.db`. *Done when:* the ARCHITECTURE §9.5 shell example works on SQLite and PostgreSQL. **→ M1**
+
+## P5: Server, sessions, RPC, REST
+- [ ] **P5.1** Starlette app factory, `modora run` with Granian/Uvicorn, DB-selection middleware, one transaction per request with retry on serialization failure.
+- [ ] **P5.2** Sessions (`sys.session`), login/logout, CSRF, argon2 password hashing, API keys (`sys.api_key`).
+- [ ] **P5.3** `@route` controllers (`type="json"|"http"`, `auth="user"|"public"|"bearer"`), inheritable through Python classes, plus a `request` object.
+- [ ] **P5.4** `/rpc/<model>/<method>` with public-method rules. *Done when:* the curl example in ARCHITECTURE §8 works.
+- [ ] **P5.5** `web` client RPC: `get_views`, spec-based `search_read`/`read`, `save`, `onchange`, `read_group`, `name_search`, session info.
+- [ ] **P5.6** REST `/api/v1` + OpenAPI generated from `sys.model.field`.
+- [ ] **P5.7** orjson responses + DB-built JSON fast path for eligible list reads. *Done when:* the benchmark shows ≥ 3× on 10k-row reads vs the dict path, with identical output.
+- [ ] **P5.8** Attachment download/upload streaming.
+
+## P6: Views and React client (Milestone M2)
+- [ ] **P6.1** `ui.*` builders + `@view` decorator + validation (fields exist, names unique).
+- [ ] **P6.2** Expression language → JSON AST (server-side parser + shared test vectors for the client evaluator).
+- [ ] **P6.3** `sys.view` storage, inheritance engine (lxml xpath + `ui.after`/`before`/`inside`/`replace`/`attributes`), combine-on-read cache keyed on (view, registry sequence, lang).
+- [ ] **P6.4** Frontend scaffold: Vite + React 19 + TS, TanStack Query/Router, RPC client, session, action manager, menus (`sys.menu`), window actions (`sys.action`).
+- [ ] **P6.5** View interpreters: list (TanStack Table + Virtual), form, search (filters, group-by, facets), kanban.
+- [ ] **P6.6** Field widget registry (ARCHITECTURE §10 list).
+- [ ] **P6.7** Addon widgets through the import map. *Done when:* a sample addon ships a custom widget without rebuilding core.
+- [ ] **P6.8** Bundle shipped in the `modora` wheel. *Done when:* `pip install modora` + `modora run` serves the UI with no Node installed.
+- [ ] **P6.9** Views for `base` (users, groups, companies, modules, settings) + the **`contact` addon**. *Done when:* create, edit, search and group contacts work in the browser on PostgreSQL and SQLite. **→ M2**
+
+## P7: Platform services
+- [ ] **P7.1** Bus: Starlette WebSocket + `LISTEN/NOTIFY` (PostgreSQL) / polling (SQLite).
+- [ ] **P7.2** `sys.job` queue, `with_delay()`, `modora jobs` workers, retries, dead-letter state.
+- [ ] **P7.3** `sys.cron` on job workers.
+- [ ] **P7.4** Reports: `modora.report` components → Typst PDF / HTML; report actions in the client.
+- [ ] **P7.5** `mail` addon: messages, followers, activities, a chatter mixin, minijinja templates, SMTP sending through jobs.
+- [ ] **P7.6** i18n: `_()`/`_lt()`, `.po` per module, translated fields, view-term extraction, `modora i18n import|export`.
+- [ ] **P7.7** Import/export: CSV/XLSX (python-calamine to read, xlsxwriter to write) with a mapping preview.
+
+## P8: Reference apps (Milestone M3)
+These prove the framework and serve as documentation by example.
+- [ ] **P8.1** `shop` (orders, lines, the confirm workflow, sequence, report, mail on confirm).
+- [ ] **P8.2** `shop_discount`: extends `shop.order` fields, methods and views from a second module (the modularity showcase).
+- [ ] **P8.3** End-to-end: create order → confirm → PDF → email queued and sent by a job, through the UI and through `/rpc`. **→ M3**
+- [ ] **P8.4** (optional) More example apps: `project` (tasks, kanban), `inventory` (stock moves), each as an independent design.
+
+## P9: Performance and Rust (Milestone M4)
+- [ ] **P9.1** Profile the reference flows (py-spy/pyinstrument + SQL capture); publish the top-10 hot spots.
+- [ ] **P9.2** Benchmark suite: list load 80/1k/10k rows, form load, confirm ×1k, `read_group` dashboards, import 50k rows, all on PostgreSQL.
+- [ ] **P9.3** Install a Rust toolchain (`rustup`); create `modora-speedups` (PyO3 + maturin); CI wheels for linux/windows/macos with `maturin-action`.
+- [ ] **P9.4** Speedups, each with a pure-Python fallback and shared tests, only if P9.1 shows them: row batch → JSON encoder, CSV/XLSX conversion, domain normalization, compute trigger propagation.
+- [ ] **P9.5** Free-threaded evaluation (3.14t / 3.15): benchmark a thread-mode server and decide the default.
+- [ ] **P9.6** Publish `docs/benchmarks.md`. **→ M4**
+
+## P10: Release (Milestone M5)
+- [ ] **P10.1** Docs site: getting started, ORM guide, module guide, `ui.*` reference, API reference, deployment.
+- [ ] **P10.2** `modora scaffold` templates (pyproject + manifest + model + view + access + test).
+- [ ] **P10.3** Docker image (Granian + PostgreSQL), production config guide.
+- [ ] **P10.4** Publish `modora` + first-party addons to PyPI (trusted publishing), SemVer, changelog. **→ M5**

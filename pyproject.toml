@@ -1,0 +1,101 @@
+# Workspace root: not a package itself. Packages live in packages/* and addons/*.
+[project]
+name = "modora-workspace"
+version = "0"
+requires-python = ">=3.13"
+description = "Development workspace for Modora"
+license = "Apache-2.0"
+
+[tool.uv]
+package = false
+
+[tool.uv.workspace]
+members = ["packages/*", "addons/*"]
+
+[tool.uv.sources]
+modora = { workspace = true }
+
+[dependency-groups]
+dev = [
+    "modora",
+    "pytest>=8.3",
+    "pytest-xdist>=3.6",
+    "pytest-cov>=6.0",
+    "ruff>=0.9",
+    "pyright>=1.1.390",
+    "pre-commit>=4.0",
+]
+# Benchmarks only (tools/bench). Install with: uv sync --group bench
+bench = [
+    "sqlalchemy>=2.0",
+    "orjson>=3.10",
+    "msgspec>=0.19",
+    "lxml>=5.3",
+    "numpy>=2.1",
+    "typst>=0.12",
+]
+
+
+# ---------------------------------------------------------------- ruff
+[tool.ruff]
+line-length = 100
+target-version = "py313"
+extend-exclude = ["frontend", "**/static/dist", "*.md"]  # docs keep hand-aligned examples
+
+[tool.ruff.lint]
+select = [
+    "E", "W",   # pycodestyle
+    "F",        # pyflakes
+    "I",        # isort
+    "UP",       # pyupgrade
+    "B",        # bugbear
+    "SIM",      # simplify
+    "C4",       # comprehensions
+    "PT",       # pytest style
+    "RUF",      # ruff-specific
+    "PERF",     # perflint
+    "S608",     # SQL built from strings (use bind parameters)
+]
+ignore = ["E501"]  # the formatter handles line length
+
+[tool.ruff.lint.per-file-ignores]
+"**/tests/**" = ["S", "PERF"]
+"tools/bench/**" = ["S", "PERF", "T20"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["modora"]
+
+[tool.ruff.format]
+quote-style = "double"
+
+# ---------------------------------------------------------------- pytest
+[tool.pytest.ini_options]
+minversion = "8.3"
+testpaths = ["packages", "addons"]
+addopts = ["-ra", "--strict-markers", "--strict-config", "--import-mode=importlib"]
+xfail_strict = true
+markers = [
+    "pg: needs PostgreSQL (skipped unless MODORA_TEST_PG_URL is set)",
+    "sqlite_only: runs on SQLite only",
+    "slow: slow test (deselect with -m 'not slow')",
+    "bench: performance contract / benchmark test",
+]
+filterwarnings = ["error::DeprecationWarning:modora.*"]
+
+# ---------------------------------------------------------------- pyright
+[tool.pyright]
+include = ["packages", "addons"]
+exclude = ["**/node_modules", "**/static/dist", "**/__pycache__", ".venv"]
+pythonVersion = "3.13"
+typeCheckingMode = "basic"
+venvPath = "."
+venv = ".venv"
+
+# ---------------------------------------------------------------- coverage
+[tool.coverage.run]
+branch = true
+source = ["modora"]
+
+[tool.coverage.report]
+skip_empty = true
+show_missing = true

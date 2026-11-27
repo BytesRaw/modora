@@ -1,0 +1,666 @@
+# Modora Architecture
+
+> **Status:** design baseline, 2026-11-27. Nothing is implemented yet. Implementation order and progress are in [`PLAN.md`](PLAN.md).
+
+---
+
+## 1. What Modora is
+
+Modora is a **100% open-source Python framework for business applications**. Its center is an ORM and a module system built on the patterns that many business-app developers like:
+
+- models declared as Python classes with typed fields
+- **modules that extend each other's models** (`_inherit`) without forking them
+- **recordsets** and an environment (`self.env["model.name"]`)
+- **computed fields with declared dependencies** (`@api.depends`), constraints, onchange
+- **domains** for queries, **commands** for relational writes, **external IDs** for data
+- installable **modules with a manifest and dependencies**
+- **views defined in Python**, next to the model, and inheritable the same way models are
+
+Modora is an **independent implementation**. It contains no code, data, schema or model names from any other framework, and it is not a port of, or compatible with, any existing product. Everything is designed and named by Modora.
+
+```
+ Developer writes:   models (Python)  ·  views (Python ui.*)  ·  data (Python/CSV)  ·  optional React widgets
+ Modora provides:    ORM · registry · module loader · RPC/REST · React client · jobs · reports · CLI
+ Runtime:            Granian (Rust) · Starlette · SQLAlchemy Core · psycopg 3 / sqlite3 · orjson (Rust) · Typst (Rust)
+```
+
+### Design principles
+| # | Principle | Consequence |
+|---|---|---|
+| P1 | **Familiar ORM and modularity** | `_name`, `_inherit`, fields, recordsets, `env`, `@api.depends`, domains, manifests: the patterns developers already know. |
+| P2 | **Independent and clean-room** | Written from scratch. Concepts and public patterns are fine; copying code, tests, data or docs from other projects is not (§1.1). |
+| P3 | **Batch first, DB first** | Every ORM primitive works on recordsets with O(1) queries per batch. Aggregation and JSON building are pushed to SQL. |
+| P4 | **Compile at install, not per request** | Views, view expressions, access domains and dependency trees are compiled once and cached. |
+| P5 | **Rust underneath, never in front** | Developers only write Python. Rust is used through existing libraries and an optional speedups crate with Python fallbacks. |
+| P6 | **No extra services** | PostgreSQL or SQLite is the only dependency. The job queue, cron, bus and sessions live in the DB. |
+
+### 1.1 License and clean-room policy
+- **License: [Apache-2.0](LICENSE)** for everything in the Modora organisation: core, first-party addons, frontend and speedups. It was chosen over MIT for its explicit patent grant and contribution terms, which matter as companies adopt and contribute to the project. No open-core split, no "enterprise" edition.
+- **Clean-room rule:** contributors **must not copy** code, tests, data files, schema definitions, model or table names, or documentation text from other frameworks (in particular LGPL or proprietary ones). Re-implementing well-known *concepts and API patterns* is fine.
+- Contributions are signed off under the **DCO** (`Signed-off-by:`), and third-party dependencies must use an OSI-approved license (checked in CI).
+
+---
+
+## 2. Technology stack
+
+| Layer | Choice | Why (evidence in §12) |
+|---|---|---|
+| Language | Python **≥ 3.13** (CI: 3.13, 3.14, 3.14t) | Modern typing; ready for free-threading |
+| Package / env | **uv** (workspace), hatchling build backend | Fast installs, lockfile, workspaces |
+| HTTP server | **Granian** (prod) / **Uvicorn** (dev reload) | Rust HTTP core; both verified on Windows |
+| Web toolkit | **Starlette** (ASGI) + Modora `@route` controllers | Small; Modora owns the request lifecycle |
+| ORM | **Modora ORM**, original implementation | §4 |
+| Query building / dialects | **SQLAlchemy Core** (expressions, engine, pool, `Inspector`, DDL), **never** SQLAlchemy ORM | SQLAlchemy ORM measured at 7× slower reads and ~34× slower inserts than raw |
+| Drivers | **psycopg 3** (C impl) / stdlib **sqlite3** | Fast, maintained |
+| JSON | **orjson** (Rust); **msgspec** for payload validation | 5× faster than stdlib `json` |
+| XML/XPath | **lxml** (internal view-inheritance engine) | 180 xpath inheritances in 13 ms |
+| View expressions | A small, safe expression language (`invisible="state != 'draft'"`) parsed into a JSON AST at install | Same evaluator on server and client; no `eval` |
+| Templates | **minijinja** (Rust) | Mail bodies and HTML report previews |
+| PDF | **Typst** (Rust wheel) default; WeasyPrint / Chromium as optional plugins | 86 ms for a 500-row report; WeasyPrint needs Pango (failed on Windows) |
+| Jobs / cron / bus | **Built-in DB queue**: PG `SKIP LOCKED` + `LISTEN/NOTIFY`; SQLite polling | No Redis or RabbitMQ; Procrastinate is an optional adapter for PG |
+| CLI | **Typer** | Typed subcommands |
+| Frontend | **React 19 + TypeScript + Vite + TanStack Query/Table/Virtual/Router + Radix UI** | Metadata-driven views, virtualized lists |
+| i18n | Babel + gettext `.po`; translated columns stored as JSON | Standard tooling |
+| Speedups | **PyO3 + maturin** crate `modora-speedups` (optional, later phase) | Only for measured batch-level hot spots |
+| Quality | ruff, pytest, pyright (basic), `assertQueryCount`, CI benchmarks | "Performant" is only real if CI measures it |
+
+---
+
+## 3. System overview
+
+```mermaid
+flowchart LR
+    subgraph Client
+        R[React SPA<br/>view interpreter + widget registry]
+        X[External apps<br/>RPC / REST]
+    end
+    subgraph Server["modora run (Granian workers)"]
+        S[Starlette app]
+        MW[Middleware<br/>db select · session · locale]
+        C[Controllers @route]
+        RPC[RPC + REST dispatch]
+        ENV[Environment<br/>cr · uid · context · su]
+        ORM[ORM<br/>registry · recordsets · cache · compute]
+        SA[SQLAlchemy Core<br/>dialect: PG / SQLite]
+    end
+    subgraph Workers["modora jobs"]
+        J[Job & cron workers]
+    end
+    DB[(PostgreSQL / SQLite)]
+    FS[(File store)]
+
+    R -- HTTP/JSON, WebSocket --> S
+    X -- HTTPS bearer --> S
+    S --> MW --> C & RPC --> ENV --> ORM --> SA --> DB
+    ORM --> FS
+    J --> ENV
+    DB -. LISTEN/NOTIFY .-> J & S
+```
+
+### 3.1 Request lifecycle
+```
+Granian ─► Starlette ─► DbMiddleware      choose DB (host / dbfilter / header), get its Registry
+                     ─► SessionMiddleware  load session → uid, context (lang, tz, company)
+                     ─► Router             @route controllers · /rpc/<model>/<method> · /api/v1/...
+                     ─► run_in_threadpool( handler )          ← ORM is synchronous
+                          with registry.cursor() as cr:       ← one transaction per request
+                              env = Environment(cr, uid, ctx)
+                              result = env[model].<method>(...)
+                          # commit on success, rollback on error, retry on serialization failure
+                     ─► orjson response (or pass-through bytes from a DB-built JSON query)
+```
+
+### 3.2 Process model
+| Process | Command | Role |
+|---|---|---|
+| HTTP workers | `modora run --workers N` | Granian worker processes, each with a thread pool for sync handlers |
+| Job workers | `modora jobs --concurrency M` (or `run --job-workers M`) | Queued jobs and due crons |
+| Shell | `modora shell -d …` | IPython/ptpython with `env` |
+
+Free-threaded Python (one process, N threads) is a later option (§12). The code is thread-safe from day 1: no mutable module-level state, a registry per DB protected by a lock, and one env per request.
+
+### 3.3 Why the ORM is synchronous
+Business code reads data lazily (`order.customer_id.country_id.code`). An async ORM would need an `await` at every step, which breaks the style this framework exists for. Sync handlers run in a thread pool under ASGI. Anything slow or IO-heavy goes to jobs.
+
+---
+
+## 4. ORM
+
+### 4.1 A model, end to end
+```python
+# addons/shop/modora/addons/shop/models/order.py
+from modora import api, fields, models, Command
+from modora.exceptions import UserError
+
+
+class ShopOrder(models.Model):
+    _name = "shop.order"
+    _description = "Shop Order"
+    _order = "date desc, id desc"
+
+    name = fields.Char(required=True, default="New", index=True)
+    date = fields.Datetime(default=fields.Datetime.now)
+    customer_id = fields.Many2one("contact.contact", required=True, ondelete="restrict")
+    line_ids = fields.One2many("shop.order.line", "order_id")
+    state = fields.Selection([("draft", "Draft"), ("confirmed", "Confirmed"), ("cancelled", "Cancelled")],
+                             default="draft", required=True)
+    amount_total = fields.Float(compute="_compute_amount_total", store=True, digits=(16, 2))
+
+    @api.depends("line_ids.subtotal")
+    def _compute_amount_total(self):
+        for order in self:                       # batch: self is the whole recordset
+            order.amount_total = sum(order.line_ids.mapped("subtotal"))
+
+    @api.constrains("line_ids")
+    def _check_lines(self):
+        for order in self.filtered(lambda o: o.state == "confirmed" and not o.line_ids):
+            raise UserError(f"Order {order.name} has no lines.")
+
+    def action_confirm(self):
+        self.write({"state": "confirmed"})
+        return True
+
+
+class ShopOrderLine(models.Model):
+    _name = "shop.order.line"
+    _description = "Shop Order Line"
+
+    order_id = fields.Many2one("shop.order", required=True, ondelete="cascade", index=True)
+    product = fields.Char(required=True)
+    quantity = fields.Float(default=1.0)
+    price = fields.Float()
+    subtotal = fields.Float(compute="_compute_subtotal", store=True)
+
+    @api.depends("quantity", "price")
+    def _compute_subtotal(self):
+        for line in self:
+            line.subtotal = line.quantity * line.price
+```
+```python
+>>> order = env["shop.order"].create({
+...     "customer_id": env.ref("contact.demo_alice").id,
+...     "line_ids": [Command.create({"product": "Pen", "quantity": 3, "price": 2.5})],
+... })
+>>> order.amount_total
+7.5
+>>> env["shop.order"].search([("state", "=", "draft"), ("amount_total", ">", 5)]).action_confirm()
+```
+
+### 4.2 Model kinds
+| Class | Table | Use |
+|---|---|---|
+| `models.Model` | yes | Persistent business objects |
+| `models.TransientModel` | yes, rows auto-vacuumed | Wizards and dialogs |
+| `models.AbstractModel` | no | Mixins and shared behaviour |
+
+### 4.3 Inheritance
+```python
+# 1) Extend in place, from another module: adds fields and overrides methods
+class ShopOrderDiscount(models.Model):
+    _inherit = "shop.order"
+    discount = fields.Float()
+
+    def action_confirm(self):
+        self._check_discount_policy()
+        return super().action_confirm()          # chain through every installed extension
+
+# 2) New model from mixins
+class Ticket(models.Model):
+    _name = "help.ticket"
+    _inherit = ["mixin.timestamps", "mixin.archivable"]
+
+# 3) Delegation: a record "is" another record (fields are proxied)
+class Employee(models.Model):
+    _name = "hr.employee"
+    _inherits = {"contact.contact": "contact_id"}
+    contact_id = fields.Many2one("contact.contact", required=True, ondelete="cascade")
+```
+
+### 4.4 Registry and class composition
+Each database has its own `Registry`. Classes in addon code are **definitions**. When a registry loads, the concrete class for each model is assembled from the definitions of the modules **installed in that database**, in dependency order. That is what makes `_inherit` + `super()` work across modules, and lets two databases on one server have different modules installed.
+
+```mermaid
+flowchart TB
+    subgraph code["Python definitions (all installed packages)"]
+        A["shop: shop.order"]
+        B["shop_discount: _inherit shop.order"]
+        C["shop_loyalty: _inherit shop.order"]
+    end
+    subgraph db1["Registry for db 'acme' (shop, shop_discount, shop_loyalty)"]
+        P1["shop.order = type(.., (loyalty_def, discount_def, shop_def, BaseModel))"]
+    end
+    subgraph db2["Registry for db 'demo' (shop only)"]
+        P2["shop.order = type(.., (shop_def, BaseModel))"]
+    end
+    A --> P1
+    B --> P1
+    C --> P1
+    A --> P2
+```
+
+### 4.5 Environment, recordsets, cache, prefetch
+- `env = Environment(cr, uid, context, su=False)`. `env[model]`, `env.ref(external_id)`, `env.user`, `env.company`, `env.lang`.
+- Variants: `records.sudo()`, `.with_user(u)`, `.with_context(k=v)`, `.with_company(c)`.
+- A **recordset** is an immutable ordered tuple of ids bound to an env. It supports iteration, `len`, `|` `&` `-`, `filtered`, `mapped`, `sorted`, `grouped`, `ensure_one`, `exists`.
+- **Transaction-level cache:** one cache per transaction, keyed by (field, record id).
+- **Prefetch:** reading `rec.customer_id.name` inside a loop loads that field for the *whole* prefetch set in one query, which avoids N+1.
+- **Write buffering:** writes are kept in the cache and flushed in batches before searches, commits, or explicit `flush()`.
+
+Performance rules from §12: access checks run once per recordset, not per field read; cached values are already in record format; there are bulk paths (`mapped`, `read`, `sum("field")` pushed to SQL).
+
+### 4.6 Fields and column mapping
+| Field | Python | PostgreSQL | SQLite |
+|---|---|---|---|
+| `Char(size=None)` | `str` | `varchar` | `TEXT` |
+| `Text`, `Html` | `str` | `text` | `TEXT` |
+| `Integer` | `int` | `int4` | `INTEGER` |
+| `Float()` | `float` | `float8` | `REAL` |
+| `Float(digits=…)`, `Monetary` | `float` | `numeric` | `NUMERIC` |
+| `Boolean` | `bool` | `bool` | `INTEGER` |
+| `Date` / `Datetime` (UTC) | `date` / `datetime` | `date` / `timestamp` | ISO `TEXT` |
+| `Selection` | `str` | `varchar` | `TEXT` |
+| `Json`, `translate=True` | `dict` / `str` | `jsonb` | JSON `TEXT` |
+| `Many2one` | recordset | `int4` + FK (`ondelete`) | `INTEGER` + FK |
+| `One2many` | recordset | (inverse FK) | (inverse FK) |
+| `Many2many` | recordset | relation table `<a>_<b>_rel` | same |
+| `Binary(attachment=True)` | `bytes` | `sys.attachment` + file store | same |
+
+Common parameters: `string`, `help`, `required`, `readonly`, `index`, `default`, `copy`, `groups`, `compute`, `store`, `inverse`, `search`, `related`, `depends`, `precompute`, `translate`.
+
+Fields are typed generics (`fields.Char` is a `Field[str]`), so IDEs autocomplete `rec.name: str`.
+
+### 4.7 Domains → SQLAlchemy Core
+```python
+domain = ["|", ("state", "=", "draft"), "&", ("amount_total", ">", 100), ("customer_id.country_id.code", "=", "SA")]
+# Domain AST → normalized → SQLAlchemy Core:
+#   SELECT shop_order.id FROM shop_order
+#   LEFT JOIN contact_contact c1 ON c1.id = shop_order.customer_id
+#   LEFT JOIN locale_country c2 ON c2.id = c1.country_id
+#   WHERE shop_order.state = :p1 OR (shop_order.amount_total > :p2 AND c2.code = :p3)
+#   ORDER BY shop_order.date DESC, shop_order.id DESC
+```
+Operators: `= != > >= < <= in not in like ilike =like =ilike child_of parent_of any not any`, plus dotted paths.
+
+Domains coming from clients are **data** (JSON lists), never evaluated as code. Because SQLAlchemy dialects handle the PG and SQLite differences (`ilike`, JSON access, `FOR UPDATE SKIP LOCKED`, upsert), the ORM never branches on the database type.
+
+### 4.8 Raw SQL escape hatch
+```python
+from modora.tools import sql
+rows = self.env.cr.execute(
+    sql("SELECT customer_id, sum(amount_total) FROM shop_order WHERE state = :s GROUP BY 1", s="confirmed")
+).fetchall()
+self.env["shop.order"].invalidate_model(["amount_total"])  # keep the cache coherent after raw writes
+```
+Named binds work on both databases. Use `self.env.cr.dialect` when SQL genuinely differs.
+
+### 4.9 Access control
+A single model, **`sys.access`**, holds both model-level permissions and record-level rules:
+```csv
+# addons/shop/.../security/access.csv
+id,model,group,operations,domain
+shop_order_user,shop.order,base.group_user,crud,"[('create_uid', '=', user.id)]"
+shop_order_manager,shop.order,shop.group_manager,crud,
+```
+It is enforced in the ORM (`check_access`) for every RPC/REST call. Use `sudo()` to bypass it in trusted server code, and field-level `groups=` to hide fields.
+
+### 4.10 Conventions
+| Item | Convention |
+|---|---|
+| Model name | `<app>.<entity>` in lowercase with dots (`shop.order.line`) |
+| Table name | the model name with `.` → `_` (`shop_order_line`), overridable with `_table` |
+| Magic columns | `id`, `create_uid`, `create_date`, `write_uid`, `write_date` |
+| External ID | `<module>.<name>`, stored in `sys.external_id` |
+| Framework models | the `sys.*` namespace (§5.4) |
+
+### 4.11 Database support
+| | PostgreSQL ≥ 14 | SQLite ≥ 3.45 |
+|---|---|---|
+| ORM, all first-party addons | ✅ | ✅ |
+| Concurrency | MVCC, many writers | WAL, single writer, `busy_timeout` |
+| Job queue / bus | `SKIP LOCKED` + `LISTEN/NOTIFY` | `BEGIN IMMEDIATE` + polling |
+| Intended for | production | development, tests, embedded and small installs |
+| Later | MySQL/MariaDB, MSSQL through SQLAlchemy dialects | |
+
+---
+
+## 5. Module system
+
+### 5.1 Packaging
+Each addon is a normal Python distribution and is discovered through **entry points**:
+```toml
+# addons/shop/pyproject.toml
+[project]
+name = "modora-shop"
+version = "0.1.0"
+license = "Apache-2.0"
+dependencies = ["modora>=0.1", "modora-contact"]
+
+[project.entry-points."modora.addons"]
+shop = "modora.addons.shop"
+
+[tool.hatch.build.targets.wheel]
+packages = ["modora"]                 # contributes modora/addons/shop/**
+```
+```
+site-packages/modora/
+├── orm/ http/ cli/ tools/ …
+└── addons/
+    ├── __init__.py      # __path__ also includes --addons-path folders (dev mode)
+    ├── base/            # shipped in the `modora` wheel
+    ├── web/             # shipped in the `modora` wheel (+ prebuilt React bundle)
+    └── shop/            # contributed by the `modora-shop` wheel
+```
+Discovery = entry points ∪ `--addons-path` folders, so a module can be used from source during development or installed with `uv add modora-shop`. No source checkout is needed for production installs.
+
+### 5.2 Manifest
+```python
+# modora/addons/shop/__manifest__.py
+{
+    "name": "Shop",
+    "version": "0.1.0",
+    "summary": "Orders and order lines",
+    "depends": ["contact"],
+    "data": ["security/groups.py", "security/access.csv", "data/sequences.py"],
+    "demo": ["demo/orders.py"],
+    "license": "Apache-2.0",
+    "application": True,
+    "auto_install": False,
+}
+```
+
+### 5.3 Addon layout
+```
+addons/shop/
+├── pyproject.toml
+└── modora/addons/shop/
+    ├── __init__.py          # from . import models, controllers
+    ├── __manifest__.py
+    ├── models/              # models (views may live here too, with @view)
+    ├── views/               # optional: ui.* view definitions
+    ├── data/  demo/         # Python records + CSV
+    ├── security/            # groups.py, access.csv
+    ├── reports/             # modora.report components
+    ├── controllers/         # @route controllers
+    ├── static/dist/         # optional prebuilt React widgets
+    ├── i18n/                # .po files
+    ├── migrations/          # <version>/pre_*.py · post_*.py · end_*.py
+    └── tests/
+```
+
+### 5.4 Core addons and framework models
+| Addon | Models |
+|---|---|
+| `base` | `sys.model`, `sys.model.field`, `sys.module`, `sys.module.dependency`, `sys.external_id`, `sys.access`, `sys.config`, `sys.sequence`, `sys.attachment`, `sys.cron`, `sys.job`, `sys.view`, `sys.menu`, `sys.action`, `sys.session`, `sys.api_key`, `sys.lang`, `auth.user`, `auth.group`, `org.company` |
+| `web` | Client RPC (`get_views`, `search_read_spec`, `read_spec`, `save`, `onchange`, `read_group`), session info, React bundle |
+| `locale` | `locale.country`, `locale.country.state`, `locale.currency`, `locale.currency.rate` |
+| `contact` | `contact.contact`, `contact.tag` |
+| `mail` (later) | `mail.message`, `mail.follower`, `mail.activity`, `mail.template`, `mail.thread` mixin |
+
+### 5.5 Install / upgrade pipeline
+```
+modora module install shop -d acme
+ 1. resolve the dependency graph (manifest depends, topological order) → sys.module states
+ 2. import packages, rebuild the Registry with the new module set
+ 3. schema sync (SQLAlchemy Inspector + DDL): tables, columns, m2m tables, FKs, indexes, constraints
+ 4. load data in manifest order: Python records · CSV · noupdate handling
+ 5. compile views: run @view methods → ui tree → JSON arch → sys.view rows
+ 6. run post_init hook, mark installed, bump the registry sequence (other workers reload)
+```
+Upgrade (`-u`) runs `migrations/<version>/pre_*.py`, then steps 2–5, then `post_*.py` and `end_*.py`. Uninstall drops the module's tables and columns, data and views.
+
+---
+
+## 6. Views
+
+### 6.1 Pipeline
+```mermaid
+flowchart LR
+    V["@view methods<br/>ui.form(...)"] -- install/upgrade --> T["ui node tree"]
+    T --> L["lxml tree<br/>(validate: fields exist, names unique)"]
+    L --> E["expression compiler<br/>invisible / readonly / required / domain → JSON AST"]
+    E --> J["sys.view row<br/>arch (JSON), inherit_id, mode, priority"]
+    J -- first read --> M["combine primary + inherited (xpath on lxml)"]
+    M --> K["cache (view, registry seq, lang)"]
+    K --> F["get_views RPC → React"]
+```
+Each view row stores **its own** arch, and the combined result is computed when read and cached. Installing or uninstalling modules in any order stays correct. Combining costs about 13 ms even with 180 inheritances, once per cache fill.
+
+### 6.2 Defining views
+```python
+from modora import models, ui, view
+
+class ShopOrder(models.Model):
+    _inherit = "shop.order"
+
+    @view(id="order_list", type="list")          # external id: shop.order_list
+    def _view_list(self):                        # runs at install/upgrade only; `self` holds no records
+        return ui.list(
+            ui.field("name"), ui.field("date"), ui.field("customer_id"),
+            ui.field("amount_total", sum="Total"),
+            ui.field("state", widget="badge"),
+        )
+
+    @view(id="order_form", type="form")
+    def _view_form(self):
+        return ui.form(
+            ui.header(
+                ui.button("action_confirm", string="Confirm", class_="btn-primary",
+                          invisible="state != 'draft'"),
+                ui.field("state", widget="statusbar"),
+            ),
+            ui.sheet(
+                ui.group(
+                    ui.group(ui.field("name"), ui.field("customer_id"), name="main"),
+                    ui.group(ui.field("date"), ui.field("amount_total"), name="totals"),
+                ),
+                ui.notebook(
+                    ui.page("Lines",
+                        ui.field("line_ids",
+                            ui.list(ui.field("product"), ui.field("quantity"), ui.field("price"),
+                                    ui.field("subtotal"), editable="bottom")),
+                        name="lines"),
+                ),
+            ),
+        )
+
+    @view(id="order_search", type="search")
+    def _view_search(self):
+        return ui.search(
+            ui.field("name"), ui.field("customer_id"),
+            ui.filter("draft", "Draft", domain=[("state", "=", "draft")]),
+            ui.group_by("customer_id"),
+        )
+```
+
+### 6.3 Inheriting views from another module
+```python
+class ShopOrderDiscount(models.Model):
+    _inherit = "shop.order"
+
+    @view(id="order_form_discount", inherit_id="shop.order_form")
+    def _view_form_discount(self):
+        return ui.inherit(
+            ui.after(ui.field("amount_total"), ui.field("discount")),
+            ui.xpath("//page[@name='lines']//list", position="inside")(ui.field("discount_line")),
+            ui.attributes(ui.field("customer_id"), readonly="state != 'draft'"),
+        )
+```
+Positions: `before`, `after`, `inside`, `replace`, `attributes`. Select by `name=`, because visible strings are translated.
+
+### 6.4 View types
+Phase 1: `list`, `form`, `search`, `kanban`. Phase 2: `pivot`, `graph`, `calendar`. Later: `gantt`, `map`, `hierarchy`. An unknown widget falls back to the default widget for the field type, and the build logs a warning.
+
+---
+
+## 7. Data records
+
+```python
+# modora/addons/shop/data/sequences.py
+from modora.data import record, ref
+
+NOUPDATE = True                           # loaded on install, not overwritten on upgrade
+RECORDS = [
+    record("seq_shop_order", "sys.sequence", name="Shop Order", code="shop.order", prefix="SO", padding=5),
+]
+```
+```python
+# modora/addons/shop/demo/orders.py
+from modora.data import record, ref, Command
+
+RECORDS = [
+    record("demo_order_1", "shop.order",
+           customer_id=ref("contact.demo_alice"),
+           line_ids=[Command.create({"product": "Pen", "quantity": 3, "price": 2.5})]),
+]
+```
+- Helpers: `record()`, `ref()`, `Command`, `call(model, method, *args)`, `delete(ext_id)`, `menu(...)`, `action(...)`.
+- Use CSV for large tables (`access.csv`, countries, currencies), because it is the fastest format to bulk-load.
+- `env.ref("shop.demo_order_1")` returns the record. External IDs make data upgradable and referable across modules.
+
+---
+
+## 8. APIs
+
+| Endpoint | Purpose |
+|---|---|
+| `POST /rpc/<model>/<method>` | Call any public model method with a JSON body `{"ids": [...], "args": [...], "kwargs": {...}, "context": {...}}`. Session cookie or `Authorization: Bearer <api key>`. |
+| `GET/POST/PATCH/DELETE /api/v1/<model>[/<id>]` | REST CRUD with `domain`, `fields`, `limit`, `offset`, `order` query parameters |
+| `GET /api/v1/openapi.json` | OpenAPI document generated from `sys.model.field` at registry load (stays correct after a module install) |
+| `/websocket` | Bus notifications |
+
+```bash
+curl -s http://localhost:8069/rpc/shop.order/search_read \
+  -H "Authorization: Bearer $MODORA_API_KEY" -H "Content-Type: application/json" \
+  -d '{"kwargs": {"domain": [["state","=","confirmed"]], "fields": ["name","customer_id","amount_total"], "limit": 5}}'
+```
+- Methods starting with `_` are never callable remotely. `@api.private` and `@api.readonly` refine this.
+- **Fast path:** for list reads whose specification uses only stored, non-translated, access-clean fields, the server compiles a query that **returns JSON from the DB** (`json_agg` / `json_group_array`) and passes the bytes through untouched. That measured **4.5× faster** than building dicts in Python.
+
+---
+
+## 9. Platform services
+
+### 9.1 Jobs and cron
+```python
+orders.with_delay(priority=10, eta=timedelta(minutes=5)).action_send_confirmation()
+```
+- `sys.job` table: `uuid, state, queue, priority, eta, model, method, record_ids, args, kwargs, context, user_id, company_id, retry, max_retries, exc_info`.
+- PostgreSQL: claim with `SELECT … FOR UPDATE SKIP LOCKED`, wake on `NOTIFY sys_job`. SQLite: `BEGIN IMMEDIATE` + polling.
+- `sys.cron`: scheduled calls (`model`, `method`, `interval`, `nextcall`) executed by the same workers. Crons call a method; they don't evaluate stored code.
+
+### 9.2 Reports
+```python
+from modora import report as r
+
+@r.report(id="report_order", model="shop.order", name="Order",
+          filename=lambda o: f"Order-{o.name}.pdf")
+def report_order(docs):
+    return r.document(
+        r.header(r.company_logo(), r.address(docs.company_id)),
+        r.for_each(docs, lambda o: r.page(
+            r.title(o.name),
+            r.table(o.line_ids, cols=["product", "quantity", "price", "subtotal"]),
+            r.totals(o, ["amount_total"]),
+        )),
+    )
+```
+The component tree renders to **Typst → PDF** (default) or **HTML** (preview and email).
+
+### 9.3 Mail templates
+`mail.template` bodies are **minijinja** templates with `object`, `ctx`, `user` and formatting helpers (`format_date`, `format_amount`).
+
+### 9.4 i18n
+`_("text")` / `_lt("text")` for code strings, `.po` files per module, `translate=True` fields stored as JSON per language, and view strings extracted to `.po` at install.
+
+### 9.5 CLI
+```
+modora shell   -d sqlite:///modora.db                       # default DB when -d is omitted
+modora run     -d postgresql://u:p@localhost/acme --workers 4 -i shop -u contact --dev reload
+modora module  install|upgrade|uninstall|list shop -d acme
+modora db      init|dump|load|drop|duplicate acme [--with-demo]
+modora jobs    -d acme --concurrency 4
+modora test    -d sqlite:///test.db --tags /shop
+modora i18n    export|import shop --lang fr
+modora scaffold my_module ./addons
+```
+```python
+$ modora shell -d sqlite:///modora.db
+>>> env["shop.order"].search_count([("state", "=", "draft")])
+3
+>>> env.ref("shop.demo_order_1").action_confirm()
+True
+>>> env.cr.commit()
+```
+Config precedence: CLI > `MODORA_*` env vars > `modora.conf` (INI) > defaults.
+
+---
+
+## 10. Frontend
+
+```
+frontend/  (pnpm workspace → built into modora/addons/web/static/dist)
+├── packages/core     RPC client (TanStack Query), session, action manager, router
+├── packages/views    ViewInterpreter: list · form · search · kanban · pivot · graph · calendar
+├── packages/fields   widget registry: char, text, integer, float, monetary, boolean, date, datetime,
+│                     selection, many2one, one2many (inline list + form), many2many_tags, statusbar,
+│                     badge, binary, image, html, priority, handle
+├── packages/expr     evaluator for the JSON expression AST (invisible / readonly / required / domain)
+└── apps/web          the SPA
+```
+Addon widgets ship as prebuilt ES modules. React and `@modora/web` are externals resolved through an **import map**:
+```ts
+// modora/addons/shop/static/src/stock_badge.tsx → built to static/dist/shop.js
+import { registry, type FieldProps } from "@modora/web";
+function StockBadge({ record, name }: FieldProps) { /* … */ }
+registry.fields.add("stock_badge", StockBadge);
+```
+The server sends each installed addon's `static/dist/*.js` entry in the session info, and the client loads them with `import()`. Production needs no Node and no per-request asset bundling.
+
+---
+
+## 11. Testing
+
+```python
+from modora.tests import TransactionCase, tagged
+
+@tagged("shop")
+class TestOrder(TransactionCase):            # each test runs in a transaction that is rolled back
+    def test_total(self):
+        order = self.env["shop.order"].create({"customer_id": self.env.ref("contact.demo_alice").id,
+            "line_ids": [Command.create({"product": "A", "quantity": 2, "price": 5})]})
+        self.assertEqual(order.amount_total, 10)
+
+    def test_list_read_queries(self):
+        with self.assertQueryCount(2):       # performance contract
+            self.env["shop.order"].search([]).mapped("customer_id.name")
+```
+CI runs every addon's tests on PostgreSQL and SQLite, plus benchmark baselines that fail on a regression of more than 20%.
+
+---
+
+## 12. Performance design and evidence
+
+Measured 2026-11-27 on this machine (Windows 11, Python 3.14.6, SQLite). PostgreSQL numbers are still to be added (PLAN P1.6).
+
+| Test | Result | Design decision |
+|---|---|---|
+| 200k rows read: raw / SQLAlchemy Core / SQLAlchemy ORM | 234 / 322 / **1594 ms** | SQLAlchemy Core only |
+| Insert 50k: Core / ORM | 192 / **1860 ms** | — |
+| Field access over 200k: descriptor-based ORM / dict / bulk `mapped` / numpy | 395 / 65 / 31 / 3 ns per record | Keep the descriptor path short; provide bulk APIs. Rust can't speed up per-field access. |
+| JSON dumps 100k rows: json / orjson / msgspec | 126 / **25** / 33 ms | orjson everywhere |
+| 200k rows → JSON: dict + json / dict + orjson / **DB-built** | 551 / 395 / **123 ms** | DB-built JSON fast path |
+| Form view: 150 nodes + 180 xpath inheritances (lxml) | 13 ms per cache fill | Compile at install, combine with cache |
+| 8 threads CPU-bound: GIL / free-threaded | ×0.9 / ×3.8 (but 1.9× slower single-thread) | Processes now, thread-safe code |
+| Typst 500-row table → PDF | 86 ms | Typst default |
+| WeasyPrint import on Windows | ❌ (Pango missing) | Optional plugin only |
+
+### Rust strategy
+- **Now:** use existing Rust/C libraries: Granian, orjson, Typst, minijinja, python-calamine, psycopg-c, lxml, rapidfuzz.
+- **Later** (`modora-speedups`, PyO3 + maturin, optional), only for hot spots that profiling shows: batch row → JSON encoder for computed fields, CSV/XLSX import conversion, domain normalization, compute trigger-tree propagation. Each has a pure-Python implementation and a shared test suite:
+```python
+try:
+    from modora_speedups import encode_rows          # Rust wheel (linux / windows / macos)
+except ImportError:
+    from modora.tools._py_speedups import encode_rows  # pure-Python fallback, same tests
+```
+- **Never:** Rust in field descriptors, recordset iteration or business logic.

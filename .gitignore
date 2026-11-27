@@ -179,3 +179,16 @@ cython_debug/
 #  refer to https://docs.cursor.com/context/ignore-files
 .cursorignore
 .cursorindexingignore
+
+# Private notes (not part of the published repository)
+MY-THOUGHT.md
+Odoo-CLI.md
+Odoo-ORM.md
+
+# Modora local runtime files
+modora.conf
+*.db
+*.db-shm
+*.db-wal
+filestore/
+.modora/

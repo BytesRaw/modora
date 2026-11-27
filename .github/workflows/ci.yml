@@ -1,0 +1,56 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv lock --check
+      - run: uv sync --frozen
+      - run: uv run --frozen ruff check .
+      - run: uv run --frozen ruff format --check .
+      - run: uv run --frozen pyright
+
+  test:
+    name: test (${{ matrix.os }}, py${{ matrix.python }}, ${{ matrix.db }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        python: ["3.13", "3.14"]
+        db: [sqlite]
+        include:
+          - { os: ubuntu-latest, python: "3.14", db: pg }
+          - { os: ubuntu-latest, python: "3.14t", db: sqlite }
+    services:
+      postgres:
+        # Service containers only run on Linux; the job ignores it when db != pg.
+        image: ${{ (matrix.os == 'ubuntu-latest' && matrix.db == 'pg') && 'postgres:16' || '' }}
+        env:
+          POSTGRES_USER: modora
+          POSTGRES_PASSWORD: modora
+          POSTGRES_DB: modora_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U modora" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      MODORA_TEST_DB: ${{ matrix.db }}
+      MODORA_TEST_PG_URL: ${{ matrix.db == 'pg' && 'postgresql://modora:modora@localhost:5432/modora_test' || '' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: ${{ matrix.python }}
+      - run: uv sync --frozen
+      - run: uv run --frozen pytest -n auto --cov --cov-report=term

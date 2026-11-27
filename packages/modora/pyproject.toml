@@ -1,0 +1,29 @@
+[project]
+name = "modora"
+version = "0.0.1"
+description = "Open-source Python framework for modular business applications"
+readme = "README.md"
+requires-python = ">=3.13"
+license = "Apache-2.0"
+license-files = ["LICENSE", "NOTICE"]
+authors = [{ name = "The Modora Authors" }]
+classifiers = [
+    "Development Status :: 1 - Planning",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Typing :: Typed",
+]
+# Add runtime dependencies only together with the code that uses them:
+#   uv add --package modora <dep>
+dependencies = []
+
+[project.urls]
+Repository = "https://github.com/BytesRaw/modora"
+
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/modora"]
