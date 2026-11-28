@@ -1,6 +1,6 @@
 # Modora Architecture
 
-> **Status:** the database layer, the ORM core (§4), the module system (§5, §7), the `base` and `locale` addons (§5.6) and the `db`/`module`/`shell` commands (§9.5) are implemented (PLAN P2–P4); the server and client are next. Implementation order and progress are in [`PLAN.md`](PLAN.md).
+> **Status:** the database layer, the ORM core (§4), the module system (§5, §7), the `base` and `locale` addons (§5.6), the `db`/`module`/`shell`/`run` commands (§9.5) and the HTTP server with sessions, RPC, REST and file transfer (§3.1, §8) are implemented (PLAN P2–P5); views and the React client are next. Implementation order and progress are in [`PLAN.md`](PLAN.md).
 
 ---
 
@@ -53,6 +53,7 @@ Modora is an **independent implementation**. It contains no code, data, schema o
 | Query building / dialects | **SQLAlchemy Core** (expressions, engine, pool, `Inspector`, DDL), **never** SQLAlchemy ORM | SQLAlchemy ORM measured at 7× slower reads and ~34× slower inserts than raw |
 | Drivers | **psycopg 3** (C impl) / stdlib **sqlite3** | Fast, maintained |
 | JSON | **orjson** (Rust); **msgspec** for payload validation | 5× faster than stdlib `json`. Used through `modora.tools.json`, which falls back to stdlib `json` where orjson is unavailable (free-threaded builds) |
+| Passwords | **argon2-cffi** (Argon2id, RFC 9106 parameters) | Memory-hard hashing; outdated hashes are replaced at login |
 | XML/XPath | **lxml** (internal view-inheritance engine) | 180 xpath inheritances in 13 ms |
 | View expressions | A small, safe expression language (`invisible="state != 'draft'"`) parsed into a JSON AST at install | Same evaluator on server and client; no `eval` |
 | Templates | **minijinja** (Rust) | Mail bodies and HTML report previews |
@@ -99,16 +100,22 @@ flowchart LR
 
 ### 3.1 Request lifecycle
 ```
-Granian ─► Starlette ─► DbMiddleware      choose DB (host / dbfilter / header), get its Registry
-                     ─► SessionMiddleware  load session → uid, context (lang, tz, company)
-                     ─► Router             @route controllers · /rpc/<model>/<method> · /api/v1/...
-                     ─► run_in_threadpool( handler )          ← ORM is synchronous
-                          with registry.cursor() as cr:       ← one transaction per request
-                              env = Environment(cr, uid, ctx)
-                              result = env[model].<method>(...)
-                          # commit on success, rollback on error, retry on serialization failure
-                     ─► orjson response (or pass-through bytes from a DB-built JSON query)
+Granian ─► Starlette ─► Server.endpoint (modora.http.server)
+             1. choose the database: X-Modora-Database header · ?db= · modora_db cookie ·
+                the configured database · the only one matching dbfilter; get its Registry
+             2. match the path among the @route endpoints of the installed modules
+             3. read the body (max_request_size; JSON routes take application/json only)
+         ─► run_in_threadpool( handle )                     ← the ORM is synchronous
+             with registry.cursor() as cr:                  ← one transaction per request
+                 authenticate: Authorization: Bearer <API key> | modora_session cookie
+                               (+ X-CSRF-Token on unsafe methods) | public user
+                 env = Environment(cr, uid, {lang, tz, session choices})
+                 result = endpoint(**path, query and body parameters)
+                 response = encode(result)                  ← orjson, or DB-built JSON bytes
+             # commit; rollback on error; serialization failures and lock timeouts run the
+             # whole request again (5 retries, random backoff)
 ```
+`dbfilter` must match the database name in full; `%h` is replaced by the requested host and `%d` by its first label (`^%d$` serves `acme.example.com` from `acme`). `proxy_mode` trusts `X-Forwarded-For/-Host/-Proto`. Routes with `auth="none"` (health check, database list) run without a database or transaction. Errors become `{"error": {"type", "message", "status"}}` (JSON routes) or plain text (HTTP routes): `AccessError` 403, `MissingError` 404, `ValidationError` 422, other `UserError` 400, integrity errors 409, unexpected errors 500 (logged; the traceback is sent only with `--dev debug`).
 
 ### 3.2 Process model
 | Process | Command | Role |
@@ -309,7 +316,7 @@ shop_order_manager,All orders,shop.order,group_manager,crud,
 - the operation is allowed when at least one active row grants it to the user; a model without any row is closed to everyone but the superuser;
 - the allowed records are the **union** of the granting rows' domains (a row without domain allows all records).
 
-A user's groups include the groups they imply (`auth.group.implied_ids`, e.g. `base.group_admin` implies `base.group_user`). Domains are stored as text and evaluated by a small safe interpreter (`modora.tools.expr`: literals, lists, `user`, `uid`, `company_ids`, attribute access; never `eval`). The ORM enforces the rules in `search` (and everything built on it), in reads (once per record and user, in batches, including values already in the shared cache), and in `write`/`unlink`/`create` (one query per call). Use `sudo()` to bypass them in trusted server code. Field-level `groups="base.group_manager"` (external ids) hides fields from `read`/`write`/`create` for non-members. A registry without `sys.access` (a bare test registry) does not check access.
+A user's groups include the groups they imply (`auth.group.implied_ids`, e.g. `base.group_admin` implies `base.group_user`). Domains are stored as text and evaluated by a small safe interpreter (`modora.tools.expr`: literals, lists, `user`, `uid`, `company_ids`, attribute access; never `eval`). The ORM enforces the rules in `search` (and everything built on it), in reads (once per record and user, in batches, including values already in the shared cache), and in `write`/`unlink`/`create` (one query per call). Use `sudo()` to bypass them in trusted server code. Field-level `groups="base.group_manager"` (external ids) hides fields from `read`/`write`/`create` for non-members, and `private=True` hides a field from everyone but superuser code (secrets: password hashes, token hashes); neither kind of field can be used in a search domain by those users (dotted paths and `any` included), so searches cannot leak their values. Private fields are left out of default reads, `fields_get` and the OpenAPI document. A registry without `sys.access` (a bare test registry) does not check access.
 
 ### 4.10 Conventions
 | Item | Convention |
@@ -342,6 +349,7 @@ A user's groups include the groups they imply (`auth.group.implied_ids`, e.g. `b
 | In-memory records | `new()` ids are falsy `NewId` objects; changes on them never reach real records' caches or the database. `onchange()` diffs what the client sent with the result of applying the change and running `@api.onchange` methods. |
 | Schema sync | Idempotent. New required columns are filled with the field's constant default. PostgreSQL alters in place; SQLite rebuilds a table (copy, swap, foreign keys checked) when nullability, foreign keys or checks change. |
 | Query contracts | `modora.tests.assert_query_count` counts statements as the driver executes them (a batched insert counts one per page). |
+| `read()` of non-stored computes | The stored columns a non-stored compute depends on are fetched with the other columns (`read(["display_name"])` fetches `name` in the same query). |
 | Typing | `BaseModel` declares a type-checking-only `__getattr__`, because fields and methods from other modules are composed at runtime. `super()` calls between extensions are dynamic too: addon modules may need `# pyright: reportAttributeAccessIssue=false`. |
 
 ---
@@ -415,8 +423,8 @@ addons/shop/
 ### 5.4 Core addons and framework models
 | Addon | Models |
 |---|---|
-| `base` | `sys.model`, `sys.model.field`, `sys.module`, `sys.module.dependency`, `sys.external_id`, `sys.access`, `sys.config`, `sys.sequence`, `sys.attachment`, `sys.menu`, `sys.action`, `sys.lang`, `auth.user`, `auth.group`, `org.company`; later `sys.session`, `sys.api_key` (P5.2), `sys.view` (P6.3), `sys.job` (P7.2), `sys.cron` (P7.3) |
-| `web` | Client RPC (`get_views`, `search_read_spec`, `read_spec`, `save`, `onchange`, `read_group`), session info, React bundle |
+| `base` | `sys.model`, `sys.model.field`, `sys.module`, `sys.module.dependency`, `sys.external_id`, `sys.access`, `sys.config`, `sys.sequence`, `sys.attachment`, `sys.menu`, `sys.action`, `sys.lang`, `sys.session`, `sys.api_key`, `auth.user`, `auth.group`, `org.company`; later `sys.view` (P6.3), `sys.job` (P7.2), `sys.cron` (P7.3). Controllers: health, database list, sessions (login, logout, session info), `/rpc`, `/api/v1`, file content and uploads (§8) |
+| `web` (P6.4) | The React bundle and its routes. The client RPC methods (`fields_get`, `get_views`, `read_spec`, `search_read_spec`, `save`, `name_search`, `read_group_spec`) are methods of every model (`modora.orm.client`), because an addon cannot extend all models; `onchange` and `read_group` are core ORM methods |
 | `locale` | `locale.country`, `locale.country.state`, `locale.currency`, `locale.currency.rate` |
 | `contact` | `contact.contact`, `contact.tag` |
 | `mail` (later) | `mail.message`, `mail.follower`, `mail.activity`, `mail.template`, `mail.thread` mixin |
@@ -447,11 +455,11 @@ Every operation runs in one transaction (on SQLite, a table rebuild commits earl
 | Data | Records |
 |---|---|
 | Groups | `base.group_user` (internal users), `base.group_admin` (implies `group_user`), `base.group_public` |
-| Users | `base.user_root` (id 1, inactive: the superuser that owns installation data), `base.user_admin` (login `admin`); demo: `base.user_demo` |
+| Users | `base.user_root` (id 1, inactive: the superuser that owns installation data), `base.user_admin` (login `admin`, password set by `modora db init`), `base.user_public` (inactive, in `group_public`: anonymous visitors of `auth="public"` routes act as this user); demo: `base.user_demo` (password `demo`) |
 | Company | `base.main_company`; users have a default `company_id` and allowed `company_ids`, and `env.company` is the first of the context's `allowed_company_ids`, else the user's company |
 | Languages | ~50 `sys.lang` rows (`base.lang_<code>`) with date and number formats; only `en_US` is active |
 | Parameters | `database.uuid`, `database.create_date` in `sys.config` |
-| Access | `security/sys.access.csv`: users read users, groups, models, sequences, menus and actions and manage their own attachments; administrators manage everything |
+| Access | `security/sys.access.csv`: users read users, groups, models, sequences, menus and actions, manage their own attachments and API keys and read or end their own sessions; administrators manage everything |
 
 Records users are expected to edit (the company, the admin user, active languages, parameters) come from `NOUPDATE` files, so upgrades keep their changes.
 
@@ -459,6 +467,8 @@ Framework services in `base`:
 
 - **`sys.config`**: `get_param(key, default)` / `set_param(key, value)` (`None` removes), run as superuser and not callable remotely.
 - **`sys.sequence`**: `next_by_code(code)` returns the next reference of the active sequence with that code, preferring one of `env.company` over a shared one. The number is taken with one `UPDATE … RETURNING`, so concurrent transactions wait for each other and a rolled-back transaction gives its number back (no gaps). `prefix`/`suffix` placeholders: `{year} {y} {month} {day} {doy} {week} {weekday} {hour} {minute} {second}`, for the context's `sequence_date` (default: now, UTC).
+- **Passwords**: `auth.user` `create`/`write` accept `password`, hashed with Argon2id into the private field `password_hash` (never returned); setting one ends the user's other sessions. `_authenticate(login, password)` checks it in constant time whether or not the login exists and replaces outdated hashes; `change_password(old, new)` is callable over RPC.
+- **`sys.session`** and **`sys.api_key`**: random 256-bit tokens (`modora_session` cookie, `Authorization: Bearer modora_…`) of which only the SHA-256 is stored, in private fields. Sessions last 7 days after their last use (the expiry moves at most once an hour); expired ones are deleted by `_gc()`. The CSRF token is derived from the session token, so nothing extra is stored. API keys may expire and be deactivated; `generate(name)` (RPC) creates one for the current user and returns it once.
 - **`sys.attachment`**: `content` reads and writes the bytes; with a `data_dir` they go to the **file store** `<data_dir>/filestore/<database>/<ab>/<sha256>` (content-addressed, so identical files are stored once), else to the `db_content` column. Files are never deleted with their attachment (the transaction may roll back, the content may be shared); `sys.attachment._gc_file_store()` removes unreferenced files older than a grace period. `Binary(attachment=True)` fields keep each value in an attachment with `res_model`/`res_id`/`res_field`; it is copied with the record and deleted with it.
 
 `locale` (`modora-locale`) adds `locale.country` (ISO 3166-1, `locale.country_<alpha-2>`), `locale.country.state` (first-level ISO 3166-2 subdivisions, `locale.state_<country>_<code>`), `locale.currency` (ISO 4217, `locale.currency_<code>`; USD and EUR active) and `locale.currency.rate`, plus `country_id` and `currency_id` (default USD) on `org.company`. Codes and names are read at install time from pycountry, and symbols, decimal places and each country's currency from Unicode CLDR through Babel (NOTICE). A rate is the number of currency units one unit of a reference currency buys on a date; `currency.convert(amount, to, company, date)` uses the latest rate on or before the date (a company's rates win over shared ones, a currency without rate counts as 1) and `currency.round()` rounds half away from zero to the currency's `rounding` or decimal places.
@@ -580,20 +590,25 @@ RECORDS = [
 
 | Endpoint | Purpose |
 |---|---|
-| `POST /rpc/<model>/<method>` | Call any public model method with a JSON body `{"ids": [...], "args": [...], "kwargs": {...}, "context": {...}}`. Session cookie or `Authorization: Bearer <api key>`. |
-| `GET/POST/PATCH/DELETE /api/v1/<model>[/<id>]` | REST CRUD with `domain`, `fields`, `limit`, `offset`, `order` query parameters |
-| `GET /api/v1/openapi.json` | OpenAPI document generated from `sys.model.field` at registry load (stays correct after a module install) |
-| `/websocket` | Bus notifications |
+| `POST /rpc/<model>/<method>` | Call any public model method with a JSON body `{"ids": [...], "args": [...], "kwargs": {...}, "context": {...}}` (all optional, validated with msgspec). Session cookie or `Authorization: Bearer <api key>`. Recordsets in results are sent as ids. |
+| `GET/POST/PATCH/DELETE /api/v1/<model>[/<id>]` | REST CRUD; `GET` lists take `domain` (JSON), `fields`, `limit` (80, at most 1000), `offset`, `order` and return `{"records", "count", "limit", "offset"}`; `POST` returns 201 with the created record(s), `DELETE` 204 |
+| `GET /api/v1/openapi.json` | OpenAPI 3.1 document of the concrete models, built from the registry's fields (the data `sys.model.field` holds) once per registry, so it follows module installs |
+| `POST /web/session/login` · `/logout` · `GET /web/session/info` | Browser sessions: login sets the `modora_session` and `modora_db` cookies (HttpOnly, SameSite=Lax, Secure over HTTPS) and returns the session info with the `csrf_token` |
+| `GET /web/content/<id>` · `/web/content/<model>/<id>/<field>` · `POST /web/upload` | File downloads and multipart uploads (below) |
+| `GET /web/health` · `/web/database/list` | Without a database: health check; the databases allowed for the host (`list_db`) |
+| `/websocket` | Bus notifications (P7.1) |
 
 ```bash
 curl -s http://localhost:8069/rpc/shop.order/search_read \
   -H "Authorization: Bearer $MODORA_API_KEY" -H "Content-Type: application/json" \
   -d '{"kwargs": {"domain": [["state","=","confirmed"]], "fields": ["name","customer_id","amount_total"], "limit": 5}}'
 ```
-- Methods starting with `_` are never callable remotely. `@api.private` and `@api.readonly` refine this.
-- **Fast path:** for list reads whose specification uses only stored, non-translated, access-clean fields, the server compiles a query that **returns JSON from the DB** (`json_agg` / `json_group_array`) and passes the bytes through untouched. That measured **4.5× faster** than building dicts in Python.
-
----
+- Methods starting with `_` are never callable remotely, nor methods marked `@api.private` or attributes that are not plain methods (`api.is_public_method`). `@api.readonly` documents methods that do not write. Wrong arguments, unknown fields and malformed domains are 400 errors. A client `context` may select `allowed_company_ids` only among the user's companies.
+- **Authentication.** API keys need no CSRF token. Cookie-authenticated requests with an unsafe method send `X-CSRF-Token` (or a `csrf_token` form field); JSON routes also refuse bodies that are not `application/json`, which cross-site forms cannot send.
+- **Controllers.** `@route(path, type="json"|"http", auth="user"|"bearer"|"public"|"none", methods=[...], csrf=True)` on methods of `modora.http.Controller` subclasses defined in an addon; they serve the databases where the addon is installed. Paths use Starlette syntax (`/x/{id:int}`). Handlers receive path, query and body (JSON object keys, or form fields) parameters that their signature accepts, and reach `request.env`, `request.json`, `request.session`, `request.set_cookie()` through the `request` proxy (a context variable). A module extends a controller by subclassing it: an override without `@route` keeps the route, `@route(...)` on an override changes the options it names. Subclasses from several modules are composed per database like models, so `super()` runs through every extension.
+- **Client methods.** Every model has `fields_get`, `get_views` (generated default architectures, JSON `{"tag", "attrs", "children"}` trees, until stored views arrive in P6.3), `read_spec(spec)` and `search_read_spec(spec, domain, offset, limit, order, count_limit)` (nested reads in one query per relation: `{"customer_id": {"fields": {"display_name": {}}}, "line_ids": {"fields": {...}, "limit": 40, "order": "..."}}`), `save(values, spec)` (create or write, then read back), `name_search` and `read_group_spec` (groups with Many2one labels and the domain of each group), next to the core `onchange` and `read_group`.
+- **Fast path.** `search_read` over RPC and REST lists whose fields are all plain stored columns (no `groups`/`private` restriction for the user, no x2many, binary or non-stored computed field, and no module overriding `search_read`/`search_fetch`/`search`/`read`) are answered by one query that **returns the JSON from the DB** (`json_group_array` / `json_agg`, ordered by `row_number()`), passed through untouched. The output parses to exactly the regular result (§12: 4.2× faster on SQLite, 3.4× on PostgreSQL for 10k rows).
+- **Files.** Downloads check access to the attachment and, unless it is `public`, read access to the record (and field) it belongs to; then the file store file is streamed after the commit (Range requests supported). The checksum is the `ETag` (`If-None-Match` → 304); HTML, SVG and XML are always sent as downloads, with `nosniff`. URL attachments redirect to `http(s)` addresses only. Uploads stream each file into the file store while hashing it (no full copy in memory), guess the type from the name and content rather than trusting the client, and need write access to the record they attach to.
 
 ## 9. Platform services
 
@@ -651,7 +666,8 @@ True
 Config precedence: CLI > `MODORA_*` env vars > `modora.conf` (INI) > defaults.
 
 - `-d` (and the database argument of `db` commands) is a URL or a **name** resolved against the configured URL: `acme` is `sqlite:///<folder of the configured file>/acme.db`, or the database `acme` on the configured PostgreSQL server.
-- `db init` creates the database if needed and installs `base` plus `-i` modules; `db drop` drops the database and its file store; `db duplicate` copies both (the copy gets a new `database.uuid`). Destructive commands (`db drop`, `module uninstall`) ask for confirmation unless given `--yes`.
+- `run` serves the `-d` database and the databases next to it (same folder or server) that match `dbfilter`, with Granian (`--workers`, `--host`, `--port`) or `--server uvicorn`; `--dev reload` restarts on code changes (Uvicorn), `--dev debug` adds tracebacks to error responses. `-i`/`-u` install or upgrade modules first (creating and initializing the database if needed). Workers receive the resolved configuration through `MODORA_SERVER_CONFIG`.
+- `db init` creates the database if needed and installs `base` plus `-i` modules, and sets the admin password (`--admin-password`, else a random one it prints); `db drop` drops the database and its file store; `db duplicate` copies both (the copy gets a new `database.uuid`). Destructive commands (`db drop`, `module uninstall`) ask for confirmation unless given `--yes`.
 - `db dump` writes a **portable zip archive**: a manifest (format, dialect, modules and versions), one JSON-lines file per table (column names, then one array per row) and the file-store files the attachments refer to. `db load` composes the registry of the dumped modules, creates the schema from it and inserts the rows, so an archive loads into either database kind (SQLite ⇄ PostgreSQL); the modules' code must be available.
 - `shell` binds `env` (superuser), `registry`, `Command`, `fields`, `models`, `api` and `sql`; it uses IPython or ptpython when installed (`--interface`), else the standard console, and runs standard input as a script when it is not a terminal. Nothing is committed unless the session calls `env.cr.commit()`.
 
@@ -716,7 +732,8 @@ Measured 2026-11-27 on the development machine (Windows 11, Python 3.14.6, SQLit
 | Typst 500-row table → PDF | 86 ms | Typst default |
 | WeasyPrint import on Windows | ❌ (Pango missing) | Optional plugin only |
 | PostgreSQL 17: 200k rows read: raw psycopg / Core / SQLAlchemy ORM | 328 / 361 / **1814 ms** | Confirms Core only on PostgreSQL |
-| PostgreSQL 17: 200k rows → JSON: dict + orjson / `json_agg` | 608 / **675 ms** | DB-built JSON is **not** faster on PostgreSQL here (it is 3× on SQLite); P5.7 must measure before adopting the fast path |
+| PostgreSQL 17: 200k rows → JSON: dict + orjson / `json_agg` | 608 / **675 ms** | Raw rows → dicts is as fast as `json_agg` on PostgreSQL; the comparison that matters is with the ORM path (next row) |
+| API list read of 10k records × 8 fields, cold cache (`run.py --only api,pgapi`, PostgreSQL 18, Linux): `search_read` + JSON encoder / DB-built JSON | SQLite 280 / **67 ms** (4.2×), PostgreSQL 316 / **92 ms** (3.4×), identical output | Fast path on both databases (P5.7) |
 | Modora ORM, 10k records, SQLite / PostgreSQL | create 233 / 753 ms, cold search+read 54 / 69 ms, cold `mapped` through a Many2one 61 / 65 ms (3 queries), write+flush 69 / 233 ms | Batch design holds; PostgreSQL writes are bound by per-row round trips (below) |
 | Id lists on PostgreSQL: `IN (:p1, …, :p1000)` / `= ANY(:ids)` (one text array parameter) | cold `mapped` over 10k records 123 / 53 ms | `modora.db.functions.in_ids`; prefetch batches of 10,000 records |
 | PostgreSQL batched UPDATE of 10k rows: pipelined `executemany` / `UPDATE … FROM unnest(arrays)` / Core `VALUES` construct | 194 / **72** / 1367 ms (loopback round trip 0.4 ms) | Flush keeps `executemany`; an `unnest` flush for PostgreSQL is a P9 candidate |

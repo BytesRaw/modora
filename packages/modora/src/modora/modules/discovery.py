@@ -33,6 +33,7 @@ __all__ = [
     "ENTRY_POINT_GROUP",
     "Addon",
     "ModuleError",
+    "controller_definitions",
     "discover",
     "forget_addons",
     "import_addon",
@@ -204,6 +205,29 @@ def model_definitions(name: str) -> list[type[BaseModel]]:
                 and value not in _BASE_CLASSES
                 and value.__module__ == module_name
                 and "_definitions" not in value.__dict__  # not a class composed by a registry
+            ):
+                found[value] = None
+    return sorted(found, key=lambda cls: cls._definition_index)
+
+
+def controller_definitions(name: str) -> list[type]:
+    """The HTTP controller classes of addon ``name`` (classes deriving from
+    :class:`modora.http.Controller` bound at module level in its package and defined there),
+    in definition order."""
+    from modora.http.routing import Controller
+
+    import_addon(name)
+    package = _PREFIX + name
+    found: dict[type, None] = {}
+    for module_name, module in list(sys.modules.items()):
+        if module is None or not (module_name == package or module_name.startswith(package + ".")):
+            continue
+        for value in vars(module).values():
+            if (
+                isinstance(value, type)
+                and issubclass(value, Controller)
+                and value is not Controller
+                and value.__module__ == module_name
             ):
                 found[value] = None
     return sorted(found, key=lambda cls: cls._definition_index)

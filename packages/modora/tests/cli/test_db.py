@@ -34,7 +34,7 @@ def test_init_and_drop(cli, db_urls):
     url = db_urls("acme")
     result = cli("db", "init", "-d", url, "--with-demo")
     assert "initialized: base" in result.output
-    assert _count(url, "auth.user") == 3  # root, admin, demo
+    assert _count(url, "auth.user") == 4  # root, admin, public, demo
     again = cli("db", "init", "-d", url, ok=False)
     assert again.exit_code == 1
     assert "already initialized" in again.output

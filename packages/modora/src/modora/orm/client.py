@@ -1,0 +1,306 @@
+# SPDX-License-Identifier: Apache-2.0
+"""Model methods the web client calls over RPC (every model has them).
+
+* :meth:`~ClientMethods.fields_get`: field descriptions;
+* :meth:`~ClientMethods.get_views`: view architectures with the fields they use (generated
+  defaults until stored views arrive, PLAN P6.3);
+* :meth:`~ClientMethods.read_spec` / :meth:`~ClientMethods.search_read_spec`: reads driven by
+  a *specification* that says which related records to read with which fields, in one batch
+  per relation::
+
+      orders.read_spec({
+          "name": {},
+          "customer_id": {"fields": {"display_name": {}}},
+          "line_ids": {"fields": {"product": {}, "subtotal": {}}, "limit": 40},
+      })
+      # [{"id": 7, "name": "SO7", "customer_id": {"id": 3, "display_name": "Alice"},
+      #   "line_ids": [{"id": 12, "product": "Pen", "subtotal": 7.5}, …]}]
+
+  A relational field without ``"fields"`` reads as in ``read()`` (an id, a list of ids);
+* :meth:`~ClientMethods.save`: create or write a form's values and read them back;
+* :meth:`~ClientMethods.name_search`: ``[id, display_name]`` pairs for autocompletion;
+* :meth:`~ClientMethods.read_group_spec`: groups with labels and the domain of each group.
+
+``onchange`` and ``read_group`` themselves are regular ORM methods.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping, Sequence
+from datetime import date, timedelta
+from typing import TYPE_CHECKING, Any, ClassVar
+
+from modora.orm import api
+
+if TYPE_CHECKING:
+    from modora.orm.environment import Environment
+    from modora.orm.fields import Field
+
+__all__ = ["VIEW_TYPES", "ClientMethods"]
+
+VIEW_TYPES = ("list", "form", "search", "kanban")
+_MAGIC = ("create_uid", "create_date", "write_uid", "write_date")
+_FIELD_ATTRIBUTES = (
+    "type", "string", "help", "required", "readonly", "store", "sortable", "groupable",
+    "relation", "relation_field", "selection", "digits", "size", "related", "groups",
+)  # fmt: skip
+_NOT_GROUPABLE = frozenset({"text", "html", "binary", "json", "one2many", "many2many"})
+_LIST_SKIP = frozenset({"text", "html", "binary", "json", "one2many", "many2many"})
+_LIST_MAX = 7
+
+
+def _spec_names(model: Any, spec: Mapping[str, Any]) -> list[str]:
+    if not isinstance(spec, Mapping):
+        raise ValueError("a read specification is an object of field names")
+    for name, sub in spec.items():
+        if name not in model._fields:
+            raise ValueError(f"invalid field {model._name}.{name}")
+        if sub is not None and not isinstance(sub, Mapping):
+            raise ValueError(f"the specification of {model._name}.{name} must be an object")
+    return list(spec)
+
+
+def _period_end(start: date, granularity: str) -> date:
+    if granularity == "day":
+        return start + timedelta(days=1)
+    if granularity == "week":
+        return start + timedelta(days=7)
+    months = {"month": 1, "quarter": 3, "year": 12}[granularity]
+    month = start.month - 1 + months
+    return date(start.year + month // 12, month % 12 + 1, 1)
+
+
+class ClientMethods:
+    """Mixed into every model (``BaseModel``)."""
+
+    __slots__ = ()
+
+    if TYPE_CHECKING:
+        _fields: ClassVar[dict[str, Field[Any]]]
+        _name: ClassVar[str]
+        _description: ClassVar[str | None]
+        _rec_name: ClassVar[str | None]
+        env: Environment
+
+        def __getattr__(self, name: str) -> Any: ...
+
+    # ------------------------------------------------------------ fields
+    @api.readonly
+    def fields_get(
+        self, fields: Sequence[str] | None = None, attributes: Sequence[str] | None = None
+    ) -> dict[str, dict[str, Any]]:
+        """Descriptions of the readable fields (or of ``fields``), limited to ``attributes``."""
+        wanted = set(attributes) if attributes else None
+        readable = set(self._readable_fields())
+        result: dict[str, dict[str, Any]] = {}
+        for name in fields or self._fields:
+            field = self._fields.get(name)
+            if field is None:
+                raise ValueError(f"invalid field {self._name}.{name}")
+            if name not in readable:
+                continue
+            description: dict[str, Any] = {
+                "type": field.type,
+                "string": field.string,
+                "help": field.help,
+                "required": bool(field.required),
+                "readonly": bool(field.readonly),
+                "store": bool(field.store),
+                "sortable": bool(field.column) or name == "id",
+                "groupable": bool(field.column) and field.type not in _NOT_GROUPABLE,
+            }
+            if field.relational:
+                description["relation"] = field.comodel_name
+                if field.type == "one2many":
+                    description["relation_field"] = field.inverse_name
+            if field.type == "selection":
+                description["selection"] = [list(item) for item in field.get_values(self)]  # type: ignore[attr-defined]
+            if getattr(field, "digits", None):
+                description["digits"] = list(field.digits)  # type: ignore[attr-defined]
+            if getattr(field, "size", None):
+                description["size"] = field.size  # type: ignore[attr-defined]
+            if field.related:
+                description["related"] = field.related
+            if wanted is not None:
+                description = {k: v for k, v in description.items() if k in wanted}
+            result[name] = description
+        return result
+
+    # ------------------------------------------------------------ views
+    def _default_view_fields(self, view_type: str) -> list[str]:
+        readable = [n for n in self._readable_fields() if n not in _MAGIC and n != "id"]
+        rec_name = self._rec_name if self._rec_name in readable else None
+        if view_type == "form":
+            return [n for n in readable if n != "display_name"]
+        if view_type == "list":
+            names = [rec_name] if rec_name else ["display_name"]
+            for name in readable:
+                field = self._fields[name]
+                if len(names) >= _LIST_MAX:
+                    break
+                if name in names or name == "active" or not field.store:
+                    continue
+                if field.type not in _LIST_SKIP:
+                    names.append(name)
+            return names
+        return [rec_name] if rec_name else []
+
+    @api.readonly
+    def get_views(
+        self, views: Sequence[Sequence[Any]], options: Mapping[str, Any] | None = None
+    ) -> dict[str, Any]:
+        """Architectures for ``views`` (``[[view_id, view_type], …]``) and the fields of the
+        model. An architecture is a JSON tree of ``{"tag", "attrs", "children"}`` nodes.
+
+        Until stored views exist (PLAN P6.3) every view is generated from the fields.
+        """
+        result: dict[str, Any] = {}
+        for item in views:
+            if not isinstance(item, list | tuple) or len(item) != 2:
+                raise ValueError("views are [view_id, view_type] pairs")
+            _view_id, view_type = item
+            if view_type not in VIEW_TYPES:
+                raise ValueError(f"unknown view type {view_type!r} (use {', '.join(VIEW_TYPES)})")
+            children = [
+                {"tag": "field", "attrs": {"name": name}, "children": []}
+                for name in self._default_view_fields(view_type)
+            ]
+            arch = {
+                "tag": view_type,
+                "attrs": {"string": self._description or self._name},
+                "children": children,
+            }
+            result[view_type] = {"id": None, "model": self._name, "arch": arch}
+        return {"views": result, "models": {self._name: {"fields": self.fields_get()}}}
+
+    # ------------------------------------------------------------ specification reads
+    @api.readonly
+    def read_spec(self, spec: Mapping[str, Any]) -> list[dict[str, Any]]:
+        """The records' values for a read specification (see the module docstring)."""
+        names = _spec_names(self, spec)
+        rows = self.read([n for n in names if n != "id"] or ["id"])  # always has the id
+        for name in names:
+            sub = spec[name] or {}
+            field = self._fields[name]
+            if not field.relational or "fields" not in sub:
+                continue
+            comodel = self.env[field.comodel_name]
+            if field.type == "many2one":
+                ids = list(dict.fromkeys(row[name] for row in rows if row[name]))
+                by_id = {r["id"]: r for r in comodel.browse(ids).read_spec(sub["fields"])}
+                for row in rows:
+                    row[name] = by_id.get(row[name]) if row[name] else None
+                continue
+            limit = sub.get("limit")
+            if limit is not None and (not isinstance(limit, int) or limit < 0):
+                raise ValueError(f"invalid limit for {self._name}.{name}")
+            lists = [row[name] for row in rows]
+            if sub.get("order"):
+                every = list(dict.fromkeys(i for ids in lists for i in ids))
+                ranked = comodel.search([("id", "in", every)], order=sub["order"]).ids
+                rank = {id_: index for index, id_ in enumerate(ranked)}
+                lists = [sorted(ids, key=lambda i: rank.get(i, len(rank))) for ids in lists]
+            if limit is not None:
+                lists = [ids[:limit] for ids in lists]
+            every = list(dict.fromkeys(i for ids in lists for i in ids))
+            by_id = {r["id"]: r for r in comodel.browse(every).read_spec(sub["fields"])}
+            for row, ids in zip(rows, lists, strict=True):
+                row[name] = [by_id[i] for i in ids if i in by_id]
+        return rows
+
+    @api.readonly
+    def search_read_spec(
+        self,
+        spec: Mapping[str, Any],
+        domain: Any = None,
+        offset: int = 0,
+        limit: int | None = None,
+        order: str | None = None,
+        count_limit: int | None = None,
+    ) -> dict[str, Any]:
+        """``{"length": total, "records": [...]}``: a search and :meth:`read_spec` of a page.
+        ``count_limit`` caps the count (large tables)."""
+        records = self.search(domain or [], offset=offset, limit=limit, order=order)
+        rows = records.read_spec(spec)
+        if limit is not None and (len(rows) == limit or (offset and not rows)):
+            length = self.search_count(domain or [], limit=count_limit)
+        else:
+            length = offset + len(rows)
+        return {"length": length, "records": rows}
+
+    def save(
+        self, values: Mapping[str, Any], spec: Mapping[str, Any] | None = None
+    ) -> list[dict[str, Any]]:
+        """Write ``values`` to the records, or create a record when there are none, then
+        return :meth:`read_spec` of them (``spec`` default: just the ids)."""
+        if not isinstance(values, Mapping):
+            raise ValueError("values must be an object")
+        if self:
+            self.write(values)
+            records = self
+        else:
+            records = self.create(dict(values))
+        return records.read_spec(spec or {"id": {}})
+
+    @api.readonly
+    def name_search(
+        self, name: str = "", domain: Any = None, operator: str = "ilike", limit: int | None = 100
+    ) -> list[list[Any]]:
+        """``[[id, display_name], …]`` of the records whose name matches ``name``."""
+        conditions = list(domain or [])
+        rec_name = self._rec_name
+        if name:
+            if not rec_name or not self._fields[rec_name].store:
+                raise ValueError(f"{self._name} has no searchable name field")
+            conditions.append((rec_name, operator, name))
+        records = self.search(conditions, limit=limit)
+        return [[row["id"], row["display_name"]] for row in records.read(["display_name"])]
+
+    @api.readonly
+    def read_group_spec(
+        self,
+        domain: Any,
+        groupby: Sequence[str],
+        aggregates: Sequence[str] = ("__count",),
+        order: str | None = None,
+        limit: int | None = None,
+        offset: int = 0,
+    ) -> dict[str, Any]:
+        """``{"groups": [...], "length": n}``: :meth:`read_group` with Many2one groups as
+        ``{"id", "display_name"}`` and a ``"__domain"`` that selects each group's records."""
+        domain = list(domain or [])
+        groups = self.read_group(domain, groupby, aggregates, order, limit, offset)
+        for spec in groupby:
+            name, _, granularity = spec.partition(":")
+            field = self._fields[name]
+            if field.type == "many2one" and not granularity:
+                ids = list(dict.fromkeys(g[spec] for g in groups if g[spec]))
+                comodel = self.env[field.comodel_name]
+                labels = {
+                    r["id"]: r["display_name"] for r in comodel.browse(ids).read(["display_name"])
+                }
+                for group in groups:
+                    value = group[spec]
+                    group[spec] = (
+                        {"id": value, "display_name": labels.get(value)} if value else None
+                    )
+        for group in groups:
+            conditions = list(domain)
+            for spec in groupby:
+                name, _, granularity = spec.partition(":")
+                value = group[spec]
+                if isinstance(value, dict):
+                    value = value["id"]
+                if granularity and value is not None:
+                    conditions += [
+                        (name, ">=", value),
+                        (name, "<", _period_end(value, granularity)),
+                    ]
+                else:
+                    conditions.append((name, "=", value if value is not None else False))
+            group["__domain"] = conditions
+        if limit is not None and (len(groups) == limit or offset):
+            length = len(self.read_group(domain, groupby, ["__count"]))
+        else:
+            length = offset + len(groups)
+        return {"groups": groups, "length": length}

@@ -44,7 +44,7 @@ def test_sqlite_dump_loads_into_the_test_backend(tmp_path, database):
         assert env.ref("base.user_admin").has_group("base.group_user")
         assert env["sys.config"].get_param("database.create_date")
         user = env["auth.user"].create({"name": "After", "login": "after"})
-        assert user.id == 4  # sequences continue after the loaded ids
+        assert user.id == 5  # sequences continue after the loaded ids (root, admin, public, demo)
         assert user.create_date.date() >= date(2026, 1, 1)
     with pytest.raises(ArchiveError, match="not empty"):
         load(target, archive)

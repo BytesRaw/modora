@@ -215,19 +215,34 @@ def db_init(
     install: Annotated[
         list[str] | None, typer.Option("--install", "-i", help="Also install a module.")
     ] = None,
+    admin_password: Annotated[
+        str | None,
+        typer.Option(
+            "--admin-password",
+            envvar="MODORA_ADMIN_PASSWORD",
+            help="Password of the admin user (default: a random one, printed).",
+        ),
+    ] = None,
 ) -> None:
     """Create a database and install the base module (and --install modules)."""
+    import secrets
+
     from modora.db.manage import create_database, database_exists
 
     config = _command_setup(ctx, addons_path=addons_path, with_demo=with_demo)
     url = _database_url(config, name or db)
+    password = admin_password or secrets.token_urlsafe(12)
     with _errors():
         if not database_exists(url):
             create_database(url)
         loader = _loader(ctx, config, url)
         registry = loader.init(install or [])
+        with registry.environment() as env:
+            env.ref("base.user_admin").write({"password": password})
         loader.database.dispose()
     typer.echo(f"database {loader.database.name} initialized: {', '.join(registry.modules)}")
+    if not admin_password:
+        typer.echo(f"admin login: admin, password: {password}")
 
 
 @db_app.command("drop")
@@ -494,10 +509,57 @@ def run(
     addons_path: AddonsPathOption = None,
     workers: Annotated[int | None, typer.Option(help="HTTP worker processes.")] = None,
     http_port: Annotated[int | None, typer.Option("--port", "-p", help="HTTP port.")] = None,
+    http_host: Annotated[str | None, typer.Option("--host", help="Interface to bind.")] = None,
+    server: Annotated[
+        str, typer.Option(help="granian (default) or uvicorn.", case_sensitive=False)
+    ] = "granian",
+    dev: Annotated[
+        list[str] | None,
+        typer.Option("--dev", help="Developer feature: reload, debug (repeatable)."),
+    ] = None,
+    install: Annotated[
+        list[str] | None, typer.Option("--install", "-i", help="Install a module first.")
+    ] = None,
+    upgrade: Annotated[
+        list[str] | None, typer.Option("--upgrade", "-u", help="Upgrade a module first.")
+    ] = None,
+    with_demo: DemoOption = None,
 ) -> None:
-    """Run the HTTP server."""
-    load_config(ctx, db_url=db, addons_path=addons_path, workers=workers, http_port=http_port)
-    _not_implemented("run", "P5.1")
+    """Run the HTTP server (serves --db and the databases next to it that match dbfilter)."""
+    from modora.http.serve import serve
+
+    if server not in ("granian", "uvicorn"):
+        _fail(f"unknown server {server!r} (use granian or uvicorn)")
+    config = _command_setup(
+        ctx, addons_path=addons_path, workers=workers, http_port=http_port,
+        http_host=http_host, dev=dev, with_demo=with_demo,
+    )  # fmt: skip
+    url = _database_url(config, db)
+    if install or upgrade:
+        from modora.db.manage import create_database, database_exists
+
+        with _errors():
+            if not database_exists(url):
+                create_database(url)
+            loader = _loader(ctx, config, url)
+            if not loader.is_initialized():
+                import secrets
+
+                password = secrets.token_urlsafe(12)
+                with loader.init(install or []).environment() as env:
+                    env.ref("base.user_admin").write({"password": password})
+                typer.echo(f"admin login: admin, password: {password}", err=True)
+            elif install:
+                loader.install(install)
+            if upgrade:
+                loader.upgrade(upgrade)
+            loader.database.dispose()
+    config = _command_setup(
+        ctx, db_url=url, addons_path=addons_path, workers=workers, http_port=http_port,
+        http_host=http_host, dev=dev, with_demo=with_demo,
+    )  # fmt: skip
+    typer.echo(f"serving on http://{config.http_host}:{config.http_port} ({server})", err=True)
+    serve(config, server=server)  # type: ignore[arg-type]
 
 
 @app.command()

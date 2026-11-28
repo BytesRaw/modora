@@ -4,15 +4,21 @@
 A group may *imply* other groups (``implied_ids``): members of an administrator group are
 members of the user group too. Access rules and field ``groups=`` see a user's groups with every
 implied group added (:meth:`AuthUser._effective_group_ids`).
+
+``create`` and ``write`` accept a ``password`` value: it is hashed with Argon2id into the
+private field ``password_hash`` and never stored or returned in clear. Setting a password ends
+the user's other sessions.
 """
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from typing import Any
 
-from modora.exceptions import ValidationError
+from modora.exceptions import AccessError, ValidationError
 from modora.orm import api, fields, models
 from modora.orm.commands import Command
+from modora.tools import passwords
 
 
 class AuthGroup(models.Model):
@@ -100,6 +106,7 @@ class AuthUser(models.Model):
         default=_default_companies,
         help="Companies whose records the user may work with.",
     )
+    password_hash = fields.Char(private=True, copy=False)
 
     _login_unique = models.UniqueIndex("login", message="Another user already has this login.")
 
@@ -145,3 +152,58 @@ class AuthUser(models.Model):
         self.ensure_one()
         group = self.env.ref(xml_id, raise_if_not_found=False)
         return bool(group) and group.id in self.sudo()._effective_group_ids()
+
+    # ------------------------------------------------------------ passwords
+    def create(self, vals_list: Any) -> Any:
+        secrets = [vals.get("password") for vals in vals_list]
+        if any(secrets):
+            vals_list = [{k: v for k, v in vals.items() if k != "password"} for vals in vals_list]
+        users = super().create(vals_list)
+        for user, secret in zip(users, secrets, strict=True):
+            if secret:
+                user._set_password(secret)
+        return users
+
+    def write(self, vals: Mapping[str, Any]) -> bool:
+        if "password" not in vals:
+            return super().write(vals)
+        others = {k: v for k, v in vals.items() if k != "password"}
+        self.check_access("write")
+        result = super().write(others) if others else True
+        self._set_password(vals["password"])
+        return result
+
+    @api.private
+    def _set_password(self, password: str | None, keep_sessions: list[int] | None = None) -> None:
+        """Store the hash of ``password`` (``None``/``False``: no password, so no login) and end
+        the users' sessions except ``keep_sessions``. One hash per user (each is salted)."""
+        if password is not None and password is not False and not isinstance(password, str):
+            raise ValidationError("A password must be text.")
+        for user in self:
+            hashed = passwords.hash_password(password) if password else None
+            user.sudo().write({"password_hash": hashed})
+        if "sys.session" in self.env:
+            self.env["sys.session"]._revoke(self.ids, keep=keep_sessions)
+
+    @api.private
+    def _authenticate(self, login: str, password: str) -> int:
+        """The id of the active user with ``login`` and ``password``; raises
+        :class:`AccessError` otherwise (with the same message and timing for both cases)."""
+        user = self.sudo().search_fetch([("login", "=", login)], ["password_hash"], limit=1)
+        valid, new_hash = passwords.verify(user.password_hash if user else None, password)
+        if not (user and valid):
+            raise AccessError("Wrong login or password.")
+        if new_hash:
+            user.sudo().write({"password_hash": new_hash})
+        return user.id
+
+    @api.model
+    def change_password(self, old_password: str, new_password: str) -> bool:
+        """Change the current user's password; other sessions of the user end."""
+        user = self.env.user
+        self._authenticate(user.login, old_password)
+        if not new_password or not isinstance(new_password, str):
+            raise ValidationError("The new password cannot be empty.")
+        keep = self.env.context.get("session_id")
+        user._set_password(new_password, keep_sessions=[keep] if keep else None)
+        return True

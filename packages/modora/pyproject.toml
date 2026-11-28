@@ -18,10 +18,16 @@ classifiers = [
 # Add runtime dependencies only together with the code that uses them:
 #   uv add --package modora <dep>
 dependencies = [
+    "argon2-cffi>=23.1",
+    "granian>=2.5",
+    "msgspec>=0.19",
     "orjson>=3.10",
     "psycopg>=3.2",
-    "sqlalchemy>=2.0.36",
+    "python-multipart>=0.0.20",
+    "sqlalchemy>=2.1",
+    "starlette>=0.46",
     "typer>=0.15",
+    "uvicorn>=0.34",
 ]
 
 [project.optional-dependencies]

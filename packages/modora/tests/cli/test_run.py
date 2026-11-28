@@ -1,0 +1,140 @@
+# SPDX-License-Identifier: Apache-2.0
+"""P5.1 + P5.4: `modora run` serves a database (Granian), and the ARCHITECTURE §8 RPC call
+works against it."""
+
+import json
+import os
+import socket
+import subprocess
+import sys
+import time
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+import pytest
+
+from modora.db.manage import database_name, list_databases
+from modora.modules import Loader
+
+
+def _free_port() -> int:
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        return sock.getsockname()[1]
+
+
+def _request(url: str, data: bytes | None = None, headers: dict | None = None) -> tuple[int, bytes]:
+    request = urllib.request.Request(url, data=data, headers=headers or {})
+    try:
+        with urllib.request.urlopen(request, timeout=10) as response:
+            return response.status, response.read()
+    except urllib.error.HTTPError as error:
+        return error.code, error.read()
+
+
+def test_list_databases(tmp_path):
+    for name in ("b", "a"):
+        (tmp_path / f"{name}.db").touch()
+    (tmp_path / "notes.txt").touch()
+    url = f"sqlite:///{(tmp_path / 'a.db').as_posix()}"
+    assert list_databases(url) == ["a", "b"]
+    assert database_name(url) == "a"
+    assert list_databases("sqlite://") == []
+    assert database_name("postgresql://u@h/acme") == "acme"
+
+
+def test_db_init_sets_the_admin_password(cli, db_urls):
+    url = db_urls("pw")
+    result = cli("db", "init", "-d", url)
+    password = result.output.split("password: ")[1].strip()
+    other = db_urls("pw2")
+    assert "password" not in cli("db", "init", "-d", other, "--admin-password", "chosen").output
+    for target, secret in ((url, password), (other, "chosen")):
+        registry = Loader(target).registry()
+        with registry.environment() as env:
+            assert env["auth.user"]._authenticate("admin", secret) == env.ref("base.user_admin").id
+        registry.database.dispose()
+
+
+def test_run_options(cli, db_urls, monkeypatch):
+    import modora.http.serve
+
+    served = []
+    monkeypatch.setattr(
+        modora.http.serve, "serve", lambda config, server: served.append((config, server))
+    )
+    url = db_urls("fresh")
+    result = cli("run", "-d", url, "-i", "base", "--port", "9999", "--workers", "3",
+                 "--server", "uvicorn", "--dev", "debug")  # fmt: skip
+    assert "admin login: admin, password: " in result.output  # -i created the database
+    config, server = served[0]
+    assert (config.db_url, config.http_port, config.workers, server) == (url, 9999, 3, "uvicorn")
+    assert config.dev == ("debug",)
+    loader = Loader(url)
+    assert "base" in loader.installed()  # initialized before serving
+    loader.database.dispose()
+    assert cli("run", "--server", "nginx", ok=False).exit_code == 1
+
+
+@pytest.mark.slow
+def test_run_serves_rpc(cli, db_urls, tmp_path: Path):
+    url = db_urls("served")
+    cli("db", "init", "-d", url, "--with-demo", "--admin-password", "admin-pw")
+    registry = Loader(url, data_dir=tmp_path / "data").registry()
+    with registry.environment() as env:
+        key = env["sys.api_key"]._generate(env.ref("base.user_admin").id, "curl")
+    registry.database.dispose()
+
+    port = _free_port()
+    env_vars = {
+        **os.environ,
+        "MODORA_DATA_DIR": str(tmp_path / "data"),
+        "MODORA_LOG_LEVEL": "warning",
+    }
+    command = [sys.executable, "-c", "from modora.cli import main; main()",
+               "run", "-d", url, "--port", str(port)]  # fmt: skip
+    process = subprocess.Popen(
+        command, cwd=tmp_path, env=env_vars, stdout=subprocess.PIPE, stderr=subprocess.STDOUT
+    )
+    base = f"http://127.0.0.1:{port}"
+    try:
+        deadline = time.monotonic() + 30
+        while True:
+            try:
+                status, body = _request(f"{base}/web/health")
+                if status == 200:
+                    break
+            except OSError:
+                pass
+            if time.monotonic() > deadline or process.poll() is not None:
+                finished = process.poll() is not None and process.stdout is not None
+                output = process.stdout.read().decode() if finished else ""  # type: ignore[union-attr]
+                pytest.fail(f"the server did not start: {output}")
+            time.sleep(0.2)
+        # ARCHITECTURE §8: curl -s …/rpc/<model>/search_read -H "Authorization: Bearer …"
+        status, body = _request(
+            f"{base}/rpc/auth.user/search_read",
+            data=b'{"kwargs": {"domain": [["login","in",["admin","demo"]]],'
+            b' "fields": ["name","login","company_id"], "limit": 5}}',
+            headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"},
+        )
+        assert status == 200, body
+        rows = json.loads(body)
+        assert [row["login"] for row in rows] == ["admin", "demo"]
+        assert set(rows[0]) == {"id", "name", "login", "company_id"}
+        status, body = _request(f"{base}/api/v1/auth.user?fields=login&limit=1",
+                                headers={"Authorization": f"Bearer {key}"})  # fmt: skip
+        assert status == 200 and json.loads(body)["count"] >= 2
+        status, body = _request(f"{base}/rpc/auth.user/search_read", data=b"{}",
+                                headers={"Content-Type": "application/json"})  # fmt: skip
+        assert status == 401
+    finally:
+        process.terminate()
+        try:
+            process.wait(timeout=15)
+        except subprocess.TimeoutExpired:
+            process.kill()
+            process.wait()
+        if process.stdout:
+            process.stdout.close()

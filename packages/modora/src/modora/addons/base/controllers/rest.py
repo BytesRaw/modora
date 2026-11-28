@@ -1,0 +1,41 @@
+# SPDX-License-Identifier: Apache-2.0
+"""REST routes under ``/api/v1`` (see :mod:`modora.http.rest`)."""
+
+from __future__ import annotations
+
+from typing import Any
+
+from starlette.responses import Response
+
+from modora.http import Controller, request, route
+from modora.http import rest as api
+from modora.http.responses import RawJSON
+
+
+class Rest(Controller):
+    @route("/api/v1/openapi.json", type="json", auth="user", methods=["GET"])
+    def openapi(self) -> RawJSON:
+        return api.openapi_document(request.env)
+
+    @route("/api/v1/{model}", type="json", auth="user", methods=["GET"])
+    def search(self, model: str) -> Any:
+        return api.list_records(request.env, model, request.query)
+
+    @route("/api/v1/{model}", type="json", auth="user", methods=["POST"])
+    def create(self, model: str) -> Response:
+        rows, ids = api.create_records(request.env, model, request.json)
+        headers = {"Location": f"{api.PREFIX}/{model}/{ids[0]}"} if len(ids) == 1 else {}
+        return request.make_json_response(rows, status=201, headers=headers)
+
+    @route("/api/v1/{model}/{record_id:int}", type="json", auth="user", methods=["GET"])
+    def read(self, model: str, record_id: int) -> Any:
+        return api.read_record(request.env, model, record_id, request.query)
+
+    @route("/api/v1/{model}/{record_id:int}", type="json", auth="user", methods=["PATCH"])
+    def update(self, model: str, record_id: int) -> Any:
+        return api.update_record(request.env, model, record_id, request.json)
+
+    @route("/api/v1/{model}/{record_id:int}", type="json", auth="user", methods=["DELETE"])
+    def delete(self, model: str, record_id: int) -> Response:
+        api.delete_record(request.env, model, record_id)
+        return Response(status_code=204)

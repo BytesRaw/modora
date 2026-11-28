@@ -91,6 +91,9 @@ class Registry(Mapping[str, type[BaseModel]]):
         self.unique_indexes: list[tuple[str, tuple[str, ...], str | None]] = []
         self.lock = threading.RLock()
         self.sequence = 0
+        self.cache: dict[str, Any] = {}
+        """Data derived from the registry and built on first use (HTTP routes, the OpenAPI
+        document …); it is dropped with the registry when modules change."""
         self._compose(definitions)
         self._setup()
 

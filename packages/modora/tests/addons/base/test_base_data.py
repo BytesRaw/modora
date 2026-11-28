@@ -12,13 +12,16 @@ def test_root_admin_and_demo_users(env):
     root = env.ref("base.user_root")
     admin = env.ref("base.user_admin")
     demo = env.ref("base.user_demo")
+    public = env.ref("base.user_public")
     assert root.id == SUPERUSER_ID
     assert not root.active  # root cannot log in
+    assert not public.active  # anonymous visitors act as the public user, which cannot log in
+    assert public.has_group("base.group_public") and not public.has_group("base.group_user")
     assert (admin.login, admin.name) == ("admin", "Administrator")
     assert demo.login == "demo"
-    assert users.search_count([]) == 3
+    assert users.search_count([]) == 4
     company = env.ref("base.main_company")
-    for user in (root, admin, demo):
+    for user in (root, admin, demo, public):
         assert user.company_id == company
         assert company in user.company_ids
         assert user.lang == "en_US"

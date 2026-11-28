@@ -62,6 +62,7 @@ _BASE_ATTRS: dict[str, Any] = {
     "default": None,
     "copy": None,  # resolved in setup
     "groups": None,
+    "private": False,
     "compute": None,
     "store": None,  # resolved in setup
     "inverse": None,
@@ -93,6 +94,9 @@ class Field[T]:
     default: Any
     copy: bool
     groups: str | None
+    private: bool
+    """Only code running as superuser reads, writes or searches the field; it is left out of
+    default reads and field descriptions (used for secrets such as password hashes)."""
     compute: str | Callable[[Any], None] | None
     store: bool
     inverse: str | Callable[[Any], None] | None

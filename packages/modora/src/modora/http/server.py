@@ -1,0 +1,492 @@
+# SPDX-License-Identifier: Apache-2.0
+"""The HTTP server: database selection, authentication and one transaction per request.
+
+:func:`create_app` returns the Starlette application that ``modora run`` serves. For each
+request the :class:`Server`:
+
+1. selects the database (``X-Modora-Database`` header, ``?db=``, the ``modora_db``
+   cookie, then the configured database or the only one matching ``dbfilter``) and gets its
+   registry, rebuilt when another process changed the modules;
+2. finds the ``@route`` endpoint among the controllers of the installed modules;
+3. reads the body (bounded by ``max_request_size``) and runs the handler in a worker thread,
+   because the ORM is synchronous;
+4. in that thread, opens a cursor, authenticates the session cookie or the API key, checks the
+   CSRF token, calls the handler and encodes its result, then commits. Errors roll back;
+   serialization failures and lock timeouts run the whole request again (up to 5 times).
+
+``dbfilter`` is a regular expression a database name must match in full; ``%h`` stands for
+the requested host name and ``%d`` for its first label (``^%d$`` serves ``acme.example.com``
+from database ``acme``).
+"""
+
+from __future__ import annotations
+
+import hmac
+import logging
+import os
+import random
+import re
+import threading
+import time
+import traceback
+from collections.abc import AsyncIterator, Mapping
+from contextlib import asynccontextmanager
+from typing import TYPE_CHECKING, Any, Protocol
+
+from starlette.applications import Starlette
+from starlette.concurrency import run_in_threadpool
+from starlette.datastructures import FormData
+from starlette.requests import Request as StarletteRequest
+from starlette.responses import HTMLResponse, PlainTextResponse, Response
+from starlette.routing import Route
+
+from modora.config import Config
+from modora.db import Database
+from modora.db.errors import is_retryable
+from modora.http.errors import (
+    BadRequest,
+    Forbidden,
+    HTTPError,
+    LengthRequired,
+    NotFound,
+    PayloadTooLarge,
+    Unauthorized,
+    UnsupportedMediaType,
+    describe,
+)
+from modora.http.request import (
+    CSRF_HEADER,
+    DATABASE_COOKIE,
+    DATABASE_HEADER,
+    SESSION_COOKIE,
+    Request,
+    Session,
+    current_request,
+)
+from modora.http.responses import JSON_TYPE, RawJSON, dumps, json_response
+from modora.http.routing import Endpoint, RouteMap
+from modora.modules import DatabaseNotInitialized, Registries
+from modora.tools import json as fast_json
+
+if TYPE_CHECKING:
+    from modora.orm import Registry
+
+__all__ = [
+    "CONFIG_ENV",
+    "ConfiguredDatabases",
+    "DatabaseCatalogue",
+    "Server",
+    "StaticDatabases",
+    "create_app",
+]
+
+_logger = logging.getLogger("modora.http")
+
+CONFIG_ENV = "MODORA_SERVER_CONFIG"
+"""Environment variable through which ``modora run`` hands its configuration to workers."""
+MAX_RETRIES = 5
+SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
+ALL_METHODS = ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"]
+FORM_TYPES = ("application/x-www-form-urlencoded", "multipart/form-data")
+_LIST_TTL = 10.0  # seconds a database listing is reused
+
+
+class DatabaseCatalogue(Protocol):
+    """The databases a server may serve."""
+
+    default: str | None
+    """The database used when a request names none (if it matches ``dbfilter``)."""
+
+    def names(self) -> list[str]:
+        """Names of the available databases."""
+        ...
+
+    def target(self, name: str) -> str | Database:
+        """What :class:`~modora.modules.Registries` needs to open database ``name``."""
+        ...
+
+
+class ConfiguredDatabases:
+    """The databases next to the configured ``db_url`` (same folder or same server)."""
+
+    def __init__(self, config: Config) -> None:
+        from modora.db.manage import database_name
+
+        self.url = config.db_url
+        self.default = database_name(self.url)
+        self._lock = threading.Lock()
+        self._listed: tuple[float, list[str]] = (0.0, [])
+
+    def names(self) -> list[str]:
+        from modora.db.manage import list_databases
+
+        with self._lock:
+            stamp, names = self._listed
+            if time.monotonic() - stamp < _LIST_TTL:
+                return names
+        names = list_databases(self.url)
+        with self._lock:
+            self._listed = (time.monotonic(), names)
+        return names
+
+    def target(self, name: str) -> str:
+        from modora.db.manage import resolve_url
+
+        return resolve_url(self.url, name)
+
+
+class StaticDatabases:
+    """A fixed set of databases (tests, embedding)."""
+
+    def __init__(self, databases: Mapping[str, Database], default: str | None = None) -> None:
+        self.databases = dict(databases)
+        self.default = default if default is not None else next(iter(self.databases), None)
+
+    def names(self) -> list[str]:
+        return list(self.databases)
+
+    def target(self, name: str) -> Database:
+        return self.databases[name]
+
+
+class Server:
+    """Serves the databases of a catalogue with the controllers of their modules."""
+
+    def __init__(
+        self,
+        config: Config | None = None,
+        *,
+        databases: DatabaseCatalogue | None = None,
+        registries: Registries | None = None,
+    ) -> None:
+        self.config = config if config is not None else Config.load()
+        self.databases: DatabaseCatalogue = databases or ConfiguredDatabases(self.config)
+        self.registries = registries or Registries(
+            addons_path=self.config.addons_path, data_dir=self.config.data_dir
+        )
+        self.debug = "debug" in self.config.dev
+        self._lock = threading.Lock()
+        self._nodb_routes: RouteMap | None = None
+
+    # ------------------------------------------------------------ databases
+    def request_host(self, http: StarletteRequest) -> str:
+        host = None
+        if self.config.proxy_mode:
+            host = http.headers.get("x-forwarded-host")
+        host = (host or http.headers.get("host") or http.url.hostname or "").split(",")[0]
+        return host.strip().rsplit(":", 1)[0].strip("[]").lower() if host else ""
+
+    def allowed_databases(self, host: str) -> list[str]:
+        """The databases a request for ``host`` may use (``dbfilter`` applied)."""
+        pattern = str(self.config.dbfilter)
+        if "%h" in pattern or "%d" in pattern:
+            label = host.split(".", 1)[0]
+            pattern = pattern.replace("%h", re.escape(host)).replace("%d", re.escape(label))
+        regex = re.compile(pattern)
+        return [name for name in self.databases.names() if regex.fullmatch(name)]
+
+    def select_database(self, http: StarletteRequest) -> str | None:
+        """The database of a request (``None``: no database could be chosen)."""
+        allowed = self.allowed_databases(self.request_host(http))
+        explicit = http.headers.get(DATABASE_HEADER) or http.query_params.get("db")
+        if explicit:
+            if explicit not in allowed:
+                raise NotFound(f"Database {explicit!r} not found")
+            return explicit
+        remembered = http.cookies.get(DATABASE_COOKIE)
+        if remembered and remembered in allowed:
+            return remembered
+        default = self.databases.default
+        if default and default in allowed:
+            return default
+        return allowed[0] if len(allowed) == 1 else None
+
+    def registry(self, name: str) -> Registry:
+        """The up-to-date registry of database ``name``."""
+        try:
+            return self.registries.get(self.databases.target(name))
+        except DatabaseNotInitialized:
+            raise NotFound(f"Database {name!r} is not initialized") from None
+
+    # ------------------------------------------------------------ routes
+    def routes(self, registry: Registry) -> RouteMap:
+        """The routes of the modules installed in the registry's database (built once)."""
+        routes = registry.cache.get("http.routes")
+        if routes is None:
+            from modora.modules.discovery import controller_definitions
+
+            with registry.lock:
+                routes = registry.cache.get("http.routes")
+                if routes is None:
+                    classes = [c for m in registry.modules for c in controller_definitions(m)]
+                    routes = registry.cache["http.routes"] = RouteMap(classes)
+        return routes
+
+    def nodb_routes(self) -> RouteMap:
+        """``auth="none"`` routes of ``base``, answered when no database is selected."""
+        with self._lock:
+            if self._nodb_routes is None:
+                from modora.modules.discovery import controller_definitions
+
+                self._nodb_routes = RouteMap(controller_definitions("base"), auth_none_only=True)
+            return self._nodb_routes
+
+    # ------------------------------------------------------------ ASGI entry point
+    def app(self) -> Starlette:
+        """The Starlette application of this server."""
+
+        @asynccontextmanager
+        async def lifespan(_app: Starlette) -> AsyncIterator[None]:
+            yield
+            self.registries.close()
+
+        return Starlette(
+            routes=[Route("/{path:path}", self.endpoint, methods=ALL_METHODS)],
+            lifespan=lifespan,
+        )
+
+    async def endpoint(self, http: StarletteRequest) -> Response:
+        endpoint: Endpoint | None = None
+        try:
+            db, registry, endpoint, path_params = await run_in_threadpool(self._resolve, http)
+            body, form = await self._read_input(http, endpoint)
+        except HTTPError as exc:
+            return self._error_response(exc, endpoint, http)
+        except Exception as exc:
+            _logger.exception("%s %s failed", http.method, http.url.path)
+            return self._error_response(exc, endpoint, http)
+        try:
+            req = Request(
+                self, http, db=db, registry=registry, endpoint=endpoint, body=body, form=form,
+                path_params=path_params,
+            )  # fmt: skip
+            return await run_in_threadpool(self.handle, req)
+        finally:
+            if form is not None:
+                await form.close()
+
+    def _resolve(
+        self, http: StarletteRequest
+    ) -> tuple[str | None, Registry | None, Endpoint, dict[str, Any]]:
+        db = self.select_database(http)
+        registry = self.registry(db) if db else None
+        routes = self.routes(registry) if registry is not None else self.nodb_routes()
+        try:
+            endpoint, params = routes.match(http.url.path, http.method)
+        except NotFound:
+            if registry is None and self.databases.names():
+                raise NotFound(
+                    "No database selected: send the X-Modora-Database header or ?db=<name>"
+                ) from None
+            raise
+        return db, registry, endpoint, params
+
+    async def _read_input(
+        self, http: StarletteRequest, endpoint: Endpoint
+    ) -> tuple[bytes, FormData | None]:
+        limit = int(self.config.max_request_size)
+        length = http.headers.get("content-length")
+        if length is not None:
+            try:
+                if int(length) > limit:
+                    raise PayloadTooLarge()
+            except ValueError:
+                raise BadRequest("invalid Content-Length") from None
+        content_type = http.headers.get("content-type", "").split(";")[0].strip().lower()
+        if endpoint.type == "http" and content_type in FORM_TYPES and http.method != "GET":
+            if length is None:
+                raise LengthRequired()
+            return b"", await http.form()
+        chunks: list[bytes] = []
+        size = 0
+        async for chunk in http.stream():
+            size += len(chunk)
+            if size > limit:
+                raise PayloadTooLarge()
+            chunks.append(chunk)
+        body = b"".join(chunks)
+        if (
+            endpoint.type == "json"
+            and body
+            and not (content_type == JSON_TYPE or content_type.endswith("+json"))
+        ):
+            raise UnsupportedMediaType("JSON routes take an application/json body")
+        return body, None
+
+    # ------------------------------------------------------------ in the worker thread
+    def handle(self, req: Request) -> Response:
+        """Run the endpoint of ``req`` (in a worker thread) and build the response."""
+        endpoint = req.endpoint
+        assert endpoint is not None
+        token = current_request.set(req)
+        try:
+            if endpoint.auth == "none" or req.registry is None:
+                result = endpoint.call(self._arguments(req))
+                return self._finish(req, endpoint, result)
+            return self._in_transaction(req, endpoint)
+        except Exception as exc:
+            return self._error_response(exc, endpoint, req.httprequest)
+        finally:
+            current_request.reset(token)
+
+    def _in_transaction(self, req: Request, endpoint: Endpoint) -> Response:
+        registry = req.registry
+        assert registry is not None
+        attempt = 0
+        while True:
+            delay = 0.0
+            cr = registry.cursor()
+            try:
+                req.cr = cr
+                self._authenticate(req, endpoint)
+                result = endpoint.call(self._arguments(req))
+                response = self._finish(req, endpoint, result)
+                cr.commit()
+                return response
+            except Exception as exc:
+                if not is_retryable(exc) or attempt >= MAX_RETRIES:
+                    raise
+                attempt += 1
+                delay = random.uniform(0, min(0.05 * 2**attempt, 1.0))
+                _logger.info(
+                    "%s %s: %s, retry %d in %.2fs",
+                    req.method, req.path, type(exc).__name__, attempt, delay,
+                )  # fmt: skip
+                req._reset()
+            finally:
+                cr.close()
+            time.sleep(delay)
+
+    def _arguments(self, req: Request) -> dict[str, Any]:
+        arguments: dict[str, Any] = {}
+        endpoint = req.endpoint
+        assert endpoint is not None
+        if endpoint.type == "json":
+            data = req.json  # an object's keys become arguments; handlers see any body in req.json
+            if isinstance(data, dict):
+                arguments.update(data)
+        elif req.form is not None:
+            arguments.update(
+                {key: values[0] if len(values) == 1 else values for key, values in _multi(req.form)}
+            )
+        arguments.update(req.query.items())
+        arguments.update(req.path_params)
+        return arguments
+
+    def _authenticate(self, req: Request, endpoint: Endpoint) -> None:
+        """Set the user, session and context of ``req`` from its API key or session cookie."""
+        from modora.addons.base.models.sys_session import csrf_token
+        from modora.orm import SUPERUSER_ID, Environment
+
+        cr = req.cr
+        assert cr is not None
+        root = Environment(cr, SUPERUSER_ID, {}, su=True)
+        uid: int | None = None
+        authorization = req.headers.get("authorization", "")
+        scheme, _, credentials = authorization.partition(" ")
+        if authorization and scheme.lower() == "bearer":
+            try:
+                uid = root["sys.api_key"]._authenticate(credentials.strip())
+            except Exception as exc:
+                raise Unauthorized("Invalid API key") from exc
+            req.api_key_auth = True
+        elif endpoint.auth == "bearer":
+            raise Unauthorized("This endpoint needs an API key (Authorization: Bearer <key>)")
+        else:
+            token = req.cookies.get(SESSION_COOKIE)
+            session = root["sys.session"]._lookup(token) if token else None
+            if session:
+                assert token is not None
+                req.session = Session(
+                    session.id, session.user_id.id, token, csrf_token(token),
+                    dict(session.context or {}),
+                )  # fmt: skip
+                uid = req.session.uid
+                if endpoint.csrf and req.method not in SAFE_METHODS:
+                    sent = req.headers.get(CSRF_HEADER)
+                    if sent is None and req.form is not None:
+                        value = req.form.get("csrf_token")
+                        sent = value if isinstance(value, str) else None
+                    if not sent or not hmac.compare_digest(sent, req.session.csrf_token):
+                        raise Forbidden("Missing or invalid CSRF token (X-CSRF-Token header)")
+                session._touch()
+        if uid is None:
+            if endpoint.auth != "public":
+                raise Unauthorized()
+            uid = self._public_uid(root)
+        user = root["auth.user"].browse(uid)
+        req.uid = uid
+        req.context = {"lang": user.lang or "en_US", "tz": user.tz or "UTC"}
+        if req.session is not None:
+            req.context.update(req.session.context)
+            req.context["session_id"] = req.session.id
+
+    def _public_uid(self, root: Any) -> int:
+        registry = root.registry
+        uid = registry.cache.get("http.public_uid")
+        if uid is None:
+            public = root.ref("base.user_public", raise_if_not_found=False)
+            if not public:
+                raise Unauthorized()
+            uid = registry.cache["http.public_uid"] = public.id
+        return uid
+
+    def _finish(self, req: Request, endpoint: Endpoint, result: Any) -> Response:
+        if isinstance(result, Response):
+            response = result
+        elif endpoint.type == "json" or isinstance(result, RawJSON | dict | list):
+            response = Response(dumps(result), media_type=JSON_TYPE)
+        elif result is None:
+            response = Response(status_code=204)
+        elif isinstance(result, str):
+            response = HTMLResponse(result)
+        elif isinstance(result, bytes):
+            response = Response(result, media_type="application/octet-stream")
+        else:
+            raise TypeError(f"{endpoint!r} returned {type(result).__name__}, not a response")
+        return req._apply(response)
+
+    def _error_response(
+        self, exc: BaseException, endpoint: Endpoint | None, http: StarletteRequest
+    ) -> Response:
+        info = describe(exc)
+        if not info.expected:
+            _logger.error(
+                "%s %s failed", http.method, http.url.path, exc_info=(type(exc), exc, exc.__traceback__)
+            )  # fmt: skip
+        else:
+            _logger.debug("%s %s: %s %s", http.method, http.url.path, info.status, info.message)
+        wants_json = endpoint is None or endpoint.type == "json"
+        if endpoint is None:
+            accept = http.headers.get("accept", "")
+            wants_json = "html" not in accept or JSON_TYPE in accept
+        headers = dict(info.headers)
+        if wants_json:
+            error: dict[str, Any] = {
+                "type": info.type,
+                "message": info.message,
+                "status": info.status,
+            }
+            if self.debug and not info.expected:
+                error["debug"] = "".join(traceback.format_exception(exc))
+            return json_response({"error": error}, status=info.status, headers=headers)
+        return PlainTextResponse(f"{info.status} {info.message}", info.status, headers=headers)
+
+
+def _multi(form: FormData) -> list[tuple[str, list[Any]]]:
+    grouped: dict[str, list[Any]] = {}
+    for key, value in form.multi_items():
+        grouped.setdefault(key, []).append(value)
+    return list(grouped.items())
+
+
+def create_app(config: Config | None = None, *, server: Server | None = None) -> Starlette:
+    """The ASGI application. Without arguments the configuration comes from ``modora run``
+    (the ``MODORA_SERVER_CONFIG`` environment variable) or, failing that, is loaded as usual
+    (``MODORA_*`` variables and ``modora.conf``)."""
+    if server is None:
+        if config is None:
+            raw = os.environ.get(CONFIG_ENV)
+            config = Config.load(fast_json.loads(raw)) if raw else Config.load()
+        server = Server(config)
+    return server.app()

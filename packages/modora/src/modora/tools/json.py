@@ -10,7 +10,9 @@ from __future__ import annotations
 
 import datetime as _dt
 import json as _json
+import math
 import uuid as _uuid
+from collections.abc import Callable
 from typing import Any
 
 try:
@@ -48,24 +50,58 @@ def _key(key: Any) -> str:
     return _default(key)
 
 
-def dumps(value: Any, *, indent: bool = False, non_str_keys: bool = False) -> bytes:
+def dumps(
+    value: Any,
+    *,
+    indent: bool = False,
+    non_str_keys: bool = False,
+    default: Callable[[Any], Any] | None = None,
+) -> bytes:
     """``value`` as UTF-8 JSON bytes; ``indent`` uses two spaces, ``non_str_keys`` allows
-    dict keys that are not strings (numbers, dates, UUIDs …)."""
+    dict keys that are not strings (numbers, dates, UUIDs …). ``default`` converts values of
+    other types to serializable ones (it is only called for those values)."""
     if _orjson is not None:
         option = (_orjson.OPT_INDENT_2 if indent else 0) | (
             _orjson.OPT_NON_STR_KEYS if non_str_keys else 0
         )
-        return _orjson.dumps(value, option=option)
+        return _orjson.dumps(value, default=default, option=option)
     if non_str_keys:
         value = _stringify_keys(value)
-    text = _json.dumps(
-        value,
-        default=_default,
-        ensure_ascii=False,
-        indent=2 if indent else None,
-        separators=(",", ": ") if indent else (",", ":"),
-    )
+    fallback: Callable[[Any], Any] = _default
+    if default is not None:
+
+        def chained(item: Any) -> Any:
+            try:
+                return _default(item)
+            except TypeError:
+                return default(item)
+
+        fallback = chained
+
+    options: dict[str, Any] = {
+        "default": fallback,
+        "ensure_ascii": False,
+        "indent": 2 if indent else None,
+        "separators": (",", ": ") if indent else (",", ":"),
+        "allow_nan": False,
+    }
+    try:
+        text = _json.dumps(value, **options)
+    except ValueError as exc:  # NaN or infinity: written as null, like orjson does
+        if "Out of range float" not in str(exc):
+            raise
+        text = _json.dumps(_finite(value), **options)
     return text.encode()
+
+
+def _finite(value: Any) -> Any:
+    if isinstance(value, float):
+        return value if math.isfinite(value) else None
+    if isinstance(value, dict):
+        return {k: _finite(v) for k, v in value.items()}
+    if isinstance(value, list | tuple):
+        return [_finite(v) for v in value]
+    return value
 
 
 def loads(data: bytes | bytearray | memoryview | str) -> Any:

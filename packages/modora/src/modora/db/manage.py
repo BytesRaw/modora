@@ -20,7 +20,9 @@ __all__ = [
     "copy_database",
     "create_database",
     "database_exists",
+    "database_name",
     "drop_database",
+    "list_databases",
     "resolve_url",
     "sqlite_path",
 ]
@@ -54,6 +56,43 @@ def sqlite_path(url: str | URL) -> Path | None:
     if not sa_url.database or sa_url.database == ":memory:":
         return None
     return Path(sa_url.database)
+
+
+def database_name(url: str) -> str | None:
+    """The name of the database a URL points to (the file stem for SQLite; ``None`` in
+    memory), the name :func:`resolve_url` turns back into that URL."""
+    sa_url = make_url(url)
+    if sa_url.get_backend_name() == "sqlite":
+        path = sqlite_path(sa_url)
+        return path.name.removesuffix(".db") if path is not None else None
+    return sa_url.database or None
+
+
+def list_databases(configured: str) -> list[str]:
+    """Names of the databases next to the configured one: the ``*.db`` files of its folder
+    for SQLite, the databases of the server (except templates and ``postgres``) for
+    PostgreSQL. Whether they hold a Modora schema is not checked."""
+    sa_url = make_url(configured)
+    if sa_url.get_backend_name() == "sqlite":
+        path = sqlite_path(sa_url)
+        if path is None:
+            return []
+        folder = path.parent
+        if not folder.is_dir():
+            return []
+        return sorted(f.stem for f in folder.glob("*.db") if f.is_file() and _NAME.match(f.stem))
+    engine = _maintenance_engine(sa_url)
+    try:
+        with engine.connect() as conn:
+            rows = conn.execute(
+                sa.text(
+                    "SELECT datname FROM pg_database WHERE NOT datistemplate AND datallowconn "
+                    "AND datname <> 'postgres' ORDER BY datname"
+                )
+            ).scalars()
+            return [name for name in rows if _NAME.match(name)]
+    finally:
+        engine.dispose()
 
 
 def _pg_name(url: URL) -> str:

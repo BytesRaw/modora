@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""The default company, the root and admin users, and the active language.
+"""The default company, the root, admin and public users, and the active language.
 
 Loaded on install only: users rename the company, change the admin user and switch languages.
 """
@@ -29,5 +29,16 @@ RECORDS = [
         company_id=ref("main_company"),
         company_ids=[Command.set([ref("main_company")])],
         group_ids=[Command.set([ref("group_admin")])],
+    ),
+    # anonymous visitors of public pages act as this (inactive) user
+    record(
+        "user_public",
+        "auth.user",
+        name="Public user",
+        login="__public__",
+        active=False,
+        company_id=ref("main_company"),
+        company_ids=[Command.set([ref("main_company")])],
+        group_ids=[Command.set([ref("group_public")])],
     ),
 ]

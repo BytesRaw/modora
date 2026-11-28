@@ -91,6 +91,7 @@ OPTIONS: tuple[Option, ...] = (
     Option("dbfilter", str, ".*", "regular expression of database names served"),
     Option("list_db", bool, True, "allow listing databases over HTTP"),
     Option("proxy_mode", bool, False, "trust X-Forwarded-* headers"),
+    Option("max_request_size", int, 128 * 1024 * 1024, "largest request body accepted, in bytes"),
     Option("with_demo", bool, False, "load demo data when installing modules"),
     Option("log_level", str, "info", "debug, info, warning, error or critical"),
     Option("dev", tuple, (), "developer features, comma-separated (reload, sql, …)"),

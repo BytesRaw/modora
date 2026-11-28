@@ -5,8 +5,10 @@ You declare models as Python classes, extend them from other modules without for
 work with whole recordsets at a time. Modora handles caching, batch fetching, computed fields,
 access control and the database schema for you.
 
-> **Status: pre-alpha.** The ORM core, the module system, the `base` and `locale` addons and
-> the `modora db|module|shell` commands run on SQLite and PostgreSQL. The server, React client and platform services are still being built; see [`PLAN.md`](PLAN.md).
+> **Status: pre-alpha.** The ORM core, the module system, the `base` and `locale` addons, the
+> `modora db|module|shell` commands and the HTTP server (sessions, RPC, REST with OpenAPI,
+> file downloads and uploads) run on SQLite and PostgreSQL. The React client and platform
+> services are still being built; see [`PLAN.md`](PLAN.md).
 
 ## Why Modora
 
@@ -114,6 +116,20 @@ uv run modora module list                     # available and installed modules
 uv run modora shell                           # Python shell with `env` (IPython if installed)
 uv run modora db dump backup.zip              # portable archive (SQLite ⇄ PostgreSQL)
 ```
+
+`db init` prints the admin password it generated (or takes `--admin-password`). Serve the
+database over HTTP and call a model method:
+
+```bash
+uv run modora run                             # http://127.0.0.1:8069 (Granian)
+curl -s -c jar -H "Content-Type: application/json" \
+  -d '{"login": "demo", "password": "demo"}' http://127.0.0.1:8069/web/session/login
+```
+
+Programs use API keys instead of sessions: a logged-in user calls `sys.api_key/generate` over
+RPC (or, in `modora shell`, `env["sys.api_key"]._generate(env.ref("base.user_admin").id,
+"my script")`), then sends `Authorization: Bearer <key>` to `/rpc/<model>/<method>` or
+`/api/v1/<model>` (OpenAPI document at `/api/v1/openapi.json`).
 
 To run the tests on PostgreSQL as well:
 

@@ -28,6 +28,7 @@ dev = [
     "ruff>=0.9",
     "pyright>=1.1.390",
     "pre-commit>=4.0",
+    "httpx2>=2.16",
 ]
 pg = ["psycopg[binary]>=3.2"]
 # Benchmarks only (tools/bench). Install with: uv sync --group bench

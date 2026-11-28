@@ -58,6 +58,16 @@ class Registries:
             self._registries[key] = registry
             return registry
 
+    def close(self) -> None:
+        """Forget every registry and close their connection pools."""
+        with self._lock:
+            loaders = list(self._loaders.values())
+            self._registries.clear()
+            self._loaders.clear()
+            self._db_locks.clear()
+        for loader in loaders:
+            loader.database.dispose()
+
     def discard(self, database: str | Database) -> None:
         """Forget the registry of ``database`` (rebuilt on next use) and close its pool."""
         key = _key(database)
@@ -71,5 +81,6 @@ class Registries:
 
 def _key(database: str | Database) -> str:
     if isinstance(database, Database):
-        return database.url.render_as_string(hide_password=False)
+        url = database.url.render_as_string(hide_password=False)
+        return f"{url}#{database.schema}" if database.schema else url
     return database

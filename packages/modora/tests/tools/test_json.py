@@ -45,3 +45,24 @@ def test_loads(impl):
     assert fast_json.loads('{"a":null}') == {"a": None}
     with pytest.raises(fast_json.JSONDecodeError):
         fast_json.loads(b"{nope")
+
+
+def test_dumps_default_hook(impl):
+    class Money:
+        def __init__(self, cents: int) -> None:
+            self.cents = cents
+
+    def default(value):
+        if isinstance(value, Money):
+            return value.cents / 100
+        raise TypeError(type(value).__name__)
+
+    out = fast_json.dumps({"total": Money(250), "day": date(2026, 1, 2)}, default=default)
+    assert out == b'{"total":2.5,"day":"2026-01-02"}'
+    with pytest.raises(TypeError):
+        fast_json.dumps(object(), default=default)
+
+
+def test_non_finite_floats_become_null(impl):
+    out = fast_json.dumps({"a": float("inf"), "b": [float("-inf"), float("nan"), 1.5]})
+    assert out == b'{"a":null,"b":[null,null,1.5]}'

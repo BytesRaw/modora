@@ -23,8 +23,9 @@ from modora.db.functions import date_trunc, in_ids
 from modora.exceptions import AccessError, MissingError, ValidationError
 from modora.orm import api
 from modora.orm import fields as f
+from modora.orm.client import ClientMethods
 from modora.orm.commands import normalize_commands
-from modora.orm.domains import TRUE, And, Node, Or, Query, normalize, parse, paths_in
+from modora.orm.domains import TRUE, And, Cond, Node, Not, Or, Query, normalize, parse, paths_in
 from modora.orm.environment import Environment, NewId
 
 if TYPE_CHECKING:
@@ -86,7 +87,7 @@ def _ordered_unique(ids: Iterable[Any]) -> tuple[Any, ...]:
     return tuple(dict.fromkeys(ids))
 
 
-class BaseModel:
+class BaseModel(ClientMethods):
     """Base of all models. Holds the recordset API; see the module docstring."""
 
     __slots__ = ("_ids", "_prefetch_ids", "env")
@@ -485,8 +486,33 @@ class BaseModel:
             return
         for name in names:
             field = self._fields.get(name)
-            if field is not None and field.groups and not self._user_in_groups(field.groups):
+            if field is None:
+                continue
+            if field.private or (field.groups and not self._user_in_groups(field.groups)):
                 raise AccessError(f"You are not allowed to {operation} the field '{field.string}'.")
+
+    def _check_domain_access(self, node: Node) -> None:
+        """Raise unless the user may read every field the domain mentions, so a search cannot
+        reveal the values of fields hidden by ``groups=`` or ``private=True``."""
+        if isinstance(node, Not):
+            self._check_domain_access(node.child)
+        elif isinstance(node, And | Or):
+            for child in node.children:
+                self._check_domain_access(child)
+        elif isinstance(node, Cond):
+            model: BaseModel = self
+            parts = node.path.split(".")
+            for index, part in enumerate(parts):
+                field = model._fields.get(part)
+                if field is None:
+                    return
+                if field.private or field.groups:
+                    model._check_field_access([part], "search")
+                if not field.relational:
+                    return
+                model = self.env[field.comodel_name]
+                if index == len(parts) - 1 and node.operator in ("any", "not any"):
+                    model._check_domain_access(parse(node.value))
 
     def _user_in_groups(self, groups: str) -> bool:
         env = self.env
@@ -1320,7 +1346,7 @@ class BaseModel:
     def _readable_fields(self) -> list[str]:
         return [
             name for name, field in self._fields.items()
-            if not field.groups or self._user_in_groups(field.groups)
+            if not field.private and (not field.groups or self._user_in_groups(field.groups))
         ]  # fmt: skip
 
     @api.readonly
@@ -1336,6 +1362,14 @@ class BaseModel:
         self.check_access("read")
         self._check_field_access(names, "read")
         stored = [self._fields[n] for n in names if self._fields[n].store and n != "id"]
+        for name in names:  # columns that non-stored computes read (display_name → name)
+            field = self._fields[name]
+            if field.store or not field.compute:
+                continue
+            for path in field.depends:
+                head = self._fields.get(path.split(".", 1)[0])
+                if head is not None and head.column and head not in stored:
+                    stored.append(head)
         missing = [i for i in self._ids if type(i) is int]
         if stored and missing:
             self.browse(missing)._fetch_fields(stored)
@@ -1354,6 +1388,8 @@ class BaseModel:
     def _search_node(self, domain: Any, operation: str = "read") -> Node:
         """The domain with the active filter and the record rules applied."""
         node = parse(domain)
+        if not self.env.su:
+            self._check_domain_access(node)
         if "active" in self._fields and self.env.context.get("active_test", True):
             mentioned = {path.split(".", 1)[0] for path in paths_in(node)}
             if "active" not in mentioned:

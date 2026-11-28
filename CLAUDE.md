@@ -78,6 +78,7 @@ uv add --group dev <tool>                # add a dev-only tool
 - **Every DB-touching feature must pass on both backends.** CI runs SQLite on Linux and Windows (3.13, 3.14, 3.14t) and PostgreSQL 16 on Linux.
 - **Performance contracts:** use `modora.tests.assert_query_count` for every batch operation (ARCHITECTURE §11), so N+1 regressions fail tests. Timing baselines: `tools/bench/baseline.json` (re-record with `run.py --only orm --json tools/bench/baseline.json` when a change is meant to alter them).
 - **ORM test fixtures** (`packages/modora/tests/orm/conftest.py`): `env` (shop models, rolled back per test), `data` (sample records), `make_registry(*definitions)` (own registry and database per test).
+- **HTTP test fixtures** (`packages/modora/tests/http/conftest.py`): two databases (`one`, `two`) with test addons, `server`, `client` (Starlette test client), `login(client, ...)`, `rpc(client, model, method, ...)`, `api_key(login)`, and `env` (commits: call `env.cr.commit()` + `env.invalidate_all()` to see what requests committed).
 - Deprecation warnings raised from `modora.*` are errors in tests.
 
 ## Benchmarks

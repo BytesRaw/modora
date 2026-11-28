@@ -15,7 +15,7 @@
 | P2 | ORM core | — | ◐ (11/12; green on SQLite and PostgreSQL 17, 184 tests; P2.12 waits for the first CI run) |
 | P3 | Module system and data loader | — | ☑ (5/5; green on SQLite and PostgreSQL 17) |
 | P4 | `base` addon + shell | **M1: `modora shell` on SQLite and PostgreSQL** | ☑ (6/6; M1 reached; green on SQLite and PostgreSQL 18, 276 tests) |
-| P5 | Server, sessions, RPC, REST | — | ☐ |
+| P5 | Server, sessions, RPC, REST | — | ☑ (8/8; green on SQLite and PostgreSQL 18, 350+ tests) |
 | P6 | Views and React client | **M2: `contact` app usable in the browser** | ☐ |
 | P7 | Platform services | — | ☐ |
 | P8 | Reference apps | **M3: `shop` app: order → confirm → PDF → email** | ☐ |
@@ -72,14 +72,14 @@
 - [x] **P4.6** `modora shell` (IPython/ptpython, `env`, `Command`), default `-d sqlite:///modora.db`. *Done when:* the ARCHITECTURE §9.5 shell example works on SQLite and PostgreSQL. **→ M1** (`tests/cli/test_shell.py` runs the example against a test `shop` addon, since the real one is P8.1; standard input that is not a terminal runs as a script.)
 
 ## P5: Server, sessions, RPC, REST
-- [ ] **P5.1** Starlette app factory, `modora run` with Granian/Uvicorn, DB-selection middleware, one transaction per request with retry on serialization failure.
-- [ ] **P5.2** Sessions (`sys.session`), login/logout, CSRF, argon2 password hashing, API keys (`sys.api_key`).
-- [ ] **P5.3** `@route` controllers (`type="json"|"http"`, `auth="user"|"public"|"bearer"`), inheritable through Python classes, plus a `request` object.
-- [ ] **P5.4** `/rpc/<model>/<method>` with public-method rules. *Done when:* the curl example in ARCHITECTURE §8 works.
-- [ ] **P5.5** `web` client RPC: `get_views`, spec-based `search_read`/`read`, `save`, `onchange`, `read_group`, `name_search`, session info.
-- [ ] **P5.6** REST `/api/v1` + OpenAPI generated from `sys.model.field`.
-- [ ] **P5.7** orjson responses + DB-built JSON fast path for eligible list reads (risk: `json_agg` measured slower than dict + orjson on PostgreSQL 17, ARCHITECTURE §12; keep the fast path only where it wins). *Done when:* the benchmark shows ≥ 3× on 10k-row reads vs the dict path, with identical output.
-- [ ] **P5.8** Attachment download/upload streaming.
+- [x] **P5.1** Starlette app factory, `modora run` with Granian/Uvicorn, DB-selection middleware, one transaction per request with retry on serialization failure. (`modora.http.server`: `Server`, `create_app`; databases chosen by header, `?db=`, cookie, the configured one or the only one matching `dbfilter` with `%h`/`%d`; `max_request_size`; 5 retries with random backoff; `modora run -i/-u --server --dev reload|debug`; `tests/cli/test_run.py` runs Granian in a subprocess.)
+- [x] **P5.2** Sessions (`sys.session`), login/logout, CSRF, argon2 password hashing, API keys (`sys.api_key`). (Tokens stored as SHA-256 in `private=True` fields, a new field option that also blocks domain searches on hidden fields; sliding 7-day sessions; CSRF token derived from the session token; `change_password` ends other sessions; `base.user_public` for anonymous visitors; `db init --admin-password`.)
+- [x] **P5.3** `@route` controllers (`type="json"|"http"`, `auth="user"|"public"|"bearer"`), inheritable through Python classes, plus a `request` object. (`modora.http.routing`: also `auth="none"`, `methods`, `csrf`; controllers of the installed modules are composed per database like models; `request` is a context-variable proxy.)
+- [x] **P5.4** `/rpc/<model>/<method>` with public-method rules. *Done when:* the curl example in ARCHITECTURE §8 works. (Checked against a real `modora run` in `tests/cli/test_run.py` and with curl; body validated with msgspec; client `allowed_company_ids` checked.)
+- [x] **P5.5** `web` client RPC: `get_views`, spec-based `search_read`/`read`, `save`, `onchange`, `read_group`, `name_search`, session info. (Methods of every model in `modora.orm.client` (`fields_get`, `get_views` with generated defaults until P6.3, `read_spec`, `search_read_spec`, `save`, `name_search`, `read_group_spec`); `/web/session/info` in `base`; the `web` addon itself arrives with the bundle in P6.4.)
+- [x] **P5.6** REST `/api/v1` + OpenAPI generated from `sys.model.field`. (`modora.http.rest`; the OpenAPI 3.1 document is built from the registry's fields, the data `sys.model.field` holds, once per registry.)
+- [x] **P5.7** orjson responses + DB-built JSON fast path for eligible list reads (risk: `json_agg` measured slower than dict + orjson on PostgreSQL 17, ARCHITECTURE §12; keep the fast path only where it wins). *Done when:* the benchmark shows ≥ 3× on 10k-row reads vs the dict path, with identical output. (`modora.orm.json_read`; `run.py --only api,pgapi`: SQLite 4.2×, PostgreSQL 18 3.4×, output checked equal; it wins on both, so both use it.)
+- [x] **P5.8** Attachment download/upload streaming. (`modora.http.content`: file store files streamed after the commit with Range, ETag/304 and forced downloads for HTML/SVG/XML; `/web/content/<model>/<id>/<field>`; uploads streamed into the file store with `FileStore.write_stream`.)
 
 ## P6: Views and React client (Milestone M2)
 - [ ] **P6.1** `ui.*` builders + `@view` decorator + validation (fields exist, names unique).

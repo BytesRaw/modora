@@ -27,6 +27,7 @@ import orjson
 
 sys.path.insert(0, str(Path(__file__).parent))
 
+import bench_api
 import bench_core
 import bench_orm
 import bench_pg
@@ -41,10 +42,12 @@ SUITES: dict[str, Suite] = {
     "view": lambda tmp, pg: bench_core.bench_view(),
     "pdf": lambda tmp, pg: bench_core.bench_pdf(tmp),
     "orm": lambda tmp, pg: bench_orm.bench_orm(f"sqlite:///{(tmp / 'orm.db').as_posix()}", "orm"),
+    "api": lambda tmp, pg: bench_api.bench_api(f"sqlite:///{(tmp / 'api.db').as_posix()}", "api"),
     "pgdb": lambda tmp, pg: bench_pg.bench_pg(pg) if pg else None,
     "pgorm": lambda tmp, pg: bench_orm.bench_orm(pg, "pgorm") if pg else None,
+    "pgapi": lambda tmp, pg: bench_api.bench_api(pg, "pgapi") if pg else None,
 }
-PG_SUITES = {"pgdb", "pgorm"}
+PG_SUITES = {"pgdb", "pgorm", "pgapi"}
 # Suites compared as ratios to their reference case, so a baseline travels between machines.
 NORMALIZED = {"orm": bench_orm.REFERENCE, "pgorm": bench_orm.REFERENCE}
 

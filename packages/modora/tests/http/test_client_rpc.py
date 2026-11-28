@@ -1,0 +1,155 @@
+# SPDX-License-Identifier: Apache-2.0
+"""P5.5: the model methods the web client calls (fields_get, get_views, spec reads, save,
+onchange, name_search, read_group_spec)."""
+
+from datetime import date
+
+import pytest
+
+from modora.orm import Command
+from modora.tests import assert_query_count
+
+
+@pytest.fixture
+def shop(env):
+    env["web.order"].search([("name", "=like", "SPEC-%")]).unlink()
+    admin, demo = env.ref("base.user_admin"), env.ref("base.user_demo")
+    orders = env["web.order"].create(
+        [
+            {"name": "SPEC-1", "partner_id": admin.id, "date": date(2026, 1, 5), "amount": 3,
+             "line_ids": [Command.create({"product": p, "price": i, "sequence": 10 - i})
+                          for i, p in enumerate(["a", "b", "c"], 1)]},
+            {"name": "SPEC-2", "partner_id": demo.id, "date": date(2026, 1, 20), "amount": 4,
+             "line_ids": [Command.create({"product": "d", "price": 5})]},
+            {"name": "SPEC-3", "partner_id": admin.id, "date": date(2026, 3, 1), "amount": 5,
+             "state": "done"},
+        ]
+    )  # fmt: skip
+    env.cr.commit()
+    return orders
+
+
+def test_fields_get(env):
+    described = env["web.order"].fields_get()
+    assert described["name"]["type"] == "char" and described["name"]["required"] is True
+    assert described["state"]["selection"] == [["draft", "Draft"], ["done", "Done"]]
+    assert described["partner_id"]["relation"] == "auth.user"
+    assert described["line_ids"]["relation_field"] == "order_id"
+    assert described["amount"]["digits"] == [16, 2]
+    assert described["total"]["readonly"] is True and described["total"]["store"] is True
+    assert described["label"]["sortable"] is False and described["notes"]["groupable"] is False
+    assert described["state"]["groupable"] is True
+    demo = env["web.order"].with_user(env.ref("base.user_demo"))
+    assert "secret" not in demo.fields_get()  # groups="base.group_admin"
+    assert "password_hash" not in env["auth.user"].fields_get()  # private
+    assert env["web.order"].fields_get(["name"], ["type"]) == {"name": {"type": "char"}}
+
+
+def test_get_views(env):
+    result = env["web.order"].get_views([[None, "list"], [False, "form"], [None, "search"]])
+    views = result["views"]
+    assert set(views) == {"list", "form", "search"}
+    listed = [node["attrs"]["name"] for node in views["list"]["arch"]["children"]]
+    assert listed[0] == "name" and "line_ids" not in listed and len(listed) <= 7
+    form = [node["attrs"]["name"] for node in views["form"]["arch"]["children"]]
+    assert "line_ids" in form and "create_date" not in form
+    assert views["search"]["arch"]["children"][0]["attrs"] == {"name": "name"}
+    assert views["form"]["arch"]["attrs"]["string"] == "Web Order"
+    assert result["models"]["web.order"]["fields"]["name"]["type"] == "char"
+    with pytest.raises(ValueError, match="unknown view type"):
+        env["web.order"].get_views([[None, "gantt"]])
+
+
+def test_read_spec(env, shop):
+    spec = {
+        "name": {},
+        "partner_id": {"fields": {"display_name": {}, "login": {}}},
+        "line_ids": {"fields": {"product": {}, "price": {}}},
+    }
+    env.invalidate_all()
+    # orders, their line ids, partners (with the name display_name needs), lines: one query
+    # each, whatever the number of records
+    with assert_query_count(env, 4):
+        rows = shop.read_spec(spec)
+    first = rows[0]
+    assert first["partner_id"] == {"id": env.ref("base.user_admin").id,
+                                   "display_name": "Administrator", "login": "admin"}  # fmt: skip
+    assert [line["product"] for line in first["line_ids"]] == ["c", "b", "a"]  # line order
+    assert rows[2]["line_ids"] == []
+    plain = shop[:1].read_spec({"partner_id": {}, "line_ids": {}})[0]
+    assert plain["partner_id"] == env.ref("base.user_admin").id  # read() format
+    assert plain["line_ids"] == shop[0].line_ids.ids
+    limited = shop[:1].read_spec(
+        {"line_ids": {"fields": {"product": {}}, "limit": 2, "order": "product"}}
+    )[0]
+    assert [line["product"] for line in limited["line_ids"]] == ["a", "b"]
+    assert shop[:1].read_spec({"id": {}}) == [{"id": shop[0].id}]
+    with pytest.raises(ValueError, match="invalid field"):
+        shop.read_spec({"nope": {}})
+
+
+def test_search_read_spec(env, shop):
+    domain = [("name", "=like", "SPEC-%")]
+    page = env["web.order"].search_read_spec({"name": {}}, domain, limit=2, order="name desc")
+    assert page["length"] == 3
+    assert [row["name"] for row in page["records"]] == ["SPEC-3", "SPEC-2"]
+    rest = env["web.order"].search_read_spec({"name": {}}, domain, offset=2, limit=2)
+    assert rest == {"length": 3, "records": [{"id": shop[2].id, "name": "SPEC-3"}]}
+    capped = env["web.order"].search_read_spec({"name": {}}, domain, limit=1, count_limit=2)
+    assert capped["length"] == 2
+
+
+def test_save(client, login, rpc, env, shop):
+    login(client)
+    created = rpc(client, "web.order", "save", args=[
+        {"name": "SPEC-new", "line_ids": [["create", 0, {"product": "x", "price": 2}]]},
+        {"name": {}, "total": {}, "line_ids": {"fields": {"product": {}}}},
+    ])  # fmt: skip
+    assert created[0]["name"] == "SPEC-new" and created[0]["total"] == 2
+    assert [line["product"] for line in created[0]["line_ids"]] == ["x"]
+    saved = rpc(client, "web.order", "save", ids=[shop[0].id], args=[{"amount": 9.99}])
+    assert saved == [{"id": shop[0].id}]
+    env.invalidate_all()
+    assert shop[0].amount == 9.99
+
+
+def test_onchange_over_rpc(client, login, rpc):
+    login(client)
+    result = rpc(client, "web.order", "onchange",
+                 args=[{"name": "x", "quantity": 1}, ["quantity"], ["notes", "quantity"]])  # fmt: skip
+    assert result == {"value": {}, "warnings": []}
+    result = rpc(client, "web.order", "onchange",
+                 args=[{"name": "x", "quantity": 500}, ["quantity"], ["notes", "quantity"]])  # fmt: skip
+    assert result["value"] == {"notes": "bulk"}
+    assert result["warnings"] == [{"title": "Bulk", "message": "Large quantity"}]
+    defaults = rpc(client, "web.order", "onchange", args=[{}, [], ["state", "name"]])
+    assert defaults["value"]["state"] == "draft"
+
+
+def test_name_search(env, shop):
+    found = env["web.order"].name_search("SPEC-", limit=2)
+    assert [name for _id, name in found] == ["SPEC-1", "SPEC-2"]
+    assert env["web.order"].name_search("SPEC-3") == [[shop[2].id, "SPEC-3"]]
+    scoped = env["web.order"].name_search("SPEC", domain=[("state", "=", "done")])
+    assert scoped == [[shop[2].id, "SPEC-3"]]
+    assert env["sys.session"].name_search(limit=1) is not None  # no name field: no filter
+
+
+def test_read_group_spec(env, shop):
+    domain = [("name", "=like", "SPEC-%")]
+    result = env["web.order"].read_group_spec(domain, ["partner_id"], ["__count", "amount:sum"])
+    admin = env.ref("base.user_admin")
+    groups = {g["partner_id"]["id"]: g for g in result["groups"]}
+    assert groups[admin.id]["partner_id"]["display_name"] == "Administrator"
+    assert groups[admin.id]["__count"] == 2 and groups[admin.id]["amount:sum"] == 8
+    assert result["length"] == 2
+    group_domain = groups[admin.id]["__domain"]
+    assert env["web.order"].search(group_domain) == shop[0] | shop[2]
+    months = env["web.order"].read_group_spec(domain, ["date:month"])["groups"]
+    assert [(g["date:month"], g["__count"]) for g in months] == [
+        (date(2026, 1, 1), 2), (date(2026, 3, 1), 1),
+    ]  # fmt: skip
+    january = months[0]["__domain"]
+    assert env["web.order"].search(january) == shop[0] | shop[1]
+    paged = env["web.order"].read_group_spec(domain, ["state"], limit=1)
+    assert len(paged["groups"]) == 1 and paged["length"] == 2

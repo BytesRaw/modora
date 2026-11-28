@@ -15,6 +15,7 @@ from modora.addons.base.models.sys_lang import SysLang
 from modora.addons.base.models.sys_model import SysModel, SysModelField
 from modora.addons.base.models.sys_module import SysModule, SysModuleDependency
 from modora.addons.base.models.sys_sequence import SysSequence
+from modora.addons.base.models.sys_session import SysApiKey, SysSession
 from modora.addons.base.models.sys_ui import SysAction, SysMenu
 
 MODELS = [
@@ -31,6 +32,8 @@ MODELS = [
     SysModule,
     SysModuleDependency,
     SysSequence,
+    SysSession,
+    SysApiKey,
     SysAction,
     SysMenu,
 ]
@@ -42,6 +45,7 @@ __all__ = [
     "OrgCompany",
     "SysAccess",
     "SysAction",
+    "SysApiKey",
     "SysAttachment",
     "SysConfig",
     "SysExternalId",
@@ -52,4 +56,5 @@ __all__ = [
     "SysModule",
     "SysModuleDependency",
     "SysSequence",
+    "SysSession",
 ]
