@@ -5,7 +5,8 @@
     "summary": "Framework models: modules, models, users, groups, companies, access rules, "
     "languages, sequences, parameters and attachments",
     "category": "Hidden",
-    "author": "The Modora Authors",
+    "author": "Bytesraw",
+    "website": "https://bytesraw.com",
     "license": "Apache-2.0",
     "depends": [],
     "data": [

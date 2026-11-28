@@ -5,7 +5,8 @@ description = "Countries, states, currencies and exchange rates for Modora"
 requires-python = ">=3.13"
 license = "Apache-2.0"
 license-files = ["LICENSE", "NOTICE"]
-authors = [{ name = "The Modora Authors" }]
+authors = [{ name = "Fasil", email = "fasilwdr@hotmail.com" }]
+maintainers = [{ name = "Bytesraw" }]
 # Data sources: pycountry (ISO 3166 / 3166-2 / 4217 names and codes, LGPL-2.1-only) and
 # Babel (Unicode CLDR: currency symbols, decimal places and countries' currencies,
 # BSD-3-Clause + Unicode-3.0). They are used at install time; their data is not copied here.

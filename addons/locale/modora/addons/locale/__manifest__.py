@@ -4,7 +4,8 @@
     "version": "0.1.0",
     "summary": "Countries, states, currencies and exchange rates",
     "category": "Hidden",
-    "author": "The Modora Authors",
+    "author": "Bytesraw",
+    "website": "https://bytesraw.com",
     "license": "Apache-2.0",
     "depends": ["base"],
     "data": [
