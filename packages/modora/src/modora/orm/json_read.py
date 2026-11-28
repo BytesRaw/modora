@@ -9,10 +9,17 @@ fields in the order asked, NULL numbers as ``0``, NULL booleans as ``false``, da
 datetimes in ISO format, Many2one values as ids.
 
 Floats must survive the trip exactly. SQLite releases before 3.51 write JSON floats with 15
-significant digits (``0.333333333333333``), so the first use on a registry probes the
-database with awkward values: floats are embedded as the database writes them when that is
-exact, else (SQLite) as ``printf('%!.17g')`` text, which round-trips, else not at all (reads
-with float fields take the regular path).
+significant digits (``0.333333333333333``), and SQLite builds without an extended
+``long double`` (Windows) also convert magnitudes below 1e-80 or above 1e115 inexactly. So
+the first use on a registry probes the database with awkward values and picks a *float
+mode*:
+
+* ``"native"``: floats are embedded as the database writes them;
+* ``"printf"`` (SQLite): as ``printf('%!.17g')`` text, which round-trips;
+* ``"bounded"`` (SQLite): ``printf`` too, but exact only for magnitudes in
+  [1e-80, 1e115]; the query also reports whether a value falls outside, and then the read
+  takes the regular path;
+* ``None``: reads with float fields always take the regular path.
 
 The fast path is skipped (``None`` is returned) when a field is computed without storage,
 relational to many, binary, restricted by ``groups``/``private`` (unless superuser), or when
@@ -47,10 +54,13 @@ MAX_FIELDS = 50  # json_build_object takes at most 100 arguments on PostgreSQL
 _METHODS = ("search_read", "search_fetch", "search", "read")
 _ENABLED = {"sqlite": True, "postgresql": True}
 """Dialects where the fast path is used (both measured faster, ARCHITECTURE §12)."""
-_FLOAT_MODE = "json_read.float_mode"  # registry cache key: "native", "printf" or None
-_FLOAT_PROBES = (
+_FLOAT_MODE = "json_read.float_mode"  # registry cache key, see float_mode()
+_SAFE_LOW, _SAFE_HIGH = 1e-80, 1e115  # where "bounded" conversions are exact
+_EXTREME_PROBES = (1e300, 1.7976931348623157e308, 5e-324, 1e-310, 1e-100, 1e120)
+_PROBES = (
     1 / 3, 2 / 3, 0.1 + 0.2, 0.1, -2.5, 1e-7, 123456789.123456789, 9007199254740993.0,
-    1e22, 1e300, 1.7976931348623157e308, 5e-324, 1e-310,
+    1e22, 7.609624449125756e18, 4.3276706790505334e-79, 9.999999999999999e114,
+    1e-80, 1e115, 0.07, 19.99, 1234.5678, -0.000123,
 )  # fmt: skip
 
 
@@ -70,35 +80,54 @@ def _overridden(model: BaseModel) -> bool:
 
 
 def _float_value(column: Any, mode: str) -> Any:
-    if mode == "printf":
+    if mode in ("printf", "bounded"):
         return sa.func.json(sa.func.printf("%!.17g", column))
     return column
 
 
 def float_mode(env: Any) -> str | None:
-    """How floats are embedded exactly in DB-built JSON for this registry's database:
-    ``"native"``, ``"printf"`` (SQLite) or ``None`` (not exactly: no fast path for floats)."""
+    """How this registry's database embeds floats exactly in DB-built JSON: ``"native"``,
+    ``"printf"``, ``"bounded"`` (see the module docstring) or ``None`` (it cannot)."""
     cache = env.registry.cache
     if _FLOAT_MODE not in cache:
         cache[_FLOAT_MODE] = _probe_float_mode(env.cr)
     return cache[_FLOAT_MODE]
 
 
+def _round_trips(cr: Any, mode: str, values: tuple[float, ...]) -> bool:
+    binds = [sa.bindparam(f"p{i}", v, type_=sa.Float(53)) for i, v in enumerate(values)]
+    rendered = [_float_value(bind, mode) for bind in binds]
+    if cr.dialect == "sqlite":
+        array: Any = sa.func.json_array(*rendered)
+    else:
+        array = sa.cast(sa.func.json_build_array(*rendered), sa.Text)
+    try:
+        return fast_json.loads(cr.execute(sa.select(array)).scalar_one()) == list(values)
+    except ValueError:  # e.g. the largest float rounded up to an infinity
+        return False
+
+
 def _probe_float_mode(cr: Any) -> str | None:
-    binds = [sa.bindparam(f"p{i}", v, type_=sa.Float(53)) for i, v in enumerate(_FLOAT_PROBES)]
-    for mode in ("native", "printf") if cr.dialect == "sqlite" else ("native",):
-        values = [_float_value(bind, mode) for bind in binds]
-        if cr.dialect == "sqlite":
-            array: Any = sa.func.json_array(*values)
-        else:
-            array = sa.cast(sa.func.json_build_array(*values), sa.Text)
-        text = cr.execute(sa.select(array)).scalar_one()
-        try:
-            if fast_json.loads(text) == list(_FLOAT_PROBES):
-                return mode
-        except ValueError:  # e.g. the largest float rounded up to an infinity
-            continue
+    every = _PROBES + _EXTREME_PROBES
+    if _round_trips(cr, "native", every):
+        return "native"
+    if cr.dialect != "sqlite":
+        return None
+    if _round_trips(cr, "printf", every):
+        return "printf"
+    if _round_trips(cr, "bounded", _PROBES):
+        return "bounded"
     return None
+
+
+def _out_of_bounds(column: Any) -> Any:
+    """True for finite, non-zero values a "bounded" conversion may get wrong."""
+    magnitude = sa.func.abs(column)
+    return sa.and_(
+        column != 0,
+        magnitude <= _MAX_FLOAT,
+        sa.or_(magnitude < _SAFE_LOW, magnitude > _SAFE_HIGH),
+    )
 
 
 def _expression(field: Field[Any], column: Any, dialect: str, floats: str | None) -> Any:
@@ -194,6 +223,12 @@ def search_read_json(
             sa.func.json_agg(sa.func.json_build_object(*pairs)).aggregate_order_by(inner.c._rn),
             sa.Text,
         )
-    row: Any = env.cr.execute(sa.select(array, sa.func.count()).select_from(inner)).one()
-    text, length = row[0], row[1]
-    return JsonRows((text or "[]").encode(), int(length))
+    outputs: list[Any] = [array, sa.func.count()]
+    if floats == "bounded":
+        columns_ = [inner.c[f.name] for f in selected if f.type in ("float", "monetary")]
+        unsafe = sa.or_(*(_out_of_bounds(column) for column in columns_))
+        outputs.append(sa.func.max(sa.case((unsafe, 1), else_=0)))
+    row: Any = env.cr.execute(sa.select(*outputs).select_from(inner)).one()
+    if floats == "bounded" and row[2]:
+        return None  # a value the database cannot write exactly: use the regular path
+    return JsonRows((row[0] or "[]").encode(), int(row[1]))

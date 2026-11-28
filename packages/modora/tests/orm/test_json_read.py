@@ -81,13 +81,21 @@ def items(make_registry):
     return registry
 
 
-def _same(env, domain=None, fields=FIELDS, **kwargs):
+FLOAT_FIELDS = {"price", "amount", "doubled"}
+
+
+def _same(env, domain=None, fields=FIELDS, fast=None, **kwargs):
+    """Compare the fast path with search_read. ``fast=True``: it must apply; by default a
+    database that cannot write some float exactly ("bounded" mode) may decline."""
     model = env["fast.item"]
     expected = model.search_read(domain or [], fields, **kwargs)
+    regular = fast_json.loads(fast_json.dumps(expected))
     result = search_read_json(model, domain or [], fields, **kwargs)
+    if result is None and not fast:
+        assert float_mode(env) == "bounded" and FLOAT_FIELDS & set(fields)
+        return regular
     assert result is not None
     assert result.length == len(expected)
-    regular = fast_json.loads(fast_json.dumps(expected))
     assert fast_json.loads(result.data) == regular
     return regular
 
@@ -149,15 +157,64 @@ def test_floats_round_trip_on_every_sqlite_version(items):
 
     with items.environment() as env:
         mode = float_mode(env)
-        assert mode in ("native", "printf")
+        assert mode in ("native", "printf", "bounded")
         if env.cr.dialect == "sqlite" and sqlite3.sqlite_version_info < (3, 51):
-            assert mode == "printf"
+            assert mode != "native"
         model = env["fast.item"]
         model.create(
             [{"name": f"r{i}", "price": 1 / (i + 3), "sequence": 10 + i} for i in range(50)]
         )
-        _same(env, [("name", "=like", "r%")], ["name", "price"])
+        _same(env, [("name", "=like", "r%")], ["name", "price"], fast=True)
         # a database without an exact float rendering keeps floats on the regular path
         env.registry.cache["json_read.float_mode"] = None
         assert search_read_json(model, [], ["name", "price"]) is None
         assert search_read_json(model, [], ["name", "paid"]) is not None
+
+
+@pytest.fixture
+def without_long_double(db_kind):
+    """SQLite as built without an extended long double (as on Windows), when the sqlite3
+    module uses a shared library that allows switching it (SQLITE_TESTCTRL_USELONGDOUBLE)."""
+    import ctypes
+    import ctypes.util
+    import sqlite3
+
+    if db_kind != "sqlite":
+        pytest.skip("SQLite only")
+    name = ctypes.util.find_library("sqlite3")
+    if not name:
+        pytest.skip("no shared SQLite library")
+    lib = ctypes.CDLL(name)
+    lib.sqlite3_libversion.restype = ctypes.c_char_p
+    if lib.sqlite3_libversion().decode() != sqlite3.sqlite_version:
+        pytest.skip("the sqlite3 module has its own SQLite")
+    use_long_double = 34
+    previous = lib.sqlite3_test_control(use_long_double, -1)
+    lib.sqlite3_test_control(use_long_double, 0)
+    try:
+        probe = sqlite3.connect(":memory:")
+        text = probe.execute("select printf('%!.17g', 1e300)").fetchone()[0]
+        probe.close()
+        if float(text) == 1e300:
+            pytest.skip("the switch does not reach the sqlite3 module's SQLite")
+        yield
+    finally:
+        lib.sqlite3_test_control(use_long_double, previous)
+
+
+def test_floats_without_long_double(without_long_double, make_registry):
+    """Windows SQLite builds convert extreme magnitudes inexactly: such values make the read
+    take the regular path, ordinary ones stay on the fast path."""
+    registry = make_registry(Owner, Item)
+    with registry.environment() as env:
+        assert float_mode(env) in ("bounded", "native")
+        model = env["fast.item"]
+        model.create(
+            [{"name": f"m{i}", "price": (i + 1) / 7 * 10.0 ** (i % 40 - 20)} for i in range(80)]
+        )
+        _same(env, [], ["name", "price"], fast=True)
+        model.create({"name": "huge", "price": 1e300})
+        if float_mode(env) == "bounded":
+            assert search_read_json(model, [], ["name", "price"]) is None
+            assert search_read_json(model, [("name", "!=", "huge")], ["name", "price"])
+        _same(env, [], ["name", "price"])
