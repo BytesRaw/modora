@@ -2,6 +2,7 @@
 from collections.abc import Iterator
 
 import pytest
+import sqlalchemy as sa
 from sqlalchemy import Column, Integer, MetaData, String, Table, insert, select
 
 from modora.db import Cursor, Database, errors
@@ -202,3 +203,20 @@ def test_in_memory_sqlite() -> None:
     with db.cursor() as cr:
         assert cr.execute(sql("SELECT x FROM t")).scalar_one() == 1
     db.dispose()
+
+
+def test_in_ids_renders_one_array_parameter_on_postgresql():
+    from sqlalchemy.dialects import postgresql, sqlite
+
+    from modora.db.functions import in_ids
+
+    table = sa.table("t", sa.column("id"))
+    stmt = sa.select(table.c.id).where(in_ids(table.c.id, [3, 1, 2]))
+    pg = stmt.compile(dialect=postgresql.dialect())
+    # a semi-join on unnest(): fast even on tables PostgreSQL has not analyzed yet
+    assert "IN (SELECT unnest(CAST(" in str(pg)
+    assert list(pg.params.values()) == ["{3,1,2}"]
+    lite = stmt.compile(dialect=sqlite.dialect())
+    assert "IN (__[POSTCOMPILE_" in str(lite)
+    empty = sa.select(table.c.id).where(in_ids(table.c.id, []))
+    assert "false" in str(empty.compile(dialect=postgresql.dialect())).lower()

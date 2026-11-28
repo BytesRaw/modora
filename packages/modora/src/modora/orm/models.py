@@ -1370,9 +1370,15 @@ class BaseModel(ClientMethods):
                 head = self._fields.get(path.split(".", 1)[0])
                 if head is not None and head.column and head not in stored:
                     stored.append(head)
-        missing = [i for i in self._ids if type(i) is int]
-        if stored and missing:
-            self.browse(missing)._fetch_fields(stored)
+        if stored:  # fetch only what the cache lacks (search_read has just cached the rows)
+            caches = self.env.transaction.cache
+            field_caches = [caches.get(field) or {} for field in stored]
+            missing = [
+                i for i in self._ids
+                if type(i) is int and any(i not in cache for cache in field_caches)
+            ]  # fmt: skip
+            if missing:
+                self.browse(missing)._fetch_fields(stored)
         result = []
         for record in self:
             row: dict[str, Any] = {"id": record._ids[0]}

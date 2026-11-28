@@ -68,9 +68,12 @@ def _date_trunc_sqlite(element: date_trunc, compiler: Any, **kw: Any) -> str:
 class in_ids(ColumnElement[bool]):
     """``column IN (ids)`` for many integer ids, with one bind parameter where possible.
 
-    PostgreSQL renders ``column = ANY(:ids)`` with an integer array, so 10,000 ids cost one
-    parameter instead of 10,000 (much cheaper to compile and to send). Other databases render a
-    regular expanding ``IN``.
+    PostgreSQL renders ``column IN (SELECT unnest(:ids))`` with one integer array, so 10,000 ids
+    cost one parameter instead of 10,000 (much cheaper to compile and to send). The semi-join
+    form, rather than ``column = ANY(:ids)``, keeps large lists fast on tables PostgreSQL has
+    not analyzed yet (just created or bulk-loaded): there ``= ANY`` gets a sequential scan that
+    compares every row with the whole array (7 s for 10,000 ids over 10,000 rows, against
+    40 ms for the hash join). Other databases render a regular expanding ``IN``.
     """
 
     inherit_cache = False
@@ -96,7 +99,7 @@ def _in_ids_pg(element: in_ids, compiler: Any, **kw: Any) -> str:
     # text avoids per-element quoting in the driver
     literal = "{" + ",".join(map(str, element.ids)) + "}"
     array = sa.cast(sa.bindparam(None, literal, type_=sa.Text()), ARRAY(sa.Integer()))
-    return compiler.process(element.column == sa.any_(array), **kw)
+    return compiler.process(element.column.in_(sa.select(sa.func.unnest(array))), **kw)
 
 
 def sync_id_sequence(cr: Any, table: sa.Table) -> None:

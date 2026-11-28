@@ -113,3 +113,14 @@ def test_savepoint_rollback_resets_the_cache(env, data):
         assert alice.name == "Inside"
         raise RuntimeError
     assert alice.name == "Alice"
+
+
+def test_read_fetches_only_what_the_cache_lacks(env, many):
+    env.invalidate_all()
+    with assert_query_count(env, 1):  # search_fetch loads the rows; read() reuses them
+        rows = env["shop.order"].search_read([], ["name", "state", "priority", "customer_id"])
+    assert len(rows) == len(many)
+    with assert_query_count(env, 0):
+        env["shop.order"].browse([row["id"] for row in rows]).read(["name", "state"])
+    with assert_query_count(env, 1):  # one more column: one query for it
+        env["shop.order"].browse([row["id"] for row in rows]).read(["name", "note"])
