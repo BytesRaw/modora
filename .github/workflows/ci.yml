@@ -93,6 +93,7 @@ jobs:
           --json bench-results.json
           --compare tools/bench/baseline.json --max-regression 0.20
       - uses: actions/upload-artifact@v4
+        if: always()  # keep the numbers of a failed comparison too
         with:
           name: bench-results-${{ github.sha }}
           path: bench-results.json

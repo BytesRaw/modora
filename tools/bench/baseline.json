@@ -1,131 +1,131 @@
 {
   "meta": {
-    "python": "3.14.6",
-    "platform": "Windows-11-10.0.26300-SP0",
-    "sqlite": "3.53.1",
-    "started": 1795811016.8246431,
-    "postgresql": true
+    "python": "3.14.4",
+    "platform": "GitHub Actions ubuntu-latest (benchmarks job, PostgreSQL 16 service)",
+    "sqlite": "3.46.1",
+    "postgresql": true,
+    "source": "run 46121727509 of BytesRaw/modora, commit ae634ea"
   },
   "results": [
     {
       "suite": "orm",
       "case": "Core reference: insert + select rows",
-      "ms": 34.178600006271154,
-      "ns_per_item": 3417.8600006271154
+      "ms": 34.05,
+      "ns_per_item": 3405.0
     },
     {
       "suite": "orm",
       "case": "create 10000 orders (batch)",
-      "ms": 233.4819000097923,
-      "ns_per_item": 23348.19000097923
+      "ms": 199.35,
+      "ns_per_item": 19935.0
     },
     {
       "suite": "orm",
       "case": "create 10000 lines + compute subtotal/total",
-      "ms": 298.32030000397936,
-      "ns_per_item": 29832.030000397936
+      "ms": 287.1,
+      "ns_per_item": 28710.0
     },
     {
       "suite": "orm",
       "case": "search + read 10000 orders (cold cache)",
-      "ms": 53.53080001077615,
-      "ns_per_item": 5353.080001077615
+      "ms": 56.96,
+      "ns_per_item": 5696.0
     },
     {
       "suite": "orm",
       "case": "search + mapped('customer_id.name') 10000 (cold)",
-      "ms": 60.99510000785813,
-      "ns_per_item": 6099.510000785813
+      "ms": 57.1,
+      "ns_per_item": 5710.0
     },
     {
       "suite": "orm",
       "case": "loop: sum(order.amount_total) 10000 (cold)",
-      "ms": 51.80869999458082,
-      "ns_per_item": 5180.869999458082
+      "ms": 47.56,
+      "ns_per_item": 4756.0
     },
     {
       "suite": "orm",
       "case": "write 10000 orders + flush",
-      "ms": 69.30230002035387,
-      "ns_per_item": 6930.230002035387
+      "ms": 58.63,
+      "ns_per_item": 5863.0
     },
     {
       "suite": "orm",
       "case": "write price on 10000 lines + recompute chain",
-      "ms": 254.22950001666322,
-      "ns_per_item": 25422.950001666322
+      "ms": 256.75,
+      "ns_per_item": 25675.0
     },
     {
       "suite": "orm",
       "case": "read_group by customer (500 groups)",
-      "ms": 3.670100006274879,
+      "ms": 4.25,
       "ns_per_item": null
     },
     {
       "suite": "orm",
       "case": "unlink 10000 orders (cascade lines)",
-      "ms": 43.49500001990236,
-      "ns_per_item": 4349.500001990236
+      "ms": 43.65,
+      "ns_per_item": 4365.0
     },
     {
       "suite": "pgorm",
       "case": "Core reference: insert + select rows",
-      "ms": 219.8142999841366,
-      "ns_per_item": 21981.42999841366
+      "ms": 294.37,
+      "ns_per_item": 29437.0
     },
     {
       "suite": "pgorm",
       "case": "create 10000 orders (batch)",
-      "ms": 752.9107999871485,
-      "ns_per_item": 75291.07999871485
+      "ms": 873.57,
+      "ns_per_item": 87357.0
     },
     {
       "suite": "pgorm",
       "case": "create 10000 lines + compute subtotal/total",
-      "ms": 1063.7249000137672,
-      "ns_per_item": 106372.49000137672
+      "ms": 1301.87,
+      "ns_per_item": 130187.0
     },
     {
       "suite": "pgorm",
       "case": "search + read 10000 orders (cold cache)",
-      "ms": 69.35779997729696,
-      "ns_per_item": 6935.779997729696
+      "ms": 62.48,
+      "ns_per_item": 6248.0
     },
     {
       "suite": "pgorm",
       "case": "search + mapped('customer_id.name') 10000 (cold)",
-      "ms": 64.93459999910556,
-      "ns_per_item": 6493.459999910556
+      "ms": 60.77,
+      "ns_per_item": 6077.0
     },
     {
       "suite": "pgorm",
       "case": "loop: sum(order.amount_total) 10000 (cold)",
-      "ms": 50.03859999123961,
-      "ns_per_item": 5003.859999123961
+      "ms": 52.65,
+      "ns_per_item": 5265.0
     },
     {
       "suite": "pgorm",
       "case": "write 10000 orders + flush",
-      "ms": 232.78280001250096,
-      "ns_per_item": 23278.280001250096
+      "ms": 426.56,
+      "ns_per_item": 42656.0
     },
     {
       "suite": "pgorm",
       "case": "write price on 10000 lines + recompute chain",
-      "ms": 1553.109200001927,
-      "ns_per_item": 155310.9200001927
+      "ms": 1055.53,
+      "ns_per_item": 105553.0
     },
     {
       "suite": "pgorm",
       "case": "read_group by customer (500 groups)",
-      "ms": 10.98620000993833,
+      "ms": 6.21,
       "ns_per_item": null
     },
     {
       "suite": "pgorm",
       "case": "unlink 10000 orders (cascade lines)",
-      "ms": 451.4412000135053,
-      "ns_per_item": 45144.12000135053
+      "ms": 116.92,
+      "ns_per_item": 11692.0
     }
   ]
 }
