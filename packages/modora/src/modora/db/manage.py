@@ -11,9 +11,11 @@ from __future__ import annotations
 
 import re
 import sqlite3
+import time
 from pathlib import Path
 
 import sqlalchemy as sa
+from sqlalchemy import exc as sa_exc
 from sqlalchemy.engine import URL, make_url
 
 __all__ = [
@@ -27,6 +29,8 @@ __all__ = [
     "sqlite_path",
 ]
 
+_DROP_ATTEMPTS = 40  # 10 seconds
+_INSUFFICIENT_PRIVILEGE = "42501"
 _NAME = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_.-]{0,62}$")
 _SQLITE_SUFFIXES = ("", "-wal", "-shm", "-journal")
 
@@ -167,7 +171,17 @@ def drop_database(url: str) -> bool:
     try:
         with engine.connect() as conn:
             name = _quote(engine, _pg_name(sa_url))
-            conn.execute(sa.text(f"DROP DATABASE IF EXISTS {name} WITH (FORCE)"))
+            for attempt in range(_DROP_ATTEMPTS):
+                try:
+                    conn.execute(sa.text(f"DROP DATABASE IF EXISTS {name} WITH (FORCE)"))
+                    break
+                except sa_exc.ProgrammingError as exc:
+                    # FORCE cannot end processes of a superuser, such as an autovacuum worker
+                    # that just started on a new database: they finish quickly, so wait
+                    sqlstate = getattr(exc.orig, "sqlstate", None)
+                    if sqlstate != _INSUFFICIENT_PRIVILEGE or attempt == _DROP_ATTEMPTS - 1:
+                        raise
+                    time.sleep(0.25)
     finally:
         engine.dispose()
     return True
