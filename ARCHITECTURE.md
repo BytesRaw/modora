@@ -357,7 +357,14 @@ A user's groups include the groups they imply (`auth.group.implied_ids`, e.g. `b
 ## 5. Module system
 
 ### 5.1 Packaging
-Each addon is a normal Python distribution and is discovered through **entry points**:
+**First-party addons are built in.** Every addon maintained in this repository (`base`, `web`, `locale`, `contact`, `mail`, …) lives in `packages/modora/src/modora/addons/` and ships in the `modora` wheel, so a Modora release is one version of the framework and all of its addons, and nothing else has to be installed:
+```bash
+pip install modora                    # or: uv add modora
+modora run -d acme -i locale          # install the built-in `locale` module into database `acme`
+```
+Their Python dependencies are dependencies of `modora` itself. Installing the package only makes the addons *available*: each database installs the modules it uses (`modora module install`, `modora run -i`), and an addon that no database installs does nothing.
+
+Anything else (customizations, third-party apps, the `shop` reference apps of P8) is its own Python distribution that depends on `modora` and adds addons through the same **entry points**. They should be named `modora-<vendor>-<name>`, since a `modora-` name on PyPI does not by itself mean an official package:
 ```toml
 # addons/shop/pyproject.toml
 [project]
@@ -377,11 +384,14 @@ site-packages/modora/
 ├── orm/ http/ cli/ tools/ …
 └── addons/
     ├── __init__.py      # __path__ also includes --addons-path folders (dev mode)
-    ├── base/            # shipped in the `modora` wheel
-    ├── web/             # shipped in the `modora` wheel (+ prebuilt React bundle)
+    ├── base/            # built in: shipped in the `modora` wheel
+    ├── locale/          # built in
+    ├── web/             # built in (+ prebuilt React bundle)
     └── shop/            # contributed by the `modora-shop` wheel
 ```
-Discovery = entry points ∪ `--addons-path` folders, so a module can be used from source during development or installed with `uv add modora-shop`. No source checkout is needed for production installs. An `--addons-path` folder holds addon folders directly and takes precedence over an installed addon of the same name: such folders are put first in `modora.addons.__path__`, and `modora/addons` folders found on `sys.path` (editable installs) are appended. The `modora` distribution declares `base` the same way. A module's model definitions are the model classes bound at module level in its package, in the order they were created.
+Discovery = entry points ∪ `--addons-path` folders, so a module can be used from source during development or installed with `uv add modora-shop`. No source checkout is needed for production installs. An `--addons-path` folder holds addon folders directly and takes precedence over an installed addon of the same name: such folders are put first in `modora.addons.__path__`, and `modora/addons` folders found on `sys.path` (editable installs) are appended. The `modora` distribution declares its built-in addons (`base`, `locale`, …) the same way.
+
+One process runs one version of each addon's code, so all the databases it serves use that version; each database records the version it was installed or upgraded at in `sys.module` and catches up with `modora module upgrade`. Databases that must stay on different code versions are served by separate environments (one virtualenv or image per version, routed by `dbfilter` or a reverse proxy). A module's model definitions are the model classes bound at module level in its package, in the order they were created.
 
 ### 5.2 Manifest
 ```python
@@ -402,6 +412,7 @@ Discovery = entry points ∪ `--addons-path` folders, so a module can be used fr
 The file is read with `ast.literal_eval`, never executed. Keys: `name` (required), `version` (numbers, `1.2.0`), `summary`, `description`, `author`, `website`, `category`, `license`, `depends`, `data`, `demo` (`.py`/`.csv` paths inside the addon), `application`, `auto_install` (`True`: when all `depends` are installed; a list: when those modules are), `installable`, and the hooks `pre_init` (before the schema sync), `post_init` (after the module's data) and `uninstall` (before its data and tables go), each naming a function of the addon package that receives `env`. Unknown keys and wrong types are errors that name the file.
 
 ### 5.3 Addon layout
+A built-in addon is the `modora/addons/<name>/` folder under `packages/modora/src/`, with its tests in `packages/modora/tests/addons/<name>/`. A separately packaged addon adds its own `pyproject.toml`:
 ```
 addons/shop/
 ├── pyproject.toml
@@ -421,6 +432,8 @@ addons/shop/
 ```
 
 ### 5.4 Core addons and framework models
+All of these are built in (§5.1).
+
 | Addon | Models |
 |---|---|
 | `base` | `sys.model`, `sys.model.field`, `sys.module`, `sys.module.dependency`, `sys.external_id`, `sys.access`, `sys.config`, `sys.sequence`, `sys.attachment`, `sys.menu`, `sys.action`, `sys.lang`, `sys.session`, `sys.api_key`, `auth.user`, `auth.group`, `org.company`; later `sys.view` (P6.3), `sys.job` (P7.2), `sys.cron` (P7.3). Controllers: health, database list, sessions (login, logout, session info), `/rpc`, `/api/v1`, file content and uploads (§8) |
@@ -471,7 +484,7 @@ Framework services in `base`:
 - **`sys.session`** and **`sys.api_key`**: random 256-bit tokens (`modora_session` cookie, `Authorization: Bearer modora_…`) of which only the SHA-256 is stored, in private fields. Sessions last 7 days after their last use (the expiry moves at most once an hour); expired ones are deleted by `_gc()`. The CSRF token is derived from the session token, so nothing extra is stored. API keys may expire and be deactivated; `generate(name)` (RPC) creates one for the current user and returns it once.
 - **`sys.attachment`**: `content` reads and writes the bytes; with a `data_dir` they go to the **file store** `<data_dir>/filestore/<database>/<ab>/<sha256>` (content-addressed, so identical files are stored once), else to the `db_content` column. Files are never deleted with their attachment (the transaction may roll back, the content may be shared); `sys.attachment._gc_file_store()` removes unreferenced files older than a grace period. `Binary(attachment=True)` fields keep each value in an attachment with `res_model`/`res_id`/`res_field`; it is copied with the record and deleted with it.
 
-`locale` (`modora-locale`) adds `locale.country` (ISO 3166-1, `locale.country_<alpha-2>`), `locale.country.state` (first-level ISO 3166-2 subdivisions, `locale.state_<country>_<code>`), `locale.currency` (ISO 4217, `locale.currency_<code>`; USD and EUR active) and `locale.currency.rate`, plus `country_id` and `currency_id` (default USD) on `org.company`. Codes and names are read at install time from pycountry, and symbols, decimal places and each country's currency from Unicode CLDR through Babel (NOTICE). A rate is the number of currency units one unit of a reference currency buys on a date; `currency.convert(amount, to, company, date)` uses the latest rate on or before the date (a company's rates win over shared ones, a currency without rate counts as 1) and `currency.round()` rounds half away from zero to the currency's `rounding` or decimal places.
+`locale` (built in, installed per database with `-i locale`) adds `locale.country` (ISO 3166-1, `locale.country_<alpha-2>`), `locale.country.state` (first-level ISO 3166-2 subdivisions, `locale.state_<country>_<code>`), `locale.currency` (ISO 4217, `locale.currency_<code>`; USD and EUR active) and `locale.currency.rate`, plus `country_id` and `currency_id` (default USD) on `org.company`. Codes and names are read at install time from pycountry, and symbols, decimal places and each country's currency from Unicode CLDR through Babel (NOTICE). A rate is the number of currency units one unit of a reference currency buys on a date; `currency.convert(amount, to, company, date)` uses the latest rate on or before the date (a company's rates win over shared ones, a currency without rate counts as 1) and `currency.round()` rounds half away from zero to the currency's `rounding` or decimal places.
 
 ---
 

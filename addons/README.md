@@ -1,3 +1,8 @@
 # Addons
 
-First-party addons, one Python distribution per folder (see ARCHITECTURE.md §5).
+Separately packaged addons, one Python distribution per folder: the reference apps (`shop`,
+`shop_discount`, PLAN P8) and examples of how third-party addons are packaged.
+
+First-party addons (`base`, `web`, `locale`, `contact`, `mail`, …) are built into the `modora`
+package instead: `packages/modora/src/modora/addons/<name>/`, tests in
+`packages/modora/tests/addons/<name>/` (see ARCHITECTURE.md §5.1).

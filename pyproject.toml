@@ -16,12 +16,10 @@ members = ["packages/*", "addons/*"]
 
 [tool.uv.sources]
 modora = { workspace = true }
-modora-locale = { workspace = true }
 
 [dependency-groups]
 dev = [
     "modora",
-    "modora-locale",
     "pytest>=8.3",
     "pytest-xdist>=3.6",
     "pytest-cov>=6.0",

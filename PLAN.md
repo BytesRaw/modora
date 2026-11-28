@@ -35,7 +35,7 @@
 - [x] **P0.8 README:** project pitch, feature overview and quick start. *Done when:* committed.
 
 ## P1: Repository and tooling
-- [x] **P1.1** uv workspace: `packages/modora` (core, src layout), `addons/*` (one distribution per first-party addon), `tools/`. `frontend/` is created in P6.4. *Done when:* `uv sync` works on a clean checkout.
+- [x] **P1.1** uv workspace: `packages/modora` (core, src layout), `addons/*` (separately packaged addons; first-party addons are built into `modora`, ARCHITECTURE §5.1), `tools/`. `frontend/` is created in P6.4. *Done when:* `uv sync` works on a clean checkout.
 - [x] **P1.2** ruff, pyright (basic), pytest (+ xdist, cov; `--db` sqlite/pg switch in root `conftest.py`), pre-commit (local hooks), `.editorconfig`. *Done when:* `uv run ruff check` and `uv run pytest` pass on the skeleton.
 - [~] **P1.3** CI matrix (`.github/workflows/ci.yml` written, license job runs `tools/check_licenses.py` (passes locally); waiting for the first green run on GitHub): Python 3.13 / 3.14 / 3.14t × SQLite / PostgreSQL 16, on Linux and Windows, plus a dependency license check (OSI-approved only). *Done when:* a green CI run.
 - [x] **P1.4** Typer CLI skeleton (+ `modora config`, which prints the effective config and each value's source): `--version`, plus `shell`, `run`, `module`, `db`, `jobs`, `test`, `i18n`, `scaffold` stubs. *Done when:* `uv run modora --help` lists them.
@@ -66,7 +66,7 @@
 ## P4: `base` addon + shell (Milestone M1)
 - [x] **P4.1** `base` framework models (`sys.*`, `auth.user`, `auth.group`, `org.company`; ARCHITECTURE §5.4) (users with companies, language and timezone; groups with `implied_ids`, used by access checks; `org.company` with branches and an attachment logo; `sys.lang`, `sys.menu`, `sys.action`. The other `sys.*` models arrive with their features: `sys.session`/`sys.api_key` P5.2, `sys.view` P6.3, `sys.job` P7.2, `sys.cron` P7.3).
 - [x] **P4.2** `base` data: admin user, root user, default company, core groups, languages (+ a demo user, `database.uuid`, and `sys.access` rules for the base models; ARCHITECTURE §5.6).
-- [x] **P4.3** `locale` addon: countries, states, currencies, rates (data from an open source with a compatible license, e.g. ISO data through `pycountry`, LGPL-2.1, or Unicode CLDR; record the license in `NOTICE`). (`addons/locale`: ISO codes and names from pycountry and CLDR symbols, decimals and country currencies from Babel, both read at install time and recorded in `NOTICE`; first-level subdivisions as states; rate lookup in one query, conversion and rounding; upgrading the 4,000 records takes 0.9 s.)
+- [x] **P4.3** `locale` addon: countries, states, currencies, rates (data from an open source with a compatible license, e.g. ISO data through `pycountry`, LGPL-2.1, or Unicode CLDR; record the license in `NOTICE`). (built-in `modora/addons/locale`: ISO codes and names from pycountry and CLDR symbols, decimals and country currencies from Babel, both read at install time and recorded in `NOTICE`; first-level subdivisions as states; rate lookup in one query, conversion and rounding; upgrading the 4,000 records takes 0.9 s.)
 - [x] **P4.4** `sys.sequence`, `sys.config`, `sys.attachment` + file store (content-addressed `modora.tools.filestore` with a grace-period garbage collector, database fallback without `data_dir`, `fields.Binary(attachment=True)`).
 - [x] **P4.5** `modora db init|drop|dump|load` and `modora module install|upgrade|uninstall|list`. *Done when:* the CLI tests pass. (Also `db duplicate`; database names resolve against the configured URL; `modora.db.manage` creates/drops/copies databases; `modora.modules.archive` dumps to a portable zip that loads into SQLite or PostgreSQL.)
 - [x] **P4.6** `modora shell` (IPython/ptpython, `env`, `Command`), default `-d sqlite:///modora.db`. *Done when:* the ARCHITECTURE §9.5 shell example works on SQLite and PostgreSQL. **→ M1** (`tests/cli/test_shell.py` runs the example against a test `shop` addon, since the real one is P8.1; standard input that is not a terminal runs as a script.)
@@ -121,4 +121,4 @@ These prove the framework and serve as documentation by example.
 - [ ] **P10.1** Docs site: getting started, ORM guide, module guide, `ui.*` reference, API reference, deployment.
 - [ ] **P10.2** `modora scaffold` templates (pyproject + manifest + model + view + access + test).
 - [ ] **P10.3** Docker image (Granian + PostgreSQL), production config guide.
-- [ ] **P10.4** Publish `modora` + first-party addons to PyPI (trusted publishing), SemVer, changelog. **→ M5**
+- [ ] **P10.4** Publish `modora` (with its built-in addons) to PyPI from a Bytesraw PyPI organization (trusted publishing), SemVer, changelog. **→ M5**

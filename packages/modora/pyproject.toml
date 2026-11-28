@@ -19,10 +19,12 @@ classifiers = [
 #   uv add --package modora <dep>
 dependencies = [
     "argon2-cffi>=23.1",
+    "babel>=2.16",
     "granian>=2.5",
     "msgspec>=0.19",
     "orjson>=3.10",
     "psycopg>=3.2",
+    "pycountry>=24.6",
     "python-multipart>=0.0.20",
     "sqlalchemy>=2.1",
     "starlette>=0.46",
@@ -40,6 +42,7 @@ modora = "modora.cli:main"
 
 [project.entry-points."modora.addons"]
 base = "modora.addons.base"
+locale = "modora.addons.locale"
 
 [project.urls]
 Homepage = "https://bytesraw.com"

@@ -39,9 +39,9 @@ Modora is an open-source (**Apache-2.0**) Python framework for modular business 
 ├── uv.lock                 # committed lockfile, keep it in sync (`uv lock`)
 ├── conftest.py             # shared pytest options/fixtures (--db, db_url, pg_url, markers)
 ├── packages/modora/        # core distribution `modora` (src layout)
-│   ├── src/modora/         #   framework code (orm/, db/, http/, cli/, tools/, addons/base, addons/web …)
-│   └── tests/              #   framework tests
-├── addons/<name>/          # one distribution per first-party addon (ARCHITECTURE §5.3)
+│   ├── src/modora/         #   framework code (orm/, db/, http/, cli/, tools/) + built-in addons/ (base, locale, web …)
+│   └── tests/              #   framework tests (tests/addons/<name>/ for built-in addons)
+├── addons/<name>/          # separately packaged addons only: reference apps, examples (ARCHITECTURE §5.1)
 ├── frontend/               # (P6) React workspace, built into modora/addons/web/static/dist
 ├── tools/bench/            # benchmarks (bench_core.py, bench_threads.py)
 ├── .github/workflows/ci.yml

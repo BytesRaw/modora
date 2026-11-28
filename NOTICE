@@ -7,7 +7,7 @@ Third-party components and their licenses are listed below as they are added.
 Third-party components
 ----------------------
 
-The `modora-locale` addon (addons/locale) reads its reference data at install time from:
+The built-in `locale` addon (modora/addons/locale) reads its reference data at install time from:
 
 * pycountry (https://github.com/pycountry/pycountry), LGPL-2.1-only: ISO 3166-1 country,
   ISO 3166-2 subdivision and ISO 4217 currency codes and names, from the Debian iso-codes

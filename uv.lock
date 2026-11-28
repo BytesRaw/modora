@@ -10,7 +10,6 @@ resolution-markers = [
 [manifest]
 members = [
     "modora",
-    "modora-locale",
     "modora-workspace",
 ]
 
@@ -586,10 +585,12 @@ version = "0.0.1"
 source = { editable = "packages/modora" }
 dependencies = [
     { name = "argon2-cffi" },
+    { name = "babel" },
     { name = "granian" },
     { name = "msgspec" },
     { name = "orjson" },
     { name = "psycopg" },
+    { name = "pycountry" },
     { name = "python-multipart" },
     { name = "sqlalchemy" },
     { name = "starlette" },
@@ -605,11 +606,13 @@ postgresql = [
 [package.metadata]
 requires-dist = [
     { name = "argon2-cffi", specifier = ">=23.1" },
+    { name = "babel", specifier = ">=2.16" },
     { name = "granian", specifier = ">=2.5" },
     { name = "msgspec", specifier = ">=0.19" },
     { name = "orjson", specifier = ">=3.10" },
     { name = "psycopg", specifier = ">=3.2" },
     { name = "psycopg", extras = ["binary"], marker = "extra == 'postgresql'", specifier = ">=3.2" },
+    { name = "pycountry", specifier = ">=24.6" },
     { name = "python-multipart", specifier = ">=0.0.20" },
     { name = "sqlalchemy", specifier = ">=2.1" },
     { name = "starlette", specifier = ">=0.46" },
@@ -617,23 +620,6 @@ requires-dist = [
     { name = "uvicorn", specifier = ">=0.34" },
 ]
 provides-extras = ["postgresql"]
-
-[[package]]
-name = "modora-locale"
-version = "0.1.0"
-source = { editable = "addons/locale" }
-dependencies = [
-    { name = "babel" },
-    { name = "modora" },
-    { name = "pycountry" },
-]
-
-[package.metadata]
-requires-dist = [
-    { name = "babel", specifier = ">=2.16" },
-    { name = "modora", editable = "packages/modora" },
-    { name = "pycountry", specifier = ">=24.6" },
-]
 
 [[package]]
 name = "modora-workspace"
@@ -653,7 +639,6 @@ bench = [
 dev = [
     { name = "httpx2" },
     { name = "modora" },
-    { name = "modora-locale" },
     { name = "pre-commit" },
     { name = "pyright" },
     { name = "pytest" },
@@ -679,7 +664,6 @@ bench = [
 dev = [
     { name = "httpx2", specifier = ">=2.16" },
     { name = "modora", editable = "packages/modora" },
-    { name = "modora-locale", editable = "addons/locale" },
     { name = "pre-commit", specifier = ">=4.0" },
     { name = "pyright", specifier = ">=1.1.390" },
     { name = "pytest", specifier = ">=8.3" },
