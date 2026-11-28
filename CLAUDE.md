@@ -25,7 +25,7 @@ Modora is an open-source (**Apache-2.0**) Python framework for modular business 
 
 ## Environment
 - **OS:** Ubuntu 26.04 LTS (dev server, working copy `/root/modora-project/modora`). Paths in code: `pathlib`, never hard-coded separators (CI also runs on Windows).
-- **Python:** 3.14 (`.python-version`), supported `>=3.13`. A free-threaded 3.14t is installed through uv; give it its own environment so it never replaces `.venv`: `UV_PROJECT_ENVIRONMENT=$HOME/.venvs/modora-3.14t uv run --python 3.14t --no-group pg pytest` (psycopg's binary driver has no 3.14t wheels).
+- **Python:** 3.14 (`.python-version`), supported `>=3.13`. A free-threaded 3.14t is installed through uv; give it its own environment so it never replaces `.venv`: `UV_PROJECT_ENVIRONMENT=$HOME/.venvs/modora-3.14t uv sync --python 3.14t --no-group pg --no-install-package orjson`, then `UV_PROJECT_ENVIRONMENT=$HOME/.venvs/modora-3.14t uv run --no-sync --python 3.14t pytest` (psycopg's binary driver has no 3.14t wheels and orjson refuses to build there; `modora.tools.json` falls back to the stdlib `json` module).
 - **uv** manages everything (`~/.local/bin/uv`). Don't use bare `pip` or `python` for project work.
 - **Node 22** is installed for the future frontend (P6). pnpm is not installed yet (`npm i -g pnpm` when P6 starts).
 - **PostgreSQL 18** runs locally on `localhost:5432` (listening on localhost only) with role `modora` / password `modora` (LOGIN, CREATEDB); use its databases `modora_test` (tests) and `modora_bench` (benchmarks) and leave other databases alone. Docker is not installed.
@@ -97,7 +97,7 @@ uv run --no-project --python 3.14t python tools/bench/bench_threads.py   # free-
 - **Batch first:** ORM methods take recordsets; no per-record queries inside loops. Push aggregation and JSON building to SQL (ARCHITECTURE §4.5, §8).
 - **Thread-safe:** no mutable module-level state; per-DB registries; one env per request.
 - The ORM API is **synchronous**. Async is only for the ASGI edge (Starlette), with ORM work run in a thread pool.
-- JSON: `orjson`. Validation of external payloads: `msgspec`.
+- JSON: `modora.tools.json` (orjson, or stdlib `json` on free-threaded builds). Don't import orjson directly in `modora`. Validation of external payloads: `msgspec`.
 - Rust only behind a Python interface with a pure-Python fallback (ARCHITECTURE §12). Don't add Rust before P9.
 - Tests mirror the code layout (`src/modora/orm/fields.py` → `tests/orm/test_fields.py`) and use plain pytest functions and fixtures.
 - Line length 100; ruff decides formatting. Markdown is excluded from ruff, so keep doc examples readable by hand.

@@ -4,11 +4,11 @@
 import zipfile
 from datetime import date
 
-import orjson
 import pytest
 
 from modora.modules import Loader
 from modora.modules.archive import ArchiveError, dump, load, read_manifest
+from modora.tools import json as fast_json
 
 
 def test_sqlite_dump_loads_into_the_test_backend(tmp_path, database):
@@ -29,7 +29,7 @@ def test_sqlite_dump_loads_into_the_test_backend(tmp_path, database):
     with zipfile.ZipFile(archive) as files:
         stored = [name for name in files.namelist() if name.startswith("filestore/")]
         assert len(stored) == 1
-        header = orjson.loads(files.open("tables/auth_user.jsonl").readline())
+        header = fast_json.loads(files.open("tables/auth_user.jsonl").readline())
         assert "login" in header
 
     target = Loader(database, data_dir=tmp_path / "b")
@@ -53,7 +53,7 @@ def test_sqlite_dump_loads_into_the_test_backend(tmp_path, database):
 def test_invalid_archives(tmp_path):
     bad = tmp_path / "bad.zip"
     with zipfile.ZipFile(bad, "w") as files:
-        files.writestr("modora-dump.json", orjson.dumps({"format": 99}))
+        files.writestr("modora-dump.json", fast_json.dumps({"format": 99}))
     with pytest.raises(ArchiveError, match="unsupported archive format"):
         read_manifest(bad)
     with pytest.raises(ArchiveError, match="not a Modora archive"):

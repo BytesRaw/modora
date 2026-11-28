@@ -23,12 +23,11 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Literal
 
-import orjson
-
 from modora.data import Call, Delete, Record, Ref
 from modora.orm.commands import Command
 from modora.orm.environment import Environment
 from modora.orm.models import BaseModel
+from modora.tools import json as fast_json
 
 __all__ = ["DataError", "DataLoader"]
 
@@ -324,7 +323,7 @@ class DataLoader:
         if kind in ("float", "monetary"):
             return float(text)
         if kind == "json":
-            return orjson.loads(text)
+            return fast_json.loads(text)
         return raw
 
     # ------------------------------------------------------------ end of module

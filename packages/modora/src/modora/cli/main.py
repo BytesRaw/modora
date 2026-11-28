@@ -151,15 +151,19 @@ def _require_database(url: str) -> None:
         _fail(f"database {make_url(url).database} does not exist (run `modora db init`)")
 
 
-def _loader(config: Config, url: str, with_demo: bool | None = None) -> Any:
+def _loader(ctx: typer.Context, config: Config, url: str, with_demo: bool | None = None) -> Any:
+    """A loader whose connections are closed when the command ends, even on errors (an open
+    SQLite file cannot be deleted on Windows)."""
     from modora.modules import Loader
 
-    return Loader(
+    loader = Loader(
         url,
         addons_path=config.addons_path,
         data_dir=config.data_dir,
         with_demo=config.with_demo if with_demo is None else with_demo,
     )
+    ctx.call_on_close(loader.database.dispose)
+    return loader
 
 
 def _not_implemented(command: str, task: str) -> None:
@@ -220,7 +224,7 @@ def db_init(
     with _errors():
         if not database_exists(url):
             create_database(url)
-        loader = _loader(config, url)
+        loader = _loader(ctx, config, url)
         registry = loader.init(install or [])
         loader.database.dispose()
     typer.echo(f"database {loader.database.name} initialized: {', '.join(registry.modules)}")
@@ -265,7 +269,7 @@ def db_dump(
     url = _database_url(config, name or db)
     with _errors():
         _require_database(url)
-        loader = _loader(config, url)
+        loader = _loader(ctx, config, url)
         manifest = dump(loader, target)
         loader.database.dispose()
     typer.echo(
@@ -291,7 +295,7 @@ def db_load(
     with _errors():
         if not database_exists(url):
             create_database(url)
-        loader = _loader(config, url)
+        loader = _loader(ctx, config, url)
         registry = load(loader, source)
         loader.database.dispose()
     typer.echo(f"database {loader.database.name} loaded from {source}: {len(registry)} models")
@@ -322,7 +326,7 @@ def db_duplicate(
         store = store_dir(config.data_dir, source)
         if store.is_dir():
             shutil.copytree(store, store_dir(config.data_dir, copy))
-        loader = _loader(config, target_url)
+        loader = _loader(ctx, config, target_url)
         with loader.registry().environment() as env:
             env["sys.config"].set_param("database.uuid", str(uuid.uuid4()))
         loader.database.dispose()
@@ -342,7 +346,7 @@ def _module_command(
     config = _command_setup(ctx, addons_path=addons_path, with_demo=with_demo)
     url = _database_url(config, name or db)
     _require_database(url)
-    return _loader(config, url)
+    return _loader(ctx, config, url)
 
 
 @module_app.command("install")
@@ -465,7 +469,7 @@ def shell(
     url = _database_url(config, db)
     with _errors():
         _require_database(url)
-        loader = _loader(config, url)
+        loader = _loader(ctx, config, url)
         registry = loader.registry()
     cr = registry.cursor()
     try:

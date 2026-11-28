@@ -25,7 +25,6 @@ from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
-import orjson
 import sqlalchemy as sa
 
 import modora
@@ -34,6 +33,7 @@ from modora.db.functions import sync_id_sequence
 from modora.modules.discovery import ModuleError
 from modora.modules.loader import _SIGNAL, Loader, _bump_sequence
 from modora.orm.registry import Registry
+from modora.tools import json as fast_json
 from modora.tools.filestore import FileStore, store_dir
 
 __all__ = ["FORMAT", "ArchiveError", "dump", "load", "read_manifest"]
@@ -115,13 +115,13 @@ def dump(loader: Loader, target: str | Path) -> dict[str, Any]:
                     _logger.warning("file store: %s is missing, not dumped", relative)
                     continue
                 archive.writestr(f"filestore/{relative}", content)
-            archive.writestr(MANIFEST, orjson.dumps(manifest, option=orjson.OPT_INDENT_2))
+            archive.writestr(MANIFEST, fast_json.dumps(manifest, indent=True))
     return manifest
 
 
 def _table_lines(cr: Cursor, table: sa.Table, store_paths: set[str]) -> Iterator[bytes]:
     columns = list(table.columns)
-    yield orjson.dumps([column.name for column in columns]) + b"\n"
+    yield fast_json.dumps([column.name for column in columns]) + b"\n"
     encoders = [_encoder(column) for column in columns]
     store_index = (
         [c.name for c in columns].index("store_path") if table.name == "sys_attachment" else None
@@ -135,15 +135,15 @@ def _table_lines(cr: Cursor, table: sa.Table, store_paths: set[str]) -> Iterator
         ]
         if store_index is not None and values[store_index]:
             store_paths.add(values[store_index])
-        yield orjson.dumps(values) + b"\n"
+        yield fast_json.dumps(values) + b"\n"
 
 
 def read_manifest(source: str | Path) -> dict[str, Any]:
     """The manifest of an archive."""
     try:
         with zipfile.ZipFile(source) as archive:
-            manifest = orjson.loads(archive.read(MANIFEST))
-    except (OSError, KeyError, zipfile.BadZipFile, orjson.JSONDecodeError) as exc:
+            manifest = fast_json.loads(archive.read(MANIFEST))
+    except (OSError, KeyError, zipfile.BadZipFile, fast_json.JSONDecodeError) as exc:
         raise ArchiveError(f"{source}: not a Modora archive ({exc})") from None
     if manifest.get("format") != FORMAT:
         raise ArchiveError(f"{source}: unsupported archive format {manifest.get('format')!r}")
@@ -197,7 +197,7 @@ def load(loader: Loader, source: str | Path) -> Registry:
 
 
 def _load_table(cr: Cursor, table: sa.Table, handle: Any) -> None:
-    header = orjson.loads(handle.readline())
+    header = fast_json.loads(handle.readline())
     unknown = [name for name in header if name not in table.c]
     if unknown:
         _logger.warning("table %s: columns %s no longer exist, skipped", table.name, unknown)
@@ -207,7 +207,7 @@ def _load_table(cr: Cursor, table: sa.Table, handle: Any) -> None:
     batch: list[dict[str, Any]] = []
     stmt = sa.insert(table)
     for line in handle:
-        values = orjson.loads(line)
+        values = fast_json.loads(line)
         batch.append(
             {name: decode(values[i]) if decode else values[i] for i, name, decode in decoders}
         )

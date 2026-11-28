@@ -8,13 +8,13 @@ from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from typing import Any, Protocol, Self
 
-import orjson
 from sqlalchemy import Connection, Engine, Result, create_engine, event, make_url
 from sqlalchemy import exc as sa_exc
 from sqlalchemy.pool import StaticPool
 from sqlalchemy.sql.base import Executable
 
 from modora.db import errors
+from modora.tools import json as fast_json
 
 __all__ = ["Callbacks", "Cursor", "Database", "TransactionHooks"]
 
@@ -22,7 +22,7 @@ _SCHEMA_NAME = re.compile(r"^[a-z_][a-z0-9_]{0,62}$")
 
 
 def _json_dumps(value: Any) -> str:
-    return orjson.dumps(value, option=orjson.OPT_NON_STR_KEYS).decode()
+    return fast_json.dumps(value, non_str_keys=True).decode()
 
 
 class Database:
@@ -41,7 +41,7 @@ class Database:
         kwargs: dict[str, Any] = {
             "echo": echo,
             "json_serializer": _json_dumps,
-            "json_deserializer": orjson.loads,
+            "json_deserializer": fast_json.loads,
         }
         if backend == "postgresql":
             sa_url = sa_url.set(drivername="postgresql+psycopg")

@@ -52,7 +52,7 @@ Modora is an **independent implementation**. It contains no code, data, schema o
 | ORM | **Modora ORM**, original implementation | §4 |
 | Query building / dialects | **SQLAlchemy Core** (expressions, engine, pool, `Inspector`, DDL), **never** SQLAlchemy ORM | SQLAlchemy ORM measured at 7× slower reads and ~34× slower inserts than raw |
 | Drivers | **psycopg 3** (C impl) / stdlib **sqlite3** | Fast, maintained |
-| JSON | **orjson** (Rust); **msgspec** for payload validation | 5× faster than stdlib `json` |
+| JSON | **orjson** (Rust); **msgspec** for payload validation | 5× faster than stdlib `json`. Used through `modora.tools.json`, which falls back to stdlib `json` where orjson is unavailable (free-threaded builds) |
 | XML/XPath | **lxml** (internal view-inheritance engine) | 180 xpath inheritances in 13 ms |
 | View expressions | A small, safe expression language (`invisible="state != 'draft'"`) parsed into a JSON AST at install | Same evaluator on server and client; no `eval` |
 | Templates | **minijinja** (Rust) | Mail bodies and HTML report previews |
