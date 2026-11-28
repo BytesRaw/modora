@@ -70,6 +70,7 @@ class DataLoader:
         self._pending_model: str | None = None
         self._pending_names: set[tuple[str, str]] = set()
         self._file: Path | None = None
+        self._prefetch: dict[tuple[str, str], list[int]] = {}
 
     # ------------------------------------------------------------ external ids
     def _split(self, xml_id: str) -> tuple[str, str]:
@@ -113,6 +114,14 @@ class DataLoader:
             for name in [name for name, xid in xids.items() if xid.id in dead]:
                 del xids[name]
             self.env["sys.external_id"].browse(stale).unlink()
+
+    def _known_ids(self, module: str, model_name: str) -> list[int]:
+        key = (module, model_name)
+        ids = self._prefetch.get(key)
+        if ids is None:
+            xids = self._module_xids(module).values()
+            ids = self._prefetch[key] = [xid.res_id for xid in xids if xid.model == model_name]
+        return ids
 
     def lookup(self, xml_id: str) -> _Xid | None:
         module, name = self._split(xml_id)
@@ -222,7 +231,10 @@ class DataLoader:
                 )
             if self.mode == "update" and xid.noupdate:
                 return
-            model.browse(xid.res_id).write(values)
+            # prefetch over the module's records of the model: the first write reads them all
+            model.browse(xid.res_id).with_prefetch(self._known_ids(module, operation.model)).write(
+                values
+            )
             return
         if (module, name) in self._pending_names:
             raise DataError(f"external id {module}.{name} is defined twice")
@@ -303,6 +315,8 @@ class DataLoader:
             if lowered in _FALSE:
                 return False
             raise DataError(f"{name}: not a boolean: {raw!r}")
+        if kind in ("char", "text", "html", "selection"):
+            return raw or None  # whitespace is a value; only an empty cell means none
         if not text:
             return None
         if kind == "integer":

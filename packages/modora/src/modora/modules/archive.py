@@ -1,0 +1,218 @@
+# SPDX-License-Identifier: Apache-2.0
+"""Portable database archives (``modora db dump`` / ``modora db load``).
+
+An archive is a zip file holding:
+
+* ``modora-dump.json``: format version, source dialect, installed modules and their versions;
+* ``tables/<table>.jsonl``: the column names on the first line, then one JSON array per row;
+* ``filestore/<ab>/<abcdef…>``: the file-store contents the dumped attachments refer to.
+
+Loading composes the registry of the dumped modules (their code must be available), creates the
+schema from it, then inserts the rows. Archives do not depend on the database kind, so a SQLite
+database can be loaded into PostgreSQL and back.
+"""
+
+from __future__ import annotations
+
+import base64
+import hashlib
+import logging
+import re
+import zipfile
+from collections.abc import Iterator
+from datetime import date, datetime
+from decimal import Decimal
+from pathlib import Path
+from typing import Any
+
+import orjson
+import sqlalchemy as sa
+
+import modora
+from modora.db import Cursor
+from modora.db.functions import sync_id_sequence
+from modora.modules.discovery import ModuleError
+from modora.modules.loader import _SIGNAL, Loader, _bump_sequence
+from modora.orm.registry import Registry
+from modora.tools.filestore import FileStore, store_dir
+
+__all__ = ["FORMAT", "ArchiveError", "dump", "load", "read_manifest"]
+
+FORMAT = 1
+MANIFEST = "modora-dump.json"
+_BATCH = 1000
+_FILESTORE_MEMBER = re.compile(r"^filestore/([0-9a-f]{2}/[0-9a-f]{64})$")
+_logger = logging.getLogger(__name__)
+
+
+class ArchiveError(ModuleError):
+    """An archive is invalid or does not fit the target database."""
+
+
+def _encoder(column: sa.Column[Any]) -> Any:
+    kind = column.type
+    if isinstance(kind, sa.LargeBinary):
+        return lambda v: None if v is None else base64.b64encode(bytes(v)).decode()
+    if isinstance(kind, sa.Numeric) and not isinstance(kind, sa.Float):
+        return lambda v: None if v is None else str(v)
+    if isinstance(kind, sa.DateTime | sa.Date):
+        return lambda v: None if v is None else v.isoformat()
+    return None
+
+
+def _decoder(column: sa.Column[Any]) -> Any:
+    kind = column.type
+    if isinstance(kind, sa.LargeBinary):
+        return lambda v: None if v is None else base64.b64decode(v)
+    if isinstance(kind, sa.Numeric) and not isinstance(kind, sa.Float):
+        return lambda v: None if v is None else Decimal(v)
+    if isinstance(kind, sa.DateTime):
+        return lambda v: None if v is None else datetime.fromisoformat(v)
+    if isinstance(kind, sa.Date):
+        return lambda v: None if v is None else date.fromisoformat(v)
+    return None
+
+
+def _installed_versions(cr: Cursor) -> dict[str, str]:
+    table = sa.table("sys_module", sa.column("name"), sa.column("state"), sa.column("version"))
+    stmt = sa.select(table.c.name, table.c.version).where(table.c.state == "installed")
+    return {row.name: row.version for row in cr.execute(stmt)}
+
+
+def dump(loader: Loader, target: str | Path) -> dict[str, Any]:
+    """Write the database of ``loader`` to the archive ``target``; returns its manifest."""
+    target = Path(target)
+    registry = loader.registry()
+    tables = sorted(registry.metadata.tables.values(), key=lambda t: t.name)
+    with registry.cursor() as cr:
+        modules = _installed_versions(cr)
+        known = set(sa.inspect(cr.connection).get_table_names())
+        extra = sorted(known - {t.name for t in tables} - {_SIGNAL.name})
+        if extra:
+            _logger.warning("not dumped (no model owns them): %s", ", ".join(extra))
+        manifest: dict[str, Any] = {
+            "format": FORMAT,
+            "modora": modora.__version__,
+            "dialect": cr.dialect,
+            "database": loader.database.name,
+            "created": datetime.now().astimezone().isoformat(timespec="seconds"),
+            "modules": modules,
+            "tables": [table.name for table in tables],
+        }
+        store_paths: set[str] = set()
+        target.parent.mkdir(parents=True, exist_ok=True)
+        with zipfile.ZipFile(target, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+            for table in tables:
+                with archive.open(f"tables/{table.name}.jsonl", "w") as handle:
+                    for line in _table_lines(cr, table, store_paths):
+                        handle.write(line)
+            store = (
+                FileStore(store_dir(loader.data_dir, loader.database)) if loader.data_dir else None
+            )
+            for relative in sorted(store_paths):
+                content = store.read(relative) if store else None
+                if content is None:
+                    _logger.warning("file store: %s is missing, not dumped", relative)
+                    continue
+                archive.writestr(f"filestore/{relative}", content)
+            archive.writestr(MANIFEST, orjson.dumps(manifest, option=orjson.OPT_INDENT_2))
+    return manifest
+
+
+def _table_lines(cr: Cursor, table: sa.Table, store_paths: set[str]) -> Iterator[bytes]:
+    columns = list(table.columns)
+    yield orjson.dumps([column.name for column in columns]) + b"\n"
+    encoders = [_encoder(column) for column in columns]
+    store_index = (
+        [c.name for c in columns].index("store_path") if table.name == "sys_attachment" else None
+    )
+    order = list(table.primary_key.columns)
+    stmt = sa.select(*columns).order_by(*order).execution_options(yield_per=_BATCH)
+    for row in cr.execute(stmt):
+        values = [
+            encode(value) if encode is not None else value
+            for encode, value in zip(encoders, row, strict=True)
+        ]
+        if store_index is not None and values[store_index]:
+            store_paths.add(values[store_index])
+        yield orjson.dumps(values) + b"\n"
+
+
+def read_manifest(source: str | Path) -> dict[str, Any]:
+    """The manifest of an archive."""
+    try:
+        with zipfile.ZipFile(source) as archive:
+            manifest = orjson.loads(archive.read(MANIFEST))
+    except (OSError, KeyError, zipfile.BadZipFile, orjson.JSONDecodeError) as exc:
+        raise ArchiveError(f"{source}: not a Modora archive ({exc})") from None
+    if manifest.get("format") != FORMAT:
+        raise ArchiveError(f"{source}: unsupported archive format {manifest.get('format')!r}")
+    return manifest
+
+
+def load(loader: Loader, source: str | Path) -> Registry:
+    """Restore the archive ``source`` into the (empty) database of ``loader``."""
+    manifest = read_manifest(source)
+    modules = manifest["modules"]
+    missing = sorted(name for name in modules if name not in loader.addons)
+    if missing:
+        raise ArchiveError(f"modules of the archive are not available: {', '.join(missing)}")
+    if loader.is_initialized():
+        raise ArchiveError(f"database {loader.database.name!r} is not empty")
+    registry = loader.build_registry(modules)
+    with zipfile.ZipFile(source) as archive, registry.cursor() as cr:
+        registry.sync_schema(cr)
+        _SIGNAL.create(cr.connection, checkfirst=True)
+        tables = registry.metadata.tables
+        foreign_keys = [fk for table in tables.values() for fk in table.foreign_key_constraints]
+        if cr.dialect == "postgresql":
+            for fk in foreign_keys:
+                cr.execute(sa.schema.DropConstraint(fk))  # type: ignore[arg-type]
+        else:
+            cr.execute(sa.text("PRAGMA defer_foreign_keys = ON"))
+        for name in manifest["tables"]:
+            table = tables.get(name)
+            if table is None:
+                _logger.warning("table %s of the archive has no model here, skipped", name)
+                continue
+            _load_table(cr, table, archive.open(f"tables/{name}.jsonl"))
+        if cr.dialect == "postgresql":
+            for fk in foreign_keys:
+                cr.execute(sa.schema.AddConstraint(fk))  # type: ignore[arg-type]
+        for table in tables.values():
+            if "id" in table.c and table.c.id.primary_key and table.c.id.autoincrement is True:
+                sync_id_sequence(cr, table)
+        _bump_sequence(cr)
+        if loader.data_dir is not None:
+            store = FileStore(store_dir(loader.data_dir, loader.database))
+            for member in archive.namelist():
+                match = _FILESTORE_MEMBER.match(member)
+                if not match:
+                    continue
+                content = archive.read(member)
+                if hashlib.sha256(content).hexdigest() != match.group(1).split("/")[1]:
+                    raise ArchiveError(f"{source}: {member} does not match its checksum")
+                store.write(content)
+    return loader.registry()
+
+
+def _load_table(cr: Cursor, table: sa.Table, handle: Any) -> None:
+    header = orjson.loads(handle.readline())
+    unknown = [name for name in header if name not in table.c]
+    if unknown:
+        _logger.warning("table %s: columns %s no longer exist, skipped", table.name, unknown)
+    decoders = [
+        (i, name, _decoder(table.c[name])) for i, name in enumerate(header) if name in table.c
+    ]
+    batch: list[dict[str, Any]] = []
+    stmt = sa.insert(table)
+    for line in handle:
+        values = orjson.loads(line)
+        batch.append(
+            {name: decode(values[i]) if decode else values[i] for i, name, decode in decoders}
+        )
+        if len(batch) >= _BATCH:
+            cr.execute(stmt, batch)
+            batch = []
+    if batch:
+        cr.execute(stmt, batch)

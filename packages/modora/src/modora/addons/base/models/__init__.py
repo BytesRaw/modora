@@ -6,30 +6,50 @@ for tests that build a registry by hand.
 """
 
 from modora.addons.base.models.auth import AuthGroup, AuthUser
+from modora.addons.base.models.org_company import OrgCompany
 from modora.addons.base.models.sys_access import SysAccess
+from modora.addons.base.models.sys_attachment import SysAttachment
+from modora.addons.base.models.sys_config import SysConfig
 from modora.addons.base.models.sys_external_id import SysExternalId
+from modora.addons.base.models.sys_lang import SysLang
 from modora.addons.base.models.sys_model import SysModel, SysModelField
 from modora.addons.base.models.sys_module import SysModule, SysModuleDependency
+from modora.addons.base.models.sys_sequence import SysSequence
+from modora.addons.base.models.sys_ui import SysAction, SysMenu
 
 MODELS = [
     AuthGroup,
     AuthUser,
+    OrgCompany,
     SysAccess,
+    SysAttachment,
+    SysConfig,
     SysExternalId,
+    SysLang,
     SysModel,
     SysModelField,
     SysModule,
     SysModuleDependency,
+    SysSequence,
+    SysAction,
+    SysMenu,
 ]
 
 __all__ = [
     "MODELS",
     "AuthGroup",
     "AuthUser",
+    "OrgCompany",
     "SysAccess",
+    "SysAction",
+    "SysAttachment",
+    "SysConfig",
     "SysExternalId",
+    "SysLang",
+    "SysMenu",
     "SysModel",
     "SysModelField",
     "SysModule",
     "SysModuleDependency",
+    "SysSequence",
 ]

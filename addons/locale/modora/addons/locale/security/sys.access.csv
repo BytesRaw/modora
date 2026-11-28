@@ -1,0 +1,9 @@
+id,name,model,group_id,operations,domain
+access_country_all,Countries: read,locale.country,,r,
+access_country_admin,Countries: manage,locale.country,base.group_admin,crud,
+access_state_all,States: read,locale.country.state,,r,
+access_state_admin,States: manage,locale.country.state,base.group_admin,crud,
+access_currency_all,Currencies: read,locale.currency,,r,
+access_currency_admin,Currencies: manage,locale.currency,base.group_admin,crud,
+access_rate_user,Currency rates: read,locale.currency.rate,base.group_user,r,
+access_rate_admin,Currency rates: manage,locale.currency.rate,base.group_admin,crud,

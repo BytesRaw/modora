@@ -13,7 +13,8 @@ For a user and an operation:
 * a model without any row is closed to everyone but the superuser.
 
 Domains are stored as text and evaluated safely with ``user`` (the ``auth.user`` record),
-``uid``, ``company_ids`` and ``company_id`` available.
+``uid``, ``company_ids`` and ``company_id`` available. A user's groups include the groups
+they imply (``auth.group.implied_ids``).
 """
 
 from __future__ import annotations
@@ -62,7 +63,7 @@ class SysAccess(models.Model):
         cache = self.env.transaction.access_cache
         if key not in cache:
             user = self.env["auth.user"].sudo().browse(uid).exists()
-            cache[key] = set(user.group_ids.ids) if user else set()
+            cache[key] = user._effective_group_ids() if user else set()
         return cache[key]
 
     @api.private
@@ -89,9 +90,13 @@ class SysAccess(models.Model):
         return True, any_of(nodes)
 
     def _eval_names(self, uid: int) -> dict[str, Any]:
+        user = self.env["auth.user"].sudo().browse(uid)
         company_ids = list(self.env.context.get("allowed_company_ids") or [])
+        if not company_ids and "company_ids" in user._fields and user.exists():
+            company_ids = [user.company_id.id] if user.company_id else []
+            company_ids += [i for i in user.company_ids.ids if i not in company_ids]
         return {
-            "user": self.env["auth.user"].sudo().browse(uid),
+            "user": user,
             "uid": uid,
             "company_ids": company_ids,
             "company_id": company_ids[0] if company_ids else None,

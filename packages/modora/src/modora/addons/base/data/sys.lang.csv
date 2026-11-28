@@ -1,0 +1,52 @@
+id,code,iso_code,name,native_name,direction,date_format,time_format,decimal_point,thousands_sep,week_start
+lang_ar_SA,ar_SA,ar,Arabic (Saudi Arabia),العربية,rtl,%d/%m/%Y,%H:%M:%S,.,",",7
+lang_ar_EG,ar_EG,ar,Arabic (Egypt),العربية (مصر),rtl,%d/%m/%Y,%H:%M:%S,.,",",6
+lang_bg_BG,bg_BG,bg,Bulgarian,български,ltr,%d.%m.%Y,%H:%M:%S,",", ,1
+lang_ca_ES,ca_ES,ca,Catalan,català,ltr,%d/%m/%Y,%H:%M:%S,",",.,1
+lang_cs_CZ,cs_CZ,cs,Czech,čeština,ltr,%d.%m.%Y,%H:%M:%S,",", ,1
+lang_da_DK,da_DK,da,Danish,dansk,ltr,%d-%m-%Y,%H:%M:%S,",",.,1
+lang_de_DE,de_DE,de,German,Deutsch,ltr,%d.%m.%Y,%H:%M:%S,",",.,1
+lang_de_CH,de_CH,de,German (Switzerland),Deutsch (Schweiz),ltr,%d.%m.%Y,%H:%M:%S,.,',1
+lang_el_GR,el_GR,el,Greek,Ελληνικά,ltr,%d/%m/%Y,%H:%M:%S,",",.,1
+lang_en_US,en_US,en,English (US),English (US),ltr,%m/%d/%Y,%H:%M:%S,.,",",7
+lang_en_GB,en_GB,en,English (UK),English (UK),ltr,%d/%m/%Y,%H:%M:%S,.,",",1
+lang_en_IN,en_IN,en,English (India),English (India),ltr,%d/%m/%Y,%H:%M:%S,.,",",7
+lang_es_ES,es_ES,es,Spanish,español,ltr,%d/%m/%Y,%H:%M:%S,",",.,1
+lang_es_MX,es_MX,es,Spanish (Mexico),español (México),ltr,%d/%m/%Y,%H:%M:%S,.,",",7
+lang_et_EE,et_EE,et,Estonian,eesti,ltr,%d.%m.%Y,%H:%M:%S,",", ,1
+lang_fa_IR,fa_IR,fa,Persian,فارسی,rtl,%Y/%m/%d,%H:%M:%S,.,",",6
+lang_fi_FI,fi_FI,fi,Finnish,suomi,ltr,%d.%m.%Y,%H.%M.%S,",", ,1
+lang_fr_FR,fr_FR,fr,French,français,ltr,%d/%m/%Y,%H:%M:%S,",", ,1
+lang_fr_CA,fr_CA,fr,French (Canada),français (Canada),ltr,%Y-%m-%d,%H:%M:%S,",", ,7
+lang_he_IL,he_IL,he,Hebrew,עברית,rtl,%d/%m/%Y,%H:%M:%S,.,",",7
+lang_hi_IN,hi_IN,hi,Hindi,हिन्दी,ltr,%d/%m/%Y,%H:%M:%S,.,",",7
+lang_hr_HR,hr_HR,hr,Croatian,hrvatski,ltr,%d.%m.%Y,%H:%M:%S,",",.,1
+lang_hu_HU,hu_HU,hu,Hungarian,magyar,ltr,%Y.%m.%d,%H:%M:%S,",", ,1
+lang_id_ID,id_ID,id,Indonesian,Bahasa Indonesia,ltr,%d/%m/%Y,%H:%M:%S,",",.,7
+lang_it_IT,it_IT,it,Italian,italiano,ltr,%d/%m/%Y,%H:%M:%S,",",.,1
+lang_ja_JP,ja_JP,ja,Japanese,日本語,ltr,%Y/%m/%d,%H:%M:%S,.,",",7
+lang_ko_KR,ko_KR,ko,Korean,한국어,ltr,%Y.%m.%d,%H:%M:%S,.,",",7
+lang_lt_LT,lt_LT,lt,Lithuanian,lietuvių,ltr,%Y-%m-%d,%H:%M:%S,",", ,1
+lang_lv_LV,lv_LV,lv,Latvian,latviešu,ltr,%d.%m.%Y,%H:%M:%S,",", ,1
+lang_ml_IN,ml_IN,ml,Malayalam,മലയാളം,ltr,%d/%m/%Y,%H:%M:%S,.,",",7
+lang_ms_MY,ms_MY,ms,Malay,Bahasa Melayu,ltr,%d/%m/%Y,%H:%M:%S,.,",",1
+lang_nb_NO,nb_NO,nb,Norwegian Bokmål,norsk bokmål,ltr,%d.%m.%Y,%H:%M:%S,",", ,1
+lang_nl_NL,nl_NL,nl,Dutch,Nederlands,ltr,%d-%m-%Y,%H:%M:%S,",",.,1
+lang_pl_PL,pl_PL,pl,Polish,polski,ltr,%d.%m.%Y,%H:%M:%S,",", ,1
+lang_pt_PT,pt_PT,pt,Portuguese,português,ltr,%d/%m/%Y,%H:%M:%S,",", ,1
+lang_pt_BR,pt_BR,pt,Portuguese (Brazil),português (Brasil),ltr,%d/%m/%Y,%H:%M:%S,",",.,7
+lang_ro_RO,ro_RO,ro,Romanian,română,ltr,%d.%m.%Y,%H:%M:%S,",",.,1
+lang_ru_RU,ru_RU,ru,Russian,русский,ltr,%d.%m.%Y,%H:%M:%S,",", ,1
+lang_sk_SK,sk_SK,sk,Slovak,slovenčina,ltr,%d.%m.%Y,%H:%M:%S,",", ,1
+lang_sl_SI,sl_SI,sl,Slovenian,slovenščina,ltr,%d.%m.%Y,%H:%M:%S,",",.,1
+lang_sr_RS,sr_RS,sr,Serbian,српски,ltr,%d.%m.%Y,%H:%M:%S,",",.,1
+lang_sv_SE,sv_SE,sv,Swedish,svenska,ltr,%Y-%m-%d,%H:%M:%S,",", ,1
+lang_sw_KE,sw_KE,sw,Swahili,Kiswahili,ltr,%d/%m/%Y,%H:%M:%S,.,",",1
+lang_ta_IN,ta_IN,ta,Tamil,தமிழ்,ltr,%d/%m/%Y,%H:%M:%S,.,",",7
+lang_th_TH,th_TH,th,Thai,ไทย,ltr,%d/%m/%Y,%H:%M:%S,.,",",7
+lang_tr_TR,tr_TR,tr,Turkish,Türkçe,ltr,%d.%m.%Y,%H:%M:%S,",",.,1
+lang_uk_UA,uk_UA,uk,Ukrainian,українська,ltr,%d.%m.%Y,%H:%M:%S,",", ,1
+lang_ur_PK,ur_PK,ur,Urdu,اردو,rtl,%d/%m/%Y,%H:%M:%S,.,",",7
+lang_vi_VN,vi_VN,vi,Vietnamese,Tiếng Việt,ltr,%d/%m/%Y,%H:%M:%S,",",.,1
+lang_zh_CN,zh_CN,zh,Chinese (Simplified),简体中文,ltr,%Y-%m-%d,%H:%M:%S,.,",",1
+lang_zh_TW,zh_TW,zh,Chinese (Traditional),繁體中文,ltr,%Y/%m/%d,%H:%M:%S,.,",",7

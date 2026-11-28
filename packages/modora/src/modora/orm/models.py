@@ -124,6 +124,8 @@ class BaseModel:
         # modules are unknown to type checkers, so attribute access on records is untyped.
         def __getattr__(self, name: str) -> Any: ...
 
+        def __setattr__(self, name: str, value: Any) -> None: ...
+
     _definition_index: ClassVar[int] = 0
 
     # ================================================================ construction
@@ -1303,6 +1305,15 @@ class BaseModel:
                     if pending:
                         alive = set(dependent.browse(pending).exists()._ids)
                         pending.intersection_update(alive)
+        # values of Binary(attachment=True) fields go with their records
+        stored_in_attachments = [
+            name for name, field in fields.items() if getattr(field, "attachment", False)
+        ]
+        if stored_in_attachments:
+            env(su=True)["sys.attachment"].search(
+                [("res_model", "=", self._name), ("res_field", "in", stored_in_attachments),
+                 ("res_id", "in", list(ids))]
+            ).unlink()  # fmt: skip
         return True
 
     # ================================================================ read

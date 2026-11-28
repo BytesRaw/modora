@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: Apache-2.0
+"""A demo user without administration rights."""
+
+from modora.data import Command, record, ref
+
+RECORDS = [
+    record(
+        "user_demo",
+        "auth.user",
+        name="Demo User",
+        login="demo",
+        email="demo@example.com",
+        company_id=ref("main_company"),
+        company_ids=[Command.set([ref("main_company")])],
+        group_ids=[Command.set([ref("group_user")])],
+    ),
+]

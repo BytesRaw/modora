@@ -2,10 +2,18 @@
 {
     "name": "Base",
     "version": "0.1.0",
-    "summary": "Framework models: modules, models, users, groups, access rules, external ids",
+    "summary": "Framework models: modules, models, users, groups, companies, access rules, "
+    "languages, sequences, parameters and attachments",
     "category": "Hidden",
     "author": "The Modora Authors",
     "license": "Apache-2.0",
     "depends": [],
-    "data": [],
+    "data": [
+        "security/groups.py",
+        "data/sys.lang.csv",
+        "data/base_records.py",
+        "data/sys_config.py",
+        "security/sys.access.csv",
+    ],
+    "demo": ["demo/users.py"],
 }

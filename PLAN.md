@@ -14,7 +14,7 @@
 | P1 | Repository and tooling | — | ◐ (4/6, P1.3 + P1.6 wait for the first CI run) |
 | P2 | ORM core | — | ◐ (11/12; green on SQLite and PostgreSQL 17, 184 tests; P2.12 waits for the first CI run) |
 | P3 | Module system and data loader | — | ☑ (5/5; green on SQLite and PostgreSQL 17) |
-| P4 | `base` addon + shell | **M1: `modora shell` on SQLite and PostgreSQL** | ☐ |
+| P4 | `base` addon + shell | **M1: `modora shell` on SQLite and PostgreSQL** | ☑ (6/6; M1 reached; green on SQLite and PostgreSQL 18, 276 tests) |
 | P5 | Server, sessions, RPC, REST | — | ☐ |
 | P6 | Views and React client | **M2: `contact` app usable in the browser** | ☐ |
 | P7 | Platform services | — | ☐ |
@@ -64,12 +64,12 @@
 - [x] **P3.5 Migrations:** `migrations/<version>/{pre,post,end}_*.py`, each with `migrate(env, version)`. *Done when:* upgrading a test module from 0.1 to 0.2 runs its scripts in order.
 
 ## P4: `base` addon + shell (Milestone M1)
-- [ ] **P4.1** `base` framework models (`sys.*`, `auth.user`, `auth.group`, `org.company`; ARCHITECTURE §5.4).
-- [ ] **P4.2** `base` data: admin user, root user, default company, core groups, languages.
-- [ ] **P4.3** `locale` addon: countries, states, currencies, rates (data from an open source with a compatible license, e.g. ISO data through `pycountry`, LGPL-2.1, or Unicode CLDR; record the license in `NOTICE`).
-- [ ] **P4.4** `sys.sequence`, `sys.config`, `sys.attachment` + file store.
-- [ ] **P4.5** `modora db init|drop|dump|load` and `modora module install|upgrade|uninstall|list`. *Done when:* the CLI tests pass.
-- [ ] **P4.6** `modora shell` (IPython/ptpython, `env`, `Command`), default `-d sqlite:///modora.db`. *Done when:* the ARCHITECTURE §9.5 shell example works on SQLite and PostgreSQL. **→ M1**
+- [x] **P4.1** `base` framework models (`sys.*`, `auth.user`, `auth.group`, `org.company`; ARCHITECTURE §5.4) (users with companies, language and timezone; groups with `implied_ids`, used by access checks; `org.company` with branches and an attachment logo; `sys.lang`, `sys.menu`, `sys.action`. The other `sys.*` models arrive with their features: `sys.session`/`sys.api_key` P5.2, `sys.view` P6.3, `sys.job` P7.2, `sys.cron` P7.3).
+- [x] **P4.2** `base` data: admin user, root user, default company, core groups, languages (+ a demo user, `database.uuid`, and `sys.access` rules for the base models; ARCHITECTURE §5.6).
+- [x] **P4.3** `locale` addon: countries, states, currencies, rates (data from an open source with a compatible license, e.g. ISO data through `pycountry`, LGPL-2.1, or Unicode CLDR; record the license in `NOTICE`). (`addons/locale`: ISO codes and names from pycountry and CLDR symbols, decimals and country currencies from Babel, both read at install time and recorded in `NOTICE`; first-level subdivisions as states; rate lookup in one query, conversion and rounding; upgrading the 4,000 records takes 0.9 s.)
+- [x] **P4.4** `sys.sequence`, `sys.config`, `sys.attachment` + file store (content-addressed `modora.tools.filestore` with a grace-period garbage collector, database fallback without `data_dir`, `fields.Binary(attachment=True)`).
+- [x] **P4.5** `modora db init|drop|dump|load` and `modora module install|upgrade|uninstall|list`. *Done when:* the CLI tests pass. (Also `db duplicate`; database names resolve against the configured URL; `modora.db.manage` creates/drops/copies databases; `modora.modules.archive` dumps to a portable zip that loads into SQLite or PostgreSQL.)
+- [x] **P4.6** `modora shell` (IPython/ptpython, `env`, `Command`), default `-d sqlite:///modora.db`. *Done when:* the ARCHITECTURE §9.5 shell example works on SQLite and PostgreSQL. **→ M1** (`tests/cli/test_shell.py` runs the example against a test `shop` addon, since the real one is P8.1; standard input that is not a terminal runs as a script.)
 
 ## P5: Server, sessions, RPC, REST
 - [ ] **P5.1** Starlette app factory, `modora run` with Granian/Uvicorn, DB-selection middleware, one transaction per request with retry on serialization failure.
@@ -100,6 +100,7 @@
 - [ ] **P7.5** `mail` addon: messages, followers, activities, a chatter mixin, minijinja templates, SMTP sending through jobs.
 - [ ] **P7.6** i18n: `_()`/`_lt()`, `.po` per module, translated fields, view-term extraction, `modora i18n import|export`.
 - [ ] **P7.7** Import/export: CSV/XLSX (python-calamine to read, xlsxwriter to write) with a mapping preview.
+- [ ] **P7.8** `modora test`: `TransactionCase`, `tagged`, run addon tests against a database (ARCHITECTURE §11).
 
 ## P8: Reference apps (Milestone M3)
 These prove the framework and serve as documentation by example.

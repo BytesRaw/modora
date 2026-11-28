@@ -7,10 +7,16 @@ whole interface. A stub exits with status 2 and names the PLAN task that impleme
 
 from __future__ import annotations
 
+import contextlib
+import logging
+import shutil
+import sys
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Annotated, Any
 
 import typer
+from sqlalchemy.exc import SQLAlchemyError
 
 from modora import __version__
 from modora.config import OPTIONS, Config, ConfigError
@@ -30,7 +36,8 @@ app.add_typer(db_app, name="db")
 app.add_typer(i18n_app, name="i18n")
 
 DbOption = Annotated[
-    str | None, typer.Option("--db", "-d", help="Database URL (overrides config).")
+    str | None,
+    typer.Option("--db", "-d", help="Database URL, or a name on the configured server."),
 ]
 AddonsPathOption = Annotated[
     list[str] | None, typer.Option("--addons-path", help="Extra addons folder (repeatable).")
@@ -72,6 +79,89 @@ def load_config(ctx: typer.Context, **cli: Any) -> Config:
         raise typer.Exit(1) from None
 
 
+class _StderrHandler(logging.StreamHandler):  # type: ignore[type-arg]
+    """Writes to the current ``sys.stderr`` (which test runners replace per command)."""
+
+    @property
+    def stream(self) -> Any:  # type: ignore[override]
+        return sys.stderr
+
+    @stream.setter
+    def stream(self, value: Any) -> None:
+        pass
+
+
+def setup_logging(config: Config) -> None:
+    """Send log records of ``config.log_level`` and above to standard error."""
+    root = logging.getLogger()
+    handler = next((h for h in root.handlers if isinstance(h, _StderrHandler)), None)
+    if handler is None:
+        handler = _StderrHandler()
+        handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(name)s: %(message)s"))
+        root.addHandler(handler)
+    level = getattr(logging, str(config.log_level).upper(), None)
+    if not isinstance(level, int):
+        raise ConfigError(f"log_level: unknown level {config.log_level!r}")
+    root.setLevel(level)
+
+
+def _fail(message: str) -> None:
+    typer.echo(f"error: {message}", err=True)
+    raise typer.Exit(1)
+
+
+@contextlib.contextmanager
+def _errors() -> Iterator[None]:
+    """Turn the errors of module and database operations into a message and exit status 1."""
+    from modora.exceptions import UserError
+    from modora.modules import DataError, ModuleError
+
+    try:
+        yield
+    except (ModuleError, DataError, UserError, FileExistsError, FileNotFoundError) as exc:
+        _fail(str(exc))
+    except ValueError as exc:
+        _fail(str(exc))
+    except SQLAlchemyError as exc:
+        _fail(f"database: {exc.__class__.__name__}: {str(exc).splitlines()[0]}")
+    except Exception as exc:
+        from modora.db.errors import DatabaseError
+
+        if isinstance(exc, DatabaseError):
+            _fail(f"database: {exc}")
+        raise
+
+
+def _database_url(config: Config, name: str | None) -> str:
+    from modora.db.manage import resolve_url
+
+    try:
+        return resolve_url(config.db_url, name)
+    except ValueError as exc:
+        _fail(str(exc))
+        raise
+
+
+def _require_database(url: str) -> None:
+    from modora.db.manage import database_exists
+
+    if not database_exists(url):
+        from sqlalchemy.engine import make_url
+
+        _fail(f"database {make_url(url).database} does not exist (run `modora db init`)")
+
+
+def _loader(config: Config, url: str, with_demo: bool | None = None) -> Any:
+    from modora.modules import Loader
+
+    return Loader(
+        url,
+        addons_path=config.addons_path,
+        data_dir=config.data_dir,
+        with_demo=config.with_demo if with_demo is None else with_demo,
+    )
+
+
 def _not_implemented(command: str, task: str) -> None:
     typer.echo(f"`modora {command}` is not implemented yet (PLAN {task}).", err=True)
     raise typer.Exit(2)
@@ -94,14 +184,303 @@ def config_cmd(
         typer.echo(f"{option.name:<{width}} = {shown}    # {config.source(option.name)}")
 
 
-# ---------------------------------------------------------------- stubs
+# ---------------------------------------------------------------- databases
+
+NameArgument = Annotated[
+    str | None, typer.Argument(help="Database name or URL (default: --db or the config).")
+]
+YesOption = Annotated[bool, typer.Option("--yes", "-y", help="Do not ask for confirmation.")]
+DemoOption = Annotated[
+    bool | None, typer.Option("--with-demo/--without-demo", help="Load demo data.")
+]
+
+
+def _command_setup(ctx: typer.Context, **cli: Any) -> Config:
+    config = load_config(ctx, **cli)
+    setup_logging(config)
+    return config
+
+
+@db_app.command("init")
+def db_init(
+    ctx: typer.Context,
+    name: NameArgument = None,
+    db: DbOption = None,
+    addons_path: AddonsPathOption = None,
+    with_demo: DemoOption = None,
+    install: Annotated[
+        list[str] | None, typer.Option("--install", "-i", help="Also install a module.")
+    ] = None,
+) -> None:
+    """Create a database and install the base module (and --install modules)."""
+    from modora.db.manage import create_database, database_exists
+
+    config = _command_setup(ctx, addons_path=addons_path, with_demo=with_demo)
+    url = _database_url(config, name or db)
+    with _errors():
+        if not database_exists(url):
+            create_database(url)
+        loader = _loader(config, url)
+        registry = loader.init(install or [])
+        loader.database.dispose()
+    typer.echo(f"database {loader.database.name} initialized: {', '.join(registry.modules)}")
+
+
+@db_app.command("drop")
+def db_drop(
+    ctx: typer.Context, name: NameArgument = None, db: DbOption = None, yes: YesOption = False
+) -> None:
+    """Drop a database and its file store."""
+    from modora.db import Database
+    from modora.db.manage import drop_database
+    from modora.tools.filestore import store_dir
+
+    config = _command_setup(ctx)
+    url = _database_url(config, name or db)
+    database = Database(url)
+    database.dispose()
+    if not yes:
+        typer.confirm(f"Drop database {database.name} and its file store?", abort=True)
+    with _errors():
+        if not drop_database(url):
+            _fail(f"database {database.name} does not exist")
+    store = store_dir(config.data_dir, database)
+    if store.is_dir():
+        shutil.rmtree(store)
+    typer.echo(f"database {database.name} dropped")
+
+
+@db_app.command("dump")
+def db_dump(
+    ctx: typer.Context,
+    target: Annotated[Path, typer.Argument(help="Archive to write (.zip).")],
+    name: NameArgument = None,
+    db: DbOption = None,
+    addons_path: AddonsPathOption = None,
+) -> None:
+    """Dump a database and its file store to a portable archive."""
+    from modora.modules.archive import dump
+
+    config = _command_setup(ctx, addons_path=addons_path)
+    url = _database_url(config, name or db)
+    with _errors():
+        _require_database(url)
+        loader = _loader(config, url)
+        manifest = dump(loader, target)
+        loader.database.dispose()
+    typer.echo(
+        f"database {loader.database.name} dumped to {target} "
+        f"({len(manifest['tables'])} tables, {len(manifest['modules'])} modules)"
+    )
+
+
+@db_app.command("load")
+def db_load(
+    ctx: typer.Context,
+    source: Annotated[Path, typer.Argument(help="Archive written by `modora db dump`.")],
+    name: NameArgument = None,
+    db: DbOption = None,
+    addons_path: AddonsPathOption = None,
+) -> None:
+    """Restore an archive into a new (or empty) database."""
+    from modora.db.manage import create_database, database_exists
+    from modora.modules.archive import load
+
+    config = _command_setup(ctx, addons_path=addons_path)
+    url = _database_url(config, name or db)
+    with _errors():
+        if not database_exists(url):
+            create_database(url)
+        loader = _loader(config, url)
+        registry = load(loader, source)
+        loader.database.dispose()
+    typer.echo(f"database {loader.database.name} loaded from {source}: {len(registry)} models")
+
+
+@db_app.command("duplicate")
+def db_duplicate(
+    ctx: typer.Context,
+    target: Annotated[str, typer.Argument(help="Name or URL of the new database.")],
+    name: NameArgument = None,
+    db: DbOption = None,
+    addons_path: AddonsPathOption = None,
+) -> None:
+    """Copy a database and its file store (the copy gets a new database.uuid)."""
+    import uuid
+
+    from modora.db import Database
+    from modora.db.manage import copy_database
+    from modora.tools.filestore import store_dir
+
+    config = _command_setup(ctx, addons_path=addons_path)
+    source_url = _database_url(config, name or db)
+    target_url = _database_url(config, target)
+    with _errors():
+        copy_database(source_url, target_url)
+        source, copy = Database(source_url), Database(target_url)
+        source.dispose()
+        store = store_dir(config.data_dir, source)
+        if store.is_dir():
+            shutil.copytree(store, store_dir(config.data_dir, copy))
+        loader = _loader(config, target_url)
+        with loader.registry().environment() as env:
+            env["sys.config"].set_param("database.uuid", str(uuid.uuid4()))
+        loader.database.dispose()
+    typer.echo(f"database {source.name} copied to {copy.name}")
+
+
+# ---------------------------------------------------------------- modules
+
+
+def _module_command(
+    ctx: typer.Context,
+    name: str | None,
+    db: str | None,
+    addons_path: list[str] | None,
+    with_demo: bool | None = None,
+) -> Any:
+    config = _command_setup(ctx, addons_path=addons_path, with_demo=with_demo)
+    url = _database_url(config, name or db)
+    _require_database(url)
+    return _loader(config, url)
+
+
+@module_app.command("install")
+def module_install(
+    ctx: typer.Context,
+    modules: ModulesArgument,
+    db: DbOption = None,
+    addons_path: AddonsPathOption = None,
+    with_demo: DemoOption = None,
+) -> None:
+    """Install modules (and the modules they depend on)."""
+    with _errors():
+        loader = _module_command(ctx, None, db, addons_path, with_demo)
+        before = set(loader.installed())
+        registry = loader.install(modules)
+        loader.database.dispose()
+    new = [name for name in registry.modules if name not in before]
+    typer.echo(f"installed: {', '.join(new)}" if new else "nothing to install")
+
+
+@module_app.command("upgrade")
+def module_upgrade(
+    ctx: typer.Context,
+    modules: Annotated[
+        list[str] | None, typer.Argument(help="Module names (default: every installed module).")
+    ] = None,
+    db: DbOption = None,
+    addons_path: AddonsPathOption = None,
+) -> None:
+    """Upgrade modules: migrations, schema and data."""
+    with _errors():
+        loader = _module_command(ctx, None, db, addons_path)
+        names = list(modules) if modules else None
+        loader.upgrade(names)
+        loader.database.dispose()
+    typer.echo(f"upgraded: {', '.join(names) if names else 'all modules'}")
+
+
+@module_app.command("uninstall")
+def module_uninstall(
+    ctx: typer.Context,
+    modules: ModulesArgument,
+    db: DbOption = None,
+    addons_path: AddonsPathOption = None,
+    yes: YesOption = False,
+) -> None:
+    """Uninstall modules and every module depending on them (their data is deleted)."""
+    with _errors():
+        loader = _module_command(ctx, None, db, addons_path)
+        installed = loader.installed()
+        for name in modules:
+            if name not in installed:
+                _fail(f"module {name!r} is not installed")
+        targets = sorted(loader._dependents(installed, modules))
+        if not yes:
+            typer.confirm(
+                f"Uninstall {', '.join(targets)} and delete their data and tables?", abort=True
+            )
+        loader.uninstall(modules)
+        loader.database.dispose()
+    typer.echo(f"uninstalled: {', '.join(targets)}")
+
+
+@module_app.command("list")
+def module_list(
+    ctx: typer.Context,
+    db: DbOption = None,
+    addons_path: AddonsPathOption = None,
+    installed_only: Annotated[
+        bool, typer.Option("--installed", help="Only installed modules.")
+    ] = False,
+) -> None:
+    """List available and installed modules."""
+    with _errors():
+        loader = _module_command(ctx, None, db, addons_path)
+        installed = loader.installed()
+        loader.database.dispose()
+    rows = []
+    for name in sorted(set(loader.addons) | set(installed)):
+        addon = loader.addons.get(name)
+        row = installed.get(name)
+        if installed_only and row is None:
+            continue
+        state = row.state if row else "uninstalled"
+        version = row.version if row else ""
+        available = addon.manifest.version if addon else "(missing)"
+        if row and addon and row.version != addon.manifest.version:
+            state += " (upgrade available)"
+        title = addon.manifest.title if addon else ""
+        rows.append((name, state, version or "", available, title))
+    header = ("module", "state", "installed", "available", "name")
+    widths = [max(len(str(r[i])) for r in [header, *rows]) for i in range(4)]
+    for row in [header, *rows]:
+        cells = [str(cell).ljust(width) for cell, width in zip(row, widths, strict=False)]
+        typer.echo("  ".join([*cells, row[4]]).rstrip())
+
+
+# ---------------------------------------------------------------- shell
 
 
 @app.command()
-def shell(ctx: typer.Context, db: DbOption = None, addons_path: AddonsPathOption = None) -> None:
-    """Open an interactive Python shell with `env` bound to a database."""
-    load_config(ctx, db_url=db, addons_path=addons_path)
-    _not_implemented("shell", "P4.6")
+def shell(
+    ctx: typer.Context,
+    db: DbOption = None,
+    addons_path: AddonsPathOption = None,
+    interface: Annotated[
+        str, typer.Option(help="auto, ipython, ptpython or python (the standard console).")
+    ] = "auto",
+) -> None:
+    """Open an interactive Python shell with `env` bound to a database.
+
+    Standard input that is not a terminal is run as a script.
+    """
+    from modora import api, fields, models
+    from modora.cli import shell as shell_module
+    from modora.orm import SUPERUSER_ID, Command, Environment
+    from modora.tools import sql
+
+    config = _command_setup(ctx, addons_path=addons_path)
+    url = _database_url(config, db)
+    with _errors():
+        _require_database(url)
+        loader = _loader(config, url)
+        registry = loader.registry()
+    cr = registry.cursor()
+    try:
+        env = Environment(cr, SUPERUSER_ID, {}, su=True)
+        namespace = {
+            "env": env, "registry": registry, "Command": Command, "fields": fields,
+            "models": models, "api": api, "sql": sql,
+        }  # fmt: skip
+        banner = shell_module.BANNER.format(
+            database=loader.database.name, count=len(registry.modules), user="superuser"
+        )
+        shell_module.start(namespace, interface, banner)
+    finally:
+        cr.close()
+        loader.database.dispose()
 
 
 @app.command()
@@ -136,7 +515,7 @@ def run_tests(
 ) -> None:
     """Run module tests against a database."""
     load_config(ctx, db_url=db)
-    _not_implemented("test", "P4")
+    _not_implemented("test", "P7.8")
 
 
 @app.command()
@@ -146,73 +525,6 @@ def scaffold(
 ) -> None:
     """Create a new module skeleton."""
     _not_implemented("scaffold", "P10.2")
-
-
-@module_app.command("install")
-def module_install(ctx: typer.Context, modules: ModulesArgument, db: DbOption = None) -> None:
-    """Install modules."""
-    load_config(ctx, db_url=db)
-    _not_implemented("module install", "P4.5")
-
-
-@module_app.command("upgrade")
-def module_upgrade(ctx: typer.Context, modules: ModulesArgument, db: DbOption = None) -> None:
-    """Upgrade modules."""
-    load_config(ctx, db_url=db)
-    _not_implemented("module upgrade", "P4.5")
-
-
-@module_app.command("uninstall")
-def module_uninstall(ctx: typer.Context, modules: ModulesArgument, db: DbOption = None) -> None:
-    """Uninstall modules."""
-    load_config(ctx, db_url=db)
-    _not_implemented("module uninstall", "P4.5")
-
-
-@module_app.command("list")
-def module_list(ctx: typer.Context, db: DbOption = None) -> None:
-    """List available and installed modules."""
-    load_config(ctx, db_url=db)
-    _not_implemented("module list", "P4.5")
-
-
-@db_app.command("init")
-def db_init(
-    ctx: typer.Context,
-    db: DbOption = None,
-    with_demo: Annotated[bool | None, typer.Option("--with-demo/--without-demo")] = None,
-) -> None:
-    """Create a database and install the base module."""
-    load_config(ctx, db_url=db, with_demo=with_demo)
-    _not_implemented("db init", "P4.5")
-
-
-@db_app.command("drop")
-def db_drop(ctx: typer.Context, db: DbOption = None) -> None:
-    """Drop a database and its file store."""
-    load_config(ctx, db_url=db)
-    _not_implemented("db drop", "P4.5")
-
-
-@db_app.command("dump")
-def db_dump(ctx: typer.Context, target: Path, db: DbOption = None) -> None:
-    """Dump a database and its file store to an archive."""
-    load_config(ctx, db_url=db)
-    _not_implemented("db dump", "P4.5")
-
-
-@db_app.command("load")
-def db_load(ctx: typer.Context, source: Path, db: DbOption = None) -> None:
-    """Restore a database from an archive."""
-    load_config(ctx, db_url=db)
-    _not_implemented("db load", "P4.5")
-
-
-@db_app.command("duplicate")
-def db_duplicate(ctx: typer.Context, target: str, db: DbOption = None) -> None:
-    """Copy a database and its file store."""
-    load_config(ctx, db_url=db)
-    _not_implemented("db duplicate", "P4.5")
 
 
 @i18n_app.command("export")

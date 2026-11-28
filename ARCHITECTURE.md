@@ -1,6 +1,6 @@
 # Modora Architecture
 
-> **Status:** the database layer, the ORM core (§4) and the module system (§5, §7) are implemented (PLAN P2–P3); the server and client are next. Implementation order and progress are in [`PLAN.md`](PLAN.md).
+> **Status:** the database layer, the ORM core (§4), the module system (§5, §7), the `base` and `locale` addons (§5.6) and the `db`/`module`/`shell` commands (§9.5) are implemented (PLAN P2–P4); the server and client are next. Implementation order and progress are in [`PLAN.md`](PLAN.md).
 
 ---
 
@@ -264,7 +264,7 @@ Performance rules from §12: access checks run once per recordset, not per field
 | `One2many` | recordset | (inverse FK) | (inverse FK) |
 | `Many2many` | recordset | relation table `<a>_<b>_rel` | same |
 | `Binary` | `bytes` | `bytea` | `BLOB` |
-| `Binary(attachment=True)` (P4.4) | `bytes` | `sys.attachment` + file store | same |
+| `Binary(attachment=True)` | `bytes` | `sys.attachment` + file store (no column) | same |
 
 Common parameters: `string`, `help`, `required`, `readonly`, `index`, `default`, `copy`, `groups`, `compute`, `store`, `inverse`, `search`, `related`, `depends`, `precompute`, `translate`.
 
@@ -309,7 +309,7 @@ shop_order_manager,All orders,shop.order,group_manager,crud,
 - the operation is allowed when at least one active row grants it to the user; a model without any row is closed to everyone but the superuser;
 - the allowed records are the **union** of the granting rows' domains (a row without domain allows all records).
 
-Domains are stored as text and evaluated by a small safe interpreter (`modora.tools.expr`: literals, lists, `user`, `uid`, `company_ids`, attribute access; never `eval`). The ORM enforces the rules in `search` (and everything built on it), in reads (once per record and user, in batches, including values already in the shared cache), and in `write`/`unlink`/`create` (one query per call). Use `sudo()` to bypass them in trusted server code. Field-level `groups="base.group_manager"` (external ids) hides fields from `read`/`write`/`create` for non-members. A registry without `sys.access` (a bare test registry) does not check access.
+A user's groups include the groups they imply (`auth.group.implied_ids`, e.g. `base.group_admin` implies `base.group_user`). Domains are stored as text and evaluated by a small safe interpreter (`modora.tools.expr`: literals, lists, `user`, `uid`, `company_ids`, attribute access; never `eval`). The ORM enforces the rules in `search` (and everything built on it), in reads (once per record and user, in batches, including values already in the shared cache), and in `write`/`unlink`/`create` (one query per call). Use `sudo()` to bypass them in trusted server code. Field-level `groups="base.group_manager"` (external ids) hides fields from `read`/`write`/`create` for non-members. A registry without `sys.access` (a bare test registry) does not check access.
 
 ### 4.10 Conventions
 | Item | Convention |
@@ -415,7 +415,7 @@ addons/shop/
 ### 5.4 Core addons and framework models
 | Addon | Models |
 |---|---|
-| `base` | `sys.model`, `sys.model.field`, `sys.module`, `sys.module.dependency`, `sys.external_id`, `sys.access`, `sys.config`, `sys.sequence`, `sys.attachment`, `sys.cron`, `sys.job`, `sys.view`, `sys.menu`, `sys.action`, `sys.session`, `sys.api_key`, `sys.lang`, `auth.user`, `auth.group`, `org.company` |
+| `base` | `sys.model`, `sys.model.field`, `sys.module`, `sys.module.dependency`, `sys.external_id`, `sys.access`, `sys.config`, `sys.sequence`, `sys.attachment`, `sys.menu`, `sys.action`, `sys.lang`, `auth.user`, `auth.group`, `org.company`; later `sys.session`, `sys.api_key` (P5.2), `sys.view` (P6.3), `sys.job` (P7.2), `sys.cron` (P7.3) |
 | `web` | Client RPC (`get_views`, `search_read_spec`, `read_spec`, `save`, `onchange`, `read_group`), session info, React bundle |
 | `locale` | `locale.country`, `locale.country.state`, `locale.currency`, `locale.currency.rate` |
 | `contact` | `contact.contact`, `contact.tag` |
@@ -438,6 +438,30 @@ modora module install shop -d acme
 Every operation runs in one transaction (on SQLite, a table rebuild commits early). Upgrade runs `migrations/<version>/pre_*.py`, then steps 2–7, then `post_*.py` and `end_*.py`, for the versions above the installed one up to the manifest's, oldest first. Each script defines `migrate(env, version)` (`version` is the one installed before; `pre_*` scripts run before the schema sync, so they should use `env.cr` and SQL). Upgrades also install dependencies a new version added, and drop the columns and tables of fields and models it removed. Uninstall also removes every installed module depending on the ones named: it runs `uninstall` hooks, deletes the records their data files created (records of tables about to be dropped go with the table), drops their tables, columns and relation tables, and deletes their external ids.
 
 `sys.model` and `sys.model.field` record each model's table and owning module, and each field's owning module (the first definition that brought it to the model), column and relation table; the loader uses them to know what to drop. The registry sequence lives in the `sys_registry_signal` table: `modora.modules.Registries` keeps one registry per database and process, checks the sequence (one query) on each `get`, and rebuilds the registry when another process changed the modules.
+
+---
+
+### 5.6 The `base` and `locale` addons
+`base` installs with every database (`modora db init`). Its data:
+
+| Data | Records |
+|---|---|
+| Groups | `base.group_user` (internal users), `base.group_admin` (implies `group_user`), `base.group_public` |
+| Users | `base.user_root` (id 1, inactive: the superuser that owns installation data), `base.user_admin` (login `admin`); demo: `base.user_demo` |
+| Company | `base.main_company`; users have a default `company_id` and allowed `company_ids`, and `env.company` is the first of the context's `allowed_company_ids`, else the user's company |
+| Languages | ~50 `sys.lang` rows (`base.lang_<code>`) with date and number formats; only `en_US` is active |
+| Parameters | `database.uuid`, `database.create_date` in `sys.config` |
+| Access | `security/sys.access.csv`: users read users, groups, models, sequences, menus and actions and manage their own attachments; administrators manage everything |
+
+Records users are expected to edit (the company, the admin user, active languages, parameters) come from `NOUPDATE` files, so upgrades keep their changes.
+
+Framework services in `base`:
+
+- **`sys.config`**: `get_param(key, default)` / `set_param(key, value)` (`None` removes), run as superuser and not callable remotely.
+- **`sys.sequence`**: `next_by_code(code)` returns the next reference of the active sequence with that code, preferring one of `env.company` over a shared one. The number is taken with one `UPDATE … RETURNING`, so concurrent transactions wait for each other and a rolled-back transaction gives its number back (no gaps). `prefix`/`suffix` placeholders: `{year} {y} {month} {day} {doy} {week} {weekday} {hour} {minute} {second}`, for the context's `sequence_date` (default: now, UTC).
+- **`sys.attachment`**: `content` reads and writes the bytes; with a `data_dir` they go to the **file store** `<data_dir>/filestore/<database>/<ab>/<sha256>` (content-addressed, so identical files are stored once), else to the `db_content` column. Files are never deleted with their attachment (the transaction may roll back, the content may be shared); `sys.attachment._gc_file_store()` removes unreferenced files older than a grace period. `Binary(attachment=True)` fields keep each value in an attachment with `res_model`/`res_id`/`res_field`; it is copied with the record and deleted with it.
+
+`locale` (`modora-locale`) adds `locale.country` (ISO 3166-1, `locale.country_<alpha-2>`), `locale.country.state` (first-level ISO 3166-2 subdivisions, `locale.state_<country>_<code>`), `locale.currency` (ISO 4217, `locale.currency_<code>`; USD and EUR active) and `locale.currency.rate`, plus `country_id` and `currency_id` (default USD) on `org.company`. Codes and names are read at install time from pycountry, and symbols, decimal places and each country's currency from Unicode CLDR through Babel (NOTICE). A rate is the number of currency units one unit of a reference currency buys on a date; `currency.convert(amount, to, company, date)` uses the latest rate on or before the date (a company's rates win over shared ones, a currency without rate counts as 1) and `currency.round()` rounds half away from zero to the currency's `rounding` or decimal places.
 
 ---
 
@@ -625,6 +649,11 @@ True
 >>> env.cr.commit()
 ```
 Config precedence: CLI > `MODORA_*` env vars > `modora.conf` (INI) > defaults.
+
+- `-d` (and the database argument of `db` commands) is a URL or a **name** resolved against the configured URL: `acme` is `sqlite:///<folder of the configured file>/acme.db`, or the database `acme` on the configured PostgreSQL server.
+- `db init` creates the database if needed and installs `base` plus `-i` modules; `db drop` drops the database and its file store; `db duplicate` copies both (the copy gets a new `database.uuid`). Destructive commands (`db drop`, `module uninstall`) ask for confirmation unless given `--yes`.
+- `db dump` writes a **portable zip archive**: a manifest (format, dialect, modules and versions), one JSON-lines file per table (column names, then one array per row) and the file-store files the attachments refer to. `db load` composes the registry of the dumped modules, creates the schema from it and inserts the rows, so an archive loads into either database kind (SQLite ⇄ PostgreSQL); the modules' code must be available.
+- `shell` binds `env` (superuser), `registry`, `Command`, `fields`, `models`, `api` and `sql`; it uses IPython or ptpython when installed (`--interface`), else the standard console, and runs standard input as a script when it is not a terminal. Nothing is committed unless the session calls `env.cr.commit()`.
 
 ---
 

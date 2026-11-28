@@ -16,6 +16,7 @@ Values flow through four formats:
 from __future__ import annotations
 
 import base64
+import functools
 from collections.abc import Callable, Iterable, Iterator, Sequence
 from datetime import UTC, date, datetime
 from typing import TYPE_CHECKING, Any, ClassVar, Self, overload
@@ -737,7 +738,9 @@ class Binary(Field[bytes]):
     """Binary content, stored in the table (``bytea``/``BLOB``).
 
     Values can be written as ``bytes`` or base64 ``str``; they read back as ``bytes``.
-    Storage in attachments and the file store arrives with ``sys.attachment`` (PLAN P4.4).
+    With ``attachment=True`` the value lives in a ``sys.attachment`` record (and so in the file
+    store when one is configured) instead of a column; the attachment is deleted with the
+    record and copied with it.
     """
 
     type = "binary"
@@ -745,9 +748,67 @@ class Binary(Field[bytes]):
     attachment: bool
 
     def setup_base(self, model_cls: type[BaseModel], name: str) -> None:
+        if self._args.get("attachment"):
+            for key in ("compute", "inverse", "related", "store"):
+                if self._args.get(key):
+                    raise TypeError(f"{model_cls._name}.{name}: attachment=True excludes {key}=")
+            self._args = {"copy": True, **self._args}
         super().setup_base(model_cls, name)
         if self.attachment:
-            raise NotImplementedError("Binary(attachment=True) arrives with PLAN P4.4")
+            self.store = False
+            self.column = False
+            self.compute = functools.partial(Binary._compute_attachment, field=self)
+            self.inverse = functools.partial(Binary._inverse_attachment, field=self)
+            if "readonly" not in self._args:
+                self.readonly = False
+
+    def setup_full(self, model_cls: type[BaseModel], registry: Registry) -> None:
+        if self.attachment and "sys.attachment" not in registry:
+            raise TypeError(f"{self}: attachment=True needs the sys.attachment model (base)")
+        super().setup_full(model_cls, registry)
+
+    @staticmethod
+    def _attachments(records: BaseModel, field: Field[Any]) -> BaseModel:
+        ids = [i for i in records._ids if type(i) is int]
+        return records.env(su=True)["sys.attachment"].search(
+            [("res_model", "=", field.model_name), ("res_field", "=", field.name),
+             ("res_id", "in", ids)]
+        )  # fmt: skip
+
+    @staticmethod
+    def _compute_attachment(records: BaseModel, field: Field[Any] | None = None) -> None:
+        assert field is not None
+        transaction = records.env.transaction
+        cache = transaction.cache[field]
+        by_record = {a.res_id: a.content for a in Binary._attachments(records, field)}
+        for id_ in records._ids:
+            origin = getattr(id_, "origin", None) if type(id_) is not int else id_
+            cache[id_] = by_record.get(origin) if origin else None
+
+    @staticmethod
+    def _inverse_attachment(records: BaseModel, field: Field[Any] | None = None) -> None:
+        assert field is not None
+        attachments = Binary._attachments(records, field)
+        by_record = {a.res_id: a for a in attachments}
+        cache = records.env.transaction.cache[field]
+        to_create = []
+        for id_ in records._ids:
+            if type(id_) is not int:
+                continue
+            value = cache.get(id_)
+            attachment = by_record.get(id_)
+            if not value:
+                if attachment:
+                    attachment.unlink()
+            elif attachment:
+                attachment.write({"content": value})
+            else:
+                to_create.append(
+                    {"name": field.name, "res_model": field.model_name, "res_id": id_,
+                     "res_field": field.name, "content": value}
+                )  # fmt: skip
+        if to_create:
+            attachments.create(to_create)
 
     def _default_prefetch(self) -> bool:
         return False

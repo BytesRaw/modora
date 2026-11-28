@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from collections import defaultdict
 from collections.abc import Iterator, Mapping
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Literal, overload
 
 from modora.exceptions import MissingError
 
@@ -221,7 +221,10 @@ class Environment(Mapping[str, "BaseModel"]):
             return companies.browse(ids[0])
         user = self.user
         if "company_id" in user._fields:
-            return user.company_id
+            try:
+                return user.company_id
+            except MissingError:  # the user does not exist (yet)
+                return companies
         return companies
 
     @property
@@ -233,6 +236,12 @@ class Environment(Mapping[str, "BaseModel"]):
 
     def is_superuser(self) -> bool:
         return self.su
+
+    @overload
+    def ref(self, xml_id: str, raise_if_not_found: Literal[True] = True) -> BaseModel: ...
+
+    @overload
+    def ref(self, xml_id: str, raise_if_not_found: bool) -> BaseModel | None: ...
 
     def ref(self, xml_id: str, raise_if_not_found: bool = True) -> BaseModel | None:
         """Return the record with external id ``module.name``."""

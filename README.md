@@ -5,8 +5,8 @@ You declare models as Python classes, extend them from other modules without for
 work with whole recordsets at a time. Modora handles caching, batch fetching, computed fields,
 access control and the database schema for you.
 
-> **Status: pre-alpha.** The ORM core and the module system run on SQLite and PostgreSQL.
-> The server, React client and platform services are still being built; see [`PLAN.md`](PLAN.md).
+> **Status: pre-alpha.** The ORM core, the module system, the `base` and `locale` addons and
+> the `modora db|module|shell` commands run on SQLite and PostgreSQL. The server, React client and platform services are still being built; see [`PLAN.md`](PLAN.md).
 
 ## Why Modora
 
@@ -104,6 +104,15 @@ cd modora
 uv sync                  # virtual environment with dev tools
 uv run pytest            # test suite on SQLite
 uv run modora --help     # command-line interface
+```
+
+Create a database and work with it from the shell:
+
+```bash
+uv run modora db init --with-demo -i locale   # ./modora.db with base, locale and demo data
+uv run modora module list                     # available and installed modules
+uv run modora shell                           # Python shell with `env` (IPython if installed)
+uv run modora db dump backup.zip              # portable archive (SQLite ⇄ PostgreSQL)
 ```
 
 To run the tests on PostgreSQL as well:

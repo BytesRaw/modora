@@ -424,7 +424,9 @@ class Loader:
                     "readonly": bool(field.readonly),
                     "store": bool(field.store),
                     "index": bool(field.index),
-                    "computed": bool(field.compute) and not field.related,
+                    "computed": bool(field.compute)
+                    and not field.related
+                    and not getattr(field, "attachment", False),
                     "related": field.related or None,
                     "db_column": bool(field.column) and not cls._abstract,
                     "relation": field.comodel_name if field.relational else None,
