@@ -8,6 +8,12 @@ per row. The output parses to exactly what ``search_read`` returns: ``id`` first
 fields in the order asked, NULL numbers as ``0``, NULL booleans as ``false``, dates and
 datetimes in ISO format, Many2one values as ids.
 
+Floats must survive the trip exactly. SQLite releases before 3.51 write JSON floats with 15
+significant digits (``0.333333333333333``), so the first use on a registry probes the
+database with awkward values: floats are embedded as the database writes them when that is
+exact, else (SQLite) as ``printf('%!.17g')`` text, which round-trips, else not at all (reads
+with float fields take the regular path).
+
 The fast path is skipped (``None`` is returned) when a field is computed without storage,
 relational to many, binary, restricted by ``groups``/``private`` (unless superuser), or when
 a module overrides ``search_read``, ``search_fetch``, ``search`` or ``read`` of the model, so
@@ -22,12 +28,13 @@ from typing import TYPE_CHECKING, Any
 import sqlalchemy as sa
 
 from modora.orm.domains import Query
+from modora.tools import json as fast_json
 
 if TYPE_CHECKING:
     from modora.orm.fields import Field
     from modora.orm.models import BaseModel
 
-__all__ = ["JsonRows", "search_read_json"]
+__all__ = ["JsonRows", "float_mode", "search_read_json"]
 
 ELIGIBLE_TYPES = frozenset(
     {
@@ -40,6 +47,11 @@ MAX_FIELDS = 50  # json_build_object takes at most 100 arguments on PostgreSQL
 _METHODS = ("search_read", "search_fetch", "search", "read")
 _ENABLED = {"sqlite": True, "postgresql": True}
 """Dialects where the fast path is used (both measured faster, ARCHITECTURE §12)."""
+_FLOAT_MODE = "json_read.float_mode"  # registry cache key: "native", "printf" or None
+_FLOAT_PROBES = (
+    1 / 3, 2 / 3, 0.1 + 0.2, 0.1, -2.5, 1e-7, 123456789.123456789, 9007199254740993.0,
+    1e22, 1e300, 1.7976931348623157e308, 5e-324, 1e-310,
+)  # fmt: skip
 
 
 @dataclass(frozen=True, slots=True)
@@ -57,15 +69,48 @@ def _overridden(model: BaseModel) -> bool:
     return any(getattr(cls, name) is not getattr(BaseModel, name) for name in _METHODS)
 
 
-def _expression(field: Field[Any], column: Any, dialect: str) -> Any:
+def _float_value(column: Any, mode: str) -> Any:
+    if mode == "printf":
+        return sa.func.json(sa.func.printf("%!.17g", column))
+    return column
+
+
+def float_mode(env: Any) -> str | None:
+    """How floats are embedded exactly in DB-built JSON for this registry's database:
+    ``"native"``, ``"printf"`` (SQLite) or ``None`` (not exactly: no fast path for floats)."""
+    cache = env.registry.cache
+    if _FLOAT_MODE not in cache:
+        cache[_FLOAT_MODE] = _probe_float_mode(env.cr)
+    return cache[_FLOAT_MODE]
+
+
+def _probe_float_mode(cr: Any) -> str | None:
+    binds = [sa.bindparam(f"p{i}", v, type_=sa.Float(53)) for i, v in enumerate(_FLOAT_PROBES)]
+    for mode in ("native", "printf") if cr.dialect == "sqlite" else ("native",):
+        values = [_float_value(bind, mode) for bind in binds]
+        if cr.dialect == "sqlite":
+            array: Any = sa.func.json_array(*values)
+        else:
+            array = sa.cast(sa.func.json_build_array(*values), sa.Text)
+        text = cr.execute(sa.select(array)).scalar_one()
+        try:
+            if fast_json.loads(text) == list(_FLOAT_PROBES):
+                return mode
+        except ValueError:  # e.g. the largest float rounded up to an infinity
+            continue
+    return None
+
+
+def _expression(field: Field[Any], column: Any, dialect: str, floats: str | None) -> Any:
     kind = field.type
     if kind == "integer":
         return sa.func.coalesce(column, 0)
     if kind in ("float", "monetary"):
+        assert floats is not None
         # NULL reads as 0; infinities have no JSON form (the encoder writes null)
         return sa.case(
             (column.is_(None), 0.0),
-            (sa.func.abs(column) <= _MAX_FLOAT, column),
+            (sa.func.abs(column) <= _MAX_FLOAT, _float_value(column, floats)),
             else_=sa.null(),
         )
     if kind == "boolean":
@@ -120,6 +165,11 @@ def search_read_json(
         selected.append(field)
     if not isinstance(offset, int) or (limit is not None and not isinstance(limit, int)):
         return None
+    floats = None
+    if any(field.type in ("float", "monetary") for field in selected):
+        floats = float_mode(env)
+        if floats is None:
+            return None
 
     model.check_access("read")
     env.flush_all()
@@ -131,7 +181,10 @@ def search_read_json(
     inner = query.select(columns, node, order, limit, offset).subquery("rows")
     pairs: list[Any] = [sa.literal("id"), inner.c.id]
     for field in selected:
-        pairs += [sa.literal(field.name), _expression(field, inner.c[field.name], dialect)]
+        pairs += [
+            sa.literal(field.name),
+            _expression(field, inner.c[field.name], dialect, floats),
+        ]
     if dialect == "sqlite":
         array = sa.func.json_group_array(sa.func.json_object(*pairs)).aggregate_order_by(
             inner.c._rn

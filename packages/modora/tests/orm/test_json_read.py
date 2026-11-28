@@ -6,7 +6,7 @@ from datetime import date, datetime
 import pytest
 
 from modora import fields, models
-from modora.orm.json_read import search_read_json
+from modora.orm.json_read import float_mode, search_read_json
 from modora.tests import assert_query_count
 from modora.tools import json as fast_json
 
@@ -141,3 +141,23 @@ def test_overridden_reads_take_the_regular_path(make_registry):
     with registry.environment() as env:
         env["fast.item"].create({"name": "x"})
         assert search_read_json(env["fast.item"], [], ["name"]) is None
+
+
+def test_floats_round_trip_on_every_sqlite_version(items):
+    """SQLite before 3.51 writes JSON floats with 15 digits; the probe picks printf then."""
+    import sqlite3
+
+    with items.environment() as env:
+        mode = float_mode(env)
+        assert mode in ("native", "printf")
+        if env.cr.dialect == "sqlite" and sqlite3.sqlite_version_info < (3, 51):
+            assert mode == "printf"
+        model = env["fast.item"]
+        model.create(
+            [{"name": f"r{i}", "price": 1 / (i + 3), "sequence": 10 + i} for i in range(50)]
+        )
+        _same(env, [("name", "=like", "r%")], ["name", "price"])
+        # a database without an exact float rendering keeps floats on the regular path
+        env.registry.cache["json_read.float_mode"] = None
+        assert search_read_json(model, [], ["name", "price"]) is None
+        assert search_read_json(model, [], ["name", "paid"]) is not None
