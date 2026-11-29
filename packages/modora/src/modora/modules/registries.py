@@ -48,15 +48,21 @@ class Registries:
         """The up-to-date registry of ``database``."""
         loader = self.loader(database)
         key = _key(database)
+        registry = self._registries.get(key)
+        if registry is not None and self._current(loader, registry):
+            return registry  # the common case: no lock, so requests do not queue on it
         with self._db_locks[key]:
             registry = self._registries.get(key)
-            if registry is not None:
-                with loader.database.cursor() as cr:
-                    if read_sequence(cr) == registry.sequence:
-                        return registry
+            if registry is not None and self._current(loader, registry):
+                return registry  # another thread rebuilt it meanwhile
             registry = loader.registry()
             self._registries[key] = registry
             return registry
+
+    @staticmethod
+    def _current(loader: Loader, registry: Registry) -> bool:
+        with loader.database.cursor() as cr:
+            return read_sequence(cr) == registry.sequence
 
     def close(self) -> None:
         """Forget every registry and close their connection pools."""

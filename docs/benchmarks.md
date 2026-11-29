@@ -111,3 +111,36 @@ it measures faster.
 orjson is already SIMD Rust, so building dicts and calling it beats a generic encoder that
 inspects each Python value through PyO3. The rest of the time is round trips and the ORM's
 per-record path, which stays in Python by design.
+
+## Free-threaded Python (PLAN P9.5)
+
+```bash
+uv run python tools/bench/bench_threads_orm.py 4 [database URL]                  # GIL build
+~/.venvs/modora-3.14t/bin/python tools/bench/bench_threads_orm.py 4 [URL]       # free-threaded
+uv run python tools/bench/bench_threads_server.py --server "label=python:workers" …
+```
+
+The web client's two most common calls on the shop (a list of 80 orders, then an order form
+with its lines), each in its own transaction like a request, in one thread and in four threads
+of one process (`bench_threads_orm.py`, requests per second):
+
+| Build | Database | 1 thread | 4 threads | scaling |
+|---|---|---:|---:|---:|
+| 3.14 (GIL) | SQLite | 32.7 | 19.8 | 0.61× |
+| 3.14t (free-threaded) | SQLite | 26.8 | 20.8 | 0.77× |
+| 3.14 (GIL) | PostgreSQL 18 | 13.2 | 14.1 | 1.06× |
+| 3.14t (free-threaded) | PostgreSQL 18 | 10.2 | 16.3 | 1.60× |
+
+The same mix over HTTP against `modora run` with 8 client processes (`bench_threads_server.py`,
+SQLite, the client sharing the 4 vCPUs): one GIL process 21–28 requests/s, four GIL worker
+processes 59–99 requests/s (the spread is between runs on this VM), one free-threaded process
+25–28 requests/s; `--workers 4` on the free-threaded build performed like one process.
+
+**Decision: process workers on the GIL build stay the default.** On the free-threaded build
+single-threaded work is 20–25% slower, threads scale to 1.6× on PostgreSQL and not at all on
+SQLite, and lxml (needed by addons whose view inheritance uses custom XPath, like
+`shop_discount`) turns the GIL back on when it loads. Modora keeps running and being tested on
+3.14t (CI), and its code stays thread-safe; the evaluation also found that every request of a
+process queued on the per-database registry lock while reading the registry sequence, which is
+fixed (the lock is now taken only to rebuild). To revisit with Python 3.15 and a free-threaded
+lxml.

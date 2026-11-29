@@ -124,7 +124,7 @@ Granian ─► Starlette ─► Server.endpoint (modora.http.server)
 | Job workers | `modora jobs --concurrency M` (or `run --job-workers M`) | Queued jobs and due crons |
 | Shell | `modora shell -d …` | IPython/ptpython with `env` |
 
-Free-threaded Python (one process, N threads) is a later option (§12). The code is thread-safe from day 1: no mutable module-level state, a registry per DB protected by a lock, and one env per request.
+Free-threaded Python (one process, N threads) was evaluated in P9.5 (`docs/benchmarks.md`): on 3.14t single-threaded work is 20–25% slower and threads scale to 1.6× on PostgreSQL and not on SQLite, so process workers on the GIL build stay the default. The code is thread-safe: no mutable module-level state, a registry per DB (its lock is taken only to rebuild it, never on the per-request sequence check), and one env per request; CI runs the tests on 3.14t.
 
 ### 3.3 Why the ORM is synchronous
 Business code reads data lazily (`order.customer_id.country_id.code`). An async ORM would need an `await` at every step, which breaks the style this framework exists for. Sync handlers run in a thread pool under ASGI. Anything slow or IO-heavy goes to jobs.
@@ -843,6 +843,7 @@ Measured 2026-11-27 on the development machine (Windows 11, Python 3.14.6, SQLit
 | 200k rows → JSON: dict + json / dict + orjson / **DB-built** | 551 / 395 / **123 ms** | DB-built JSON fast path |
 | Form view: 150 nodes + 180 xpath inheritances (lxml) | 13 ms per cache fill | Compile at install, combine with cache |
 | 8 threads CPU-bound: GIL / free-threaded | ×0.9 / ×3.8 (but 1.9× slower single-thread) | Processes now, thread-safe code |
+| Shop list + form reads, 1 → 4 threads (P9.5): GIL / 3.14t, SQLite and PostgreSQL 18 | SQLite 0.61× / 0.77×; PostgreSQL 1.06× / 1.60×, with 3.14t 20–25% slower in one thread | Process workers stay the default; lxml re-enables the GIL on 3.14t |
 | Typst 500-row table → PDF | 86 ms | Typst default |
 | WeasyPrint import on Windows | ❌ (Pango missing) | Optional plugin only |
 | PostgreSQL 17: 200k rows read: raw psycopg / Core / SQLAlchemy ORM | 328 / 361 / **1814 ms** | Confirms Core only on PostgreSQL |
