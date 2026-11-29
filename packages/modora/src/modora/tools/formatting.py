@@ -113,7 +113,7 @@ def format_field(record: BaseModel, name: str) -> str:
     kind = field.type
     if kind == "boolean":
         return "Yes" if value else "No"
-    if value is None or (value is False and kind != "integer"):
+    if _is_empty(value):
         return ""
     if kind in ("many2one", "one2many", "many2many"):
         return ", ".join(value.mapped("display_name"))
@@ -135,3 +135,7 @@ def format_field(record: BaseModel, name: str) -> str:
     if kind in ("binary", "json"):
         return ""
     return str(value)
+
+
+def _is_empty(value: Any) -> bool:
+    return value is None or value is False
