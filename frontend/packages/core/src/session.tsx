@@ -2,12 +2,17 @@
 /** The logged-in user: session info, login and logout (`/web/session/*`). */
 
 import { createContext, type ReactNode, useContext } from "react";
-import { connection, jsonRequest, RpcError } from "./rpc";
+import { call, connection, jsonRequest, RpcError } from "./rpc";
+
+/** The colour scheme of the web client; `system` follows the device. */
+export type Theme = "system" | "light" | "dark";
 
 export interface SessionInfo {
   uid: number;
   name: string;
   login: string;
+  email: string | null;
+  theme: Theme;
   lang: string | null;
   tz: string | null;
   db: string | null;
@@ -65,16 +70,57 @@ export async function listDatabases(): Promise<string[]> {
   }
 }
 
-const SessionContext = createContext<SessionInfo | null>(null);
+/** Preferences users may change on their own record (`auth.user.update_preferences`). */
+export interface Preferences {
+  name?: string;
+  email?: string | false;
+  lang?: string;
+  tz?: string;
+  theme?: Theme;
+}
 
-export function SessionProvider({ value, children }: { value: SessionInfo; children: ReactNode }) {
-  return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
+export function updatePreferences(values: Preferences): Promise<boolean> {
+  return call<boolean>("auth.user", "update_preferences", { args: [values] });
+}
+
+/** Change the current user's password; the user's other sessions end. */
+export function changePassword(oldPassword: string, newPassword: string): Promise<boolean> {
+  return call<boolean>("auth.user", "change_password", { args: [oldPassword, newPassword] });
+}
+
+interface SessionState {
+  info: SessionInfo;
+  refresh: () => Promise<void>;
+}
+
+const SessionContext = createContext<SessionState | null>(null);
+
+/** Provide the session; `refresh` reloads it (after the user changed their preferences). */
+export function SessionProvider({
+  value,
+  refresh = async () => {},
+  children,
+}: {
+  value: SessionInfo;
+  refresh?: () => Promise<void>;
+  children: ReactNode;
+}) {
+  return <SessionContext.Provider value={{ info: value, refresh }}>{children}</SessionContext.Provider>;
+}
+
+function useSessionState(): SessionState {
+  const state = useContext(SessionContext);
+  if (!state) throw new Error("useSession() outside of a SessionProvider");
+  return state;
 }
 
 export function useSession(): SessionInfo {
-  const session = useContext(SessionContext);
-  if (!session) throw new Error("useSession() outside of a SessionProvider");
-  return session;
+  return useSessionState().info;
+}
+
+/** Reload the session info from the server. */
+export function useRefreshSession(): () => Promise<void> {
+  return useSessionState().refresh;
 }
 
 /** Today in the user's time zone, `YYYY-MM-DD` (the `today` of expressions). */

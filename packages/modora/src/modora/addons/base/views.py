@@ -26,7 +26,7 @@ class UserViews(models.Model):
                 ui.group(
                     ui.group(ui.field("name"), ui.field("login"), ui.field("email"), name="identity"),
                     ui.group(ui.field("company_id"), ui.field("lang"), ui.field("tz"),
-                             ui.field("active"), name="preferences"),
+                             ui.field("theme"), ui.field("active"), name="preferences"),
                 ),
                 ui.notebook(
                     ui.page("Access rights",

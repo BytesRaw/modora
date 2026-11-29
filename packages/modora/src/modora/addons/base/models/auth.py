@@ -8,6 +8,9 @@ implied group added (:meth:`AuthUser._effective_group_ids`).
 ``create`` and ``write`` accept a ``password`` value: it is hashed with Argon2id into the
 private field ``password_hash`` and never stored or returned in clear. Setting a password ends
 the user's other sessions.
+
+Users who may not write ``auth.user`` still edit their own preferences (:data:`SELF_WRITEABLE`)
+through :meth:`AuthUser.update_preferences`.
 """
 
 from __future__ import annotations
@@ -19,6 +22,9 @@ from modora.exceptions import AccessError, ValidationError
 from modora.orm import api, fields, models
 from modora.orm.commands import Command
 from modora.tools import passwords
+
+#: Fields of their own user record that users may change (the profile in the web client).
+SELF_WRITEABLE = frozenset({"name", "email", "lang", "tz", "theme"})
 
 
 class AuthGroup(models.Model):
@@ -92,6 +98,11 @@ class AuthUser(models.Model):
     active = fields.Boolean(default=True)
     lang = fields.Char(default="en_US", help="Language code of an active sys.lang record.")
     tz = fields.Char(string="Timezone", default="UTC", help="IANA timezone, e.g. Europe/Paris.")
+    theme = fields.Selection(
+        [("system", "System"), ("light", "Light"), ("dark", "Dark")],
+        default="system",
+        help="Colour scheme of the web client; System follows the device setting.",
+    )
     group_ids = fields.Many2many("auth.group", string="Groups")
     company_id = fields.Many2one(
         "org.company",
@@ -196,6 +207,19 @@ class AuthUser(models.Model):
         if new_hash:
             user.sudo().write({"password_hash": new_hash})
         return user.id
+
+    @api.model
+    def update_preferences(self, values: Mapping[str, Any]) -> bool:
+        """Change the current user's own preferences (only :data:`SELF_WRITEABLE` fields), also
+        when the user may not write users."""
+        if not isinstance(values, Mapping):
+            raise ValidationError("Preferences must be an object.")
+        refused = sorted(set(values) - SELF_WRITEABLE)
+        if refused:
+            raise AccessError(f"You cannot change {', '.join(refused)} of your user.")
+        if values:
+            self.env.user.sudo().write(dict(values))
+        return True
 
     @api.model
     def change_password(self, old_password: str, new_password: str) -> bool:

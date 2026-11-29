@@ -71,6 +71,7 @@ def test_login_logout_and_session_info(client, login, env):
     admin = env.ref("base.user_admin")
     assert info["uid"] == admin.id
     assert info["is_admin"] is True
+    assert info["theme"] == "system"
     assert info["db"] == "one"
     assert info["allowed_companies"] == [
         {"id": env.ref("base.main_company").id, "name": "My Company"}
@@ -173,6 +174,29 @@ def test_change_password_ends_other_sessions(server, login, env, rpc):
     assert env["auth.user"]._authenticate("changer", "second-pw")
     with pytest.raises(ValidationError):
         env["auth.user"].with_user(env.ref("base.user_demo")).change_password("demo", "")
+
+
+def test_update_preferences(client, login, env, rpc):
+    login(client, "demo", "demo")  # a plain user: may read users, not write them
+    denied = client.post("/rpc/auth.user/write", json={
+        "ids": [env.ref("base.user_demo").id], "args": [{"name": "Nope"}]})  # fmt: skip
+    assert denied.status_code == 403
+    values = {"name": "Demo User", "email": "demo@example.com", "theme": "dark", "tz": "Asia/Dubai"}
+    assert rpc(client, "auth.user", "update_preferences", args=[values]) is True
+    info = client.get("/web/session/info").json()
+    assert (info["name"], info["email"], info["theme"]) == ("Demo User", "demo@example.com", "dark")
+    # other fields of the own record, and other users, stay out of reach
+    refused = client.post(
+        "/rpc/auth.user/update_preferences", json={"args": [{"login": "root", "name": "x"}]}
+    )
+    assert refused.status_code == 403
+    assert "login" in refused.json()["error"]["message"]
+    invalid = client.post("/rpc/auth.user/update_preferences", json={"args": [{"tz": "Mars/Base"}]})
+    assert invalid.status_code == 422
+    env.cr.commit()
+    env.invalidate_all()
+    demo = env.ref("base.user_demo")
+    assert (demo.login, demo.theme, demo.tz) == ("demo", "dark", "Asia/Dubai")
 
 
 def test_api_keys(client, api_key, env):

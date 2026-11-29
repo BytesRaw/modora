@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { listDatabases, login, type SessionInfo } from "@modora/core";
 import { useEffect, useState } from "react";
+import { Logo } from "./icons";
 
 export function Login({ onLogin }: { onLogin: (session: SessionInfo) => void }) {
   const [user, setUser] = useState("");
@@ -33,7 +34,13 @@ export function Login({ onLogin }: { onLogin: (session: SessionInfo) => void }) 
           }
         }}
       >
-        <h1>Modora</h1>
+        <div className="md-login-brand">
+          <Logo size={40} />
+          <div>
+            <h1>Welcome back</h1>
+            <p>Sign in to continue to Modora.</p>
+          </div>
+        </div>
         {databases.length > 1 ? (
           <label>
             Database
@@ -65,10 +72,11 @@ export function Login({ onLogin }: { onLogin: (session: SessionInfo) => void }) 
             {error}
           </p>
         ) : null}
-        <button type="submit" className="md-button md-primary" disabled={busy}>
+        <button type="submit" className="md-button md-primary md-block" disabled={busy}>
           Log in
         </button>
       </form>
+      <p className="md-login-foot">Modora · open-source business applications</p>
     </main>
   );
 }

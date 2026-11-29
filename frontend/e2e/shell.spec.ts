@@ -1,0 +1,96 @@
+// SPDX-License-Identifier: Apache-2.0
+/** The shell: the apps home, the sidebar of an app, the user menu, the profile and the theme. */
+import { expect, type Page, test } from "@playwright/test";
+
+async function login(page: Page, user: string, password: string) {
+  await page.goto("/web");
+  await page.getByLabel("Login").fill(user);
+  await page.getByLabel("Password").fill(password);
+  await page.getByRole("button", { name: "Log in" }).click();
+  await expect(page.locator(".md-navbar")).toBeVisible();
+}
+
+test.beforeEach(async ({ page }) => {
+  page.on("pageerror", (error) => {
+    throw error;
+  });
+});
+
+test("the apps button goes home; the sidebar opens an app's menus", async ({ page }) => {
+  await login(page, "admin", "admin");
+  await page.locator(".md-app-tile", { hasText: "Contacts" }).click();
+  await expect(page.locator(".md-breadcrumbs h1")).toHaveText("Contacts");
+  const sidebar = page.getByRole("navigation", { name: "Menu" });
+  await sidebar.getByRole("link", { name: "Tags" }).click();
+  await expect(page.locator(".md-breadcrumbs h1")).toHaveText("Contact tags");
+  await expect(sidebar.getByRole("link", { name: "Tags" })).toHaveAttribute("aria-current", "page");
+  // sections fold
+  await sidebar.getByRole("button", { name: "Configuration" }).click();
+  await expect(sidebar.getByRole("link", { name: "Tags" })).toBeHidden();
+
+  await page.getByRole("link", { name: "Apps" }).click();
+  await expect(page).toHaveURL(/\/web$/);
+  await expect(page.locator(".md-app-tile", { hasText: "Contacts" })).toBeVisible();
+  await expect(page.locator(".md-app-tile", { hasText: "Settings" })).toBeVisible();
+});
+
+test("the profile changes the user's preferences, theme and password", async ({ page }) => {
+  await login(page, "demo", "demo");
+  const html = page.locator("html");
+
+  // the theme from the user menu applies at once and is kept across reloads
+  await page.getByRole("button", { name: "User menu" }).click();
+  await page.getByRole("menuitemradio", { name: "Dark" }).click();
+  await expect(html).toHaveAttribute("data-theme", "dark");
+  await page.reload();
+  await expect(html).toHaveAttribute("data-theme", "dark");
+
+  // the profile dialog
+  await page.getByRole("button", { name: "User menu" }).click();
+  await page.getByRole("menuitem", { name: "My profile" }).click();
+  const dialog = page.getByRole("dialog", { name: "My profile" });
+  await expect(dialog).toBeVisible();
+  await dialog.getByLabel("Name", { exact: true }).fill("Demo Person");
+  await dialog.getByLabel("Email", { exact: true }).fill("demo.person@example.com");
+  await dialog.getByText("Light", { exact: true }).click();
+  await expect(html).toHaveAttribute("data-theme", "light"); // previewed
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.locator(".md-user-name")).toHaveText("Demo Person");
+  await page.reload();
+  await expect(html).toHaveAttribute("data-theme", "light");
+  await expect(page.locator(".md-user-name")).toHaveText("Demo Person");
+
+  // a theme previewed and cancelled is dropped
+  await page.getByRole("button", { name: "User menu" }).click();
+  await page.getByRole("menuitem", { name: "My profile" }).click();
+  await dialog.getByText("Dark", { exact: true }).click();
+  await expect(html).toHaveAttribute("data-theme", "dark");
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(html).toHaveAttribute("data-theme", "light");
+
+  // password: a mismatch is refused, then changed and changed back
+  await page.getByRole("button", { name: "User menu" }).click();
+  await page.getByRole("menuitem", { name: "My profile" }).click();
+  const password = dialog.getByRole("form", { name: "Change password" });
+  await password.getByLabel("Current password").fill("demo");
+  await password.getByLabel("New password", { exact: true }).fill("demo-2");
+  await password.getByLabel("Confirm new password").fill("demo-3");
+  await password.getByRole("button", { name: "Change password" }).click();
+  await expect(password.getByRole("alert")).toHaveText("The new passwords do not match.");
+  await password.getByLabel("Confirm new password").fill("demo-2");
+  await password.getByRole("button", { name: "Change password" }).click();
+  await expect(password.getByRole("status")).toContainText("Password changed");
+  await password.getByLabel("Current password").fill("demo-2");
+  await password.getByLabel("New password", { exact: true }).fill("demo");
+  await password.getByLabel("Confirm new password").fill("demo");
+  await password.getByRole("button", { name: "Change password" }).click();
+  await expect(password.getByRole("status")).toContainText("Password changed");
+
+  // back to the defaults for other tests
+  await dialog.getByLabel("Name", { exact: true }).fill("Demo User");
+  await dialog.getByText("System", { exact: true }).click();
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(html).not.toHaveAttribute("data-theme", /.+/);
+});

@@ -15,8 +15,7 @@ test("the widget_example addon's color_swatch widget", async ({ page }) => {
   await page.getByLabel("Password").fill("admin");
   await page.getByRole("button", { name: "Log in" }).click();
   await page.locator(".md-app-tile", { hasText: "Contacts" }).click();
-  await page.getByRole("button", { name: "Configuration" }).click();
-  await page.getByRole("menuitem", { name: "Tags" }).click();
+  await page.getByRole("navigation", { name: "Menu" }).getByRole("link", { name: "Tags" }).click();
   expect(loaded).toEqual([expect.stringMatching(/\/dist\/widget_example\.js$/)]);
 
   // the list shows one swatch per tag, in the tag's colour
