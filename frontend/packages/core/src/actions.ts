@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 /** Menus (`sys.menu`) and window actions (`sys.action`). */
 
-import { call } from "./rpc";
+import { call, connection } from "./rpc";
 
 export interface Menu {
   id: number;
@@ -16,7 +16,7 @@ export interface Menu {
 export interface Action {
   id: number;
   name: string;
-  type: "window" | "url" | "server";
+  type: "window" | "url" | "server" | "report";
   res_model: string | null;
   view_mode: string | null;
   domain: unknown[] | null;
@@ -29,6 +29,27 @@ export interface Action {
   path: string | null;
   /** Set when the action opens one record (a button result, a link). */
   res_id?: number | null;
+  /** Report actions: the report's external id, and the records a button asked to print. */
+  report?: string | null;
+  res_ids?: number[];
+}
+
+/** A report of a model, as listed in the form's Print menu. */
+export interface ReportAction {
+  id: number;
+  name: string;
+  report: string;
+}
+
+/** The reports printing `model`. */
+export function loadReports(model: string): Promise<ReportAction[]> {
+  return call<ReportAction[]>("sys.action", "load_reports", { args: [model] });
+}
+
+/** The address of a report of records `ids` (`/report/pdf/shop.report_order/7`). */
+export function reportUrl(report: string, ids: number[], format: "pdf" | "html" = "pdf", database: string | null = connection.database): string {
+  const query = database ? `?db=${encodeURIComponent(database)}` : "";
+  return `/report/${format}/${encodeURIComponent(report)}/${ids.join(",")}${query}`;
 }
 
 /** The menu tree the user may see. */

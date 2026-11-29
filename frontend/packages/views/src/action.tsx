@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 /** A window action: search, view switcher, and the view of the current type. */
 
-import { type Action, loadViews, useSession, today, viewTypes } from "@modora/core";
+import { type Action, loadReports, loadViews, useSession, today, viewTypes } from "@modora/core";
 import { evalAttr, type Scope } from "@modora/expr";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Fragment, useMemo, useRef, useState } from "react";
@@ -47,6 +47,12 @@ export function ActionView({ action, breadcrumbs = [], view, recordId, onNavigat
     queryKey: ["views", model, types],
     queryFn: () => loadViews(model, [...new Set([...types, "form", "search"])]),
     staleTime: Number.POSITIVE_INFINITY,
+  });
+  const reports = useQuery({
+    queryKey: ["reports", model],
+    queryFn: () => loadReports(model),
+    staleTime: Number.POSITIVE_INFINITY,
+    enabled: !!model,
   });
   const scope: Scope = useMemo(
     () => ({ context: action.context ?? {}, uid: session.uid, today: today(session.tz) }),
@@ -159,6 +165,7 @@ export function ActionView({ action, breadcrumbs = [], view, recordId, onNavigat
           onBack={back}
           onTitle={setTitle}
           onAction={onAction}
+          reports={reports.data}
           onSaved={(id) => {
             client.invalidateQueries({ queryKey: ["records", model] });
             if (!id) back();

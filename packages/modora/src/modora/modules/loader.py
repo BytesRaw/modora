@@ -294,6 +294,10 @@ class Loader:
             files = manifest.files("data") + (manifest.files("demo") if with_demo else [])
             mode = "init" if name in to_install else "update"
             views = view_records(env, name) if "sys.view" in registry else []
+            if "sys.action" in registry:
+                from modora.report import report_records
+
+                views += report_records(env, name)
             loader = load_files(env, name, files, mode, views)
             if mode == "update":
                 loader.remove_obsolete()

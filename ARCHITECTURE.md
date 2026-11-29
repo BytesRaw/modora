@@ -683,6 +683,11 @@ def report_order(docs):
 ```
 The component tree renders to **Typst → PDF** (default) or **HTML** (preview and email).
 
+- **Components** (`modora.report`): `document` (pages; `header` and `footer` repeat on each, `page_number()`), `page` (starts a new page), `for_each(records, fn)`, `title`, `heading`, `text`, `field(record, name, label=)`, `fields(record, names)` (label/value pairs), `table(records, cols, headers=)` (numbers aligned right), `totals(record, names)`, `columns`, `image(bytes)` (PNG, JPEG, GIF, SVG), `company_logo()`, `address(record)` (the address fields the record has), `spacer`, `separator`. Values are formatted for the user's language and time zone by `modora.tools.formatting` (Babel/CLDR: `format_number`, `format_amount`, `format_date`, `format_datetime`, `format_field`), which mail templates use too.
+- **Safety.** Record values never become markup: they are Typst string literals (`"…"` with escapes) and HTML-escaped text. The PDF is compiled in a temporary folder holding only the source and the report's images (Typst's `root`), so a report cannot read other files.
+- **Definitions.** `@report(id, model, name, filename)` on a module-level function of an addon. Installing the addon stores a `sys.action` of type `report` (`report` = `<module>.<id>`, also its external id); a later module may replace a report by defining the same full external id. `sys.action.load_reports(model)` lists a model's reports for the form's *Print* menu; a button may return `{"type": "report", "report": …, "res_ids": […]}`.
+- **Printing.** `GET /report/<pdf|html>/<module.id>/<id,id…>` (`?download=1` to save) renders as the user, so record rules apply (no read access: 403); `sys.action._render_report(ids, format)` returns `(content, filename, mimetype)` for server code (mail attachments). HTML reports are served with a `Content-Security-Policy` that allows only inline styles and embedded images.
+
 ### 9.3 Mail templates
 `mail.template` bodies are **minijinja** templates with `object`, `ctx`, `user` and formatting helpers (`format_date`, `format_amount`).
 

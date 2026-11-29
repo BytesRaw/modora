@@ -30,6 +30,7 @@ dependencies = [
     "sqlalchemy>=2.1",
     "starlette>=0.46",
     "typer>=0.15",
+    "typst>=0.14",
     "uvicorn>=0.34",
     "wsproto>=1.2",
 ]

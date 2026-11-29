@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 /** The form view interpreter. */
 
-import { type Action, type ArchNode, call, type Fields } from "@modora/core";
+import { type Action, type ArchNode, call, type Fields, type ReportAction, reportUrl } from "@modora/core";
 import { evalAttr, evalFlag } from "@modora/expr";
 import { type ReactNode, useEffect, useState } from "react";
 import { Field } from "./field";
@@ -21,6 +21,8 @@ export interface FormViewProps {
   onBack?: () => void;
   /** The record's name changed (for breadcrumbs). */
   onTitle?: (title: string) => void;
+  /** Reports of the model, offered in the Print menu of saved records. */
+  reports?: ReportAction[];
 }
 
 interface Ctx {
@@ -245,6 +247,24 @@ export function FormView(props: FormViewProps) {
                 Discard
               </button>
             </>
+          ) : null}
+          {record.id && !record.dirty && props.reports?.length ? (
+            <details className="md-print">
+              <summary className="md-button">Print</summary>
+              <div className="md-print-menu" role="menu">
+                {props.reports.map((report) => (
+                  <a
+                    key={report.id}
+                    role="menuitem"
+                    href={reportUrl(report.report, [record.id as number])}
+                    target="_blank"
+                    rel="noopener"
+                  >
+                    {report.name}
+                  </a>
+                ))}
+              </div>
+            </details>
           ) : null}
           {record.id && props.arch.attrs.delete !== false ? (
             <button

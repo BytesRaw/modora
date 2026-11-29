@@ -9,7 +9,8 @@ from typing import Any
 from modora.exceptions import MissingError, ValidationError
 from modora.orm import api, fields, models
 
-ACTION_TYPES = [("window", "Window"), ("url", "URL"), ("server", "Server")]
+ACTION_TYPES = [("window", "Window"), ("url", "URL"), ("server", "Server"), ("report", "Report")]
+REPORT_FORMATS = {"pdf": "application/pdf", "html": "text/html; charset=utf-8"}
 
 #: First segments of ``/web/...`` addresses that are not client addresses (server routes, and
 #: ``new``, which opens a new record).
@@ -35,6 +36,9 @@ class SysAction(models.Model):
     url = fields.Char(help="Address opened by a URL action.")
     method = fields.Char(help="Public model method called by a server action.")
     help = fields.Html(help="Shown when the action has no records.")
+    report = fields.Char(
+        help="External id of the report a report action prints (modora.report definitions)."
+    )
     path = fields.Char(
         help="Name of the action in web client addresses, e.g. contacts for /web/contacts "
         "(without one, addresses use action-<id>)."
@@ -55,10 +59,10 @@ class SysAction(models.Model):
                     f"action-<number> or one of {', '.join(sorted(RESERVED_PATHS))}."
                 )
 
-    @api.constrains("type", "res_model", "url", "method")
+    @api.constrains("type", "res_model", "url", "method", "report")
     def _check_type(self) -> None:
         for action in self:
-            if action.type in ("window", "server") and not action.res_model:
+            if action.type in ("window", "server", "report") and not action.res_model:
                 raise ValidationError(
                     f"Action {action.name}: a {action.type} action needs a model."
                 )
@@ -66,6 +70,8 @@ class SysAction(models.Model):
                 raise ValidationError(f"Action {action.name}: a URL action needs a URL.")
             if action.type == "server" and not action.method:
                 raise ValidationError(f"Action {action.name}: a server action needs a method.")
+            if action.type == "report" and not action.report:
+                raise ValidationError(f"Action {action.name}: a report action needs a report.")
 
     @api.readonly
     def load_action(self, ref: int | str) -> dict[str, Any]:
@@ -85,8 +91,47 @@ class SysAction(models.Model):
         if not action:
             raise MissingError(f"Action {ref} not found.")
         fields_ = ["name", "type", "res_model", "view_mode", "domain", "context", "target",
-                   "url", "method", "help", "path"]  # fmt: skip
+                   "url", "method", "help", "path", "report"]  # fmt: skip
         return action.read(fields_)[0]
+
+    @api.readonly
+    def load_reports(self, model: str) -> list[dict[str, Any]]:
+        """The report actions printing ``model`` (the form's Print menu)."""
+        return self.search_read(
+            [("type", "=", "report"), ("res_model", "=", model)], ["name", "report"]
+        )
+
+    @api.private
+    def _report_definition(self) -> Any:
+        from modora.report import registry_reports
+
+        self.ensure_one()
+        definition = registry_reports(self.env.registry).get(self.report or "")
+        if self.type != "report" or definition is None:
+            raise MissingError(f"Report {self.report or self.name} not found.")
+        return definition
+
+    @api.private
+    def _render_report(self, ids: list[int], format: str = "pdf") -> tuple[bytes, str, str]:
+        """Render the report of this action for records ``ids`` as the current user;
+        returns ``(content, filename, mimetype)``."""
+        if format not in REPORT_FORMATS:
+            raise ValidationError(f"Unknown report format {format!r} (pdf or html).")
+        definition = self._report_definition()
+        docs = self.env[definition.model].browse(ids).exists()
+        if not docs:
+            raise MissingError("Nothing to print.")
+        docs.check_access("read")
+        content = definition.render(docs, format)
+        return content, definition.filename_for(docs, format), REPORT_FORMATS[format]
+
+    @api.private
+    def _by_report(self, report: str) -> Any:
+        """The report action printing ``report`` (an external id)."""
+        action = self.sudo().search([("type", "=", "report"), ("report", "=", report)], limit=1)
+        if not action:
+            raise MissingError(f"Report {report} not found.")
+        return action.with_env(self.env)
 
 
 class SysMenu(models.Model):

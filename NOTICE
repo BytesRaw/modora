@@ -14,3 +14,7 @@ The built-in `locale` addon (modora/addons/locale) reads its reference data at i
   project. The data is used through the installed package and is not copied into Modora.
 * Babel (https://babel.pocoo.org), BSD-3-Clause, which ships Unicode CLDR data under the
   Unicode License v3: currency symbols, decimal places and the currencies of countries.
+
+Reports (modora.report) are compiled to PDF by Typst (https://typst.app, the `typst` Python
+package, Apache-2.0); PDFs embed the fonts it ships (Libertinus Serif and New Computer Modern,
+SIL Open Font License 1.1).

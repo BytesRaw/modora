@@ -1,0 +1,211 @@
+# SPDX-License-Identifier: Apache-2.0
+"""P7.4: report components rendered to PDF (Typst) and HTML, report actions and the
+``/report`` route."""
+
+from __future__ import annotations
+
+import textwrap
+from pathlib import Path
+
+import pytest
+from starlette.testclient import TestClient
+
+import modora.addons
+from modora import report as r
+from modora.config import Config
+from modora.http import Server, StaticDatabases
+from modora.modules import Registries
+from modora.modules.discovery import forget_addons
+from modora.orm import Environment
+
+ADDON = {
+    "__manifest__.py": """\
+        {"name": "Report test", "version": "0.1.0", "depends": ["base"],
+         "data": ["security/sys.access.csv"]}
+    """,
+    "__init__.py": "from . import models, reports\n",
+    "models.py": """\
+        from modora import api, fields, models
+
+
+        class Invoice(models.Model):
+            _name = "rep.invoice"
+            _description = "Invoice"
+
+            name = fields.Char(required=True)
+            date = fields.Date()
+            state = fields.Selection([("draft", "Draft"), ("paid", "Paid")], default="draft")
+            note = fields.Text()
+            line_ids = fields.One2many("rep.invoice.line", "invoice_id")
+            amount = fields.Float(digits=(16, 2), compute="_compute_amount", store=True)
+
+            @api.depends("line_ids.price")
+            def _compute_amount(self):
+                for invoice in self:
+                    invoice.amount = sum(invoice.line_ids.mapped("price"))
+
+
+        class InvoiceLine(models.Model):
+            _name = "rep.invoice.line"
+            _description = "Invoice line"
+
+            invoice_id = fields.Many2one("rep.invoice", required=True, ondelete="cascade")
+            product = fields.Char()
+            quantity = fields.Integer(default=1)
+            price = fields.Float(digits=(16, 2))
+    """,
+    "reports.py": """\
+        from modora import report as r
+
+
+        @r.report(id="report_invoice", model="rep.invoice", name="Invoice",
+                  filename=lambda invoices: f"Invoice-{invoices.name}.pdf")
+        def report_invoice(docs):
+            return r.document(
+                r.header(r.company_logo(), r.text(docs.env.company.name, bold=True)),
+                r.footer(r.page_number()),
+                r.for_each(docs, lambda inv: r.page(
+                    r.title(inv.name),
+                    r.fields(inv, ["date", "state"]),
+                    r.text(inv.note or ""),
+                    r.table(inv.line_ids, cols=["product", "quantity", "price"]),
+                    r.totals(inv, ["amount"]),
+                )),
+            )
+    """,
+    "security/sys.access.csv": """\
+        id,name,model,group_id,operations,domain
+        access_invoice_admin,Invoices,rep.invoice,base.group_admin,crud,
+        access_line_admin,Invoice lines,rep.invoice.line,base.group_admin,crud,
+    """,
+}
+
+NASTY = 'Quote " backslash \\ hash #set page(paper: "a6") ] [ $x$ <b>bold</b> *star* @ref'
+
+
+@pytest.fixture(scope="module")
+def addons(tmp_path_factory):
+    folder: Path = tmp_path_factory.mktemp("report_addons")
+    for relative, content in ADDON.items():
+        target = folder / "reptest" / relative
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(textwrap.dedent(content), encoding="utf-8")
+    path = list(modora.addons.__path__)
+    yield folder
+    modora.addons.__path__[:] = path  # type: ignore[index]
+    forget_addons(["reptest"])
+
+
+@pytest.fixture(scope="module")
+def registry(install_modules, addons):
+    with install_modules("reptest", with_demo=True, addons_path=[addons]) as registry:
+        with registry.environment() as env:
+            env.ref("base.user_admin").write({"password": "admin-pw"})
+            env["rep.invoice"].create({
+                "name": "INV/001", "date": "2026-03-01", "note": NASTY,
+                "line_ids": [("create", 0, {"product": "Pen", "quantity": 3, "price": 1234.5}),
+                             ("create", 0, {"product": NASTY, "price": 2})],
+            })  # fmt: skip
+        yield registry
+
+
+@pytest.fixture
+def env(registry):
+    cr = registry.cursor()
+    try:
+        yield Environment(cr, 1, {"lang": "en_US"}, su=True)
+    finally:
+        cr.close()
+
+
+def _invoice(env):
+    return env["rep.invoice"].search([("name", "=", "INV/001")])
+
+
+def test_typst_source_keeps_text_as_text(env):
+    invoice = _invoice(env)
+    tree = r.document(r.text(NASTY), r.table(invoice.line_ids, cols=["product", "price"]))
+    source, images = r.typst_source(tree, env)
+    assert images == {}
+    assert '#set page(paper: \\"a6\\")' in source  # inside a string literal, escaped
+    assert "1,234.50" in source
+    pdf = r.render_pdf(tree, env)
+    assert pdf.startswith(b"%PDF")
+
+
+def test_html_is_escaped(env):
+    invoice = _invoice(env)
+    page = r.render_html(r.document(r.page(r.title(invoice.name), r.text(NASTY))), env)
+    assert "<b>bold</b>" not in page and "&lt;b&gt;bold&lt;/b&gt;" in page
+    assert "<h1>INV/001</h1>" in page
+
+
+def test_components(env):
+    invoice = _invoice(env)
+    svg = b'<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><rect width="10" height="10"/></svg>'
+    tree = r.document(
+        r.header(r.image(svg, width=10)),
+        r.columns(r.address(env.company), r.fields(invoice, ["name", "date", "state"])),
+        r.separator(), r.spacer(), r.heading("Lines", 2),
+        r.field(invoice, "amount", label=True), r.totals(invoice, ["amount"]),
+    )  # fmt: skip
+    source, images = r.typst_source(tree, env)
+    assert list(images) == ["image0.svg"]
+    assert '"Mar 1, 2026"' in source and '"Draft"' in source and '"Amount: 1,236.50"' in source
+    assert r.render_pdf(tree, env).startswith(b"%PDF")
+    html = r.render_html(tree, env)
+    assert "data:image/svg+xml;base64," in html
+    with pytest.raises(ValueError, match="no field"):
+        r.typst_source(r.table(invoice.line_ids, cols=["nope"]), env)
+
+
+def test_report_action_and_rendering(env):
+    action = env.ref("reptest.report_invoice")
+    assert (action.type, action.res_model, action.report) == (
+        "report", "rep.invoice", "reptest.report_invoice",
+    )  # fmt: skip
+    assert env["sys.action"].load_reports("rep.invoice") == [
+        {"id": action.id, "name": "Invoice", "report": "reptest.report_invoice"}
+    ]
+    invoice = _invoice(env)
+    content, filename, mimetype = action._render_report(invoice.ids, "pdf")
+    assert content.startswith(b"%PDF") and filename == "Invoice-INV_001.pdf"
+    assert mimetype == "application/pdf"
+    html, filename, mimetype = action._render_report(invoice.ids, "html")
+    assert b"INV/001" in html and filename.endswith(".html") and mimetype.startswith("text/html")
+
+
+def test_report_route(registry, addons):
+    config = Config.load({"addons_path": [str(addons)]}, environ={})
+    registries = Registries(addons_path=[addons])
+    server = Server(
+        config, databases=StaticDatabases({"r": registry.database}), registries=registries
+    )
+    try:
+        with TestClient(server.app(), headers={"X-Modora-Database": "r"}) as client:
+            with registry.environment() as env:
+                invoice_id = _invoice(env).id
+            url = f"/report/pdf/reptest.report_invoice/{invoice_id}"
+            assert client.get(url).status_code == 401
+            login = client.post(
+                "/web/session/login", json={"login": "admin", "password": "admin-pw"}
+            )
+            assert login.status_code == 200
+            response = client.get(url)
+            assert response.status_code == 200, response.text
+            assert response.content.startswith(b"%PDF")
+            assert response.headers["content-type"] == "application/pdf"
+            assert "Invoice-INV_001.pdf" in response.headers["content-disposition"]
+            html = client.get(f"/report/html/reptest.report_invoice/{invoice_id}?download=1")
+            assert html.status_code == 200
+            assert html.headers["content-disposition"].startswith("attachment")
+            assert "default-src 'none'" in html.headers["content-security-policy"]
+            assert client.get(f"/report/pdf/reptest.nope/{invoice_id}").status_code == 404
+            assert client.get(f"/report/doc/reptest.report_invoice/{invoice_id}").status_code == 422
+            assert client.get("/report/pdf/reptest.report_invoice/x").status_code == 400
+        with TestClient(server.app(), headers={"X-Modora-Database": "r"}) as client:
+            demo = client.post("/web/session/login", json={"login": "demo", "password": "demo"})
+            assert demo.status_code == 200
+            assert client.get(url).status_code == 403  # no read access to invoices
+    finally:
+        registries.close()

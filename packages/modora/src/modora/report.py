@@ -1,0 +1,699 @@
+# SPDX-License-Identifier: Apache-2.0
+"""Reports: component trees rendered to PDF (Typst) or HTML (ARCHITECTURE §9.2, PLAN P7.4).
+
+A report is a function of an addon, decorated with :func:`report`, that receives the records
+to print and returns a tree of components::
+
+    from modora import report as r
+
+    @r.report(id="report_order", model="shop.order", name="Order",
+              filename=lambda orders: f"Order-{orders.name}.pdf")
+    def report_order(docs):
+        return r.document(
+            r.header(r.company_logo(), r.address(docs.env.company)),
+            r.for_each(docs, lambda o: r.page(
+                r.title(o.name),
+                r.fields(o, ["customer_id", "date"]),
+                r.table(o.line_ids, cols=["product", "quantity", "price", "subtotal"]),
+                r.totals(o, ["amount_total"]),
+            )),
+        )
+
+Installing the addon stores a ``sys.action`` of type ``report`` with the external id
+``<module>.<id>``; the web client lists it in the form's *Print* menu, and
+``GET /report/<pdf|html>/<module.id>/<ids>`` renders it as the user (so access rules apply).
+
+Values are formatted for the user's language (:mod:`modora.tools.formatting`). Text never
+becomes Typst markup or HTML: it is passed as Typst string literals and HTML-escaped, so
+record values cannot change the layout or inject anything.
+"""
+
+from __future__ import annotations
+
+import base64
+import html
+import tempfile
+from collections.abc import Callable, Iterable, Sequence
+from dataclasses import dataclass
+from dataclasses import field as dataclass_field
+from pathlib import Path
+from typing import TYPE_CHECKING, Any
+
+from modora.tools.formatting import format_field
+
+if TYPE_CHECKING:
+    from modora.orm.models import BaseModel
+
+__all__ = [
+    "Node",
+    "ReportDefinition",
+    "address",
+    "columns",
+    "company_logo",
+    "document",
+    "field",
+    "fields",
+    "footer",
+    "for_each",
+    "header",
+    "heading",
+    "image",
+    "page",
+    "page_number",
+    "render_html",
+    "render_pdf",
+    "report",
+    "separator",
+    "spacer",
+    "table",
+    "text",
+    "title",
+    "totals",
+]
+
+_NUMERIC = {"integer", "float", "monetary"}
+
+
+def _q(value: Any) -> str:
+    """A Typst string literal."""
+    text = "" if value is None else str(value)
+    text = text.replace("\\", "\\\\").replace('"', '\\"').replace("\r", "")
+    return '"' + text.replace("\n", "\\n").replace("\t", "\\t") + '"'
+
+
+def _e(value: Any) -> str:
+    return html.escape("" if value is None else str(value))
+
+
+@dataclass
+class _Context:
+    """What rendering collects: image files (Typst) and the language."""
+
+    images: dict[str, bytes] = dataclass_field(default_factory=dict)
+
+    def add_image(self, data: bytes) -> str:
+        name = f"image{len(self.images)}.{_image_kind(data)}"
+        self.images[name] = data
+        return name
+
+
+def _image_kind(data: bytes) -> str:
+    if data.startswith(b"\x89PNG"):
+        return "png"
+    if data[:3] == b"\xff\xd8\xff":
+        return "jpg"
+    if data[:4] == b"GIF8":
+        return "gif"
+    head = data[:512].lstrip().lower()
+    if head.startswith(b"<?xml") or head.startswith(b"<svg") or b"<svg" in head:
+        return "svg"
+    raise ValueError("unsupported image (PNG, JPEG, GIF or SVG)")
+
+
+class Node:
+    """A report component."""
+
+    def typst(self, ctx: _Context) -> str:
+        raise NotImplementedError
+
+    def html(self, ctx: _Context) -> str:
+        raise NotImplementedError
+
+
+def _flatten(children: Iterable[Any]) -> list[Node]:
+    flat: list[Node] = []
+    for child in children:
+        if child is None or child is False:
+            continue
+        if isinstance(child, Node):
+            flat.append(child)
+        elif isinstance(child, list | tuple):
+            flat.extend(_flatten(child))
+        else:
+            flat.append(Text(str(child)))
+    return flat
+
+
+class _Container(Node):
+    def __init__(self, *children: Any) -> None:
+        self.children = _flatten(children)
+
+    def typst(self, ctx: _Context) -> str:
+        return "\n".join(child.typst(ctx) for child in self.children)
+
+    def html(self, ctx: _Context) -> str:
+        return "".join(child.html(ctx) for child in self.children)
+
+
+class Text(Node):
+    def __init__(self, value: Any, *, bold: bool = False, size: float | None = None,
+                 align: str | None = None, muted: bool = False) -> None:  # fmt: skip
+        self.value = value
+        self.bold = bold
+        self.size = size
+        self.align = align
+        self.muted = muted
+
+    def typst(self, ctx: _Context) -> str:
+        args = []
+        if self.bold:
+            args.append('weight: "bold"')
+        if self.size:
+            args.append(f"size: {float(self.size)}pt")
+        if self.muted:
+            args.append("fill: luma(90)")
+        body = f"text({', '.join([*args, _q(self.value)])})"
+        if self.align in ("left", "center", "right"):
+            body = f"align({self.align}, {body})"
+        return f"#{body};\n"
+
+    def html(self, ctx: _Context) -> str:
+        style = []
+        if self.bold:
+            style.append("font-weight:bold")
+        if self.size:
+            style.append(f"font-size:{float(self.size)}pt")
+        if self.muted:
+            style.append("color:#5a5a5a")
+        if self.align in ("left", "center", "right"):
+            style.append(f"text-align:{self.align}")
+        return f'<p style="{";".join(style)}">{_e(self.value)}</p>'
+
+
+class Heading(Node):
+    def __init__(self, value: Any, level: int = 2) -> None:
+        self.value = value
+        self.level = max(1, min(int(level), 4))
+
+    def typst(self, ctx: _Context) -> str:
+        return f"#heading(level: {self.level}, {_q(self.value)});\n"
+
+    def html(self, ctx: _Context) -> str:
+        return f"<h{self.level}>{_e(self.value)}</h{self.level}>"
+
+
+class Image(Node):
+    def __init__(self, data: bytes | None, width: float | None = 40) -> None:
+        self.data = data
+        self.width = width
+
+    def typst(self, ctx: _Context) -> str:
+        if not self.data:
+            return ""
+        name = ctx.add_image(self.data)
+        width = f", width: {float(self.width)}mm" if self.width else ""
+        return f'#image("{name}"{width});\n'
+
+    def html(self, ctx: _Context) -> str:
+        if not self.data:
+            return ""
+        kind = _image_kind(self.data)
+        mime = {"jpg": "image/jpeg", "svg": "image/svg+xml"}.get(kind, f"image/{kind}")
+        uri = f"data:{mime};base64,{base64.b64encode(self.data).decode()}"
+        width = f' style="width:{float(self.width)}mm"' if self.width else ""
+        return f'<img src="{uri}" alt=""{width}>'
+
+
+class Spacer(Node):
+    def __init__(self, height: float = 4) -> None:
+        self.height = float(height)
+
+    def typst(self, ctx: _Context) -> str:
+        return f"#v({self.height}mm)\n"
+
+    def html(self, ctx: _Context) -> str:
+        return f'<div style="height:{self.height}mm"></div>'
+
+
+class Separator(Node):
+    def typst(self, ctx: _Context) -> str:
+        return "#line(length: 100%, stroke: 0.5pt + luma(160))\n"
+
+    def html(self, ctx: _Context) -> str:
+        return "<hr>"
+
+
+class PageNumber(Node):
+    def typst(self, ctx: _Context) -> str:
+        return (
+            '#align(right, context text(size: 8pt, counter(page).display("1 / 1", both: true)))\n'
+        )
+
+    def html(self, ctx: _Context) -> str:
+        return ""
+
+
+class Columns(_Container):
+    def typst(self, ctx: _Context) -> str:
+        if not self.children:
+            return ""
+        cells = ", ".join(f"[{child.typst(ctx)}]" for child in self.children)
+        widths = ", ".join("1fr" for _ in self.children)
+        return f"#grid(columns: ({widths},), column-gutter: 8mm, {cells})\n"
+
+    def html(self, ctx: _Context) -> str:
+        cells = "".join(f'<div class="col">{child.html(ctx)}</div>' for child in self.children)
+        return f'<div class="columns">{cells}</div>'
+
+
+class Page(_Container):
+    """Content that starts on a new page."""
+
+
+class Header(_Container):
+    """Shown at the top of every page."""
+
+
+class Footer(_Container):
+    """Shown at the bottom of every page."""
+
+
+class Table(Node):
+    def __init__(
+        self, records: BaseModel, cols: Sequence[str], headers: Sequence[str] | None = None
+    ) -> None:
+        self.records = records
+        self.cols = list(cols)
+        self.headers = list(headers) if headers else None
+
+    def _model_fields(self) -> list[Any]:
+        model_fields = self.records._fields
+        for name in self.cols:
+            if name not in model_fields:
+                raise ValueError(f"{self.records._name} has no field {name!r}")
+        return [model_fields[name] for name in self.cols]
+
+    def _labels(self) -> list[str]:
+        if self.headers:
+            return self.headers
+        return [f.string for f in self._model_fields()]
+
+    def _rows(self) -> list[list[str]]:
+        return [[format_field(record, name) for name in self.cols] for record in self.records]
+
+    def typst(self, ctx: _Context) -> str:
+        model_fields = self._model_fields()
+        numeric = [f.type in _NUMERIC for f in model_fields]
+        widths = ", ".join("auto" if num else "1fr" for num in numeric)
+        aligns = ", ".join("right" if num else "left" for num in numeric)
+        header = ", ".join(f"strong({_q(label)})" for label in self._labels())
+        cells = ",\n  ".join(", ".join(_q(cell) for cell in row) for row in self._rows())
+        body = f",\n  {cells}" if cells else ""
+        return (
+            f"#table(columns: ({widths},), align: ({aligns},), stroke: none, inset: 5pt,\n"
+            f"  table.header({header}), table.hline(stroke: 0.6pt){body}\n)\n"
+        )
+
+    def html(self, ctx: _Context) -> str:
+        numeric = [f.type in _NUMERIC for f in self._model_fields()]
+        head = "".join(
+            f'<th class="{"num" if num else ""}">{_e(label)}</th>'
+            for label, num in zip(self._labels(), numeric, strict=True)
+        )
+        rows = "".join(
+            "<tr>"
+            + "".join(
+                f'<td class="{"num" if num else ""}">{_e(cell)}</td>'
+                for cell, num in zip(row, numeric, strict=True)
+            )
+            + "</tr>"
+            for row in self._rows()
+        )
+        return f"<table><thead><tr>{head}</tr></thead><tbody>{rows}</tbody></table>"
+
+
+class Pairs(Node):
+    """Label/value pairs of one record's fields (``fields`` and ``totals``)."""
+
+    def __init__(self, record: BaseModel, names: Sequence[str], *, totals: bool = False) -> None:
+        record.ensure_one()
+        self.record = record
+        self.names = list(names)
+        self.totals = totals
+
+    def _pairs(self) -> list[tuple[str, str]]:
+        fields_ = self.record._fields
+        return [(fields_[name].string, format_field(self.record, name)) for name in self.names]
+
+    def typst(self, ctx: _Context) -> str:
+        cells = ", ".join(f"strong({_q(label)}), {_q(value)}" for label, value in self._pairs())
+        if self.totals:
+            return (
+                f"#align(right, table(columns: (auto, auto), align: (left, right), "
+                f"stroke: none, inset: 4pt, {cells}))\n"
+            )
+        return f"#grid(columns: (auto, 1fr), column-gutter: 6mm, row-gutter: 3pt, {cells})\n"
+
+    def html(self, ctx: _Context) -> str:
+        rows = "".join(
+            f'<tr><th>{_e(label)}</th><td class="{"num" if self.totals else ""}">{_e(value)}</td></tr>'
+            for label, value in self._pairs()
+        )
+        css = "totals" if self.totals else "pairs"
+        return f'<table class="{css}">{rows}</table>'
+
+
+class Document(_Container):
+    """The root: pages, plus the header and footer shown on each."""
+
+    def __init__(self, *children: Any, paper: str = "a4") -> None:
+        super().__init__(*children)
+        self.paper = paper
+
+    def _parts(self) -> tuple[list[Node], list[Node], list[Node]]:
+        headers: list[Node] = [c for c in self.children if isinstance(c, Header)]
+        footers: list[Node] = [c for c in self.children if isinstance(c, Footer)]
+        body = [c for c in self.children if not isinstance(c, Header | Footer)]
+        return headers, footers, body
+
+    def typst(self, ctx: _Context) -> str:
+        headers, footers, body = self._parts()
+        header = "".join(h.typst(ctx) for h in headers)
+        footer = "".join(f.typst(ctx) for f in footers)
+        lines = [
+            f"#set page(paper: {_q(self.paper)}, margin: (x: 18mm, top: {32 if header else 20}mm, "
+            f"bottom: {22 if footer else 18}mm), header: [{header}], footer: [{footer}])",
+            "#set text(size: 10pt)",
+            "#set par(justify: false)",
+        ]
+        pages_seen = False
+        for child in body:
+            if isinstance(child, Page):
+                if pages_seen:
+                    lines.append("#pagebreak()")
+                pages_seen = True
+            lines.append(child.typst(ctx))
+        return "\n".join(lines) + "\n"
+
+    def html(self, ctx: _Context) -> str:
+        headers, footers, body = self._parts()
+        header = "".join(h.html(ctx) for h in headers)
+        footer = "".join(f.html(ctx) for f in footers)
+        sections: list[list[Node]] = [[]]
+        for child in body:
+            if isinstance(child, Page) and sections[-1]:
+                sections.append([])
+            sections[-1].append(child)
+        pages = "".join(
+            f'<section class="page"><header>{header}</header>'
+            f"{''.join(c.html(ctx) for c in section)}<footer>{footer}</footer></section>"
+            for section in sections
+        )
+        return (
+            '<!doctype html><html><head><meta charset="utf-8"><style>' + _CSS + "</style>"
+            f"</head><body>{pages}</body></html>"
+        )
+
+
+_CSS = (
+    "body{font-family:Georgia,serif;font-size:10pt;color:#111;margin:0;background:#eee}"
+    ".page{background:#fff;max-width:180mm;margin:8mm auto;padding:14mm 16mm}"
+    "table{border-collapse:collapse;width:100%;margin:3mm 0}th,td{text-align:left;padding:4px}"
+    "thead th{border-bottom:1px solid #333}.num{text-align:right}"
+    "table.totals{width:auto;margin-left:auto}table.pairs{width:auto}table.pairs th{padding-right:6mm}"
+    ".columns{display:flex;gap:8mm}.col{flex:1}hr{border:0;border-top:1px solid #aaa}"
+    "header,footer{color:#333}h1{font-size:16pt}p{margin:1mm 0}"
+)
+
+
+# ---------------------------------------------------------------- component functions
+
+
+def document(*children: Any, paper: str = "a4") -> Document:
+    """The root of a report: pages (and headers and footers repeated on each)."""
+    return Document(*children, paper=paper)
+
+
+def header(*children: Any) -> Header:
+    """Content at the top of every page."""
+    return Header(*children)
+
+
+def footer(*children: Any) -> Footer:
+    """Content at the bottom of every page (``page_number()`` shows ``n / total``)."""
+    return Footer(*children)
+
+
+def page(*children: Any) -> Page:
+    """Content starting on a new page."""
+    return Page(*children)
+
+
+def for_each(records: Iterable[Any], render: Callable[[Any], Any]) -> list[Node]:
+    """``render(record)`` for each record (typically one ``page`` each)."""
+    return _flatten(render(record) for record in records)
+
+
+def title(value: Any) -> Heading:
+    return Heading(value, 1)
+
+
+def heading(value: Any, level: int = 2) -> Heading:
+    return Heading(value, level)
+
+
+def text(value: Any, *, bold: bool = False, size: float | None = None,
+         align: str | None = None, muted: bool = False) -> Text:  # fmt: skip
+    """A paragraph of plain text."""
+    return Text(value, bold=bold, size=size, align=align, muted=muted)
+
+
+def field(record: BaseModel, name: str, *, label: bool = False, bold: bool = False) -> Text:
+    """One formatted field value (``label=True``: ``Label: value``)."""
+    value = format_field(record, name)
+    if label:
+        value = f"{record._fields[name].string}: {value}"
+    return Text(value, bold=bold)
+
+
+def fields(record: BaseModel, names: Sequence[str]) -> Pairs:
+    """Labels and values of a record's fields, in two columns."""
+    return Pairs(record, names)
+
+
+def totals(record: BaseModel, names: Sequence[str]) -> Pairs:
+    """Labels and values aligned right, below a table."""
+    return Pairs(record, names, totals=True)
+
+
+def table(records: BaseModel, cols: Sequence[str], headers: Sequence[str] | None = None) -> Table:
+    """One row per record, one column per field (numbers aligned right)."""
+    return Table(records, cols, headers)
+
+
+def columns(*children: Any) -> Columns:
+    """Children side by side, in equal columns."""
+    return Columns(*children)
+
+
+def image(data: bytes | None, width: float | None = 40) -> Image:
+    """A PNG, JPEG, GIF or SVG image (``width`` in millimetres)."""
+    return Image(data, width)
+
+
+def company_logo(company: BaseModel | None = None, width: float = 35) -> Image:
+    """The logo of ``company`` (default: the current company), if it has one."""
+    if company is None:
+        return _Lazy(None, width)
+    return Image(company.logo if company else None, width)
+
+
+class _Lazy(Image):
+    """``company_logo()`` without a company: filled in with ``env.company`` when rendered."""
+
+
+def address(record: BaseModel | None) -> Columns | Text | _Container:
+    """Name and address lines of a contact or company (the fields it has)."""
+    if not record:
+        return _Container()
+    record.ensure_one()
+    available = record._fields
+    lines: list[Node] = [Text(record.display_name, bold=True)]
+    lines.extend(
+        Text(record[name]) for name in ("street", "street2") if name in available and record[name]
+    )
+    place = " ".join(
+        str(record[name]) for name in ("zip", "city") if name in available and record[name]
+    )
+    if "state_id" in available and record.state_id:
+        place = (
+            f"{place}, {record.state_id.display_name}" if place else record.state_id.display_name
+        )
+    if place:
+        lines.append(Text(place))
+    if "country_id" in available and record.country_id:
+        lines.append(Text(record.country_id.display_name))
+    lines.extend(
+        Text(record[name], muted=True)
+        for name in ("email", "phone")
+        if name in available and record[name]
+    )
+    return _Container(*lines)
+
+
+def spacer(height: float = 4) -> Spacer:
+    return Spacer(height)
+
+
+def separator() -> Separator:
+    return Separator()
+
+
+def page_number() -> PageNumber:
+    return PageNumber()
+
+
+# ---------------------------------------------------------------- rendering
+
+
+def _fill_logos(node: Node, company: Any) -> None:
+    for child in getattr(node, "children", ()):
+        if isinstance(child, _Lazy):
+            child.data = company.logo if company else None
+        _fill_logos(child, company)
+
+
+def _root(tree: Any, env: Any) -> Document:
+    root = tree if isinstance(tree, Document) else Document(tree)
+    _fill_logos(root, env.company if env is not None else None)
+    return root
+
+
+def typst_source(tree: Any, env: Any = None) -> tuple[str, dict[str, bytes]]:
+    """The Typst source of a component tree and the image files it uses."""
+    ctx = _Context()
+    return _root(tree, env).typst(ctx), ctx.images
+
+
+def render_pdf(tree: Any, env: Any = None) -> bytes:
+    """Render a component tree to PDF with Typst."""
+    import typst
+
+    source, images = typst_source(tree, env)
+    with tempfile.TemporaryDirectory(prefix="modora-report-") as folder:
+        root = Path(folder)
+        for name, data in images.items():
+            (root / name).write_bytes(data)
+        main = root / "main.typ"
+        main.write_text(source, encoding="utf-8")
+        return typst.compile(str(main), root=str(root))  # type: ignore[return-value]
+
+
+def render_html(tree: Any, env: Any = None) -> str:
+    """Render a component tree to a standalone HTML page (preview, email bodies)."""
+    return _root(tree, env).html(_Context())
+
+
+# ---------------------------------------------------------------- definitions
+
+
+@dataclass
+class ReportDefinition:
+    """A report of an addon (made by :func:`report`)."""
+
+    id: str
+    model: str
+    name: str
+    func: Callable[[Any], Any]
+    filename: str | Callable[[Any], str] | None = None
+    module: str | None = None
+
+    @property
+    def xml_id(self) -> str:
+        return self.id if "." in self.id else f"{self.module}.{self.id}"
+
+    def __call__(self, docs: Any) -> Any:
+        return self.func(docs)
+
+    def build(self, docs: BaseModel) -> Any:
+        if docs._name != self.model:
+            raise ValueError(f"report {self.xml_id} prints {self.model}, not {docs._name}")
+        return self.func(docs)
+
+    def render(self, docs: BaseModel, format: str = "pdf") -> bytes:
+        """The report of ``docs`` as PDF bytes or UTF-8 HTML."""
+        tree = self.build(docs)
+        if format == "pdf":
+            return render_pdf(tree, docs.env)
+        if format == "html":
+            return render_html(tree, docs.env).encode()
+        raise ValueError(f"unknown report format {format!r} (pdf or html)")
+
+    def filename_for(self, docs: BaseModel, format: str = "pdf") -> str:
+        name = self.filename(docs) if callable(self.filename) and len(docs) == 1 else None
+        if name is None and isinstance(self.filename, str):
+            name = self.filename
+        stem = (name or self.name).rsplit(".", 1)[0] if name else self.name
+        for char in '/\\:*?"<>|\n\r':  # a file name, not a path
+            stem = stem.replace(char, "_")
+        return f"{stem}.{format}"
+
+
+def report(
+    *,
+    id: str,
+    model: str,
+    name: str,
+    filename: str | Callable[[Any], str] | None = None,
+) -> Callable[[Callable[[Any], Any]], ReportDefinition]:
+    """Declare a report: ``@report(id="report_order", model="shop.order", name="Order")``.
+
+    ``filename`` is a name or a function of the records (used when printing one record).
+    """
+
+    def decorate(func: Callable[[Any], Any]) -> ReportDefinition:
+        module = func.__module__
+        addon = module.split(".")[2] if module.startswith("modora.addons.") else None
+        return ReportDefinition(id, model, name, func, filename, addon)
+
+    return decorate
+
+
+def report_definitions(module: str) -> list[ReportDefinition]:
+    """The reports defined at module level in addon ``module``'s package."""
+    import sys
+
+    from modora.modules.discovery import import_addon
+
+    import_addon(module)
+    package = f"modora.addons.{module}"
+    found: dict[int, ReportDefinition] = {}
+    for name, loaded in list(sys.modules.items()):
+        if loaded is None or not (name == package or name.startswith(package + ".")):
+            continue
+        for value in vars(loaded).values():
+            if isinstance(value, ReportDefinition) and value.module == module:
+                found[id(value)] = value
+    return list(found.values())
+
+
+def registry_reports(registry: Any) -> dict[str, ReportDefinition]:
+    """The reports of a registry's modules by external id (a later module's report with the
+    same external id replaces the earlier one)."""
+    reports = registry.cache.get("reports")
+    if reports is None:
+        reports = {}
+        for module in registry.modules:
+            for definition in report_definitions(module):
+                reports[definition.xml_id] = definition
+        registry.cache["reports"] = reports
+    return reports
+
+
+def report_records(env: Any, module: str) -> list[Any]:
+    """Data operations storing the reports of ``module`` as ``sys.action`` records."""
+    from modora.data import record
+
+    return [
+        record(
+            definition.xml_id,
+            "sys.action",
+            name=definition.name,
+            type="report",
+            res_model=definition.model,
+            report=definition.xml_id,
+            view_mode=False,
+        )
+        for definition in report_definitions(module)
+        if definition.model in env.registry
+    ]

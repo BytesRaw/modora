@@ -25,6 +25,7 @@ import {
   useRefreshSession,
   useSession,
   viewTypes,
+  reportUrl,
 } from "@modora/core";
 import { ActionView, type Breadcrumb } from "@modora/views";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
@@ -465,6 +466,11 @@ function ActionPage() {
     const resolved = typeof next === "string" ? await loadAction(next) : next;
     if (resolved.type === "url" && resolved.url) {
       window.open(resolved.url, "_blank", "noopener");
+      return;
+    }
+    if (resolved.type === "report" && resolved.report) {
+      const ids = resolved.res_ids ?? (resolved.res_id ? [resolved.res_id] : []);
+      if (ids.length) window.open(reportUrl(resolved.report, ids), "_blank", "noopener");
       return;
     }
     go([...steps, { ref: actionRef(resolved), id: resolved.res_id ?? null }]);
