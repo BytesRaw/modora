@@ -1,0 +1,244 @@
+# SPDX-License-Identifier: Apache-2.0
+"""Checks of view architectures against their model (ARCHITECTURE §6.1).
+
+:func:`validate` raises :class:`ViewError` for a view that uses an unknown tag, attribute or
+field, nests nodes where they do not belong, names two nodes alike, or has a button calling a
+method that is not public. The message names the view and the path to the faulty node.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping
+from typing import TYPE_CHECKING, Any
+
+from modora.orm.api import is_public_method
+from modora.orm.client import _NOT_GROUPABLE, VIEW_TYPES
+
+if TYPE_CHECKING:
+    from modora.orm.fields import Field
+    from modora.orm.models import BaseModel
+    from modora.ui import Node
+
+__all__ = ["ViewError", "validate"]
+
+
+class ViewError(ValueError):
+    """A view architecture is invalid."""
+
+
+# Tags each view type may contain (subviews of x2many fields are checked as views of their own).
+_CONTENT = {
+    "form": {"header", "sheet", "group", "notebook", "page", "field", "button", "separator",
+             "label", "div"},
+    "list": {"field", "button"},
+    "search": {"field", "filter", "group_by", "separator"},
+    "kanban": {"field", "button", "div", "separator"},
+}  # fmt: skip
+_LEAVES = {"button", "separator", "label", "filter", "group_by"}
+_NAMED = {"field", "group", "notebook", "page", "separator", "div", "filter", "group_by"}
+
+_ATTRS: dict[str, set[str]] = {
+    "list": {"string", "editable", "default_order", "create", "delete", "limit", "class"},
+    "form": {"string", "create", "edit", "delete", "class"},
+    "search": {"string"},
+    "kanban": {"string", "default_group_by", "default_order", "quick_create", "create", "limit",
+               "class"},
+    "button": {"name", "string", "type", "class", "icon", "invisible", "context", "confirm",
+               "help"},
+    "header": {"invisible"},
+    "sheet": {"class"},
+    "group": {"name", "string", "col", "invisible", "class"},
+    "notebook": {"name", "invisible", "class"},
+    "page": {"name", "string", "invisible"},
+    "separator": {"name", "string", "invisible"},
+    "label": {"for", "string", "invisible", "class"},
+    "div": {"name", "invisible", "class"},
+    "filter": {"name", "string", "domain", "context", "help", "invisible"},
+    "group_by": {"name", "field", "string", "invisible"},
+}  # fmt: skip
+_FIELD_ATTRS = {"name", "string", "widget", "options", "invisible", "readonly", "required",
+                "domain", "context", "help", "placeholder"}  # fmt: skip
+_FIELD_EXTRA = {
+    "form": {"nolabel", "class"},
+    "list": {"sum", "avg", "optional", "column_invisible"},
+    "search": {"operator", "filter_domain"},
+    "kanban": {"class"},
+}
+_SEARCH_FIELD_ATTRS = {"name", "string", "operator", "filter_domain", "context", "invisible",
+                       "help"}  # fmt: skip
+
+_EXPRESSIONS = {"invisible", "readonly", "required", "column_invisible"}
+_DOMAINS = {"domain", "filter_domain"}
+_BOOLEANS = {"create", "delete", "edit", "quick_create", "nolabel"}
+_POSITIVE = {"limit", "col"}
+_CHOICES = {
+    "editable": ("top", "bottom"),
+    "optional": ("show", "hide"),
+    "type": ("object", "action"),
+}
+_NUMERIC = {"integer", "float", "monetary"}
+_X2MANY = {"one2many", "many2many"}
+
+
+def _label(node: Node) -> str:
+    key = node.attrs.get("name") or node.attrs.get("for")
+    return f"{node.tag}[{key}]" if isinstance(key, str) else node.tag
+
+
+def _check_value(where: str, name: str, value: Any) -> None:
+    if name in _EXPRESSIONS:
+        ok, expected = isinstance(value, bool | str), "a boolean or an expression"
+    elif name in _DOMAINS:
+        ok, expected = isinstance(value, list | str), "a domain list or an expression"
+    elif name == "context":
+        ok, expected = isinstance(value, Mapping | str), "an object or an expression"
+    elif name == "options":
+        ok, expected = isinstance(value, Mapping), "an object"
+    elif name in _BOOLEANS:
+        ok, expected = isinstance(value, bool), "a boolean"
+    elif name in _POSITIVE:
+        ok = isinstance(value, int) and not isinstance(value, bool) and value > 0
+        expected = "a positive integer"
+    elif name in _CHOICES:
+        ok, expected = value in _CHOICES[name], " or ".join(map(repr, _CHOICES[name]))
+    else:
+        ok, expected = isinstance(value, str) and bool(value), "a non-empty string"
+    if not ok:
+        raise ViewError(f"{where}: {name} must be {expected}, not {value!r}")
+
+
+class _Validator:
+    def __init__(self, view: str) -> None:
+        self.view = view
+
+    def fail(self, path: str, message: str) -> ViewError:
+        return ViewError(f"{self.view}: {path}: {message}")
+
+    def field(self, model: type[BaseModel], name: Any, path: str) -> Field[Any]:
+        field = model._fields.get(name) if isinstance(name, str) else None
+        if field is None:
+            raise self.fail(path, f"{model._name} has no field {name!r}")
+        return field
+
+    def check(self, arch: Node, model: type[BaseModel], view_type: str, path: str) -> None:
+        if arch.tag != view_type:
+            raise self.fail(path, f"a {view_type} view must start with <{view_type}>")
+        self.attributes(arch, view_type, model, path)
+        names: dict[tuple[str, str], str] = {}
+        for child in arch.children:
+            self.node(child, arch, model, view_type, f"{path} > {_label(child)}", names)
+
+    def attributes(self, node: Node, view_type: str, model: type[BaseModel], path: str) -> None:
+        if node.tag == "field":
+            allowed = (
+                _SEARCH_FIELD_ATTRS
+                if view_type == "search"
+                else _FIELD_ATTRS | _FIELD_EXTRA[view_type]
+            )
+        else:
+            allowed = _ATTRS[node.tag]
+        for name, value in node.attrs.items():
+            if name not in allowed:
+                raise self.fail(
+                    path,
+                    f"unknown attribute {name!r} on <{node.tag}> in a {view_type} view "
+                    f"(use {', '.join(sorted(allowed))})",
+                )
+            _check_value(path, name, value)
+        if node.tag == "kanban" and "default_group_by" in node.attrs:
+            self.groupable(model, node.attrs["default_group_by"], path)
+
+    def groupable(self, model: type[BaseModel], name: Any, path: str) -> None:
+        field = self.field(model, name, path)
+        if not field.column or field.type in _NOT_GROUPABLE:
+            raise self.fail(path, f"cannot group by {model._name}.{name} (not a stored column)")
+
+    def node(
+        self,
+        node: Node,
+        parent: Node,
+        model: type[BaseModel],
+        view_type: str,
+        path: str,
+        names: dict[tuple[str, str], str],
+    ) -> None:
+        tag = node.tag
+        if tag not in _CONTENT[view_type]:
+            raise self.fail(path, f"<{tag}> is not allowed in a {view_type} view")
+        if tag in ("header", "sheet"):
+            if parent.tag != "form":
+                raise self.fail(path, f"<{tag}> must be a direct child of <form>")
+            if (tag, "") in names:
+                raise self.fail(path, f"a form has one <{tag}>")
+            names[(tag, "")] = path
+        if (tag == "page") != (parent.tag == "notebook"):
+            raise self.fail(path, "<notebook> holds <page> nodes, and only those")
+        self.attributes(node, view_type, model, path)
+        name = node.attrs.get("name")
+        if tag in _NAMED and isinstance(name, str):
+            key = (tag, name)
+            if key in names:
+                raise self.fail(path, f"<{tag} name={name!r}> is already used at {names[key]}")
+            names[key] = path
+        if tag in _LEAVES and node.children:
+            raise self.fail(path, f"<{tag}> has no children")
+        if tag == "field":
+            self.field_node(node, model, view_type, path)
+            return
+        if tag == "button":
+            self.button(node, model, path)
+        elif tag == "label":
+            self.field(model, node.attrs.get("for"), path)
+        elif tag == "group_by":
+            self.groupable(model, node.attrs.get("field"), path)
+        elif tag == "filter" and "string" not in node.attrs:
+            raise self.fail(path, "a filter needs a string")
+        for child in node.children:
+            self.node(child, node, model, view_type, f"{path} > {_label(child)}", names)
+
+    def field_node(self, node: Node, model: type[BaseModel], view_type: str, path: str) -> None:
+        field = self.field(model, node.attrs.get("name"), path)
+        if view_type == "search" and not (field.store or field.search):
+            raise self.fail(path, f"{model._name}.{field.name} is not searchable")
+        for total in ("sum", "avg"):
+            if total in node.attrs and field.type not in _NUMERIC:
+                raise self.fail(path, f"{total} needs a numeric field, not a {field.type} field")
+        if not node.children:
+            return
+        if field.type not in _X2MANY or view_type in ("list", "search"):
+            raise self.fail(
+                path, "only One2many and Many2many fields of forms and kanban views hold subviews"
+            )
+        comodel = model.pool[field.comodel_name]  # type: ignore[attr-defined]
+        seen: set[str] = set()
+        for sub in node.children:
+            sub_path = f"{path} > {sub.tag}"
+            if sub.tag not in ("list", "form", "kanban"):
+                raise self.fail(sub_path, "the children of a field are list, form or kanban views")
+            if sub.tag in seen:
+                raise self.fail(sub_path, f"a second <{sub.tag}> subview")
+            seen.add(sub.tag)
+            self.check(sub, comodel, sub.tag, sub_path)
+
+    def button(self, node: Node, model: type[BaseModel], path: str) -> None:
+        name = node.attrs.get("name")
+        if node.attrs.get("type", "object") == "action":
+            if not isinstance(name, str) or "." not in name:
+                raise self.fail(path, "an action button names an external id (module.name)")
+        elif not isinstance(name, str) or not is_public_method(model, name):
+            raise self.fail(path, f"{model._name} has no public method {name!r}")
+
+
+def validate(
+    arch: Node, model: type[BaseModel], view_type: str | None = None, *, view: str = ""
+) -> None:
+    """Check ``arch`` as a view of the registry class ``model``; raise :class:`ViewError`.
+
+    ``view_type`` defaults to the root tag; ``view`` names the view in error messages.
+    """
+    view_type = view_type or arch.tag
+    if view_type not in VIEW_TYPES:
+        raise ViewError(
+            f"{view or model._name}: unknown view type {view_type!r} (use {', '.join(VIEW_TYPES)})"
+        )
+    _Validator(view or f"{model._name} {view_type} view").check(arch, model, view_type, view_type)

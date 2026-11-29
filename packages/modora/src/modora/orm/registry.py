@@ -20,7 +20,7 @@ from collections import defaultdict
 from collections.abc import Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import sqlalchemy as sa
 
@@ -36,6 +36,9 @@ from modora.orm.models import (
     Model,
     TransientModel,
 )
+
+if TYPE_CHECKING:
+    from modora.views import ViewDefinition
 
 __all__ = ["Registry", "ident", "module_of"]
 
@@ -89,6 +92,8 @@ class Registry(Mapping[str, type[BaseModel]]):
         self.onchange_methods: dict[str, dict[str, list[str]]] = {}
         self.constraint_messages: dict[str, str] = {}
         self.unique_indexes: list[tuple[str, tuple[str, ...], str | None]] = []
+        self.views: dict[str, ViewDefinition] = {}
+        """The ``@view`` methods of the models, by external id (:mod:`modora.views`)."""
         self.lock = threading.RLock()
         self.sequence = 0
         self.cache: dict[str, Any] = {}
@@ -248,6 +253,9 @@ class Registry(Mapping[str, type[BaseModel]]):
             self._wrap_create(cls)
         self._setup_relations()
         self._setup_triggers()
+        from modora.views import collect_views
+
+        self.views = collect_views(self)
 
     def _setup_fields(self, cls: type[BaseModel]) -> None:
         templates: dict[str, list[f.Field[Any]]] = {}

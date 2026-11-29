@@ -1,0 +1,240 @@
+# SPDX-License-Identifier: Apache-2.0
+"""Builders for view architectures (ARCHITECTURE §6.2).
+
+A view is a tree of :class:`Node` objects, each a tag, attributes and children, built by the
+functions of this module inside ``@view`` methods::
+
+    from modora import ui
+
+    ui.form(
+        ui.sheet(
+            ui.group(ui.field("name"), ui.field("customer_id"), name="main"),
+            ui.notebook(ui.page("Lines", ui.field("line_ids"), name="lines")),
+        ),
+    )
+
+Keyword arguments become attributes. A trailing underscore is dropped (``class_="btn-primary"``
+→ ``class``) and ``None`` values are left out. Attribute values are JSON values: strings,
+numbers, booleans, lists (tuples become lists) and objects with string keys. The tree's JSON
+form, :meth:`Node.to_json`, is the architecture the web client receives:
+``{"tag": "form", "attrs": {...}, "children": [...]}``.
+
+Which tags and attributes a view may use is checked by :func:`modora.views.validate`.
+"""
+
+from __future__ import annotations
+
+import builtins
+from collections.abc import Iterator, Mapping
+from typing import Any
+
+__all__ = [
+    "Node",
+    "button",
+    "div",
+    "field",
+    "filter",
+    "form",
+    "group",
+    "group_by",
+    "header",
+    "kanban",
+    "label",
+    "list",
+    "notebook",
+    "page",
+    "search",
+    "separator",
+    "sheet",
+]
+
+
+def _value(value: Any, where: str) -> Any:
+    if value is None or isinstance(value, str | bool | int | float):
+        return value
+    if isinstance(value, builtins.list | tuple):
+        return [_value(item, where) for item in value]
+    if isinstance(value, Mapping):
+        result = {}
+        for key, item in value.items():
+            if not isinstance(key, str):
+                raise TypeError(f"{where}: object keys must be strings, not {key!r}")
+            result[key] = _value(item, where)
+        return result
+    raise TypeError(f"{where}: {value!r} is not a JSON value")
+
+
+def _attrs(tag: str, attrs: Mapping[str, Any]) -> dict[str, Any]:
+    result: dict[str, Any] = {}
+    for key, value in attrs.items():
+        name = key[:-1] if key.endswith("_") else key
+        if value is not None:
+            result[name] = _value(value, f"<{tag} {name}>")
+    return result
+
+
+class Node:
+    """One element of a view architecture: ``tag``, ``attrs`` and ``children``.
+
+    Calling a node with more nodes returns a copy with them appended, so containers can be
+    written as ``ui.page("Lines", name="lines")(ui.field("line_ids"))``.
+    """
+
+    __slots__ = ("attrs", "children", "tag")
+
+    def __init__(
+        self, tag: str, attrs: Mapping[str, Any] | None = None, children: Any = ()
+    ) -> None:
+        self.tag = tag
+        self.attrs: dict[str, Any] = _attrs(tag, attrs or {})
+        self.children: builtins.list[Node] = []
+        for child in children:
+            if not isinstance(child, Node):
+                raise TypeError(f"<{tag}>: children must be ui nodes, not {child!r}")
+            self.children.append(child)
+
+    def __call__(self, *children: Node) -> Node:
+        return Node(self.tag, self.attrs, [*self.children, *children])
+
+    def __eq__(self, other: object) -> bool:
+        if not isinstance(other, Node):
+            return NotImplemented
+        return (self.tag, self.attrs, self.children) == (other.tag, other.attrs, other.children)
+
+    __hash__ = None  # type: ignore[assignment]  # mutable
+
+    def __repr__(self) -> str:
+        attrs = "".join(f" {k}={v!r}" for k, v in self.attrs.items())
+        inner = f"…{len(self.children)}" if self.children else ""
+        return f"<{self.tag}{attrs}>{inner}"
+
+    def iter(self) -> Iterator[Node]:
+        """This node and its descendants, depth first."""
+        yield self
+        for child in self.children:
+            yield from child.iter()
+
+    def to_json(self) -> dict[str, Any]:
+        """The ``{"tag", "attrs", "children"}`` form of the tree."""
+        return {
+            "tag": self.tag,
+            "attrs": dict(self.attrs),
+            "children": [child.to_json() for child in self.children],
+        }
+
+    @classmethod
+    def from_json(cls, data: Mapping[str, Any]) -> Node:
+        """The tree of a :meth:`to_json` result."""
+        return cls(
+            data["tag"],
+            data.get("attrs") or {},
+            [cls.from_json(child) for child in data.get("children") or ()],
+        )
+
+
+# ---------------------------------------------------------------- views
+def list(*children: Node, **attrs: Any) -> Node:
+    """A list view: ``field`` columns and ``button`` actions on each row.
+
+    Attributes: ``string``, ``editable`` (``"top"``/``"bottom"``: edit rows in place),
+    ``default_order``, ``create``, ``delete``, ``limit``.
+    """
+    return Node("list", attrs, children)
+
+
+def form(*children: Node, **attrs: Any) -> Node:
+    """A form view: an optional ``header``, then a ``sheet`` (or fields and layout nodes).
+
+    Attributes: ``string``, ``create``, ``edit``, ``delete``.
+    """
+    return Node("form", attrs, children)
+
+
+def search(*children: Node, **attrs: Any) -> Node:
+    """A search view: searchable ``field`` nodes, predefined ``filter`` and ``group_by``."""
+    return Node("search", attrs, children)
+
+
+def kanban(*children: Node, **attrs: Any) -> Node:
+    """A kanban view; its children are the layout of one card.
+
+    Attributes: ``string``, ``default_group_by``, ``default_order``, ``quick_create``,
+    ``create``, ``limit``.
+    """
+    return Node("kanban", attrs, children)
+
+
+# ---------------------------------------------------------------- content
+def field(name: str, *children: Node, **attrs: Any) -> Node:
+    """A field of the view's model. The children of a One2many or Many2many field are the
+    views (``ui.list``, ``ui.form``, ``ui.kanban``) used to show its records.
+
+    Common attributes: ``string``, ``widget``, ``options``, ``invisible``, ``readonly``,
+    ``required``, ``domain``, ``context``, ``help``, ``placeholder``; ``nolabel`` in forms;
+    ``sum``/``avg`` (the label of a total), ``optional`` (``"show"``/``"hide"``) and
+    ``column_invisible`` in lists; ``operator`` and ``filter_domain`` in search views.
+    """
+    return Node("field", {"name": name, **attrs}, children)
+
+
+def button(name: str, **attrs: Any) -> Node:
+    """A button. With ``type="object"`` (the default) ``name`` is a public method of the
+    model, called on the record; with ``type="action"`` it is the external id of an action.
+
+    Attributes: ``string``, ``type``, ``class_``, ``icon``, ``invisible``, ``context``,
+    ``confirm`` (a question asked first).
+    """
+    return Node("button", {"name": name, **attrs})
+
+
+def header(*children: Node, **attrs: Any) -> Node:
+    """The bar above a form's sheet: buttons and a status field."""
+    return Node("header", attrs, children)
+
+
+def sheet(*children: Node, **attrs: Any) -> Node:
+    """The main area of a form."""
+    return Node("sheet", attrs, children)
+
+
+def group(*children: Node, **attrs: Any) -> Node:
+    """Fields with their labels in columns; groups nest (``string``, ``col``, ``name``)."""
+    return Node("group", attrs, children)
+
+
+def notebook(*children: Node, **attrs: Any) -> Node:
+    """Tabs: its children are ``page`` nodes."""
+    return Node("notebook", attrs, children)
+
+
+def page(string: str, *children: Node, **attrs: Any) -> Node:
+    """One tab of a ``notebook``, titled ``string``."""
+    return Node("page", {"string": string, **attrs}, children)
+
+
+def separator(string: str | None = None, **attrs: Any) -> Node:
+    """A horizontal rule, with an optional title."""
+    return Node("separator", {"string": string, **attrs})
+
+
+def label(for_: str, **attrs: Any) -> Node:
+    """The label of field ``for_``, placed apart from the field (``string`` overrides it)."""
+    return Node("label", {"for": for_, **attrs})
+
+
+def div(*children: Node, **attrs: Any) -> Node:
+    """A plain container for layout (``class_``)."""
+    return Node("div", attrs, children)
+
+
+# ---------------------------------------------------------------- search
+def filter(name: str, string: str, **attrs: Any) -> Node:
+    """A predefined search filter (``domain``, ``context``, ``help``)."""
+    return Node("filter", {"name": name, "string": string, **attrs})
+
+
+def group_by(field: str, string: str | None = None, **attrs: Any) -> Node:
+    """A predefined grouping on a stored ``field`` (named ``group_by_<field>`` unless
+    ``name`` is given; ``string`` defaults to the field's label in the client)."""
+    attrs.setdefault("name", f"group_by_{field}")
+    return Node("group_by", {"field": field, "string": string, **attrs})

@@ -493,11 +493,10 @@ Framework services in `base`:
 ### 6.1 Pipeline
 ```mermaid
 flowchart LR
-    V["@view methods<br/>ui.form(...)"] -- install/upgrade --> T["ui node tree"]
-    T --> L["lxml tree<br/>(validate: fields exist, names unique)"]
-    L --> E["expression compiler<br/>invisible / readonly / required / domain → JSON AST"]
+    V["@view methods<br/>ui.form(...)"] -- install/upgrade --> T["ui node tree<br/>(validate: fields exist, names unique)"]
+    T --> E["expression compiler<br/>invisible / readonly / required / domain → JSON AST"]
     E --> J["sys.view row<br/>arch (JSON), inherit_id, mode, priority"]
-    J -- first read --> M["combine primary + inherited (xpath on lxml)"]
+    J -- first read --> M["combine primary + inherited (xpath on lxml), validate"]
     M --> K["cache (view, registry seq, lang)"]
     K --> F["get_views RPC → React"]
 ```
@@ -549,6 +548,17 @@ class ShopOrder(models.Model):
             ui.group_by("customer_id"),
         )
 ```
+
+A view method runs when its module is installed or upgraded, on an empty recordset of the model, and returns a tree of `modora.ui` nodes. Keyword arguments become attributes (a trailing underscore is dropped, `class_` → `class`; `None` is left out) and attribute values are JSON values. The tree's JSON form, `{"tag", "attrs", "children"}`, is what the client receives. View methods are never callable over RPC.
+
+- **`@view` options:** `id` (the external id is `<module>.<id>`), `type` (`list`, `form`, `search`, `kanban`; an inheriting view takes the type of the view it inherits), `inherit_id` (`module.name`, or `name` in the same module), `mode` (`extension`, the default with `inherit_id`: changes to the inherited view; `primary`: a view of its own, which with `inherit_id` starts from the inherited architecture) and `priority` (default 16; among the primary views of a type the lowest opens first).
+- **Collection:** the registry collects the `@view` methods of each model definition into `registry.views`, by external id. A definition must belong to an addon, abstract models have no views, and each definition runs its own method, so an extension may reuse a method name without replacing the other module's view.
+- **Validation** (`modora.views.validate`, when a primary view is built; an inheriting view is checked once combined with its parent, §6.3). Errors name the view and the path to the node: `shop.order_form: form > sheet > group[main] > field[nope]: shop.order has no field 'nope'`.
+  - Tags per view type: forms use `header`, `sheet`, `group`, `notebook`/`page`, `field`, `button`, `separator`, `label`, `div`; lists `field`, `button`; search views `field`, `filter`, `group_by`, `separator`; kanban cards `field`, `button`, `div`, `separator`. `header` and `sheet` appear once, directly under `form`, and pages only inside notebooks.
+  - Attributes are checked per tag and view type, and so are their values: `invisible`/`readonly`/`required`/`column_invisible` take a boolean or an expression (§6.2's strings, compiled by P6.2), `domain`/`filter_domain` a list or an expression, `context` an object or an expression, `options` an object.
+  - Fields must exist on the model. One2many and Many2many fields of forms and kanban views may hold `list`/`form`/`kanban` subviews, checked against the comodel. `sum`/`avg` need numeric fields, search fields must be searchable, and `group_by` and `default_group_by` need stored, groupable columns.
+  - Buttons call a public method of the model (`type="object"`, the default) or name an action's external id (`type="action"`).
+  - Each `(tag, name)` pair appears once per view, because inheritance selects nodes by name. Buttons are exempt, and subviews have their own scope.
 
 ### 6.3 Inheriting views from another module
 ```python

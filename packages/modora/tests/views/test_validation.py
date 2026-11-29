@@ -1,0 +1,175 @@
+# SPDX-License-Identifier: Apache-2.0
+from __future__ import annotations
+
+import pytest
+
+from modora import ui
+from modora.orm import Registry
+from modora.ui import Node
+from modora.views import ViewError, validate
+
+
+def check(registry: Registry, arch: Node, model: str = "shop.order") -> None:
+    validate(arch, registry[model], view="shop.test_view")
+
+
+def fails(registry: Registry, arch: Node, match: str, model: str = "shop.order") -> None:
+    with pytest.raises(ViewError, match=match):
+        check(registry, arch, model)
+
+
+def test_valid_views(registry: Registry) -> None:
+    check(
+        registry,
+        ui.form(
+            ui.header(
+                ui.button("action_confirm", string="Confirm", class_="btn-primary",
+                          invisible="state != 'draft'"),
+                ui.button("shop.action_report", type="action", string="Print"),
+                ui.field("state", widget="statusbar"),
+            ),
+            ui.sheet(
+                ui.group(
+                    ui.group(ui.field("name"), ui.field("customer_id"), name="main"),
+                    ui.group(ui.field("date"), ui.field("amount_total"), name="totals"),
+                ),
+                ui.notebook(
+                    ui.page("Lines",
+                        ui.field("line_ids",
+                            ui.list(ui.field("product"), ui.field("quantity"),
+                                    ui.field("price", sum="Total"), editable="bottom"),
+                            ui.form(ui.group(ui.field("product"), ui.field("price"))),
+                        ),
+                        name="lines"),
+                    ui.page("Notes", ui.label("note"), ui.field("note", nolabel=True),
+                            name="notes"),
+                ),
+                ui.separator("More"),
+                ui.div(class_="footer"),
+            ),
+        ),
+    )  # fmt: skip
+    check(
+        registry,
+        ui.list(
+            ui.field("name"),
+            ui.field("amount_total", sum="Total", optional="show"),
+            ui.field("state", column_invisible=False, widget="badge"),
+            ui.button("action_confirm", icon="check"),
+            editable="top",
+            limit=80,
+            default_order="date desc",
+        ),
+    )
+    check(
+        registry,
+        ui.search(
+            ui.field("name"),
+            ui.field("customer_id", operator="child_of"),
+            ui.filter("draft", "Draft", domain=[("state", "=", "draft")]),
+            ui.separator(),
+            ui.group_by("customer_id"),
+            ui.group_by("state"),
+        ),
+    )
+    check(
+        registry,
+        ui.kanban(
+            ui.div(ui.field("name"), ui.field("state", widget="badge"), class_="card"),
+            ui.button("action_confirm"),
+            default_group_by="state",
+        ),
+    )
+
+
+def test_fields_and_paths(registry: Registry) -> None:
+    fails(
+        registry,
+        ui.form(ui.sheet(ui.group(ui.field("nope"), name="main"))),
+        r"shop\.test_view: form > sheet > group\[main\] > field\[nope\]: "
+        r"shop\.order has no field 'nope'",
+    )
+    fails(registry, ui.form(ui.label("nope")), "has no field 'nope'")
+    fails(
+        registry,
+        ui.form(ui.field("line_ids", ui.list(ui.field("customer_id")))),
+        r"field\[line_ids\] > list > field\[customer_id\]: shop\.order\.line has no field",
+    )
+    fails(registry, ui.list(ui.field("name", sum="Total")), "sum needs a numeric field")
+
+
+def test_unique_names(registry: Registry) -> None:
+    fails(
+        registry,
+        ui.form(ui.field("name"), ui.group(ui.field("name"))),
+        r"<field name='name'> is already used at form > field\[name\]",
+    )
+    fails(registry, ui.form(ui.group(name="a"), ui.group(name="a")), "already used")
+    fails(registry, ui.search(ui.filter("a", "A"), ui.filter("a", "B")), "already used")
+    # the same name on another tag, in a subview, or on two buttons is fine
+    check(
+        registry,
+        ui.form(
+            ui.group(ui.field("name"), name="name"),
+            ui.field("line_ids", ui.list(ui.field("order_id")), ui.form(ui.field("order_id"))),
+            ui.button("action_confirm"),
+            ui.button("action_confirm", string="Again"),
+        ),
+    )
+
+
+def test_structure(registry: Registry) -> None:
+    with pytest.raises(ViewError, match="must start with <form>"):
+        validate(ui.list(ui.field("name")), registry["shop.order"], "form")
+    with pytest.raises(ViewError, match="unknown view type 'tree'"):
+        validate(Node("tree"), registry["shop.order"])
+    fails(registry, ui.list(ui.group(ui.field("name"))), "<group> is not allowed in a list view")
+    fails(registry, ui.search(ui.div()), "<div> is not allowed in a search view")
+    fails(registry, ui.form(ui.page("A")), "<notebook> holds <page> nodes")
+    fails(registry, ui.form(ui.notebook(ui.group())), "<notebook> holds <page> nodes")
+    fails(registry, ui.form(ui.sheet(ui.header())), "must be a direct child of <form>")
+    fails(registry, ui.form(ui.sheet(), ui.sheet()), "a form has one <sheet>")
+    fails(registry, ui.form(Node("button", {"name": "action_confirm"}, [ui.div()])), "no children")
+
+
+def test_subviews(registry: Registry) -> None:
+    fails(registry, ui.form(ui.field("customer_id", ui.form())), "hold subviews")
+    fails(registry, ui.list(ui.field("line_ids", ui.list())), "hold subviews")
+    fails(registry, ui.form(ui.field("line_ids", ui.group())), "list, form or kanban views")
+    fails(registry, ui.form(ui.field("line_ids", ui.list(), ui.list())), "a second <list>")
+
+
+def test_attributes(registry: Registry) -> None:
+    fails(registry, ui.list(ui.field("name", sumx="T")), "unknown attribute 'sumx' on <field>")
+    fails(registry, ui.form(ui.field("name", sum="T")), "unknown attribute 'sum'")
+    fails(registry, ui.search(ui.field("name", widget="x")), "unknown attribute 'widget'")
+    fails(registry, ui.form(ui.sheet(name="x")), "unknown attribute 'name' on <sheet>")
+    fails(registry, ui.form(ui.field("name", invisible=1)), "invisible must be a boolean or an")
+    fails(registry, ui.form(ui.field("name", options="x")), "options must be an object")
+    fails(registry, ui.list(editable="middle"), "editable must be 'top' or 'bottom'")
+    fails(registry, ui.list(limit=0), "limit must be a positive integer")
+    fails(registry, ui.list(create="yes"), "create must be a boolean")
+    fails(registry, ui.form(ui.field("name", string="")), "string must be a non-empty string")
+    fails(registry, ui.search(ui.filter("a", "A", domain=5)), "domain must be a domain list")
+
+
+def test_buttons(registry: Registry) -> None:
+    fails(registry, ui.form(ui.button("action_nope")), "has no public method 'action_nope'")
+    fails(registry, ui.form(ui.button("_internal")), "no public method '_internal'")
+    fails(registry, ui.form(ui.button("recompute_all")), "no public method 'recompute_all'")
+    fails(registry, ui.form(ui.button("name")), "no public method 'name'")
+    fails(registry, ui.form(ui.button("report", type="action")), r"external id \(module\.name\)")
+    fails(registry, ui.form(ui.button("x", type="url")), "type must be 'object' or 'action'")
+
+
+def test_search_and_grouping(registry: Registry) -> None:
+    fails(
+        registry,
+        ui.search(ui.field("order_count")),
+        "contact.contact.order_count is not searchable",
+        model="contact.contact",
+    )
+    fails(registry, ui.search(ui.group_by("note")), r"cannot group by shop\.order\.note")
+    fails(registry, ui.search(ui.group_by("line_ids")), "cannot group by")
+    fails(registry, ui.kanban(default_group_by="nope"), "has no field 'nope'")
+    fails(registry, ui.search(Node("filter", {"name": "a"})), "a filter needs a string")

@@ -16,7 +16,7 @@
 | P3 | Module system and data loader | — | ☑ (5/5; green on SQLite and PostgreSQL 17) |
 | P4 | `base` addon + shell | **M1: `modora shell` on SQLite and PostgreSQL** | ☑ (6/6; M1 reached; green on SQLite and PostgreSQL 18, 276 tests) |
 | P5 | Server, sessions, RPC, REST | — | ☑ (8/8; green on SQLite and PostgreSQL 18, 350+ tests) |
-| P6 | Views and React client | **M2: `contact` app usable in the browser** | ☐ |
+| P6 | Views and React client | **M2: `contact` app usable in the browser** | ◐ (1/9) |
 | P7 | Platform services | — | ☐ |
 | P8 | Reference apps | **M3: `shop` app: order → confirm → PDF → email** | ☐ |
 | P9 | Performance and Rust | **M4: published benchmarks** | ☐ |
@@ -82,7 +82,7 @@
 - [x] **P5.8** Attachment download/upload streaming. (`modora.http.content`: file store files streamed after the commit with Range, ETag/304 and forced downloads for HTML/SVG/XML; `/web/content/<model>/<id>/<field>`; uploads streamed into the file store with `FileStore.write_stream`.)
 
 ## P6: Views and React client (Milestone M2)
-- [ ] **P6.1** `ui.*` builders + `@view` decorator + validation (fields exist, names unique).
+- [x] **P6.1** `ui.*` builders + `@view` decorator + validation (fields exist, names unique). (`modora.ui` nodes with a `{"tag", "attrs", "children"}` JSON form; `@view(id, type, inherit_id, mode, priority)` methods collected per model definition into `registry.views`; `modora.views.validate` checks tags, attributes and values per view type, fields (subviews against the comodel), buttons and unique names, with the path in errors. Inheriting views are validated once combined, P6.3.)
 - [ ] **P6.2** Expression language → JSON AST (server-side parser + shared test vectors for the client evaluator).
 - [ ] **P6.3** `sys.view` storage, inheritance engine (lxml xpath + `ui.after`/`before`/`inside`/`replace`/`attributes`), combine-on-read cache keyed on (view, registry sequence, lang).
 - [ ] **P6.4** Frontend scaffold: Vite + React 19 + TS, TanStack Query/Router, RPC client, session, action manager, menus (`sys.menu`), window actions (`sys.action`).
