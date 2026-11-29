@@ -2,9 +2,9 @@
 """Shop orders and their lines (ARCHITECTURE §4.1).
 
 An order starts as a draft named ``New``; saving it takes the next ``SO00001`` number of the
-``shop.order`` sequence. Confirming it checks it has lines, then emails the customer the
-confirmation template with the printed order attached: the message appears in the order's
-chatter at once and a job sends it.
+``shop.order`` sequence (one sequence update per batch). Confirming it checks it has lines and
+queues a job that posts the confirmation email with the printed order attached to the order's
+chatter; posting it queues its sending, by another job.
 """
 
 from __future__ import annotations
@@ -64,10 +64,11 @@ class ShopOrder(models.Model):
             raise ValidationError(_("Order %s has no lines.", order.name))
 
     def create(self, vals_list: list[dict[str, Any]]) -> Any:  # a list: create is batch
-        sequence = self.env["sys.sequence"].sudo()
-        for vals in vals_list:
-            if not vals.get("name") or vals.get("name") == "New":
-                vals["name"] = sequence.next_by_code("shop.order") or "New"
+        unnamed = [vals for vals in vals_list if not vals.get("name") or vals["name"] == "New"]
+        if unnamed:  # one sequence update for the whole batch
+            numbers = self.env["sys.sequence"].sudo().next_many_by_code("shop.order", len(unnamed))
+            for vals, number in zip(unnamed, numbers, strict=True):
+                vals["name"] = number
         return super().create(vals_list)
 
     @api.onchange("customer_id")
@@ -82,10 +83,17 @@ class ShopOrder(models.Model):
             if order.state != "draft":
                 raise UserError(_("Only draft orders can be confirmed (%s is not).", order.name))
         self.write({"state": "confirmed"})
-        self.flush_model()
-        for order in self:
-            if order.customer_id:
-                order.message_subscribe([order.customer_id.id])
+        self._subscribe({order.id: order.customer_id.ids for order in self})  # customers follow
+        # the email and its PDF are rendered by a job worker: confirming stays fast
+        self.with_delay(
+            queue="mail", priority=15, description="Send order confirmations"
+        )._send_confirmation()
+        return True
+
+    @api.private
+    def _send_confirmation(self) -> bool:
+        """Post the confirmation email (template + printed order) of confirmed orders."""
+        for order in self.filtered(lambda o: o.state in ("confirmed", "done")):
             order.message_post_with_template("shop.mail_order_confirmation")
         return True
 

@@ -104,24 +104,33 @@ class SysSequence(models.Model):
     @api.private
     def next_value(self) -> str:
         """Take the next number of this sequence and return the formatted reference."""
+        return self.next_values(1)[0]
+
+    @api.private
+    def next_values(self, count: int) -> list[str]:
+        """Take the next ``count`` numbers at once (one ``UPDATE``, for batch creates)."""
         self.ensure_one()
+        if count < 1:
+            return []
         sequence = self.sudo()
         sequence.flush_recordset(["number_next", "number_increment"])
         table = sequence._sa_table
+        step = table.c.number_increment
         stmt = (
             sa.update(table)
             .where(table.c.id == sequence.id)
-            .values(number_next=table.c.number_next + table.c.number_increment)
-            .returning(table.c.number_next - table.c.number_increment)
+            .values(number_next=table.c.number_next + step * count)
+            .returning(table.c.number_next - step * count, step)
         )
-        number = self.env.cr.execute(stmt).scalar_one()
+        row: Any = self.env.cr.execute(stmt).one()
+        first, increment = row
         sequence.invalidate_recordset(["number_next"], flush=False)
         moment = self._moment()
-        return (
-            interpolate(sequence.prefix, moment)
-            + str(number).zfill(sequence.padding)
-            + interpolate(sequence.suffix, moment)
-        )
+        prefix, suffix = interpolate(sequence.prefix, moment), interpolate(sequence.suffix, moment)
+        return [
+            prefix + str(first + i * increment).zfill(sequence.padding) + suffix
+            for i in range(count)
+        ]
 
     @api.private
     def next_by_code(self, code: str) -> str:
@@ -130,6 +139,15 @@ class SysSequence(models.Model):
         A sequence of the company wins over one without company. Raises
         :class:`~modora.exceptions.MissingError` when there is none.
         """
+        return self._by_code(code).next_value()
+
+    @api.private
+    def next_many_by_code(self, code: str, count: int) -> list[str]:
+        """The next ``count`` references of sequence ``code`` (one ``UPDATE``)."""
+        return self._by_code(code).next_values(count)
+
+    @api.private
+    def _by_code(self, code: str) -> Any:
         company = self.env.company
         candidates = self.sudo().search(
             [("code", "=", code), ("company_id", "in", [*company.ids, None])], order="id"
@@ -137,4 +155,4 @@ class SysSequence(models.Model):
         chosen = candidates.filtered(lambda s: s.company_id)[:1] or candidates[:1]
         if not chosen:
             raise MissingError(f"No sequence with code {code!r}.")
-        return chosen.next_value()
+        return chosen

@@ -117,3 +117,89 @@ def sync_id_sequence(cr: Any, table: sa.Table) -> None:
     largest = sa.select(sa.func.max(table.c.id)).scalar_subquery()
     sequence = sa.func.pg_get_serial_sequence(table.name, "id")
     cr.execute(sa.select(sa.func.setval(sequence, sa.func.greatest(largest, 1))))
+
+
+INSERT_PAGE = 1000
+"""Rows per INSERT statement (the same on every database, so query counts match)."""
+
+
+def insert_returning_ids(cr: Any, table: sa.Table, rows: list[dict[str, Any]]) -> list[int]:
+    """Insert ``rows`` (dicts with the same keys) and return their ids in row order.
+
+    PostgreSQL inserts each page with ``INSERT … SELECT … FROM unnest(:col1, :col2, …) WITH
+    ORDINALITY ORDER BY ordinality``: one array parameter per column instead of one parameter
+    per value, which the driver would otherwise have to parse for every page (an INSERT of
+    1,000 rows of 25 columns has 25,000 placeholders; ARCHITECTURE §12). Other databases use
+    a multi-row ``INSERT``. Either way ids are assigned in row order, so the sorted returned
+    ids map back to the rows (``RETURNING`` order itself is unspecified).
+    """
+    if not rows:
+        return []
+    columns = sorted(rows[0])
+    ids: list[int] = []
+    for start in range(0, len(rows), INSERT_PAGE):
+        page = rows[start : start + INSERT_PAGE]
+        if cr.dialect == "postgresql" and len(page) > 1 and columns:
+            arrays = [
+                sa.cast(
+                    sa.bindparam(
+                        f"c{i}", [row[name] for row in page], type_=ARRAY(table.c[name].type)
+                    ),
+                    ARRAY(table.c[name].type),
+                )
+                for i, name in enumerate(columns)
+            ]
+            source = (
+                sa.func.unnest(*arrays)
+                .table_valued(*columns, with_ordinality="ordinality")
+                .render_derived(name="rows")
+            )
+            select = sa.select(*[source.c[name] for name in columns]).order_by(source.c.ordinality)
+            stmt = sa.insert(table).from_select(columns, select).returning(table.c.id)
+            ids += sorted(cr.execute(stmt).scalars().all())
+        else:
+            stmt = sa.insert(table).returning(table.c.id)
+            ids += sorted(cr.execute(stmt, page).scalars().all())
+    return ids
+
+
+def update_rows(
+    cr: Any, table: sa.Table, columns: tuple[str, ...], rows: list[dict[str, Any]]
+) -> None:
+    """Set ``columns`` of many rows by id (each row: ``{"_id": id, column: value, …}``).
+
+    PostgreSQL runs one ``UPDATE … FROM unnest(:ids, :col1, …)`` per page of rows: array
+    parameters, so the server plans one statement instead of running it once per row (2.7 times
+    faster than a pipelined ``executemany`` for 10,000 rows; ARCHITECTURE §12). Other databases
+    run the statement for each row (``executemany``).
+    """
+    if not rows:
+        return
+    if cr.dialect != "postgresql" or len(rows) == 1:
+        stmt = (
+            sa.update(table)
+            .where(table.c.id == sa.bindparam("_id"))
+            .values({name: sa.bindparam(name) for name in columns})
+        )
+        cr.execute(stmt, rows)
+        return
+    for start in range(0, len(rows), INSERT_PAGE * 10):
+        page = rows[start : start + INSERT_PAGE * 10]
+        arrays = [sa.cast(sa.bindparam("ids", [row["_id"] for row in page], type_=ARRAY(sa.Integer())),
+                          ARRAY(sa.Integer()))]  # fmt: skip
+        arrays += [
+            sa.cast(
+                sa.bindparam(f"c{i}", [row[name] for row in page], type_=ARRAY(table.c[name].type)),
+                ARRAY(table.c[name].type),
+            )
+            for i, name in enumerate(columns)
+        ]
+        source = (
+            sa.func.unnest(*arrays).table_valued("_id", *columns).render_derived(name="changes")
+        )
+        stmt = (
+            sa.update(table)
+            .where(table.c.id == source.c["_id"])
+            .values({name: source.c[name] for name in columns})
+        )
+        cr.execute(stmt)

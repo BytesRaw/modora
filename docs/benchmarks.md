@@ -1,0 +1,75 @@
+# Modora benchmarks
+
+Measured 2026-11-29 on the development server: Linux x86-64 (4 vCPU, AMD EPYC), Python 3.14.10,
+SQLite 3.54.1, PostgreSQL 18.6 on localhost. Numbers from one machine do not carry over to
+another; rerun the scripts below to compare on yours. CI gates regressions with an A/B run
+of the same suites on the same runner (`tools/bench/ab.py`), never with recorded numbers.
+
+## Profile of the reference flows (PLAN P9.1)
+
+The flows are what users and programs do with the `shop` app (`tools/bench/flows.py`): open a
+list of 80, 1,000 or 10,000 orders (`search_read_spec`, as the web client), open 100 order
+forms with their lines (`read_spec`, a cold cache each time), confirm 1,000 orders, read three
+dashboard groupings over 10,000 orders, import 50,000 contacts, on 10,000 generated orders of
+200 customers with 1 to 5 lines each. They run as the admin user (access rules apply).
+
+```bash
+uv run --group bench python tools/bench/profile_flows.py --pg-url postgresql://…/modora_bench
+uv run --group bench python tools/bench/profile_flows.py            # SQLite
+```
+
+For each flow the script reports wall time, SQL statements and the time spent in them, and,
+with pyinstrument sampling, the functions with the most self time.
+
+### Before and after, PostgreSQL 18
+
+| Flow | Before: ms (queries) | After: ms (queries) | |
+|---|---:|---:|---:|
+| create 10,000 orders with 30,000 lines | 153,500 | 10,500 | 14.6× |
+| list load: 80 orders | 192 (15) | 71 (9) | 2.7× |
+| list load: 1,000 orders | 235 (15) | 72 (5) | 3.3× |
+| list load: 10,000 orders | 506 (15) | 417 (5) | 1.2× |
+| form load: 100 orders with lines | 19,736 (2,006) | 5,009 (606) | 3.9× |
+| confirm 100 orders | 13,582 (1,236) | — | |
+| confirm 1,000 orders | about 136,000 (12,000) | 286 (12) | about 475× |
+| dashboards: 3 `read_group` over 10,000 orders | 126 (12) | 88 (4) | 1.4× |
+| import 50,000 contacts | 45,298 (62) | 14,220 (52) | 3.2× |
+
+(*Confirm 1,000* before is ten times the measured *confirm 100*; the confirmation email and its
+PDF are now rendered by a job worker, so the after column does not include them: a worker
+renders an order's email and PDF in about 35 ms.)
+
+### The ten hot spots
+
+1. **Multi-row `INSERT` on PostgreSQL.** A page of 1,000 rows of 25 columns is a statement
+   with 25,000 placeholders, which psycopg parses again for every page (`_split_query`,
+   `_query2pg_nocache`: 21% of all sampled time): about 640 ms per page. *Fixed:* inserts send
+   one array per column, `INSERT … SELECT … FROM unnest(…) WITH ORDINALITY`
+   (`modora.db.functions.insert_returning_ids`): 4.4× for 20,000 rows of 8 columns, and the
+   bulk of the gains above for creates and imports.
+2. **Access rules recomputed in every transaction.** Each request read the rules and walked
+   the user's implied groups one level per query: about 10 queries and over half of a form
+   load. *Fixed:* `sys.access` keeps an `AccessSnapshot` per registry, checked against an
+   access stamp in the database (one query per transaction) that changes to rules, groups and
+   memberships bump at commit.
+3. **Record checks when a rule allows everything.** Taking the snapshot path first returned an
+   always-true rule instead of "no rule", so every read ran a pointless record query (caught
+   by this profile). *Fixed:* a granting rule without domain means no record rule.
+4. **One sequence `UPDATE` per created order.** *Fixed:* `sys.sequence.next_many_by_code(code,
+   count)` reserves a batch of numbers in one statement; `shop.order.create` uses it.
+5. **Rendering the confirmation inline.** `action_confirm` rendered the template and a PDF per
+   order (Typst, about 35 ms each) inside the user's request. *Fixed:* confirming queues one job
+   for the batch, which posts the emails (whose sending is another job).
+6. **Followers added one record at a time** (2 queries per confirmed order). *Fixed:*
+   `mail.thread._subscribe({record: contacts})` adds them for a batch in two queries.
+7. **Batched `UPDATE`s on PostgreSQL** ran as a pipelined `executemany`. *Fixed:* flushes send
+   `UPDATE … FROM unnest(:ids, :col…)` (`update_rows`), 2.7× for 10,000 rows (ARCHITECTURE §12).
+8. **Building 10,000 rows of a list in Python** (`read_spec`: 376 of 417 ms for 10,000 orders)
+   — open; it is the candidate the speedups crate measures (P9.4).
+9. **Statement construction per read**: SQLAlchemy Core builds and compiles each `SELECT` of a
+   form's reads (`Query.select`, `_memoized_property`, `_generate_cache_key`): most of the 36 ms
+   of Python per form load — open.
+10. **Converting import cells** (`data_exchange._convert`: 0.9 s of 14 s for 50,000 rows) and
+    **psycopg dumping arrays element by element** (`_dump_list`: 1.2 s) — small; no change.
+
+The remaining time of the PostgreSQL flows is mostly round trips (`psycopg wait`: 22%).

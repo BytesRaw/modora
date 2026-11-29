@@ -34,7 +34,7 @@ def stack(registry) -> Iterator[tuple[TestClient, JobRunner]]:
         databases=StaticDatabases({"shop": registry.database}),
         registries=registries,
     )
-    runner = JobRunner(registries, [registry.database])
+    runner = JobRunner(registries, [registry.database], queues=["mail"])
     with TestClient(server.app(), headers={"X-Modora-Database": "shop"}) as client:
         yield client, runner
     registries.close()
@@ -74,9 +74,11 @@ def test_order_confirm_pdf_email_over_rpc(stack, registry):
         pdf = client.get(f"/report/pdf/shop.report_order/{order_id}")
         assert pdf.status_code == 200 and pdf.content.startswith(b"%PDF")
 
+        # a job worker renders the email with the PDF, queues it, then sends it
+        assert runner.run_pending(limit=1) == 1
         chatter = rpc(client, "shop.order", "message_fetch", ids=[order_id])
         [email] = [m for m in chatter["messages"] if m["message_type"] == "email"]
-        assert email["email_state"] == "outgoing"  # queued, not sent by the request
+        assert email["email_state"] == "outgoing"  # queued, not sent yet
         assert [a["name"] for a in email["attachments"]] == [f"Order-{order['name']}.pdf"]
         assert not sink.received
 

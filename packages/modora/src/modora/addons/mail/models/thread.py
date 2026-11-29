@@ -203,22 +203,30 @@ class MailThread(models.AbstractModel):
     def message_subscribe(self, contact_ids: Sequence[int]) -> bool:
         """Make contacts follow the records (they receive the comments by email)."""
         self.check_access("read")
-        followers = self.env["mail.follower"].sudo()
-        existing = followers.search(
-            [("res_model", "=", self._name), ("res_id", "in", self.ids),
-             ("contact_id", "in", list(contact_ids))]
+        self._subscribe({record.id: list(contact_ids) for record in self})
+        return True
+
+    @api.private
+    def _subscribe(self, followers: dict[int, Sequence[int]]) -> None:
+        """Add followers per record, ``{record id: contact ids}``, in two queries."""
+        model = self.env["mail.follower"].sudo()
+        contacts = {cid for ids in followers.values() for cid in ids}
+        if not followers or not contacts:
+            return
+        existing = model.search(
+            [("res_model", "=", self._name), ("res_id", "in", list(followers)),
+             ("contact_id", "in", sorted(contacts))]
         )  # fmt: skip
         have = {(f.res_id, f.contact_id.id) for f in existing}
         new = [
-            {"res_model": self._name, "res_id": record.id, "contact_id": cid}
-            for record in self
-            for cid in dict.fromkeys(contact_ids)
-            if (record.id, cid) not in have
+            {"res_model": self._name, "res_id": record_id, "contact_id": cid}
+            for record_id, ids in followers.items()
+            for cid in dict.fromkeys(ids)
+            if (record_id, cid) not in have
         ]
         if new:
-            followers.create(new)
-            self._notify_thread("mail.follower/changed", {})
-        return True
+            model.create(new)
+            self.browse(list(followers))._notify_thread("mail.follower/changed", {})
 
     def message_unsubscribe(self, contact_ids: Sequence[int]) -> bool:
         """Stop contacts from following the records."""

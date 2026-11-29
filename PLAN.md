@@ -19,7 +19,7 @@
 | P6 | Views and React client | **M2: `contact` app usable in the browser** | ☑ (12/12; M2 reached; end-to-end tests green on SQLite and PostgreSQL 18) |
 | P7 | Platform services | — | ☑ (8/8; green on SQLite and PostgreSQL 18) |
 | P8 | Reference apps | **M3: `shop` app: order → confirm → PDF → email** | ◐ (3/4; M3 reached; end-to-end tests green on SQLite and PostgreSQL 18) |
-| P9 | Performance and Rust | **M4: published benchmarks** | ☐ |
+| P9 | Performance and Rust | **M4: published benchmarks** | ◐ (1/6) |
 | P10 | Release | **M5: `uv add modora` on PyPI** | ☐ |
 
 ---
@@ -113,7 +113,7 @@ These prove the framework and serve as documentation by example.
 - [ ] **P8.4** (optional) More example apps: `project` (tasks, kanban), `inventory` (stock moves), each as an independent design.
 
 ## P9: Performance and Rust (Milestone M4)
-- [ ] **P9.1** Profile the reference flows (py-spy/pyinstrument + SQL capture); publish the top-10 hot spots. Known candidate: flush large UPDATE batches on PostgreSQL with `unnest(arrays)` (2.7× faster than `executemany` locally).
+- [x] **P9.1** Profile the reference flows (py-spy/pyinstrument + SQL capture); publish the top-10 hot spots. Known candidate: flush large UPDATE batches on PostgreSQL with `unnest(arrays)` (2.7× faster than `executemany` locally). (`tools/bench/flows.py` and `profile_flows.py` (pyinstrument, SQL by kind); the hot spots and before/after numbers are in `docs/benchmarks.md`. Fixed: `unnest` inserts and updates on PostgreSQL, an access snapshot per registry with a stamp, batched sequence numbers and follower subscriptions, confirmation emails rendered by a job: on PostgreSQL 18, creating 10k orders 14.6×, form loads 3.9×, imports 3.2×, confirming 1,000 orders 12 queries.)
 - [ ] **P9.2** Benchmark suite: list load 80/1k/10k rows, form load, confirm ×1k, `read_group` dashboards, import 50k rows, all on PostgreSQL.
 - [ ] **P9.3** Install a Rust toolchain (`rustup`); create `modora-speedups` (PyO3 + maturin); CI wheels for linux/windows/macos with `maturin-action`.
 - [ ] **P9.4** Speedups, each with a pure-Python fallback and shared tests, only if P9.1 shows them: row batch → JSON encoder, CSV/XLSX conversion, domain normalization, compute trigger propagation.

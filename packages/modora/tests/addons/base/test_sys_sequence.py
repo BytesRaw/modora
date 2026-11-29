@@ -40,6 +40,11 @@ def test_next_by_code(env):
         sequences.next_by_code("test.order")
     with pytest.raises(MissingError, match="nope"):
         sequences.next_by_code("nope")
+    with assert_query_count(env, 2):  # a batch: still one update
+        numbers = dated.next_many_by_code("test.order", 3)
+    assert numbers == ["SO2025-00120/25", "SO2025-00130/25", "SO2025-00140/25"]
+    assert sequence.number_next == 150
+    assert sequences.next_many_by_code("test.order", 0) == []
 
 
 def test_company_sequence_wins(env):

@@ -832,7 +832,7 @@ CI runs every addon's tests on PostgreSQL and SQLite, plus benchmark baselines t
 
 ## 12. Performance design and evidence
 
-Measured 2026-11-27 on the development machine (Windows 11, Python 3.14.6, SQLite 3.50, PostgreSQL 17.11 on localhost). Reproduce with `tools/bench/run.py` (§11).
+Measured 2026-11-27 on the development machine (Windows 11, Python 3.14.6, SQLite 3.50, PostgreSQL 17.11 on localhost), with later rows from the Linux development server (PostgreSQL 18). Reproduce with `tools/bench/run.py` (§11); the reference flows and their profile are in [`docs/benchmarks.md`](docs/benchmarks.md).
 
 | Test | Result | Design decision |
 |---|---|---|
@@ -851,7 +851,9 @@ Measured 2026-11-27 on the development machine (Windows 11, Python 3.14.6, SQLit
 | Modora ORM, 10k records, SQLite / PostgreSQL | create 233 / 753 ms, cold search+read 54 / 69 ms, cold `mapped` through a Many2one 61 / 65 ms (3 queries), write+flush 69 / 233 ms | Batch design holds; PostgreSQL writes are bound by per-row round trips (below) |
 | Id lists on PostgreSQL: `IN (:p1, …, :p1000)` / `= ANY(:ids)` (one text array parameter) | cold `mapped` over 10k records 123 / 53 ms | `modora.db.functions.in_ids`; prefetch batches of 10,000 records |
 | PostgreSQL 18, 10k ids over a 10k-row table, fresh / updated and analyzed: `id = ANY(CAST(:ids::VARCHAR AS INTEGER[]))` / `id IN (SELECT unnest(…))` / `id = ANY(CAST(:ids AS INTEGER[]))` (untyped parameter) | SELECT 6,400 / 15 / **9 ms** and 6,900 / 14 / **12 ms**; DELETE 7,050 / 118 / **103 ms** and 7,940 / 146 / **104 ms**. A text-typed parameter makes the array a run-time conversion searched linearly per row in a sequential scan; typed by the cast, the server hashes it. The `unnest` hash join made the benchmark's cascading `unlink` 1.4–2x slower | `in_ids` renders `= ANY` over an untyped parameter cast to `INTEGER[]` |
-| PostgreSQL batched UPDATE of 10k rows: pipelined `executemany` / `UPDATE … FROM unnest(arrays)` / Core `VALUES` construct | 194 / **72** / 1367 ms (loopback round trip 0.4 ms) | Flush keeps `executemany`; an `unnest` flush for PostgreSQL is a P9 candidate |
+| PostgreSQL batched UPDATE of 10k rows: pipelined `executemany` / `UPDATE … FROM unnest(arrays)` / Core `VALUES` construct | 194 / **72** / 1367 ms (loopback round trip 0.4 ms) | Flushes use `unnest` on PostgreSQL (`modora.db.functions.update_rows`, P9.1) |
+| PostgreSQL 18 INSERT of 20k rows × 8 columns, pages of 1,000: multi-row `VALUES` / `INSERT … SELECT … FROM unnest(arrays) WITH ORDINALITY` | 3,740 / **842 ms**; the driver parses each page's thousands of placeholders | `insert_returning_ids` sends one array per column (P9.1); 10k shop orders are created 14.6× faster |
+| Access per transaction: rules + implied groups read again / an `AccessSnapshot` per registry checked against a stamp | about 10 queries / **1 query** per transaction (a form load 3.9× faster) | `sys.access` snapshot, bumped at commit by changes to rules, groups and memberships (P9.1) |
 
 ### Rust strategy
 - **Now:** use existing Rust/C libraries: Granian, orjson, Typst, minijinja, python-calamine, psycopg-c, lxml, rapidfuzz.

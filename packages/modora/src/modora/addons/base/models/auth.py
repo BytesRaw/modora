@@ -46,6 +46,21 @@ class AuthGroup(models.Model):
         help="Members of this group are members of these groups too.",
     )
 
+    # memberships and implied groups decide access: the access snapshot must reload
+    def create(self, vals_list: Any) -> Any:
+        groups = super().create(vals_list)
+        _access_changed(self.env)
+        return groups
+
+    def write(self, vals: Mapping[str, Any]) -> bool:
+        if "implied_ids" in vals or "user_ids" in vals:
+            _access_changed(self.env)
+        return super().write(vals)
+
+    def unlink(self) -> bool:
+        _access_changed(self.env)
+        return super().unlink()
+
     @api.depends("name", "category")
     def _compute_full_name(self) -> None:
         for group in self:
@@ -75,6 +90,11 @@ class AuthGroup(models.Model):
             todo = implied.filtered(lambda g: g.id not in result)
             result.update(todo.ids)
         return result
+
+
+def _access_changed(env: Any) -> None:
+    if "sys.access" in env.registry:
+        env["sys.access"].sudo()._access_changed()
 
 
 def _default_company(model: Any) -> Any:
@@ -170,12 +190,15 @@ class AuthUser(models.Model):
         if any(secrets):
             vals_list = [{k: v for k, v in vals.items() if k != "password"} for vals in vals_list]
         users = super().create(vals_list)
+        _access_changed(self.env)
         for user, secret in zip(users, secrets, strict=True):
             if secret:
                 user._set_password(secret)
         return users
 
     def write(self, vals: Mapping[str, Any]) -> bool:
+        if "group_ids" in vals or "active" in vals:
+            _access_changed(self.env)
         if "password" not in vals:
             return super().write(vals)
         others = {k: v for k, v in vals.items() if k != "password"}

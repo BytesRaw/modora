@@ -51,6 +51,7 @@ bench = [
     "lxml>=5.3",
     "numpy>=2.1",
     "typst>=0.12",
+    "pyinstrument>=5.0",
 ]
 
 

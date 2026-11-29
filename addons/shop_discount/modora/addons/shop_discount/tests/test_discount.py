@@ -42,6 +42,7 @@ class TestDiscount(TransactionCase):
         self.env.invalidate_all()
         self.order.with_user(demo.id).action_confirm()
         self.assertEqual(self.order.state, "confirmed")  # the shop's confirmation ran too
+        self.run_jobs()
         self.assertTrue(self.env["mail.message"].search_count(
             [("res_model", "=", "shop.order"), ("res_id", "=", self.order.id),
              ("message_type", "=", "email")]

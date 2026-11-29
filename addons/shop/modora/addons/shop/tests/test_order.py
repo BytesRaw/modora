@@ -68,6 +68,11 @@ class TestOrder(TransactionCase):
         with SmtpSink() as sink:
             sink.configure(self.env)
             order.action_confirm()
+            self.assertFalse(self.env["mail.message"].search_count(
+                [("res_model", "=", "shop.order"), ("res_id", "=", order.id),
+                 ("message_type", "=", "email")]
+            ))  # fmt: skip  # rendered by a job, not by the confirmation
+            self.run_jobs(limit=1)
             [message] = self.env["mail.message"].search(
                 [("res_model", "=", "shop.order"), ("res_id", "=", order.id),
                  ("message_type", "=", "email")]

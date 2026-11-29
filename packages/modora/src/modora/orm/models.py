@@ -19,7 +19,7 @@ from typing import TYPE_CHECKING, Any, ClassVar, Self, cast
 import sqlalchemy as sa
 
 from modora.db import errors as db_errors
-from modora.db.functions import date_trunc, in_ids
+from modora.db.functions import date_trunc, in_ids, insert_returning_ids, update_rows
 from modora.exceptions import AccessError, MissingError, ValidationError
 from modora.orm import api
 from modora.orm import fields as f
@@ -758,13 +758,8 @@ class BaseModel(ClientMethods):
         for id_, values in rows.items():
             by_columns[tuple(sorted(values))].append({"_id": id_, **values})
         for columns, params in by_columns.items():
-            stmt = (
-                sa.update(table)
-                .where(table.c.id == sa.bindparam("_id"))
-                .values({name: sa.bindparam(name) for name in columns})
-            )
             with self._sql_errors():
-                self.env.cr.execute(stmt, params)
+                update_rows(self.env.cr, table, columns, params)
 
     def _sql_errors(self) -> Any:
         return _SqlErrors(self)
@@ -1029,12 +1024,8 @@ class BaseModel(ClientMethods):
                     by_columns[tuple(sorted(row))].append(index)
                 result: dict[int, int] = {}
                 for indexes in by_columns.values():
-                    # One multi-row INSERT per batch: ids are assigned in VALUES order, so the
-                    # sorted returned ids map back to the rows (RETURNING order is unspecified).
-                    stmt = sa.insert(table).returning(table.c.id)
-                    inserted = sorted(
-                        self.env.cr.execute(stmt, [rows[i] for i in indexes]).scalars().all()
-                    )
+                    # one statement per page of rows (unnest arrays on PostgreSQL)
+                    inserted = insert_returning_ids(self.env.cr, table, [rows[i] for i in indexes])
                     result.update(zip(indexes, inserted, strict=True))
                 ids = [result[i] for i in range(len(rows))]
             else:
