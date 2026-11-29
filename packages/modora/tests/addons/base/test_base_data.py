@@ -123,3 +123,7 @@ def test_menus_and_actions(env):
         env["sys.action"].create({"name": "Broken"})
     with pytest.raises(ValidationError, match="own parent"):
         top.parent_id = child
+    action.path = "all-users"
+    for bad in ("Users", "1st", "action-12", "static", "new", "a b", "a/b"):
+        with pytest.raises(ValidationError, match="path"):
+            action.path = bad

@@ -130,8 +130,10 @@ def action(
     domain: list[Any] | None = None,
     context: Mapping[str, Any] | None = None,
     target: str = "current",
+    path: str | None = None,
 ) -> Record:
-    """A window action (``sys.action``) opening ``model`` in ``views``."""
+    """A window action (``sys.action``) opening ``model`` in ``views``; ``path`` names it in
+    web client addresses (``/web/<path>``)."""
     values: dict[str, Any] = {
         "name": name,
         "type": "window",
@@ -143,4 +145,6 @@ def action(
         values["domain"] = list(domain)
     if context is not None:
         values["context"] = dict(context)
+    if path is not None:
+        values["path"] = path
     return Record(xml_id, "sys.action", values)

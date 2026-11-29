@@ -1,8 +1,11 @@
 # SPDX-License-Identifier: Apache-2.0
 """Routes of the web client.
 
-* ``GET /web``: the single-page client (``static/dist/index.html`` of this addon, built from
-  ``frontend/``); its URL state is in the query string (``?action=…&view=…&id=…``);
+* ``GET /web`` and ``GET /web/<client address>``: the single-page client
+  (``static/dist/index.html`` of this addon, built from ``frontend/``). Client addresses are
+  ``/web/<action>[/<id>|/new][/<action>[/<id>|/new]…]``, the actions opened in turn (their
+  ``path``, or ``action-<id>``), so the breadcrumbs survive a reload (ARCHITECTURE §10);
+  addresses that start with a reserved segment (:data:`RESERVED_PATHS`) are not served;
 * ``GET /web/static/<addon>/<path>``: files under the ``static/`` folder of an addon
   installed in the request's database (only ``web`` without a database). Hashed bundle files
   (``…/assets/…``) are cached for a year, others are revalidated;
@@ -24,6 +27,7 @@ from typing import Any
 from starlette.responses import FileResponse, RedirectResponse, Response
 
 from modora.addons.base.controllers.session import SessionController
+from modora.addons.base.models.sys_ui import RESERVED_PATHS
 from modora.http import Controller, NotFound, request, route
 from modora.modules.discovery import import_addon
 
@@ -59,9 +63,12 @@ class WebClient(Controller):
     def root(self) -> Response:
         return RedirectResponse("/web", status_code=303)
 
-    @route("/web", type="http", auth="none", methods=["GET"])
-    def client(self) -> Response:
-        """The single-page client."""
+    @route(["/web", "/web/{path:path}"], type="http", auth="none", methods=["GET"])
+    def client(self, path: str = "") -> Response:
+        """The single-page client, at ``/web`` and at every client address below it."""
+        first = path.split("/", 1)[0]
+        if first in RESERVED_PATHS:
+            raise NotFound()
         index = static_root("web") / "dist" / "index.html"
         if not index.is_file():
             return Response(_UNBUILT, status_code=503, media_type="text/html")

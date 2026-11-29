@@ -75,7 +75,7 @@ test("create and edit a contact", async ({ page }) => {
   await page.getByLabel("Email").fill("nadia@bluefin.example");
   await page.getByRole("button", { name: "Save" }).click();
   await expect(page.locator(".md-form-title")).toHaveText("Bluefin Logistics, Nadia Rahman");
-  await expect(page).toHaveURL(/view=form&id=\d+/);
+  await expect(page).toHaveURL(/\/web\/contacts\/\d+$/);
   await expect(page.locator(".md-tag", { hasText: "VIP" })).toBeVisible();
 
   // edit and save again

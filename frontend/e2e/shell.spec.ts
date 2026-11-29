@@ -34,6 +34,42 @@ test("the apps button goes home; the sidebar opens an app's menus", async ({ pag
   await expect(page.locator(".md-app-tile", { hasText: "Settings" })).toBeVisible();
 });
 
+test("addresses name the actions opened in turn and survive a reload", async ({ page }) => {
+  await login(page, "admin", "admin");
+  await page.locator(".md-app-tile", { hasText: "Contacts" }).click();
+  await expect(page).toHaveURL(/\/web\/contacts$/);
+  await page.locator(".md-switcher").getByRole("button", { name: "List" }).click();
+  await expect(page).toHaveURL(/\/web\/contacts\?view=list$/);
+  await page.locator("tr.md-record", { hasText: "Jonas Weber" }).click();
+  await expect(page).toHaveURL(/\/web\/contacts\/\d+$/);
+  const contact = new URL(page.url()).pathname;
+
+  // a second action opened from the record: both stay in the address and the breadcrumbs
+  await page.goto(`${contact}/contact-tags`);
+  const crumbs = page.locator(".md-breadcrumbs");
+  await expect(crumbs.locator("h1")).toHaveText("Contact tags");
+  await expect(crumbs.getByRole("button")).toHaveText(["Contacts", "Jonas Weber"]);
+  await page.locator("tr.md-record", { hasText: "VIP" }).click();
+  await expect(page).toHaveURL(new RegExp(`${contact}/contact-tags/\\d+$`));
+  await page.reload();
+  await expect(crumbs.getByRole("button")).toHaveText(["Contacts", "Jonas Weber", "Contact tags"]);
+  await expect(page.getByLabel("Name", { exact: true })).toHaveValue("VIP");
+  await crumbs.getByRole("button", { name: "Jonas Weber" }).click();
+  await expect(page).toHaveURL(new RegExp(`${contact}$`));
+  await expect(page.locator(".md-form-title")).toHaveText("Jonas Weber");
+  // the sidebar follows the first action
+  const sidebar = page.getByRole("navigation", { name: "Menu" });
+  await expect(sidebar.getByRole("link", { name: "Contacts" })).toHaveAttribute("aria-current", "page");
+
+  // new records, ids and external ids work as addresses too
+  await page.goto("/web/contacts/new");
+  await expect(page.locator(".md-form-title")).toHaveText("New");
+  await page.goto("/web/contact.action_tags");
+  await expect(crumbs.locator("h1")).toHaveText("Contact tags");
+  await page.goto("/web/no-such-action");
+  await expect(page.getByRole("alert")).toContainText("not found");
+});
+
 test("the profile changes the user's preferences, theme and password", async ({ page }) => {
   await login(page, "demo", "demo");
   const html = page.locator("html");

@@ -1,24 +1,34 @@
 // SPDX-License-Identifier: Apache-2.0
-/** The web client shell: login, the home screen of apps, the sidebar of the current app, the
- * user menu, and the action shown (state in the URL). */
+/** The web client shell: login, the home screen of apps (`/web`), the sidebar of the current
+ * app, the user menu, and the actions opened in turn (`/web/<action>[/<id>]…`, see
+ * `@modora/core` address.ts). */
 
 import {
   type Action,
+  actionRef,
+  call,
+  findMenuPath,
+  firstActionMenu,
+  formatSteps,
   loadAction,
   loadMenus,
   loadSession,
   logout,
   type Menu,
+  menuRef,
+  parseSteps,
   type SessionInfo,
+  type Step,
   SessionProvider,
   type Theme,
   updatePreferences,
   useRefreshSession,
   useSession,
+  viewTypes,
 } from "@modora/core";
-import { ActionView } from "@modora/views";
+import { ActionView, type Breadcrumb } from "@modora/views";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
-import { useQuery } from "@tanstack/react-query";
+import { useQueries, useQuery } from "@tanstack/react-query";
 import {
   createRootRoute,
   createRoute,
@@ -27,9 +37,10 @@ import {
   Outlet,
   RouterProvider,
   useNavigate,
+  useParams,
   useSearch,
 } from "@tanstack/react-router";
-import { type ReactElement, useCallback, useEffect, useMemo, useState } from "react";
+import { type ReactElement, type ReactNode, useCallback, useEffect, useMemo, useState } from "react";
 import {
   AppsIcon,
   ChevronIcon,
@@ -47,31 +58,22 @@ import { Login } from "./login";
 import { ProfileDialog } from "./profile";
 import { applyTheme, readFlag, writeFlag } from "./theme";
 
-interface Search {
-  menu?: number;
-  action?: number | string;
+interface ActionSearch {
+  /** The view type of the last action, when not its first one. */
   view?: string;
-  id?: number;
 }
 
-const toNumber = (value: unknown) => {
-  const number = Number(value);
-  return Number.isInteger(number) && number > 0 ? number : undefined;
-};
-
 const rootRoute = createRootRoute({ component: () => <Outlet /> });
-const webRoute = createRoute({
+const homeRoute = createRoute({ getParentRoute: () => rootRoute, path: "/web", component: HomePage });
+const actionRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/web",
-  validateSearch: (search: Record<string, unknown>): Search => ({
-    menu: toNumber(search.menu),
-    action: toNumber(search.action) ?? (typeof search.action === "string" ? search.action : undefined),
+  path: "/web/$",
+  validateSearch: (search: Record<string, unknown>): ActionSearch => ({
     view: typeof search.view === "string" ? search.view : undefined,
-    id: toNumber(search.id),
   }),
-  component: Client,
+  component: ActionPage,
 });
-const router = createRouter({ routeTree: rootRoute.addChildren([webRoute]) });
+const router = createRouter({ routeTree: rootRoute.addChildren([homeRoute, actionRoute]) });
 
 declare module "@tanstack/react-router" {
   interface Register {
@@ -114,26 +116,15 @@ export function App() {
   );
 }
 
-function findMenu(menus: Menu[], id: number | undefined): Menu[] {
-  for (const menu of menus) {
-    if (menu.id === id) return [menu];
-    const path = findMenu(menu.children, id);
-    if (path.length) return [menu, ...path];
-  }
-  return [];
+/** The address (below `/web/`) a menu opens: its action, or its first submenu's. */
+function menuTarget(menu: Menu): string | undefined {
+  const target = firstActionMenu(menu);
+  return target ? (menuRef(target) ?? undefined) : undefined;
 }
 
-function firstAction(menu: Menu): number | null {
-  if (menu.action_id) return menu.action_id;
-  for (const child of menu.children) {
-    const found = firstAction(child);
-    if (found) return found;
-  }
-  return null;
+function useMenus() {
+  return useQuery({ queryKey: ["menus"], queryFn: loadMenus, staleTime: Number.POSITIVE_INFINITY });
 }
-
-/** The URL state that opens a menu: the menu itself and its (first) action. */
-const menuSearch = (menu: Menu): Search => ({ menu: menu.id, action: firstAction(menu) ?? undefined });
 
 // ------------------------------------------------------------------ sidebar
 
@@ -146,8 +137,8 @@ function SideItems({ menus, active, onPick }: { menus: Menu[]; active?: number; 
         ) : (
           <li key={menu.id}>
             <Link
-              to="/web"
-              search={menuSearch(menu)}
+              to="/web/$"
+              params={{ _splat: menuTarget(menu) }}
               className="md-sidenav-link"
               aria-current={menu.id === active ? "page" : undefined}
               onClick={onPick}
@@ -184,7 +175,7 @@ function SideSection({ menu, active, onPick }: { menu: Menu; active?: number; on
 function Sidebar({ app, active, onPick }: { app: Menu; active?: number; onPick: () => void }) {
   return (
     <aside className="md-sidebar" aria-label={`${app.name} menu`}>
-      <Link to="/web" search={menuSearch(app)} className="md-sidebar-head" onClick={onPick}>
+      <Link to="/web/$" params={{ _splat: menuTarget(app) }} className="md-sidebar-head" onClick={onPick}>
         <AppIcon menu={app} size="sm" />
         <span className="md-sidebar-title">{app.name}</span>
       </Link>
@@ -281,7 +272,7 @@ function Topbar({ path, onToggleSidebar }: { path: Menu[]; onToggleSidebar?: () 
           <SidebarIcon />
         </button>
       ) : null}
-      <Link to="/web" search={{}} className="md-icon-button" aria-label="Apps" title="All apps">
+      <Link to="/web" className="md-icon-button" aria-label="Apps" title="All apps">
         <AppsIcon />
       </Link>
       <div className="md-topbar-trail">
@@ -319,7 +310,7 @@ function greeting(hour: number): string {
 
 function Home({ menus, loading }: { menus: Menu[]; loading: boolean }) {
   const session = useSession();
-  const navigate = useNavigate({ from: "/web" });
+  const navigate = useNavigate();
   const [query, setQuery] = useState("");
   const shown = useMemo(() => {
     const needle = query.trim().toLowerCase();
@@ -349,7 +340,8 @@ function Home({ menus, loading }: { menus: Menu[]; loading: boolean }) {
               value={query}
               onChange={(event) => setQuery(event.target.value)}
               onKeyDown={(event) => {
-                if (event.key === "Enter" && shown[0]) navigate({ search: menuSearch(shown[0]) });
+                const target = shown[0] && menuTarget(shown[0]);
+                if (event.key === "Enter" && target) navigate({ to: "/web/$", params: { _splat: target } });
               }}
             />
           </label>
@@ -357,7 +349,7 @@ function Home({ menus, loading }: { menus: Menu[]; loading: boolean }) {
       </div>
       <div className="md-app-grid">
         {shown.map((menu) => (
-          <Link key={menu.id} to="/web" search={menuSearch(menu)} className="md-app-tile">
+          <Link key={menu.id} to="/web/$" params={{ _splat: menuTarget(menu) }} className="md-app-tile">
             <AppIcon menu={menu} />
             <span className="md-app-name">{menu.name}</span>
           </Link>
@@ -369,23 +361,14 @@ function Home({ menus, loading }: { menus: Menu[]; loading: boolean }) {
   );
 }
 
-// ------------------------------------------------------------------ client
+// ------------------------------------------------------------------ pages
 
 const SIDEBAR_KEY = "modora.sidebar.collapsed";
 const narrow = () => window.matchMedia("(max-width: 900px)").matches;
 
-function Client() {
-  const search = useSearch({ from: "/web" });
-  const navigate = useNavigate({ from: "/web" });
-  const menus = useQuery({ queryKey: ["menus"], queryFn: loadMenus, staleTime: Number.POSITIVE_INFINITY });
-  const action = useQuery({
-    enabled: search.action !== undefined,
-    queryKey: ["action", search.action],
-    queryFn: () => loadAction(search.action as number | string),
-    staleTime: Number.POSITIVE_INFINITY,
-  });
-  const path = findMenu(menus.data ?? [], search.menu);
-  const app = search.action !== undefined ? path[0] : undefined;
+/** The frame of every page: the sidebar of the current app (if any), the top bar, the page. */
+function Shell({ path, children }: { path: Menu[]; children: ReactNode }) {
+  const app = path[0];
   const hasSidebar = Boolean(app?.children.length);
   const [collapsed, setCollapsed] = useState(() => readFlag(SIDEBAR_KEY));
   const [drawer, setDrawer] = useState(false);
@@ -396,6 +379,86 @@ function Client() {
       setCollapsed(!collapsed);
     }
   };
+  const classes = ["md-app"];
+  if (!hasSidebar) classes.push("md-no-sidebar");
+  else if (collapsed) classes.push("md-collapsed");
+  if (drawer) classes.push("md-drawer-open");
+  return (
+    <div className={classes.join(" ")}>
+      {app && hasSidebar ? (
+        <Sidebar app={app} active={path[path.length - 1]?.id} onPick={() => setDrawer(false)} />
+      ) : null}
+      {drawer ? <div className="md-scrim" aria-hidden="true" onClick={() => setDrawer(false)} /> : null}
+      <div className="md-workspace">
+        <Topbar path={path} onToggleSidebar={hasSidebar ? toggleSidebar : undefined} />
+        <main className="md-main">{children}</main>
+      </div>
+    </div>
+  );
+}
+
+function HomePage() {
+  const menus = useMenus();
+  return (
+    <Shell path={[]}>
+      {menus.error ? <div className="md-error">{(menus.error as Error).message}</div> : null}
+      <Home menus={menus.data ?? []} loading={menus.isPending} />
+    </Shell>
+  );
+}
+
+const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error));
+
+/** The actions of the address, the last one shown, the others as breadcrumbs. */
+function ActionPage() {
+  const { _splat } = useParams({ from: "/web/$" });
+  const search = useSearch({ from: "/web/$" });
+  const navigate = useNavigate();
+  const steps = useMemo(() => parseSteps(_splat ?? ""), [_splat]);
+  const menus = useMenus();
+  const actions = useQueries({
+    queries: steps.map((step) => ({
+      queryKey: ["action", step.ref],
+      queryFn: () => loadAction(step.ref),
+      staleTime: Number.POSITIVE_INFINITY,
+    })),
+  });
+  // display names of the records open in earlier steps, for their breadcrumbs
+  const names = useQueries({
+    queries: steps.slice(0, -1).map((step, i) => {
+      const model = actions[i]?.data?.res_model;
+      return {
+        queryKey: ["display-name", model, step.id],
+        enabled: typeof step.id === "number" && Boolean(model),
+        queryFn: async () => {
+          const rows = await call<{ display_name: string }[]>(model as string, "read", {
+            ids: [step.id as number],
+            kwargs: { fields: ["display_name"] },
+          });
+          return rows[0]?.display_name ?? `#${step.id}`;
+        },
+      };
+    }),
+  });
+  if (!steps.length) return <HomePage />; // `/web/` (an empty splat also matches `/web`)
+
+  const go = (next: Step[], view?: string) =>
+    navigate({ to: "/web/$", params: { _splat: formatSteps(next) }, search: view ? { view } : {} });
+  const last = steps.length - 1;
+  const step = steps[last];
+  const current = actions[last];
+  const menuPath = findMenuPath(menus.data ?? [], steps[0].ref, actions[0]?.data?.id);
+
+  const breadcrumbs: Breadcrumb[] = steps.slice(0, -1).flatMap((earlier, i) => {
+    const crumbs: Breadcrumb[] = [
+      { label: actions[i]?.data?.name ?? "…", onClick: () => go([...steps.slice(0, i), { ref: earlier.ref, id: null }]) },
+    ];
+    if (earlier.id !== null) {
+      const label = earlier.id === "new" ? "New" : (names[i]?.data ?? "…");
+      crumbs.push({ label, onClick: () => go(steps.slice(0, i + 1)) });
+    }
+    return crumbs;
+  });
 
   const openAction = async (next: Action | string) => {
     const resolved = typeof next === "string" ? await loadAction(next) : next;
@@ -403,55 +466,36 @@ function Client() {
       window.open(resolved.url, "_blank", "noopener");
       return;
     }
-    navigate({
-      search: (prev) => ({
-        menu: prev.menu,
-        action: resolved.id,
-        view: resolved.res_id ? "form" : undefined,
-        id: resolved.res_id ?? undefined,
-      }),
-    });
+    go([...steps, { ref: actionRef(resolved), id: resolved.res_id ?? null }]);
   };
 
-  const classes = ["md-app"];
-  if (!hasSidebar) classes.push("md-no-sidebar");
-  else if (collapsed) classes.push("md-collapsed");
-  if (drawer) classes.push("md-drawer-open");
-
+  const action = current?.data;
   return (
-    <div className={classes.join(" ")}>
-      {app && hasSidebar ? <Sidebar app={app} active={search.menu} onPick={() => setDrawer(false)} /> : null}
-      {drawer ? <div className="md-scrim" aria-hidden="true" onClick={() => setDrawer(false)} /> : null}
-      <div className="md-workspace">
-        <Topbar path={app ? path : []} onToggleSidebar={hasSidebar ? toggleSidebar : undefined} />
-        <main className="md-main">
-          {menus.error ? <div className="md-error">{(menus.error as Error).message}</div> : null}
-          {search.action === undefined ? (
-            <Home menus={menus.data ?? []} loading={menus.isPending} />
-          ) : action.error ? (
-            <div className="md-error" role="alert">
-              {(action.error as Error).message}
-            </div>
-          ) : action.data ? (
-            action.data.type === "window" ? (
-              <ActionView
-                key={action.data.id}
-                action={action.data}
-                view={search.view ?? null}
-                recordId={search.id ?? null}
-                onAction={openAction}
-                onNavigate={({ view, id }) =>
-                  navigate({ search: (prev) => ({ ...prev, view, id: id ?? undefined }) })
-                }
-              />
-            ) : (
-              <div className="md-empty">This action type opens nothing here.</div>
-            )
-          ) : (
-            <div className="md-loading">Loading…</div>
-          )}
-        </main>
-      </div>
-    </div>
+    <Shell path={menuPath}>
+      {menus.error ? <div className="md-error">{errorText(menus.error)}</div> : null}
+      {current?.error ? (
+        <div className="md-error" role="alert">
+          {errorText(current.error)}
+        </div>
+      ) : !action ? (
+        <div className="md-loading">Loading…</div>
+      ) : action.type === "window" ? (
+        <ActionView
+          key={`${last}-${step.ref}`}
+          action={action}
+          breadcrumbs={breadcrumbs}
+          view={step.id !== null ? "form" : (search.view ?? null)}
+          recordId={typeof step.id === "number" ? step.id : null}
+          onAction={openAction}
+          onNavigate={({ view, id }) => {
+            const first = viewTypes(action).filter((type) => type !== "form")[0];
+            const form = view === "form";
+            go([...steps.slice(0, -1), { ref: step.ref, id: form ? (id ?? "new") : null }], form || view === first ? undefined : view);
+          }}
+        />
+      ) : (
+        <div className="md-empty">This action type opens nothing here.</div>
+      )}
+    </Shell>
   );
 }

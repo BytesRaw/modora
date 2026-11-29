@@ -8,6 +8,8 @@ export interface Menu {
   name: string;
   icon: string | null;
   action_id: number | null;
+  /** The `path` of the menu's action (its name in addresses), if it has one. */
+  action_path: string | null;
   children: Menu[];
 }
 
@@ -23,6 +25,8 @@ export interface Action {
   url: string | null;
   method: string | null;
   help: string | null;
+  /** Name of the action in addresses (`/web/<path>`), if it has one. */
+  path: string | null;
   /** Set when the action opens one record (a button result, a link). */
   res_id?: number | null;
 }
@@ -32,7 +36,7 @@ export function loadMenus(): Promise<Menu[]> {
   return call<Menu[]>("sys.menu", "load_menus");
 }
 
-/** A window action by id or external id. */
+/** An action by id, `action-<id>`, external id (`module.name`) or path. */
 export function loadAction(ref: number | string): Promise<Action> {
   return call<Action>("sys.action", "load_action", { args: [ref] });
 }

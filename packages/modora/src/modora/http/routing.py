@@ -52,7 +52,7 @@ from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from typing import Any, ClassVar, Literal
 
-from starlette.convertors import Convertor
+from starlette.convertors import Convertor, PathConvertor
 from starlette.routing import compile_path
 
 from modora.http.errors import BadRequest, MethodNotAllowed, NotFound
@@ -227,6 +227,16 @@ def compose_controllers(classes: Sequence[type[Controller]]) -> list[type[Contro
     return result
 
 
+def _match_order(item: tuple[str, _Dynamic]) -> tuple[int, int]:
+    """Paths with parameters match in order of definition, except that catch-all ``{x:path}``
+    paths come last, the longest fixed prefix first: ``/web/{path:path}`` never hides
+    ``/web/content/{id:int}`` or ``/web/static/{addon}/{path:path}``."""
+    path_format, (_regex, convertors, _methods) = item
+    if not any(isinstance(convertor, PathConvertor) for convertor in convertors.values()):
+        return (0, 0)
+    return (1, -len(path_format.split("{", 1)[0]))
+
+
 class RouteMap:
     """The routes of one database (or of the server without database), by path and method."""
 
@@ -269,7 +279,7 @@ class RouteMap:
                                           endpoint, target[method])  # fmt: skip
                         target[method] = endpoint
         self._static = static
-        self._dynamic = list(dynamic.values())
+        self._dynamic = [entry for _format, entry in sorted(dynamic.items(), key=_match_order)]
 
     def match(self, path: str, method: str) -> tuple[Endpoint, dict[str, Any]]:
         """The endpoint answering ``method path`` and the path parameters; raises

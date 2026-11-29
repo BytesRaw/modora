@@ -16,7 +16,7 @@
 | P3 | Module system and data loader | — | ☑ (5/5; green on SQLite and PostgreSQL 17) |
 | P4 | `base` addon + shell | **M1: `modora shell` on SQLite and PostgreSQL** | ☑ (6/6; M1 reached; green on SQLite and PostgreSQL 18, 276 tests) |
 | P5 | Server, sessions, RPC, REST | — | ☑ (8/8; green on SQLite and PostgreSQL 18, 350+ tests) |
-| P6 | Views and React client | **M2: `contact` app usable in the browser** | ☑ (11/11; M2 reached; end-to-end tests green on SQLite and PostgreSQL 18) |
+| P6 | Views and React client | **M2: `contact` app usable in the browser** | ☑ (12/12; M2 reached; end-to-end tests green on SQLite and PostgreSQL 18) |
 | P7 | Platform services | — | ☐ |
 | P8 | Reference apps | **M3: `shop` app: order → confirm → PDF → email** | ☐ |
 | P9 | Performance and Rust | **M4: published benchmarks** | ☐ |
@@ -93,6 +93,7 @@
 - [x] **P6.9** Views for `base` (users, groups, companies, modules, settings) + the **`contact` addon**. *Done when:* create, edit, search and group contacts work in the browser on PostgreSQL and SQLite. **→ M2** (Settings app in `base` and `locale`; built-in `contact` addon with demo data; `pnpm e2e` (Playwright) passes on SQLite and PostgreSQL 18, and the CI `e2e` job runs both.)
 - [x] **P6.10** The web client builds itself in a source checkout. *Done when:* in a fresh clone with no system Node or pnpm, `uv sync` then `uv run modora run` builds and serves the client, and `uv build` makes an sdist and a wheel that carry it. (`uv sync` installs Node.js from `nodejs-wheel-binaries`, the `web` dependency group; `modora.cli.webclient` finds pnpm, builds when the bundle is missing or older than `frontend/`, and backs `modora run` (`--build`/`--no-build`), `modora web build` and the hatch build hook of the wheel and sdist; ARCHITECTURE §10. Checked on a fresh copy of the repository on Linux.)
 - [x] **P6.11** Shell and profile. *Done when:* the apps button returns to the home screen of apps, an app's menus show in a sidebar, and users change their own name, email, language, timezone, theme (system, light, dark) and password from the user menu. (`auth.user.theme` and `update_preferences` (only `SELF_WRITEABLE` fields of the own record); the theme in the session info; light and dark colour sets; `e2e/shell.spec.ts`.)
+- [x] **P6.12** Readable client addresses. *Done when:* `/web/<action>[/<id>]…` addresses open the actions and records they name, keep the breadcrumbs of every action opened in turn across a reload, and a catch-all route cannot hide a narrower one. (`sys.action.path` with `action-<id>` as fallback; `load_action` by id, `action-<id>`, external id or path; `action_path` in `load_menus`; `/web/{path:path}` in the `web` addon; catch-all routes match last; `@modora/core` `address.ts` with unit tests; `e2e/shell.spec.ts`.)
 
 ## P7: Platform services
 - [ ] **P7.1** Bus: Starlette WebSocket + `LISTEN/NOTIFY` (PostgreSQL) / polling (SQLite).

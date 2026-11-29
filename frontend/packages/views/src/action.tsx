@@ -4,15 +4,23 @@
 import { type Action, loadViews, useSession, today, viewTypes } from "@modora/core";
 import { evalAttr, type Scope } from "@modora/expr";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useMemo, useRef, useState } from "react";
+import { Fragment, useMemo, useRef, useState } from "react";
 import { andDomains } from "./arch";
 import { FormView } from "./form";
 import { KanbanView } from "./kanban";
 import { ListView } from "./list";
 import { SearchView, type SearchState } from "./search";
 
+/** A breadcrumb before the action's own: an action or record opened earlier. */
+export interface Breadcrumb {
+  label: string;
+  onClick: () => void;
+}
+
 export interface ActionViewProps {
   action: Action;
+  /** Breadcrumbs of the actions opened before this one. */
+  breadcrumbs?: Breadcrumb[];
   view: string | null;
   recordId: number | null;
   onNavigate: (state: { view: string; id: number | null }) => void;
@@ -28,7 +36,7 @@ function searchDefaults(context: Record<string, unknown> | null): string[] {
   return Array.isArray(names) ? names.filter((name): name is string => typeof name === "string") : [];
 }
 
-export function ActionView({ action, view, recordId, onNavigate, onAction }: ActionViewProps) {
+export function ActionView({ action, breadcrumbs = [], view, recordId, onNavigate, onAction }: ActionViewProps) {
   const session = useSession();
   const client = useQueryClient();
   const model = action.res_model ?? "";
@@ -86,6 +94,14 @@ export function ActionView({ action, view, recordId, onNavigate, onAction }: Act
     <div className="md-action">
       <div className="md-control-panel">
         <nav className="md-breadcrumbs" aria-label="Breadcrumbs">
+          {breadcrumbs.map((crumb, i) => (
+            <Fragment key={i}>
+              <button type="button" className="md-link" onClick={crumb.onClick}>
+                {crumb.label}
+              </button>
+              <span aria-hidden="true"> / </span>
+            </Fragment>
+          ))}
           {current === "form" ? (
             <>
               <button type="button" className="md-link" onClick={back}>

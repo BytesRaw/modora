@@ -122,3 +122,24 @@ def test_invalid_routes():
         route("/x", auth="anyone")  # type: ignore[arg-type]
     with pytest.raises(ValueError, match="unknown HTTP method"):
         route("/x", methods=["FETCH"])
+
+
+def test_catch_all_paths_match_last():
+    class Client(Controller):
+        @route("/app/{rest:path}", type="http", methods=["GET"])
+        def page(self, rest):
+            return rest
+
+        @route("/app/files/{name:path}", type="http", methods=["GET"])
+        def files(self, name):
+            return name
+
+        @route("/app/{item_id:int}/info", type="http", methods=["GET"])
+        def info(self, item_id):
+            return item_id
+
+    routes = RouteMap([Client])
+    # defined first, the catch-all still yields to narrower paths
+    assert routes.match("/app/7/info", "GET")[0].name == "info"
+    assert routes.match("/app/files/a/b.txt", "GET")[1] == {"name": "a/b.txt"}
+    assert routes.match("/app/contacts/7", "GET")[1] == {"rest": "contacts/7"}

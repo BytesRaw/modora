@@ -3,12 +3,19 @@
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 from modora.exceptions import MissingError, ValidationError
 from modora.orm import api, fields, models
 
 ACTION_TYPES = [("window", "Window"), ("url", "URL"), ("server", "Server")]
+
+#: First segments of ``/web/...`` addresses that are not client addresses (server routes, and
+#: ``new``, which opens a new record).
+RESERVED_PATHS = frozenset({"static", "content", "session", "database", "upload", "health", "new"})
+_PATH = re.compile(r"[a-z][a-z0-9_-]*")
+_ID_PATH = re.compile(r"action-([0-9]+)")
 
 
 class SysAction(models.Model):
@@ -28,6 +35,25 @@ class SysAction(models.Model):
     url = fields.Char(help="Address opened by a URL action.")
     method = fields.Char(help="Public model method called by a server action.")
     help = fields.Html(help="Shown when the action has no records.")
+    path = fields.Char(
+        help="Name of the action in web client addresses, e.g. contacts for /web/contacts "
+        "(without one, addresses use action-<id>)."
+    )
+
+    _path_unique = models.UniqueIndex("path", message="Another action already has this path.")
+
+    @api.constrains("path")
+    def _check_path(self) -> None:
+        for action in self:
+            path = action.path
+            if not path:
+                continue
+            if not _PATH.fullmatch(path) or path in RESERVED_PATHS or _ID_PATH.fullmatch(path):
+                raise ValidationError(
+                    f"Action {action.name}: the path {path!r} must start with a lowercase letter "
+                    "and hold only lowercase letters, digits, - and _; it cannot be "
+                    f"action-<number> or one of {', '.join(sorted(RESERVED_PATHS))}."
+                )
 
     @api.constrains("type", "res_model", "url", "method")
     def _check_type(self) -> None:
@@ -43,17 +69,23 @@ class SysAction(models.Model):
 
     @api.readonly
     def load_action(self, ref: int | str) -> dict[str, Any]:
-        """The action with id or external id ``ref``, as the web client opens it."""
-        if isinstance(ref, str) and not ref.isdigit():
-            action = self.env.ref(ref, raise_if_not_found=False)
-            if action is None or action._name != self._name:
-                raise MissingError(f"Action {ref} not found.")
-        else:
+        """The action ``ref`` as the web client opens it: an id, ``action-<id>``, an external id
+        (``module.name``) or a path."""
+        action = self.browse()
+        if isinstance(ref, int) or (isinstance(ref, str) and ref.isdigit()):
             action = self.browse(int(ref)).exists()
-            if not action:
-                raise MissingError(f"Action {ref} not found.")
+        elif isinstance(ref, str) and (by_id := _ID_PATH.fullmatch(ref)):
+            action = self.browse(int(by_id.group(1))).exists()
+        elif isinstance(ref, str) and "." in ref:
+            found = self.env.ref(ref, raise_if_not_found=False)
+            if found is not None and found._name == self._name:
+                action = found
+        elif isinstance(ref, str) and ref:
+            action = self.search([("path", "=", ref)], limit=1)
+        if not action:
+            raise MissingError(f"Action {ref} not found.")
         fields_ = ["name", "type", "res_model", "view_mode", "domain", "context", "target",
-                   "url", "method", "help"]  # fmt: skip
+                   "url", "method", "help", "path"]  # fmt: skip
         return action.read(fields_)[0]
 
 
@@ -77,6 +109,11 @@ class SysMenu(models.Model):
         members; a menu without an action shows when it has visible submenus)."""
         groups = None if self.env.su else self.env.user.sudo()._effective_group_ids()
         rows = self.search_read([], ["name", "parent_id", "action_id", "icon", "group_ids"])
+        action_ids = {row["action_id"] for row in rows if row["action_id"]}
+        paths = {
+            row["id"]: row["path"]
+            for row in self.env["sys.action"].browse(sorted(action_ids)).read(["path"])
+        }
         children: dict[int | None, list[dict[str, Any]]] = {}
         for row in rows:
             if (
@@ -86,7 +123,8 @@ class SysMenu(models.Model):
             ):
                 continue
             node = {"id": row["id"], "name": row["name"], "icon": row["icon"],
-                    "action_id": row["action_id"], "children": []}  # fmt: skip
+                    "action_id": row["action_id"], "action_path": paths.get(row["action_id"]),
+                    "children": []}  # fmt: skip
             children.setdefault(row["parent_id"], []).append(node)
 
         def build(parent: int | None) -> list[dict[str, Any]]:

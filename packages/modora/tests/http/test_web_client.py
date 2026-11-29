@@ -34,6 +34,11 @@ def test_client_page_and_files(server, client, bundle):
     assert asset.headers["content-type"].startswith("text/javascript")
     assert "immutable" in asset.headers["cache-control"]
     assert client.get("/web/static/web/dist/react.js").headers["cache-control"] == "no-cache"
+    # client addresses serve the page; reserved first segments do not
+    for address in ("/web/contacts", "/web/contacts/42", "/web/action-3/new/contact-tags/7"):
+        assert client.get(address).text == page.text, address
+    assert client.get("/web/session/nothing").status_code == 404
+    assert client.get("/web/new").status_code == 404
     # files of installed addons, never outside their static folder
     assert client.get("/web/static/webshop/dist/webshop.js").status_code == 200
     assert client.get("/web/static/webshop/src/notes.txt").status_code == 200
@@ -65,7 +70,7 @@ def test_session_lists_addon_assets(client, login):
 def test_menus_and_actions(client, login, rpc, env):
     action = env["sys.action"].create(
         {"name": "Orders", "res_model": "web.order", "view_mode": "list,form",
-         "context": {"search_defaults": ["draft"]}}
+         "context": {"search_defaults": ["draft"]}, "path": "web-orders"}
     )  # fmt: skip
     admins = env.ref("base.group_admin")
     root = env["sys.menu"].create({"name": "Shop", "sequence": 1})
@@ -88,11 +93,19 @@ def test_menus_and_actions(client, login, rpc, env):
         shop = next(m for m in menus if m["name"] == "Shop")
         assert [m["name"] for m in shop["children"]] == ["Orders"]
         assert shop["children"][0]["action_id"] == action.id
+        assert shop["children"][0]["action_path"] == "web-orders"
         loaded = rpc(client, "sys.action", "load_action", args=[action.id])
         assert (loaded["res_model"], loaded["view_mode"], loaded["context"]) == (
             "web.order", "list,form", {"search_defaults": ["draft"]},
         )  # fmt: skip
-        assert rpc(client, "sys.action", "load_action", args=["webshop.action_orders"]) == loaded
+        assert loaded["path"] == "web-orders"
+        # by external id, by path, by action-<id>
+        for ref in ("webshop.action_orders", "web-orders", f"action-{action.id}", str(action.id)):
+            assert rpc(client, "sys.action", "load_action", args=[ref]) == loaded, ref
+        for ref in ("no-such-path", "action-999999"):
+            assert (
+                client.post("/rpc/sys.action/load_action", json={"args": [ref]}).status_code == 404
+            )
         missing = client.post("/rpc/sys.action/load_action", json={"args": ["webshop.nope"]})
         assert missing.status_code == 404
         login(client, "admin", "admin-secret")
