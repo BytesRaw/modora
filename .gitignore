@@ -182,7 +182,6 @@ cython_debug/
 
 # Private notes (not part of the published repository)
 CLAUDE.md
-MY-THOUGHT.md
 Odoo-CLI.md
 Odoo-ORM.md
 
