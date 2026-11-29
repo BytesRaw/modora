@@ -184,13 +184,19 @@ def _job_states(registry, ids):
         return env["sys.job"].browse(ids).mapped("state")
 
 
+def _queue_runner(runner, queue: str) -> JobRunner:
+    """A runner of one queue only: jobs other tests left (crons) cannot interfere."""
+    return JobRunner(runner.registries, runner.targets, queues=[queue])
+
+
 def test_runner_claims_in_priority_and_eta_order(registry, runner):
     with registry.environment() as env:
         record = env["job.record"].create({"name": "order"})
-        low = record.with_delay(priority=20).bump(1)
-        high = record.with_delay(priority=1).bump(1)
-        future = record.with_delay(priority=0, eta=timedelta(hours=2)).bump(1)
+        low = record.with_delay(priority=20, queue="order").bump(1)
+        high = record.with_delay(priority=1, queue="order").bump(1)
+        future = record.with_delay(priority=0, eta=timedelta(hours=2), queue="order").bump(1)
         ids = [low.id, high.id, future.id]
+    runner = _queue_runner(runner, "order")
     db = runner.registry(registry.database)
     first = runner.claim(db)
     second = runner.claim(db)
@@ -232,7 +238,8 @@ def test_runner_wakes_on_new_jobs(registry, runner):
 
 
 def test_lost_jobs_are_requeued(registry, runner):
-    _record, job_id = _queue(registry, 1)
+    _record, job_id = _queue(registry, 1, queue="lost")
+    runner = _queue_runner(runner, "lost")
     db = runner.registry(registry.database)
     assert runner.claim(db) == job_id
     with registry.environment() as env:
