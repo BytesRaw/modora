@@ -1,5 +1,8 @@
 name: CI
 
+# Actions run on Node.js 24. astral-sh/setup-uv publishes no major-version tags since v8, so
+# it is pinned to an exact release; the others follow their major tag.
+
 on:
   push:
     branches: [main]
@@ -13,8 +16,8 @@ jobs:
   lint:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v6
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.0
       - run: uv lock --check
       - run: uv sync --frozen
       - run: uv run --frozen ruff check .
@@ -50,8 +53,8 @@ jobs:
       UV_NO_GROUP: ${{ endsWith(matrix.python, 't') && 'pg' || '' }}
       MODORA_TEST_PG_URL: ${{ matrix.db == 'pg' && 'postgresql://modora:modora@localhost:5432/modora_test' || '' }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v6
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.0
         with:
           python-version: ${{ matrix.python }}
       # orjson refuses to build for free-threaded Python; modora.tools.json falls back to stdlib
@@ -65,11 +68,11 @@ jobs:
       run:
         working-directory: frontend
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
         with:
           package_json_file: frontend/package.json
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: pnpm
@@ -78,7 +81,7 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm build
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: web-client
           path: packages/modora/src/modora/addons/web/static/dist
@@ -89,11 +92,11 @@ jobs:
     runs-on: ubuntu-latest
     needs: frontend
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v6
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.0
         with:
           python-version: "3.14"
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: web-client
           path: packages/modora/src/modora/addons/web/static/dist
@@ -132,19 +135,19 @@ jobs:
     env:
       MODORA_E2E_PG_URL: ${{ matrix.db == 'pg' && 'postgresql://modora:modora@localhost:5432/modora_test' || '' }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v6
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.0
         with:
           python-version: "3.14"
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@v6
         with:
           package_json_file: frontend/package.json
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: pnpm
           cache-dependency-path: frontend/pnpm-lock.yaml
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: web-client
           path: packages/modora/src/modora/addons/web/static/dist
@@ -155,7 +158,7 @@ jobs:
         working-directory: frontend
       - run: pnpm e2e
         working-directory: frontend
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: failure()
         with:
           name: e2e-traces-${{ matrix.db }}
@@ -166,8 +169,8 @@ jobs:
     name: dependency licenses (OSI-approved only)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v6
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.0
       - run: uv sync --frozen --all-groups
       - run: uv run --frozen python tools/check_licenses.py --verbose
 
@@ -186,10 +189,10 @@ jobs:
         options: >-
           --health-cmd "pg_isready -U modora" --health-interval 5s --health-timeout 5s --health-retries 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0  # the reference commit of the A/B gate
-      - uses: astral-sh/setup-uv@v6
+      - uses: astral-sh/setup-uv@v10.4.0
         with:
           python-version: "3.14"
       - run: uv sync --frozen --group bench
@@ -206,7 +209,7 @@ jobs:
           uv run --frozen --group bench python tools/bench/ab.py --reference "$RUNNER_TEMP/reference" \
             --pg-url postgresql://modora:modora@localhost:5432/modora_bench \
             --json ab-results.json --max-regression 0.20
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()  # keep the numbers of a failed comparison too
         with:
           name: bench-results-${{ github.sha }}
