@@ -19,7 +19,7 @@
 | P6 | Views and React client | **M2: `contact` app usable in the browser** | ☑ (12/12; M2 reached; end-to-end tests green on SQLite and PostgreSQL 18) |
 | P7 | Platform services | — | ☑ (8/8; green on SQLite and PostgreSQL 18) |
 | P8 | Reference apps | **M3: `shop` app: order → confirm → PDF → email** | ◐ (3/4; M3 reached; end-to-end tests green on SQLite and PostgreSQL 18) |
-| P9 | Performance and Rust | **M4: published benchmarks** | ◐ (2/6) |
+| P9 | Performance and Rust | **M4: published benchmarks** | ◐ (4/6) |
 | P10 | Release | **M5: `uv add modora` on PyPI** | ☐ |
 
 ---
@@ -115,8 +115,8 @@ These prove the framework and serve as documentation by example.
 ## P9: Performance and Rust (Milestone M4)
 - [x] **P9.1** Profile the reference flows (py-spy/pyinstrument + SQL capture); publish the top-10 hot spots. Known candidate: flush large UPDATE batches on PostgreSQL with `unnest(arrays)` (2.7× faster than `executemany` locally). (`tools/bench/flows.py` and `profile_flows.py` (pyinstrument, SQL by kind); the hot spots and before/after numbers are in `docs/benchmarks.md`. Fixed: `unnest` inserts and updates on PostgreSQL, an access snapshot per registry with a stamp, batched sequence numbers and follower subscriptions, confirmation emails rendered by a job: on PostgreSQL 18, creating 10k orders 14.6×, form loads 3.9×, imports 3.2×, confirming 1,000 orders 12 queries.)
 - [x] **P9.2** Benchmark suite: list load 80/1k/10k rows, form load, confirm ×1k, `read_group` dashboards, import 50k rows, all on PostgreSQL. (`tools/bench/bench_flows.py`: the `flows` and `pgflows` suites of `run.py` on the shop app, also on SQLite; CI keeps their results with the other suites; numbers in `docs/benchmarks.md`.)
-- [ ] **P9.3** Install a Rust toolchain (`rustup`); create `modora-speedups` (PyO3 + maturin); CI wheels for linux/windows/macos with `maturin-action`.
-- [ ] **P9.4** Speedups, each with a pure-Python fallback and shared tests, only if P9.1 shows them: row batch → JSON encoder, CSV/XLSX conversion, domain normalization, compute trigger propagation.
+- [x] **P9.3** Install a Rust toolchain (`rustup`); create `modora-speedups` (PyO3 + maturin); CI wheels for linux/windows/macos with `maturin-action`. (Rust 1.100 through rustup; `packages/modora-speedups` (PyO3 0.30, free-threading ready), outside the uv workspace; `modora.tools.speedups` with pure-Python twins in `_py_speedups` and shared tests; the CI `speedups` job builds wheels on Linux, Windows and macOS and tests each.)
+- [x] **P9.4** Speedups, each with a pure-Python fallback and shared tests, only if P9.1 shows them: row batch → JSON encoder, CSV/XLSX conversion, domain normalization, compute trigger propagation. (Evaluated against the P9.1 profile: JSON encoding is 10 ms of a 10k-row list load and import conversion 0.9 s of 14 s; domain normalization and trigger propagation do not appear. The native `encode_rows` measured 0.7× of dicts + orjson, so none is enabled: `NATIVE_FASTER` stays empty until a measured win.)
 - [ ] **P9.5** Free-threaded evaluation (3.14t / 3.15): benchmark a thread-mode server and decide the default.
 - [ ] **P9.6** Publish `docs/benchmarks.md`. **→ M4**
 

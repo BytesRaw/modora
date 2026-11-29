@@ -1,0 +1,19 @@
+[project]
+name = "modora-speedups"
+version = "0.1.0"
+description = "Optional native speedups for Modora: batch-level hot spots in Rust, each with a pure-Python fallback in modora"
+readme = "README.md"
+requires-python = ">=3.13"
+license = "Apache-2.0"
+authors = [{ name = "Fasil", email = "fasilwdr@hotmail.com" }]
+maintainers = [{ name = "Bytesraw" }]
+classifiers = ["Programming Language :: Rust", "Programming Language :: Python :: Implementation :: CPython"]
+
+[build-system]
+requires = ["maturin>=1.8,<2"]
+build-backend = "maturin"
+
+[tool.maturin]
+python-source = "python"
+module-name = "modora_speedups._native"
+features = ["pyo3/extension-module"]

@@ -95,3 +95,19 @@ renders an order's email and PDF in about 35 ms.)
     **psycopg dumping arrays element by element** (`_dump_list`: 1.2 s) — small; no change.
 
 The remaining time of the PostgreSQL flows is mostly round trips (`psycopg wait`: 22%).
+
+## Native speedups (PLAN P9.3, P9.4)
+
+`packages/modora-speedups` (PyO3 + maturin) holds native code with pure-Python twins and shared
+tests (`packages/modora/tests/tools/test_speedups.py`). Modora uses a native function only when
+it measures faster.
+
+| Candidate | Where the profile puts it | Python | Native | Used |
+|---|---|---:|---:|---|
+| `encode_rows`: 10,000 rows × 6 columns → JSON | 10 ms of a 10,000-row list load | 15.8 ms (dicts + orjson) | 22.3 ms | no |
+| CSV/XLSX cell conversion | 0.9 s of a 50,000-row import | — | not built | no |
+| field access, recordset iteration | most of the remaining Python time | — | — | never (ARCHITECTURE §12) |
+
+orjson is already SIMD Rust, so building dicts and calling it beats a generic encoder that
+inspects each Python value through PyO3. The rest of the time is round trips and the ORM's
+per-record path, which stays in Python by design.

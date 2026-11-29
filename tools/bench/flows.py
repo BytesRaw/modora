@@ -178,7 +178,7 @@ def flows(order_ids: list[int]) -> dict[str, Flow]:
         f"confirm {len(drafts):,} orders (email + PDF queued)": (
             lambda env: env["shop.order"].browse(drafts).action_confirm()
         ),
-        "dashboards: 3 read_group over 10,000 orders": dashboards,
+        f"dashboards: 3 read_group over {len(order_ids):,} orders": dashboards,
         f"import {IMPORT_ROWS:,} contacts": (
             lambda env: env["contact.contact"].load(
                 ["name", "email", "country_id", "city"], import_rows()

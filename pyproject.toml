@@ -16,6 +16,8 @@ no-build-package = ["nodejs-wheel-binaries"]
 
 [tool.uv.workspace]
 members = ["packages/*", "addons/*"]
+# native code, built with maturin (needs Rust): not part of `uv sync`
+exclude = ["packages/modora-speedups"]
 
 [tool.uv.sources]
 modora = { workspace = true }

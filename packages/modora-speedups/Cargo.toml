@@ -1,0 +1,20 @@
+[package]
+name = "modora-speedups"
+version = "0.1.0"
+edition = "2021"
+license = "Apache-2.0"
+description = "Optional native speedups for Modora (PyO3)"
+publish = false
+
+[lib]
+name = "modora_speedups"
+crate-type = ["cdylib"]
+
+[dependencies]
+pyo3 = { version = "0.30", features = ["extension-module"] }
+ryu = "1"
+itoa = "1"
+
+[profile.release]
+lto = true
+codegen-units = 1

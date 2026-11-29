@@ -857,11 +857,9 @@ Measured 2026-11-27 on the development machine (Windows 11, Python 3.14.6, SQLit
 
 ### Rust strategy
 - **Now:** use existing Rust/C libraries: Granian, orjson, Typst, minijinja, python-calamine, psycopg-c, lxml, rapidfuzz.
-- **Later** (`modora-speedups`, PyO3 + maturin, optional), only for hot spots that profiling shows: batch row → JSON encoder for computed fields, CSV/XLSX import conversion, domain normalization, compute trigger-tree propagation. Each has a pure-Python implementation and a shared test suite:
+- **`modora-speedups`** (`packages/modora-speedups`, PyO3 + maturin, optional; P9.3): native code for hot spots that profiling shows, each with a pure-Python twin in `modora.tools._py_speedups` and one shared test suite run against both. It is excluded from the uv workspace, so `uv sync` never needs Rust; the CI `speedups` job builds wheels for Linux, Windows and macOS with `maturin-action` and runs the shared tests against each. `modora.tools.speedups` picks the native function only when the package is installed **and** the function is listed in `NATIVE_FASTER` after measuring (`MODORA_NO_SPEEDUPS=1` forces Python, `MODORA_SPEEDUPS=all` forces native, to compare):
 ```python
-try:
-    from modora_speedups import encode_rows          # Rust wheel (linux / windows / macos)
-except ImportError:
-    from modora.tools._py_speedups import encode_rows  # pure-Python fallback, same tests
+from modora.tools.speedups import encode_rows, IMPLEMENTATIONS   # {"encode_rows": "python"}
 ```
+- **Measured (P9.4).** The reference-flow profile (`docs/benchmarks.md`) shows the remaining CPU time in the ORM's per-record descriptor path, which stays in Python by design, and in round trips; JSON encoding is 10 ms of a 10,000-row list load, CSV/XLSX cell conversion 0.9 s of a 14 s import. The first candidate, `encode_rows` (rows → a JSON array of objects without building dicts), takes 22.3 ms for 10,000 rows × 6 columns against 15.8 ms for dicts + orjson, so no native code is used yet; the crate keeps it as the tested pipeline example.
 - **Never:** Rust in field descriptors, recordset iteration or business logic.
