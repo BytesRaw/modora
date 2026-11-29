@@ -45,6 +45,14 @@ def _run(checkout: Path, suites: str, pg_url: str | None, out: Path) -> list[dic
     return json.loads(out.read_text(encoding="utf-8"))["results"]
 
 
+def _commit(checkout: Path) -> str:
+    """The commit a checkout is at (its path when it is not a git checkout)."""
+    result = subprocess.run(
+        ["git", "rev-parse", "HEAD"], cwd=checkout, capture_output=True, text=True, check=False
+    )
+    return result.stdout.strip() if result.returncode == 0 else str(checkout)
+
+
 def _fastest(into: dict[tuple[str, str], float], rows: list[dict]) -> None:
     for row in rows:
         key = (row["suite"], row["case"])
@@ -98,7 +106,12 @@ def main() -> int:
             {"suite": key[0], "case": key[1], "reference_ms": before, "ms": after, "ratio": ratio}
         )
     if args.json:
-        meta = {"reference": str(reference), "rounds": args.rounds, "suites": suites}
+        meta = {
+            "reference": _commit(reference),
+            "head": _commit(HERE),
+            "rounds": args.rounds,
+            "suites": suites,
+        }
         args.json.write_text(json.dumps({"meta": meta, "results": results}, indent=2) + "\n")
         print(f"\ncomparison written to {args.json}")
     return 1 if failures else 0

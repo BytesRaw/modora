@@ -52,13 +52,30 @@ export function ActionView({ action, view, recordId, onNavigate, onAction }: Act
   const [title, setTitle] = useState("");
   const last = useRef(multi[0] ?? "list"); // the list or kanban view a form returns to
   if (current !== "form") last.current = current;
+  // Field descriptions by model, built once per loaded description: views key their record
+  // loads on them, so a new object on every render would reload the form (and lose edits).
+  const fieldsOf = useMemo(
+    () =>
+      Object.fromEntries(
+        Object.entries(descriptions.data?.models ?? {}).map(([name, m]) => [name, m.fields]),
+      ),
+    [descriptions.data],
+  );
+  // The form keeps its state when a new record it saved gets its id in the URL; opening
+  // another record (or a new one) mounts a fresh form.
+  const savedInto = useRef<number | null>(null);
+  const form = useRef({ id: recordId, key: 0 });
+  if (form.current.id !== recordId) {
+    const same = recordId !== null && recordId === savedInto.current;
+    form.current = { id: recordId, key: same ? form.current.key : form.current.key + 1 };
+    savedInto.current = null;
+  }
 
   if (descriptions.error) {
     return <div className="md-error" role="alert">{(descriptions.error as Error).message}</div>;
   }
   if (!descriptions.data) return <div className="md-loading">Loading…</div>;
-  const { views, models } = descriptions.data;
-  const fieldsOf = Object.fromEntries(Object.entries(models).map(([name, m]) => [name, m.fields]));
+  const { views } = descriptions.data;
   const fields = fieldsOf[model] ?? {};
   const context = { ...(action.context ?? {}), ...search.context };
   const domain = andDomains(actionDomain, search.domain);
@@ -114,7 +131,7 @@ export function ActionView({ action, view, recordId, onNavigate, onAction }: Act
       </div>
       {current === "form" ? (
         <FormView
-          key={recordId ?? "new"}
+          key={form.current.key}
           model={model}
           id={recordId}
           arch={views.form.arch}
@@ -127,7 +144,10 @@ export function ActionView({ action, view, recordId, onNavigate, onAction }: Act
           onSaved={(id) => {
             client.invalidateQueries({ queryKey: ["records", model] });
             if (!id) back();
-            else if (id !== recordId) onNavigate({ view: "form", id });
+            else if (id !== recordId) {
+              if (recordId === null) savedInto.current = id;
+              onNavigate({ view: "form", id });
+            }
           }}
         />
       ) : current === "kanban" ? (

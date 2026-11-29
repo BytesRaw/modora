@@ -74,18 +74,38 @@ export function useFormRecord(options: {
   const [recordId, setRecordId] = useState<number | null>(id);
   const valuesRef = useRef(values);
   valuesRef.current = values;
+  const dirtyRef = useRef(dirty);
+  dirtyRef.current = dirty;
+  // Edits race with loads and saves in flight: `edits` counts them and `editedAt` keeps the
+  // count of each field's last edit, so a response never discards what was typed meanwhile.
+  const edits = useRef(0);
+  const editedAt = useRef(new Map<string, number>());
+  const loads = useRef(0); // only the latest load applies
+  const justSaved = useRef<number | null>(null); // a new record saved here: no reload needed
   const contextKey = JSON.stringify(context);
+  // the spec by value: a parent that rebuilds equal field descriptions must not reload
+  const specKey = JSON.stringify(spec);
+
+  /** `row`, with the values of `names` the user has edited taken from the form. */
+  const keepEdits = (row: Values, names: Iterable<string>): Values => {
+    const merged = { ...row };
+    for (const name of names) merged[name] = valuesRef.current[name];
+    return merged;
+  };
 
   const load = useCallback(async () => {
+    const seq = ++loads.current;
     setLoading(true);
     setError(null);
     try {
       if (id) {
         const [row] = await call<Values[]>(model, "read_spec", { ids: [id], args: [spec], context });
+        if (seq !== loads.current) return;
         if (!row) throw new Error("This record no longer exists.");
-        setValues(row);
+        // edits not saved yet survive a reload (the form stays dirty)
+        const pending = dirtyRef.current;
+        setValues(pending.size ? keepEdits(row, pending) : row);
         setSaved(row);
-        setDirty(new Set());
       } else {
         const names = Object.keys(spec).filter((name) => name !== "display_name");
         const result = await call<{ value: Values }>(model, "onchange", {
@@ -93,6 +113,7 @@ export function useFormRecord(options: {
           context,
         });
         const defaults = await withNames(result.value, fields, {});
+        if (seq !== loads.current) return;
         for (const name of names) {
           if (!(name in defaults)) {
             const type = fields[name]?.type;
@@ -105,14 +126,18 @@ export function useFormRecord(options: {
       }
       setRecordId(id);
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      if (seq === loads.current) setError(err instanceof Error ? err.message : String(err));
     } finally {
-      setLoading(false);
+      if (seq === loads.current) setLoading(false);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [model, id, spec, contextKey]);
+  }, [model, id, specKey, contextKey]);
 
   useEffect(() => {
+    if (id !== null && id === justSaved.current) {
+      justSaved.current = null; // the form already shows the row save returned
+      return;
+    }
     load();
   }, [load]);
 
@@ -133,6 +158,8 @@ export function useFormRecord(options: {
   const update = useCallback(
     (name: string, value: unknown) => {
       const next = { ...valuesRef.current, [name]: value };
+      valuesRef.current = next;
+      editedAt.current.set(name, ++edits.current);
       setValues(next);
       setDirty((names) => new Set(names).add(name));
       if (!fields[name]?.on_change) return;
@@ -163,15 +190,19 @@ export function useFormRecord(options: {
     setError(null);
     if (recordId && dirty.size === 0) return recordId;
     try {
+      const started = edits.current;
       const payload = writeValues(valuesRef.current, dirty);
       const [row] = await call<Values[]>(model, "save", {
         ids: recordId ? [recordId] : [],
         args: [payload, spec],
         context,
       });
-      setValues(row);
+      // fields edited while the save was in flight stay edited (and dirty)
+      const later = [...editedAt.current].filter(([, at]) => at > started).map(([name]) => name);
+      setValues(keepEdits(row, later));
       setSaved(row);
-      setDirty(new Set());
+      setDirty(new Set(later));
+      if (!recordId) justSaved.current = row.id;
       setRecordId(row.id);
       return row.id as number;
     } catch (err) {
