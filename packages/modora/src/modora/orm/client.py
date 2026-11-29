@@ -149,29 +149,71 @@ class ClientMethods:
     def get_views(
         self, views: Sequence[Sequence[Any]], options: Mapping[str, Any] | None = None
     ) -> dict[str, Any]:
-        """Architectures for ``views`` (``[[view_id, view_type], …]``) and the fields of the
-        model. An architecture is a JSON tree of ``{"tag", "attrs", "children"}`` nodes.
+        """Architectures for ``views`` (``[[view_id, view_type], …]``; ``view_id`` is a
+        ``sys.view`` id, an external id or ``None`` for the model's first primary view of the
+        type) and the fields of the models they show. An architecture is a JSON tree of
+        ``{"tag", "attrs", "children"}`` nodes with compiled expressions (ARCHITECTURE §6.5),
+        without the fields the user may not read.
 
-        Until stored views exist (PLAN P6.3) every view is generated from the fields.
+        A model without a stored view of a type gets one generated from its fields.
         """
+        registry = self.env.registry
+        stored = self.env["sys.view"] if "sys.view" in registry else None
+        models: dict[str, Any] = {self._name: {"fields": self.fields_get()}}
         result: dict[str, Any] = {}
         for item in views:
             if not isinstance(item, list | tuple) or len(item) != 2:
                 raise ValueError("views are [view_id, view_type] pairs")
-            _view_id, view_type = item
+            view_id, view_type = item
             if view_type not in VIEW_TYPES:
                 raise ValueError(f"unknown view type {view_type!r} (use {', '.join(VIEW_TYPES)})")
-            children = [
-                {"tag": "field", "attrs": {"name": name}, "children": []}
-                for name in self._default_view_fields(view_type)
-            ]
-            arch = {
-                "tag": view_type,
-                "attrs": {"string": self._description or self._name},
-                "children": children,
-            }
-            result[view_type] = {"id": None, "model": self._name, "arch": arch}
-        return {"views": result, "models": {self._name: {"fields": self.fields_get()}}}
+            if view_id is not None and not isinstance(view_id, int | str):
+                raise ValueError("a view id is an integer, an external id or null")
+            found = (
+                stored._client_view(self._name, view_type, view_id) if stored is not None else None
+            )
+            if found is None:
+                result[view_type] = {
+                    "id": None,
+                    "model": self._name,
+                    "arch": self._default_arch(view_type),
+                }
+            else:
+                arch = self._client_arch(found["arch"], models)
+                result[view_type] = {"id": found["id"], "model": self._name, "arch": arch}
+        return {"views": result, "models": models}
+
+    def _default_arch(self, view_type: str) -> dict[str, Any]:
+        children = [
+            {"tag": "field", "attrs": {"name": name}, "children": []}
+            for name in self._default_view_fields(view_type)
+        ]
+        return {
+            "tag": view_type,
+            "attrs": {"string": self._description or self._name},
+            "children": children,
+        }
+
+    def _client_arch(self, arch: Mapping[str, Any], models: dict[str, Any]) -> dict[str, Any]:
+        """A copy of ``arch`` without the fields the user may not read (labels included);
+        adds the fields of subview models to ``models``."""
+        readable = set(models[self._name]["fields"])
+        children = []
+        for child in arch["children"]:
+            attrs = child["attrs"]
+            if child["tag"] == "field" and attrs.get("name") not in readable:
+                continue
+            if child["tag"] == "label" and attrs.get("for") not in readable:
+                continue
+            if child["tag"] == "field" and child["children"]:
+                comodel = self.env[self._fields[attrs["name"]].comodel_name]  # type: ignore[attr-defined]
+                if comodel._name not in models:
+                    models[comodel._name] = {"fields": comodel.fields_get()}
+                subviews = [comodel._client_arch(sub, models) for sub in child["children"]]
+                children.append({**child, "children": subviews})
+            else:
+                children.append(self._client_arch(child, models))
+        return {**arch, "children": children}
 
     # ------------------------------------------------------------ specification reads
     @api.readonly

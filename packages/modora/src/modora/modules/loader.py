@@ -41,6 +41,7 @@ from modora.orm.environment import SUPERUSER_ID, Environment
 from modora.orm.fields import Datetime
 from modora.orm.registry import Registry, module_of
 from modora.orm.schema import drop_columns, drop_tables
+from modora.views import view_records
 
 if TYPE_CHECKING:
     from modora.config import Config
@@ -292,7 +293,8 @@ class Loader:
             with_demo = demo if name in to_install else rows[name].demo
             files = manifest.files("data") + (manifest.files("demo") if with_demo else [])
             mode = "init" if name in to_install else "update"
-            loader = load_files(env, name, files, mode)
+            views = view_records(env, name) if "sys.view" in registry else []
+            loader = load_files(env, name, files, mode, views)
             if mode == "update":
                 loader.remove_obsolete()
             modules.search([("name", "=", name)]).write(
@@ -305,6 +307,10 @@ class Loader:
         for name in registry.modules:
             if name in to_update:
                 self._migrate(env, name, rows[name], "end")
+        changed = to_install | to_update
+        view_models = {v.model for v in registry.views.values() if v.module in changed}
+        if view_models:
+            env["sys.view"]._check_models(view_models)
         registry.sequence = _bump_sequence(cr)
         return registry
 

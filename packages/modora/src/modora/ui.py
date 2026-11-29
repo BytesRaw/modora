@@ -29,7 +29,11 @@ from collections.abc import Iterator, Mapping
 from typing import Any
 
 __all__ = [
+    "POSITIONS",
     "Node",
+    "after",
+    "attributes",
+    "before",
     "button",
     "div",
     "field",
@@ -38,14 +42,18 @@ __all__ = [
     "group",
     "group_by",
     "header",
+    "inherit",
+    "inside",
     "kanban",
     "label",
     "list",
     "notebook",
     "page",
+    "replace",
     "search",
     "separator",
     "sheet",
+    "xpath",
 ]
 
 
@@ -238,3 +246,77 @@ def group_by(field: str, string: str | None = None, **attrs: Any) -> Node:
     ``name`` is given; ``string`` defaults to the field's label in the client)."""
     attrs.setdefault("name", f"group_by_{field}")
     return Node("group_by", {"field": field, "string": string, **attrs})
+
+
+# ---------------------------------------------------------------- inheritance (ARCHITECTURE §6.3)
+POSITIONS = ("before", "after", "inside", "replace", "attributes")
+
+
+def _target(node: Node) -> str:
+    """The XPath of the node ``node`` stands for: same tag and ``name`` (``for`` for labels),
+    outside subviews."""
+    if not isinstance(node, Node):
+        raise TypeError(f"a target is a ui node, not {node!r}")
+    key = "for" if node.tag == "label" else "name"
+    value = node.attrs.get(key)
+    if node.children or set(node.attrs) - {key}:
+        raise ValueError(f"target <{node.tag}>: give only its {key}, without children")
+    if value is None:
+        return f"//{node.tag}[not(ancestor::field)]"
+    if not isinstance(value, str) or "'" in value:
+        raise ValueError(f"target <{node.tag}>: {key} must be a string without quotes")
+    return f"//{node.tag}[@{key}='{value}'][not(ancestor::field)]"
+
+
+def xpath(expr: str, position: str = "inside", **attrs: Any) -> Node:
+    """Change the one node the XPath ``expr`` selects; call the result with the nodes to put
+    at ``position``: ``ui.xpath("//page[@name='lines']//list")(ui.field("discount"))``.
+
+    With ``position="attributes"``, the keyword arguments are the attributes to set.
+    """
+    if position not in POSITIONS:
+        raise ValueError(f"unknown position {position!r} (use {', '.join(POSITIONS)})")
+    if not isinstance(expr, str) or not expr:
+        raise ValueError("an xpath needs an expression")
+    if attrs and position != "attributes":
+        raise ValueError("only position='attributes' takes attributes")
+    spec: dict[str, Any] = {"expr": expr, "position": position}
+    if position == "attributes":
+        if not attrs:
+            raise ValueError("position='attributes' needs attributes to set")
+        spec["set"] = _attrs("xpath", attrs)
+    return Node("xpath", spec)
+
+
+def before(target: Node, *nodes: Node) -> Node:
+    """Insert ``nodes`` before ``target`` (a node with the target's tag and name)."""
+    return xpath(_target(target), "before")(*nodes)
+
+
+def after(target: Node, *nodes: Node) -> Node:
+    """Insert ``nodes`` after ``target``."""
+    return xpath(_target(target), "after")(*nodes)
+
+
+def inside(target: Node, *nodes: Node) -> Node:
+    """Append ``nodes`` to the children of ``target``."""
+    return xpath(_target(target), "inside")(*nodes)
+
+
+def replace(target: Node, *nodes: Node) -> Node:
+    """Replace ``target`` with ``nodes`` (no nodes: remove it)."""
+    return xpath(_target(target), "replace")(*nodes)
+
+
+def attributes(target: Node, **attrs: Any) -> Node:
+    """Set attributes of ``target``: ``ui.attributes(ui.field("name"), readonly=True)``."""
+    return xpath(_target(target), "attributes", **attrs)
+
+
+def inherit(*changes: Node) -> Node:
+    """The architecture of an inheriting view: changes applied in order."""
+    for change in changes:
+        if not isinstance(change, Node) or change.tag != "xpath":
+            raise TypeError(f"ui.inherit() takes ui.after/before/inside/replace/attributes/xpath "
+                            f"changes, not {change!r}")  # fmt: skip
+    return Node("inherit", {}, changes)

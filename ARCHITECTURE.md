@@ -436,7 +436,7 @@ All of these are built in (§5.1).
 
 | Addon | Models |
 |---|---|
-| `base` | `sys.model`, `sys.model.field`, `sys.module`, `sys.module.dependency`, `sys.external_id`, `sys.access`, `sys.config`, `sys.sequence`, `sys.attachment`, `sys.menu`, `sys.action`, `sys.lang`, `sys.session`, `sys.api_key`, `auth.user`, `auth.group`, `org.company`; later `sys.view` (P6.3), `sys.job` (P7.2), `sys.cron` (P7.3). Controllers: health, database list, sessions (login, logout, session info), `/rpc`, `/api/v1`, file content and uploads (§8) |
+| `base` | `sys.model`, `sys.model.field`, `sys.module`, `sys.module.dependency`, `sys.external_id`, `sys.access`, `sys.config`, `sys.sequence`, `sys.attachment`, `sys.menu`, `sys.action`, `sys.lang`, `sys.session`, `sys.api_key`, `auth.user`, `auth.group`, `org.company`, `sys.view`; later `sys.job` (P7.2), `sys.cron` (P7.3). Controllers: health, database list, sessions (login, logout, session info), `/rpc`, `/api/v1`, file content and uploads (§8) |
 | `web` (P6.4) | The React bundle and its routes. The client RPC methods (`fields_get`, `get_views`, `read_spec`, `search_read_spec`, `save`, `name_search`, `read_group_spec`) are methods of every model (`modora.orm.client`), because an addon cannot extend all models; `onchange` and `read_group` are core ORM methods |
 | `locale` | `locale.country`, `locale.country.state`, `locale.currency`, `locale.currency.rate` |
 | `contact` | `contact.contact`, `contact.tag` |
@@ -453,7 +453,8 @@ modora module install shop -d acme
  5. reflect the registry in sys.model / sys.model.field; refresh the sys.module catalogue
  6. per module, in order: data files (Python records · CSV · noupdate handling) + demo files,
     then the post_init hook (post-migrations); the module is marked installed
- 7. compile views: run @view methods → ui tree → JSON arch → sys.view rows (P6)
+ 7. views: each module's @view methods run before its data files (step 6) and are stored as
+    sys.view records; every primary view of the models they touch is then combined and validated
  8. end-migrations, then bump the registry sequence (other workers reload)
 ```
 Every operation runs in one transaction (on SQLite, a table rebuild commits early). Upgrade runs `migrations/<version>/pre_*.py`, then steps 2–7, then `post_*.py` and `end_*.py`, for the versions above the installed one up to the manifest's, oldest first. Each script defines `migrate(env, version)` (`version` is the one installed before; `pre_*` scripts run before the schema sync, so they should use `env.cr` and SQL). Upgrades also install dependencies a new version added, and drop the columns and tables of fields and models it removed. Uninstall also removes every installed module depending on the ones named: it runs `uninstall` hooks, deletes the records their data files created (records of tables about to be dropped go with the table), drops their tables, columns and relation tables, and deletes their external ids.
@@ -494,13 +495,13 @@ Framework services in `base`:
 ```mermaid
 flowchart LR
     V["@view methods<br/>ui.form(...)"] -- install/upgrade --> T["ui node tree<br/>(validate: fields exist, names unique)"]
-    T --> E["expression compiler<br/>invisible / readonly / required / domain → JSON AST"]
-    E --> J["sys.view row<br/>arch (JSON), inherit_id, mode, priority"]
-    J -- first read --> M["combine primary + inherited (xpath on lxml), validate"]
-    M --> K["cache (view, registry seq, lang)"]
+    T --> J["sys.view row<br/>own arch (JSON), inherit_id, mode, priority"]
+    J -- first read --> M["combine primary + inherited (xpath), validate"]
+    M --> E["expression compiler<br/>invisible / readonly / required / domain → JSON AST"]
+    E --> K["cache (view, registry seq, lang)"]
     K --> F["get_views RPC → React"]
 ```
-Each view row stores **its own** arch, and the combined result is computed when read and cached. Installing or uninstalling modules in any order stays correct. Combining costs about 13 ms even with 180 inheritances, once per cache fill.
+Each view row stores **its own** arch, and the combined result is computed when read and cached. Installing or uninstalling modules in any order stays correct. Combining a 150-node form with 180 inheritances costs about 30 ms (13 ms in the lxml benchmark of §12), once per cache fill.
 
 ### 6.2 Defining views
 ```python
@@ -574,6 +575,12 @@ class ShopOrderDiscount(models.Model):
         )
 ```
 Positions: `before`, `after`, `inside`, `replace`, `attributes`. Select by `name=`, because visible strings are translated.
+
+- **Targets.** `ui.after(ui.field("amount_total"), …)` selects the node with that tag and `name` (`for` for labels) outside subviews, as the XPath `//field[@name='amount_total'][not(ancestor::field)]`. Every change must select exactly one node. These generated selectors are matched in Python; any other `ui.xpath` expression runs on an lxml copy of the tree, so lxml (which enables the GIL on free-threaded builds) is loaded only for views that need it. `replace` without nodes removes the target; the root can only be replaced by one node of its tag.
+- **Modes.** An `extension` view (the default with `inherit_id`) changes the view it inherits wherever that view is shown. A `primary` view with `inherit_id` is a view of its own: it starts from the parent's combined architecture, applies its changes and has its own extensions.
+- **Storage.** The module loader stores each module's views as `sys.view` records before the module's data files (external id `<module>.<id>`, `name` = that id, `arch` = the view's own tree or changes), so upgrades rewrite them, views a module no longer defines are deleted and uninstalling a module removes its views. After an install or upgrade every primary view of the models involved is combined and validated, and an error names the extension that broke it.
+- **Combining** (`modora.views.inheritance.combine`): the primary architecture, then its extensions in `(priority, id)` order, each directly followed by its own extensions; the result is validated (§6.2) and its expressions compiled (§6.5).
+- **Reading.** `get_views` returns, per requested type, the given view (`sys.view` id or external id) or the model's first active primary view by `(priority, id)`, falling back to a view generated from the fields. The combined, compiled architecture is cached in the registry per `(model, type, view, lang)`; the cache is dropped when a `sys.view` record changes in the process, and with the registry when modules change (other workers rebuild theirs on the registry signal). The cached tree is then copied without the fields the user may not read, and the fields of the models of subviews are returned with the model's.
 
 ### 6.4 View types
 Phase 1: `list`, `form`, `search`, `kanban`. Phase 2: `pivot`, `graph`, `calendar`. Later: `gantt`, `map`, `hierarchy`. An unknown widget falls back to the default widget for the field type, and the build logs a warning.

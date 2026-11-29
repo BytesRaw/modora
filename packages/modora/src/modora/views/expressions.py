@@ -38,12 +38,22 @@ from __future__ import annotations
 import ast
 import math
 from collections.abc import Iterator, Mapping
-from typing import Any, cast
+from typing import TYPE_CHECKING, Any, cast
 
-__all__ = ["RESERVED", "ExpressionError", "evaluate", "parse", "variables"]
+if TYPE_CHECKING:
+    from modora.ui import Node
+
+__all__ = ["EXPRESSION_ATTRS", "RESERVED", "ExpressionError", "compile_arch", "evaluate",
+           "parse", "variables"]  # fmt: skip
 
 RESERVED = frozenset({"id", "parent", "context", "uid", "today", "self"})
 """Names that are not fields of the record (``id`` is both)."""
+
+
+EXPRESSION_ATTRS = frozenset(
+    {"invisible", "readonly", "required", "column_invisible", "domain", "filter_domain", "context"}
+)
+"""Attributes that may hold an expression (a string) instead of a value."""
 
 
 class ExpressionError(ValueError):
@@ -150,6 +160,20 @@ class _Parser:
                 return {"op": "dict", "keys": names, "args": [self.node(v) for v in values]}
             case _:
                 raise self.fail(node, f"unsupported syntax: {type(node).__name__}")
+
+
+def compile_arch(arch: Node) -> dict[str, Any]:
+    """The JSON form of a view architecture for the client, with every expression attribute
+    parsed into its tree. A static ``context`` object becomes ``{"lit": object}``, so an
+    object-valued attribute is always a tree; booleans and domain lists stay as they are."""
+    attrs: dict[str, Any] = {}
+    for name, value in arch.attrs.items():
+        if name in EXPRESSION_ATTRS and isinstance(value, str):
+            value = parse(value)
+        elif name == "context" and isinstance(value, Mapping):
+            value = {"lit": value}
+        attrs[name] = value
+    return {"tag": arch.tag, "attrs": attrs, "children": [compile_arch(c) for c in arch.children]}
 
 
 def variables(tree: Mapping[str, Any]) -> Iterator[str]:

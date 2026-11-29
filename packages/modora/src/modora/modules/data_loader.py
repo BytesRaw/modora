@@ -366,9 +366,19 @@ def _label(operation: Any) -> str:
     return repr(operation)
 
 
-def load_files(env: Environment, module: str, files: Iterable[Path], mode: Mode) -> DataLoader:
-    """Load ``files`` of ``module`` in order; returns the loader (for :meth:`remove_obsolete`)."""
+def load_files(
+    env: Environment,
+    module: str,
+    files: Iterable[Path],
+    mode: Mode,
+    operations: Iterable[Any] = (),
+) -> DataLoader:
+    """Run ``operations`` (the module's views), then load ``files`` of ``module`` in order;
+    returns the loader (for :meth:`remove_obsolete`)."""
     loader = DataLoader(env, module, mode)
+    for operation in operations:
+        loader.apply(operation)
+    loader.flush()
     for path in files:
         loader.load_file(path)
     return loader

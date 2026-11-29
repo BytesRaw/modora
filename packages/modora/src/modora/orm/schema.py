@@ -383,13 +383,29 @@ def _sqlite_rebuild(cr: Cursor, table: sa.Table, inspector: Any, drop: Iterable[
 
 
 def drop_tables(cr: Cursor, table_names: Iterable[str]) -> list[str]:
-    """Drop tables (and what references them through foreign keys, on PostgreSQL)."""
+    """Drop tables (and what references them through foreign keys, on PostgreSQL).
+
+    On SQLite, a table is dropped only once no other table of the set references it: SQLite
+    checks the foreign keys of the remaining tables when it empties a dropped one.
+    """
     connection = cr.connection
-    existing = set(sa.inspect(connection).get_table_names())
+    inspector = sa.inspect(connection)
+    existing = set(inspector.get_table_names())
+    names = [name for name in dict.fromkeys(table_names) if name in existing]
+    if connection.dialect.name == "sqlite":
+        references = {
+            name: {fk["referred_table"] for fk in inspector.get_foreign_keys(name)} - {name}
+            for name in names
+        }
+        ordered: list[str] = []
+        while names:
+            free = [n for n in names if not any(n in references[o] for o in names if o != n)]
+            pick = free[0] if free else names[0]  # a cycle: drop in the given order
+            ordered.append(pick)
+            names.remove(pick)
+        names = ordered
     statements = []
-    for name in table_names:
-        if name not in existing:
-            continue
+    for name in names:
         suffix = " CASCADE" if connection.dialect.name == "postgresql" else ""
         statement = f"DROP TABLE {_quote(connection, name)}{suffix}"
         cr.execute(sa.text(statement))

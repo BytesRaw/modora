@@ -19,7 +19,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Callable, Iterator
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Any, TypeVar
 
 from modora.orm.client import VIEW_TYPES
@@ -31,7 +31,7 @@ if TYPE_CHECKING:
     from modora.orm.models import BaseModel
     from modora.orm.registry import Registry
 
-__all__ = ["VIEW_MODES", "ViewDefinition", "collect_views", "view"]
+__all__ = ["VIEW_MODES", "ViewDefinition", "collect_views", "view", "view_records"]
 
 F = TypeVar("F", bound=Callable[..., Any])
 
@@ -102,8 +102,8 @@ class ViewDefinition:
     xml_id: str
     """External id, ``<module>.<id>``."""
     model: str
-    type: str | None
-    """View type; ``None`` for an inheriting view until the inherited view is known."""
+    type: str
+    """View type (an inheriting view has the type of the view it inherits)."""
     inherit_id: str | None
     """External id of the inherited view, with its module."""
     mode: str
@@ -112,16 +112,19 @@ class ViewDefinition:
     method: Callable[..., Any]
 
     def build(self, env: Environment) -> Node:
-        """Run the view method; a primary view without ``inherit_id`` is validated too.
+        """Run the view method and check its result: a view without ``inherit_id`` is
+        validated; an inheriting view must return ``ui.inherit(...)``, and is validated once
+        combined with the view it inherits (:func:`modora.views.inheritance.combine`)."""
+        from modora.views.inheritance import check_changes
 
-        Inheriting views are checked when combined with the view they inherit (PLAN P6.3).
-        """
         records = env[self.model]
         arch = self.method(records)
         if not isinstance(arch, Node):
             raise ViewError(f"{self.xml_id}: the view method returned {arch!r}, not a ui node")
         if self.inherit_id is None:
             validate(arch, type(records), self.type, view=self.xml_id)
+        else:
+            check_changes(arch, self.xml_id)
         return arch
 
 
@@ -146,7 +149,7 @@ def _definitions_of(
                 ViewDefinition(
                     xml_id=f"{module}.{spec.id}",
                     model=model._name,
-                    type=spec.type,
+                    type=spec.type or "",  # resolved from the inherited view by collect_views
                     inherit_id=inherit_id,
                     mode=spec.mode,
                     priority=spec.priority,
@@ -172,4 +175,60 @@ def collect_views(registry: Registry) -> dict[str, ViewDefinition]:
                 )
             found[definition.xml_id] = definition
             places[definition.xml_id] = where
+
+    def resolve(xml_id: str, chain: tuple[str, ...]) -> ViewDefinition:
+        definition = found[xml_id]
+        if definition.inherit_id is None:
+            return definition
+        parent_id = definition.inherit_id
+        assert parent_id is not None
+        if parent_id not in found:
+            raise ViewError(f"{places[xml_id]}: inherits unknown view {parent_id}")
+        if parent_id in chain:
+            raise ViewError(f"{places[xml_id]}: circular view inheritance through {parent_id}")
+        parent = resolve(parent_id, (*chain, parent_id))
+        if parent.model != definition.model:
+            raise ViewError(
+                f"{places[xml_id]}: inherits {parent_id}, a view of {parent.model}, "
+                f"not {definition.model}"
+            )
+        if definition.type not in ("", parent.type):
+            raise ViewError(f"{places[xml_id]}: inherits {parent_id}, a {parent.type} view")
+        found[xml_id] = definition = replace(definition, type=parent.type)
+        return definition
+
+    for xml_id in list(found):
+        resolve(xml_id, (xml_id,))
     return found
+
+
+def view_records(env: Environment, module: str) -> list[Any]:
+    """Data operations storing the views of ``module`` as ``sys.view`` records (parents
+    first), for the module loader."""
+    from modora.data import record, ref
+
+    registry = env.registry
+    own = [d for d in registry.views.values() if d.module == module]
+    depth: dict[str, int] = {}
+
+    def level(definition: ViewDefinition) -> int:
+        if definition.xml_id not in depth:
+            parent = registry.views.get(definition.inherit_id or "")
+            depth[definition.xml_id] = 0 if parent is None else level(parent) + 1
+        return depth[definition.xml_id]
+
+    return [
+        record(
+            definition.xml_id,
+            "sys.view",
+            name=definition.xml_id,
+            model=definition.model,
+            type=definition.type,
+            arch=definition.build(env).to_json(),
+            inherit_id=ref(definition.inherit_id) if definition.inherit_id else False,
+            mode=definition.mode,
+            priority=definition.priority,
+            active=True,
+        )
+        for definition in sorted(own, key=level)  # stable: definition order within a level
+    ]

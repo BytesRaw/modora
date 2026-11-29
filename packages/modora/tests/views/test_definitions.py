@@ -32,11 +32,11 @@ class OrderDiscount(models.Model):
 
     @view(id="order_form_discount", inherit_id="shop.order_form")
     def _view_form_discount(self) -> Any:
-        return ui.field("whatever")  # extension views are checked when combined (P6.3)
+        return ui.inherit(ui.after(ui.field("name"), ui.field("whatever")))  # checked once combined
 
-    @view(id="order_list_short", inherit_id="order_list_base", mode="primary")
+    @view(id="order_list_short", inherit_id="shop.order_list", mode="primary")
     def _view_list_short(self) -> Any:
-        return ui.list(ui.field("name"))
+        return ui.inherit(ui.replace(ui.field("amount_total")))
 
     @view(id="order_form", type="form")  # same method name as in `shop`, its own view
     def _view_form(self) -> Any:
@@ -77,10 +77,10 @@ def test_registry_collects_views(build: Callable[..., Registry]) -> None:
     )  # fmt: skip
     extension = views["shop_discount.order_form_discount"]
     assert (extension.type, extension.inherit_id, extension.mode, extension.priority) == (
-        None, "shop.order_form", "extension", 16,
+        "form", "shop.order_form", "extension", 16,
     )  # fmt: skip
     short = views["shop_discount.order_list_short"]
-    assert (short.inherit_id, short.mode) == ("shop_discount.order_list_base", "primary")
+    assert (short.type, short.inherit_id, short.mode) == ("list", "shop.order_list", "primary")
     assert not is_public_method(registry["shop.order"], "_view_list")
 
 
@@ -94,7 +94,10 @@ def test_build(build: Callable[..., Registry], env_of: Callable[[Registry], Envi
     # each definition runs its own method, even when a later one reuses the name
     assert views["shop.order_form"].build(env).iter().__next__().children[0].tag == "sheet"
     assert views["shop_discount.order_form"].build(env) == ui.form(ui.field("note"))
-    assert views["shop_discount.order_form_discount"].build(env) == ui.field("whatever")
+    assert views["shop_discount.order_form_discount"].build(env).children[0].attrs == {
+        "expr": "//field[@name='name'][not(ancestor::field)]",
+        "position": "after",
+    }
 
 
 def test_build_validates(

@@ -1,0 +1,242 @@
+# SPDX-License-Identifier: Apache-2.0
+"""View inheritance: apply ``ui.inherit`` changes to an architecture (ARCHITECTURE §6.3).
+
+Each change is an ``xpath`` node with an XPath ``expr`` that must select exactly one node,
+a ``position`` (``before``, ``after``, ``inside``, ``replace``, ``attributes``) and the nodes
+to put there (or, for ``attributes``, the ``set`` attributes). The selectors that
+``ui.before``/``after``/``inside``/``replace``/``attributes`` generate are matched in Python;
+any other XPath runs on an lxml copy of the tree.
+
+:func:`combine` assembles a primary view from stored view rows: its own architecture (or,
+for a primary view with a parent, the parent's combined one with its changes applied), then
+every extension of it in ``(priority, id)`` order, each followed by its own extensions.
+"""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Mapping
+from dataclasses import dataclass
+from typing import TYPE_CHECKING, Any
+
+from modora.tools import json as fast_json
+from modora.ui import POSITIONS, Node
+from modora.views.validation import ViewError, validate
+
+if TYPE_CHECKING:
+    from modora.orm.models import BaseModel
+
+__all__ = ["InheritanceError", "ViewRow", "apply_changes", "check_changes", "combine"]
+
+_KEY = "_n"  # attribute holding a node's index on the lxml copy
+
+
+class InheritanceError(ViewError):
+    """A change of an inheriting view cannot be applied."""
+
+
+def check_changes(arch: Node, view: str) -> None:
+    """Check the shape of an inheriting view's architecture (``ui.inherit`` of changes)."""
+    if arch.tag != "inherit" or arch.attrs:
+        raise InheritanceError(f"{view}: an inheriting view returns ui.inherit(...)")
+    for change in arch.children:
+        position = change.attrs.get("position")
+        if change.tag != "xpath" or not isinstance(change.attrs.get("expr"), str):
+            raise InheritanceError(f"{view}: ui.inherit() holds xpath changes")
+        if position not in POSITIONS:
+            raise InheritanceError(f"{view}: unknown position {position!r}")
+        if position == "attributes":
+            if change.children or not isinstance(change.attrs.get("set"), dict):
+                raise InheritanceError(f"{view}: an attributes change sets attributes only")
+        elif "set" in change.attrs:
+            raise InheritanceError(f"{view}: only attributes changes set attributes")
+        if position != "replace" and position != "attributes" and not change.children:
+            raise InheritanceError(f"{view}: a {position} change needs nodes")
+
+
+def _text(value: Any) -> str:
+    return value if isinstance(value, str) else fast_json.dumps(value).decode()
+
+
+# The selectors ui.before/after/inside/replace/attributes generate are matched in Python;
+# other XPath expressions need lxml, which is imported only then (it enables the GIL on
+# free-threaded builds).
+_SIMPLE = re.compile(
+    r"//([A-Za-z_][\w-]*)(?:\[@(name|for)='([^']*)'\])?\[not\(ancestor::field\)\]\Z"
+)
+
+
+class _Tree:
+    def __init__(self, root: Node) -> None:
+        self.root = root
+        self.parents: dict[int, Node] = {}
+        self.register(root)
+        self._xml: tuple[Any, list[Node]] | None = None  # lxml copy, built on demand
+
+    def register(self, node: Node) -> None:
+        for child in node.children:
+            self.parents[id(child)] = node
+            self.register(child)
+
+    # ---- finding
+    def find(self, expr: str, view: str) -> Node:
+        simple = _SIMPLE.match(expr)
+        found = self._match(*simple.groups()) if simple else self._xpath(expr, view)
+        if len(found) != 1:
+            what = "no node" if not found else f"{len(found)} nodes"
+            raise InheritanceError(f"{view}: xpath {expr!r} matches {what} (it must match one)")
+        return found[0]
+
+    def _match(self, tag: str, key: str | None, value: str | None) -> list[Node]:
+        found: list[Node] = []
+
+        def walk(node: Node) -> None:
+            if node.tag == tag and (key is None or node.attrs.get(key) == value):
+                found.append(node)
+            if node.tag != "field":  # not(ancestor::field): subviews are not searched
+                for child in node.children:
+                    walk(child)
+
+        walk(self.root)
+        return found
+
+    def _xpath(self, expr: str, view: str) -> list[Node]:
+        from lxml import etree  # pyright: ignore[reportAttributeAccessIssue]
+
+        if self._xml is None:
+            nodes: list[Node] = []
+
+            def build(node: Node) -> Any:
+                attrs = {k: _text(v) for k, v in node.attrs.items()}
+                element = etree.Element(node.tag, attrs)
+                element.set(_KEY, str(len(nodes)))
+                nodes.append(node)
+                for child in node.children:
+                    element.append(build(child))
+                return element
+
+            self._xml = (etree.ElementTree(build(self.root)), nodes)
+        document, nodes = self._xml
+        try:
+            result = document.xpath(expr)
+        except etree.XPathError as error:
+            raise InheritanceError(f"{view}: invalid xpath {expr!r}: {error}") from None
+        items = result if isinstance(result, list) else []
+        return [nodes[int(e.get(_KEY))] for e in items if isinstance(e, etree._Element)]
+
+    # ---- changing
+    def apply(self, change: Node, view: str) -> None:
+        expr, position = change.attrs["expr"], change.attrs["position"]
+        target = self.find(expr, view)
+        self._xml = None
+        if position == "attributes":
+            target.attrs.update(change.attrs["set"])
+            return
+        new = [Node.from_json(child.to_json()) for child in change.children]  # fresh copies
+        for node in new:
+            self.register(node)
+        if position == "inside":
+            target.children.extend(new)
+            for node in new:
+                self.parents[id(node)] = target
+            return
+        parent = self.parents.get(id(target))
+        if parent is None:
+            if position != "replace" or len(new) != 1 or new[0].tag != target.tag:
+                raise InheritanceError(
+                    f"{view}: the root node can only be replaced by one <{target.tag}>"
+                )
+            self.root = new[0]
+            return
+        index = next(i for i, child in enumerate(parent.children) if child is target)
+        if position == "after":
+            index += 1
+        elif position == "replace":
+            del parent.children[index]
+        parent.children[index:index] = new
+        for node in new:
+            self.parents[id(node)] = parent
+
+
+def apply_changes(arch: Node, changes: Node, view: str) -> Node:
+    """``arch`` (modified in place) with the changes of the ``ui.inherit`` tree ``changes``
+    applied; returns the root, which a ``replace`` of the root changes."""
+    tree = _Tree(arch)
+    for change in changes.children:
+        tree.apply(change, view)
+    return tree.root
+
+
+@dataclass(frozen=True, slots=True)
+class ViewRow:
+    """The stored data :func:`combine` needs about one view."""
+
+    id: int
+    name: str
+    type: str
+    arch: Mapping[str, Any]
+    inherit_id: int | None
+    mode: str
+    priority: int
+
+
+def combine(
+    views: Mapping[int, ViewRow], view_id: int, model: type[BaseModel] | None = None
+) -> Node:
+    """The combined architecture of the primary view ``view_id`` among ``views`` (the active
+    views of its model); validated against the registry class ``model`` when given."""
+    root = views[view_id]
+    if root.mode != "primary":
+        raise InheritanceError(f"{root.name}: an extension view is combined with its parent")
+    children: dict[int, list[ViewRow]] = {}
+    for row in views.values():
+        if row.mode == "extension" and row.inherit_id is not None:
+            children.setdefault(row.inherit_id, []).append(row)
+    for rows in children.values():
+        rows.sort(key=lambda r: (r.priority, r.id))
+    steps: list[ViewRow] = []  # the views whose changes apply, in order
+
+    def extensions(row: ViewRow, seen: set[int]) -> None:
+        for child in children.get(row.id, ()):
+            if child.id in seen:
+                raise InheritanceError(f"{child.name}: circular view inheritance")
+            steps.append(child)
+            extensions(child, seen | {child.id})
+
+    def primary(row: ViewRow, seen: set[int]) -> Mapping[str, Any]:
+        """The architecture the chain starts from; the steps get the rows' changes."""
+        if row.inherit_id is None:
+            base = row.arch
+        else:
+            parent = views.get(row.inherit_id)
+            if parent is None or row.inherit_id in seen:
+                raise InheritanceError(f"{row.name}: its parent view is missing or circular")
+            base = primary(parent, seen | {row.inherit_id})
+            steps.append(row)
+        extensions(row, seen | {row.id})
+        return base
+
+    base = primary(root, {root.id})
+    arch = Node.from_json(base)
+    for row in steps:
+        arch = apply_changes(arch, Node.from_json(row.arch), row.name)
+    if model is not None:
+        try:
+            validate(arch, model, root.type, view=root.name)
+        except ViewError as error:
+            raise _blame(base, root, steps, model) or error from None
+    return arch
+
+
+def _blame(
+    base: Mapping[str, Any], root: ViewRow, steps: list[ViewRow], model: type[BaseModel]
+) -> ViewError | None:
+    """The error of the first change after which the view no longer validates."""
+    arch = Node.from_json(base)
+    for row in steps:
+        arch = apply_changes(arch, Node.from_json(row.arch), row.name)
+        try:
+            validate(arch, model, root.type, view=root.name)
+        except ViewError as error:
+            return ViewError(f"{error} (after the changes of {row.name})")
+    return None

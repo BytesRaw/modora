@@ -26,6 +26,8 @@ access_action_user,Actions: read,sys.action,group_user,r,
 access_action_admin,Actions: manage,sys.action,group_admin,crud,
 access_menu_user,Menus: read,sys.menu,group_user,r,
 access_menu_admin,Menus: manage,sys.menu,group_admin,crud,
+access_view_user,Views: read,sys.view,group_user,r,
+access_view_admin,Views: manage,sys.view,group_admin,crud,
 access_session_user,Sessions: own,sys.session,group_user,rd,"[('user_id', '=', uid)]"
 access_session_admin,Sessions: manage,sys.session,group_admin,crud,
 access_api_key_user,API keys: own,sys.api_key,group_user,crud,"[('user_id', '=', uid)]"

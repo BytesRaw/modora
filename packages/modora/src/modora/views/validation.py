@@ -13,7 +13,7 @@ from typing import TYPE_CHECKING, Any
 
 from modora.orm.api import is_public_method
 from modora.orm.client import _NOT_GROUPABLE, VIEW_TYPES
-from modora.views.expressions import ExpressionError, parse, variables
+from modora.views.expressions import EXPRESSION_ATTRS, ExpressionError, parse, variables
 
 if TYPE_CHECKING:
     from modora.orm.fields import Field
@@ -147,7 +147,7 @@ class _Validator:
                     f"(use {', '.join(sorted(allowed))})",
                 )
             _check_value(path, name, value)
-            if isinstance(value, str) and name in _EXPRESSIONS | _DOMAINS | {"context"}:
+            if isinstance(value, str) and name in EXPRESSION_ATTRS:
                 self.expression(path, name, value, model, view_type)
         if node.tag == "kanban" and "default_group_by" in node.attrs:
             self.groupable(model, node.attrs["default_group_by"], path)
