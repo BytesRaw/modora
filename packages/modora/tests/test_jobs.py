@@ -201,6 +201,7 @@ def test_runner_claims_in_priority_and_eta_order(registry, runner):
     first = runner.claim(db)
     second = runner.claim(db)
     assert (first, second) == (ids[1], ids[0])
+    assert first is not None and second is not None
     assert runner.claim(db) is None  # the future job is not due
     assert runner.run_job(db, first) == "done"
     assert runner.run_job(db, second) == "done"

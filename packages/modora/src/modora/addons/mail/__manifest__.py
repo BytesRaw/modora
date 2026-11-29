@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: Apache-2.0
+{
+    "name": "Mail",
+    "version": "0.1.0",
+    "summary": "Messages, followers and activities on records, email templates and outgoing "
+    "email sent by job workers",
+    "category": "Productivity",
+    "author": "Bytesraw",
+    "website": "https://bytesraw.com",
+    "license": "Apache-2.0",
+    "depends": ["contact"],
+    "data": ["security/sys.access.csv", "data/menus.py"],
+}

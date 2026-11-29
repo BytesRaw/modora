@@ -1,0 +1,275 @@
+# SPDX-License-Identifier: Apache-2.0
+"""The ``mail.thread`` mixin: a discussion thread on each record of a model.
+
+::
+
+    class ShopOrder(models.Model):
+        _name = "shop.order"
+        _inherit = ["mail.thread"]
+
+gives the model's records messages (``message_post``), followers (``message_subscribe``) and
+activities (``activity_schedule``), and the ``chatter`` of form views (``ui.chatter()``).
+Whoever can read a record can read and post on its thread: messages, followers and activities
+are stored as superuser after that check. A comment emails the thread's followers through a
+job; a note stays internal. Each change is announced on the bus channel
+``mail.thread:<model>:<id>``, which the readers of the record may follow.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Iterable, Sequence
+from datetime import date
+from typing import Any
+
+from modora.exceptions import UserError
+from modora.orm import api, fields, models
+from modora.tools.html import sanitize_html, text_to_html
+
+MESSAGE_TYPES = [
+    ("comment", "Message"),
+    ("note", "Note"),
+    ("notification", "Notification"),
+    ("email", "Email"),
+]
+
+
+def thread_channel(model: str, res_id: int) -> str:
+    """The bus channel announcing changes to the thread of a record."""
+    return f"mail.thread:{model}:{res_id}"
+
+
+class MailThread(models.AbstractModel):
+    _name = "mail.thread"
+    _description = "Discussion thread"
+
+    # ------------------------------------------------------------ reading
+    @api.readonly
+    def message_fetch(self, limit: int = 50) -> dict[str, Any]:
+        """The chatter of one record: its latest messages, followers and activities."""
+        self.ensure_one()
+        self.check_access("read")
+        su = self.env(su=True)
+        key = [("res_model", "=", self._name), ("res_id", "=", self.id)]
+        messages = su["mail.message"].search(key, order="date desc, id desc", limit=int(limit))
+        followers = su["mail.follower"].search(key)
+        activities = su["mail.activity"].search(key, order="date_deadline, id")
+        today = date.today()
+        return {
+            "channel": thread_channel(self._name, self.id),
+            "messages": [
+                {
+                    "id": m.id,
+                    "date": m.date.isoformat(sep=" ") if m.date else None,
+                    "author": m.author_id.name or m.email_from or "",
+                    "author_id": m.author_id.id or None,
+                    "subject": m.subject or "",
+                    "body": m.body or "",
+                    "message_type": m.message_type,
+                    "email_state": m.email_state or None,
+                    "recipients": m.recipient_ids.mapped("display_name"),
+                    "attachments": [{"id": a.id, "name": a.name} for a in m.attachment_ids],
+                }
+                for m in messages
+            ],
+            "followers": [
+                {
+                    "id": f.id,
+                    "contact_id": f.contact_id.id,
+                    "name": f.contact_id.display_name,
+                    "email": f.contact_id.email or "",
+                }
+                for f in followers
+            ],
+            "activities": [
+                {
+                    "id": a.id,
+                    "summary": a.summary,
+                    "note": a.note or "",
+                    "date_deadline": a.date_deadline.isoformat() if a.date_deadline else None,
+                    "user": a.user_id.name or "",
+                    "state": _activity_state(a.date_deadline, today),
+                }
+                for a in activities
+            ],
+        }
+
+    # ------------------------------------------------------------ posting
+    def message_post(
+        self,
+        body: str = "",
+        subject: str | None = None,
+        message_type: str = "comment",
+        recipient_ids: Sequence[int] | None = None,
+        attachment_ids: Sequence[int] | None = None,
+        body_html: str | None = None,
+    ) -> int:
+        """Post on the record's thread; returns the message id.
+
+        ``body`` is plain text (``body_html``: HTML, sanitized). A ``comment`` is emailed to
+        the followers with an email address and to ``recipient_ids`` (contacts); a ``note``
+        stays internal. ``attachment_ids`` are attachments of the current user.
+        """
+        if message_type not in ("comment", "note"):
+            raise UserError("Post a comment or a note.")
+        attachments = self.env["sys.attachment"].browse(list(attachment_ids or []))
+        if attachments:
+            attachments.check_access("read")
+        return self._message_post(
+            body_html=body_html if body_html is not None else text_to_html(body),
+            subject=subject,
+            message_type=message_type,
+            recipient_ids=list(recipient_ids or []),
+            attachment_ids=attachments.ids,
+        ).id
+
+    @api.private
+    def _message_post(
+        self,
+        *,
+        body_html: str = "",
+        subject: str | None = None,
+        message_type: str = "notification",
+        recipient_ids: Iterable[int] = (),
+        email_to: str | None = None,
+        email_from: str | None = None,
+        attachment_ids: Iterable[int] = (),
+        attachments: Iterable[tuple[str, bytes]] = (),
+        notify_followers: bool | None = None,
+    ) -> Any:
+        """Post a message (server code): any message type, raw ``email_to`` addresses and new
+        ``attachments`` as ``(name, content)`` pairs. Returns the ``mail.message``."""
+        self.ensure_one()
+        self.check_access("read")
+        su = self.env(su=True)
+        recipients = su["contact.contact"].browse(list(recipient_ids))
+        if notify_followers is None:
+            notify_followers = message_type == "comment"
+        author = self.env.user
+        if notify_followers:
+            followers = (
+                su["mail.follower"]
+                .search([("res_model", "=", self._name), ("res_id", "=", self.id)])
+                .mapped("contact_id")
+            )
+            own = (author.email or "").lower()
+            recipients |= followers.filtered(lambda c: c.email and c.email.lower() != own)
+        new_attachments = su["sys.attachment"]
+        for name, content in attachments:
+            new_attachments |= su["sys.attachment"].create(
+                {"name": name, "content": content, "res_model": self._name, "res_id": self.id}
+            )
+        emails = recipients.filtered("email")
+        outgoing = bool(emails or email_to) and message_type != "note"
+        message = su["mail.message"].create(
+            {
+                "res_model": self._name,
+                "res_id": self.id,
+                "record_name": self.display_name,
+                "message_type": message_type,
+                "subject": subject or False,
+                "body": sanitize_html(body_html),
+                "author_id": author.id,
+                "email_from": email_from or False,
+                "email_to": email_to or False,
+                "recipient_ids": [("set", 0, recipients.ids)],
+                "attachment_ids": [("set", 0, [*attachment_ids, *new_attachments.ids])],
+                "email_state": "outgoing" if outgoing else False,
+            }
+        )
+        if outgoing:
+            message.with_delay(queue="mail", priority=20, description="Send email")._send()
+        self._notify_thread("mail.message/new", {"id": message.id})
+        return message.with_env(self.env)
+
+    def message_post_with_template(self, template: int | str) -> list[int]:
+        """Render template ``template`` (an id or external id) for each record and post the
+        result as an email; returns the message ids."""
+        su = self.env(su=True)
+        if isinstance(template, str):
+            record = su.ref(template)
+        else:
+            record = su["mail.template"].browse(template).exists()
+        if not record or record._name != "mail.template":
+            raise UserError(f"Email template {template} not found.")
+        return [record.with_env(self.env)._post(rec).id for rec in self]
+
+    @api.private
+    def _notify_thread(self, type: str, payload: dict[str, Any]) -> None:
+        bus = self.env["sys.bus"].sudo()
+        for record in self:
+            bus._send(thread_channel(record._name, record.id), type, payload)
+
+    # ------------------------------------------------------------ followers
+    def message_subscribe(self, contact_ids: Sequence[int]) -> bool:
+        """Make contacts follow the records (they receive the comments by email)."""
+        self.check_access("read")
+        followers = self.env["mail.follower"].sudo()
+        existing = followers.search(
+            [("res_model", "=", self._name), ("res_id", "in", self.ids),
+             ("contact_id", "in", list(contact_ids))]
+        )  # fmt: skip
+        have = {(f.res_id, f.contact_id.id) for f in existing}
+        new = [
+            {"res_model": self._name, "res_id": record.id, "contact_id": cid}
+            for record in self
+            for cid in dict.fromkeys(contact_ids)
+            if (record.id, cid) not in have
+        ]
+        if new:
+            followers.create(new)
+            self._notify_thread("mail.follower/changed", {})
+        return True
+
+    def message_unsubscribe(self, contact_ids: Sequence[int]) -> bool:
+        """Stop contacts from following the records."""
+        self.check_access("read")
+        followers = self.env["mail.follower"].sudo().search(
+            [("res_model", "=", self._name), ("res_id", "in", self.ids),
+             ("contact_id", "in", list(contact_ids))]
+        )  # fmt: skip
+        if followers:
+            followers.unlink()
+            self._notify_thread("mail.follower/changed", {})
+        return True
+
+    # ------------------------------------------------------------ activities
+    def activity_schedule(
+        self,
+        summary: str,
+        date_deadline: str | date | None = None,
+        user_id: int | None = None,
+        note: str | None = None,
+    ) -> list[int]:
+        """Plan an activity on each record (for ``user_id``, default the current user)."""
+        self.check_access("read")
+        values = [
+            {
+                "res_model": self._name,
+                "res_id": record.id,
+                "summary": summary,
+                "note": note or False,
+                "date_deadline": date_deadline or fields.Date.today(),
+                "user_id": user_id or self.env.uid,
+            }
+            for record in self
+        ]
+        activities = self.env["mail.activity"].sudo().create(values)
+        self._notify_thread("mail.activity/changed", {})
+        return activities.ids
+
+    # ------------------------------------------------------------ deletion
+    def unlink(self) -> bool:
+        ids = list(self.ids)
+        name = self._name
+        result = super().unlink()
+        su = self.env(su=True)
+        key = [("res_model", "=", name), ("res_id", "in", ids)]
+        for model in ("mail.message", "mail.follower", "mail.activity"):
+            su[model].search(key).unlink()
+        return result
+
+
+def _activity_state(deadline: date | None, today: date) -> str:
+    if not deadline or deadline > today:
+        return "planned"
+    return "today" if deadline == today else "overdue"

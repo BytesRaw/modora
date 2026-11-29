@@ -30,12 +30,12 @@ class ViewError(ValueError):
 # Tags each view type may contain (subviews of x2many fields are checked as views of their own).
 _CONTENT = {
     "form": {"header", "sheet", "group", "notebook", "page", "field", "button", "separator",
-             "label", "div"},
+             "label", "div", "chatter"},
     "list": {"field", "button"},
     "search": {"field", "filter", "group_by", "separator"},
     "kanban": {"field", "button", "div", "separator"},
 }  # fmt: skip
-_LEAVES = {"button", "separator", "label", "filter", "group_by"}
+_LEAVES = {"button", "separator", "label", "filter", "group_by", "chatter"}
 _NAMED = {"field", "group", "notebook", "page", "separator", "div", "filter", "group_by"}
 
 _ATTRS: dict[str, set[str]] = {
@@ -47,6 +47,7 @@ _ATTRS: dict[str, set[str]] = {
     "button": {"name", "string", "type", "class", "icon", "invisible", "context", "confirm",
                "help"},
     "header": {"invisible"},
+    "chatter": {"invisible"},
     "sheet": {"class"},
     "group": {"name", "string", "col", "invisible", "class"},
     "notebook": {"name", "invisible", "class"},
@@ -188,7 +189,9 @@ class _Validator:
         tag = node.tag
         if tag not in _CONTENT[view_type]:
             raise self.fail(path, f"<{tag}> is not allowed in a {view_type} view")
-        if tag in ("header", "sheet"):
+        if tag == "chatter" and not hasattr(model, "message_fetch"):
+            raise self.fail(path, f"<chatter> needs the mail.thread mixin on {model._name}")
+        if tag in ("header", "sheet", "chatter"):
             if parent.tag != "form":
                 raise self.fail(path, f"<{tag}> must be a direct child of <form>")
             if (tag, "") in names:

@@ -370,3 +370,24 @@ input[type="file"]::file-selector-button { margin-right: 8px; padding: 4px 10px;
 .md-print-menu { position: absolute; right: 0; z-index: 40; min-width: 180px; margin-top: 4px; padding: 6px; background: var(--md-surface); border: 1px solid var(--md-border); border-radius: var(--md-radius-lg); box-shadow: var(--md-shadow-lg); display: flex; flex-direction: column; }
 .md-print-menu a { padding: 7px 10px; border-radius: 6px; color: inherit; text-decoration: none; }
 .md-print-menu a:hover { background: var(--md-hover); }
+
+/* Chatter of forms (mail, P7.5) */
+.md-chatter { max-width: 960px; margin: 16px auto; padding: 0 16px; display: flex; flex-direction: column; gap: 10px; }
+.md-chatter-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.md-chatter-followers { margin-left: auto; color: var(--md-muted); font-size: 0.9em; display: flex; gap: 6px; align-items: center; }
+.md-chatter-follow, .md-composer { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-start; }
+.md-composer textarea { flex: 1 1 320px; min-height: 64px; }
+.md-composer input { flex: 1 1 200px; }
+.md-messages, .md-activities { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.md-message { padding: 10px 12px; border: 1px solid var(--md-border); border-radius: var(--md-radius-lg); background: var(--md-surface); }
+.md-message-note { background: var(--md-hover); }
+.md-message-head { display: flex; flex-wrap: wrap; gap: 8px; align-items: baseline; }
+.md-message-head time, .md-message-to { color: var(--md-muted); font-size: 0.85em; }
+.md-message-subject { font-weight: 600; margin-top: 4px; }
+.md-message-body { overflow-wrap: anywhere; }
+.md-message-body p { margin: 4px 0; }
+.md-message-files { display: flex; flex-wrap: wrap; gap: 10px; font-size: 0.9em; }
+.md-activity { display: flex; flex-wrap: wrap; gap: 8px; align-items: baseline; padding: 6px 10px; border-left: 3px solid var(--md-border); }
+.md-activity-overdue { border-left-color: #d64545; }
+.md-activity-today { border-left-color: #e0a100; }
+.md-email-failed { color: #d64545; }

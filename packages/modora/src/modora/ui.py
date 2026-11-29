@@ -35,6 +35,7 @@ __all__ = [
     "attributes",
     "before",
     "button",
+    "chatter",
     "div",
     "field",
     "filter",
@@ -203,6 +204,12 @@ def header(*children: Node, **attrs: Any) -> Node:
 def sheet(*children: Node, **attrs: Any) -> Node:
     """The main area of a form."""
     return Node("sheet", attrs, children)
+
+
+def chatter(**attrs: Any) -> Node:
+    """The discussion of a form's record (messages, followers, activities): a direct child of
+    ``form``, after the sheet, on models with the ``mail.thread`` mixin."""
+    return Node("chatter", attrs)
 
 
 def group(*children: Node, **attrs: Any) -> Node:

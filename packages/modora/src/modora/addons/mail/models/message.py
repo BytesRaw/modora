@@ -1,0 +1,158 @@
+# SPDX-License-Identifier: Apache-2.0
+"""Messages of record threads, and sending them as email (in jobs)."""
+
+from __future__ import annotations
+
+import email.utils
+import logging
+import mimetypes
+import socket
+from datetime import UTC
+from email.message import EmailMessage
+from typing import Any
+
+from modora.addons.mail.models.thread import MESSAGE_TYPES
+from modora.addons.mail.transport import deliver
+from modora.orm import api, fields, models
+from modora.tools.html import html_to_text
+
+_logger = logging.getLogger(__name__)
+
+EMAIL_STATES = [("outgoing", "Outgoing"), ("sent", "Sent"), ("failed", "Failed")]
+
+
+def _default_author(model: Any) -> int:
+    return model.env.uid
+
+
+class MailMessage(models.Model):
+    _name = "mail.message"
+    _description = "Message"
+    _order = "date desc, id desc"
+    _rec_name = "subject"
+
+    res_model = fields.Char(string="Model", required=True, index=True)
+    res_id = fields.Integer(string="Record", required=True, index=True)
+    record_name = fields.Char(string="Record name")
+    message_type = fields.Selection(MESSAGE_TYPES, default="comment", required=True)
+    date = fields.Datetime(default=fields.Datetime.now, required=True)
+    subject = fields.Char()
+    body = fields.Html()
+    author_id = fields.Many2one("auth.user", string="Author", default=_default_author,
+                                ondelete="set null")  # fmt: skip
+    email_from = fields.Char(help="Sender address (default: the author's, else the system's).")
+    email_to = fields.Char(help="More recipient addresses, comma-separated.")
+    recipient_ids = fields.Many2many("contact.contact", string="Recipients")
+    attachment_ids = fields.Many2many("sys.attachment", string="Attachments")
+    email_state = fields.Selection(EMAIL_STATES, string="Email")
+    email_error = fields.Text(readonly=True)
+    message_id = fields.Char(string="Message-ID", readonly=True, copy=False, index=True)
+
+    _thread_idx = models.Index("res_model", "res_id")
+
+    def _compute_display_name(self) -> None:
+        for message in self:
+            message.display_name = message.subject or message.record_name or f"#{message.id}"
+
+    # ------------------------------------------------------------ email
+    @api.private
+    def _addresses(self) -> list[str]:
+        self.ensure_one()
+        addresses = [
+            email.utils.formataddr((contact.name or "", contact.email))
+            for contact in self.recipient_ids
+            if contact.email
+        ]
+        extra = [a.strip() for a in (self.email_to or "").split(",") if a.strip()]
+        return list(dict.fromkeys([*addresses, *extra]))
+
+    @api.private
+    def _sender(self) -> str:
+        self.ensure_one()
+        if self.email_from:
+            return self.email_from
+        config = self.env["sys.config"].sudo()
+        default = config.get_param("mail.default_from")
+        author = self.author_id
+        if author.email:
+            return email.utils.formataddr((author.name or "", author.email))
+        if default:
+            return default
+        company = self.env.company
+        if company and company.email:
+            return email.utils.formataddr((company.name, company.email))
+        return f"noreply@{socket.getfqdn() or 'localhost'}"
+
+    @api.private
+    def _build_email(self) -> EmailMessage:
+        """The email of one message: HTML with a text alternative, and the attachments."""
+        self.ensure_one()
+        msg = EmailMessage()
+        msg["From"] = self._sender()
+        msg["To"] = ", ".join(self._addresses())
+        msg["Subject"] = self.subject or self.record_name or "Message"
+        msg["Date"] = email.utils.format_datetime(
+            (self.date or fields.Datetime.now()).replace(tzinfo=UTC)
+        )
+        domain = (msg["From"].rsplit("@", 1)[-1].strip("> ") or "localhost").lower()
+        msg["Message-ID"] = self.message_id or email.utils.make_msgid(domain=domain)
+        body = self.body or ""
+        msg.set_content(html_to_text(body) or " ")
+        msg.add_alternative(f"<!doctype html><html><body>{body}</body></html>", subtype="html")
+        for attachment in self.attachment_ids:
+            content = attachment.content or b""
+            mimetype = attachment.mimetype or mimetypes.guess_type(attachment.name or "")[0]
+            maintype, _, subtype = (mimetype or "application/octet-stream").partition("/")
+            msg.add_attachment(
+                content, maintype=maintype, subtype=subtype or "octet-stream",
+                filename=attachment.name or "attachment",
+            )  # fmt: skip
+        return msg
+
+    @api.private
+    def _send(self) -> int:
+        """Send the outgoing messages as email (a job); returns how many were sent.
+
+        A failure is retried by the job queue; on the job's last attempt the message is
+        marked ``failed`` with the error instead.
+        """
+        sent = 0
+        final = bool(self.env.context.get("job_final_attempt", True))
+        for message in self.sudo():
+            if message.email_state != "outgoing":
+                continue
+            if not message._addresses():
+                message.write({"email_state": "failed", "email_error": "No recipient address."})
+                continue
+            built = message._build_email()
+            try:
+                deliver(self.env, built)
+            except Exception as exc:
+                if not final:
+                    raise
+                _logger.warning("sending message %s failed: %s", message.id, exc)
+                message.write({"email_state": "failed", "email_error": str(exc)})
+                continue
+            message.write(
+                {"email_state": "sent", "email_error": False, "message_id": built["Message-ID"]}
+            )
+            sent += 1
+        self._notify_sent()
+        return sent
+
+    @api.private
+    def _notify_sent(self) -> None:
+        bus = self.env["sys.bus"].sudo()
+        from modora.addons.mail.models.thread import thread_channel
+
+        for message in self.sudo():
+            bus._send(thread_channel(message.res_model, message.res_id),
+                      "mail.message/changed", {"id": message.id})  # fmt: skip
+
+    def retry_send(self) -> bool:
+        """Send failed messages again."""
+        failed = self.filtered(lambda m: m.email_state == "failed")
+        failed.write({"email_state": "outgoing", "email_error": False})
+        for message in failed:
+            message.sudo().with_delay(queue="mail", priority=20, description="Send email")._send()
+        return True

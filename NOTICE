@@ -18,3 +18,6 @@ The built-in `locale` addon (modora/addons/locale) reads its reference data at i
 Reports (modora.report) are compiled to PDF by Typst (https://typst.app, the `typst` Python
 package, Apache-2.0); PDFs embed the fonts it ships (Libertinus Serif and New Computer Modern,
 SIL Open Font License 1.1).
+
+Mail templates (modora/addons/mail) are rendered by MiniJinja (https://github.com/mitsuhiko/minijinja,
+the `minijinja` Python package, Apache-2.0).

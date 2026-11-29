@@ -22,6 +22,7 @@ dependencies = [
     "babel>=2.16",
     "granian>=2.5",
     "lxml>=6.0",
+    "minijinja>=2.0",
     "msgspec>=0.19",
     "orjson>=3.10",
     "psycopg>=3.2",
@@ -47,6 +48,7 @@ modora = "modora.cli:main"
 base = "modora.addons.base"
 contact = "modora.addons.contact"
 locale = "modora.addons.locale"
+mail = "modora.addons.mail"
 web = "modora.addons.web"
 
 [project.urls]

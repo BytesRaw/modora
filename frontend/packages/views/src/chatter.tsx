@@ -1,0 +1,232 @@
+// SPDX-License-Identifier: Apache-2.0
+/**
+ * The chatter of a form (`ui.chatter()`, PLAN P7.5): the record's messages, followers and
+ * activities from `mail.thread.message_fetch`, a composer for messages (emailed to the
+ * followers) and internal notes, refreshed live through the bus channel of the thread.
+ */
+
+import { bus, call } from "@modora/core";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { type FormEvent, useEffect, useState } from "react";
+
+interface ChatterMessage {
+  id: number;
+  date: string | null;
+  author: string;
+  subject: string;
+  /** Sanitized by the server when the message was stored. */
+  body: string;
+  message_type: "comment" | "note" | "notification" | "email";
+  email_state: "outgoing" | "sent" | "failed" | null;
+  recipients: string[];
+  attachments: { id: number; name: string }[];
+}
+
+interface ChatterData {
+  channel: string;
+  messages: ChatterMessage[];
+  followers: { id: number; contact_id: number; name: string; email: string }[];
+  activities: { id: number; summary: string; note: string; date_deadline: string | null; user: string; state: string }[];
+}
+
+export interface ChatterProps {
+  model: string;
+  id: number;
+  context?: Record<string, unknown>;
+}
+
+const EMAIL_LABELS: Record<string, string> = { outgoing: "Sending", sent: "Sent", failed: "Not sent" };
+
+function when(date: string | null): string {
+  if (!date) return "";
+  const moment = new Date(`${date.replace(" ", "T")}Z`);
+  return Number.isNaN(moment.getTime()) ? date : moment.toLocaleString();
+}
+
+export function Chatter({ model, id, context }: ChatterProps) {
+  const client = useQueryClient();
+  const key = ["chatter", model, id];
+  const query = useQuery({
+    queryKey: key,
+    queryFn: () => call<ChatterData>(model, "message_fetch", { ids: [id], context }),
+  });
+  const refresh = () => client.invalidateQueries({ queryKey: key });
+  const channel = query.data?.channel;
+  useEffect(() => {
+    if (!channel) return;
+    return bus.subscribe(channel, () => client.invalidateQueries({ queryKey: ["chatter", model, id] }));
+  }, [channel, client, model, id]);
+
+  const [mode, setMode] = useState<"comment" | "note" | null>(null);
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [planning, setPlanning] = useState(false);
+  const [summary, setSummary] = useState("");
+  const [deadline, setDeadline] = useState("");
+  const [search, setSearch] = useState<string | null>(null);
+  const [matches, setMatches] = useState<[number, string][]>([]);
+
+  const run = async (action: () => Promise<unknown>) => {
+    setBusy(true);
+    setError(null);
+    try {
+      await action();
+      await refresh();
+      return true;
+    } catch (err) {
+      setError((err as Error).message);
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const post = async (event: FormEvent) => {
+    event.preventDefault();
+    if (!text.trim() || !mode) return;
+    if (await run(() => call(model, "message_post", { ids: [id], args: [text], kwargs: { message_type: mode }, context }))) {
+      setText("");
+      setMode(null);
+    }
+  };
+
+  const schedule = async (event: FormEvent) => {
+    event.preventDefault();
+    if (!summary.trim()) return;
+    const ok = await run(() =>
+      call(model, "activity_schedule", { ids: [id], args: [summary], kwargs: deadline ? { date_deadline: deadline } : {}, context }),
+    );
+    if (ok) {
+      setSummary("");
+      setDeadline("");
+      setPlanning(false);
+    }
+  };
+
+  useEffect(() => {
+    if (!search) {
+      setMatches([]);
+      return;
+    }
+    let live = true;
+    call<[number, string][]>("contact.contact", "name_search", { args: [search], kwargs: { limit: 8 } })
+      .then((found) => live && setMatches(found))
+      .catch(() => live && setMatches([]));
+    return () => {
+      live = false;
+    };
+  }, [search]);
+
+  const data = query.data;
+  return (
+    <section className="md-chatter" aria-label="Discussion">
+      <div className="md-chatter-bar">
+        <button type="button" className={`md-button${mode === "comment" ? " md-primary" : ""}`} onClick={() => setMode(mode === "comment" ? null : "comment")}>
+          Send message
+        </button>
+        <button type="button" className={`md-button${mode === "note" ? " md-primary" : ""}`} onClick={() => setMode(mode === "note" ? null : "note")}>
+          Log note
+        </button>
+        <button type="button" className="md-button" onClick={() => setPlanning(!planning)}>
+          Activity
+        </button>
+        <span className="md-chatter-followers">
+          {data?.followers.length ? `Followers: ${data.followers.map((f) => f.name).join(", ")}` : "No followers"}
+          {search === null ? (
+            <button type="button" className="md-link" onClick={() => setSearch("")}>
+              Add
+            </button>
+          ) : null}
+        </span>
+      </div>
+      {search !== null ? (
+        <div className="md-chatter-follow">
+          <input aria-label="Add a follower" placeholder="Contact name…" value={search} autoFocus onChange={(e) => setSearch(e.target.value)} />
+          {matches.map(([contactId, name]) => (
+            <button
+              key={contactId}
+              type="button"
+              className="md-button"
+              onClick={async () => {
+                if (await run(() => call(model, "message_subscribe", { ids: [id], args: [[contactId]], context }))) setSearch(null);
+              }}
+            >
+              {name}
+            </button>
+          ))}
+          <button type="button" className="md-link" onClick={() => setSearch(null)}>
+            Cancel
+          </button>
+        </div>
+      ) : null}
+      {mode ? (
+        <form className="md-composer" onSubmit={post}>
+          <textarea
+            aria-label={mode === "comment" ? "Message" : "Note"}
+            placeholder={mode === "comment" ? "Write to the followers…" : "Log an internal note…"}
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            rows={3}
+          />
+          <button type="submit" className="md-button md-primary" disabled={busy || !text.trim()}>
+            {mode === "comment" ? "Send" : "Log"}
+          </button>
+        </form>
+      ) : null}
+      {planning ? (
+        <form className="md-composer" onSubmit={schedule}>
+          <input aria-label="Activity summary" placeholder="What to do…" value={summary} onChange={(e) => setSummary(e.target.value)} />
+          <input aria-label="Due date" type="date" value={deadline} onChange={(e) => setDeadline(e.target.value)} />
+          <button type="submit" className="md-button md-primary" disabled={busy || !summary.trim()}>
+            Schedule
+          </button>
+        </form>
+      ) : null}
+      {error ? (
+        <div className="md-error" role="alert">
+          {error}
+        </div>
+      ) : null}
+      {data?.activities.length ? (
+        <ul className="md-activities" aria-label="Activities">
+          {data.activities.map((activity) => (
+            <li key={activity.id} className={`md-activity md-activity-${activity.state}`}>
+              <strong>{activity.summary}</strong> <span>{activity.date_deadline}</span> <span>{activity.user}</span>
+              <button type="button" className="md-link" onClick={() => run(() => call("mail.activity", "action_done", { ids: [activity.id] }))}>
+                Done
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      {query.error ? <div className="md-error">{(query.error as Error).message}</div> : null}
+      <ol className="md-messages" aria-label="Messages">
+        {data?.messages.map((message) => (
+          <li key={message.id} className={`md-message md-message-${message.message_type}`}>
+            <div className="md-message-head">
+              <strong>{message.author}</strong> <time>{when(message.date)}</time>
+              {message.message_type === "note" ? <span className="md-badge">Note</span> : null}
+              {message.email_state ? (
+                <span className={`md-badge md-email-${message.email_state}`}>{EMAIL_LABELS[message.email_state]}</span>
+              ) : null}
+            </div>
+            {message.subject ? <div className="md-message-subject">{message.subject}</div> : null}
+            {/* sanitized by the server when stored (modora.tools.html) */}
+            <div className="md-message-body" dangerouslySetInnerHTML={{ __html: message.body }} />
+            {message.recipients.length ? <div className="md-message-to">To: {message.recipients.join(", ")}</div> : null}
+            {message.attachments.length ? (
+              <div className="md-message-files">
+                {message.attachments.map((file) => (
+                  <a key={file.id} href={`/web/content/${file.id}?download=1`}>
+                    {file.name}
+                  </a>
+                ))}
+              </div>
+            ) : null}
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
+}

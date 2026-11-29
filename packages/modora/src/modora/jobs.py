@@ -113,6 +113,8 @@ def _job_env(cr: Cursor, values: Mapping[str, Any]) -> Environment:
     context = dict(values["context"] or {})
     if values["company_id"]:
         context["allowed_company_ids"] = [values["company_id"]]
+    # jobs may handle their last failure themselves (e.g. mark an email failed)
+    context["job_final_attempt"] = (values["retry"] or 0) >= (values["max_retries"] or 0)
     context = decode_value(Environment(cr, SUPERUSER_ID, {}, su=True), context)
     return Environment(cr, uid, context, su=uid == SUPERUSER_ID)
 

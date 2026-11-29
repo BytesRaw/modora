@@ -1,0 +1,8 @@
+id,name,model,group_id,operations,domain
+access_message_user,Messages: own,mail.message,base.group_user,r,"[('author_id', '=', uid)]"
+access_message_admin,Messages: manage,mail.message,base.group_admin,crud,
+access_follower_admin,Followers: manage,mail.follower,base.group_admin,crud,
+access_activity_user,Activities: own,mail.activity,base.group_user,crud,"['|', ('user_id', '=', uid), ('create_uid', '=', uid)]"
+access_activity_admin,Activities: manage,mail.activity,base.group_admin,crud,
+access_template_user,Email templates: read,mail.template,base.group_user,r,
+access_template_admin,Email templates: manage,mail.template,base.group_admin,crud,

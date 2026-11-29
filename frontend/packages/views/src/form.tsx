@@ -4,6 +4,7 @@
 import { type Action, type ArchNode, call, type Fields, type ReportAction, reportUrl } from "@modora/core";
 import { evalAttr, evalFlag } from "@modora/expr";
 import { type ReactNode, useEffect, useState } from "react";
+import { Chatter } from "./chatter";
 import { Field } from "./field";
 import { type FormRecord, useFormRecord } from "./record";
 
@@ -172,6 +173,10 @@ function renderNode(node: ArchNode, ctx: Ctx, key: number): ReactNode {
           {node.children.map((child, i) => renderNode(child, ctx, i))}
         </div>
       );
+    case "chatter":
+      return ctx.record.id ? (
+        <Chatter key={key} model={ctx.props.model} id={ctx.record.id as number} context={ctx.props.context} />
+      ) : null;
     case "sheet":
       return (
         <div key={key} className={`md-sheet ${node.attrs.class ?? ""}`}>

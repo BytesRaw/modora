@@ -440,7 +440,7 @@ All of these are built in (§5.1).
 | `web` | The React client bundle and its routes (§10). The client RPC methods (`fields_get`, `get_views`, `read_spec`, `search_read_spec`, `save`, `name_search`, `read_group_spec`) are methods of every model (`modora.orm.client`), because an addon cannot extend all models; `onchange` and `read_group` are core ORM methods |
 | `locale` | `locale.country`, `locale.country.state`, `locale.currency`, `locale.currency.rate` |
 | `contact` | `contact.contact` (companies and people: address, channels, tags, image; a person's display name includes their company), `contact.tag`; the Contacts app (kanban, list, form, search views, demo data) |
-| `mail` (later) | `mail.message`, `mail.follower`, `mail.activity`, `mail.template`, `mail.thread` mixin |
+| `mail` | `mail.message`, `mail.follower`, `mail.activity`, `mail.template`, the `mail.thread` mixin and the form `chatter` (§9.3) |
 
 ### 5.5 Install / upgrade pipeline
 ```
@@ -688,8 +688,21 @@ The component tree renders to **Typst → PDF** (default) or **HTML** (preview a
 - **Definitions.** `@report(id, model, name, filename)` on a module-level function of an addon. Installing the addon stores a `sys.action` of type `report` (`report` = `<module>.<id>`, also its external id); a later module may replace a report by defining the same full external id. `sys.action.load_reports(model)` lists a model's reports for the form's *Print* menu; a button may return `{"type": "report", "report": …, "res_ids": […]}`.
 - **Printing.** `GET /report/<pdf|html>/<module.id>/<id,id…>` (`?download=1` to save) renders as the user, so record rules apply (no read access: 403); `sys.action._render_report(ids, format)` returns `(content, filename, mimetype)` for server code (mail attachments). HTML reports are served with a `Content-Security-Policy` that allows only inline styles and embedded images.
 
-### 9.3 Mail templates
-`mail.template` bodies are **minijinja** templates with `object`, `ctx`, `user` and formatting helpers (`format_date`, `format_amount`).
+### 9.3 Mail
+```python
+class ShopOrder(models.Model):
+    _name = "shop.order"
+    _inherit = ["mail.thread"]            # messages, followers, activities; ui.chatter() in forms
+
+order.message_post("Shipped today")                       # emailed to the followers, by a job
+order.message_post("Call before delivery", message_type="note")   # internal
+order.message_post_with_template("shop.mail_order_confirmed")     # template + PDF report
+order.activity_schedule("Check payment", "2026-12-01")
+```
+- **Threads.** Whoever can read a record can read its thread (`message_fetch`: messages, followers, activities in one call) and post on it; messages, followers and activities are stored as superuser after that check, and go with the record. Message bodies are sanitized on the way in (`modora.tools.html.sanitize_html`: an allow-list of formatting tags; no scripts, styles, frames, event attributes or `javascript:` links; images only from `https` or inline data), so the chatter shows them as HTML. Each change is announced on the bus channel `mail.thread:<model>:<id>`, which readers of the record may follow (`sys.bus._check_channels`), and the chatter refreshes itself.
+- **Followers** are `contact.contact` records. A `comment` goes by email to the followers with an address (except the author) and to explicit `recipient_ids`; a `note` never leaves; activities marked done log a `notification`.
+- **Templates.** `mail.template` subjects, bodies (HTML, auto-escaped) and addresses are **minijinja** templates with `object`, `user`, `ctx` and `format_date`, `format_datetime`, `format_amount`, `format_number`. Records are passed as read-only proxies exposing field values (never methods or private fields) as the rendering user, and a fuel limit stops runaway loops. `recipient_field` names the contacts to email, `report` a report attached as PDF.
+- **Sending.** A message with recipients is `outgoing` and queues `mail.message._send()` on the `mail` job queue. Its email has a text and an HTML part and the attachments. Failures are retried by the job queue; the last attempt (`job_final_attempt` in the job's context) marks the message `failed` with the error, and `retry_send()` queues it again. The transport is set per database in `sys.config`: `mail.transport` (`smtp`, `file`: `.eml` files under `<data_dir>/mail/<database>/`, or `none`), `mail.smtp_host`, `mail.smtp_port`, `mail.smtp_encryption` (`none`, `starttls`, `ssl`), `mail.smtp_user`, `mail.smtp_password`, `mail.default_from`. Tests receive email with `modora.tests.smtp.SmtpSink`.
 
 ### 9.4 i18n
 `_("text")` / `_lt("text")` for code strings, `.po` files per module, `translate=True` fields stored as JSON per language, and view strings extracted to `.po` at install.
