@@ -5,6 +5,28 @@ SQLite 3.54.1, PostgreSQL 18.6 on localhost. Numbers from one machine do not car
 another; rerun the scripts below to compare on yours. CI gates regressions with an A/B run
 of the same suites on the same runner (`tools/bench/ab.py`), never with recorded numbers.
 
+## Reference flows (PLAN P9.2)
+
+```bash
+uv run --group bench python tools/bench/run.py --only flows,pgflows --pg-url postgresql://…/modora_bench
+```
+
+The `flows` (SQLite) and `pgflows` (PostgreSQL) suites of `tools/bench/run.py` time the flows
+below without a profiler: each in its own transaction, rolled back afterwards, as the admin
+user with a cold cache, the read-only ones best of 3. CI runs them with every other suite and
+keeps the results of each commit (`bench-results-<sha>`).
+
+| Flow | SQLite 3.54 | PostgreSQL 18 |
+|---|---:|---:|
+| create 10,000 orders with 1–5 lines (30,000 lines) | 3,097 ms | 8,825 ms |
+| list load: 80 orders | 17.8 ms | 27.8 ms |
+| list load: 1,000 orders | 50.1 ms | 66.4 ms |
+| list load: 10,000 orders | 237 ms | 239 ms |
+| form load: 100 orders with lines (each a new transaction) | 2,029 ms (20 ms each) | 3,646 ms (36 ms each) |
+| confirm 1,000 orders (emails and PDFs queued) | 108 ms | 325 ms |
+| dashboards: 3 `read_group` over 10,000 orders | 27.9 ms | 35.6 ms |
+| import 50,000 contacts (4 columns, a country by name) | 4,648 ms | 7,960 ms |
+
 ## Profile of the reference flows (PLAN P9.1)
 
 The flows are what users and programs do with the `shop` app (`tools/bench/flows.py`): open a
