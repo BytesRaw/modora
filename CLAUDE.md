@@ -20,8 +20,8 @@ Modora is an open-source (**Apache-2.0**) Python framework for modular business 
 4. **Licensing.** Every new source file starts with `# SPDX-License-Identifier: Apache-2.0` (or `// SPDX-…` for TS/JS). New dependencies must have an OSI-approved license compatible with Apache-2.0; record notable ones in `NOTICE`.
 5. **No SQLAlchemy ORM.** Use SQLAlchemy **Core** only (engine, pool, expressions, `Inspector`, DDL). Measured 7–34× slower otherwise (ARCHITECTURE §12).
 6. **SQL safety.** Always use bind parameters; never build SQL from f-strings or `%` with values (ruff `S608` is enabled).
-7. **Git.** Commit directly to `main`, one commit per finished task or task group, with the task IDs in the subject (`P2.4: environment and recordsets`). Sign off every commit (`git commit -s`, DCO). Don't push unless asked.
-8. **No AI references in commits.** Commit messages, trailers and PR descriptions must not mention AI tools or assistants: no `Co-Authored-By:` lines for them, no "generated with" footers. The only trailer is the DCO `Signed-off-by:`.
+7. **Git.** Commit directly to `main`, one commit per finished task or task group, with the task IDs in the subject (`P2.4: environment and recordsets`). Committing and pushing are the agent's decision: don't ask first. Commit when a task's checks are green and push `main` right after (`git push origin main`). Don't sign off (no `-s`) and don't put the owner's name in the message or trailers.
+8. **No AI references in commits.** Commit messages, trailers and PR descriptions must not mention AI tools or assistants: no `Co-Authored-By:` lines for them, no "generated with" footers. Commits carry no trailers at all.
 
 ## Environment
 - **OS:** Ubuntu 26.04 LTS (dev server, working copy `/root/modora-project/modora`). Paths in code: `pathlib`, never hard-coded separators (CI also runs on Windows).
