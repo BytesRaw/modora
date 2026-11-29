@@ -176,6 +176,7 @@ h1, h2, h3, h4 { letter-spacing: -0.01em; }
 .md-app-name { font-weight: 600; text-align: center; }
 .md-app-icon { display: grid; place-items: center; flex-shrink: 0; color: #fff; font-weight: 700; background: linear-gradient(140deg, hsl(var(--md-app-hue, 245) 75% calc(var(--md-tile-l) + 8%)), hsl(calc(var(--md-app-hue, 245) + 35) 72% calc(var(--md-tile-l) - 8%))); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25); }
 .md-app-icon-md { width: 56px; height: 56px; border-radius: 16px; font-size: 26px; }
+.md-app-glyph { width: 58%; height: 58%; background: currentColor; -webkit-mask: var(--md-glyph) center / contain no-repeat; mask: var(--md-glyph) center / contain no-repeat; }
 .md-app-icon-sm { width: 28px; height: 28px; border-radius: 8px; font-size: 14px; }
 
 /* ------------------------------------------------------------------ login */

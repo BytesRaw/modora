@@ -108,7 +108,9 @@ def menu(
     groups: Iterable[str] = (),
     icon: str | None = None,
 ) -> Record:
-    """A ``sys.menu`` entry; ``parent``, ``action`` and ``groups`` are external ids."""
+    """A ``sys.menu`` entry; ``parent``, ``action`` and ``groups`` are external ids. The
+    ``icon`` of an app (a root menu) is an SVG file of an addon's static folder,
+    ``<addon>/<path>`` (``contact/icons/app.svg``)."""
     values: dict[str, Any] = {"name": name, "sequence": sequence}
     if parent:
         values["parent_id"] = Ref(parent)

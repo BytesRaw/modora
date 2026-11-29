@@ -11,14 +11,28 @@ function hue(name: string): number {
   return hash;
 }
 
+/** An SVG file of an addon's static folder (`contact/icons/app.svg`); other icons are text. */
+const ICON_FILE = /^[a-z0-9_]+\/[A-Za-z0-9_./-]+\.svg$/;
+
+/** The URL of a menu's icon file, or `null` when the icon is text (or unsafe as a URL). */
+export function iconUrl(icon: string | null): string | null {
+  return icon && ICON_FILE.test(icon) && !icon.includes("..") ? `/web/static/${icon}` : null;
+}
+
+/** An app's tile icon: its SVG drawn in white (a mask) on a colour of the app's own. */
 export function AppIcon({ menu, size = "md" }: { menu: Menu; size?: "sm" | "md" }) {
+  const url = iconUrl(menu.icon);
   return (
     <span
       className={`md-app-icon md-app-icon-${size}`}
       style={{ "--md-app-hue": hue(menu.name) } as CSSProperties}
       aria-hidden="true"
     >
-      {menu.icon || menu.name.slice(0, 1).toUpperCase()}
+      {url ? (
+        <span className="md-app-glyph" style={{ "--md-glyph": `url("${url}")` } as CSSProperties} />
+      ) : (
+        menu.icon || menu.name.slice(0, 1).toUpperCase()
+      )}
     </span>
   );
 }

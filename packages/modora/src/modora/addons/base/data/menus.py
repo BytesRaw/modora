@@ -17,7 +17,7 @@ RECORDS = [
     action("action_views", "Views", "sys.view", path="views"),
     action("action_menus", "Menus", "sys.menu", path="menus"),
     action("action_actions", "Actions", "sys.action", path="actions"),
-    menu("menu_settings", "Settings", sequence=900, groups=ADMIN, icon="⚙"),
+    menu("menu_settings", "Settings", sequence=900, groups=ADMIN, icon="base/icons/settings.svg"),
     menu("menu_users_companies", "Users & Companies", parent="menu_settings", sequence=10),
     menu("menu_users", "Users", parent="menu_users_companies", action="action_users", sequence=10),
     menu("menu_groups", "Groups", parent="menu_users_companies", action="action_groups",

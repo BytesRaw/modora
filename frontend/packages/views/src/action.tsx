@@ -129,6 +129,7 @@ export function ActionView({ action, breadcrumbs = [], view, recordId, onNavigat
               defaults={searchDefaults(action.context)}
               onChange={setSearch}
             />
+            {multi.length > 1 ? (
             <div className="md-switcher" role="group" aria-label="Views">
               {multi.map((type) => (
                 <button
@@ -142,6 +143,7 @@ export function ActionView({ action, breadcrumbs = [], view, recordId, onNavigat
                 </button>
               ))}
             </div>
+            ) : null}
           </>
         ) : null}
       </div>

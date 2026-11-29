@@ -32,6 +32,13 @@ test("the apps button goes home; the sidebar opens an app's menus", async ({ pag
   await expect(page).toHaveURL(/\/web$/);
   await expect(page.locator(".md-app-tile", { hasText: "Contacts" })).toBeVisible();
   await expect(page.locator(".md-app-tile", { hasText: "Settings" })).toBeVisible();
+  // app icons: SVG files of the addons' static folders, drawn on the tiles
+  for (const [app, file] of [["Contacts", "contact/icons/app.svg"], ["Settings", "base/icons/settings.svg"]]) {
+    await expect(page.locator(".md-app-tile", { hasText: app }).locator(".md-app-glyph")).toBeVisible();
+    const icon = await page.request.get(`/web/static/${file}`);
+    expect(icon.ok()).toBe(true);
+    expect(icon.headers()["content-type"]).toContain("image/svg+xml");
+  }
 });
 
 test("addresses name the actions opened in turn and survive a reload", async ({ page }) => {

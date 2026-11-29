@@ -100,7 +100,11 @@ class SysMenu(models.Model):
     child_ids = fields.One2many("sys.menu", "parent_id", string="Submenus")
     action_id = fields.Many2one("sys.action", ondelete="set null")
     group_ids = fields.Many2many("auth.group", help="Groups that see the menu (empty: every user).")
-    icon = fields.Char()
+    icon = fields.Char(
+        help="Icon of a root menu (an app): an SVG file in an addon's static folder, as "
+        "<addon>/<path> (contact/icons/app.svg is contact/static/icons/app.svg), drawn in one "
+        "colour on the app's tile; or a short text such as a letter."
+    )
     active = fields.Boolean(default=True)
 
     @api.readonly

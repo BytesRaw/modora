@@ -264,7 +264,8 @@ function UserMenu() {
 
 function Topbar({ path, onToggleSidebar }: { path: Menu[]; onToggleSidebar?: () => void }) {
   const app = path[0];
-  const section = path.length > 1 ? path[path.length - 1] : undefined;
+  const leaf = path.length > 1 ? path[path.length - 1] : undefined;
+  const section = leaf && leaf.name !== app?.name ? leaf : undefined;
   return (
     <header className="md-navbar">
       {onToggleSidebar ? (
