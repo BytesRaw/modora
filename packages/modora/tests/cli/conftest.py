@@ -116,6 +116,14 @@ def db_urls(db_kind: str, db_url: str, tmp_path: Path) -> Iterator[Callable[[str
 
 
 @pytest.fixture(autouse=True)
+def _no_web_build(monkeypatch: pytest.MonkeyPatch) -> None:
+    """``modora run`` in tests never builds the web client of this checkout."""
+    from modora.cli import webclient
+
+    monkeypatch.setattr(webclient, "checkout_frontend", lambda package_dir=None: None)
+
+
+@pytest.fixture(autouse=True)
 def _restore_stdin() -> Iterator[None]:
     stdin = sys.stdin
     yield

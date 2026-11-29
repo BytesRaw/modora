@@ -57,5 +57,11 @@ build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/modora"]
-# The web client bundle is built from frontend/ (pnpm build) and not tracked by git.
+# The web client bundle is built from frontend/ and not tracked by git. The build hook
+# (hatch_build.py) builds it when it is missing or out of date, so wheels and sdists carry it.
 artifacts = ["src/modora/addons/web/static/dist/**"]
+
+[tool.hatch.build.targets.sdist]
+artifacts = ["src/modora/addons/web/static/dist/**"]
+
+[tool.hatch.build.hooks.custom]

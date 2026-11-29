@@ -31,9 +31,11 @@ app = typer.Typer(
 module_app = typer.Typer(help="Install, upgrade, uninstall and list modules.", no_args_is_help=True)
 db_app = typer.Typer(help="Create, drop, dump, load and duplicate databases.", no_args_is_help=True)
 i18n_app = typer.Typer(help="Export and import translations.", no_args_is_help=True)
+web_app = typer.Typer(help="Build the web client of a source checkout.", no_args_is_help=True)
 app.add_typer(module_app, name="module")
 app.add_typer(db_app, name="db")
 app.add_typer(i18n_app, name="i18n")
+app.add_typer(web_app, name="web")
 
 DbOption = Annotated[
     str | None,
@@ -459,6 +461,59 @@ def module_list(
         typer.echo("  ".join([*cells, row[4]]).rstrip())
 
 
+# ---------------------------------------------------------------- web client
+
+
+@web_app.command("build")
+def web_build(
+    force: Annotated[bool, typer.Option("--force", help="Build even if up to date.")] = False,
+) -> None:
+    """Build the web client from frontend/ (pnpm install + pnpm build).
+
+    Only a source checkout has frontend/; installed packages ship the built client.
+    """
+    from modora.cli import webclient
+
+    frontend = webclient.checkout_frontend()
+    if frontend is None:
+        _fail(
+            "no frontend/ folder: this is not a source checkout "
+            "(installed packages ship the built web client)"
+        )
+        return
+    try:
+        built = webclient.ensure_built(frontend, force=force, echo=typer.echo)
+    except webclient.BuildError as exc:
+        _fail(str(exc))
+        raise
+    typer.echo(f"web client built in {webclient.DIST}" if built else "web client is up to date")
+
+
+def _auto_build_web(build: bool | None) -> None:
+    """Before ``modora run`` in a source checkout: build the web client when it is missing or
+    out of date (``--build``: always; ``--no-build``: never). Without ``--build``, a failure
+    is a warning and the server starts anyway."""
+    if build is False:
+        return
+    from modora.cli import webclient
+
+    frontend = webclient.checkout_frontend()
+    if frontend is None:
+        if build:
+            _fail("--build: no frontend/ folder (this is not a source checkout)")
+        return
+
+    def echo(message: str) -> None:
+        typer.echo(message, err=True)
+
+    try:
+        webclient.ensure_built(frontend, force=bool(build), echo=echo)
+    except webclient.BuildError as exc:
+        if build:
+            _fail(str(exc))
+        echo(f"warning: {exc}; serving the web client as it is (see `modora web build`)")
+
+
 # ---------------------------------------------------------------- shell
 
 
@@ -524,12 +579,21 @@ def run(
         list[str] | None, typer.Option("--upgrade", "-u", help="Upgrade a module first.")
     ] = None,
     with_demo: DemoOption = None,
+    build: Annotated[
+        bool | None,
+        typer.Option(
+            "--build/--no-build",
+            help="Source checkout: build the web client first (default: when it is missing "
+            "or out of date).",
+        ),
+    ] = None,
 ) -> None:
     """Run the HTTP server (serves --db and the databases next to it that match dbfilter)."""
     from modora.http.serve import serve
 
     if server not in ("granian", "uvicorn"):
         _fail(f"unknown server {server!r} (use granian or uvicorn)")
+    _auto_build_web(build)
     config = _command_setup(
         ctx, addons_path=addons_path, workers=workers, http_port=http_port,
         http_host=http_host, dev=dev, with_demo=with_demo,

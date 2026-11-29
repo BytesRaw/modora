@@ -48,9 +48,10 @@ export default defineConfig({
   webServer: {
     // only the test database: a PostgreSQL server may hold others
     env: { MODORA_DBFILTER: pgUrl ? `^${new URL(pgUrl).pathname.slice(1)}$` : ".*" },
+    // --no-build: the client under test is the one `pnpm build` (or CI) produced
     command:
       `${modora} db init -d '${db}' -i contact -i widget_example --with-demo --admin-password admin && ` +
-      `${modora} run -d '${db}' --host 127.0.0.1 --port ${port}`,
+      `${modora} run -d '${db}' --no-build --host 127.0.0.1 --port ${port}`,
     url: `http://127.0.0.1:${port}/web/health`,
     timeout: 120_000,
     reuseExistingServer: false,

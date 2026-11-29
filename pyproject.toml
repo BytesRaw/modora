@@ -9,7 +9,10 @@ license = "Apache-2.0"
 [tool.uv]
 package = false
 # `pg` (psycopg's binary driver) has no free-threaded wheels: use `--no-group pg` on 3.14t.
-default-groups = ["dev", "pg"]
+# `web` brings Node.js, which `modora run` uses to build the web client of a checkout.
+default-groups = ["dev", "pg", "web"]
+# Node.js comes only as prebuilt wheels; never compile it from the sdist.
+no-build-package = ["nodejs-wheel-binaries"]
 
 [tool.uv.workspace]
 members = ["packages/*", "addons/*"]
@@ -31,6 +34,11 @@ dev = [
     "httpx2>=2.16",
 ]
 pg = ["psycopg[binary]>=3.2"]
+# Node.js for building the web client (frontend/) on any OS, no system install needed. Only on
+# platforms with prebuilt wheels; elsewhere install Node.js 22+ and pnpm yourself.
+web = [
+    "nodejs-wheel-binaries>=22; (sys_platform == 'linux' and (platform_machine == 'x86_64' or platform_machine == 'aarch64')) or sys_platform == 'darwin' or (sys_platform == 'win32' and platform_machine == 'AMD64')",
+]
 # Benchmarks only (tools/bench). Install with: uv sync --group bench
 bench = [
     "sqlalchemy>=2.0",
@@ -92,7 +100,8 @@ filterwarnings = ["error::DeprecationWarning:modora.*"]
 # ---------------------------------------------------------------- pyright
 [tool.pyright]
 include = ["packages", "addons"]
-exclude = ["**/node_modules", "**/static/dist", "**/__pycache__", ".venv", "**/__manifest__.py"]
+exclude = ["**/node_modules", "**/static/dist", "**/__pycache__", ".venv", "**/__manifest__.py",
+           "packages/modora/hatch_build.py"]  # runs in the isolated build env (hatchling)
 pythonVersion = "3.13"
 typeCheckingMode = "basic"
 venvPath = "."

@@ -30,8 +30,9 @@ from modora.modules.discovery import import_addon
 _IMMUTABLE = "public, max-age=31536000, immutable"
 _REVALIDATE = "no-cache"
 _UNBUILT = (
-    "<!doctype html><title>Modora</title><p>The web client is not built. Run "
-    "<code>pnpm install &amp;&amp; pnpm build</code> in <code>frontend/</code>.</p>"
+    "<!doctype html><title>Modora</title><p>The web client is not built.</p><p>In a source "
+    "checkout, run <code>uv run modora web build</code> (or restart <code>modora run</code>, "
+    "which builds it). An installed package ships it: reinstall Modora from a wheel.</p>"
 )
 
 

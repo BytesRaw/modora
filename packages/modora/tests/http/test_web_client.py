@@ -52,7 +52,7 @@ def test_unbuilt_client(client, tmp_path, monkeypatch):
     monkeypatch.setattr(web, "static_root", lambda addon: tmp_path)
     page = client.get("/web")
     assert page.status_code == 503
-    assert "pnpm build" in page.text
+    assert "modora web build" in page.text
 
 
 def test_session_lists_addon_assets(client, login):

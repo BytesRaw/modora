@@ -16,7 +16,7 @@
 | P3 | Module system and data loader | — | ☑ (5/5; green on SQLite and PostgreSQL 17) |
 | P4 | `base` addon + shell | **M1: `modora shell` on SQLite and PostgreSQL** | ☑ (6/6; M1 reached; green on SQLite and PostgreSQL 18, 276 tests) |
 | P5 | Server, sessions, RPC, REST | — | ☑ (8/8; green on SQLite and PostgreSQL 18, 350+ tests) |
-| P6 | Views and React client | **M2: `contact` app usable in the browser** | ☑ (9/9; M2 reached; end-to-end tests green on SQLite and PostgreSQL 18) |
+| P6 | Views and React client | **M2: `contact` app usable in the browser** | ☑ (10/10; M2 reached; end-to-end tests green on SQLite and PostgreSQL 18) |
 | P7 | Platform services | — | ☐ |
 | P8 | Reference apps | **M3: `shop` app: order → confirm → PDF → email** | ☐ |
 | P9 | Performance and Rust | **M4: published benchmarks** | ☐ |
@@ -91,6 +91,7 @@
 - [x] **P6.7** Addon widgets through the import map. *Done when:* a sample addon ships a custom widget without rebuilding core. (`addons/widget_example`, a separately packaged addon: a hand-written ES module registers `color_swatch` and view inheritance puts it on the contact tag views; the end-to-end test checks it loads and edits tag colours.)
 - [x] **P6.8** Bundle shipped in the `modora` wheel. *Done when:* `pip install modora` + `modora run` serves the UI with no Node installed. (The git-ignored build is a hatch artifact of the wheel; checked locally and by the CI `wheel` job: a clean environment with only the wheel's `bin` on `PATH` serves a working client.)
 - [x] **P6.9** Views for `base` (users, groups, companies, modules, settings) + the **`contact` addon**. *Done when:* create, edit, search and group contacts work in the browser on PostgreSQL and SQLite. **→ M2** (Settings app in `base` and `locale`; built-in `contact` addon with demo data; `pnpm e2e` (Playwright) passes on SQLite and PostgreSQL 18, and the CI `e2e` job runs both.)
+- [x] **P6.10** The web client builds itself in a source checkout. *Done when:* in a fresh clone with no system Node or pnpm, `uv sync` then `uv run modora run` builds and serves the client, and `uv build` makes an sdist and a wheel that carry it. (`uv sync` installs Node.js from `nodejs-wheel-binaries`, the `web` dependency group; `modora.cli.webclient` finds pnpm, builds when the bundle is missing or older than `frontend/`, and backs `modora run` (`--build`/`--no-build`), `modora web build` and the hatch build hook of the wheel and sdist; ARCHITECTURE §10. Checked on a fresh copy of the repository on Linux.)
 
 ## P7: Platform services
 - [ ] **P7.1** Bus: Starlette WebSocket + `LISTEN/NOTIFY` (PostgreSQL) / polling (SQLite).

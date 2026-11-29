@@ -93,7 +93,7 @@ def test_run_serves_rpc(cli, db_urls, tmp_path: Path):
         "MODORA_LOG_LEVEL": "warning",
     }
     command = [sys.executable, "-c", "from modora.cli import main; main()",
-               "run", "-d", url, "--port", str(port)]  # fmt: skip
+               "run", "-d", url, "--port", str(port), "--no-build"]  # fmt: skip
     process = subprocess.Popen(
         command, cwd=tmp_path, env=env_vars, stdout=subprocess.PIPE, stderr=subprocess.STDOUT
     )
