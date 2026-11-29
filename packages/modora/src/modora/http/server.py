@@ -36,10 +36,13 @@ from typing import TYPE_CHECKING, Any, Protocol
 from starlette.applications import Starlette
 from starlette.concurrency import run_in_threadpool
 from starlette.datastructures import FormData
+from starlette.requests import HTTPConnection
 from starlette.requests import Request as StarletteRequest
 from starlette.responses import HTMLResponse, PlainTextResponse, Response
-from starlette.routing import Route
+from starlette.routing import Route, WebSocketRoute
+from starlette.websockets import WebSocket
 
+from modora.bus import BusHubs
 from modora.config import Config
 from modora.db import Database
 from modora.db.errors import is_retryable
@@ -167,9 +170,11 @@ class Server:
         self.debug = "debug" in self.config.dev
         self._lock = threading.Lock()
         self._nodb_routes: RouteMap | None = None
+        self.bus = BusHubs()
+        """The bus hubs feeding the ``/websocket`` connections (:mod:`modora.bus`)."""
 
     # ------------------------------------------------------------ databases
-    def request_host(self, http: StarletteRequest) -> str:
+    def request_host(self, http: HTTPConnection) -> str:
         host = None
         if self.config.proxy_mode:
             host = http.headers.get("x-forwarded-host")
@@ -185,7 +190,7 @@ class Server:
         regex = re.compile(pattern)
         return [name for name in self.databases.names() if regex.fullmatch(name)]
 
-    def select_database(self, http: StarletteRequest) -> str | None:
+    def select_database(self, http: HTTPConnection) -> str | None:
         """The database of a request (``None``: no database could be chosen)."""
         allowed = self.allowed_databases(self.request_host(http))
         explicit = http.headers.get(DATABASE_HEADER) or http.query_params.get("db")
@@ -243,12 +248,22 @@ class Server:
         @asynccontextmanager
         async def lifespan(_app: Starlette) -> AsyncIterator[None]:
             yield
+            self.bus.close()
             self.registries.close()
 
         return Starlette(
-            routes=[Route("/{path:path}", self.endpoint, methods=ALL_METHODS)],
+            routes=[
+                WebSocketRoute("/websocket", self.websocket),
+                Route("/{path:path}", self.endpoint, methods=ALL_METHODS),
+            ],
             lifespan=lifespan,
         )
+
+    async def websocket(self, ws: WebSocket) -> None:
+        """``/websocket``: bus notifications (:mod:`modora.http.websocket`)."""
+        from modora.http.websocket import serve_websocket
+
+        await serve_websocket(self, ws)
 
     async def endpoint(self, http: StarletteRequest) -> Response:
         endpoint: Endpoint | None = None

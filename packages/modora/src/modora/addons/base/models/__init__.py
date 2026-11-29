@@ -9,6 +9,7 @@ from modora.addons.base.models.auth import AuthGroup, AuthUser
 from modora.addons.base.models.org_company import OrgCompany
 from modora.addons.base.models.sys_access import SysAccess
 from modora.addons.base.models.sys_attachment import SysAttachment
+from modora.addons.base.models.sys_bus import SysBus
 from modora.addons.base.models.sys_config import SysConfig
 from modora.addons.base.models.sys_external_id import SysExternalId
 from modora.addons.base.models.sys_lang import SysLang
@@ -25,6 +26,7 @@ MODELS = [
     OrgCompany,
     SysAccess,
     SysAttachment,
+    SysBus,
     SysConfig,
     SysExternalId,
     SysLang,
@@ -49,6 +51,7 @@ __all__ = [
     "SysAction",
     "SysApiKey",
     "SysAttachment",
+    "SysBus",
     "SysConfig",
     "SysExternalId",
     "SysLang",

@@ -17,7 +17,7 @@
 | P4 | `base` addon + shell | **M1: `modora shell` on SQLite and PostgreSQL** | ☑ (6/6; M1 reached; green on SQLite and PostgreSQL 18, 276 tests) |
 | P5 | Server, sessions, RPC, REST | — | ☑ (8/8; green on SQLite and PostgreSQL 18, 350+ tests) |
 | P6 | Views and React client | **M2: `contact` app usable in the browser** | ☑ (12/12; M2 reached; end-to-end tests green on SQLite and PostgreSQL 18) |
-| P7 | Platform services | — | ☐ |
+| P7 | Platform services | — | ◐ (1/8) |
 | P8 | Reference apps | **M3: `shop` app: order → confirm → PDF → email** | ☐ |
 | P9 | Performance and Rust | **M4: published benchmarks** | ☐ |
 | P10 | Release | **M5: `uv add modora` on PyPI** | ☐ |
@@ -96,7 +96,7 @@
 - [x] **P6.12** Readable client addresses. *Done when:* `/web/<action>[/<id>]…` addresses open the actions and records they name, keep the breadcrumbs of every action opened in turn across a reload, and a catch-all route cannot hide a narrower one. (`sys.action.path` with `action-<id>` as fallback; `load_action` by id, `action-<id>`, external id or path; `action_path` in `load_menus`; `/web/{path:path}` in the `web` addon; catch-all routes match last; `@modora/core` `address.ts` with unit tests; `e2e/shell.spec.ts`.)
 
 ## P7: Platform services
-- [ ] **P7.1** Bus: Starlette WebSocket + `LISTEN/NOTIFY` (PostgreSQL) / polling (SQLite).
+- [x] **P7.1** Bus: Starlette WebSocket + `LISTEN/NOTIFY` (PostgreSQL) / polling (SQLite). (`sys.bus` in `base`: messages inserted in one statement before commit, `pg_notify` on PostgreSQL; `modora.db.listen.Listener` and the per-database `modora.bus.BusHub` thread; `/websocket` with cookie (same origin) or API key authentication, `last` catch-up and `sys.bus._check_channels`; `sys.bus.poll` RPC; `bus` client in `@modora/core`; checked with Granian in `tests/cli/test_run.py`.)
 - [ ] **P7.2** `sys.job` queue, `with_delay()`, `modora jobs` workers, retries, dead-letter state.
 - [ ] **P7.3** `sys.cron` on job workers.
 - [ ] **P7.4** Reports: `modora.report` components → Typst PDF / HTML; report actions in the client.

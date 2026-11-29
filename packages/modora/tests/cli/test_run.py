@@ -33,6 +33,47 @@ def _request(url: str, data: bytes | None = None, headers: dict | None = None) -
         return error.code, error.read()
 
 
+class _WebSocket:
+    """A minimal blocking WebSocket client (wsproto over a socket), for checking the server."""
+
+    def __init__(self, port: int, path: str, headers: dict[str, str]) -> None:
+        from wsproto import WSConnection
+        from wsproto.connection import ConnectionType
+        from wsproto.events import AcceptConnection, Request
+
+        self.sock = socket.create_connection(("127.0.0.1", port), timeout=10)
+        self.ws = WSConnection(ConnectionType.CLIENT)
+        extra = [(k.encode(), v.encode()) for k, v in headers.items()]
+        self.sock.sendall(self.ws.send(Request(host="127.0.0.1", target=path, extra_headers=extra)))
+        event = self._next()
+        assert isinstance(event, AcceptConnection), event
+
+    def _next(self):
+        while True:
+            for event in self.ws.events():
+                return event
+            self.ws.receive_data(self.sock.recv(65536))
+
+    def send_json(self, value) -> None:
+        from wsproto.events import TextMessage
+
+        self.sock.sendall(self.ws.send(TextMessage(data=json.dumps(value))))
+
+    def receive_json(self):
+        from wsproto.events import TextMessage
+
+        text = ""
+        while True:
+            event = self._next()
+            assert isinstance(event, TextMessage), event
+            text += event.data
+            if event.message_finished:
+                return json.loads(text)
+
+    def close(self) -> None:
+        self.sock.close()
+
+
 def test_list_databases(tmp_path):
     for name in ("b", "a"):
         (tmp_path / f"{name}.db").touch()
@@ -129,6 +170,20 @@ def test_run_serves_rpc(cli, db_urls, tmp_path: Path):
         status, body = _request(f"{base}/rpc/auth.user/search_read", data=b"{}",
                                 headers={"Content-Type": "application/json"})  # fmt: skip
         assert status == 401
+        # P7.1: bus messages reach a WebSocket client of the real server
+        ws = _WebSocket(port, "/websocket", {"Authorization": f"Bearer {key}"})
+        try:
+            ws.send_json({"subscribe": ["broadcast"]})
+            assert ws.receive_json()["event"] == "subscribed"
+            with registry.environment() as env:
+                env["sys.bus"]._send("broadcast", "hello", {"from": "test"})
+            frame = ws.receive_json()
+            assert [(m["type"], m["payload"]) for m in frame["messages"]] == [
+                ("hello", {"from": "test"})
+            ]
+        finally:
+            ws.close()
+            registry.database.dispose()
     finally:
         process.terminate()
         try:

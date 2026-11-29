@@ -436,7 +436,7 @@ All of these are built in (§5.1).
 
 | Addon | Models |
 |---|---|
-| `base` | `sys.model`, `sys.model.field`, `sys.module`, `sys.module.dependency`, `sys.external_id`, `sys.access`, `sys.config`, `sys.sequence`, `sys.attachment`, `sys.menu`, `sys.action`, `sys.lang`, `sys.session`, `sys.api_key`, `auth.user`, `auth.group`, `org.company`, `sys.view`; later `sys.job` (P7.2), `sys.cron` (P7.3). Controllers: health, database list, sessions (login, logout, session info), `/rpc`, `/api/v1`, file content and uploads (§8) |
+| `base` | `sys.model`, `sys.model.field`, `sys.module`, `sys.module.dependency`, `sys.external_id`, `sys.access`, `sys.config`, `sys.sequence`, `sys.attachment`, `sys.menu`, `sys.action`, `sys.lang`, `sys.session`, `sys.api_key`, `auth.user`, `auth.group`, `org.company`, `sys.view`, `sys.bus`; later `sys.job` (P7.2), `sys.cron` (P7.3). Controllers: health, database list, sessions (login, logout, session info), `/rpc`, `/api/v1`, file content and uploads (§8) |
 | `web` | The React client bundle and its routes (§10). The client RPC methods (`fields_get`, `get_views`, `read_spec`, `search_read_spec`, `save`, `name_search`, `read_group_spec`) are methods of every model (`modora.orm.client`), because an addon cannot extend all models; `onchange` and `read_group` are core ORM methods |
 | `locale` | `locale.country`, `locale.country.state`, `locale.currency`, `locale.currency.rate` |
 | `contact` | `contact.contact` (companies and people: address, channels, tags, image; a person's display name includes their company), `contact.tag`; the Contacts app (kanban, list, form, search views, demo data) |
@@ -639,7 +639,7 @@ RECORDS = [
 | `POST /web/session/login` · `/logout` · `GET /web/session/info` | Browser sessions: login sets the `modora_session` and `modora_db` cookies (HttpOnly, SameSite=Lax, Secure over HTTPS) and returns the session info with the `csrf_token` |
 | `GET /web/content/<id>` · `/web/content/<model>/<id>/<field>` · `POST /web/upload` | File downloads and multipart uploads (below) |
 | `GET /web/health` · `/web/database/list` | Without a database: health check; the databases allowed for the host (`list_db`) |
-| `/websocket` | Bus notifications (P7.1) |
+| `/websocket` · `POST /rpc/sys.bus/poll` | Bus notifications pushed to clients (§9.6); polling for clients without WebSockets |
 
 ```bash
 curl -s http://localhost:8069/rpc/shop.order/search_read \
@@ -713,6 +713,16 @@ Config precedence: CLI > `MODORA_*` env vars > `modora.conf` (INI) > defaults.
 - `db init` creates the database if needed and installs `base` plus `-i` modules, and sets the admin password (`--admin-password`, else a random one it prints); `db drop` drops the database and its file store; `db duplicate` copies both (the copy gets a new `database.uuid`). Destructive commands (`db drop`, `module uninstall`) ask for confirmation unless given `--yes`.
 - `db dump` writes a **portable zip archive**: a manifest (format, dialect, modules and versions), one JSON-lines file per table (column names, then one array per row) and the file-store files the attachments refer to. `db load` composes the registry of the dumped modules, creates the schema from it and inserts the rows, so an archive loads into either database kind (SQLite ⇄ PostgreSQL); the modules' code must be available.
 - `shell` binds `env` (superuser), `registry`, `Command`, `fields`, `models`, `api` and `sql`; it uses IPython or ptpython when installed (`--interface`), else the standard console, and runs standard input as a script when it is not a terminal. Nothing is committed unless the session calls `env.cr.commit()`.
+
+### 9.6 Bus
+```python
+env["sys.bus"]._send(f"user:{user.id}", "notification", {"title": "Export ready"})
+```
+- **Sending.** `sys.bus._send(channel, type, payload)` (and `_send_many`) queues the message on the transaction; a pre-commit hook inserts all of a transaction's messages in one `INSERT` and, on PostgreSQL, runs `pg_notify('sys_bus', …)`, so the notification is delivered when the transaction commits and a rollback sends nothing. Rows older than an hour are deleted by `sys.bus._gc()`.
+- **Delivering.** Each server process keeps one `BusHub` per database (`modora.bus`) with a thread while it has subscribers. The thread waits on a `modora.db.listen.Listener` (`LISTEN sys_bus` on a connection of its own on PostgreSQL, with a 10 s safety poll; a 0.5 s poll on SQLite), reads the rows committed since its last read and calls each subscriber whose channels match. Ids are taken just before commit, so a row can appear after one with a higher id: every read also looks at the last 5 seconds of rows and skips ids it already delivered.
+- **`/websocket`.** The database is chosen as for HTTP requests. Browsers authenticate with the session cookie, and then the `Origin` must be the server's own host (so another site cannot open a connection with the user's cookie); programs send `Authorization: Bearer <api key>`. Frames are JSON: the client sends `{"subscribe": [channels], "last": id}` (it replaces the followed channels; the session is checked again each time) and receives `{"event": "subscribed", "channels", "last"}`, then `{"event": "messages", "messages": [{"id", "channel", "type", "payload"}]}`. With `last`, the messages after that id still in the table come first, so a reconnecting client misses nothing; without it the connection starts from now. Close codes: 4401 not authenticated, 4403 forbidden, 4404 no database, 4400 malformed frame. Granian serves WebSockets itself; Uvicorn uses `wsproto`.
+- **Channels** are strings. A user may follow `user:<own id>`, `company:<id>` of their companies and `broadcast`; modules allow more by overriding `sys.bus._check_channels(channels)`. `POST /rpc/sys.bus/poll` with `args: [channels, last]` returns the same messages for clients that poll (without `last`, polling starts from now).
+- **Client.** `bus.subscribe(channel, handler)` in `@modora/core` opens the connection on first use, resubscribes when channels change and reconnects with growing delays, asking for what it missed by the last id it saw.
 
 ---
 
