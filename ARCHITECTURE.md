@@ -1,6 +1,6 @@
 # Modora Architecture
 
-> **Status:** the database layer, the ORM core (§4), the module system (§5, §7), the `base` and `locale` addons (§5.6), the `db`/`module`/`shell`/`run` commands (§9.5) the HTTP server with sessions, RPC, REST and file transfer (§3.1, §8), views (§6), the React client with the `contact` app (§10) and the platform services (§9: jobs, cron, reports, mail, i18n, the bus, import/export, `modora test`) are implemented (PLAN P2–P7), with the `shop` and `shop_discount` reference apps (P8, milestone M3). Implementation order and progress are in [`PLAN.md`](PLAN.md).
+> **Status:** the database layer, the ORM core (§4), the module system (§5, §7), the `base` and `locale` addons (§5.6), the `db`/`module`/`shell`/`run` commands (§9.5) the HTTP server with sessions, RPC, REST and file transfer (§3.1, §8), views (§6), the React client with the `contact` app (§10) and the platform services (§9: jobs, cron, reports, mail, i18n, the bus, import/export, `modora test`) are implemented (PLAN P2–P7), with the `shop` and `shop_discount` reference apps (P8, milestone M3) and the performance work and published benchmarks of P9 (milestone M4, [`docs/benchmarks.md`](docs/benchmarks.md)); the release (P10) is next. Implementation order and progress are in [`PLAN.md`](PLAN.md).
 
 ---
 

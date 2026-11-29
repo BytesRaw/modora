@@ -22,7 +22,8 @@ access control and the database schema for you.
 - **One database, no extra services.** PostgreSQL in production, SQLite for development and
   tests. Jobs, cron, sessions and the notification bus will live in the database too.
 - **Fast runtime.** SQLAlchemy Core (never its ORM), orjson, Granian, Typst. Performance
-  contracts (`assert_query_count`, CI benchmarks) keep it that way.
+  contracts (`assert_query_count`, CI benchmarks) keep it that way; the numbers are in
+  [docs/benchmarks.md](docs/benchmarks.md).
 - **Clean-room and Apache-2.0.** Written from scratch, with no open-core split.
 
 ## A taste of the ORM

@@ -19,7 +19,7 @@
 | P6 | Views and React client | **M2: `contact` app usable in the browser** | ☑ (12/12; M2 reached; end-to-end tests green on SQLite and PostgreSQL 18) |
 | P7 | Platform services | — | ☑ (8/8; green on SQLite and PostgreSQL 18) |
 | P8 | Reference apps | **M3: `shop` app: order → confirm → PDF → email** | ◐ (3/4; M3 reached; end-to-end tests green on SQLite and PostgreSQL 18) |
-| P9 | Performance and Rust | **M4: published benchmarks** | ◐ (5/6) |
+| P9 | Performance and Rust | **M4: published benchmarks** | ☑ (6/6; M4 reached) |
 | P10 | Release | **M5: `uv add modora` on PyPI** | ☐ |
 
 ---
@@ -118,7 +118,7 @@ These prove the framework and serve as documentation by example.
 - [x] **P9.3** Install a Rust toolchain (`rustup`); create `modora-speedups` (PyO3 + maturin); CI wheels for linux/windows/macos with `maturin-action`. (Rust 1.100 through rustup; `packages/modora-speedups` (PyO3 0.30, free-threading ready), outside the uv workspace; `modora.tools.speedups` with pure-Python twins in `_py_speedups` and shared tests; the CI `speedups` job builds wheels on Linux, Windows and macOS and tests each.)
 - [x] **P9.4** Speedups, each with a pure-Python fallback and shared tests, only if P9.1 shows them: row batch → JSON encoder, CSV/XLSX conversion, domain normalization, compute trigger propagation. (Evaluated against the P9.1 profile: JSON encoding is 10 ms of a 10k-row list load and import conversion 0.9 s of 14 s; domain normalization and trigger propagation do not appear. The native `encode_rows` measured 0.7× of dicts + orjson, so none is enabled: `NATIVE_FASTER` stays empty until a measured win.)
 - [x] **P9.5** Free-threaded evaluation (3.14t / 3.15): benchmark a thread-mode server and decide the default. (`tools/bench/bench_threads_orm.py` and `bench_threads_server.py`: on 3.14t one thread is 20–25% slower and four threads scale to 1.6× on PostgreSQL, not on SQLite, and lxml re-enables the GIL; decision: process workers on the GIL build stay the default. Fixed on the way: requests no longer queue on the registry lock to check the registry sequence.)
-- [ ] **P9.6** Publish `docs/benchmarks.md`. **→ M4**
+- [x] **P9.6** Publish `docs/benchmarks.md`. **→ M4** (The reference flows on SQLite and PostgreSQL 18, the framework suites, the profile with the ten hot spots and their before/after numbers, the native speedups measured, and the free-threaded evaluation, with the commands that reproduce each; linked from the README and ARCHITECTURE §12.)
 
 ## P10: Release (Milestone M5)
 - [ ] **P10.1** Docs site: getting started, ORM guide, module guide, `ui.*` reference, API reference, deployment.

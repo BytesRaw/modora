@@ -1,9 +1,25 @@
 # Modora benchmarks
 
-Measured 2026-11-29 on the development server: Linux x86-64 (4 vCPU, AMD EPYC), Python 3.14.10,
+The published numbers of milestone M4 (PLAN P9). Measured 2026-11-29/30 on the development server: Linux x86-64 (4 vCPU, AMD EPYC), Python 3.14.10,
 SQLite 3.54.1, PostgreSQL 18.6 on localhost. Numbers from one machine do not carry over to
 another; rerun the scripts below to compare on yours. CI gates regressions with an A/B run
 of the same suites on the same runner (`tools/bench/ab.py`), never with recorded numbers.
+
+Contents: [reference flows](#reference-flows-plan-p92) · [framework suites](#framework-suites) ·
+[profile and hot spots](#profile-of-the-reference-flows-plan-p91) ·
+[native speedups](#native-speedups-plan-p93-p94) · [free-threaded Python](#free-threaded-python-plan-p95)
+
+## Reproducing
+
+```bash
+uv sync --group bench
+uv run --group bench python tools/bench/run.py --pg-url postgresql://modora:modora@localhost:5432/modora_bench --json results.json
+uv run --group bench python tools/bench/run.py --only flows,pgflows --pg-url …   # one family
+```
+
+`run.py` prints one table of every suite (SQLite always; PostgreSQL with `--pg-url`); the
+sizes of the flows can be changed with `MODORA_BENCH_FLOW_ORDERS`, `…_CONFIRM` and `…_IMPORT`.
+The tables below are one run of that command, on the machine described above.
 
 ## Reference flows (PLAN P9.2)
 
@@ -26,6 +42,34 @@ keeps the results of each commit (`bench-results-<sha>`).
 | confirm 1,000 orders (emails and PDFs queued) | 108 ms | 325 ms |
 | dashboards: 3 `read_group` over 10,000 orders | 27.9 ms | 35.6 ms |
 | import 50,000 contacts (4 columns, a country by name) | 4,648 ms | 7,960 ms |
+
+## Framework suites
+
+The building blocks the design rests on (ARCHITECTURE §12), from the same run.
+
+| Case | SQLite | PostgreSQL 18 |
+|---|---:|---:|
+| 200,000 rows × 7: raw driver fetch | 394 ms | 445 ms |
+| … SQLAlchemy Core `select().all()` | 650 ms | 528 ms |
+| … SQLAlchemy ORM `scalars(select(Model)).all()` | 4,007 ms | 3,946 ms |
+| 50,000 inserts: SQLAlchemy Core / SQLAlchemy ORM | 399 / 4,162 ms | 2,713 / 6,545 ms |
+| 200,000 rows to JSON: dicts + orjson / built by the database | 701 / 194 ms | 1,104 / 664 ms |
+| Modora: create 10,000 orders (batch) | 451 ms | 856 ms |
+| Modora: create 10,000 lines + compute subtotals and totals | 671 ms | 1,321 ms |
+| Modora: search + read 10,000 orders, cold cache | 120 ms | 127 ms |
+| Modora: `mapped("customer_id.name")` over 10,000 orders, cold (3 queries) | 141 ms | 148 ms |
+| Modora: write 10,000 orders + flush | 135 ms | 329 ms |
+| Modora: write prices of 10,000 lines + recompute chain | 732 ms | 1,213 ms |
+| Modora: `read_group` by customer (500 groups) | 7.8 ms | 9.2 ms |
+| Modora: unlink 10,000 orders (cascading lines) | 102 ms | 225 ms |
+| API: `search_read` 10,000 rows, dicts + encoder / DB-built JSON | 191 / 62 ms (3.1×) | 234 / 107 ms (2.2×) |
+
+| Case | Result |
+|---|---:|
+| field access per record: descriptor / plain dict / bulk over the cache column | 842 / 100 / 70 ns |
+| JSON dumps of 100,000 rows: json / orjson / msgspec | 232 / 33 / 44 ms |
+| a 150-node form with 180 XPath inheritances, per cache fill | 18.6 ms |
+| Typst: a 500-row table to PDF | 43 ms |
 
 ## Profile of the reference flows (PLAN P9.1)
 
