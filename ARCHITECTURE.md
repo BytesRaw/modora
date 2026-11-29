@@ -555,7 +555,7 @@ A view method runs when its module is installed or upgraded, on an empty records
 - **Collection:** the registry collects the `@view` methods of each model definition into `registry.views`, by external id. A definition must belong to an addon, abstract models have no views, and each definition runs its own method, so an extension may reuse a method name without replacing the other module's view.
 - **Validation** (`modora.views.validate`, when a primary view is built; an inheriting view is checked once combined with its parent, §6.3). Errors name the view and the path to the node: `shop.order_form: form > sheet > group[main] > field[nope]: shop.order has no field 'nope'`.
   - Tags per view type: forms use `header`, `sheet`, `group`, `notebook`/`page`, `field`, `button`, `separator`, `label`, `div`; lists `field`, `button`; search views `field`, `filter`, `group_by`, `separator`; kanban cards `field`, `button`, `div`, `separator`. `header` and `sheet` appear once, directly under `form`, and pages only inside notebooks.
-  - Attributes are checked per tag and view type, and so are their values: `invisible`/`readonly`/`required`/`column_invisible` take a boolean or an expression (§6.2's strings, compiled by P6.2), `domain`/`filter_domain` a list or an expression, `context` an object or an expression, `options` an object.
+  - Attributes are checked per tag and view type, and so are their values: `invisible`/`readonly`/`required`/`column_invisible` take a boolean or an expression (§6.5), `domain`/`filter_domain` a list or an expression, `context` an object or an expression, `options` an object.
   - Fields must exist on the model. One2many and Many2many fields of forms and kanban views may hold `list`/`form`/`kanban` subviews, checked against the comodel. `sum`/`avg` need numeric fields, search fields must be searchable, and `group_by` and `default_group_by` need stored, groupable columns.
   - Buttons call a public method of the model (`type="object"`, the default) or name an action's external id (`type="action"`).
   - Each `(tag, name)` pair appears once per view, because inheritance selects nodes by name. Buttons are exempt, and subviews have their own scope.
@@ -577,6 +577,19 @@ Positions: `before`, `after`, `inside`, `replace`, `attributes`. Select by `name
 
 ### 6.4 View types
 Phase 1: `list`, `form`, `search`, `kanban`. Phase 2: `pivot`, `graph`, `calendar`. Later: `gantt`, `map`, `hierarchy`. An unknown widget falls back to the default widget for the field type, and the build logs a warning.
+
+
+### 6.5 Expressions
+`invisible`, `readonly`, `required` and `column_invisible` take a boolean or an expression over the record shown; `domain`, `filter_domain` and `context` take a value or an expression that builds one. The syntax is a small subset of Python expressions: literals (strings, numbers, `True`, `False`, `None`, lists, tuples, objects with string keys), field names, `parent.<field>` (the record holding a subview), `id`, `uid`, `today` (`YYYY-MM-DD`), `self` (the searched text, in a search field's `filter_domain`), `not`/`and`/`or`, comparisons (chains too), `in`/`not in`, `+ - * / // %`, unary minus, `a if test else b`, `len(x)`, `context.get(key[, default])` and `context[key]`.
+
+```python
+ui.field("customer_id", readonly="state != 'draft'", domain="[('country_id', '=', country_id)]")
+```
+`modora.views.expressions.parse` turns each expression into a JSON tree when the view is validated and stored (Python's own parser reads it; nothing is executed). The client evaluates the tree without parsing:
+```json
+{"op": "!=", "args": [{"var": "state"}, {"lit": "draft"}]}
+```
+Nodes are `{"lit": value}`, `{"var": "name"}` (`"parent.name"` too), `{"ctx": key, "default": node}` and `{"op": …, "args": […]}` (`not and or == != < <= > >= in not_in + - * / // % neg pos if len list`, and `dict` with `keys`). Validation checks that every name is a field of the model (of the parent model for `parent.*`; search views have no record). Values are JSON values as the client holds them (a Many2one is its id or `false`, an x2many a list of ids). Where JavaScript and Python disagree the rules are fixed: booleans equal only booleans, ordering compares two numbers or two strings (anything else is false), `//` and `%` floor like Python, and an operation on unsuitable values (`1 + "a"`, `1 / 0`) gives `null`. `modora.views.expressions.evaluate` is the reference evaluator, and `packages/modora/tests/views/expression_vectors.json` holds the vectors that both it and the client's evaluator must pass.
 
 ---
 

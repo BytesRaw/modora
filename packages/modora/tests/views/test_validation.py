@@ -173,3 +173,29 @@ def test_search_and_grouping(registry: Registry) -> None:
     fails(registry, ui.search(ui.group_by("line_ids")), "cannot group by")
     fails(registry, ui.kanban(default_group_by="nope"), "has no field 'nope'")
     fails(registry, ui.search(Node("filter", {"name": "a"})), "a filter needs a string")
+
+
+def test_expressions(registry: Registry) -> None:
+    check(
+        registry,
+        ui.form(
+            ui.field("name", readonly="state != 'draft' or not customer_id"),
+            ui.field("customer_id", domain="[('id', '!=', id)]", context="{'x': uid}"),
+            ui.field("line_ids", ui.list(ui.field("product", readonly="parent.state == 'done'"))),
+        ),
+    )
+    check(registry, ui.search(ui.field("name", filter_domain="[('name', 'ilike', self)]")))
+    fails(registry, ui.form(ui.field("name", invisible="state ==")), "invisible: invalid expr")
+    fails(registry, ui.form(ui.field("name", invisible="nope")), "shop.order has no field 'nope'")
+    fails(registry, ui.form(ui.field("name", invisible="parent.x")), "only known in subviews")
+    fails(
+        registry,
+        ui.form(ui.field("line_ids", ui.list(ui.field("product", invisible="parent.nope")))),
+        "shop.order has no field 'nope'",
+    )
+    fails(registry, ui.form(ui.field("name", invisible="self")), "has no field 'self'")
+    fails(
+        registry,
+        ui.search(ui.filter("mine", "Mine", domain="[('state', '=', state)]")),
+        "a search view has no record field 'state'",
+    )

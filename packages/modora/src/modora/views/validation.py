@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING, Any
 
 from modora.orm.api import is_public_method
 from modora.orm.client import _NOT_GROUPABLE, VIEW_TYPES
+from modora.views.expressions import ExpressionError, parse, variables
 
 if TYPE_CHECKING:
     from modora.orm.fields import Field
@@ -110,6 +111,7 @@ def _check_value(where: str, name: str, value: Any) -> None:
 class _Validator:
     def __init__(self, view: str) -> None:
         self.view = view
+        self.parent_model: type[BaseModel] | None = None  # the record holding a subview
 
     def fail(self, path: str, message: str) -> ViewError:
         return ViewError(f"{self.view}: {path}: {message}")
@@ -145,8 +147,29 @@ class _Validator:
                     f"(use {', '.join(sorted(allowed))})",
                 )
             _check_value(path, name, value)
+            if isinstance(value, str) and name in _EXPRESSIONS | _DOMAINS | {"context"}:
+                self.expression(path, name, value, model, view_type)
         if node.tag == "kanban" and "default_group_by" in node.attrs:
             self.groupable(model, node.attrs["default_group_by"], path)
+
+    def expression(
+        self, path: str, attr: str, source: str, model: type[BaseModel], view_type: str
+    ) -> None:
+        try:
+            tree = parse(source)
+        except ExpressionError as error:
+            raise self.fail(path, f"{attr}: {error}") from None
+        for name in variables(tree):
+            if name.startswith("parent."):
+                if self.parent_model is None:
+                    raise self.fail(path, f"{attr}: parent.* is only known in subviews")
+                self.field(self.parent_model, name[7:], path)
+            elif name in ("uid", "today") or (name == "self" and view_type == "search"):
+                continue
+            elif view_type == "search":
+                raise self.fail(path, f"{attr}: a search view has no record field {name!r}")
+            elif name not in model._fields:
+                raise self.fail(path, f"{attr}: {model._name} has no field {name!r}")
 
     def groupable(self, model: type[BaseModel], name: Any, path: str) -> None:
         field = self.field(model, name, path)
@@ -218,7 +241,11 @@ class _Validator:
             if sub.tag in seen:
                 raise self.fail(sub_path, f"a second <{sub.tag}> subview")
             seen.add(sub.tag)
-            self.check(sub, comodel, sub.tag, sub_path)
+            outer, self.parent_model = self.parent_model, model
+            try:
+                self.check(sub, comodel, sub.tag, sub_path)
+            finally:
+                self.parent_model = outer
 
     def button(self, node: Node, model: type[BaseModel], path: str) -> None:
         name = node.attrs.get("name")
