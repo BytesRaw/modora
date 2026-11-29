@@ -72,3 +72,31 @@ export function call<T = unknown>(model: string, method: string, options: CallOp
   };
   return jsonRequest<T>(`/rpc/${encodeURIComponent(model)}/${encodeURIComponent(method)}`, body);
 }
+
+/** POST JSON and save the file the server answers with (exports). */
+export async function downloadFile(url: string, body: unknown, fallbackName = "download"): Promise<void> {
+  const headers: Record<string, string> = { "Content-Type": "application/json" };
+  if (connection.csrfToken) headers["X-CSRF-Token"] = connection.csrfToken;
+  if (connection.database) headers["X-Modora-Database"] = connection.database;
+  const response = await fetch(url, { method: "POST", headers, credentials: "same-origin", body: JSON.stringify(body) });
+  if (!response.ok) {
+    let message = response.statusText;
+    try {
+      message = ((await response.json()) as { error?: { message?: string } }).error?.message ?? message;
+    } catch {
+      /* not JSON */
+    }
+    throw new RpcError(message, "ServerError", response.status);
+  }
+  const disposition = response.headers.get("content-disposition") ?? "";
+  const match = /filename\*=UTF-8''([^;]+)/i.exec(disposition);
+  const name = match ? decodeURIComponent(match[1]) : fallbackName;
+  const blob = await response.blob();
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(blob);
+  link.download = name;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(link.href), 10_000);
+}

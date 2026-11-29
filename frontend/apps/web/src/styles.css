@@ -391,3 +391,15 @@ input[type="file"]::file-selector-button { margin-right: 8px; padding: 4px 10px;
 .md-activity-overdue { border-left-color: #d64545; }
 .md-activity-today { border-left-color: #e0a100; }
 .md-email-failed { color: #d64545; }
+
+/* Import and export (P7.7) */
+.md-exchange { display: flex; gap: 6px; }
+.md-dialog-wide { width: min(960px, calc(100vw - 32px)); }
+.md-export-fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 6px 14px; max-height: 50vh; overflow: auto; }
+.md-check { display: flex; gap: 8px; align-items: center; }
+.md-import-preview { overflow: auto; max-height: 50vh; border: 1px solid var(--md-border); border-radius: var(--md-radius-lg); }
+.md-import-preview table { border-collapse: collapse; min-width: 100%; font-size: 0.9em; }
+.md-import-preview th, .md-import-preview td { padding: 6px 8px; border-bottom: 1px solid var(--md-border); text-align: left; white-space: nowrap; }
+.md-import-preview th select { margin-top: 4px; max-width: 220px; }
+.md-import-errors { margin: 0; padding-left: 24px; }
+.md-success { padding: 10px 12px; border-radius: var(--md-radius-lg); background: color-mix(in srgb, #2e9d5b 14%, transparent); }

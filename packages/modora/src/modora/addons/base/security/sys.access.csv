@@ -35,3 +35,4 @@ access_api_key_admin,API keys: manage,sys.api_key,group_admin,crud,
 access_job_user,Jobs: own,sys.job,group_user,r,"[('user_id', '=', uid)]"
 access_job_admin,Jobs: manage,sys.job,group_admin,crud,
 access_cron_admin,Scheduled actions: manage,sys.cron,group_admin,crud,
+access_import_user,Imports: own,sys.import,group_user,crud,"[('create_uid', '=', uid)]"

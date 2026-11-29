@@ -21,3 +21,6 @@ SIL Open Font License 1.1).
 
 Mail templates (modora/addons/mail) are rendered by MiniJinja (https://github.com/mitsuhiko/minijinja,
 the `minijinja` Python package, Apache-2.0).
+
+Import and export read spreadsheets with python-calamine (https://github.com/dimastbk/python-calamine,
+MIT) and write them with XlsxWriter (https://github.com/jmcnamara/XlsxWriter, BSD-2-Clause).

@@ -26,6 +26,8 @@ export interface FieldInfo {
   digits?: [number, number];
   size?: number;
   related?: string;
+  /** A text kept per language (`translate=True`). */
+  translate?: boolean;
 }
 
 export type Fields = Record<string, FieldInfo>;

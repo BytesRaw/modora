@@ -27,6 +27,7 @@ dependencies = [
     "orjson>=3.10",
     "psycopg>=3.2",
     "pycountry>=24.6",
+    "python-calamine>=0.3",
     "python-multipart>=0.0.20",
     "sqlalchemy>=2.1",
     "starlette>=0.46",
@@ -34,6 +35,7 @@ dependencies = [
     "typst>=0.14",
     "uvicorn>=0.34",
     "wsproto>=1.2",
+    "xlsxwriter>=3.2",
 ]
 
 [project.optional-dependencies]

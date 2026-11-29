@@ -297,6 +297,34 @@ class ClientMethods:
         return records.read_spec(spec or {"id": {}})
 
     @api.readonly
+    @api.readonly
+    def export_data(self, fields: Sequence[str]) -> list[list[Any]]:
+        """Rows of these records' values for the field paths ``fields`` (``customer_id/name``,
+        ``id`` for the external id …; :mod:`modora.orm.data_exchange`)."""
+        from modora.orm.data_exchange import export_rows
+
+        self.check_access("read")
+        return export_rows(self, list(fields))
+
+    @api.readonly
+    def importable_fields(self) -> list[dict[str, Any]]:
+        """The fields an import may fill (stored, writable), with ``id`` (external id)."""
+        from modora.orm.data_exchange import importable_fields
+
+        return importable_fields(self)
+
+    def load(
+        self,
+        fields: Sequence[str | None],
+        rows: Sequence[Sequence[Any]],
+        options: Mapping[str, Any] | None = None,
+    ) -> dict[str, Any]:
+        """Create or update records from ``rows``, all or nothing; returns ``{"ids",
+        "created", "updated", "messages"}`` (:mod:`modora.orm.data_exchange`)."""
+        from modora.orm.data_exchange import load_rows
+
+        return load_rows(self, list(fields), rows, options=dict(options or {}), first_row=1)
+
     def name_search(
         self, name: str = "", domain: Any = None, operator: str = "ilike", limit: int | None = 100
     ) -> list[list[Any]]:

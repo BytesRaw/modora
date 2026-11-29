@@ -4,6 +4,7 @@
 export * from "./action";
 export * from "./arch";
 export * from "./chatter";
+export * from "./exchange";
 export * from "./field";
 export * from "./form";
 export * from "./kanban";

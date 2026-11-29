@@ -13,6 +13,7 @@ from modora.addons.base.models.sys_bus import SysBus
 from modora.addons.base.models.sys_config import SysConfig
 from modora.addons.base.models.sys_cron import SysCron
 from modora.addons.base.models.sys_external_id import SysExternalId
+from modora.addons.base.models.sys_import import SysImport
 from modora.addons.base.models.sys_job import SysJob
 from modora.addons.base.models.sys_lang import SysLang
 from modora.addons.base.models.sys_model import SysModel, SysModelField
@@ -32,6 +33,7 @@ MODELS = [
     SysConfig,
     SysCron,
     SysExternalId,
+    SysImport,
     SysJob,
     SysLang,
     SysModel,
@@ -59,6 +61,7 @@ __all__ = [
     "SysConfig",
     "SysCron",
     "SysExternalId",
+    "SysImport",
     "SysJob",
     "SysLang",
     "SysMenu",

@@ -6,6 +6,7 @@ import { evalAttr, type Scope } from "@modora/expr";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Fragment, useMemo, useRef, useState } from "react";
 import { andDomains } from "./arch";
+import { ExportDialog, ImportDialog } from "./exchange";
 import { FormView } from "./form";
 import { KanbanView } from "./kanban";
 import { ListView } from "./list";
@@ -64,6 +65,7 @@ export function ActionView({ action, breadcrumbs = [], view, recordId, onNavigat
   }, [action.domain, scope]);
   const [search, setSearch] = useState<SearchState>({ domain: [], groupBy: [], context: {} });
   const [title, setTitle] = useState("");
+  const [exchange, setExchange] = useState<"import" | "export" | null>(null);
   const last = useRef(multi[0] ?? "list"); // the list or kanban view a form returns to
   if (current !== "form") last.current = current;
   // Field descriptions by model, built once per loaded description: views key their record
@@ -127,6 +129,18 @@ export function ActionView({ action, breadcrumbs = [], view, recordId, onNavigat
                 New
               </button>
             ) : null}
+            {current === "list" ? (
+              <div className="md-exchange" role="group" aria-label="Import and export">
+                {views.list?.arch.attrs.create !== false ? (
+                  <button type="button" className="md-button" onClick={() => setExchange("import")}>
+                    Import
+                  </button>
+                ) : null}
+                <button type="button" className="md-button" onClick={() => setExchange("export")}>
+                  Export
+                </button>
+              </div>
+            ) : null}
             <SearchView
               key={model}
               arch={views.search.arch}
@@ -153,6 +167,25 @@ export function ActionView({ action, breadcrumbs = [], view, recordId, onNavigat
           </>
         ) : null}
       </div>
+      {exchange === "export" ? (
+        <ExportDialog
+          model={model}
+          title={action.name}
+          fields={fields}
+          initial={(views.list?.arch.children ?? []).filter((n) => n.tag === "field").map((n) => n.attrs.name as string)}
+          domain={domain}
+          context={context}
+          onClose={() => setExchange(null)}
+        />
+      ) : exchange === "import" ? (
+        <ImportDialog
+          model={model}
+          title={action.name}
+          context={context}
+          onClose={() => setExchange(null)}
+          onDone={() => client.invalidateQueries({ queryKey: ["records", model] })}
+        />
+      ) : null}
       {current === "form" ? (
         <FormView
           key={form.current.key}
