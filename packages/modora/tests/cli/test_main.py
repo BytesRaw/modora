@@ -27,10 +27,7 @@ def test_help_lists_commands() -> None:
 
 @pytest.mark.parametrize(
     "argv",
-    [
-        ["test"],
-        ["scaffold", "my_module"],
-    ],
+    [["scaffold", "my_module"]],
 )
 def test_stubs_exit_with_plan_reference(
     argv: list[str], tmp_path: Path, monkeypatch: pytest.MonkeyPatch

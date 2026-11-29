@@ -705,11 +705,43 @@ def start_job_workers(config: Config, url: str) -> Any:
 def run_tests(
     ctx: typer.Context,
     db: DbOption = None,
-    tags: Annotated[str | None, typer.Option(help="Test tags, e.g. /shop.")] = None,
+    addons_path: AddonsPathOption = None,
+    tags: Annotated[
+        str | None,
+        typer.Option(help="Tests to run: [-][tag][/module][:Class[.method]], comma-separated."),
+    ] = None,
+    install: Annotated[
+        list[str] | None,
+        typer.Option("--install", "-i", help="Install a module first (repeatable)."),
+    ] = None,
+    with_demo: Annotated[
+        bool, typer.Option("--with-demo/--without-demo", help="Demo data for new databases.")
+    ] = True,
 ) -> None:
-    """Run module tests against a database."""
-    load_config(ctx, db_url=db)
-    _not_implemented("test", "P7.8")
+    """Run the tests of installed modules against a database (created when missing)."""
+    from modora.db.manage import create_database, database_exists
+    from modora.tests.runner import parse_tags
+    from modora.tests.runner import run_tests as run
+
+    config = _command_setup(ctx, addons_path=addons_path)
+    url = _database_url(config, db)
+    modules = list(install or [])
+    modules += [s.module for s in parse_tags(tags) if s.module and not s.negative]
+    with _errors():
+        if not database_exists(url):
+            create_database(url)
+        loader = _loader(ctx, config, url, with_demo=with_demo)
+        if not loader.is_initialized():
+            registry = loader.init(list(dict.fromkeys(modules)))
+        else:
+            missing = [m for m in dict.fromkeys(modules) if m not in loader.installed()]
+            registry = loader.install(missing) if missing else loader.registry()
+    result = run(registry, tags)
+    loader.database.dispose()
+    if not result.wasSuccessful():
+        raise typer.Exit(1)
+    if not result.testsRun:
+        typer.echo("no tests selected", err=True)
 
 
 @app.command()

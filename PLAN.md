@@ -17,7 +17,7 @@
 | P4 | `base` addon + shell | **M1: `modora shell` on SQLite and PostgreSQL** | ☑ (6/6; M1 reached; green on SQLite and PostgreSQL 18, 276 tests) |
 | P5 | Server, sessions, RPC, REST | — | ☑ (8/8; green on SQLite and PostgreSQL 18, 350+ tests) |
 | P6 | Views and React client | **M2: `contact` app usable in the browser** | ☑ (12/12; M2 reached; end-to-end tests green on SQLite and PostgreSQL 18) |
-| P7 | Platform services | — | ◐ (7/8) |
+| P7 | Platform services | — | ☑ (8/8; green on SQLite and PostgreSQL 18) |
 | P8 | Reference apps | **M3: `shop` app: order → confirm → PDF → email** | ☐ |
 | P9 | Performance and Rust | **M4: published benchmarks** | ☐ |
 | P10 | Release | **M5: `uv add modora` on PyPI** | ☐ |
@@ -103,7 +103,7 @@
 - [x] **P7.5** `mail` addon: messages, followers, activities, a chatter mixin, minijinja templates, SMTP sending through jobs. (Built-in `mail` addon on `contact`: the `mail.thread` mixin with access through the record, sanitized bodies (`modora.tools.html`), bus channels per thread, templates with read-only record proxies and report attachments, the `mail` job queue with retries and a final failure state, SMTP/file transports; the `chatter` form node and its client component; `modora.tests.smtp.SmtpSink`.)
 - [x] **P7.6** i18n: `_()`/`_lt()`, `.po` per module, translated fields, view-term extraction, `modora i18n import|export`. (`modora.tools.i18n`: catalogs per addon and language variant, `_`/`_lt`, translated `fields_get` and views; `translate=True` fields as JSON per language with per-language domains and ordering and conversion of existing columns; menus and actions translated; data translations loaded at install, upgrade and language activation; export with locations that keeps translations, import into records.)
 - [x] **P7.7** Import/export: CSV/XLSX (python-calamine to read, xlsxwriter to write) with a mapping preview. (`modora.tools.tabular`; `export_data` and the all-or-nothing batch `load` in `modora.orm.data_exchange` with relations resolved per column; the `sys.import` wizard with preview, suggested mapping and dry run; `/web/export/<format>`; Import and Export dialogs on list views, `e2e/exchange.spec.ts`.)
-- [ ] **P7.8** `modora test`: `TransactionCase`, `tagged`, run addon tests against a database (ARCHITECTURE §11).
+- [x] **P7.8** `modora test`: `TransactionCase`, `tagged`, run addon tests against a database (ARCHITECTURE §11). (`modora.tests.case` with a savepoint per test and a registry provider; `modora.tests.runner` with tag specs; `modora test` creates the database when missing; the pytest plugin installs each addon's test database, so addon test classes also run under `uv run pytest`.)
 
 ## P8: Reference apps (Milestone M3)
 These prove the framework and serve as documentation by example.

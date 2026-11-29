@@ -1,6 +1,6 @@
 # Modora Architecture
 
-> **Status:** the database layer, the ORM core (§4), the module system (§5, §7), the `base` and `locale` addons (§5.6), the `db`/`module`/`shell`/`run` commands (§9.5) the HTTP server with sessions, RPC, REST and file transfer (§3.1, §8), views (§6) and the React client with the `contact` app (§10) are implemented (PLAN P2–P6); platform services are next. Implementation order and progress are in [`PLAN.md`](PLAN.md).
+> **Status:** the database layer, the ORM core (§4), the module system (§5, §7), the `base` and `locale` addons (§5.6), the `db`/`module`/`shell`/`run` commands (§9.5) the HTTP server with sessions, RPC, REST and file transfer (§3.1, §8), views (§6), the React client with the `contact` app (§10) and the platform services (§9: jobs, cron, reports, mail, i18n, the bus, import/export, `modora test`) are implemented (PLAN P2–P7); the reference apps are next. Implementation order and progress are in [`PLAN.md`](PLAN.md).
 
 ---
 
@@ -822,6 +822,10 @@ class TestOrder(TransactionCase):            # each test runs in a transaction t
         with self.assertQueryCount(2):       # performance contract: search+fetch, then customers
             self.env["shop.order"].search_fetch([], ["customer_id"]).mapped("customer_id.name")
 ```
+- **`TransactionCase`** (`modora.tests`): the class runs in one transaction rolled back at the end (`setUpClass` may create shared records), each test in a savepoint rolled back after it; `self.env` is a superuser environment; `assertQueryCount(n)`, `run_jobs()` (the jobs the test queued, §9.1) and `ref(xml_id)` help. Tags: `@tagged("slow", "-standard")`; every class is `standard` unless tagged `-standard`.
+- **Where tests run.** The class gets its registry from `modora.tests.case.registry_provider` (a context variable). `modora test -d <db> [-i module] [--tags spec]` creates and initializes the database when missing (with demo data unless `--without-demo`), installs the modules the tags or `-i` name, runs the selected tests of the addons' `tests` packages (`modora/addons/<name>/tests/test_*.py`) on it and exits with 1 on a failure. Under pytest, the `modora.tests.fixtures` plugin gives each addon a fresh database with the addon and its demo data (SQLite, or a PostgreSQL schema with `--db=pg`; `MODORA_ADDONS_PATH` is honoured), so the same classes run in the repository's test suite.
+- **Tag specs** (`--tags`): comma-separated `[-][tag][/module][:Class[.method]]`. `/shop` runs the standard tests of `shop`, `slow` the classes tagged `slow`, `/shop:TestOrder.test_total` one test (even one tagged `-standard`), `-slow` excludes; without a positive spec the standard tests of every installed module run.
+
 CI runs every addon's tests on PostgreSQL and SQLite, plus benchmark baselines that fail on a regression of more than 20%.
 
 ---

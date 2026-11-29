@@ -16,7 +16,14 @@ from modora.db import Cursor
 if TYPE_CHECKING:
     from modora.orm import Environment, Registry
 
-__all__ = ["QueryCountError", "assert_query_count", "rollback_env", "run_jobs"]
+__all__ = [
+    "QueryCountError",
+    "TransactionCase",
+    "assert_query_count",
+    "rollback_env",
+    "run_jobs",
+    "tagged",
+]
 
 
 class QueryCountError(AssertionError):
@@ -90,3 +97,6 @@ def run_jobs(env: Environment, *, limit: int = 100, now: Any = None, crons: bool
         ran += 1
     env.invalidate_all()
     return ran
+
+
+from modora.tests.case import TransactionCase, tagged  # noqa: E402  (uses the helpers above)

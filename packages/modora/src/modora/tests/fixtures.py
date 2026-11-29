@@ -22,7 +22,7 @@ from __future__ import annotations
 import os
 import uuid
 from collections.abc import Callable, Iterable, Iterator
-from contextlib import AbstractContextManager, contextmanager
+from contextlib import AbstractContextManager, contextmanager, suppress
 from pathlib import Path
 
 import pytest
@@ -37,6 +37,7 @@ PG_URL_ENV = "MODORA_TEST_PG_URL"
 DB_KIND_ENV = "MODORA_TEST_DB"
 
 DatabaseFactory = Callable[[], AbstractContextManager[Database]]
+_ADDON_DATABASES = pytest.StashKey["_AddonDatabases"]()
 
 
 def pytest_addoption(parser: pytest.Parser) -> None:
@@ -51,6 +52,72 @@ def pytest_addoption(parser: pytest.Parser) -> None:
 def pytest_configure(config: pytest.Config) -> None:
     if config.getoption("--db") == "pg" and not os.environ.get(PG_URL_ENV):
         raise pytest.UsageError(f"--db=pg requires {PG_URL_ENV} to be set")
+    from modora.tests.case import registry_provider
+
+    databases = _AddonDatabases(str(config.getoption("--db")))
+    config.stash[_ADDON_DATABASES] = databases
+    registry_provider.set(databases.get)
+
+
+def pytest_unconfigure(config: pytest.Config) -> None:
+    databases = config.stash.get(_ADDON_DATABASES, None)
+    if databases is not None:
+        databases.close()
+
+
+class _AddonDatabases:
+    """Databases for ``TransactionCase`` classes run by pytest: one per addon and session,
+    with the addon and its demo data installed (on the session's backend)."""
+
+    def __init__(self, kind: str) -> None:
+        self.kind = kind
+        self.registries: dict[str, Registry] = {}
+        self.cleanups: list[Callable[[], None]] = []
+
+    def get(self, module: str | None) -> Registry:
+        import shutil
+        import tempfile
+
+        from modora.modules import Loader
+
+        name = module or "base"
+        registry = self.registries.get(name)
+        if registry is not None:
+            return registry
+        folder = Path(tempfile.mkdtemp(prefix=f"modora-{name}-"))
+        self.cleanups.append(lambda: shutil.rmtree(folder, ignore_errors=True))
+        if self.kind == "pg":
+            url = os.environ[PG_URL_ENV]
+            schema = f"t_{uuid.uuid4().hex[:16]}"
+            admin = Database(url)
+            with admin.cursor() as cr:
+                cr.execute(sql(f"CREATE SCHEMA {schema}"))
+            db = Database(url, schema=schema)
+
+            def drop() -> None:
+                db.dispose()
+                with admin.cursor() as cr:
+                    cr.execute(sql(f"DROP SCHEMA {schema} CASCADE"))
+                admin.dispose()
+
+            self.cleanups.append(drop)
+        else:
+            db = Database(f"sqlite:///{(folder / 'test.db').as_posix()}")
+            self.cleanups.append(db.dispose)
+        from modora.config import Config
+
+        addons_path = Config.load().addons_path  # MODORA_ADDONS_PATH, modora.conf
+        loader = Loader(db, addons_path=addons_path, data_dir=folder / "data", with_demo=True)
+        registry = loader.init([name])
+        self.registries[name] = registry
+        return registry
+
+    def close(self) -> None:
+        for cleanup in reversed(self.cleanups):
+            with suppress(Exception):  # best effort at the end of the session
+                cleanup()
+        self.cleanups.clear()
+        self.registries.clear()
 
 
 def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
