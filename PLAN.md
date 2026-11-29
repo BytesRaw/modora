@@ -18,7 +18,7 @@
 | P5 | Server, sessions, RPC, REST | — | ☑ (8/8; green on SQLite and PostgreSQL 18, 350+ tests) |
 | P6 | Views and React client | **M2: `contact` app usable in the browser** | ☑ (12/12; M2 reached; end-to-end tests green on SQLite and PostgreSQL 18) |
 | P7 | Platform services | — | ☑ (8/8; green on SQLite and PostgreSQL 18) |
-| P8 | Reference apps | **M3: `shop` app: order → confirm → PDF → email** | ◐ (1/4) |
+| P8 | Reference apps | **M3: `shop` app: order → confirm → PDF → email** | ◐ (2/4) |
 | P9 | Performance and Rust | **M4: published benchmarks** | ☐ |
 | P10 | Release | **M5: `uv add modora` on PyPI** | ☐ |
 
@@ -108,7 +108,7 @@
 ## P8: Reference apps (Milestone M3)
 These prove the framework and serve as documentation by example.
 - [x] **P8.1** `shop` (orders, lines, the confirm workflow, sequence, report, mail on confirm). (`addons/shop`, the `modora-shop` distribution: `shop.order` with the `mail.thread` chatter, `SO00001` numbers, confirm/done/cancel/draft, the printed order, the confirmation template with the PDF, groups, menus, demo orders; `TransactionCase` tests that run under pytest on both databases and under `modora test`.)
-- [ ] **P8.2** `shop_discount`: extends `shop.order` fields, methods and views from a second module (the modularity showcase).
+- [x] **P8.2** `shop_discount`: extends `shop.order` fields, methods and views from a second module (the modularity showcase). (`addons/shop_discount`: a discount with computed amounts through the shop's compute, a manager rule in `action_confirm` before `super()`, the report totals, inherited form, list and search views; tests of the extension and of install then uninstall. Fixed on the way: a model built on a mixin took the mixin's table name, and SQLite could not drop a column a `CHECK` constraint uses.)
 - [ ] **P8.3** End-to-end: create order → confirm → PDF → email queued and sent by a job, through the UI and through `/rpc`. **→ M3**
 - [ ] **P8.4** (optional) More example apps: `project` (tasks, kanban), `inventory` (stock moves), each as an independent design.
 

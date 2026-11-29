@@ -322,7 +322,7 @@ A user's groups include the groups they imply (`auth.group.implied_ids`, e.g. `b
 | Item | Convention |
 |---|---|
 | Model name | `<app>.<entity>` in lowercase with dots (`shop.order.line`) |
-| Table name | the model name with `.` → `_` (`shop_order_line`), overridable with `_table` |
+| Table name | the model name with `.` → `_` (`shop_order_line`), overridable with `_table` in the model's own definitions (a mixin's table name is never inherited) |
 | Magic columns | `id`, `create_uid`, `create_date`, `write_uid`, `write_date` |
 | External ID | `<module>.<name>`, stored in `sys.external_id` |
 | Framework models | the `sys.*` namespace (§5.4) |

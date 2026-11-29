@@ -227,7 +227,11 @@ class Registry(Mapping[str, type[BaseModel]]):
                 "_module": first.__dict__.get("_module") or module_of(first),
             }
             cls = type(name, tuple(bases), attrs)
-            cls._table = getattr(cls, "_table", "") or name.replace(".", "_")
+            # only the model's own definitions name its table (not a mixin it inherits)
+            own_table = next(
+                (d.__dict__["_table"] for d in defs[name] if d.__dict__.get("_table")), ""
+            )
+            cls._table = own_table or name.replace(".", "_")
             cls.pool = self
             self.models[name] = cls
             building.discard(name)

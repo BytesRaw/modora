@@ -11,6 +11,7 @@ resolution-markers = [
 members = [
     "modora",
     "modora-shop",
+    "modora-shop-discount",
     "modora-widget-example",
     "modora-workspace",
 ]
@@ -690,6 +691,21 @@ dependencies = [
 requires-dist = [{ name = "modora", editable = "packages/modora" }]
 
 [[package]]
+name = "modora-shop-discount"
+version = "0.1.0"
+source = { editable = "addons/shop_discount" }
+dependencies = [
+    { name = "modora" },
+    { name = "modora-shop" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "modora", editable = "packages/modora" },
+    { name = "modora-shop", editable = "addons/shop" },
+]
+
+[[package]]
 name = "modora-widget-example"
 version = "0.1.0"
 source = { editable = "addons/widget_example" }
@@ -719,6 +735,7 @@ dev = [
     { name = "httpx2" },
     { name = "modora" },
     { name = "modora-shop" },
+    { name = "modora-shop-discount" },
     { name = "modora-widget-example" },
     { name = "pre-commit" },
     { name = "pyright" },
@@ -749,6 +766,7 @@ dev = [
     { name = "httpx2", specifier = ">=2.16" },
     { name = "modora", editable = "packages/modora" },
     { name = "modora-shop", editable = "addons/shop" },
+    { name = "modora-shop-discount", editable = "addons/shop_discount" },
     { name = "modora-widget-example", editable = "addons/widget_example" },
     { name = "pre-commit", specifier = ">=4.0" },
     { name = "pyright", specifier = ">=1.1.390" },

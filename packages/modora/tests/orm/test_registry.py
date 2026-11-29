@@ -169,6 +169,9 @@ def test_mixins(make_registry):
         assert registry["mixin.stamped"]._abstract
         assert not hasattr(registry["mixin.stamped"], "_sa_table")
         assert {"create_uid", "create_date", "write_uid", "write_date"} <= set(ticket._fields)
+        # the model has its own table, not one named after a mixin
+        assert registry["test.ticket"]._table == "test_ticket"
+        assert registry["test.ticket"]._sa_table.name == "test_ticket"
 
 
 def test_inherits_delegation(make_registry):

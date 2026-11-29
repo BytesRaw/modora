@@ -1,0 +1,20 @@
+[project]
+name = "modora-shop-discount"
+version = "0.1.0"
+description = "Reference app: order discounts added to the shop from a second module"
+readme = "README.md"
+requires-python = ">=3.13"
+license = "Apache-2.0"
+authors = [{ name = "Fasil", email = "fasilwdr@hotmail.com" }]
+maintainers = [{ name = "Bytesraw" }]
+dependencies = ["modora", "modora-shop"]
+
+[project.entry-points."modora.addons"]
+shop_discount = "modora.addons.shop_discount"
+
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["modora"]  # contributes modora/addons/shop_discount/**

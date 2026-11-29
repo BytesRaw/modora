@@ -15,6 +15,7 @@ and check constraints, and adapts changed ones:
 from __future__ import annotations
 
 import logging
+import re
 import warnings
 from collections.abc import Iterable
 from typing import TYPE_CHECKING, Any
@@ -440,6 +441,10 @@ def drop_columns(cr: Cursor, table_name: str, columns: Iterable[str]) -> list[st
             statements.append(statement)
         return statements
     referenced = {fk["constrained_columns"][0] for fk in inspector.get_foreign_keys(table_name)}
+    # SQLite cannot drop a column a CHECK constraint uses either
+    for check in inspector.get_check_constraints(table_name):
+        text = str(check.get("sqltext") or "")
+        referenced.update(c for c in columns if re.search(rf"\b{re.escape(c)}\b", text))
     if not set(columns) & referenced:
         for column in columns:
             statement = f"ALTER TABLE {quoted} DROP COLUMN {_quote(connection, column)}"

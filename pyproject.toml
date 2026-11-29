@@ -21,12 +21,14 @@ members = ["packages/*", "addons/*"]
 modora = { workspace = true }
 modora-widget-example = { workspace = true }
 modora-shop = { workspace = true }
+modora-shop-discount = { workspace = true }
 
 [dependency-groups]
 dev = [
     "modora",
     "modora-widget-example",  # example addon (addons/widget_example), used by the e2e tests
     "modora-shop",            # reference app (addons/shop, PLAN P8)
+    "modora-shop-discount",   # its extension from a second module (addons/shop_discount)
     "pytest>=8.3",
     "pytest-xdist>=3.6",
     "pytest-cov>=6.0",
