@@ -304,14 +304,16 @@ class ClientMethods:
         from modora.orm.data_exchange import export_rows
 
         self.check_access("read")
-        return export_rows(self, list(fields))
+        records: Any = self
+        return export_rows(records, list(fields))
 
     @api.readonly
     def importable_fields(self) -> list[dict[str, Any]]:
         """The fields an import may fill (stored, writable), with ``id`` (external id)."""
         from modora.orm.data_exchange import importable_fields
 
-        return importable_fields(self)
+        model: Any = self
+        return importable_fields(model)
 
     def load(
         self,
@@ -323,7 +325,8 @@ class ClientMethods:
         "created", "updated", "messages"}`` (:mod:`modora.orm.data_exchange`)."""
         from modora.orm.data_exchange import load_rows
 
-        return load_rows(self, list(fields), rows, options=dict(options or {}), first_row=1)
+        model: Any = self
+        return load_rows(model, list(fields), rows, options=dict(options or {}), first_row=1)
 
     def name_search(
         self, name: str = "", domain: Any = None, operator: str = "ilike", limit: int | None = 100
