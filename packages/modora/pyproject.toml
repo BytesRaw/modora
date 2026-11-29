@@ -44,6 +44,7 @@ modora = "modora.cli:main"
 [project.entry-points."modora.addons"]
 base = "modora.addons.base"
 locale = "modora.addons.locale"
+web = "modora.addons.web"
 
 [project.urls]
 Homepage = "https://bytesraw.com"

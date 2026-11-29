@@ -1,0 +1,272 @@
+// SPDX-License-Identifier: Apache-2.0
+/** The form view interpreter. */
+
+import { type Action, type ArchNode, call, type Fields } from "@modora/core";
+import { evalAttr, evalFlag } from "@modora/expr";
+import { type ReactNode, useEffect, useState } from "react";
+import { Field } from "./field";
+import { type FormRecord, useFormRecord } from "./record";
+
+export interface FormViewProps {
+  model: string;
+  id: number | null;
+  arch: ArchNode;
+  fields: Fields;
+  models: Record<string, Fields>;
+  context: Record<string, unknown>;
+  /** After every save (with the record's id) and after a delete (id `null`). */
+  onSaved?: (id: number | null) => void;
+  /** A button's method returned an action, or an action button was clicked. */
+  onAction?: (action: Action | string) => void;
+  onBack?: () => void;
+  /** The record's name changed (for breadcrumbs). */
+  onTitle?: (title: string) => void;
+}
+
+interface Ctx {
+  props: FormViewProps;
+  record: FormRecord;
+  runButton: (node: ArchNode) => void;
+}
+
+function Label({ node, fields }: { node: ArchNode; fields: Fields }) {
+  const name = node.attrs.name ?? node.attrs.for;
+  const field = fields[name];
+  return (
+    <label className={`md-label${field?.required ? " md-required" : ""}`} htmlFor={`f-${name}`} title={field?.help ?? undefined}>
+      {node.attrs.string ?? field?.string ?? name}
+    </label>
+  );
+}
+
+function renderField(node: ArchNode, ctx: Ctx) {
+  const { props, record } = ctx;
+  return (
+    <Field
+      node={node}
+      model={props.model}
+      id={record.id}
+      values={record.values}
+      fields={props.fields}
+      models={props.models}
+      scope={record.scope}
+      mode="form"
+      onChange={record.update}
+    />
+  );
+}
+
+function renderGroup(node: ArchNode, ctx: Ctx): ReactNode {
+  const nested = node.children.length > 0 && node.children.every((c) => c.tag === "group" || evalFlag(c.attrs.invisible, ctx.record.scope));
+  const title = node.attrs.string ? <h3 className="md-group-title">{node.attrs.string}</h3> : null;
+  if (nested) {
+    return (
+      <div className="md-group md-group-columns" data-name={node.attrs.name}>
+        {title}
+        <div className="md-columns">{node.children.map((child, i) => renderNode(child, ctx, i))}</div>
+      </div>
+    );
+  }
+  return (
+    <div className="md-group" data-name={node.attrs.name}>
+      {title}
+      <div className="md-grid">
+        {node.children.map((child, i) => {
+          if (evalFlag(child.attrs.invisible, ctx.record.scope)) return null;
+          if (child.tag === "field") {
+            const type = ctx.props.fields[child.attrs.name]?.type;
+            const wide = type === "one2many" || (type === "many2many" && child.children.length > 0);
+            return child.attrs.nolabel || wide ? (
+              <div key={i} className="md-cell md-wide" id={`f-${child.attrs.name}`}>
+                {wide && !child.attrs.nolabel ? <Label node={child} fields={ctx.props.fields} /> : null}
+                {renderField(child, ctx)}
+              </div>
+            ) : (
+              <div key={i} className="md-row">
+                <Label node={child} fields={ctx.props.fields} />
+                <div className="md-cell" id={`f-${child.attrs.name}`}>
+                  {renderField(child, ctx)}
+                </div>
+              </div>
+            );
+          }
+          return (
+            <div key={i} className="md-cell md-wide">
+              {renderNode(child, ctx, i)}
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+function Notebook({ node, ctx }: { node: ArchNode; ctx: Ctx }) {
+  const pages = node.children.filter((page) => !evalFlag(page.attrs.invisible, ctx.record.scope));
+  const [active, setActive] = useState(0);
+  const current = pages[Math.min(active, pages.length - 1)];
+  return (
+    <div className="md-notebook">
+      <div role="tablist" className="md-tabs">
+        {pages.map((page, i) => (
+          <button
+            key={page.attrs.name ?? i}
+            type="button"
+            role="tab"
+            aria-selected={page === current}
+            className={page === current ? "md-active" : undefined}
+            onClick={() => setActive(i)}
+          >
+            {page.attrs.string}
+          </button>
+        ))}
+      </div>
+      {current ? (
+        <div role="tabpanel" className="md-page">
+          {current.children.map((child, i) => renderNode(child, ctx, i))}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function renderNode(node: ArchNode, ctx: Ctx, key: number): ReactNode {
+  if (evalFlag(node.attrs.invisible, ctx.record.scope)) return null;
+  switch (node.tag) {
+    case "field":
+      return (
+        <div key={key} className="md-inline-field" id={`f-${node.attrs.name}`}>
+          {renderField(node, ctx)}
+        </div>
+      );
+    case "group":
+      return <div key={key}>{renderGroup(node, ctx)}</div>;
+    case "notebook":
+      return <Notebook key={key} node={node} ctx={ctx} />;
+    case "separator":
+      return (
+        <div key={key} className="md-separator">
+          {node.attrs.string ? <h3>{node.attrs.string}</h3> : <hr />}
+        </div>
+      );
+    case "label":
+      return <Label key={key} node={node} fields={ctx.props.fields} />;
+    case "button":
+      return (
+        <button
+          key={key}
+          type="button"
+          className={`md-button ${node.attrs.class ?? ""}`}
+          title={node.attrs.help}
+          onClick={() => ctx.runButton(node)}
+        >
+          {node.attrs.icon ? <span aria-hidden="true">{node.attrs.icon} </span> : null}
+          {node.attrs.string ?? node.attrs.name}
+        </button>
+      );
+    case "header":
+      return (
+        <div key={key} className="md-form-header">
+          {node.children.map((child, i) => renderNode(child, ctx, i))}
+        </div>
+      );
+    case "sheet":
+      return (
+        <div key={key} className={`md-sheet ${node.attrs.class ?? ""}`}>
+          {node.children.map((child, i) => renderNode(child, ctx, i))}
+        </div>
+      );
+    default:
+      return (
+        <div key={key} className={node.attrs.class} data-name={node.attrs.name}>
+          {node.children.map((child, i) => renderNode(child, ctx, i))}
+        </div>
+      );
+  }
+}
+
+export function FormView(props: FormViewProps) {
+  const record = useFormRecord(props);
+  const [busy, setBusy] = useState(false);
+  const title = record.values.display_name || (record.id ? "" : "New");
+  const { onTitle } = props;
+  useEffect(() => onTitle?.(title), [title, onTitle]);
+
+  const save = async () => {
+    setBusy(true);
+    const id = await record.save();
+    setBusy(false);
+    if (id) props.onSaved?.(id);
+    return id;
+  };
+
+  const runButton = async (node: ArchNode) => {
+    if (node.attrs.confirm && !window.confirm(node.attrs.confirm)) return;
+    const id = await save();
+    if (!id) return;
+    if (node.attrs.type === "action") {
+      props.onAction?.(node.attrs.name);
+      return;
+    }
+    const context = evalAttr(node.attrs.context, record.scope);
+    try {
+      const result = await call<unknown>(props.model, node.attrs.name, {
+        ids: [id],
+        context: { ...props.context, ...(context && typeof context === "object" ? (context as object) : {}) },
+      });
+      if (result && typeof result === "object" && "type" in (result as object)) {
+        props.onAction?.(result as Action);
+      }
+    } finally {
+      await record.reload();
+    }
+  };
+
+  if (record.loading && !Object.keys(record.values).length) return <div className="md-loading">Loading…</div>;
+  const ctx: Ctx = { props, record, runButton };
+  return (
+    <form
+      className="md-form"
+      aria-label={props.arch.attrs.string ?? "Form"}
+      onSubmit={(event) => {
+        event.preventDefault();
+        save();
+      }}
+    >
+      <div className="md-form-bar">
+        <h2 className="md-form-title">{title}</h2>
+        <div className="md-form-buttons">
+          {record.dirty || !record.id ? (
+            <>
+              <button type="submit" className="md-button md-primary" disabled={busy}>
+                Save
+              </button>
+              <button type="button" className="md-button" onClick={() => (record.id ? record.discard() : props.onBack?.())}>
+                Discard
+              </button>
+            </>
+          ) : null}
+          {record.id && props.arch.attrs.delete !== false ? (
+            <button
+              type="button"
+              className="md-button md-danger"
+              onClick={async () => {
+                if (!window.confirm("Delete this record?")) return;
+                await record.remove();
+                props.onSaved?.(null);
+              }}
+            >
+              Delete
+            </button>
+          ) : null}
+        </div>
+      </div>
+      {record.error ? (
+        <div className="md-error" role="alert">
+          {record.error}
+        </div>
+      ) : null}
+      {props.arch.children.map((child, i) => renderNode(child, ctx, i))}
+    </form>
+  );
+}

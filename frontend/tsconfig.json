@@ -1,0 +1,26 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "jsx": "react-jsx",
+    "strict": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "noFallthroughCasesInSwitch": true,
+    "resolveJsonModule": true,
+    "isolatedModules": true,
+    "skipLibCheck": true,
+    "noEmit": true,
+    "types": ["node"],
+    "paths": {
+      "@modora/expr": ["./packages/expr/src/index.ts"],
+      "@modora/core": ["./packages/core/src/index.ts"],
+      "@modora/fields": ["./packages/fields/src/index.ts"],
+      "@modora/views": ["./packages/views/src/index.ts"],
+      "@modora/web": ["./apps/web/src/sdk.ts"]
+    }
+  },
+  "include": ["packages/*/src", "packages/*/test", "apps/web/src", "apps/web/vite.config.ts", "e2e", "vitest.config.ts", "playwright.config.ts"]
+}

@@ -1,0 +1,146 @@
+// SPDX-License-Identifier: Apache-2.0
+/** Helpers over view architectures: field nodes, read specifications, write values. */
+
+import type { ArchNode, Fields } from "@modora/core";
+import { isTree, type Tree, variables } from "@modora/expr";
+import type { Row } from "@modora/fields";
+
+export type Spec = Record<string, { fields?: Spec; limit?: number; order?: string }>;
+
+const RESERVED = new Set(["id", "uid", "today", "self"]);
+/** Attributes that may hold an expression tree (ARCHITECTURE §6.5). */
+export const EXPRESSION_ATTRS = new Set([
+  "invisible",
+  "readonly",
+  "required",
+  "column_invisible",
+  "domain",
+  "filter_domain",
+  "context",
+]);
+
+/** Field nodes of a view, not those of subviews. */
+export function fieldNodes(arch: ArchNode): ArchNode[] {
+  const found: ArchNode[] = [];
+  const walk = (node: ArchNode) => {
+    for (const child of node.children) {
+      if (child.tag === "field") found.push(child);
+      else walk(child);
+    }
+  };
+  walk(arch);
+  return found;
+}
+
+/** The subviews of an x2many field node, by type. */
+export function subviewsOf(node: ArchNode): Partial<Record<string, ArchNode>> {
+  return Object.fromEntries(node.children.map((child) => [child.tag, child]));
+}
+
+/** Names the expressions of a view read (its own record's fields, not `parent.*`). */
+export function expressionNames(arch: ArchNode): string[] {
+  const names: string[] = [];
+  const walk = (node: ArchNode) => {
+    for (const [attr, value] of Object.entries(node.attrs)) {
+      if (EXPRESSION_ATTRS.has(attr) && isTree(value)) {
+        for (const name of variables(value as Tree)) {
+          if (!name.startsWith("parent.") && !RESERVED.has(name)) names.push(name);
+        }
+      }
+    }
+    for (const child of node.children) {
+      if (node.tag === "field") continue; // subviews have their own record
+      walk(child);
+    }
+  };
+  walk(arch);
+  return names;
+}
+
+function entry(name: string, fields: Fields, node: ArchNode | null, models: Record<string, Fields>) {
+  const info = fields[name];
+  if (info.type === "many2one") return { fields: { display_name: {} } };
+  if (info.type === "one2many" || info.type === "many2many") {
+    const list = node?.children.find((child) => child.tag === "list");
+    const comodel = models[info.relation ?? ""];
+    if (list && comodel && node?.attrs.widget !== "many2many_tags") {
+      return { fields: readSpec(list, comodel, models) };
+    }
+    return { fields: { display_name: {} } };
+  }
+  return {};
+}
+
+/** What to read for a view: its fields, the names its expressions use and `display_name`. */
+export function readSpec(arch: ArchNode, fields: Fields, models: Record<string, Fields>): Spec {
+  const spec: Spec = {};
+  for (const node of fieldNodes(arch)) {
+    const name = node.attrs.name as string;
+    const type = fields[name]?.type;
+    if (!type || type === "binary") continue; // binary content is fetched from /web/content
+    spec[name] = entry(name, fields, node, models);
+  }
+  for (const name of expressionNames(arch)) {
+    if (fields[name] && !(name in spec) && fields[name].type !== "binary") {
+      spec[name] = entry(name, fields, null, models);
+    }
+  }
+  if (fields.display_name && !("display_name" in spec)) spec.display_name = {};
+  return spec;
+}
+
+/** A client value → the value `write()`/`create()` take (commands for x2many fields). */
+export function toWrite(value: unknown, type: string, comodel: Fields | undefined, models: Record<string, Fields>): unknown {
+  if (type === "many2one") {
+    return value && typeof value === "object" ? (value as { id: number }).id : false;
+  }
+  if (type === "one2many" || type === "many2many") {
+    const rows = (Array.isArray(value) ? value : []) as Row[];
+    const tracked = rows.some((row) => row && typeof row === "object" && row.__state);
+    if (!tracked) {
+      return [["set", 0, rows.map((row) => (typeof row === "object" ? row.id : row)).filter(Boolean)]];
+    }
+    const commands: unknown[] = [];
+    for (const row of rows) {
+      if (row.__state === "removed") commands.push([type === "one2many" ? "delete" : "unlink", row.id, null]);
+      else if (row.__state === "new") commands.push(["create", 0, rowValues(row, comodel, models)]);
+      else if (row.__state === "changed") commands.push(["update", row.id, rowValues(row, comodel, models)]);
+      else if (type === "many2many" && row.__state === undefined) commands.push(["link", row.id, null]);
+    }
+    return commands;
+  }
+  return value === undefined ? false : value;
+}
+
+function rowValues(row: Row, fields: Fields | undefined, models: Record<string, Fields>) {
+  const values: Record<string, unknown> = {};
+  for (const [name, value] of Object.entries(row)) {
+    if (name === "id" || name.startsWith("__") || name === "display_name") continue;
+    const info = fields?.[name];
+    if (!info || info.readonly) continue;
+    values[name] = toWrite(value, info.type, models[info.relation ?? ""], models);
+  }
+  return values;
+}
+
+/** Combine domains with AND. */
+export function andDomains(...domains: (unknown[] | null | undefined)[]): unknown[] {
+  const parts = domains.filter((d): d is unknown[] => Array.isArray(d) && d.length > 0);
+  if (parts.length === 0) return [];
+  if (parts.length === 1) return parts[0];
+  return [...Array(parts.length - 1).fill("&"), ...parts.flatMap((d) => (d.length > 1 ? wrap(d) : d))];
+}
+
+/** A domain as one term for prefix operators (implicit ANDs made explicit). */
+function wrap(domain: unknown[]): unknown[] {
+  const terms = domain.filter((t) => Array.isArray(t)).length;
+  const operators = domain.filter((t) => t === "&" || t === "|").length;
+  return [...Array(Math.max(0, terms - operators - 1)).fill("&"), ...domain];
+}
+
+/** Combine domains with OR. */
+export function orDomains(domains: unknown[][]): unknown[] {
+  const parts = domains.filter((d) => d.length > 0);
+  if (parts.length === 0) return [];
+  return [...Array(parts.length - 1).fill("|"), ...parts.flatMap(wrap)];
+}

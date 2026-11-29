@@ -41,7 +41,7 @@ __all__ = ["VIEW_TYPES", "ClientMethods"]
 VIEW_TYPES = ("list", "form", "search", "kanban")
 _MAGIC = ("create_uid", "create_date", "write_uid", "write_date")
 _FIELD_ATTRIBUTES = (
-    "type", "string", "help", "required", "readonly", "store", "sortable", "groupable",
+    "type", "string", "help", "required", "readonly", "store", "sortable", "groupable", "on_change",
     "relation", "relation_field", "selection", "digits", "size", "related", "groups",
 )  # fmt: skip
 _NOT_GROUPABLE = frozenset({"text", "html", "binary", "json", "one2many", "many2many"})
@@ -92,6 +92,8 @@ class ClientMethods:
         """Descriptions of the readable fields (or of ``fields``), limited to ``attributes``."""
         wanted = set(attributes) if attributes else None
         readable = set(self._readable_fields())
+        registry = self.env.registry
+        onchanges = registry.onchange_methods.get(self._name, {})
         result: dict[str, dict[str, Any]] = {}
         for name in fields or self._fields:
             field = self._fields.get(name)
@@ -108,6 +110,8 @@ class ClientMethods:
                 "store": bool(field.store),
                 "sortable": bool(field.column) or name == "id",
                 "groupable": bool(field.column) and field.type not in _NOT_GROUPABLE,
+                # changing it in a form may change other fields (computes, @onchange methods)
+                "on_change": name in onchanges or field in registry.field_triggers,
             }
             if field.relational:
                 description["relation"] = field.comodel_name

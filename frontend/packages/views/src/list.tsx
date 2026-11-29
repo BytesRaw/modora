@@ -1,0 +1,350 @@
+// SPDX-License-Identifier: Apache-2.0
+/** The list view interpreter: TanStack Table columns, virtualized rows, groups. */
+
+import { type ArchNode, call, type Fields, useSession, today } from "@modora/core";
+import { evalFlag, type Scope } from "@modora/expr";
+import { formatNumber, formatValue, normalize } from "@modora/fields";
+import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
+import { type ColumnDef, flexRender, getCoreRowModel, useReactTable } from "@tanstack/react-table";
+import { useVirtualizer } from "@tanstack/react-virtual";
+import { useMemo, useRef, useState } from "react";
+import { fieldNodes, readSpec } from "./arch";
+import { Field } from "./field";
+
+type Values = Record<string, any>;
+
+/** A stable empty page: TanStack Table resets its state whenever `data` changes identity. */
+const NO_RECORDS: Values[] = [];
+
+export interface ListViewProps {
+  model: string;
+  arch: ArchNode;
+  fields: Fields;
+  models: Record<string, Fields>;
+  domain: unknown[];
+  context: Record<string, unknown>;
+  groupBy: string[];
+  /** Open a record; `ids` are the records of the page, in order. */
+  onOpen: (id: number, ids: number[]) => void;
+}
+
+interface Group {
+  __count: number;
+  __domain: unknown[];
+  [key: string]: unknown;
+}
+
+function groupLabel(fields: Fields, spec: string, value: unknown): string {
+  const [name] = spec.split(":");
+  const field = fields[name];
+  if (value === null || value === undefined || value === false) return "None";
+  if (field?.type === "many2one") return String((value as { display_name?: string }).display_name ?? "");
+  if (spec.includes(":") || field?.type === "date" || field?.type === "datetime") return String(value);
+  return field ? formatValue(field, value) || String(value) : String(value);
+}
+
+function totals(columns: ArchNode[]): string[] {
+  return columns
+    .filter((c) => c.attrs.sum || c.attrs.avg)
+    .map((c) => `${c.attrs.name}:${c.attrs.sum ? "sum" : "avg"}`);
+}
+
+function useScope(context: Record<string, unknown>) {
+  const session = useSession();
+  return (values: Values): Scope => ({
+    values: normalize(values),
+    context,
+    uid: session.uid,
+    today: today(session.tz),
+  });
+}
+
+function Records(props: ListViewProps & { columns: ArchNode[]; domain: unknown[]; nested?: boolean }) {
+  const { model, arch, fields, models, columns, domain, context, onOpen } = props;
+  const spec = useMemo(() => readSpec(arch, fields, models), [arch, fields, models]);
+  const scopeOf = useScope(context);
+  const limit = Number(arch.attrs.limit ?? 80);
+  const [offset, setOffset] = useState(0);
+  const [order, setOrder] = useState<string | null>(arch.attrs.default_order ?? null);
+  const [selected, setSelected] = useState<Set<number>>(new Set());
+  const [dragging, setDragging] = useState<number | null>(null);
+  const client = useQueryClient();
+  const key = ["records", model, "list", domain, order, offset, limit, spec, context];
+  const query = useQuery({
+    queryKey: key,
+    placeholderData: keepPreviousData, // keep the rows while the next page or search loads
+    queryFn: () =>
+      call<{ length: number; records: Values[] }>(model, "search_read_spec", {
+        args: [spec],
+        kwargs: { domain, offset, limit, order, count_limit: 10000 },
+        context,
+      }),
+  });
+  const records = query.data?.records ?? NO_RECORDS;
+  const length = query.data?.length ?? 0;
+  const handle = columns.find((c) => c.attrs.widget === "handle")?.attrs.name as string | undefined;
+
+  const tableColumns = useMemo<ColumnDef<Values>[]>(
+    () => [
+      {
+        id: "__select",
+        header: () => (
+          <input
+            type="checkbox"
+            aria-label="Select all"
+            checked={records.length > 0 && selected.size === records.length}
+            onChange={(e) => setSelected(e.target.checked ? new Set(records.map((r) => r.id)) : new Set())}
+          />
+        ),
+        cell: ({ row }) => (
+          <input
+            type="checkbox"
+            aria-label={`Select ${row.original.display_name ?? row.original.id}`}
+            checked={selected.has(row.original.id)}
+            onClick={(e) => e.stopPropagation()}
+            onChange={(e) => {
+              const next = new Set(selected);
+              if (e.target.checked) next.add(row.original.id);
+              else next.delete(row.original.id);
+              setSelected(next);
+            }}
+          />
+        ),
+      },
+      ...columns.map(
+        (node): ColumnDef<Values> => ({
+          id: node.attrs.name,
+          header: () => {
+            const name = node.attrs.name as string;
+            const sortable = fields[name]?.sortable;
+            const direction = order === name ? "asc" : order === `${name} desc` ? "desc" : null;
+            return (
+              <button
+                type="button"
+                className="md-th"
+                disabled={!sortable}
+                onClick={() => setOrder(direction === "asc" ? `${name} desc` : name)}
+              >
+                {node.attrs.string ?? fields[name]?.string}
+                {direction ? (direction === "asc" ? " ▲" : " ▼") : ""}
+              </button>
+            );
+          },
+          cell: ({ row }) => {
+            const scope = scopeOf(row.original);
+            if (evalFlag(node.attrs.invisible, scope)) return null;
+            return (
+              <Field
+                node={node}
+                model={model}
+                id={row.original.id}
+                values={row.original}
+                fields={fields}
+                models={models}
+                scope={scope}
+                mode="list"
+                readonly
+              />
+            );
+          },
+        }),
+      ),
+    ],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [columns, records, selected, order, fields, models, model],
+  );
+  const table = useReactTable({ data: records, columns: tableColumns, getCoreRowModel: getCoreRowModel() });
+  const rows = table.getRowModel().rows;
+  const scroller = useRef<HTMLDivElement>(null);
+  const virtual = useVirtualizer({
+    count: rows.length,
+    getScrollElement: () => scroller.current,
+    estimateSize: () => 37,
+    overscan: 12,
+    initialRect: { width: 1000, height: 800 },
+  });
+  const items = virtual.getVirtualItems();
+  const top = items[0]?.start ?? 0;
+  const bottom = virtual.getTotalSize() - (items.at(-1)?.end ?? 0);
+  const sums = totals(columns);
+
+  const reorder = async (from: number, to: number) => {
+    if (!handle || from === to) return;
+    const ordered = [...records];
+    const [moved] = ordered.splice(from, 1);
+    ordered.splice(to, 0, moved);
+    await Promise.all(
+      ordered.map((record, i) => {
+        const sequence = (offset + i + 1) * 10;
+        return record[handle] === sequence
+          ? null
+          : call(model, "write", { ids: [record.id], args: [{ [handle]: sequence }], context });
+      }),
+    );
+    client.invalidateQueries({ queryKey: ["records", model] });
+  };
+
+  const removeSelected = async () => {
+    if (!window.confirm(`Delete ${selected.size} record(s)?`)) return;
+    await call(model, "unlink", { ids: [...selected], context });
+    setSelected(new Set());
+    client.invalidateQueries({ queryKey: ["records", model] });
+  };
+
+  if (query.error) return <div className="md-error" role="alert">{String((query.error as Error).message)}</div>;
+  return (
+    <div className="md-list">
+      {!props.nested ? (
+        <div className="md-list-bar">
+          {selected.size > 0 ? (
+            <button type="button" className="md-button md-danger" onClick={removeSelected}>
+              Delete {selected.size} selected
+            </button>
+          ) : (
+            <span />
+          )}
+          <div className="md-pager" aria-label="Pager">
+            {length > 0 ? `${offset + 1}-${Math.min(offset + limit, length)} / ${length}` : "0"}
+            <button type="button" aria-label="Previous page" disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - limit))}>
+              ‹
+            </button>
+            <button type="button" aria-label="Next page" disabled={offset + limit >= length} onClick={() => setOffset(offset + limit)}>
+              ›
+            </button>
+          </div>
+        </div>
+      ) : null}
+      <div className="md-scroll" ref={scroller}>
+        <table className="md-table" role="grid" aria-busy={query.isFetching}>
+          <thead>
+            {table.getHeaderGroups().map((group) => (
+              <tr key={group.id}>
+                {group.headers.map((header) => (
+                  <th key={header.id}>{flexRender(header.column.columnDef.header, header.getContext())}</th>
+                ))}
+              </tr>
+            ))}
+          </thead>
+          <tbody>
+            {top > 0 ? <tr style={{ height: top }} aria-hidden="true" /> : null}
+            {items.map((item) => {
+              const row = rows[item.index];
+              return (
+                <tr
+                  key={row.id}
+                  className="md-record"
+                  data-id={row.original.id}
+                  draggable={Boolean(handle)}
+                  onDragStart={() => setDragging(item.index)}
+                  onDragOver={(e) => handle && e.preventDefault()}
+                  onDrop={() => {
+                    if (dragging !== null) reorder(dragging, item.index);
+                    setDragging(null);
+                  }}
+                  onClick={() => onOpen(row.original.id, records.map((r) => r.id))}
+                >
+                  {row.getVisibleCells().map((cell) => (
+                    <td key={cell.id}>{flexRender(cell.column.columnDef.cell, cell.getContext())}</td>
+                  ))}
+                </tr>
+              );
+            })}
+            {bottom > 0 ? <tr style={{ height: bottom }} aria-hidden="true" /> : null}
+            {!query.isLoading && records.length === 0 ? (
+              <tr>
+                <td colSpan={columns.length + 1} className="md-empty">
+                  No records
+                </td>
+              </tr>
+            ) : null}
+          </tbody>
+          {sums.length && records.length ? (
+            <tfoot>
+              <tr>
+                <td />
+                {columns.map((node) => {
+                  const name = node.attrs.name as string;
+                  if (!node.attrs.sum && !node.attrs.avg) return <td key={name} />;
+                  const values = records.map((r) => Number(r[name] ?? 0));
+                  const total = values.reduce((a, b) => a + b, 0);
+                  const value = node.attrs.sum ? total : total / values.length;
+                  return (
+                    <td key={name} className="md-total" title={node.attrs.sum ?? node.attrs.avg}>
+                      {formatNumber(value, fields[name]?.type === "integer" ? 0 : (fields[name]?.digits?.[1] ?? 2))}
+                    </td>
+                  );
+                })}
+              </tr>
+            </tfoot>
+          ) : null}
+        </table>
+      </div>
+    </div>
+  );
+}
+
+function Groups(props: ListViewProps & { columns: ArchNode[]; level: number; domain: unknown[] }) {
+  const { model, fields, groupBy, level, domain, context, columns } = props;
+  const spec = groupBy[level];
+  const aggregates = ["__count", ...totals(columns)];
+  const query = useQuery({
+    queryKey: ["records", model, "groups", domain, spec, aggregates, context],
+    queryFn: () =>
+      call<{ groups: Group[]; length: number }>(model, "read_group_spec", {
+        args: [domain, [spec], aggregates],
+        context,
+      }),
+  });
+  const [open, setOpen] = useState<Set<number>>(new Set());
+  if (query.error) return <div className="md-error" role="alert">{String((query.error as Error).message)}</div>;
+  return (
+    <div className="md-groups">
+      {(query.data?.groups ?? []).map((group, index) => {
+        const expanded = open.has(index);
+        return (
+          <section key={index} className="md-group-section" style={{ marginLeft: level * 16 }}>
+            <button
+              type="button"
+              className="md-group-header"
+              aria-expanded={expanded}
+              onClick={() => {
+                const next = new Set(open);
+                if (expanded) next.delete(index);
+                else next.add(index);
+                setOpen(next);
+              }}
+            >
+              <span>{expanded ? "▾" : "▸"} {groupLabel(fields, spec, group[spec])}</span>
+              <span className="md-count">({group.__count})</span>
+              {totals(columns).map((total) => (
+                <span key={total} className="md-total">
+                  {formatNumber(Number(group[total] ?? 0), 2)}
+                </span>
+              ))}
+            </button>
+            {expanded ? (
+              level + 1 < groupBy.length ? (
+                <Groups {...props} level={level + 1} domain={group.__domain} />
+              ) : (
+                <Records {...props} domain={group.__domain} nested />
+              )
+            ) : null}
+          </section>
+        );
+      })}
+    </div>
+  );
+}
+
+export function ListView(props: ListViewProps) {
+  const session = useSession();
+  const baseScope: Scope = { context: props.context, uid: session.uid, today: today(session.tz) };
+  const columns = fieldNodes(props.arch).filter(
+    (node) =>
+      props.fields[node.attrs.name] &&
+      node.attrs.optional !== "hide" &&
+      !evalFlag(node.attrs.column_invisible, baseScope),
+  );
+  if (props.groupBy.length) return <Groups {...props} columns={columns} level={0} domain={props.domain} />;
+  return <Records {...props} columns={columns} domain={props.domain} />;
+}

@@ -1,0 +1,16 @@
+{
+  "name": "@modora/core",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "license": "Apache-2.0",
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "dependencies": {
+    "@modora/expr": "workspace:*",
+    "@tanstack/react-query": "5.108.4"
+  },
+  "peerDependencies": {
+    "react": "^19.2.0"
+  }
+}

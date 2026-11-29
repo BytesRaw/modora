@@ -21,7 +21,11 @@ def test_module_commands(cli, db_urls, addons_dir):
     assert states["locale"] == "uninstalled"
     assert "installed: shop" in cli("module", "install", "shop", "-d", url, *addons).output
     assert "nothing to install" in cli("module", "install", "shop", "-d", url, *addons).output
-    assert _states(cli, url, *addons, "--installed") == {"base": "installed", "shop": "installed"}
+    assert _states(cli, url, *addons, "--installed") == {
+        "base": "installed",
+        "shop": "installed",
+        "web": "installed",
+    }
     assert "upgraded: shop" in cli("module", "upgrade", "shop", "-d", url, *addons).output
     assert "all modules" in cli("module", "upgrade", "-d", url, *addons).output
     unknown = cli("module", "install", "nope", "-d", url, *addons, ok=False)

@@ -30,7 +30,7 @@ import threading
 import time
 import traceback
 from collections.abc import AsyncIterator, Mapping
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, suppress
 from typing import TYPE_CHECKING, Any, Protocol
 
 from starlette.applications import Starlette
@@ -223,12 +223,17 @@ class Server:
         return routes
 
     def nodb_routes(self) -> RouteMap:
-        """``auth="none"`` routes of ``base``, answered when no database is selected."""
+        """``auth="none"`` routes of ``base`` and ``web`` (the client's pages and files),
+        answered when no database is selected."""
         with self._lock:
             if self._nodb_routes is None:
+                from modora.modules import ModuleError
                 from modora.modules.discovery import controller_definitions
 
-                self._nodb_routes = RouteMap(controller_definitions("base"), auth_none_only=True)
+                classes = controller_definitions("base")
+                with suppress(ModuleError):  # an installation without the web client
+                    classes = classes + controller_definitions("web")
+                self._nodb_routes = RouteMap(classes, auth_none_only=True)
             return self._nodb_routes
 
     # ------------------------------------------------------------ ASGI entry point

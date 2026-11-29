@@ -1,0 +1,158 @@
+// SPDX-License-Identifier: Apache-2.0
+/** A window action: search, view switcher, and the view of the current type. */
+
+import { type Action, loadViews, useSession, today, viewTypes } from "@modora/core";
+import { evalAttr, type Scope } from "@modora/expr";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMemo, useRef, useState } from "react";
+import { andDomains } from "./arch";
+import { FormView } from "./form";
+import { KanbanView } from "./kanban";
+import { ListView } from "./list";
+import { SearchView, type SearchState } from "./search";
+
+export interface ActionViewProps {
+  action: Action;
+  view: string | null;
+  recordId: number | null;
+  onNavigate: (state: { view: string; id: number | null }) => void;
+  onAction: (action: Action | string) => void;
+}
+
+const LABELS: Record<string, string> = { list: "List", kanban: "Kanban", form: "Form" };
+
+/** The `search_defaults` of an action's context: names of the search view's filters and
+ * group-bys active when the action opens. */
+function searchDefaults(context: Record<string, unknown> | null): string[] {
+  const names = context?.search_defaults;
+  return Array.isArray(names) ? names.filter((name): name is string => typeof name === "string") : [];
+}
+
+export function ActionView({ action, view, recordId, onNavigate, onAction }: ActionViewProps) {
+  const session = useSession();
+  const client = useQueryClient();
+  const model = action.res_model ?? "";
+  const types = viewTypes(action);
+  const multi = types.filter((t) => t !== "form");
+  const current = view && types.includes(view) ? view : action.res_id ? "form" : (types[0] ?? "list");
+  const descriptions = useQuery({
+    queryKey: ["views", model, types],
+    queryFn: () => loadViews(model, [...new Set([...types, "form", "search"])]),
+    staleTime: Number.POSITIVE_INFINITY,
+  });
+  const scope: Scope = useMemo(
+    () => ({ context: action.context ?? {}, uid: session.uid, today: today(session.tz) }),
+    [action.context, session.uid, session.tz],
+  );
+  const actionDomain = useMemo(() => {
+    const domain = evalAttr(action.domain, scope);
+    return Array.isArray(domain) ? domain : [];
+  }, [action.domain, scope]);
+  const [search, setSearch] = useState<SearchState>({ domain: [], groupBy: [], context: {} });
+  const [title, setTitle] = useState("");
+  const last = useRef(multi[0] ?? "list"); // the list or kanban view a form returns to
+  if (current !== "form") last.current = current;
+
+  if (descriptions.error) {
+    return <div className="md-error" role="alert">{(descriptions.error as Error).message}</div>;
+  }
+  if (!descriptions.data) return <div className="md-loading">Loading…</div>;
+  const { views, models } = descriptions.data;
+  const fieldsOf = Object.fromEntries(Object.entries(models).map(([name, m]) => [name, m.fields]));
+  const fields = fieldsOf[model] ?? {};
+  const context = { ...(action.context ?? {}), ...search.context };
+  const domain = andDomains(actionDomain, search.domain);
+  const open = (id: number) => onNavigate({ view: "form", id });
+  const back = () => onNavigate({ view: last.current, id: null });
+
+  return (
+    <div className="md-action">
+      <div className="md-control-panel">
+        <nav className="md-breadcrumbs" aria-label="Breadcrumbs">
+          {current === "form" ? (
+            <>
+              <button type="button" className="md-link" onClick={back}>
+                {action.name}
+              </button>
+              <span aria-hidden="true"> / </span>
+              <span>{recordId ? title : "New"}</span>
+            </>
+          ) : (
+            <h1>{action.name}</h1>
+          )}
+        </nav>
+        {current !== "form" ? (
+          <>
+            {views[current]?.arch.attrs.create !== false ? (
+              <button type="button" className="md-button md-primary" onClick={() => onNavigate({ view: "form", id: null })}>
+                New
+              </button>
+            ) : null}
+            <SearchView
+              key={model}
+              arch={views.search.arch}
+              fields={fields}
+              scope={scope}
+              defaults={searchDefaults(action.context)}
+              onChange={setSearch}
+            />
+            <div className="md-switcher" role="group" aria-label="Views">
+              {multi.map((type) => (
+                <button
+                  key={type}
+                  type="button"
+                  aria-pressed={type === current}
+                  className={type === current ? "md-active" : undefined}
+                  onClick={() => onNavigate({ view: type, id: null })}
+                >
+                  {LABELS[type] ?? type}
+                </button>
+              ))}
+            </div>
+          </>
+        ) : null}
+      </div>
+      {current === "form" ? (
+        <FormView
+          key={recordId ?? "new"}
+          model={model}
+          id={recordId}
+          arch={views.form.arch}
+          fields={fields}
+          models={fieldsOf}
+          context={context}
+          onBack={back}
+          onTitle={setTitle}
+          onAction={onAction}
+          onSaved={(id) => {
+            client.invalidateQueries({ queryKey: ["records", model] });
+            if (!id) back();
+            else if (id !== recordId) onNavigate({ view: "form", id });
+          }}
+        />
+      ) : current === "kanban" ? (
+        <KanbanView
+          model={model}
+          arch={views.kanban.arch}
+          fields={fields}
+          models={fieldsOf}
+          domain={domain}
+          context={context}
+          groupBy={search.groupBy}
+          onOpen={open}
+        />
+      ) : (
+        <ListView
+          model={model}
+          arch={views.list.arch}
+          fields={fields}
+          models={fieldsOf}
+          domain={domain}
+          context={context}
+          groupBy={search.groupBy}
+          onOpen={open}
+        />
+      )}
+    </div>
+  );
+}

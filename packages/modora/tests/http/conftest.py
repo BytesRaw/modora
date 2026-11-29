@@ -160,6 +160,12 @@ WEBSHOP = {
         access_order_user,Orders,web.order,base.group_user,crud,
         access_line_user,Order lines,web.order.line,base.group_user,crud,
     """,
+    # a prebuilt widget module, loaded by the web client (ARCHITECTURE §10)
+    "static/dist/webshop.js": """\
+        import { registry } from "@modora/web";
+        registry.fields.add("shop_stars", () => null);
+    """,
+    "static/src/notes.txt": "not served from dist\n",
 }
 
 WEBSHOP_EXT = {

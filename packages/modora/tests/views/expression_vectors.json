@@ -1,158 +1,1268 @@
 {
-  "about": "Shared test vectors of the view expression language: the server parser (modora.views.expressions.parse) must give each `ast`, and both the reference evaluator and the web client's (frontend/packages/expr) must give each case's `result` for its scope (values, parent, context, uid, today, self).",
-  "vectors": [
-    {"expr": "state != 'draft'",
-     "ast": {"op": "!=", "args": [{"var": "state"}, {"lit": "draft"}]},
-     "cases": [{"values": {"state": "draft"}, "result": false},
-               {"values": {"state": "done"}, "result": true},
-               {"values": {}, "result": true}]},
-    {"expr": "not active",
-     "ast": {"op": "not", "args": [{"var": "active"}]},
-     "cases": [{"values": {"active": true}, "result": false},
-               {"values": {"active": false}, "result": true},
-               {"values": {"active": null}, "result": true}]},
-    {"expr": "state in ('draft', 'sent') and amount > 0",
-     "ast": {"op": "and", "args": [
-       {"op": "in", "args": [{"var": "state"}, {"op": "list", "args": [{"lit": "draft"}, {"lit": "sent"}]}]},
-       {"op": ">", "args": [{"var": "amount"}, {"lit": 0}]}]},
-     "cases": [{"values": {"state": "sent", "amount": 5}, "result": true},
-               {"values": {"state": "sent", "amount": 0}, "result": false},
-               {"values": {"state": "done", "amount": 5}, "result": false},
-               {"values": {"state": "draft", "amount": null}, "result": false}]},
-    {"expr": "a or b",
-     "ast": {"op": "or", "args": [{"var": "a"}, {"var": "b"}]},
-     "cases": [{"values": {"a": 0, "b": "x"}, "result": "x"},
-               {"values": {"a": [1], "b": "x"}, "result": [1]},
-               {"values": {"a": "", "b": []}, "result": []}]},
-    {"expr": "a and b",
-     "cases": [{"values": {"a": 0, "b": "x"}, "result": 0},
-               {"values": {"a": 2, "b": "x"}, "result": "x"}]},
-    {"expr": "0 < qty <= 10",
-     "ast": {"op": "and", "args": [
-       {"op": "<", "args": [{"lit": 0}, {"var": "qty"}]},
-       {"op": "<=", "args": [{"var": "qty"}, {"lit": 10}]}]},
-     "cases": [{"values": {"qty": 10}, "result": true},
-               {"values": {"qty": 11}, "result": false},
-               {"values": {"qty": 0}, "result": false},
-               {"values": {"qty": "5"}, "result": false}]},
-    {"expr": "name < 'm'",
-     "cases": [{"values": {"name": "alice"}, "result": true},
-               {"values": {"name": "zed"}, "result": false},
-               {"values": {"name": false}, "result": false}]},
-    {"expr": "customer_id == False",
-     "ast": {"op": "==", "args": [{"var": "customer_id"}, {"lit": false}]},
-     "cases": [{"values": {"customer_id": false}, "result": true},
-               {"values": {"customer_id": 0}, "result": false},
-               {"values": {"customer_id": 7}, "result": false},
-               {"values": {"customer_id": null}, "result": false}]},
-    {"expr": "x == None",
-     "cases": [{"values": {"x": null}, "result": true},
-               {"values": {}, "result": true},
-               {"values": {"x": false}, "result": false}]},
-    {"expr": "price == 2",
-     "cases": [{"values": {"price": 2.0}, "result": true},
-               {"values": {"price": true}, "result": false},
-               {"values": {"price": "2"}, "result": false}]},
-    {"expr": "tag_ids == [1, 2]",
-     "cases": [{"values": {"tag_ids": [1, 2]}, "result": true},
-               {"values": {"tag_ids": [2, 1]}, "result": false}]},
-    {"expr": "3 in tag_ids",
-     "cases": [{"values": {"tag_ids": [1, 3]}, "result": true},
-               {"values": {"tag_ids": []}, "result": false},
-               {"values": {"tag_ids": false}, "result": false}]},
-    {"expr": "'@' not in email",
-     "ast": {"op": "not_in", "args": [{"lit": "@"}, {"var": "email"}]},
-     "cases": [{"values": {"email": "a@b.c"}, "result": false},
-               {"values": {"email": "abc"}, "result": true},
-               {"values": {"email": false}, "result": true}]},
-    {"expr": "len(line_ids) > 2",
-     "ast": {"op": ">", "args": [{"op": "len", "args": [{"var": "line_ids"}]}, {"lit": 2}]},
-     "cases": [{"values": {"line_ids": [1, 2, 3]}, "result": true},
-               {"values": {"line_ids": false}, "result": false}]},
-    {"expr": "len(qty)", "cases": [{"values": {"qty": 3}, "result": null}]},
-    {"expr": "qty * price + 1",
-     "ast": {"op": "+", "args": [{"op": "*", "args": [{"var": "qty"}, {"var": "price"}]}, {"lit": 1}]},
-     "cases": [{"values": {"qty": 2, "price": 2.5}, "result": 6},
-               {"values": {"qty": 2, "price": false}, "result": null}]},
-    {"expr": "first + ' ' + last",
-     "cases": [{"values": {"first": "Ada", "last": "Lovelace"}, "result": "Ada Lovelace"},
-               {"values": {"first": "Ada", "last": 1}, "result": null}]},
-    {"expr": "a / b", "cases": [{"values": {"a": 7, "b": 2}, "result": 3.5},
-                                 {"values": {"a": 1, "b": 0}, "result": null}]},
-    {"expr": "a // b", "cases": [{"values": {"a": 7, "b": 2}, "result": 3},
-                                  {"values": {"a": -7, "b": 2}, "result": -4}]},
-    {"expr": "a % b", "cases": [{"values": {"a": 7, "b": 3}, "result": 1},
-                                 {"values": {"a": -7, "b": 3}, "result": 2},
-                                 {"values": {"a": 7, "b": -3}, "result": -2},
-                                 {"values": {"a": 7, "b": 0}, "result": null}]},
-    {"expr": "-qty",
-     "ast": {"op": "neg", "args": [{"var": "qty"}]},
-     "cases": [{"values": {"qty": 4}, "result": -4}, {"values": {"qty": "4"}, "result": null}]},
-    {"expr": "-1.5", "ast": {"lit": -1.5}, "cases": [{"result": -1.5}]},
-    {"expr": "'big' if amount > 100 else 'small'",
-     "ast": {"op": "if", "args": [
-       {"op": ">", "args": [{"var": "amount"}, {"lit": 100}]}, {"lit": "big"}, {"lit": "small"}]},
-     "cases": [{"values": {"amount": 101}, "result": "big"},
-               {"values": {"amount": 1}, "result": "small"}]},
-    {"expr": "parent.state == 'draft'",
-     "ast": {"op": "==", "args": [{"var": "parent.state"}, {"lit": "draft"}]},
-     "cases": [{"parent": {"state": "draft"}, "result": true},
-               {"result": false}]},
-    {"expr": "context.get('show_all', True)",
-     "ast": {"ctx": "show_all", "default": {"lit": true}},
-     "cases": [{"context": {"show_all": false}, "result": false},
-               {"context": {}, "result": true}]},
-    {"expr": "context['company']",
-     "ast": {"ctx": "company"},
-     "cases": [{"context": {"company": 3}, "result": 3}, {"result": null}]},
-    {"expr": "user_id == uid",
-     "cases": [{"values": {"user_id": 2}, "uid": 2, "result": true},
-               {"values": {"user_id": 3}, "uid": 2, "result": false}]},
-    {"expr": "deadline and deadline < today",
-     "cases": [{"values": {"deadline": "2026-01-01"}, "today": "2026-06-01", "result": true},
-               {"values": {"deadline": "2026-12-01"}, "today": "2026-06-01", "result": false},
-               {"values": {"deadline": false}, "today": "2026-06-01", "result": false}]},
-    {"expr": "[('country_id', '=', country_id), ('active', '=', True)]",
-     "ast": {"op": "list", "args": [
-       {"op": "list", "args": [{"lit": "country_id"}, {"lit": "="}, {"var": "country_id"}]},
-       {"op": "list", "args": [{"lit": "active"}, {"lit": "="}, {"lit": true}]}]},
-     "cases": [{"values": {"country_id": 5},
-                "result": [["country_id", "=", 5], ["active", "=", true]]}]},
-    {"expr": "{'default_parent_id': id, 'tags': [1]}",
-     "ast": {"op": "dict", "keys": ["default_parent_id", "tags"],
-             "args": [{"var": "id"}, {"op": "list", "args": [{"lit": 1}]}]},
-     "cases": [{"values": {"id": 9}, "result": {"default_parent_id": 9, "tags": [1]}}]},
-    {"expr": "not (a == 1 or b)",
-     "cases": [{"values": {"a": 1, "b": false}, "result": false},
-               {"values": {"a": 2, "b": false}, "result": true},
-               {"values": {"a": 2, "b": {}}, "result": true},
-               {"values": {"a": 2, "b": {"k": 1}}, "result": false}]},
-    {"expr": "'k' in data",
-     "cases": [{"values": {"data": {"k": 1}}, "result": true},
-               {"values": {"data": {}}, "result": false}]},
-    {"expr": "None", "ast": {"lit": null}, "cases": [{"result": null}]},
-    {"expr": "[('name', 'ilike', self)]",
-     "cases": [{"self": "ab", "result": [["name", "ilike", "ab"]]}]}
-  ],
-  "errors": [
-    {"expr": "", "error": "non-empty string"},
-    {"expr": "state ==", "error": "invalid expression"},
-    {"expr": "a.b", "error": "only parent.<field> may use a dot"},
-    {"expr": "parent", "error": "use parent.<field>"},
-    {"expr": "context", "error": "use context.get(key)"},
-    {"expr": "record['x']", "error": "only context[key]"},
-    {"expr": "context[1]", "error": "only context[key]"},
-    {"expr": "open('/etc/passwd')", "error": "the only calls are"},
-    {"expr": "context.get(key)", "error": "the only calls are"},
-    {"expr": "len(a, b)", "error": "the only calls are"},
-    {"expr": "a is None", "error": "use ==, !="},
-    {"expr": "lambda: 1", "error": "unsupported syntax: Lambda"},
-    {"expr": "[x for x in y]", "error": "unsupported syntax: ListComp"},
-    {"expr": "{1: 2}", "error": "object keys must be strings"},
-    {"expr": "[*a]", "error": "unpacking"},
-    {"expr": "a ** 2", "error": "unsupported syntax: BinOp"},
-    {"expr": "b'x'", "error": "unsupported literal"},
-    {"expr": "1e999", "error": "finite"},
-    {"expr": "x := 1", "error": "invalid expression"}
-  ]
+ "about": "Shared test vectors of the view expression language: the server parser (modora.views.expressions.parse) must give each `ast`, and both the reference evaluator and the web client's (frontend/packages/expr) must give each case's `result` for its scope (values, parent, context, uid, today, self).",
+ "vectors": [
+  {
+   "expr": "state != 'draft'",
+   "ast": {
+    "op": "!=",
+    "args": [
+     {
+      "var": "state"
+     },
+     {
+      "lit": "draft"
+     }
+    ]
+   },
+   "cases": [
+    {
+     "values": {
+      "state": "draft"
+     },
+     "result": false
+    },
+    {
+     "values": {
+      "state": "done"
+     },
+     "result": true
+    },
+    {
+     "values": {},
+     "result": true
+    }
+   ]
+  },
+  {
+   "expr": "not active",
+   "ast": {
+    "op": "not",
+    "args": [
+     {
+      "var": "active"
+     }
+    ]
+   },
+   "cases": [
+    {
+     "values": {
+      "active": true
+     },
+     "result": false
+    },
+    {
+     "values": {
+      "active": false
+     },
+     "result": true
+    },
+    {
+     "values": {
+      "active": null
+     },
+     "result": true
+    }
+   ]
+  },
+  {
+   "expr": "state in ('draft', 'sent') and amount > 0",
+   "ast": {
+    "op": "and",
+    "args": [
+     {
+      "op": "in",
+      "args": [
+       {
+        "var": "state"
+       },
+       {
+        "op": "list",
+        "args": [
+         {
+          "lit": "draft"
+         },
+         {
+          "lit": "sent"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "op": ">",
+      "args": [
+       {
+        "var": "amount"
+       },
+       {
+        "lit": 0
+       }
+      ]
+     }
+    ]
+   },
+   "cases": [
+    {
+     "values": {
+      "state": "sent",
+      "amount": 5
+     },
+     "result": true
+    },
+    {
+     "values": {
+      "state": "sent",
+      "amount": 0
+     },
+     "result": false
+    },
+    {
+     "values": {
+      "state": "done",
+      "amount": 5
+     },
+     "result": false
+    },
+    {
+     "values": {
+      "state": "draft",
+      "amount": null
+     },
+     "result": false
+    }
+   ]
+  },
+  {
+   "expr": "a or b",
+   "ast": {
+    "op": "or",
+    "args": [
+     {
+      "var": "a"
+     },
+     {
+      "var": "b"
+     }
+    ]
+   },
+   "cases": [
+    {
+     "values": {
+      "a": 0,
+      "b": "x"
+     },
+     "result": "x"
+    },
+    {
+     "values": {
+      "a": [
+       1
+      ],
+      "b": "x"
+     },
+     "result": [
+      1
+     ]
+    },
+    {
+     "values": {
+      "a": "",
+      "b": []
+     },
+     "result": []
+    }
+   ]
+  },
+  {
+   "expr": "a and b",
+   "ast": {
+    "op": "and",
+    "args": [
+     {
+      "var": "a"
+     },
+     {
+      "var": "b"
+     }
+    ]
+   },
+   "cases": [
+    {
+     "values": {
+      "a": 0,
+      "b": "x"
+     },
+     "result": 0
+    },
+    {
+     "values": {
+      "a": 2,
+      "b": "x"
+     },
+     "result": "x"
+    }
+   ]
+  },
+  {
+   "expr": "0 < qty <= 10",
+   "ast": {
+    "op": "and",
+    "args": [
+     {
+      "op": "<",
+      "args": [
+       {
+        "lit": 0
+       },
+       {
+        "var": "qty"
+       }
+      ]
+     },
+     {
+      "op": "<=",
+      "args": [
+       {
+        "var": "qty"
+       },
+       {
+        "lit": 10
+       }
+      ]
+     }
+    ]
+   },
+   "cases": [
+    {
+     "values": {
+      "qty": 10
+     },
+     "result": true
+    },
+    {
+     "values": {
+      "qty": 11
+     },
+     "result": false
+    },
+    {
+     "values": {
+      "qty": 0
+     },
+     "result": false
+    },
+    {
+     "values": {
+      "qty": "5"
+     },
+     "result": false
+    }
+   ]
+  },
+  {
+   "expr": "name < 'm'",
+   "ast": {
+    "op": "<",
+    "args": [
+     {
+      "var": "name"
+     },
+     {
+      "lit": "m"
+     }
+    ]
+   },
+   "cases": [
+    {
+     "values": {
+      "name": "alice"
+     },
+     "result": true
+    },
+    {
+     "values": {
+      "name": "zed"
+     },
+     "result": false
+    },
+    {
+     "values": {
+      "name": false
+     },
+     "result": false
+    }
+   ]
+  },
+  {
+   "expr": "customer_id == False",
+   "ast": {
+    "op": "==",
+    "args": [
+     {
+      "var": "customer_id"
+     },
+     {
+      "lit": false
+     }
+    ]
+   },
+   "cases": [
+    {
+     "values": {
+      "customer_id": false
+     },
+     "result": true
+    },
+    {
+     "values": {
+      "customer_id": 0
+     },
+     "result": false
+    },
+    {
+     "values": {
+      "customer_id": 7
+     },
+     "result": false
+    },
+    {
+     "values": {
+      "customer_id": null
+     },
+     "result": false
+    }
+   ]
+  },
+  {
+   "expr": "x == None",
+   "ast": {
+    "op": "==",
+    "args": [
+     {
+      "var": "x"
+     },
+     {
+      "lit": null
+     }
+    ]
+   },
+   "cases": [
+    {
+     "values": {
+      "x": null
+     },
+     "result": true
+    },
+    {
+     "values": {},
+     "result": true
+    },
+    {
+     "values": {
+      "x": false
+     },
+     "result": false
+    }
+   ]
+  },
+  {
+   "expr": "price == 2",
+   "ast": {
+    "op": "==",
+    "args": [
+     {
+      "var": "price"
+     },
+     {
+      "lit": 2
+     }
+    ]
+   },
+   "cases": [
+    {
+     "values": {
+      "price": 2.0
+     },
+     "result": true
+    },
+    {
+     "values": {
+      "price": true
+     },
+     "result": false
+    },
+    {
+     "values": {
+      "price": "2"
+     },
+     "result": false
+    }
+   ]
+  },
+  {
+   "expr": "tag_ids == [1, 2]",
+   "ast": {
+    "op": "==",
+    "args": [
+     {
+      "var": "tag_ids"
+     },
+     {
+      "op": "list",
+      "args": [
+       {
+        "lit": 1
+       },
+       {
+        "lit": 2
+       }
+      ]
+     }
+    ]
+   },
+   "cases": [
+    {
+     "values": {
+      "tag_ids": [
+       1,
+       2
+      ]
+     },
+     "result": true
+    },
+    {
+     "values": {
+      "tag_ids": [
+       2,
+       1
+      ]
+     },
+     "result": false
+    }
+   ]
+  },
+  {
+   "expr": "3 in tag_ids",
+   "ast": {
+    "op": "in",
+    "args": [
+     {
+      "lit": 3
+     },
+     {
+      "var": "tag_ids"
+     }
+    ]
+   },
+   "cases": [
+    {
+     "values": {
+      "tag_ids": [
+       1,
+       3
+      ]
+     },
+     "result": true
+    },
+    {
+     "values": {
+      "tag_ids": []
+     },
+     "result": false
+    },
+    {
+     "values": {
+      "tag_ids": false
+     },
+     "result": false
+    }
+   ]
+  },
+  {
+   "expr": "'@' not in email",
+   "ast": {
+    "op": "not_in",
+    "args": [
+     {
+      "lit": "@"
+     },
+     {
+      "var": "email"
+     }
+    ]
+   },
+   "cases": [
+    {
+     "values": {
+      "email": "a@b.c"
+     },
+     "result": false
+    },
+    {
+     "values": {
+      "email": "abc"
+     },
+     "result": true
+    },
+    {
+     "values": {
+      "email": false
+     },
+     "result": true
+    }
+   ]
+  },
+  {
+   "expr": "len(line_ids) > 2",
+   "ast": {
+    "op": ">",
+    "args": [
+     {
+      "op": "len",
+      "args": [
+       {
+        "var": "line_ids"
+       }
+      ]
+     },
+     {
+      "lit": 2
+     }
+    ]
+   },
+   "cases": [
+    {
+     "values": {
+      "line_ids": [
+       1,
+       2,
+       3
+      ]
+     },
+     "result": true
+    },
+    {
+     "values": {
+      "line_ids": false
+     },
+     "result": false
+    }
+   ]
+  },
+  {
+   "expr": "len(qty)",
+   "ast": {
+    "op": "len",
+    "args": [
+     {
+      "var": "qty"
+     }
+    ]
+   },
+   "cases": [
+    {
+     "values": {
+      "qty": 3
+     },
+     "result": null
+    }
+   ]
+  },
+  {
+   "expr": "qty * price + 1",
+   "ast": {
+    "op": "+",
+    "args": [
+     {
+      "op": "*",
+      "args": [
+       {
+        "var": "qty"
+       },
+       {
+        "var": "price"
+       }
+      ]
+     },
+     {
+      "lit": 1
+     }
+    ]
+   },
+   "cases": [
+    {
+     "values": {
+      "qty": 2,
+      "price": 2.5
+     },
+     "result": 6
+    },
+    {
+     "values": {
+      "qty": 2,
+      "price": false
+     },
+     "result": null
+    }
+   ]
+  },
+  {
+   "expr": "first + ' ' + last",
+   "ast": {
+    "op": "+",
+    "args": [
+     {
+      "op": "+",
+      "args": [
+       {
+        "var": "first"
+       },
+       {
+        "lit": " "
+       }
+      ]
+     },
+     {
+      "var": "last"
+     }
+    ]
+   },
+   "cases": [
+    {
+     "values": {
+      "first": "Ada",
+      "last": "Lovelace"
+     },
+     "result": "Ada Lovelace"
+    },
+    {
+     "values": {
+      "first": "Ada",
+      "last": 1
+     },
+     "result": null
+    }
+   ]
+  },
+  {
+   "expr": "a / b",
+   "ast": {
+    "op": "/",
+    "args": [
+     {
+      "var": "a"
+     },
+     {
+      "var": "b"
+     }
+    ]
+   },
+   "cases": [
+    {
+     "values": {
+      "a": 7,
+      "b": 2
+     },
+     "result": 3.5
+    },
+    {
+     "values": {
+      "a": 1,
+      "b": 0
+     },
+     "result": null
+    }
+   ]
+  },
+  {
+   "expr": "a // b",
+   "ast": {
+    "op": "//",
+    "args": [
+     {
+      "var": "a"
+     },
+     {
+      "var": "b"
+     }
+    ]
+   },
+   "cases": [
+    {
+     "values": {
+      "a": 7,
+      "b": 2
+     },
+     "result": 3
+    },
+    {
+     "values": {
+      "a": -7,
+      "b": 2
+     },
+     "result": -4
+    }
+   ]
+  },
+  {
+   "expr": "a % b",
+   "ast": {
+    "op": "%",
+    "args": [
+     {
+      "var": "a"
+     },
+     {
+      "var": "b"
+     }
+    ]
+   },
+   "cases": [
+    {
+     "values": {
+      "a": 7,
+      "b": 3
+     },
+     "result": 1
+    },
+    {
+     "values": {
+      "a": -7,
+      "b": 3
+     },
+     "result": 2
+    },
+    {
+     "values": {
+      "a": 7,
+      "b": -3
+     },
+     "result": -2
+    },
+    {
+     "values": {
+      "a": 7,
+      "b": 0
+     },
+     "result": null
+    }
+   ]
+  },
+  {
+   "expr": "-qty",
+   "ast": {
+    "op": "neg",
+    "args": [
+     {
+      "var": "qty"
+     }
+    ]
+   },
+   "cases": [
+    {
+     "values": {
+      "qty": 4
+     },
+     "result": -4
+    },
+    {
+     "values": {
+      "qty": "4"
+     },
+     "result": null
+    }
+   ]
+  },
+  {
+   "expr": "-1.5",
+   "ast": {
+    "lit": -1.5
+   },
+   "cases": [
+    {
+     "result": -1.5
+    }
+   ]
+  },
+  {
+   "expr": "'big' if amount > 100 else 'small'",
+   "ast": {
+    "op": "if",
+    "args": [
+     {
+      "op": ">",
+      "args": [
+       {
+        "var": "amount"
+       },
+       {
+        "lit": 100
+       }
+      ]
+     },
+     {
+      "lit": "big"
+     },
+     {
+      "lit": "small"
+     }
+    ]
+   },
+   "cases": [
+    {
+     "values": {
+      "amount": 101
+     },
+     "result": "big"
+    },
+    {
+     "values": {
+      "amount": 1
+     },
+     "result": "small"
+    }
+   ]
+  },
+  {
+   "expr": "parent.state == 'draft'",
+   "ast": {
+    "op": "==",
+    "args": [
+     {
+      "var": "parent.state"
+     },
+     {
+      "lit": "draft"
+     }
+    ]
+   },
+   "cases": [
+    {
+     "parent": {
+      "state": "draft"
+     },
+     "result": true
+    },
+    {
+     "result": false
+    }
+   ]
+  },
+  {
+   "expr": "context.get('show_all', True)",
+   "ast": {
+    "ctx": "show_all",
+    "default": {
+     "lit": true
+    }
+   },
+   "cases": [
+    {
+     "context": {
+      "show_all": false
+     },
+     "result": false
+    },
+    {
+     "context": {},
+     "result": true
+    }
+   ]
+  },
+  {
+   "expr": "context['company']",
+   "ast": {
+    "ctx": "company"
+   },
+   "cases": [
+    {
+     "context": {
+      "company": 3
+     },
+     "result": 3
+    },
+    {
+     "result": null
+    }
+   ]
+  },
+  {
+   "expr": "user_id == uid",
+   "ast": {
+    "op": "==",
+    "args": [
+     {
+      "var": "user_id"
+     },
+     {
+      "var": "uid"
+     }
+    ]
+   },
+   "cases": [
+    {
+     "values": {
+      "user_id": 2
+     },
+     "uid": 2,
+     "result": true
+    },
+    {
+     "values": {
+      "user_id": 3
+     },
+     "uid": 2,
+     "result": false
+    }
+   ]
+  },
+  {
+   "expr": "deadline and deadline < today",
+   "ast": {
+    "op": "and",
+    "args": [
+     {
+      "var": "deadline"
+     },
+     {
+      "op": "<",
+      "args": [
+       {
+        "var": "deadline"
+       },
+       {
+        "var": "today"
+       }
+      ]
+     }
+    ]
+   },
+   "cases": [
+    {
+     "values": {
+      "deadline": "2026-01-01"
+     },
+     "today": "2026-06-01",
+     "result": true
+    },
+    {
+     "values": {
+      "deadline": "2026-12-01"
+     },
+     "today": "2026-06-01",
+     "result": false
+    },
+    {
+     "values": {
+      "deadline": false
+     },
+     "today": "2026-06-01",
+     "result": false
+    }
+   ]
+  },
+  {
+   "expr": "[('country_id', '=', country_id), ('active', '=', True)]",
+   "ast": {
+    "op": "list",
+    "args": [
+     {
+      "op": "list",
+      "args": [
+       {
+        "lit": "country_id"
+       },
+       {
+        "lit": "="
+       },
+       {
+        "var": "country_id"
+       }
+      ]
+     },
+     {
+      "op": "list",
+      "args": [
+       {
+        "lit": "active"
+       },
+       {
+        "lit": "="
+       },
+       {
+        "lit": true
+       }
+      ]
+     }
+    ]
+   },
+   "cases": [
+    {
+     "values": {
+      "country_id": 5
+     },
+     "result": [
+      [
+       "country_id",
+       "=",
+       5
+      ],
+      [
+       "active",
+       "=",
+       true
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "expr": "{'default_parent_id': id, 'tags': [1]}",
+   "ast": {
+    "op": "dict",
+    "keys": [
+     "default_parent_id",
+     "tags"
+    ],
+    "args": [
+     {
+      "var": "id"
+     },
+     {
+      "op": "list",
+      "args": [
+       {
+        "lit": 1
+       }
+      ]
+     }
+    ]
+   },
+   "cases": [
+    {
+     "values": {
+      "id": 9
+     },
+     "result": {
+      "default_parent_id": 9,
+      "tags": [
+       1
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "expr": "not (a == 1 or b)",
+   "ast": {
+    "op": "not",
+    "args": [
+     {
+      "op": "or",
+      "args": [
+       {
+        "op": "==",
+        "args": [
+         {
+          "var": "a"
+         },
+         {
+          "lit": 1
+         }
+        ]
+       },
+       {
+        "var": "b"
+       }
+      ]
+     }
+    ]
+   },
+   "cases": [
+    {
+     "values": {
+      "a": 1,
+      "b": false
+     },
+     "result": false
+    },
+    {
+     "values": {
+      "a": 2,
+      "b": false
+     },
+     "result": true
+    },
+    {
+     "values": {
+      "a": 2,
+      "b": {}
+     },
+     "result": true
+    },
+    {
+     "values": {
+      "a": 2,
+      "b": {
+       "k": 1
+      }
+     },
+     "result": false
+    }
+   ]
+  },
+  {
+   "expr": "'k' in data",
+   "ast": {
+    "op": "in",
+    "args": [
+     {
+      "lit": "k"
+     },
+     {
+      "var": "data"
+     }
+    ]
+   },
+   "cases": [
+    {
+     "values": {
+      "data": {
+       "k": 1
+      }
+     },
+     "result": true
+    },
+    {
+     "values": {
+      "data": {}
+     },
+     "result": false
+    }
+   ]
+  },
+  {
+   "expr": "None",
+   "ast": {
+    "lit": null
+   },
+   "cases": [
+    {
+     "result": null
+    }
+   ]
+  },
+  {
+   "expr": "[('name', 'ilike', self)]",
+   "ast": {
+    "op": "list",
+    "args": [
+     {
+      "op": "list",
+      "args": [
+       {
+        "lit": "name"
+       },
+       {
+        "lit": "ilike"
+       },
+       {
+        "var": "self"
+       }
+      ]
+     }
+    ]
+   },
+   "cases": [
+    {
+     "self": "ab",
+     "result": [
+      [
+       "name",
+       "ilike",
+       "ab"
+      ]
+     ]
+    }
+   ]
+  }
+ ],
+ "errors": [
+  {
+   "expr": "",
+   "error": "non-empty string"
+  },
+  {
+   "expr": "state ==",
+   "error": "invalid expression"
+  },
+  {
+   "expr": "a.b",
+   "error": "only parent.<field> may use a dot"
+  },
+  {
+   "expr": "parent",
+   "error": "use parent.<field>"
+  },
+  {
+   "expr": "context",
+   "error": "use context.get(key)"
+  },
+  {
+   "expr": "record['x']",
+   "error": "only context[key]"
+  },
+  {
+   "expr": "context[1]",
+   "error": "only context[key]"
+  },
+  {
+   "expr": "open('/etc/passwd')",
+   "error": "the only calls are"
+  },
+  {
+   "expr": "context.get(key)",
+   "error": "the only calls are"
+  },
+  {
+   "expr": "len(a, b)",
+   "error": "the only calls are"
+  },
+  {
+   "expr": "a is None",
+   "error": "use ==, !="
+  },
+  {
+   "expr": "lambda: 1",
+   "error": "unsupported syntax: Lambda"
+  },
+  {
+   "expr": "[x for x in y]",
+   "error": "unsupported syntax: ListComp"
+  },
+  {
+   "expr": "{1: 2}",
+   "error": "object keys must be strings"
+  },
+  {
+   "expr": "[*a]",
+   "error": "unpacking"
+  },
+  {
+   "expr": "a ** 2",
+   "error": "unsupported syntax: BinOp"
+  },
+  {
+   "expr": "b'x'",
+   "error": "unsupported literal"
+  },
+  {
+   "expr": "1e999",
+   "error": "finite"
+  },
+  {
+   "expr": "x := 1",
+   "error": "invalid expression"
+  }
+ ]
 }

@@ -27,7 +27,7 @@ Modora is an open-source (**Apache-2.0**) Python framework for modular business 
 - **OS:** Ubuntu 26.04 LTS (dev server, working copy `/root/modora-project/modora`). Paths in code: `pathlib`, never hard-coded separators (CI also runs on Windows).
 - **Python:** 3.14 (`.python-version`), supported `>=3.13`. A free-threaded 3.14t is installed through uv; give it its own environment so it never replaces `.venv`: `UV_PROJECT_ENVIRONMENT=$HOME/.venvs/modora-3.14t uv sync --python 3.14t --no-group pg --no-install-package orjson`, then `UV_PROJECT_ENVIRONMENT=$HOME/.venvs/modora-3.14t uv run --no-sync --python 3.14t pytest` (psycopg's binary driver has no 3.14t wheels and orjson refuses to build there; `modora.tools.json` falls back to the stdlib `json` module).
 - **uv** manages everything (`~/.local/bin/uv`). Don't use bare `pip` or `python` for project work.
-- **Node 22** is installed for the future frontend (P6). pnpm is not installed yet (`npm i -g pnpm` when P6 starts).
+- **Node 22** and **pnpm 12** (global npm install) run the web client in `frontend/`; Playwright's Chromium is in `~/.cache/ms-playwright` for the end-to-end tests.
 - **PostgreSQL 18** runs locally on `localhost:5432` (listening on localhost only) with role `modora` / password `modora` (LOGIN, CREATEDB); use its databases `modora_test` (tests) and `modora_bench` (benchmarks) and leave other databases alone. Docker is not installed.
 - **No Rust toolchain** yet. It's needed only from P9.3 (`rustup`).
 - **Clean-room:** other frameworks' source trees on this machine (e.g. `/root/modora-project/odoo-master`) are off limits: never read, search or copy them (Hard rule 1).
@@ -62,6 +62,10 @@ uv run pyright                           # type-check (basic mode)
 uv run pre-commit install                # once: run ruff + lock check on every commit
 uv add --package modora <dep>            # add a runtime dependency to the core package
 uv add --group dev <tool>                # add a dev-only tool
+cd frontend && pnpm install              # web client dependencies (pnpm-lock.yaml is committed)
+pnpm typecheck && pnpm test              # TypeScript check + Vitest (shared expression vectors)
+pnpm build                               # build into modora/addons/web/static/dist (git-ignored)
+pnpm dev                                 # Vite dev server; proxies the API to localhost:8069
 ```
 **Before calling a task done:** `uv run ruff check . && uv run ruff format --check . && uv run pyright && uv run pytest`, all green, plus the PostgreSQL run below when the task touches the DB layer.
 

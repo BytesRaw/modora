@@ -16,7 +16,7 @@
 | P3 | Module system and data loader | — | ☑ (5/5; green on SQLite and PostgreSQL 17) |
 | P4 | `base` addon + shell | **M1: `modora shell` on SQLite and PostgreSQL** | ☑ (6/6; M1 reached; green on SQLite and PostgreSQL 18, 276 tests) |
 | P5 | Server, sessions, RPC, REST | — | ☑ (8/8; green on SQLite and PostgreSQL 18, 350+ tests) |
-| P6 | Views and React client | **M2: `contact` app usable in the browser** | ◐ (3/9) |
+| P6 | Views and React client | **M2: `contact` app usable in the browser** | ◐ (6/9) |
 | P7 | Platform services | — | ☐ |
 | P8 | Reference apps | **M3: `shop` app: order → confirm → PDF → email** | ☐ |
 | P9 | Performance and Rust | **M4: published benchmarks** | ☐ |
@@ -85,9 +85,9 @@
 - [x] **P6.1** `ui.*` builders + `@view` decorator + validation (fields exist, names unique). (`modora.ui` nodes with a `{"tag", "attrs", "children"}` JSON form; `@view(id, type, inherit_id, mode, priority)` methods collected per model definition into `registry.views`; `modora.views.validate` checks tags, attributes and values per view type, fields (subviews against the comodel), buttons and unique names, with the path in errors. Inheriting views are validated once combined, P6.3.)
 - [x] **P6.2** Expression language → JSON AST (server-side parser + shared test vectors for the client evaluator). (`modora.views.expressions`: a Python-expression subset parsed with `ast` into `lit`/`var`/`ctx`/`op` trees, a reference evaluator with JavaScript-compatible rules, `tests/views/expression_vectors.json`; view validation parses every expression and checks its names against the model, ARCHITECTURE §6.5.)
 - [x] **P6.3** `sys.view` storage, inheritance engine (lxml xpath + `ui.after`/`before`/`inside`/`replace`/`attributes`), combine-on-read cache keyed on (view, registry sequence, lang). (`sys.view` in `base`; the loader stores each module's views through the data loader before its data files and validates the combined views of the models involved; `modora.views.inheritance` matches generated selectors in Python and other XPath with lxml, loaded on demand so free-threaded builds keep the GIL off; `get_views` serves stored, combined, compiled views cached per registry, without unreadable fields; 180 inheritances over 140 fields combine in about 30 ms, once per cache fill. Also fixed: SQLite uninstall dropping tables that reference each other.)
-- [ ] **P6.4** Frontend scaffold: Vite + React 19 + TS, TanStack Query/Router, RPC client, session, action manager, menus (`sys.menu`), window actions (`sys.action`).
-- [ ] **P6.5** View interpreters: list (TanStack Table + Virtual), form, search (filters, group-by, facets), kanban.
-- [ ] **P6.6** Field widget registry (ARCHITECTURE §10 list).
+- [x] **P6.4** Frontend scaffold: Vite + React 19 + TS, TanStack Query/Router, RPC client, session, action manager, menus (`sys.menu`), window actions (`sys.action`). (pnpm workspace `frontend/` with `@modora/expr`, `core`, `fields`, `views` and `apps/web`; the `web` addon serves the page and addon static files without a database and lists addon modules in the session info; `sys.menu.load_menus` and `sys.action.load_action`; the URL holds the state.)
+- [x] **P6.5** View interpreters: list (TanStack Table + Virtual), form, search (filters, group-by, facets), kanban. (Lists with sorting, paging, selection, totals, nested groups and handle reordering; forms with `onchange` only for fields marked `on_change` by `fields_get`, inline x2many editing and buttons; search facets, filter groups, group-bys and `search_defaults`; kanban columns with drag and drop.)
+- [x] **P6.6** Field widget registry (ARCHITECTURE §10 list). (`registry.fields` in `@modora/core`; every listed widget plus `json`; unknown widgets fall back to the field type's.)
 - [ ] **P6.7** Addon widgets through the import map. *Done when:* a sample addon ships a custom widget without rebuilding core.
 - [ ] **P6.8** Bundle shipped in the `modora` wheel. *Done when:* `pip install modora` + `modora run` serves the UI with no Node installed.
 - [ ] **P6.9** Views for `base` (users, groups, companies, modules, settings) + the **`contact` addon**. *Done when:* create, edit, search and group contacts work in the browser on PostgreSQL and SQLite. **→ M2**

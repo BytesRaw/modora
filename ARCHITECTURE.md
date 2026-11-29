@@ -437,7 +437,7 @@ All of these are built in (§5.1).
 | Addon | Models |
 |---|---|
 | `base` | `sys.model`, `sys.model.field`, `sys.module`, `sys.module.dependency`, `sys.external_id`, `sys.access`, `sys.config`, `sys.sequence`, `sys.attachment`, `sys.menu`, `sys.action`, `sys.lang`, `sys.session`, `sys.api_key`, `auth.user`, `auth.group`, `org.company`, `sys.view`; later `sys.job` (P7.2), `sys.cron` (P7.3). Controllers: health, database list, sessions (login, logout, session info), `/rpc`, `/api/v1`, file content and uploads (§8) |
-| `web` (P6.4) | The React bundle and its routes. The client RPC methods (`fields_get`, `get_views`, `read_spec`, `search_read_spec`, `save`, `name_search`, `read_group_spec`) are methods of every model (`modora.orm.client`), because an addon cannot extend all models; `onchange` and `read_group` are core ORM methods |
+| `web` | The React client bundle and its routes (§10). The client RPC methods (`fields_get`, `get_views`, `read_spec`, `search_read_spec`, `save`, `name_search`, `read_group_spec`) are methods of every model (`modora.orm.client`), because an addon cannot extend all models; `onchange` and `read_group` are core ORM methods |
 | `locale` | `locale.country`, `locale.country.state`, `locale.currency`, `locale.currency.rate` |
 | `contact` | `contact.contact`, `contact.tag` |
 | `mail` (later) | `mail.message`, `mail.follower`, `mail.activity`, `mail.template`, `mail.thread` mixin |
@@ -720,14 +720,19 @@ Config precedence: CLI > `MODORA_*` env vars > `modora.conf` (INI) > defaults.
 
 ```
 frontend/  (pnpm workspace → built into modora/addons/web/static/dist)
-├── packages/core     RPC client (TanStack Query), session, action manager, router
-├── packages/views    ViewInterpreter: list · form · search · kanban · pivot · graph · calendar
-├── packages/fields   widget registry: char, text, integer, float, monetary, boolean, date, datetime,
-│                     selection, many2one, one2many (inline list + form), many2many_tags, statusbar,
-│                     badge, binary, image, html, priority, handle
-├── packages/expr     evaluator for the JSON expression AST (invisible / readonly / required / domain)
-└── apps/web          the SPA
+├── packages/expr     evaluator of the JSON expression trees (§6.5), tested with the shared vectors
+├── packages/core     RPC client, session, registries, menus and actions, view descriptions
+├── packages/fields   widget registry and the built-in widgets: char, text, integer, float, monetary,
+│                     boolean, date, datetime, selection, json, many2one, one2many (inline list),
+│                     many2many (tags), statusbar, badge, binary, image, html, priority, handle
+├── packages/views    interpreters: list · form · search · kanban, and window actions
+└── apps/web          the SPA shell (login, menus, routing), shared entries, @modora/web
 ```
+- **Stack.** React 19, TypeScript, Vite; TanStack Query (requests and caching), Router (the URL holds the state: `/web?menu=…&action=…&view=list|kanban|form&id=…`), Table and Virtual (list rows); Radix UI popovers and menus. Source packages are imported as TypeScript by the app, so only `apps/web` has a build.
+- **Client calls.** `call(model, method, {ids, args, kwargs, context})` posts to `/rpc/<model>/<method>` with the session's CSRF token and context. Menus come from `sys.menu.load_menus()` (the tree the user may see), actions from `sys.action.load_action(id or external id)`, views from `get_views` (one call per action for its view types plus `form` and `search`).
+- **Views.** The list reads pages with `search_read_spec` (sortable columns, pager, selection and delete, totals of `sum`/`avg` columns, groups from `read_group_spec` expanded on click, rows reordered by a `handle` column). The form reads its record with `read_spec`, calls `onchange` for defaults and when a field marked `on_change` by `fields_get` changes (a field other fields' computes or `@onchange` methods depend on), and saves only the changed fields with `save`, x2many rows as commands. The search view builds facets from its fields (`filter_domain` with `self`), filters (OR inside a group, groups separated by `separator` and AND-ed) and group-bys; an action's context may name the ones active at start: `{"search_defaults": ["installed"]}`. The kanban view groups cards in columns (`default_group_by` or the search's group-by) and moves a card to another Many2one or selection column by drag and drop. Expressions are evaluated on normalized values (§6.5).
+- **Widgets.** A field node uses the widget named by its `widget` attribute, else the one named after its type; an unknown widget falls back to the type's. Every widget receives the same `FieldProps`: `name`, `value`, `field` (its `fields_get` description), `attrs`, `readonly`, `required`, `mode` (`form`, `list`, `kanban`), `record`, `onChange`, the evaluated `domain` and `context`, the `models`' fields and the field's `subviews`.
+
 Addon widgets ship as prebuilt ES modules. React and `@modora/web` are externals resolved through an **import map**:
 ```ts
 // modora/addons/shop/static/src/stock_badge.tsx → built to static/dist/shop.js
@@ -735,7 +740,9 @@ import { registry, type FieldProps } from "@modora/web";
 function StockBadge({ record, name }: FieldProps) { /* … */ }
 registry.fields.add("stock_badge", StockBadge);
 ```
-The server sends each installed addon's `static/dist/*.js` entry in the session info, and the client loads them with `import()`. Production needs no Node and no per-request asset bundling.
+The page's import map points `react`, `react/jsx-runtime`, `react-dom` and `@modora/web` at stable entry files of the client's own build (`/web/static/web/dist/react.js` …), which re-export the chunks the app itself uses, so an addon module shares the app's React and registries. The server sends each installed addon's `static/dist/*.js` entry in the session info (`assets`), and the client loads them with `import()` before the first view; views using a widget registered later re-render. Production needs no Node and no per-request asset bundling.
+
+The `web` addon (auto-installed with `base`) serves `GET /web` (the page), `GET /web/static/<addon>/<path>` (files of an installed addon's `static/` folder: hashed `assets/` files cached for a year, others revalidated) and redirects `/` to `/web`; these routes need no database, so the login page loads before one is chosen.
 
 ---
 

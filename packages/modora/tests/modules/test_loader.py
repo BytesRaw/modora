@@ -86,7 +86,7 @@ def test_init_creates_base(make_loader, table_names):
     with pytest.raises(DatabaseNotInitialized, match="modora db init"):
         loader.installed()
     registry = loader.init()
-    assert registry.modules == ("base",)
+    assert registry.modules == ("base", "web")  # web: auto_install
     assert {"sys_module", "sys_model", "auth_user", "sys_registry_signal"} <= table_names()
     with registry.environment() as env:
         root = env["auth.user"].with_context(active_test=False).browse(SUPERUSER_ID)
@@ -97,7 +97,7 @@ def test_init_creates_base(make_loader, table_names):
         model = env["sys.model"].search([("name", "=", "auth.user")])
         assert model.table == "auth_user"
         assert {"login", "group_ids", "create_uid"} <= set(model.field_ids.mapped("name"))
-    assert set(loader.installed()) == {"base"}
+    assert set(loader.installed()) == {"base", "web"}
     with pytest.raises(ModuleError, match="already initialized"):
         loader.init()
 
@@ -111,7 +111,7 @@ def test_install_uninstall_reinstall_leaves_nothing(
     user_columns_before = column_names("auth_user")
 
     registry = loader.install(["library"])
-    assert registry.modules == ("base", "library")
+    assert registry.modules == ("base", "library", "web")
     assert {"library_book", "auth_group_library_book_rel"} <= table_names()
     assert {"favourite_book_id", "library_card"} <= column_names("auth_user")
     with registry.environment() as env:
@@ -134,7 +134,7 @@ def test_install_uninstall_reinstall_leaves_nothing(
 
     for _round in range(2):  # install → uninstall → reinstall → uninstall
         registry = loader.uninstall(["library"])
-        assert registry.modules == ("base",)
+        assert registry.modules == ("base", "web")
         assert table_names() == tables_before
         assert column_names("auth_user") == user_columns_before
         assert leftovers() == dict.fromkeys(leftovers(), 0)
@@ -163,10 +163,10 @@ def test_dependencies_and_dependents(make_loader, write_addon, table_names):
     loader = make_loader()
     loader.init()
     registry = loader.install(["bb"])  # pulls aa in
-    assert registry.modules == ("base", "aa", "bb")
+    assert registry.modules == ("base", "aa", "web", "bb")
     assert {"aa_thing", "bb_thing"} <= table_names()
     registry = loader.uninstall(["aa"])  # takes bb with it
-    assert registry.modules == ("base",)
+    assert registry.modules == ("base", "web")
     assert not {"aa_thing", "bb_thing"} & table_names()
     with pytest.raises(ModuleError, match="base module cannot be uninstalled"):
         loader.uninstall(["base"])
@@ -193,8 +193,8 @@ def test_auto_install(make_loader, write_addon):
     write_addon("bridge", {"depends": ["left", "right"], "auto_install": True})
     loader = make_loader()
     loader.init()
-    assert loader.install(["left"]).modules == ("base", "left")
-    assert loader.install(["right"]).modules == ("base", "left", "right", "bridge")
+    assert loader.install(["left"]).modules == ("base", "left", "web")
+    assert loader.install(["right"]).modules == ("base", "left", "right", "web", "bridge")
 
 
 def test_not_installable(make_loader, write_addon):
@@ -243,8 +243,8 @@ def test_upgrade_installs_new_dependencies(make_loader, write_addon):
     loader.install(["app_x"])
     write_addon("app_x", {"depends": ["core_x"], "version": "0.2.0"})
     loader = make_loader()
-    assert loader.upgrade(["app_x"]).modules == ("base", "core_x", "app_x")
-    assert set(loader.installed()) == {"base", "core_x", "app_x"}
+    assert loader.upgrade(["app_x"]).modules == ("base", "core_x", "web", "app_x")
+    assert set(loader.installed()) == {"base", "core_x", "web", "app_x"}
 
 
 def test_registry_sequence_signals_other_processes(make_loader, write_addon):
@@ -275,4 +275,4 @@ def test_install_failure_rolls_back(make_loader, write_addon):
     loader.init()
     with pytest.raises(Exception, match=r"unknown model 'broken\.nope'"):
         loader.install(["broken"])
-    assert set(loader.installed()) == {"base"}
+    assert set(loader.installed()) == {"base", "web"}

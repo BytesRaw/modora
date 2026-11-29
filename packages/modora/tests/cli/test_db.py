@@ -70,7 +70,7 @@ def test_dump_load_and_duplicate(cli, db_urls, addons_dir, tmp_path):
     for url in (restored, copy):
         registry = Loader(url, addons_path=[addons_dir], data_dir=data_dir).registry()
         try:
-            assert registry.modules == ("base", "shop")
+            assert registry.modules == ("base", "shop", "web")
             with registry.environment() as env:
                 orders = env["shop.order"].search([], order="name")
                 assert orders.mapped("name") == ["SO1", "SO2", "SO3"]

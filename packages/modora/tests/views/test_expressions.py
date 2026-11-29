@@ -27,8 +27,7 @@ def _same(a: Any, b: Any) -> bool:
 @pytest.mark.parametrize("vector", VECTORS["vectors"], ids=lambda v: v["expr"])
 def test_vectors(vector: dict[str, Any]) -> None:
     tree = parse(vector["expr"])
-    if "ast" in vector:
-        assert tree == vector["ast"]
+    assert tree == vector["ast"]  # every vector carries its tree, for the client's tests
     json.dumps(tree, allow_nan=False)  # a JSON value
     for case in vector["cases"]:
         result = evaluate(

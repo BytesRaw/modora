@@ -1,0 +1,42 @@
+// SPDX-License-Identifier: Apache-2.0
+/** View descriptions from `get_views` (ARCHITECTURE §6). */
+
+import { call } from "./rpc";
+
+export interface ArchNode {
+  tag: string;
+  attrs: Record<string, any>;
+  children: ArchNode[];
+}
+
+export interface FieldInfo {
+  type: string;
+  string: string;
+  help: string | null;
+  required: boolean;
+  readonly: boolean;
+  store: boolean;
+  sortable: boolean;
+  groupable: boolean;
+  /** Changing it in a form may change other fields (the form calls `onchange`). */
+  on_change?: boolean;
+  relation?: string;
+  relation_field?: string;
+  selection?: [string, string][];
+  digits?: [number, number];
+  size?: number;
+  related?: string;
+}
+
+export type Fields = Record<string, FieldInfo>;
+
+export interface ViewDescription {
+  views: Record<string, { id: number | null; model: string; arch: ArchNode }>;
+  models: Record<string, { fields: Fields }>;
+}
+
+export function loadViews(model: string, types: string[]): Promise<ViewDescription> {
+  return call<ViewDescription>(model, "get_views", {
+    args: [types.map((type) => [null, type])],
+  });
+}
