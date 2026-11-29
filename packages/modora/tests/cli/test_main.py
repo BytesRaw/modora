@@ -30,7 +30,6 @@ def test_help_lists_commands() -> None:
     [
         ["test"],
         ["scaffold", "my_module"],
-        ["i18n", "export", "shop", "--lang", "fr"],
     ],
 )
 def test_stubs_exit_with_plan_reference(

@@ -724,25 +724,52 @@ def scaffold(
 @i18n_app.command("export")
 def i18n_export(
     ctx: typer.Context,
-    module: str,
-    lang: Annotated[str, typer.Option(help="Language code.")],
+    module: Annotated[str, typer.Argument(help="Module name.")],
+    lang: Annotated[str, typer.Option(help="Language code, e.g. fr or fr_CA.")],
     db: DbOption = None,
+    addons_path: AddonsPathOption = None,
+    output: Annotated[
+        Path | None, typer.Option("--output", "-o", help="File to write (default: i18n/<lang>.po).")
+    ] = None,
 ) -> None:
-    """Export a module's terms to a .po file."""
-    load_config(ctx, db_url=db)
-    _not_implemented("i18n export", "P7.6")
+    """Write a module's terms (code, views, fields, data) to a .po file, keeping existing
+    translations."""
+    from modora.orm import SUPERUSER_ID, Environment
+    from modora.tools.i18n import export_po
+
+    with _errors():
+        loader = _module_command(ctx, None, db, addons_path)
+        if module not in loader.installed():
+            _fail(f"module {module!r} is not installed in this database")
+        registry = loader.registry()
+        with registry.cursor() as cr:
+            target = export_po(Environment(cr, SUPERUSER_ID, {}, su=True), module, lang, output)
+        loader.database.dispose()
+    typer.echo(f"terms of {module} written to {target}")
 
 
 @i18n_app.command("import")
 def i18n_import(
     ctx: typer.Context,
-    module: str,
-    lang: Annotated[str, typer.Option(help="Language code.")],
+    module: Annotated[str, typer.Argument(help="Module name.")],
+    lang: Annotated[str, typer.Option(help="Language code, e.g. fr_FR.")],
     db: DbOption = None,
+    addons_path: AddonsPathOption = None,
+    file: Annotated[
+        Path | None, typer.Option("--file", "-f", help=".po file (default: the module's).")
+    ] = None,
 ) -> None:
-    """Import translations from a module's .po file."""
-    load_config(ctx, db_url=db)
-    _not_implemented("i18n import", "P7.6")
+    """Load the translations of a module's data records from a .po file into the database."""
+    from modora.orm import SUPERUSER_ID, Environment
+    from modora.tools.i18n import import_po
+
+    with _errors():
+        loader = _module_command(ctx, None, db, addons_path)
+        registry = loader.registry()
+        with registry.cursor() as cr:
+            count = import_po(Environment(cr, SUPERUSER_ID, {}, su=True), module, lang, file)
+        loader.database.dispose()
+    typer.echo(f"{count} translated value(s) of {module} loaded for {lang}")
 
 
 def main() -> None:

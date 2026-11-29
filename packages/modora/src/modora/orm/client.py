@@ -94,6 +94,9 @@ class ClientMethods:
         readable = set(self._readable_fields())
         registry = self.env.registry
         onchanges = registry.onchange_methods.get(self._name, {})
+        from modora.tools.i18n import registry_catalog
+
+        terms = registry_catalog(registry, self.env.lang)
         result: dict[str, dict[str, Any]] = {}
         for name in fields or self._fields:
             field = self._fields.get(name)
@@ -103,8 +106,8 @@ class ClientMethods:
                 continue
             description: dict[str, Any] = {
                 "type": field.type,
-                "string": field.string,
-                "help": field.help,
+                "string": terms.get(field.string, field.string),
+                "help": terms.get(field.help, field.help) if field.help else field.help,
                 "required": bool(field.required),
                 "readonly": bool(field.readonly),
                 "store": bool(field.store),
@@ -118,13 +121,18 @@ class ClientMethods:
                 if field.type == "one2many":
                     description["relation_field"] = field.inverse_name
             if field.type == "selection":
-                description["selection"] = [list(item) for item in field.get_values(self)]  # type: ignore[attr-defined]
+                description["selection"] = [
+                    [key, terms.get(str(label), str(label))]
+                    for key, label in field.get_values(self)  # type: ignore[attr-defined]
+                ]
             if getattr(field, "digits", None):
                 description["digits"] = list(field.digits)  # type: ignore[attr-defined]
             if getattr(field, "size", None):
                 description["size"] = field.size  # type: ignore[attr-defined]
             if field.related:
                 description["related"] = field.related
+            if field.translate:
+                description["translate"] = True
             if wanted is not None:
                 description = {k: v for k, v in description.items() if k in wanted}
             result[name] = description

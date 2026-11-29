@@ -185,8 +185,7 @@ def test_field_metadata(tenv):
     assert model._fields["float_"].string == "Float"
     with pytest.raises(TypeError, match="unknown parameter"):
         fields.Char(nonsense=True)
-    with pytest.raises(NotImplementedError):
-        fields.Char(translate=True)
+    assert fields.Char(translate=True)._args == {"translate": True}  # translated (P7.6)
 
 
 def test_singleton_access(tenv):

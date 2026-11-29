@@ -118,7 +118,10 @@ class SysView(models.Model):
                                  f"{model_name}")  # fmt: skip
             rows = self._rows(model_name)
             arch = combine(rows, view.id, self.pool[model_name])
-            result = {"id": view.id, "model": model_name, "arch": compile_arch(arch)}
+            from modora.tools.i18n import registry_catalog, translate_arch
+
+            compiled = translate_arch(compile_arch(arch), registry_catalog(self.pool, lang))
+            result = {"id": view.id, "model": model_name, "arch": compiled}
         cache[key] = result
         return result
 

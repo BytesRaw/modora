@@ -155,7 +155,11 @@ def _alter_table(
             continue
         if column.primary_key:
             continue
-        if _family(current["type"]) != _family(column.type) and dialect == "postgresql":
+        family, target = _family(current["type"]), _family(column.type)
+        if family == "string" and target == "json":
+            # a text field became translated: its text becomes the source text
+            _translate_column(cr, table, column, dialect)
+        elif family != target and dialect == "postgresql":
             type_sql = column.type.compile(dialect=connection.dialect)
             name = _quote(connection, column.name)
             _try(
@@ -446,3 +450,28 @@ def drop_columns(cr: Cursor, table_name: str, columns: Iterable[str]) -> list[st
     _sqlite_rebuild(cr, table, inspector, drop=columns)
     statements.append(f"-- rebuilt {table_name} without {', '.join(columns)}")
     return statements
+
+
+def _translate_column(cr: Cursor, table: sa.Table, column: sa.Column[Any], dialect: str) -> None:
+    """Turn the texts of a column into ``{"en_US": text}`` objects (PostgreSQL also changes
+    the column type to ``jsonb``; SQLite keeps it and only converts the values)."""
+    connection = cr.connection
+    quoted, name = _quote(connection, table.name), _quote(connection, column.name)
+    if dialect == "postgresql":
+        statement = (
+            f"ALTER TABLE {quoted} ALTER COLUMN {name} TYPE jsonb USING "
+            f"CASE WHEN {name} IS NULL THEN NULL ELSE jsonb_build_object('en_US', {name}) END"
+        )
+        _try(cr, sa.text(statement))
+        return
+    texts = sa.table(table.name, sa.column(column.name, sa.Text()))
+    value = texts.c[column.name]
+    _try(
+        cr,
+        sa.update(texts)
+        .where(
+            value.is_not(None),
+            sa.or_(sa.func.json_valid(value) == 0, sa.func.json_type(value) != "object"),
+        )
+        .values({column.name: sa.func.json_object("en_US", value)}),
+    )

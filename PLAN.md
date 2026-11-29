@@ -17,7 +17,7 @@
 | P4 | `base` addon + shell | **M1: `modora shell` on SQLite and PostgreSQL** | ☑ (6/6; M1 reached; green on SQLite and PostgreSQL 18, 276 tests) |
 | P5 | Server, sessions, RPC, REST | — | ☑ (8/8; green on SQLite and PostgreSQL 18, 350+ tests) |
 | P6 | Views and React client | **M2: `contact` app usable in the browser** | ☑ (12/12; M2 reached; end-to-end tests green on SQLite and PostgreSQL 18) |
-| P7 | Platform services | — | ◐ (5/8) |
+| P7 | Platform services | — | ◐ (6/8) |
 | P8 | Reference apps | **M3: `shop` app: order → confirm → PDF → email** | ☐ |
 | P9 | Performance and Rust | **M4: published benchmarks** | ☐ |
 | P10 | Release | **M5: `uv add modora` on PyPI** | ☐ |
@@ -101,7 +101,7 @@
 - [x] **P7.3** `sys.cron` on job workers. (Due crons queue one job each through a compare-and-set on `nextcall`, missed runs skipped; `run_now`; maintenance crons for the bus, sessions, jobs, the file store and wizards.)
 - [x] **P7.4** Reports: `modora.report` components → Typst PDF / HTML; report actions in the client. (Components with escaped text, Typst compiled in an isolated folder, `@report` definitions stored as `sys.action` report actions at install, `/report/<format>/<report>/<ids>` as the user, the form's Print menu and report actions from buttons; `modora.tools.formatting` with Babel.)
 - [x] **P7.5** `mail` addon: messages, followers, activities, a chatter mixin, minijinja templates, SMTP sending through jobs. (Built-in `mail` addon on `contact`: the `mail.thread` mixin with access through the record, sanitized bodies (`modora.tools.html`), bus channels per thread, templates with read-only record proxies and report attachments, the `mail` job queue with retries and a final failure state, SMTP/file transports; the `chatter` form node and its client component; `modora.tests.smtp.SmtpSink`.)
-- [ ] **P7.6** i18n: `_()`/`_lt()`, `.po` per module, translated fields, view-term extraction, `modora i18n import|export`.
+- [x] **P7.6** i18n: `_()`/`_lt()`, `.po` per module, translated fields, view-term extraction, `modora i18n import|export`. (`modora.tools.i18n`: catalogs per addon and language variant, `_`/`_lt`, translated `fields_get` and views; `translate=True` fields as JSON per language with per-language domains and ordering and conversion of existing columns; menus and actions translated; data translations loaded at install, upgrade and language activation; export with locations that keeps translations, import into records.)
 - [ ] **P7.7** Import/export: CSV/XLSX (python-calamine to read, xlsxwriter to write) with a mapping preview.
 - [ ] **P7.8** `modora test`: `TransactionCase`, `tagged`, run addon tests against a database (ARCHITECTURE §11).
 

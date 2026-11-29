@@ -301,6 +301,7 @@ class Loader:
             loader = load_files(env, name, files, mode, views)
             if mode == "update":
                 loader.remove_obsolete()
+            self._load_translations(env, name)
             modules.search([("name", "=", name)]).write(
                 {"state": "installed", "version": manifest.version, "demo": with_demo}
             )
@@ -317,6 +318,16 @@ class Loader:
             env["sys.view"]._check_models(view_models)
         registry.sequence = _bump_sequence(cr)
         return registry
+
+    def _load_translations(self, env: Environment, name: str) -> None:
+        """Copy the module's data translations for the active languages."""
+        if "sys.lang" not in env.registry:
+            return
+        from modora.tools.i18n import SOURCE_LANG, load_record_translations
+
+        langs = [code for code in env["sys.lang"]._active_codes() if code != SOURCE_LANG]
+        if langs:
+            load_record_translations(env, name, langs)
 
     def _with_auto_install(self, chosen: set[str]) -> list[str]:
         """``chosen`` plus the auto-install modules it triggers, dependencies first."""

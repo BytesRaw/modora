@@ -75,6 +75,15 @@ _BASE_ATTRS: dict[str, Any] = {
 }
 
 
+SOURCE_LANG = "en_US"
+"""The language of source texts (code, views, data files) and the fallback of translations."""
+
+
+def TRANSLATED_TYPE() -> sa.types.TypeEngine[Any]:
+    """Column type of translated fields: JSON (``jsonb`` on PostgreSQL)."""
+    return sa.JSON().with_variant(JSONB(), "postgresql")
+
+
 class Field[T]:
     """Base class of all fields. See the module docstring for the value formats."""
 
@@ -124,8 +133,6 @@ class Field[T]:
         unknown = set(kwargs) - set(_BASE_ATTRS) - set(self._extra_attrs)
         if unknown:
             raise TypeError(f"{type(self).__name__}: unknown parameter(s) {sorted(unknown)}")
-        if kwargs.get("translate"):
-            raise NotImplementedError("translate=True arrives with i18n (PLAN P7.6)")
         self._args: dict[str, Any] = kwargs
         self.name = ""
         self.model_name = ""
@@ -181,6 +188,8 @@ class Field[T]:
             label = name.removesuffix("_ids").removesuffix("_id") if self.relational else name
             self.string = label.replace("_", " ").strip().capitalize() or name
         self.column = bool(self.store and self.has_column)
+        if self.translate and not isinstance(self, _String):
+            raise TypeError(f"{self}: only Char, Text and Html fields can be translated")
         if self.precompute and not (self.compute and self.store):
             raise TypeError(f"{self}: precompute=True needs a stored computed field")
 
@@ -283,7 +292,7 @@ class Field[T]:
     def sa_column(self) -> sa.Column[Any]:
         return sa.Column(
             self.name,
-            self.sa_type(),
+            TRANSLATED_TYPE() if self.translate else self.sa_type(),
             nullable=not (self.required and not self.compute),
             index=False,  # indexes are declared explicitly with stable names
         )
@@ -566,10 +575,55 @@ class Monetary(Float):
 
 
 class _String(Field[str]):
+    """Text fields. With ``translate=True`` the column holds one text per language,
+    ``{"en_US": "Order", "fr_FR": "Commande"}`` (JSON): records read the text of their
+    environment's language (else the ``en_US`` source), and writes change that language only
+    (the source too when it has none yet)."""
+
+    def _clean(self, value: Any, validate: bool) -> str | None:
+        return value if isinstance(value, str) else str(value)
+
     def convert_to_cache(self, value: Any, record: BaseModel, validate: bool = True) -> Any:
         if value is None or value is False:
             return None
-        return value if isinstance(value, str) else str(value)
+        if not self.translate:
+            return self._clean(value, validate)
+        if isinstance(value, dict):
+            texts = {
+                str(lang): self._clean(text, validate)
+                for lang, text in value.items()
+                if text is not None and text is not False
+            }
+            texts = {lang: text for lang, text in texts.items() if text is not None}
+            return texts or None
+        text = self._clean(value, validate)
+        if text is None:
+            return None
+        lang = record.env.lang or SOURCE_LANG
+        return {SOURCE_LANG: text} if lang == SOURCE_LANG else {SOURCE_LANG: text, lang: text}
+
+    def convert_to_record(self, value: Any, record: BaseModel) -> Any:
+        if not self.translate or not isinstance(value, dict):
+            return value
+        lang = record.env.lang or SOURCE_LANG
+        if lang in value:
+            return value[lang]
+        return value.get(SOURCE_LANG, next(iter(value.values()), None))
+
+    def merge_translation(self, current: Any, value: Any, lang: str | None) -> Any:
+        """The cache value after writing ``value`` in language ``lang`` over ``current``."""
+        if value is None or value is False:
+            return None
+        if isinstance(value, dict):
+            return self.convert_to_cache(value, None, True)  # type: ignore[arg-type]
+        text = self._clean(value, True) or ""
+        lang = lang or SOURCE_LANG
+        texts: dict[str, str] = dict(current) if isinstance(current, dict) else {}
+        if isinstance(current, str):  # a value stored before the field was translated
+            texts = {SOURCE_LANG: current}
+        texts[lang] = text
+        texts.setdefault(SOURCE_LANG, text)
+        return texts
 
 
 class Char(_String):
@@ -583,11 +637,11 @@ class Char(_String):
     def sa_type(self) -> sa.types.TypeEngine[Any]:
         return sa.String(self.size) if self.size else sa.String()
 
-    def convert_to_cache(self, value: Any, record: BaseModel, validate: bool = True) -> Any:
-        value = super().convert_to_cache(value, record, validate)
-        if value is not None and self.trim:
+    def _clean(self, value: Any, validate: bool) -> str | None:
+        value = value if isinstance(value, str) else str(value)
+        if self.trim:
             value = value.strip()
-        if validate and value is not None and self.size and len(value) > self.size:
+        if validate and self.size and len(value) > self.size:
             raise ValidationError(f"{self.string}: at most {self.size} characters allowed")
         return value
 

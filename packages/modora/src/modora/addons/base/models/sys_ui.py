@@ -24,7 +24,7 @@ class SysAction(models.Model):
     _description = "Action"
     _order = "name, id"
 
-    name = fields.Char(required=True)
+    name = fields.Char(required=True, translate=True)
     type = fields.Selection(ACTION_TYPES, default="window", required=True)
     res_model = fields.Char(string="Model", help="Model a window action opens.")
     view_mode = fields.Char(default="list,form", help="View types, comma-separated.")
@@ -139,7 +139,7 @@ class SysMenu(models.Model):
     _description = "Menu"
     _order = "sequence, id"
 
-    name = fields.Char(required=True)
+    name = fields.Char(required=True, translate=True)
     sequence = fields.Integer(default=10)
     parent_id = fields.Many2one("sys.menu", ondelete="cascade", index=True)
     child_ids = fields.One2many("sys.menu", "parent_id", string="Submenus")

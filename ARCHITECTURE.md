@@ -266,7 +266,7 @@ Performance rules from §12: access checks run once per recordset, not per field
 | `Boolean` | `bool` | `bool` | `INTEGER` |
 | `Date` / `Datetime` (UTC) | `date` / `datetime` | `date` / `timestamp` | ISO `TEXT` |
 | `Selection` | `str` | `varchar` | `TEXT` |
-| `Json`, `translate=True` | `dict` / `str` | `jsonb` | JSON `TEXT` |
+| `Json`, `translate=True` (§9.4) | `dict` / `str` | `jsonb` | JSON `TEXT` |
 | `Many2one` | recordset | `int4` + FK (`ondelete`) | `INTEGER` + FK |
 | `One2many` | recordset | (inverse FK) | (inverse FK) |
 | `Many2many` | recordset | relation table `<a>_<b>_rel` | same |
@@ -705,7 +705,19 @@ order.activity_schedule("Check payment", "2026-12-01")
 - **Sending.** A message with recipients is `outgoing` and queues `mail.message._send()` on the `mail` job queue. Its email has a text and an HTML part and the attachments. Failures are retried by the job queue; the last attempt (`job_final_attempt` in the job's context) marks the message `failed` with the error, and `retry_send()` queues it again. The transport is set per database in `sys.config`: `mail.transport` (`smtp`, `file`: `.eml` files under `<data_dir>/mail/<database>/`, or `none`), `mail.smtp_host`, `mail.smtp_port`, `mail.smtp_encryption` (`none`, `starttls`, `ssl`), `mail.smtp_user`, `mail.smtp_password`, `mail.default_from`. Tests receive email with `modora.tests.smtp.SmtpSink`.
 
 ### 9.4 i18n
-`_("text")` / `_lt("text")` for code strings, `.po` files per module, `translate=True` fields stored as JSON per language, and view strings extracted to `.po` at install.
+```python
+from modora import _, _lt
+
+raise UserError(_("Order %s has no lines.", order.name))     # in the caller's env.lang
+STATES = {"draft": _lt("Draft")}                                # translated when shown
+name = fields.Char(translate=True)                              # one text per language
+```
+- **Source language.** Code, views and data are written in English, `en_US` (`modora.orm.fields.SOURCE_LANG`). Each addon may ship `i18n/<lang>.po` (`fr.po` for every French variant, refined by `fr_CA.po`), read with Babel and cached until the file changes.
+- **Code strings.** `_(source, *args, **kwargs)` translates with the catalog of the caller's addon (from its module name) into the language of the caller's `self.env` (else of the HTTP request), then applies `%` arguments or `{name}` keywords. `_lt(source)` is a lazy `str` translated when shown, for module-level constants.
+- **Interface strings.** Field labels, help texts and selection labels (`fields_get`) and the `string`, `help`, `placeholder` and `confirm` attributes of views are translated when the client reads them, with the merged catalogs of the modules installed in the database (later modules win); the combined-view cache is already per language.
+- **Translated fields.** `translate=True` (Char, Text, Html) stores `{"en_US": …, "fr_FR": …}` in a JSON column (`jsonb` on PostgreSQL). Records read the text of `env.lang`, else the source; `write` changes the text of `env.lang` only (and the source when it has none), a dict sets every language; `create` in another language sets that text as the source too. Domains and `ORDER BY` use `COALESCE(col->>lang, col->>'en_US')` (`JSON_EXTRACT` on SQLite), so searches and sorting follow the language. Making an existing text field translated converts its values to `{"en_US": text}` at schema sync. `sys.menu.name` and `sys.action.name` are translated; translated fields are left out of the DB-built JSON fast path (§8).
+- **Data translations.** At install and upgrade, and when a language is activated, the `.po` translations of a module's records are copied into their translated fields for the active languages, matched by their source text.
+- **Commands.** `modora i18n export <module> --lang fr [-o file]` writes every term of the module (code strings found with `ast`, view attributes, the labels of the fields it adds, the translated values of its records) with its locations, keeping translations already in the file; `modora i18n import <module> --lang fr_FR [--file po]` loads a file into the module's records.
 
 ### 9.5 CLI
 ```

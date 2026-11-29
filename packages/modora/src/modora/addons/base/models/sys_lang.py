@@ -46,6 +46,7 @@ class SysLang(models.Model):
 
     def write(self, vals):  # type: ignore[override]
         self.env.transaction.access_cache.pop(("active_langs",), None)
+        activated = self.filtered(lambda lang: not lang.active) if vals.get("active") else None
         result = super().write(vals)
         if (
             "active" in vals
@@ -53,7 +54,21 @@ class SysLang(models.Model):
             and not self.search_count([("active", "=", True)])
         ):
             raise ValidationError("At least one language must stay active.")
+        if activated:
+            activated._load_translations()
         return result
+
+    @api.private
+    def _load_translations(self, modules: list[str] | None = None) -> int:
+        """Copy the data translations of the installed modules (or ``modules``) for these
+        languages from the modules' ``.po`` files."""
+        from modora.tools.i18n import load_record_translations
+
+        codes = [lang.code for lang in self]
+        return sum(
+            load_record_translations(self.env, module, codes)
+            for module in (modules or self.env.registry.modules)
+        )
 
     def create(self, vals_list):  # type: ignore[override]
         self.env.transaction.access_cache.pop(("active_langs",), None)

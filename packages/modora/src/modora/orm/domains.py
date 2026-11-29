@@ -349,9 +349,11 @@ class Query:
             return self._many2one(model, alias, field, op, value)
         if field.type in ("one2many", "many2many"):
             return self._x2many(model, alias, field, op, value)
-        return self._column(model, field, alias.c[name], op, value)
+        return self._column(model, field, _value_column(model, field, alias.c[name]), op, value)
 
     def _convert(self, model: BaseModel, field: Field[Any], value: Any) -> Any:
+        if field.translate:  # compared with the text of the language
+            return value if isinstance(value, str) else str(value)
         return field.convert_to_column(field.convert_to_cache(value, model, validate=False))
 
     def _column(self, model: BaseModel, field: Field[Any], column: Any, op: str, value: Any) -> Any:
@@ -579,7 +581,7 @@ class Query:
             return [self._direction(alias.c.id, descending, nulls)]
         if not field.column:
             raise ValueError(f"cannot order by {field}: it is not stored in a column")
-        return [self._direction(alias.c[name], descending, nulls)]
+        return [self._direction(_value_column(model, field, alias.c[name]), descending, nulls)]
 
     @staticmethod
     def _direction(column: Any, descending: bool, nulls: str | None) -> Any:
@@ -587,3 +589,17 @@ class Query:
         # Same NULL placement on every database: NULLs last ascending, first descending.
         nulls = (nulls or ("first" if descending else "last")).lower()
         return term.nulls_first() if nulls == "first" else term.nulls_last()
+
+
+def _value_column(model: BaseModel, field: Field[Any], column: Any) -> Any:
+    """The SQL value of a field: for translated fields, the text of the environment's
+    language, else the source text."""
+    if not field.translate:
+        return column
+    from modora.orm.fields import SOURCE_LANG
+
+    lang = model.env.lang or SOURCE_LANG
+    source = column[SOURCE_LANG].as_string()
+    if lang == SOURCE_LANG:
+        return source
+    return sa.func.coalesce(column[lang].as_string(), source)

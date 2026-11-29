@@ -1150,6 +1150,16 @@ class BaseModel(ClientMethods):
             field = fields[name]
             if not field.column:
                 continue
+            if field.translate and not isinstance(value, dict | None) and value is not False:
+                # one language changes: merge into each record's texts
+                cache = transaction.cache[field]
+                missing = [id_ for id_ in ids if id_ not in cache]
+                if missing:
+                    self.sudo().browse(missing)._fetch_field(field)
+                for id_ in ids:
+                    cache[id_] = field.merge_translation(cache.get(id_), value, env.lang)  # type: ignore[attr-defined]
+                transaction.dirty[field].update(ids)
+                continue
             cached = field.convert_to_cache(value, self)
             if cached is None and field.required and not field.compute:
                 raise ValidationError(
