@@ -43,6 +43,7 @@ modora = "modora.cli:main"
 
 [project.entry-points."modora.addons"]
 base = "modora.addons.base"
+contact = "modora.addons.contact"
 locale = "modora.addons.locale"
 web = "modora.addons.web"
 
@@ -56,3 +57,5 @@ build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/modora"]
+# The web client bundle is built from frontend/ (pnpm build) and not tracked by git.
+artifacts = ["src/modora/addons/web/static/dist/**"]

@@ -1,0 +1,105 @@
+// SPDX-License-Identifier: Apache-2.0
+/** PLAN P6.9 (M2): create, edit, search and group contacts in the browser. */
+import { expect, type Page, test } from "@playwright/test";
+
+async function login(page: Page) {
+  await page.goto("/web");
+  await page.getByLabel("Login").fill("admin");
+  await page.getByLabel("Password").fill("admin");
+  await page.getByRole("button", { name: "Log in" }).click();
+  await expect(page.locator(".md-navbar")).toBeVisible();
+}
+
+async function openContacts(page: Page, view: "Kanban" | "List" = "List") {
+  await page.locator(".md-app-tile", { hasText: "Contacts" }).click();
+  await expect(page.locator(".md-breadcrumbs h1")).toHaveText("Contacts");
+  await page.locator(".md-switcher").getByRole("button", { name: view }).click();
+}
+
+test.beforeEach(async ({ page }) => {
+  page.on("pageerror", (error) => {
+    throw error;
+  });
+  await login(page);
+});
+
+test("search, filter and group contacts", async ({ page }) => {
+  await openContacts(page);
+  const rows = page.locator("tr.md-record");
+  await expect(rows).toHaveCount(7);
+
+  // search a field: the facet narrows the list
+  await page.getByLabel("Search", { exact: true }).fill("dune");
+  await page.getByLabel("Search", { exact: true }).press("Enter");
+  await expect(page.locator(".md-facet")).toContainText("dune");
+  await expect(rows).toHaveCount(2);
+  await page.getByRole("button", { name: "Remove facet" }).click();
+  await expect(rows).toHaveCount(7);
+
+  // a predefined filter
+  await page.getByRole("button", { name: "Filters and grouping" }).click();
+  await page.getByRole("menuitemcheckbox", { name: "Companies" }).click();
+  await page.keyboard.press("Escape");
+  await expect(rows).toHaveCount(3);
+  await page.getByRole("button", { name: "Remove facet" }).click();
+
+  // group by country: groups with counts, expanded on click
+  await page.getByRole("button", { name: "Filters and grouping" }).click();
+  await page.getByRole("menuitemcheckbox", { name: "Country" }).click();
+  await page.keyboard.press("Escape");
+  const france = page.locator(".md-group-header", { hasText: "France" });
+  await expect(france).toContainText("(2)");
+  await france.click();
+  await expect(page.locator(".md-group-section", { hasText: "France" }).locator("tr.md-record")).toHaveCount(2);
+
+  // the kanban view groups too, in columns
+  await page.locator(".md-switcher").getByRole("button", { name: "Kanban" }).click();
+  await expect(page.locator(".md-column", { hasText: "Saudi Arabia" }).locator(".md-card")).toHaveCount(2);
+});
+
+test("create and edit a contact", async ({ page }) => {
+  await openContacts(page);
+  await page.getByRole("button", { name: "New", exact: true }).click();
+  await expect(page.locator(".md-form-title")).toHaveText("New");
+  await page.getByLabel("Name", { exact: true }).fill("Nadia Rahman");
+  await page.getByLabel("Job position").fill("Account Manager");
+  // Many2one autocomplete: pick the company
+  const company = page.getByRole("combobox", { name: "Company" });
+  await company.fill("Blue");
+  await page.getByRole("option", { name: "Bluefin Logistics" }).click();
+  // onchange copied the company's address
+  await expect(page.getByLabel("City")).toHaveValue("Marseille");
+  // Many2many tags
+  await page.getByRole("combobox", { name: "Tags" }).fill("VI");
+  await page.getByRole("option", { name: "VIP" }).click();
+  await page.getByLabel("Email").fill("nadia@bluefin.example");
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.locator(".md-form-title")).toHaveText("Bluefin Logistics, Nadia Rahman");
+  await expect(page).toHaveURL(/view=form&id=\d+/);
+  await expect(page.locator(".md-tag", { hasText: "VIP" })).toBeVisible();
+
+  // edit and save again
+  await page.getByLabel("Phone").fill("+33 6 00 00 00 01");
+  await page.getByLabel("Phone").press("Tab");
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByRole("button", { name: "Save" })).toBeHidden();
+
+  // back to the list: the new contact is there
+  await page.locator(".md-breadcrumbs").getByRole("button", { name: "Contacts" }).click();
+  const row = page.locator("tr.md-record", { hasText: "Nadia Rahman" });
+  await expect(row).toContainText("+33 6 00 00 00 01");
+  await expect(row).toContainText("VIP");
+
+  // a company with a contact line added in the form
+  await page.getByRole("button", { name: "New", exact: true }).click();
+  await page.getByLabel("Is a company").check();
+  await page.getByLabel("Name", { exact: true }).fill("Harbor Tools");
+  await page.getByRole("tab", { name: "Contacts" }).click();
+  await page.getByRole("button", { name: "Add a line" }).click();
+  await page.locator(".md-subtable tbody tr").first().getByLabel("Name").fill("Leo Park");
+  await page.locator(".md-subtable tbody tr").first().getByLabel("Name").press("Tab");
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.locator(".md-form-title")).toHaveText("Harbor Tools");
+  await expect(page.locator(".md-subtable tbody tr")).toHaveCount(1);
+  await expect(page.locator(".md-subtable tbody tr").first().getByLabel("Name")).toHaveValue("Leo Park");
+});

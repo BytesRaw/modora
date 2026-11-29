@@ -58,6 +58,110 @@ jobs:
       - run: uv sync --frozen ${{ endsWith(matrix.python, 't') && '--no-install-package orjson' || '' }}
       - run: uv run --frozen --no-sync pytest -n auto --cov --cov-report=term
 
+  frontend:
+    name: web client (types, unit tests, build)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: frontend/package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - run: pnpm test
+      - run: pnpm build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: web-client
+          path: packages/modora/src/modora/addons/web/static/dist
+          retention-days: 7
+
+  wheel:
+    name: the wheel serves the web client (no Node at runtime)
+    runs-on: ubuntu-latest
+    needs: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.14"
+      - uses: actions/download-artifact@v4
+        with:
+          name: web-client
+          path: packages/modora/src/modora/addons/web/static/dist
+      - run: uv build --package modora --wheel -o wheel
+      - name: install the wheel in a clean environment and serve the client
+        run: |
+          uv venv --python 3.14 "$RUNNER_TEMP/env"
+          VIRTUAL_ENV="$RUNNER_TEMP/env" uv pip install wheel/modora-*.whl
+          cd "$RUNNER_TEMP"
+          bin="$RUNNER_TEMP/env/bin"
+          env -i HOME="$HOME" PATH="$bin" "$bin/modora" db init -d "sqlite:///$RUNNER_TEMP/w.db" -i contact --admin-password admin
+          env -i HOME="$HOME" PATH="$bin" "$bin/modora" run -d "sqlite:///$RUNNER_TEMP/w.db" --port 8069 &
+          for i in $(seq 1 60); do curl -sf http://127.0.0.1:8069/web/health && break; sleep 1; done
+          curl -sf http://127.0.0.1:8069/web | grep -q importmap
+          curl -sf -o /dev/null http://127.0.0.1:8069/web/static/web/dist/modora-web.js
+          curl -sf -o /dev/null http://127.0.0.1:8069/web/static/web/dist/THIRD-PARTY-LICENSES.txt
+
+  e2e:
+    name: web client end to end (${{ matrix.db }})
+    runs-on: ubuntu-latest
+    needs: frontend
+    strategy:
+      fail-fast: false
+      matrix:
+        db: [sqlite, pg]
+    services:
+      postgres:
+        image: ${{ matrix.db == 'pg' && 'postgres:16' || '' }}
+        env:
+          POSTGRES_USER: modora
+          POSTGRES_PASSWORD: modora
+          POSTGRES_DB: modora_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U modora" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      MODORA_E2E_PG_URL: ${{ matrix.db == 'pg' && 'postgresql://modora:modora@localhost:5432/modora_test' || '' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.14"
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: frontend/package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+      - uses: actions/download-artifact@v4
+        with:
+          name: web-client
+          path: packages/modora/src/modora/addons/web/static/dist
+      - run: uv sync --frozen
+      - run: pnpm install --frozen-lockfile
+        working-directory: frontend
+      - run: pnpm exec playwright install --with-deps chromium
+        working-directory: frontend
+      - run: pnpm e2e
+        working-directory: frontend
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: e2e-traces-${{ matrix.db }}
+          path: frontend/test-results
+          retention-days: 7
+
   licenses:
     name: dependency licenses (OSI-approved only)
     runs-on: ubuntu-latest

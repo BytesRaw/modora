@@ -13,6 +13,7 @@
         "data/countries.py",
         "data/defaults.py",
         "security/sys.access.csv",
+        "data/menus.py",
     ],
     "post_init": "post_init",
 }

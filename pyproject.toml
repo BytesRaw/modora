@@ -16,10 +16,12 @@ members = ["packages/*", "addons/*"]
 
 [tool.uv.sources]
 modora = { workspace = true }
+modora-widget-example = { workspace = true }
 
 [dependency-groups]
 dev = [
     "modora",
+    "modora-widget-example",  # example addon (addons/widget_example), used by the e2e tests
     "pytest>=8.3",
     "pytest-xdist>=3.6",
     "pytest-cov>=6.0",

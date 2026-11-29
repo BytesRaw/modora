@@ -1,0 +1,58 @@
+// SPDX-License-Identifier: Apache-2.0
+/**
+ * End-to-end tests of the web client against a real server (`pnpm e2e`; build the client
+ * first with `pnpm build`).
+ *
+ * The server runs on a fresh database with the `contact` app and its demo data: SQLite in a
+ * temporary folder by default, or, with `MODORA_E2E_PG_URL` set (for example the test
+ * database `postgresql://modora:modora@localhost:5432/modora_test`), a schema of its own in
+ * that PostgreSQL database, dropped afterwards.
+ */
+import { execFileSync } from "node:child_process";
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { defineConfig } from "@playwright/test";
+
+const port = Number(process.env.MODORA_E2E_PORT ?? 8071);
+const pgUrl = process.env.MODORA_E2E_PG_URL;
+const schema = `e2e_${process.pid}`;
+
+function pgSchema(statement: string) {
+  const code = `import sqlalchemy as sa, sys\nfrom modora.db import Database\nwith Database(sys.argv[1]).cursor() as cr:\n    cr.execute(sa.text(sys.argv[2]))`;
+  execFileSync("uv", ["run", "--project", "..", "python", "-c", code, pgUrl as string, statement], {
+    stdio: "inherit",
+  });
+}
+
+let db: string;
+if (pgUrl) {
+  if (!process.env.MODORA_E2E_SCHEMA_READY) {
+    pgSchema(`CREATE SCHEMA ${schema}`);
+    process.env.MODORA_E2E_SCHEMA_READY = schema;
+    process.on("exit", () => pgSchema(`DROP SCHEMA IF EXISTS ${schema} CASCADE`));
+  }
+  const separator = pgUrl.includes("?") ? "&" : "?";
+  db = `${pgUrl}${separator}options=-csearch_path%3D${process.env.MODORA_E2E_SCHEMA_READY}`;
+} else {
+  db = `sqlite:///${join(mkdtempSync(join(tmpdir(), "modora-e2e-")), "e2e.db")}`;
+}
+const modora = "uv run --project .. modora";
+
+export default defineConfig({
+  testDir: "e2e",
+  timeout: 30_000,
+  workers: 1,
+  reporter: [["list"]],
+  use: { baseURL: `http://127.0.0.1:${port}`, trace: "retain-on-failure" },
+  webServer: {
+    // only the test database: a PostgreSQL server may hold others
+    env: { MODORA_DBFILTER: pgUrl ? `^${new URL(pgUrl).pathname.slice(1)}$` : ".*" },
+    command:
+      `${modora} db init -d '${db}' -i contact -i widget_example --with-demo --admin-password admin && ` +
+      `${modora} run -d '${db}' --host 127.0.0.1 --port ${port}`,
+    url: `http://127.0.0.1:${port}/web/health`,
+    timeout: 120_000,
+    reuseExistingServer: false,
+  },
+});

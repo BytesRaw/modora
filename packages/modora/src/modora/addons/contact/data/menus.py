@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: Apache-2.0
+"""The Contacts app."""
+
+from modora.data import action, menu
+
+RECORDS = [
+    action("action_contacts", "Contacts", "contact.contact", views=("kanban", "list", "form")),
+    action("action_tags", "Contact tags", "contact.tag"),
+    menu("menu_root", "Contacts", sequence=20, icon="👥"),
+    menu("menu_contacts", "Contacts", parent="menu_root", action="action_contacts", sequence=10),
+    menu("menu_configuration", "Configuration", parent="menu_root", sequence=90),
+    menu("menu_tags", "Tags", parent="menu_configuration", action="action_tags", sequence=10),
+    menu("menu_countries", "Countries", parent="menu_configuration",
+         action="locale.action_countries", sequence=20),
+]  # fmt: skip

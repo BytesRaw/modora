@@ -1,6 +1,6 @@
 # Modora Architecture
 
-> **Status:** the database layer, the ORM core (§4), the module system (§5, §7), the `base` and `locale` addons (§5.6), the `db`/`module`/`shell`/`run` commands (§9.5) and the HTTP server with sessions, RPC, REST and file transfer (§3.1, §8) are implemented (PLAN P2–P5); views and the React client are next. Implementation order and progress are in [`PLAN.md`](PLAN.md).
+> **Status:** the database layer, the ORM core (§4), the module system (§5, §7), the `base` and `locale` addons (§5.6), the `db`/`module`/`shell`/`run` commands (§9.5) the HTTP server with sessions, RPC, REST and file transfer (§3.1, §8), views (§6) and the React client with the `contact` app (§10) are implemented (PLAN P2–P6); platform services are next. Implementation order and progress are in [`PLAN.md`](PLAN.md).
 
 ---
 
@@ -439,7 +439,7 @@ All of these are built in (§5.1).
 | `base` | `sys.model`, `sys.model.field`, `sys.module`, `sys.module.dependency`, `sys.external_id`, `sys.access`, `sys.config`, `sys.sequence`, `sys.attachment`, `sys.menu`, `sys.action`, `sys.lang`, `sys.session`, `sys.api_key`, `auth.user`, `auth.group`, `org.company`, `sys.view`; later `sys.job` (P7.2), `sys.cron` (P7.3). Controllers: health, database list, sessions (login, logout, session info), `/rpc`, `/api/v1`, file content and uploads (§8) |
 | `web` | The React client bundle and its routes (§10). The client RPC methods (`fields_get`, `get_views`, `read_spec`, `search_read_spec`, `save`, `name_search`, `read_group_spec`) are methods of every model (`modora.orm.client`), because an addon cannot extend all models; `onchange` and `read_group` are core ORM methods |
 | `locale` | `locale.country`, `locale.country.state`, `locale.currency`, `locale.currency.rate` |
-| `contact` | `contact.contact`, `contact.tag` |
+| `contact` | `contact.contact` (companies and people: address, channels, tags, image; a person's display name includes their company), `contact.tag`; the Contacts app (kanban, list, form, search views, demo data) |
 | `mail` (later) | `mail.message`, `mail.follower`, `mail.activity`, `mail.template`, `mail.thread` mixin |
 
 ### 5.5 Install / upgrade pipeline
@@ -475,7 +475,7 @@ Every operation runs in one transaction (on SQLite, a table rebuild commits earl
 | Parameters | `database.uuid`, `database.create_date` in `sys.config` |
 | Access | `security/sys.access.csv`: users read users, groups, models, sequences, menus and actions, manage their own attachments and API keys and read or end their own sessions; administrators manage everything |
 
-Records users are expected to edit (the company, the admin user, active languages, parameters) come from `NOUPDATE` files, so upgrades keep their changes.
+Records users are expected to edit (the company, the admin user, active languages, parameters) come from `NOUPDATE` files, so upgrades keep their changes. `base` also defines the views of users, groups, companies, modules and parameters, and the Settings app (menus for administrators); `locale` adds countries and currencies to it and extends the company form with the company's country and currency.
 
 Framework services in `base`:
 
@@ -741,6 +741,8 @@ function StockBadge({ record, name }: FieldProps) { /* … */ }
 registry.fields.add("stock_badge", StockBadge);
 ```
 The page's import map points `react`, `react/jsx-runtime`, `react-dom` and `@modora/web` at stable entry files of the client's own build (`/web/static/web/dist/react.js` …), which re-export the chunks the app itself uses, so an addon module shares the app's React and registries. The server sends each installed addon's `static/dist/*.js` entry in the session info (`assets`), and the client loads them with `import()` before the first view; views using a widget registered later re-render. Production needs no Node and no per-request asset bundling.
+
+**Shipping and testing.** `pnpm build` writes the bundle into `modora/addons/web/static/dist`, which git ignores; the `modora` wheel includes it (a hatch build artifact), so `pip install modora` then `modora run` serves the client with no Node installed. CI builds the client once (types, unit tests, build), checks that the wheel built with it serves `/web` from a clean environment without Node, and runs the Playwright end-to-end tests (`frontend/e2e`: contacts, the example addon widget) against a real server on SQLite and on PostgreSQL.
 
 The `web` addon (auto-installed with `base`) serves `GET /web` (the page), `GET /web/static/<addon>/<path>` (files of an installed addon's `static/` folder: hashed `assets/` files cached for a year, others revalidated) and redirects `/` to `/web`; these routes need no database, so the login page loads before one is chosen.
 

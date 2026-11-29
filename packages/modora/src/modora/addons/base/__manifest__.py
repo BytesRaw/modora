@@ -15,6 +15,7 @@
         "data/base_records.py",
         "data/sys_config.py",
         "security/sys.access.csv",
+        "data/menus.py",
     ],
     "demo": ["demo/users.py"],
 }

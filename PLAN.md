@@ -16,7 +16,7 @@
 | P3 | Module system and data loader | — | ☑ (5/5; green on SQLite and PostgreSQL 17) |
 | P4 | `base` addon + shell | **M1: `modora shell` on SQLite and PostgreSQL** | ☑ (6/6; M1 reached; green on SQLite and PostgreSQL 18, 276 tests) |
 | P5 | Server, sessions, RPC, REST | — | ☑ (8/8; green on SQLite and PostgreSQL 18, 350+ tests) |
-| P6 | Views and React client | **M2: `contact` app usable in the browser** | ◐ (6/9) |
+| P6 | Views and React client | **M2: `contact` app usable in the browser** | ☑ (9/9; M2 reached; end-to-end tests green on SQLite and PostgreSQL 18) |
 | P7 | Platform services | — | ☐ |
 | P8 | Reference apps | **M3: `shop` app: order → confirm → PDF → email** | ☐ |
 | P9 | Performance and Rust | **M4: published benchmarks** | ☐ |
@@ -88,9 +88,9 @@
 - [x] **P6.4** Frontend scaffold: Vite + React 19 + TS, TanStack Query/Router, RPC client, session, action manager, menus (`sys.menu`), window actions (`sys.action`). (pnpm workspace `frontend/` with `@modora/expr`, `core`, `fields`, `views` and `apps/web`; the `web` addon serves the page and addon static files without a database and lists addon modules in the session info; `sys.menu.load_menus` and `sys.action.load_action`; the URL holds the state.)
 - [x] **P6.5** View interpreters: list (TanStack Table + Virtual), form, search (filters, group-by, facets), kanban. (Lists with sorting, paging, selection, totals, nested groups and handle reordering; forms with `onchange` only for fields marked `on_change` by `fields_get`, inline x2many editing and buttons; search facets, filter groups, group-bys and `search_defaults`; kanban columns with drag and drop.)
 - [x] **P6.6** Field widget registry (ARCHITECTURE §10 list). (`registry.fields` in `@modora/core`; every listed widget plus `json`; unknown widgets fall back to the field type's.)
-- [ ] **P6.7** Addon widgets through the import map. *Done when:* a sample addon ships a custom widget without rebuilding core.
-- [ ] **P6.8** Bundle shipped in the `modora` wheel. *Done when:* `pip install modora` + `modora run` serves the UI with no Node installed.
-- [ ] **P6.9** Views for `base` (users, groups, companies, modules, settings) + the **`contact` addon**. *Done when:* create, edit, search and group contacts work in the browser on PostgreSQL and SQLite. **→ M2**
+- [x] **P6.7** Addon widgets through the import map. *Done when:* a sample addon ships a custom widget without rebuilding core. (`addons/widget_example`, a separately packaged addon: a hand-written ES module registers `color_swatch` and view inheritance puts it on the contact tag views; the end-to-end test checks it loads and edits tag colours.)
+- [x] **P6.8** Bundle shipped in the `modora` wheel. *Done when:* `pip install modora` + `modora run` serves the UI with no Node installed. (The git-ignored build is a hatch artifact of the wheel; checked locally and by the CI `wheel` job: a clean environment with only the wheel's `bin` on `PATH` serves a working client.)
+- [x] **P6.9** Views for `base` (users, groups, companies, modules, settings) + the **`contact` addon**. *Done when:* create, edit, search and group contacts work in the browser on PostgreSQL and SQLite. **→ M2** (Settings app in `base` and `locale`; built-in `contact` addon with demo data; `pnpm e2e` (Playwright) passes on SQLite and PostgreSQL 18, and the CI `e2e` job runs both.)
 
 ## P7: Platform services
 - [ ] **P7.1** Bus: Starlette WebSocket + `LISTEN/NOTIFY` (PostgreSQL) / polling (SQLite).

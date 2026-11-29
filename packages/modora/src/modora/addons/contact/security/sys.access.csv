@@ -1,0 +1,4 @@
+id,name,model,group_id,operations,domain
+access_contact_user,Contacts,contact.contact,base.group_user,crud,
+access_tag_user,Contact tags: read,contact.tag,base.group_user,r,
+access_tag_admin,Contact tags: manage,contact.tag,base.group_admin,crud,

@@ -41,8 +41,10 @@ Modora is an open-source (**Apache-2.0**) Python framework for modular business 
 ├── packages/modora/        # core distribution `modora` (src layout)
 │   ├── src/modora/         #   framework code (orm/, db/, http/, cli/, tools/) + built-in addons/ (base, locale, web …)
 │   └── tests/              #   framework tests (tests/addons/<name>/ for built-in addons)
-├── addons/<name>/          # separately packaged addons only: reference apps, examples (ARCHITECTURE §5.1)
-├── frontend/               # (P6) React workspace, built into modora/addons/web/static/dist
+├── addons/<name>/          # separately packaged addons only: reference apps, examples (ARCHITECTURE §5.1),
+│                           #   e.g. widget_example (a prebuilt widget module, used by the e2e tests)
+├── frontend/               # web client: pnpm workspace (packages/*, apps/web, e2e/), built into
+│                           #   modora/addons/web/static/dist (git-ignored, shipped in the wheel)
 ├── tools/bench/            # benchmarks (bench_core.py, bench_threads.py)
 ├── .github/workflows/ci.yml
 ├── ARCHITECTURE.md · PLAN.md · CLAUDE.md · LICENSE · NOTICE
@@ -66,6 +68,8 @@ cd frontend && pnpm install              # web client dependencies (pnpm-lock.ya
 pnpm typecheck && pnpm test              # TypeScript check + Vitest (shared expression vectors)
 pnpm build                               # build into modora/addons/web/static/dist (git-ignored)
 pnpm dev                                 # Vite dev server; proxies the API to localhost:8069
+pnpm e2e                                 # Playwright end-to-end tests (after pnpm build), SQLite
+MODORA_E2E_PG_URL=postgresql://modora:modora@localhost:5432/modora_test pnpm e2e   # PostgreSQL
 ```
 **Before calling a task done:** `uv run ruff check . && uv run ruff format --check . && uv run pyright && uv run pytest`, all green, plus the PostgreSQL run below when the task touches the DB layer.
 

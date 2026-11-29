@@ -10,6 +10,7 @@ resolution-markers = [
 [manifest]
 members = [
     "modora",
+    "modora-widget-example",
     "modora-workspace",
 ]
 
@@ -624,6 +625,17 @@ requires-dist = [
 provides-extras = ["postgresql"]
 
 [[package]]
+name = "modora-widget-example"
+version = "0.1.0"
+source = { editable = "addons/widget_example" }
+dependencies = [
+    { name = "modora" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "modora", editable = "packages/modora" }]
+
+[[package]]
 name = "modora-workspace"
 version = "0"
 source = { virtual = "." }
@@ -641,6 +653,7 @@ bench = [
 dev = [
     { name = "httpx2" },
     { name = "modora" },
+    { name = "modora-widget-example" },
     { name = "pre-commit" },
     { name = "pyright" },
     { name = "pytest" },
@@ -666,6 +679,7 @@ bench = [
 dev = [
     { name = "httpx2", specifier = ">=2.16" },
     { name = "modora", editable = "packages/modora" },
+    { name = "modora-widget-example", editable = "addons/widget_example" },
     { name = "pre-commit", specifier = ">=4.0" },
     { name = "pyright", specifier = ">=1.1.390" },
     { name = "pytest", specifier = ">=8.3" },
