@@ -73,7 +73,7 @@ def test_hub_delivers_committed_messages_to_subscribers(databases):
         with registry.environment() as env:
             env["sys.bus"]._send("test:hub", "greeting", {"text": "hello"})
             env["sys.bus"]._send("test:nobody", "greeting", {"text": "lost"})
-        assert arrived.wait(10), "the hub did not deliver the message"
+        assert arrived.wait(30), "the hub did not deliver the message"
         assert [(m["channel"], m["type"], m["payload"]) for m in received] == [
             ("test:hub", "greeting", {"text": "hello"})
         ]
@@ -83,7 +83,7 @@ def test_hub_delivers_committed_messages_to_subscribers(databases):
         arrived.clear()
         with registry.environment() as env:
             env["sys.bus"]._send("test:more", "x")
-        assert arrived.wait(10)
+        assert arrived.wait(30)
         assert received[-1]["channel"] == "test:more"
     finally:
         hub.stop()

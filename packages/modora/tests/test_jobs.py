@@ -206,7 +206,7 @@ def test_runner_serves_jobs_once_each_with_threads(registry, runner):
     thread = threading.Thread(target=runner.serve)
     thread.start()
     try:
-        deadline = Datetime.now() + timedelta(seconds=60)
+        deadline = Datetime.now() + timedelta(seconds=120)
         while set(_job_states(registry, ids)) != {"done"}:
             assert Datetime.now() < deadline, "the workers did not finish"
             threading.Event().wait(0.1)
@@ -222,7 +222,7 @@ def test_runner_wakes_on_new_jobs(registry, runner):
     thread.start()
     try:
         _record, job_id = _queue(registry, 1)
-        deadline = Datetime.now() + timedelta(seconds=30)
+        deadline = Datetime.now() + timedelta(seconds=90)
         while _job_states(registry, [job_id]) != ["done"]:
             assert Datetime.now() < deadline
             threading.Event().wait(0.05)

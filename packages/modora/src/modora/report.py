@@ -570,7 +570,8 @@ def render_pdf(tree: Any, env: Any = None) -> bytes:
     import typst
 
     source, images = typst_source(tree, env)
-    with tempfile.TemporaryDirectory(prefix="modora-report-") as folder:
+    # Windows cannot delete a file a handle still holds: never fail a report on cleanup
+    with tempfile.TemporaryDirectory(prefix="modora-report-", ignore_cleanup_errors=True) as folder:
         root = Path(folder)
         for name, data in images.items():
             (root / name).write_bytes(data)
