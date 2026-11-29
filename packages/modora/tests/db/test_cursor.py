@@ -212,11 +212,34 @@ def test_in_ids_renders_one_array_parameter_on_postgresql():
 
     table = sa.table("t", sa.column("id"))
     stmt = sa.select(table.c.id).where(in_ids(table.c.id, [3, 1, 2]))
-    pg = stmt.compile(dialect=postgresql.dialect())
-    # a semi-join on unnest(): fast even on tables PostgreSQL has not analyzed yet
-    assert "IN (SELECT unnest(CAST(" in str(pg)
+    pg = stmt.compile(dialect=postgresql.psycopg.dialect())
+    # untyped parameter typed by the cast (no ::VARCHAR): the server hashes the array
+    assert "t.id = ANY (CAST(%(param_1)s AS INTEGER[]))" in str(pg)
     assert list(pg.params.values()) == ["{3,1,2}"]
     lite = stmt.compile(dialect=sqlite.dialect())
     assert "IN (__[POSTCOMPILE_" in str(lite)
     empty = sa.select(table.c.id).where(in_ids(table.c.id, []))
     assert "false" in str(empty.compile(dialect=postgresql.dialect())).lower()
+
+
+def test_in_ids_is_fast_on_large_lists(database: Database, items: Table) -> None:
+    """10,000 ids over 10,000 rows, before and after PostgreSQL analyzes the table: a linear
+    search of the array per row took about 7 s; the hashed array takes about 10 ms."""
+    import time
+
+    from modora.db.functions import in_ids
+
+    n = 10_000
+    with database.cursor() as cr:
+        cr.execute(insert(items), [{"name": f"i{i}", "qty": i} for i in range(n)])
+        ids = list(cr.execute(select(items.c.id)).scalars())
+        for analyzed in (False, True):
+            if analyzed and database.dialect == "postgresql":
+                cr.execute(sql("ANALYZE item"))
+            started = time.perf_counter()
+            rows = cr.execute(select(items.c.id, items.c.name).where(in_ids(items.c.id, ids)))
+            assert len(rows.all()) == n
+            cr.execute(sa.update(items).where(in_ids(items.c.id, ids)).values(qty=0))
+            assert time.perf_counter() - started < 1.5, f"analyzed={analyzed}"
+        cr.execute(sa.delete(items).where(in_ids(items.c.id, ids[: n // 2])))
+        assert cr.execute(sql("SELECT count(*) FROM item")).scalar_one() == n // 2

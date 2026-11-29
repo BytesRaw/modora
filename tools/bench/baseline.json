@@ -4,7 +4,8 @@
     "platform": "GitHub Actions ubuntu-latest (benchmarks job, PostgreSQL 16 service)",
     "sqlite": "3.46.1",
     "postgresql": true,
-    "source": "run 46121727509 of BytesRaw/modora, commit ae634ea"
+    "source": "run 46121727509 of BytesRaw/modora, commit ae634ea",
+    "reference": "ae634ea9b223eaf8dd8c14c58d3eeace33963026"
   },
   "results": [
     {

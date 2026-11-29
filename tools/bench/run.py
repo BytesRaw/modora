@@ -9,6 +9,7 @@ Run:
 
 ``--pg-url`` (or ``MODORA_BENCH_PG_URL``) adds the PostgreSQL suites. ``--compare`` exits with
 status 1 when a case is more than ``--max-regression`` (default 20%) slower than the baseline.
+Recorded numbers do not carry over between machines, so CI gates with ``ab.py`` instead.
 The compared suites (``orm``, ``pgorm``) time most cases once per run, so they run ``--repeat``
 times (default 3, each on fresh tables) and keep each case's fastest time: one slow run on a
 shared CI machine is noise, not a regression.

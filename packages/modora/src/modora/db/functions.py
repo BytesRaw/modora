@@ -13,6 +13,7 @@ from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.ext.compiler import compiles
 from sqlalchemy.sql.expression import ColumnElement
 from sqlalchemy.sql.functions import FunctionElement
+from sqlalchemy.types import NullType
 
 __all__ = ["GRANULARITIES", "date_trunc", "in_ids", "sync_id_sequence"]
 
@@ -68,12 +69,14 @@ def _date_trunc_sqlite(element: date_trunc, compiler: Any, **kw: Any) -> str:
 class in_ids(ColumnElement[bool]):
     """``column IN (ids)`` for many integer ids, with one bind parameter where possible.
 
-    PostgreSQL renders ``column IN (SELECT unnest(:ids))`` with one integer array, so 10,000 ids
-    cost one parameter instead of 10,000 (much cheaper to compile and to send). The semi-join
-    form, rather than ``column = ANY(:ids)``, keeps large lists fast on tables PostgreSQL has
-    not analyzed yet (just created or bulk-loaded): there ``= ANY`` gets a sequential scan that
-    compares every row with the whole array (7 s for 10,000 ids over 10,000 rows, against
-    40 ms for the hash join). Other databases render a regular expanding ``IN``.
+    PostgreSQL renders ``column = ANY(CAST(:ids AS INTEGER[]))`` with one parameter, so 10,000
+    ids cost one parameter instead of 10,000 (much cheaper to compile and to send). The
+    parameter is sent untyped and *typed by the cast*, so the server sees an ``integer[]``
+    value it can hash: a sequential scan then probes a hash of the ids per row. Typing it as
+    text first (``CAST(:ids::VARCHAR AS INTEGER[])``) makes the array a run-time conversion
+    that is searched linearly per row: 7 s for 10,000 ids over 10,000 rows wherever the planner
+    picks a sequential scan, against about 10 ms (ARCHITECTURE §12). Other databases render a
+    regular expanding ``IN``.
     """
 
     inherit_cache = False
@@ -95,11 +98,12 @@ def _in_ids_default(element: in_ids, compiler: Any, **kw: Any) -> str:
 def _in_ids_pg(element: in_ids, compiler: Any, **kw: Any) -> str:
     if not element.ids:
         return compiler.process(sa.false(), **kw)
-    # one text parameter "{1,2,3}" cast to integer[]: the ids are ints, and sending them as
-    # text avoids per-element quoting in the driver
+    # one parameter "{1,2,3}": the ids are ints, and sending them as an array literal avoids
+    # per-element work in the driver. NullType renders no bind cast (a String would add
+    # ::VARCHAR), and psycopg sends a str untyped, so the cast gives it its integer[] type.
     literal = "{" + ",".join(map(str, element.ids)) + "}"
-    array = sa.cast(sa.bindparam(None, literal, type_=sa.Text()), ARRAY(sa.Integer()))
-    return compiler.process(element.column.in_(sa.select(sa.func.unnest(array))), **kw)
+    array = sa.cast(sa.bindparam(None, literal, type_=NullType()), ARRAY(sa.Integer()))
+    return compiler.process(element.column == sa.any_(array), **kw)
 
 
 def sync_id_sequence(cr: Any, table: sa.Table) -> None:

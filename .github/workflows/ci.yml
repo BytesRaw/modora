@@ -187,18 +187,30 @@ jobs:
           --health-cmd "pg_isready -U modora" --health-interval 5s --health-timeout 5s --health-retries 10
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # the reference commit of the A/B gate
       - uses: astral-sh/setup-uv@v6
         with:
           python-version: "3.14"
       - run: uv sync --frozen --group bench
-      - run: >-
+      - name: all suites (the results table)
+        run: >-
           uv run --frozen --group bench python tools/bench/run.py
           --pg-url postgresql://modora:modora@localhost:5432/modora_bench
           --json bench-results.json
-          --compare tools/bench/baseline.json --max-regression 0.20
+      # Timings do not carry over between runners, so the gate runs the ORM suites of this
+      # commit and of the reference commit (baseline.json meta.reference) in turn, here.
+      - name: A/B gate against the reference commit
+        run: |
+          git worktree add "$RUNNER_TEMP/reference" "$(jq -r .meta.reference tools/bench/baseline.json)"
+          uv run --frozen --group bench python tools/bench/ab.py --reference "$RUNNER_TEMP/reference" \
+            --pg-url postgresql://modora:modora@localhost:5432/modora_bench \
+            --json ab-results.json --max-regression 0.20
       - uses: actions/upload-artifact@v4
         if: always()  # keep the numbers of a failed comparison too
         with:
           name: bench-results-${{ github.sha }}
-          path: bench-results.json
+          path: |
+            bench-results.json
+            ab-results.json
           retention-days: 90
