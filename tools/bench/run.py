@@ -9,6 +9,9 @@ Run:
 
 ``--pg-url`` (or ``MODORA_BENCH_PG_URL``) adds the PostgreSQL suites. ``--compare`` exits with
 status 1 when a case is more than ``--max-regression`` (default 20%) slower than the baseline.
+The compared suites (``orm``, ``pgorm``) time most cases once per run, so they run ``--repeat``
+times (default 3, each on fresh tables) and keep each case's fastest time: one slow run on a
+shared CI machine is noise, not a regression.
 """
 
 from __future__ import annotations
@@ -105,6 +108,9 @@ def main() -> int:
     parser.add_argument("--compare", type=Path, help="baseline JSON to compare with")
     parser.add_argument("--max-regression", type=float, default=0.20)
     parser.add_argument(
+        "--repeat", type=int, default=3, help="runs of the compared suites (fastest counts)"
+    )
+    parser.add_argument(
         "--min-ms", type=float, default=20.0, help="ignore shorter cases in --compare"
     )
     args = parser.parse_args()
@@ -122,8 +128,16 @@ def main() -> int:
     started = time.time()
     with tempfile.TemporaryDirectory(prefix="modora-bench-", ignore_cleanup_errors=True) as d:
         for name in selected:
-            SUITES[name](Path(d), args.pg_url)
+            for run in range(max(1, args.repeat) if name in NORMALIZED else 1):
+                folder = Path(d) / f"{name}-{run}"  # fresh SQLite files per run
+                folder.mkdir()
+                SUITES[name](folder, args.pg_url)
 
+    fastest: dict[tuple[str, str], tuple[float, int | None]] = {}
+    for suite, label, seconds, per in bench_core.RESULTS:
+        key = (suite, label)
+        if key not in fastest or seconds < fastest[key][0]:
+            fastest[key] = (seconds, per)
     rows = [
         {
             "suite": suite,
@@ -131,7 +145,7 @@ def main() -> int:
             "ms": seconds * 1000,
             "ns_per_item": seconds / per * 1e9 if per else None,
         }
-        for suite, label, seconds, per in bench_core.RESULTS
+        for (suite, label), (seconds, per) in fastest.items()
     ]
     print_table(rows)
     if args.json:
