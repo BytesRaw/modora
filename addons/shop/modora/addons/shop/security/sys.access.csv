@@ -1,0 +1,3 @@
+id,name,model,group_id,operations,domain
+access_order_user,Orders,shop.order,group_shop_user,crud,
+access_order_line_user,Order lines,shop.order.line,group_shop_user,crud,

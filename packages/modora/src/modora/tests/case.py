@@ -54,11 +54,20 @@ def addon_of(cls: type) -> str | None:
     explicit = getattr(cls, "test_module", None)
     if explicit:
         return explicit
-    parts = cls.__module__.split(".")
-    for i in range(len(parts) - 2):  # pytest may prefix the name with the folders above
-        if parts[i] == "modora" and parts[i + 1] == "addons":
-            return parts[i + 2]
+    for parts in (cls.__module__.split("."), _file_parts(cls)):
+        for i in range(len(parts) - 2):  # the module may be named after other folders
+            if parts[i] == "modora" and parts[i + 1] == "addons":
+                return parts[i + 2]
     return None
+
+
+def _file_parts(cls: type) -> list[str]:
+    import sys
+    from pathlib import Path
+
+    module = sys.modules.get(cls.__module__)
+    file = getattr(module, "__file__", None)
+    return list(Path(file).parts) if file else []
 
 
 def tagged(*tags: str) -> Callable[[type], type]:

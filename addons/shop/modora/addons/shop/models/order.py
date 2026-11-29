@@ -1,0 +1,158 @@
+# SPDX-License-Identifier: Apache-2.0
+"""Shop orders and their lines (ARCHITECTURE §4.1).
+
+An order starts as a draft named ``New``; saving it takes the next ``SO00001`` number of the
+``shop.order`` sequence. Confirming it checks it has lines, then emails the customer the
+confirmation template with the printed order attached: the message appears in the order's
+chatter at once and a job sends it.
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+from modora import _, api, fields, models
+from modora.exceptions import UserError, ValidationError
+
+STATES = [
+    ("draft", "Draft"),
+    ("confirmed", "Confirmed"),
+    ("done", "Done"),
+    ("cancelled", "Cancelled"),
+]
+
+
+def _default_currency(model: Any) -> Any:
+    company = model.env.company
+    return company.currency_id.id if company and "currency_id" in company._fields else False
+
+
+def _default_company(model: Any) -> Any:
+    return model.env.company.id or False
+
+
+class ShopOrder(models.Model):
+    _name = "shop.order"
+    _inherit = "mail.thread"  # with _name: a new model using the mixin
+    _description = "Shop order"
+    _order = "date desc, id desc"
+
+    name = fields.Char(string="Reference", required=True, default="New", index=True, copy=False)
+    date = fields.Datetime(string="Order date", default=fields.Datetime.now, required=True)
+    customer_id = fields.Many2one("contact.contact", string="Customer", required=True,
+                                  ondelete="restrict", index=True)  # fmt: skip
+    company_id = fields.Many2one("org.company", string="Company", default=_default_company,
+                                 required=True, ondelete="restrict")  # fmt: skip
+    currency_id = fields.Many2one("locale.currency", string="Currency", default=_default_currency,
+                                  ondelete="restrict")  # fmt: skip
+    line_ids = fields.One2many("shop.order.line", "order_id", string="Lines", copy=True)
+    state = fields.Selection(STATES, string="Status", default="draft", required=True, index=True)
+    note = fields.Text(string="Notes")
+    amount_total = fields.Monetary(string="Total", compute="_compute_amount_total", store=True,
+                                   currency_field="currency_id")  # fmt: skip
+    line_count = fields.Integer(string="Lines", compute="_compute_amount_total", store=True)
+
+    @api.depends("line_ids.subtotal")
+    def _compute_amount_total(self) -> None:
+        for order in self:  # batch: self is every order to recompute
+            order.amount_total = sum(order.line_ids.mapped("subtotal"))
+            order.line_count = len(order.line_ids)
+
+    @api.constrains("state", "line_ids")
+    def _check_lines(self) -> None:
+        for order in self.filtered(lambda o: o.state == "confirmed" and not o.line_ids):
+            raise ValidationError(_("Order %s has no lines.", order.name))
+
+    def create(self, vals_list: list[dict[str, Any]]) -> Any:  # a list: create is batch
+        sequence = self.env["sys.sequence"].sudo()
+        for vals in vals_list:
+            if not vals.get("name") or vals.get("name") == "New":
+                vals["name"] = sequence.next_by_code("shop.order") or "New"
+        return super().create(vals_list)
+
+    @api.onchange("customer_id")
+    def _onchange_customer(self) -> None:
+        if self.customer_id and not self.note and self.customer_id.comment:
+            self.note = self.customer_id.comment
+
+    # ------------------------------------------------------------ workflow
+    def action_confirm(self) -> bool:
+        """Confirm draft orders and email their customers the confirmation (by a job)."""
+        for order in self:
+            if order.state != "draft":
+                raise UserError(_("Only draft orders can be confirmed (%s is not).", order.name))
+        self.write({"state": "confirmed"})
+        self.flush_model()
+        for order in self:
+            if order.customer_id:
+                order.message_subscribe([order.customer_id.id])
+            order.message_post_with_template("shop.mail_order_confirmation")
+        return True
+
+    def action_done(self) -> bool:
+        """Mark confirmed orders as delivered."""
+        if any(order.state != "confirmed" for order in self):
+            raise UserError(_("Only confirmed orders can be marked done."))
+        self.write({"state": "done"})
+        self._message_log(_("Order delivered."))
+        return True
+
+    def action_cancel(self) -> bool:
+        """Cancel orders that are not done yet."""
+        if any(order.state == "done" for order in self):
+            raise UserError(_("Delivered orders cannot be cancelled."))
+        self.write({"state": "cancelled"})
+        self._message_log(_("Order cancelled."))
+        return True
+
+    def action_draft(self) -> bool:
+        """Back to draft (cancelled orders)."""
+        if any(order.state != "cancelled" for order in self):
+            raise UserError(_("Only cancelled orders can be reset to draft."))
+        self.write({"state": "draft"})
+        return True
+
+    def action_print(self) -> dict[str, Any]:
+        """The client action printing the orders."""
+        return {"type": "report", "report": "shop.report_order", "res_ids": self.ids}
+
+    @api.private
+    def _message_log(self, text: str) -> None:
+        from modora.tools.html import text_to_html
+
+        for order in self:
+            order._message_post(body_html=text_to_html(text), message_type="notification")
+
+    # ------------------------------------------------------------ report
+    @api.private
+    def _report_totals(self) -> list[str]:
+        """The fields the printed order totals (modules add theirs, e.g. a discount)."""
+        return ["amount_total"]
+
+    def _compute_display_name(self) -> None:
+        for order in self:
+            order.display_name = order.name or ""
+
+
+class ShopOrderLine(models.Model):
+    _name = "shop.order.line"
+    _description = "Shop order line"
+    _order = "order_id, sequence, id"
+
+    order_id = fields.Many2one("shop.order", string="Order", required=True, ondelete="cascade",
+                               index=True)  # fmt: skip
+    sequence = fields.Integer(default=10)
+    product = fields.Char(required=True)
+    quantity = fields.Float(default=1.0, digits=(16, 2))
+    price = fields.Monetary(string="Unit price", currency_field="currency_id")
+    currency_id = fields.Many2one(related="order_id.currency_id")
+    subtotal = fields.Monetary(
+        compute="_compute_subtotal", store=True, currency_field="currency_id"
+    )
+
+    _quantity_positive = models.Constraint("quantity >= 0", "The quantity cannot be negative.")
+
+    @api.depends("quantity", "price")
+    def _compute_subtotal(self) -> None:
+        for line in self:
+            line.subtotal = (line.quantity or 0.0) * (line.price or 0.0)

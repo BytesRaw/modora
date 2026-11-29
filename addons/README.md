@@ -3,6 +3,8 @@
 Separately packaged addons, one Python distribution per folder: the reference apps (`shop`,
 `shop_discount`, PLAN P8) and examples of how third-party addons are packaged:
 
+- `shop`: orders and order lines with a confirmation workflow, numbering, a printed order and a
+  confirmation email sent by a job (the reference app of PLAN P8.1);
 - `widget_example`: a field widget shipped as a prebuilt ES module, loaded by the web client
   through its import map without rebuilding it.
 

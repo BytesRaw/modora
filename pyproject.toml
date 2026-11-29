@@ -20,11 +20,13 @@ members = ["packages/*", "addons/*"]
 [tool.uv.sources]
 modora = { workspace = true }
 modora-widget-example = { workspace = true }
+modora-shop = { workspace = true }
 
 [dependency-groups]
 dev = [
     "modora",
     "modora-widget-example",  # example addon (addons/widget_example), used by the e2e tests
+    "modora-shop",            # reference app (addons/shop, PLAN P8)
     "pytest>=8.3",
     "pytest-xdist>=3.6",
     "pytest-cov>=6.0",
@@ -75,6 +77,8 @@ ignore = ["E501"]  # the formatter handles line length
 [tool.ruff.lint.per-file-ignores]
 "**/__manifest__.py" = ["B018"]  # a manifest is a single dict expression
 "**/tests/**" = ["S", "PERF", "PT011", "PT012", "PT018"]
+# addon tests are unittest classes (TransactionCase): self.assert* is their style
+"**/modora/addons/*/tests/**" = ["S", "PERF", "PT009", "PT027"]
 "tools/bench/**" = ["S", "PERF", "T20"]
 
 [tool.ruff.lint.isort]
@@ -88,6 +92,8 @@ quote-style = "double"
 minversion = "8.3"
 testpaths = ["packages", "addons"]
 addopts = ["-ra", "--strict-markers", "--strict-config", "--import-mode=importlib"]
+# addon tests (addons/*/modora/addons/<name>/tests) import as modora.addons.<name>.tests
+consider_namespace_packages = true
 xfail_strict = true
 markers = [
     "pg: needs PostgreSQL (skipped unless MODORA_TEST_PG_URL is set)",

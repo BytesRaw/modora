@@ -92,11 +92,22 @@ def test_dump_load_and_duplicate(cli, db_urls, addons_dir, tmp_path):
     )
 
 
-def test_load_needs_the_modules(cli, db_urls, addons_dir, tmp_path: Path):
-    source = db_urls("withshop")
-    cli("db", "init", "-d", source, "-i", "shop", "--addons-path", str(addons_dir))
-    archive = tmp_path / "shop.zip"
-    cli("db", "dump", str(archive), "-d", source, "--addons-path", str(addons_dir))
-    result = cli("db", "load", str(archive), "-d", db_urls("noshop"), ok=False)
+def test_load_needs_the_modules(cli, db_urls, tmp_path: Path):
+    from modora.modules.discovery import forget_addons
+
+    folder = tmp_path / "only_here"
+    (folder / "cli_only").mkdir(parents=True)
+    (folder / "cli_only" / "__manifest__.py").write_text(
+        '{"name": "Only here", "version": "0.1.0", "depends": ["base"]}', encoding="utf-8"
+    )
+    (folder / "cli_only" / "__init__.py").write_text("", encoding="utf-8")
+    try:
+        source = db_urls("withaddon")
+        cli("db", "init", "-d", source, "-i", "cli_only", "--addons-path", str(folder))
+        archive = tmp_path / "with-addon.zip"
+        cli("db", "dump", str(archive), "-d", source, "--addons-path", str(folder))
+        result = cli("db", "load", str(archive), "-d", db_urls("noaddon"), ok=False)
+    finally:
+        forget_addons(["cli_only"])
     assert result.exit_code == 1
-    assert "not available: shop" in result.output
+    assert "not available: cli_only" in result.output

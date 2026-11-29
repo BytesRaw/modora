@@ -52,8 +52,12 @@ def pytest_addoption(parser: pytest.Parser) -> None:
 def pytest_configure(config: pytest.Config) -> None:
     if config.getoption("--db") == "pg" and not os.environ.get(PG_URL_ENV):
         raise pytest.UsageError(f"--db=pg requires {PG_URL_ENV} to be set")
+    from modora.config import Config
+    from modora.modules.discovery import setup_addons_path
     from modora.tests.case import registry_provider
 
+    # addon test modules (modora/addons/<name>/tests) import as modora.addons.<name>.tests
+    setup_addons_path(Config.load().addons_path)
     databases = _AddonDatabases(str(config.getoption("--db")))
     config.stash[_ADDON_DATABASES] = databases
     registry_provider.set(databases.get)
