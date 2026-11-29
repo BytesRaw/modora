@@ -579,6 +579,9 @@ def run(
         list[str] | None, typer.Option("--upgrade", "-u", help="Upgrade a module first.")
     ] = None,
     with_demo: DemoOption = None,
+    job_workers: Annotated[
+        int | None, typer.Option("--job-workers", help="Job worker threads to run as well.")
+    ] = None,
     build: Annotated[
         bool | None,
         typer.Option(
@@ -596,7 +599,7 @@ def run(
     _auto_build_web(build)
     config = _command_setup(
         ctx, addons_path=addons_path, workers=workers, http_port=http_port,
-        http_host=http_host, dev=dev, with_demo=with_demo,
+        http_host=http_host, dev=dev, with_demo=with_demo, job_workers=job_workers,
     )  # fmt: skip
     url = _database_url(config, db)
     if install or upgrade:
@@ -620,21 +623,82 @@ def run(
             loader.database.dispose()
     config = _command_setup(
         ctx, db_url=url, addons_path=addons_path, workers=workers, http_port=http_port,
-        http_host=http_host, dev=dev, with_demo=with_demo,
+        http_host=http_host, dev=dev, with_demo=with_demo, job_workers=job_workers,
     )  # fmt: skip
     typer.echo(f"serving on http://{config.http_host}:{config.http_port} ({server})", err=True)
-    serve(config, server=server)  # type: ignore[arg-type]
+    runner = start_job_workers(config, url) if config.job_workers else None
+    try:
+        serve(config, server=server)  # type: ignore[arg-type]
+    finally:
+        if runner is not None:
+            runner.stop()
+            runner.registries.close()
 
 
 @app.command()
 def jobs(
     ctx: typer.Context,
     db: DbOption = None,
-    concurrency: Annotated[int, typer.Option(help="Parallel job workers.")] = 1,
+    addons_path: AddonsPathOption = None,
+    concurrency: Annotated[int, typer.Option(help="Parallel job worker threads.")] = 1,
+    queue: Annotated[
+        list[str] | None, typer.Option("--queue", "-q", help="Only this queue (repeatable).")
+    ] = None,
+    once: Annotated[
+        bool, typer.Option("--once", help="Run the due jobs and crons, then exit.")
+    ] = False,
+    timeout: Annotated[
+        float, typer.Option(help="Seconds after which a started job counts as lost.")
+    ] = 3600.0,
 ) -> None:
     """Run job and cron workers."""
-    load_config(ctx, db_url=db)
-    _not_implemented("jobs", "P7.2")
+    from modora.jobs import JobRunner
+    from modora.modules import Registries
+
+    config = _command_setup(ctx, addons_path=addons_path)
+    url = _database_url(config, db)
+    with _errors():
+        _require_database(url)
+        registries = Registries(addons_path=config.addons_path, data_dir=config.data_dir)
+        ctx.call_on_close(registries.close)
+        runner = JobRunner(
+            registries, [url], concurrency=concurrency, queues=queue, timeout=timeout
+        )
+        if once:
+            ran = runner.run_pending()
+            typer.echo(f"{ran} job(s) ran")
+            return
+        _serve_jobs(runner)
+
+
+def _serve_jobs(runner: Any) -> None:
+    """Serve jobs until SIGINT/SIGTERM."""
+    import signal
+
+    def stop(*_: Any) -> None:
+        runner.stop()
+
+    previous = {sig: signal.signal(sig, stop) for sig in (signal.SIGINT, signal.SIGTERM)}
+    typer.echo(f"job workers running ({runner.concurrency} threads); Ctrl+C stops", err=True)
+    try:
+        runner.serve()
+    finally:
+        for sig, handler in previous.items():
+            signal.signal(sig, handler)
+
+
+def start_job_workers(config: Config, url: str) -> Any:
+    """``modora run --job-workers N``: job workers in threads of the serving process."""
+    import threading
+
+    from modora.jobs import JobRunner
+    from modora.modules import Registries
+
+    registries = Registries(addons_path=config.addons_path, data_dir=config.data_dir)
+    runner = JobRunner(registries, [url], concurrency=int(config.job_workers))
+    thread = threading.Thread(target=runner.serve, name="modora-jobs", daemon=True)
+    thread.start()
+    return runner
 
 
 @app.command("test")

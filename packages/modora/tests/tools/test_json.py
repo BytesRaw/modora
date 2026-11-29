@@ -43,6 +43,7 @@ def test_dumps_indent_and_non_str_keys(impl):
 def test_loads(impl):
     assert fast_json.loads(b'{"a":[1,"\xc3\xa9"]}') == {"a": [1, "é"]}
     assert fast_json.loads('{"a":null}') == {"a": None}
+    assert fast_json.loads(3) == 3 and fast_json.loads(2.5) == 2.5  # SQLite JSON affinity
     with pytest.raises(fast_json.JSONDecodeError):
         fast_json.loads(b"{nope")
 

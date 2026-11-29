@@ -14,6 +14,7 @@
         "data/sys.lang.csv",
         "data/base_records.py",
         "data/sys_config.py",
+        "data/crons.py",
         "security/sys.access.csv",
         "data/menus.py",
     ],

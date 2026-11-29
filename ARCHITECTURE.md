@@ -333,7 +333,7 @@ A user's groups include the groups they imply (`auth.group.implied_ids`, e.g. `b
 |---|---|---|
 | ORM, all first-party addons | ✅ | ✅ |
 | Concurrency | MVCC, many writers | WAL, single writer, `busy_timeout` |
-| Job queue / bus | `SKIP LOCKED` + `LISTEN/NOTIFY` | `BEGIN IMMEDIATE` + polling |
+| Job queue / bus | `SKIP LOCKED` + `LISTEN/NOTIFY` | `BEGIN IMMEDIATE` (jobs) + polling |
 | Intended for | production | development, tests, embedded and small installs |
 | Later | MySQL/MariaDB, MSSQL through SQLAlchemy dialects | |
 
@@ -436,7 +436,7 @@ All of these are built in (§5.1).
 
 | Addon | Models |
 |---|---|
-| `base` | `sys.model`, `sys.model.field`, `sys.module`, `sys.module.dependency`, `sys.external_id`, `sys.access`, `sys.config`, `sys.sequence`, `sys.attachment`, `sys.menu`, `sys.action`, `sys.lang`, `sys.session`, `sys.api_key`, `auth.user`, `auth.group`, `org.company`, `sys.view`, `sys.bus`; later `sys.job` (P7.2), `sys.cron` (P7.3). Controllers: health, database list, sessions (login, logout, session info), `/rpc`, `/api/v1`, file content and uploads (§8) |
+| `base` | `sys.model`, `sys.model.field`, `sys.module`, `sys.module.dependency`, `sys.external_id`, `sys.access`, `sys.config`, `sys.sequence`, `sys.attachment`, `sys.menu`, `sys.action`, `sys.lang`, `sys.session`, `sys.api_key`, `auth.user`, `auth.group`, `org.company`, `sys.view`, `sys.bus`, `sys.job`, `sys.cron`. Controllers: health, database list, sessions (login, logout, session info), `/rpc`, `/api/v1`, file content and uploads (§8) |
 | `web` | The React client bundle and its routes (§10). The client RPC methods (`fields_get`, `get_views`, `read_spec`, `search_read_spec`, `save`, `name_search`, `read_group_spec`) are methods of every model (`modora.orm.client`), because an addon cannot extend all models; `onchange` and `read_group` are core ORM methods |
 | `locale` | `locale.country`, `locale.country.state`, `locale.currency`, `locale.currency.rate` |
 | `contact` | `contact.contact` (companies and people: address, channels, tags, image; a person's display name includes their company), `contact.tag`; the Contacts app (kanban, list, form, search views, demo data) |
@@ -659,9 +659,11 @@ curl -s http://localhost:8069/rpc/shop.order/search_read \
 ```python
 orders.with_delay(priority=10, eta=timedelta(minutes=5)).action_send_confirmation()
 ```
-- `sys.job` table: `uuid, state, queue, priority, eta, model, method, record_ids, args, kwargs, context, user_id, company_id, retry, max_retries, exc_info`.
-- PostgreSQL: claim with `SELECT … FOR UPDATE SKIP LOCKED`, wake on `NOTIFY sys_job`. SQLite: `BEGIN IMMEDIATE` + polling.
-- `sys.cron`: scheduled calls (`model`, `method`, `interval`, `nextcall`) executed by the same workers. Crons call a method; they don't evaluate stored code.
+- **Queueing.** `records.with_delay(priority=, eta=, queue=, max_retries=, description=)` returns a proxy; calling a method on it stores a `sys.job` row and returns it: `uuid, name, state, queue, priority, eta, model, method, record_ids, args, kwargs, context, user_id, company_id, retry, max_retries, exc_info, result, date_started, date_done, worker, cron_id`. Arguments are JSON values; recordsets are stored as `{"__records__": model, "ids": [...]}` and come back as recordsets. The JSON values of the context and the current company are kept, and the job runs as the user who queued it. A transaction that queued jobs sends `NOTIFY sys_job` when it commits (PostgreSQL).
+- **States.** `pending` → `started` → `done`; a failure goes back to `pending` with `eta` 10 s, 20 s, 40 s … (at most an hour) later, or, after `max_retries` failures, to `failed`, the dead-letter state, with the traceback in `exc_info`. `UserError`s are deterministic and fail at once; `modora.jobs.RetryableJobError(seconds=…)` asks for a retry at a chosen time. `requeue()` and `cancel()` are the RPC actions; Settings › Technical › Jobs lists them.
+- **Workers** (`modora jobs -d acme --concurrency 4 [--queue q] [--once]`, or `modora run --job-workers N`, threads of the serving process). A worker claims the next due job with `UPDATE sys_job SET state = 'started' WHERE id = (SELECT id … WHERE state = 'pending' AND eta <= now ORDER BY priority, eta, id LIMIT 1 FOR UPDATE SKIP LOCKED) RETURNING id` and commits; it then runs the call in a new transaction and marks the job `done` in that same transaction, so the job's effects and its state commit together. Serialization failures and lock timeouts run the job again at once (5 times, random backoff), as for HTTP requests. Jobs `started` longer than `--timeout` (an hour) ago belong to a lost worker and are queued again. On PostgreSQL the workers wake on `NOTIFY sys_job`; on SQLite they poll every second, and job transactions use `BEGIN IMMEDIATE` (`registry.cursor(immediate=True)`), so a job that reads then writes waits for the single writer instead of failing.
+- **`sys.cron`**: `name, model, method, args, interval_number, interval_type (minutes … months), nextcall, lastcall, user_id, priority, queue, max_retries, active`. On each wake the dispatcher thread of every worker process queues one `sys.job` (queue `cron`) per due cron and moves `nextcall` to the first run after now, skipping missed ones; moving it is a compare-and-set on its old value, so one process queues each run. Crons call a method (private ones too: they are set by administrators); they never evaluate stored code. `run_now()` queues a run at once. `base` schedules the clean-up of bus messages (hourly), expired sessions, finished jobs (after 7 days), unreferenced file-store files (daily) and old wizard records (hourly).
+- **Tests.** `modora.tests.run_jobs(env, now=None, crons=False)` runs the due jobs that a test's transaction sees, each in a savepoint, as a worker would.
 
 ### 9.2 Reports
 ```python
@@ -693,7 +695,7 @@ modora shell   -d sqlite:///modora.db                       # default DB when -d
 modora run     -d postgresql://u:p@localhost/acme --workers 4 -i shop -u contact --dev reload
 modora module  install|upgrade|uninstall|list shop -d acme
 modora db      init|dump|load|drop|duplicate acme [--with-demo]
-modora jobs    -d acme --concurrency 4
+modora jobs    -d acme --concurrency 4 [--queue mail] [--once]
 modora test    -d sqlite:///test.db --tags /shop
 modora i18n    export|import shop --lang fr
 modora scaffold my_module ./addons

@@ -28,7 +28,6 @@ def test_help_lists_commands() -> None:
 @pytest.mark.parametrize(
     "argv",
     [
-        ["jobs"],
         ["test"],
         ["scaffold", "my_module"],
         ["i18n", "export", "shop", "--lang", "fr"],

@@ -17,7 +17,7 @@
 | P4 | `base` addon + shell | **M1: `modora shell` on SQLite and PostgreSQL** | ☑ (6/6; M1 reached; green on SQLite and PostgreSQL 18, 276 tests) |
 | P5 | Server, sessions, RPC, REST | — | ☑ (8/8; green on SQLite and PostgreSQL 18, 350+ tests) |
 | P6 | Views and React client | **M2: `contact` app usable in the browser** | ☑ (12/12; M2 reached; end-to-end tests green on SQLite and PostgreSQL 18) |
-| P7 | Platform services | — | ◐ (1/8) |
+| P7 | Platform services | — | ◐ (3/8) |
 | P8 | Reference apps | **M3: `shop` app: order → confirm → PDF → email** | ☐ |
 | P9 | Performance and Rust | **M4: published benchmarks** | ☐ |
 | P10 | Release | **M5: `uv add modora` on PyPI** | ☐ |
@@ -97,8 +97,8 @@
 
 ## P7: Platform services
 - [x] **P7.1** Bus: Starlette WebSocket + `LISTEN/NOTIFY` (PostgreSQL) / polling (SQLite). (`sys.bus` in `base`: messages inserted in one statement before commit, `pg_notify` on PostgreSQL; `modora.db.listen.Listener` and the per-database `modora.bus.BusHub` thread; `/websocket` with cookie (same origin) or API key authentication, `last` catch-up and `sys.bus._check_channels`; `sys.bus.poll` RPC; `bus` client in `@modora/core`; checked with Granian in `tests/cli/test_run.py`.)
-- [ ] **P7.2** `sys.job` queue, `with_delay()`, `modora jobs` workers, retries, dead-letter state.
-- [ ] **P7.3** `sys.cron` on job workers.
+- [x] **P7.2** `sys.job` queue, `with_delay()`, `modora jobs` workers, retries, dead-letter state. (`modora.jobs.JobRunner`: claim with `FOR UPDATE SKIP LOCKED`, run and mark done in one transaction, backoff retries, `failed` dead letter, `RetryableJobError`, lost-job recovery, `NOTIFY sys_job` wake-ups, `BEGIN IMMEDIATE` job transactions on SQLite; `modora jobs [--once]`, `modora run --job-workers`; `modora.tests.run_jobs`; Jobs screens in Settings › Technical.)
+- [x] **P7.3** `sys.cron` on job workers. (Due crons queue one job each through a compare-and-set on `nextcall`, missed runs skipped; `run_now`; maintenance crons for the bus, sessions, jobs, the file store and wizards.)
 - [ ] **P7.4** Reports: `modora.report` components → Typst PDF / HTML; report actions in the client.
 - [ ] **P7.5** `mail` addon: messages, followers, activities, a chatter mixin, minijinja templates, SMTP sending through jobs.
 - [ ] **P7.6** i18n: `_()`/`_lt()`, `.po` per module, translated fields, view-term extraction, `modora i18n import|export`.

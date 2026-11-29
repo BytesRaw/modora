@@ -17,6 +17,8 @@ RECORDS = [
     action("action_views", "Views", "sys.view", path="views"),
     action("action_menus", "Menus", "sys.menu", path="menus"),
     action("action_actions", "Actions", "sys.action", path="actions"),
+    action("action_jobs", "Jobs", "sys.job", path="jobs"),
+    action("action_crons", "Scheduled actions", "sys.cron", path="scheduled-actions"),
     menu("menu_settings", "Settings", sequence=900, groups=ADMIN, icon="base/icons/settings.svg"),
     menu("menu_users_companies", "Users & Companies", parent="menu_settings", sequence=10),
     menu("menu_users", "Users", parent="menu_users_companies", action="action_users", sequence=10),
@@ -36,4 +38,7 @@ RECORDS = [
     menu("menu_menus", "Menus", parent="menu_technical", action="action_menus", sequence=50),
     menu("menu_actions", "Actions", parent="menu_technical", action="action_actions",
          sequence=60),
+    menu("menu_jobs", "Jobs", parent="menu_technical", action="action_jobs", sequence=70),
+    menu("menu_crons", "Scheduled actions", parent="menu_technical", action="action_crons",
+         sequence=80),
 ]  # fmt: skip

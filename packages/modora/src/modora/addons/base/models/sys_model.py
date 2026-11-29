@@ -8,7 +8,7 @@ relation table, so the loader can drop what a removed model or field leaves behi
 
 from __future__ import annotations
 
-from modora.orm import fields, models
+from modora.orm import api, fields, models
 
 
 class SysModel(models.Model):
@@ -26,6 +26,17 @@ class SysModel(models.Model):
     field_ids = fields.One2many("sys.model.field", "model_id", string="Fields")
 
     _name_unique = models.UniqueIndex("name", message="Model names must be unique.")
+
+    @api.private
+    def _vacuum_transients(self) -> int:
+        """Delete old records of every transient model (a scheduled action); returns how
+        many."""
+        registry = self.env.registry
+        return sum(
+            self.env[name]._transient_vacuum()
+            for name, cls in registry.items()
+            if cls._transient and not cls._abstract
+        )
 
 
 class SysModelField(models.Model):

@@ -293,6 +293,28 @@ class BaseModel(ClientMethods):
             self.env, self._ids, self._ids if prefetch_ids is None else prefetch_ids
         )
 
+    @api.private
+    def with_delay(
+        self,
+        *,
+        priority: int = 10,
+        eta: Any = None,
+        queue: str = "default",
+        max_retries: int = 5,
+        description: str | None = None,
+    ) -> Any:
+        """Call a method later, in a job worker: ``records.with_delay().action_send()``
+        queues a ``sys.job`` (returned by the call) that runs ``action_send()`` on these
+        records, as this user, once ``eta`` (a datetime, timedelta or seconds) has passed.
+        Arguments must be JSON values or recordsets (:mod:`modora.jobs`)."""
+        from modora.jobs import DelayedRecordset
+
+        return DelayedRecordset(
+            self,
+            {"priority": priority, "eta": eta, "queue": queue, "max_retries": max_retries,
+             "description": description},
+        )  # fmt: skip
+
     # ================================================================ recordset operations
     @api.private
     def ensure_one(self) -> Self:

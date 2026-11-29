@@ -131,9 +131,10 @@ class Registry(Mapping[str, type[BaseModel]]):
         return f"<Registry {self.database.name} ({len(self.models)} models)>"
 
     # ------------------------------------------------------------ transactions
-    def cursor(self) -> Cursor:
-        """A new cursor on the database, attached to this registry."""
-        cr = self.database.cursor()
+    def cursor(self, *, immediate: bool = False) -> Cursor:
+        """A new cursor on the database, attached to this registry (``immediate``: see
+        :meth:`modora.db.Database.cursor`)."""
+        cr = self.database.cursor(immediate=immediate)
         cr.registry = self
         return cr
 

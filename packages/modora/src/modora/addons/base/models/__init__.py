@@ -11,7 +11,9 @@ from modora.addons.base.models.sys_access import SysAccess
 from modora.addons.base.models.sys_attachment import SysAttachment
 from modora.addons.base.models.sys_bus import SysBus
 from modora.addons.base.models.sys_config import SysConfig
+from modora.addons.base.models.sys_cron import SysCron
 from modora.addons.base.models.sys_external_id import SysExternalId
+from modora.addons.base.models.sys_job import SysJob
 from modora.addons.base.models.sys_lang import SysLang
 from modora.addons.base.models.sys_model import SysModel, SysModelField
 from modora.addons.base.models.sys_module import SysModule, SysModuleDependency
@@ -28,7 +30,9 @@ MODELS = [
     SysAttachment,
     SysBus,
     SysConfig,
+    SysCron,
     SysExternalId,
+    SysJob,
     SysLang,
     SysModel,
     SysModelField,
@@ -53,7 +57,9 @@ __all__ = [
     "SysAttachment",
     "SysBus",
     "SysConfig",
+    "SysCron",
     "SysExternalId",
+    "SysJob",
     "SysLang",
     "SysMenu",
     "SysModel",

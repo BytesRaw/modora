@@ -16,7 +16,7 @@ from modora.db import Cursor
 if TYPE_CHECKING:
     from modora.orm import Environment, Registry
 
-__all__ = ["QueryCountError", "assert_query_count", "rollback_env"]
+__all__ = ["QueryCountError", "assert_query_count", "rollback_env", "run_jobs"]
 
 
 class QueryCountError(AssertionError):
@@ -55,3 +55,38 @@ def rollback_env(
         yield Environment(cr, uid, context, su)
     finally:
         cr.close()
+
+
+def run_jobs(env: Environment, *, limit: int = 100, now: Any = None, crons: bool = False) -> int:
+    """Run the due ``sys.job`` jobs that ``env``'s transaction sees (its own, uncommitted ones
+    too), each in a savepoint, as a worker would; returns how many ran (done or failed).
+
+    ``now`` (a datetime) runs jobs due by then, e.g. retries scheduled later; ``crons=True``
+    first queues the due ``sys.cron`` actions.
+    """
+    from modora.jobs import perform, record_failure
+    from modora.orm import SUPERUSER_ID, Environment
+    from modora.orm.fields import Datetime
+
+    cr = env.cr
+    root = Environment(cr, SUPERUSER_ID, {}, su=True)
+    if crons:
+        root["sys.cron"]._schedule_due(now)
+    ran = 0
+    while ran < limit:
+        root.flush_all()
+        job = root["sys.job"].search(
+            [("state", "=", "pending"), ("eta", "<=", now or Datetime.now())],
+            order="priority, eta, id",
+            limit=1,
+        )
+        if not job:
+            break
+        try:
+            with cr.savepoint():
+                perform(cr, job.id)
+        except Exception as exc:
+            record_failure(cr, job.id, exc)
+        ran += 1
+    env.invalidate_all()
+    return ran

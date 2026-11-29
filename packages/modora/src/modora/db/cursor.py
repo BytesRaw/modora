@@ -18,6 +18,7 @@ from modora.tools import json as fast_json
 
 __all__ = ["Callbacks", "Cursor", "Database", "TransactionHooks"]
 
+IMMEDIATE_KEY = "modora_immediate"
 _SCHEMA_NAME = re.compile(r"^[a-z_][a-z0-9_]{0,62}$")
 
 
@@ -75,9 +76,15 @@ class Database:
             return database.replace("\\", "/").rsplit("/", 1)[-1].removesuffix(".db")
         return database
 
-    def cursor(self) -> Cursor:
-        """Open a cursor; it starts a transaction right away."""
-        return Cursor(self)
+    def cursor(self, *, immediate: bool = False) -> Cursor:
+        """Open a cursor; it starts a transaction right away.
+
+        ``immediate=True`` takes SQLite's write lock when each transaction begins
+        (``BEGIN IMMEDIATE``), so a transaction that reads and then writes waits for other
+        writers instead of failing; it changes nothing on PostgreSQL. Use it for short
+        transactions that will write, such as jobs.
+        """
+        return Cursor(self, immediate=immediate)
 
     def dispose(self) -> None:
         """Close all pooled connections."""
@@ -102,7 +109,8 @@ def _setup_sqlite(engine: Engine) -> None:
 
     @event.listens_for(engine, "begin")
     def _on_begin(connection: Connection) -> None:
-        connection.exec_driver_sql("BEGIN")
+        immediate = connection.info.get(IMMEDIATE_KEY)
+        connection.exec_driver_sql("BEGIN IMMEDIATE" if immediate else "BEGIN")
 
 
 class Callbacks:
@@ -154,11 +162,13 @@ class Cursor:
     on success, rolls back on error and closes.
     """
 
-    def __init__(self, database: Database) -> None:
+    def __init__(self, database: Database, *, immediate: bool = False) -> None:
         self.database = database
         self.dialect: str = database.dialect
         self.query_count = 0
         self._conn: Connection = database.engine.connect()
+        if immediate:
+            self._conn.info[IMMEDIATE_KEY] = True
         # count real round trips (a batched insert sends one statement per page of rows)
         event.listen(self._conn, "before_cursor_execute", self._count_statement)
         self._conn.begin()
@@ -195,7 +205,7 @@ class Cursor:
         return result
 
     def _count_statement(self, _conn: Any, _cursor: Any, statement: str, *_: Any) -> None:
-        if statement != "BEGIN":  # transaction control is not a query
+        if not statement.startswith("BEGIN"):  # transaction control is not a query
             self.query_count += 1
 
     def _last(self) -> Result[Any]:
@@ -299,6 +309,7 @@ class Cursor:
         try:
             self._conn.rollback()
         finally:
+            self._conn.info.pop(IMMEDIATE_KEY, None)
             self._conn.close()
             self.closed = True
             self._result = None

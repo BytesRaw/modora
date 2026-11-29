@@ -104,8 +104,14 @@ def _finite(value: Any) -> Any:
     return value
 
 
-def loads(data: bytes | bytearray | memoryview | str) -> Any:
-    """Parse JSON from bytes or text."""
+def loads(data: bytes | bytearray | memoryview | str | float) -> Any:
+    """Parse JSON from bytes or text.
+
+    Numbers pass through unchanged: SQLite gives ``JSON`` columns numeric affinity, so a
+    stored JSON number reads back already converted.
+    """
+    if isinstance(data, int | float):
+        return data
     if _orjson is not None:
         return _orjson.loads(data)
     if isinstance(data, memoryview):
