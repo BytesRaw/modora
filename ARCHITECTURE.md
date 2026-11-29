@@ -1,6 +1,6 @@
 # Modora Architecture
 
-> **Status:** the database layer, the ORM core (§4), the module system (§5, §7), the `base` and `locale` addons (§5.6), the `db`/`module`/`shell`/`run` commands (§9.5) the HTTP server with sessions, RPC, REST and file transfer (§3.1, §8), views (§6), the React client with the `contact` app (§10) and the platform services (§9: jobs, cron, reports, mail, i18n, the bus, import/export, `modora test`) are implemented (PLAN P2–P7); the reference apps are next. Implementation order and progress are in [`PLAN.md`](PLAN.md).
+> **Status:** the database layer, the ORM core (§4), the module system (§5, §7), the `base` and `locale` addons (§5.6), the `db`/`module`/`shell`/`run` commands (§9.5) the HTTP server with sessions, RPC, REST and file transfer (§3.1, §8), views (§6), the React client with the `contact` app (§10) and the platform services (§9: jobs, cron, reports, mail, i18n, the bus, import/export, `modora test`) are implemented (PLAN P2–P7), with the `shop` and `shop_discount` reference apps (P8, milestone M3). Implementation order and progress are in [`PLAN.md`](PLAN.md).
 
 ---
 
@@ -800,7 +800,7 @@ The page's import map points `react`, `react/jsx-runtime`, `react-dom` and `@mod
 * `modora web build [--force]` runs the same build on demand;
 * the wheel and sdist build hook (`packages/modora/hatch_build.py`, which loads `webclient.py` by path) builds the client when it is missing or out of date, and fails the build if there is no bundle and nothing to build it with. A wheel built from the sdist uses the bundle the sdist carries. Editable installs (`uv sync`) skip the hook.
 
-CI builds the client once (types, unit tests, build), checks that the wheel built with it serves `/web` from a clean environment without Node, and runs the Playwright end-to-end tests (`frontend/e2e`: contacts, the example addon widget) against a real server on SQLite and on PostgreSQL.
+CI builds the client once (types, unit tests, build), checks that the wheel built with it serves `/web` from a clean environment without Node, and runs the Playwright end-to-end tests (`frontend/e2e`: contacts, the example addon widget, the shell, import/export, and the shop's order → confirm → PDF → email flow with a job worker) against a real server on SQLite and on PostgreSQL.
 
 The `web` addon (auto-installed with `base`) serves `GET /web` (the page), `GET /web/static/<addon>/<path>` (files of an installed addon's `static/` folder: hashed `assets/` files cached for a year, others revalidated) and redirects `/` to `/web`; these routes need no database, so the login page loads before one is chosen.
 

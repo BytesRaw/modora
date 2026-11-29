@@ -38,6 +38,9 @@ if (pgUrl) {
   db = `sqlite:///${join(mkdtempSync(join(tmpdir(), "modora-e2e-")), "e2e.db")}`;
 }
 const modora = "uv run --project .. modora";
+// the shop's confirmation emails go to files in a temporary data folder (P8.3)
+const dataDir = mkdtempSync(join(tmpdir(), "modora-e2e-data-"));
+const fileTransport = `env["sys.config"].set_param("mail.transport", "file"); env.cr.commit()`;
 
 export default defineConfig({
   testDir: "e2e",
@@ -47,11 +50,12 @@ export default defineConfig({
   use: { baseURL: `http://127.0.0.1:${port}`, trace: "retain-on-failure" },
   webServer: {
     // only the test database: a PostgreSQL server may hold others
-    env: { MODORA_DBFILTER: pgUrl ? `^${new URL(pgUrl).pathname.slice(1)}$` : ".*" },
+    env: { MODORA_DBFILTER: pgUrl ? `^${new URL(pgUrl).pathname.slice(1)}$` : ".*", MODORA_DATA_DIR: dataDir },
     // --no-build: the client under test is the one `pnpm build` (or CI) produced
     command:
-      `${modora} db init -d '${db}' -i contact -i widget_example --with-demo --admin-password admin && ` +
-      `${modora} run -d '${db}' --no-build --host 127.0.0.1 --port ${port}`,
+      `${modora} db init -d '${db}' -i contact -i widget_example -i shop --with-demo --admin-password admin && ` +
+      `echo '${fileTransport}' | ${modora} shell -d '${db}' && ` +
+      `${modora} run -d '${db}' --no-build --job-workers 1 --host 127.0.0.1 --port ${port}`,
     url: `http://127.0.0.1:${port}/web/health`,
     timeout: 120_000,
     reuseExistingServer: false,

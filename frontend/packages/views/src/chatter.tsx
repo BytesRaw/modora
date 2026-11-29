@@ -7,7 +7,7 @@
 
 import { bus, call } from "@modora/core";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { type FormEvent, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 
 interface ChatterMessage {
   id: number;
@@ -82,8 +82,8 @@ export function Chatter({ model, id, context }: ChatterProps) {
     }
   };
 
-  const post = async (event: FormEvent) => {
-    event.preventDefault();
+  // the chatter sits inside the record's <form>: its composers are not forms of their own
+  const post = async () => {
     if (!text.trim() || !mode) return;
     if (await run(() => call(model, "message_post", { ids: [id], args: [text], kwargs: { message_type: mode }, context }))) {
       setText("");
@@ -91,8 +91,7 @@ export function Chatter({ model, id, context }: ChatterProps) {
     }
   };
 
-  const schedule = async (event: FormEvent) => {
-    event.preventDefault();
+  const schedule = async () => {
     if (!summary.trim()) return;
     const ok = await run(() =>
       call(model, "activity_schedule", { ids: [id], args: [summary], kwargs: deadline ? { date_deadline: deadline } : {}, context }),
@@ -142,7 +141,14 @@ export function Chatter({ model, id, context }: ChatterProps) {
       </div>
       {search !== null ? (
         <div className="md-chatter-follow">
-          <input aria-label="Add a follower" placeholder="Contact name…" value={search} autoFocus onChange={(e) => setSearch(e.target.value)} />
+          <input
+            aria-label="Add a follower"
+            placeholder="Contact name…"
+            value={search}
+            autoFocus
+            onChange={(e) => setSearch(e.target.value)}
+            onKeyDown={(e) => e.key === "Enter" && e.preventDefault()}
+          />
           {matches.map(([contactId, name]) => (
             <button
               key={contactId}
@@ -161,7 +167,7 @@ export function Chatter({ model, id, context }: ChatterProps) {
         </div>
       ) : null}
       {mode ? (
-        <form className="md-composer" onSubmit={post}>
+        <div className="md-composer" role="group" aria-label={mode === "comment" ? "New message" : "New note"}>
           <textarea
             aria-label={mode === "comment" ? "Message" : "Note"}
             placeholder={mode === "comment" ? "Write to the followers…" : "Log an internal note…"}
@@ -169,19 +175,30 @@ export function Chatter({ model, id, context }: ChatterProps) {
             onChange={(e) => setText(e.target.value)}
             rows={3}
           />
-          <button type="submit" className="md-button md-primary" disabled={busy || !text.trim()}>
+          <button type="button" className="md-button md-primary" disabled={busy || !text.trim()} onClick={post}>
             {mode === "comment" ? "Send" : "Log"}
           </button>
-        </form>
+        </div>
       ) : null}
       {planning ? (
-        <form className="md-composer" onSubmit={schedule}>
-          <input aria-label="Activity summary" placeholder="What to do…" value={summary} onChange={(e) => setSummary(e.target.value)} />
+        <div className="md-composer" role="group" aria-label="New activity">
+          <input
+            aria-label="Activity summary"
+            placeholder="What to do…"
+            value={summary}
+            onChange={(e) => setSummary(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                schedule();
+              }
+            }}
+          />
           <input aria-label="Due date" type="date" value={deadline} onChange={(e) => setDeadline(e.target.value)} />
-          <button type="submit" className="md-button md-primary" disabled={busy || !summary.trim()}>
+          <button type="button" className="md-button md-primary" disabled={busy || !summary.trim()} onClick={schedule}>
             Schedule
           </button>
-        </form>
+        </div>
       ) : null}
       {error ? (
         <div className="md-error" role="alert">
