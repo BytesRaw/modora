@@ -11,8 +11,8 @@
 | Phase | Goal | Milestone | Status |
 |---|---|---|---|
 | P0 | Decisions | — | ☑ (8/8) |
-| P1 | Repository and tooling | — | ◐ (4/6, P1.3 + P1.6 wait for the first CI run) |
-| P2 | ORM core | — | ◐ (11/12; green on SQLite and PostgreSQL 17, 184 tests; P2.12 waits for the first CI run) |
+| P1 | Repository and tooling | — | ☑ (6/6; CI green on GitHub) |
+| P2 | ORM core | — | ☑ (12/12; green on SQLite and PostgreSQL 17, 184 tests; CI A/B bench gate green) |
 | P3 | Module system and data loader | — | ☑ (5/5; green on SQLite and PostgreSQL 17) |
 | P4 | `base` addon + shell | **M1: `modora shell` on SQLite and PostgreSQL** | ☑ (6/6; M1 reached; green on SQLite and PostgreSQL 18, 276 tests) |
 | P5 | Server, sessions, RPC, REST | — | ☑ (8/8; green on SQLite and PostgreSQL 18, 350+ tests) |
@@ -37,10 +37,10 @@
 ## P1: Repository and tooling
 - [x] **P1.1** uv workspace: `packages/modora` (core, src layout), `addons/*` (separately packaged addons; first-party addons are built into `modora`, ARCHITECTURE §5.1), `tools/`. `frontend/` is created in P6.4. *Done when:* `uv sync` works on a clean checkout.
 - [x] **P1.2** ruff, pyright (basic), pytest (+ xdist, cov; `--db` sqlite/pg switch in root `conftest.py`), pre-commit (local hooks), `.editorconfig`. *Done when:* `uv run ruff check` and `uv run pytest` pass on the skeleton.
-- [~] **P1.3** CI matrix (`.github/workflows/ci.yml` written, license job runs `tools/check_licenses.py` (passes locally); waiting for the first green run on GitHub): Python 3.13 / 3.14 / 3.14t × SQLite / PostgreSQL 16, on Linux and Windows, plus a dependency license check (OSI-approved only). *Done when:* a green CI run.
+- [x] **P1.3** CI matrix (`.github/workflows/ci.yml`; green on GitHub from `47aa204`): SQLite with Python 3.13 / 3.14 on Linux and Windows and 3.14t on Linux, PostgreSQL 16 with 3.14 on Linux, plus a dependency license check (OSI-approved only, `tools/check_licenses.py`). *Done when:* a green CI run.
 - [x] **P1.4** Typer CLI skeleton (+ `modora config`, which prints the effective config and each value's source): `--version`, plus `shell`, `run`, `module`, `db`, `jobs`, `test`, `i18n`, `scaffold` stubs. *Done when:* `uv run modora --help` lists them.
 - [x] **P1.5** Config loader (`modora.config`): CLI > `MODORA_*` env > `modora.conf` (INI) > defaults. *Done when:* precedence unit tests pass.
-- [~] **P1.6** Benchmark harness `tools/bench/` (`run.py` prints one table, saves JSON, compares with a baseline; `bench_pg.py` adds PostgreSQL, run locally on PostgreSQL 17, results in ARCHITECTURE §12; the CI `bench` job uploads the results; waiting for the first CI run) (SQLAlchemy ORM vs Core vs raw, JSON encoders, descriptor access, view inheritance, Typst), with **PostgreSQL** runs added. *Done when:* `uv run python tools/bench/run.py` prints a table and CI keeps the results.
+- [x] **P1.6** Benchmark harness `tools/bench/` (`run.py` prints one table, saves JSON, compares with a baseline; `bench_pg.py` adds PostgreSQL, run locally on PostgreSQL 17, results in ARCHITECTURE §12; the CI `bench` job uploads `bench-results-<sha>`, kept 90 days) (SQLAlchemy ORM vs Core vs raw, JSON encoders, descriptor access, view inheritance, Typst), with **PostgreSQL** runs added. *Done when:* `uv run python tools/bench/run.py` prints a table and CI keeps the results.
 
 ## P2: ORM core
 - [x] **P2.1 DB layer:** `modora.db` Cursor over SQLAlchemy Core connections (psycopg 3 / sqlite3): `execute`, fetch*, savepoints, commit/rollback, pre/post-commit hooks, `modora.db.errors`, the `sql()` helper with named binds. *Done when:* the cursor test suite is green on both DBs.
@@ -54,7 +54,7 @@
 - [x] **P2.9 Constraints and onchange:** `@api.constrains`, `models.Constraint`/`Index`/`UniqueIndex` table objects, `@api.onchange` + the `onchange()` RPC on new records. *Done when:* the tests pass.
 - [x] **P2.10 Schema sync:** SQLAlchemy `Inspector` + DDL: create/alter tables and columns, m2m tables, FKs with `ondelete`, indexes, constraints; drop on uninstall. *Done when:* a model change is applied idempotently on both DBs.
 - [x] **P2.11 Access control** (minimal `auth.user`, `auth.group`, `sys.access`, `sys.external_id` in `modora/addons/base`; P4.1 completes them): `sys.access` (operations + domain), enforcement in CRUD/search, field `groups=`, `@api.private`/`@api.readonly`. *Done when:* the access tests pass.
-- [~] **P2.12 Performance contracts** (`assert_query_count` contracts on 10k records in `tests/orm/test_performance.py`; `tools/bench/bench_orm.py` + `baseline.json`, CI gate: `tools/bench/ab.py` runs the suites of the commit and of a reference commit (`baseline.json` `meta.reference`) on the same runner, fastest of 3 rounds, since recorded timings did not carry over between runners; it caught `unlink` 1.4x slower from the `unnest` id lookup, fixed; waiting for a green CI run): `assertQueryCount`, baselines for create/read/write/compute of 10k records. *Done when:* CI fails on a regression of more than 20%.
+- [x] **P2.12 Performance contracts** (`assert_query_count` contracts on 10k records in `tests/orm/test_performance.py`; `tools/bench/bench_orm.py` + `baseline.json`, CI gate: `tools/bench/ab.py` runs the suites of the commit and of a reference commit (`baseline.json` `meta.reference`) on the same runner, fastest of 3 rounds, since recorded timings did not carry over between runners; it caught `unlink` 1.4x slower from the `unnest` id lookup, fixed; green on GitHub): `assertQueryCount`, baselines for create/read/write/compute of 10k records. *Done when:* CI fails on a regression of more than 20%.
 
 ## P3: Module system and data loader
 - [x] **P3.1 Discovery:** entry points (`modora.addons`) ∪ `--addons-path`; `modora.addons.__path__` extension (`modora.modules.discovery`; addons-path folders win over installed addons; `base` is declared as an entry point of the `modora` distribution). *Done when:* an addon from a wheel and one from a folder both import as `modora.addons.<name>`.
