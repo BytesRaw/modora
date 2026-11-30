@@ -120,7 +120,7 @@ Granian ─► Starlette ─► Server.endpoint (modora.http.server)
 ### 3.2 Process model
 | Process | Command | Role |
 |---|---|---|
-| HTTP workers | `modora run --workers N` | Granian worker processes, each with a thread pool for sync handlers |
+| HTTP workers | `modora run --workers N` | Granian worker processes, each with a thread pool for sync handlers; a worker that exits unexpectedly (e.g. killed when memory runs out) is replaced, the others keep serving |
 | Job workers | `modora jobs --concurrency M` (or `run --job-workers M`) | Queued jobs and due crons |
 | Shell | `modora shell -d …` | IPython/ptpython with `env` |
 

@@ -193,3 +193,27 @@ def test_run_serves_rpc(cli, db_urls, tmp_path: Path):
             process.wait()
         if process.stdout:
             process.stdout.close()
+
+
+def test_granian_replaces_workers_that_die(monkeypatch):
+    """One worker killed (out of memory, a native crash) must not stop the whole server."""
+    import granian
+
+    from modora.config import Config
+    from modora.http.serve import serve
+    from modora.http.server import CONFIG_ENV
+
+    options = {}
+
+    class FakeGranian:
+        def __init__(self, target, **kwargs):
+            options.update(kwargs)
+
+        def serve(self):
+            pass
+
+    monkeypatch.setattr(granian, "Granian", FakeGranian)
+    monkeypatch.setenv(CONFIG_ENV, "")  # serve() sets it: restored after the test
+    serve(Config.load({"workers": 4}, environ={}), server="granian")
+    assert options["respawn_failed_workers"] is True
+    assert options["workers"] == 4

@@ -46,7 +46,10 @@ def serve(config: Config, *, server: ServerKind = "granian") -> None:
     from granian.constants import Interfaces
     from granian.log import LogLevels
 
+    # a worker that dies (killed when memory runs out, a crash in native code) is replaced;
+    # without this, Granian stops the whole server when any worker exits
     Granian(
         APP_FACTORY, address=host, port=port, interface=Interfaces.ASGI, workers=workers,
         factory=True, log_level=LogLevels(log_level), log_access=log_level == "debug",
+        respawn_failed_workers=True,
     ).serve()  # fmt: skip
