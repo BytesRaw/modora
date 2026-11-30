@@ -627,7 +627,7 @@ wheels = [
 
 [[package]]
 name = "modora"
-version = "0.0.1"
+version = "0.1.0"
 source = { editable = "packages/modora" }
 dependencies = [
     { name = "argon2-cffi" },

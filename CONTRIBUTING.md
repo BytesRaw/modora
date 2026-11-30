@@ -92,7 +92,28 @@ uv run pytest --db=pg
 - `orjson` for JSON, `msgspec` for validating external payloads, `pathlib` for paths.
 - Line length 100; `ruff format` decides formatting.
 
-## 5. Reporting security issues
+## 5. Releasing
+
+The `modora` package goes to [PyPI](https://pypi.org/project/modora/) from
+`.github/workflows/release.yml`, through PyPI trusted publishing (no API token).
+
+Versions follow [Semantic Versioning](https://semver.org/).
+
+1. Set the new version in `packages/modora/pyproject.toml` (`version`) and
+   `packages/modora/src/modora/__init__.py` (`__version__`).
+2. In [`CHANGELOG.md`](CHANGELOG.md), give that version its section (`## [0.1.0] - 2026-12-01`)
+   with the changes since the last release, then merge it all to `main`.
+3. Publish a GitHub release whose tag is that version, `v0.1.0` or `0.1.0`, with the
+   changelog section as its notes.
+4. The workflow builds the web client, the sdist and the wheel, checks them, installs the
+   wheel in a clean environment, publishes to PyPI (environment `pypi`) and attaches the
+   files to the release. It fails without publishing if the tag, the version and the
+   changelog do not agree.
+
+To check the build without publishing, run the workflow by hand (Actions > Release > Run
+workflow).
+
+## 6. Reporting security issues
 
 Please do not open public issues for security problems. Contact the maintainers privately
 through the repository's security advisory page, and we will respond as quickly as we can.

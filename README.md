@@ -5,10 +5,24 @@ You declare models as Python classes, extend them from other modules without for
 work with whole recordsets at a time. Modora handles caching, batch fetching, computed fields,
 access control and the database schema for you.
 
-> **Status: pre-alpha.** The ORM core, the module system, the `base` and `locale` addons, the
-> `modora db|module|shell` commands and the HTTP server (sessions, RPC, REST with OpenAPI,
-> file downloads and uploads) run on SQLite and PostgreSQL. The React client and platform
-> services are still being built; see [`PLAN.md`](PLAN.md).
+> **Status: pre-alpha.** The ORM core, the module system, the built-in addons (`base`,
+> `locale`, `contact`, `mail`, `web`), the command line, the HTTP server (sessions, RPC, REST
+> with OpenAPI), the React client and the platform services (jobs, cron, reports, email,
+> translations, import/export) run on SQLite and PostgreSQL. APIs may still change between
+> releases; see [`PLAN.md`](PLAN.md) and [`CHANGELOG.md`](CHANGELOG.md).
+
+## Install
+
+Modora needs Python 3.13 or newer. It is published on [PyPI](https://pypi.org/project/modora/)
+with its built-in addons and the prebuilt web client:
+
+```bash
+pip install modora                 # SQLite works out of the box
+pip install "modora[postgresql]"   # adds psycopg's binary driver for PostgreSQL
+```
+
+Or with [uv](https://docs.astral.sh/uv/): `uv add modora`. To work on Modora itself, see the
+quick start below.
 
 ## Why Modora
 

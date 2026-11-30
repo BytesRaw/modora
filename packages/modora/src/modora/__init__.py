@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Modora: an open-source Python framework for modular business applications."""
 
-__version__ = "0.0.1"
+__version__ = "0.1.0"
 
 from modora import ui
 from modora.orm import Command, api, fields, models

@@ -20,7 +20,7 @@
 | P7 | Platform services | — | ☑ (8/8; green on SQLite and PostgreSQL 18) |
 | P8 | Reference apps | **M3: `shop` app: order → confirm → PDF → email** | ◐ (3/4; M3 reached; end-to-end tests green on SQLite and PostgreSQL 18) |
 | P9 | Performance and Rust | **M4: published benchmarks** | ◐ (6/7; M4 reached; P9.7 in progress) |
-| P10 | Release | **M5: `uv add modora` on PyPI** | ☐ |
+| P10 | Release | **M5: `uv add modora` on PyPI** | ◐ (0/4; P10.4 ready for the first release) |
 
 ---
 
@@ -125,4 +125,4 @@ These prove the framework and serve as documentation by example.
 - [ ] **P10.1** Docs site: getting started, ORM guide, module guide, `ui.*` reference, API reference, deployment.
 - [ ] **P10.2** `modora scaffold` templates (pyproject + manifest + a model file with its fields, methods and views (ARCHITECTURE §5.3) + access + test).
 - [ ] **P10.3** Docker image (Granian + PostgreSQL), production config guide.
-- [ ] **P10.4** Publish `modora` (with its built-in addons) to PyPI from a Bytesraw PyPI organization (trusted publishing), SemVer, changelog. **→ M5**
+- [~] **P10.4** Publish `modora` (with its built-in addons) to PyPI from a Bytesraw PyPI organization (trusted publishing), SemVer, changelog. **→ M5** (Ready for the first release, 0.1.0: `.github/workflows/release.yml` builds the web client, the sdist and the wheel, checks and installs them, and publishes to PyPI through trusted publishing (environment `pypi`) when a GitHub release is published; the tag, the version and `CHANGELOG.md` must agree. Release steps in CONTRIBUTING §5. Left: publish the first release.)
