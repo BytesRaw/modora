@@ -19,7 +19,7 @@ build it from TSX with Vite in library mode, marking `react`, `react/jsx-runtime
 export default defineConfig({
   build: {
     lib: { entry: "src/index.tsx", formats: ["es"], fileName: () => "widget_example.js" },
-    outDir: "modora/addons/widget_example/static/dist",
+    outDir: "static/dist",
     rollupOptions: { external: ["react", "react/jsx-runtime", "@modora/web"] },
   },
 });

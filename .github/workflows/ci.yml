@@ -88,7 +88,7 @@ jobs:
           retention-days: 7
 
   wheel:
-    name: the wheel serves the web client (no Node at runtime)
+    name: the wheels serve the web client and the example addons (no Node at runtime)
     runs-on: ubuntu-latest
     needs: frontend
     steps:
@@ -101,18 +101,26 @@ jobs:
           name: web-client
           path: packages/modora/src/modora/addons/web/static/dist
       - run: uv build --package modora --wheel -o wheel
-      - name: install the wheel in a clean environment and serve the client
+      # the example addons' project folders are the addons: their wheels map them to
+      # modora/addons/<name>/, which the editable installs of the test jobs never exercise
+      - run: |
+          for package in modora-shop modora-shop-discount modora-widget-example; do
+            uv build --package "$package" --wheel -o wheel
+          done
+      - name: install the wheels in a clean environment and serve the client
         run: |
           uv venv --python 3.14 "$RUNNER_TEMP/env"
-          VIRTUAL_ENV="$RUNNER_TEMP/env" uv pip install wheel/modora-*.whl
+          VIRTUAL_ENV="$RUNNER_TEMP/env" uv pip install wheel/*.whl
           cd "$RUNNER_TEMP"
           bin="$RUNNER_TEMP/env/bin"
-          env -i HOME="$HOME" PATH="$bin" "$bin/modora" db init -d "sqlite:///$RUNNER_TEMP/w.db" -i contact --admin-password admin
+          env -i HOME="$HOME" PATH="$bin" "$bin/modora" db init -d "sqlite:///$RUNNER_TEMP/w.db" -i shop_discount -i widget_example --admin-password admin
           env -i HOME="$HOME" PATH="$bin" "$bin/modora" run -d "sqlite:///$RUNNER_TEMP/w.db" --port 8069 &
           for i in $(seq 1 60); do curl -sf http://127.0.0.1:8069/web/health && break; sleep 1; done
           curl -sf http://127.0.0.1:8069/web | grep -q importmap
           curl -sf -o /dev/null http://127.0.0.1:8069/web/static/web/dist/modora-web.js
           curl -sf -o /dev/null http://127.0.0.1:8069/web/static/web/dist/THIRD-PARTY-LICENSES.txt
+          curl -sf -o /dev/null http://127.0.0.1:8069/web/static/widget_example/dist/widget_example.js
+          curl -sf -o /dev/null http://127.0.0.1:8069/web/static/shop/icons/app.svg
 
   e2e:
     name: web client end to end (${{ matrix.db }})

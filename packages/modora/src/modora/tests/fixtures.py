@@ -15,15 +15,21 @@ Tests marked ``@pytest.mark.pg`` are skipped unless ``MODORA_TEST_PG_URL`` is se
 
 Fixtures: ``db_kind``, ``db_url``, ``pg_url``, ``new_database`` (a context-manager factory),
 ``database`` (one per test) and ``install_modules`` (a fresh database with modules installed).
+
+Test files inside an addon folder (one holding ``__manifest__.py``) are imported as
+``modora.addons.<name>.…``, whatever the folders above the addon are called, so the addon's
+code is never imported a second time under another name.
 """
 
 from __future__ import annotations
 
+import importlib
 import os
 import uuid
 from collections.abc import Callable, Iterable, Iterator
 from contextlib import AbstractContextManager, contextmanager, suppress
 from pathlib import Path
+from types import ModuleType
 
 import pytest
 
@@ -56,7 +62,7 @@ def pytest_configure(config: pytest.Config) -> None:
     from modora.modules.discovery import setup_addons_path
     from modora.tests.case import registry_provider
 
-    # addon test modules (modora/addons/<name>/tests) import as modora.addons.<name>.tests
+    # addon test modules (<addon>/tests) import as modora.addons.<name>.tests
     setup_addons_path(Config.load().addons_path)
     databases = _AddonDatabases(str(config.getoption("--db")))
     config.stash[_ADDON_DATABASES] = databases
@@ -122,6 +128,101 @@ class _AddonDatabases:
                 cleanup()
         self.cleanups.clear()
         self.registries.clear()
+
+
+@pytest.hookimpl(tryfirst=True)
+def pytest_collect_directory(path: Path, parent: pytest.Collector) -> pytest.Collector | None:
+    if _addon_module_name(path / "__init__.py") is None:
+        return None
+    return _AddonPackage.from_parent(parent, path=path)
+
+
+@pytest.hookimpl(tryfirst=True)
+def pytest_pycollect_makemodule(
+    module_path: Path, parent: pytest.Collector
+) -> pytest.Module | None:
+    if module_path.name == "__init__.py" or _addon_module_name(module_path) is None:
+        return None
+    return _AddonTestModule.from_parent(parent, path=module_path)
+
+
+def _addon_module_name(path: Path) -> str | None:
+    """``modora.addons.<name>.tests.test_x`` for ``<addon folder>/tests/test_x.py`` (and
+    ``modora.addons.<name>.tests`` for its ``__init__.py``), or ``None`` when ``path`` is not a
+    module of an addon folder's packages."""
+    from modora.modules.manifest import MANIFEST_FILE
+
+    if not path.is_file():
+        return None
+    parts = [] if path.name == "__init__.py" else [path.stem]
+    folder = path.parent
+    while (folder / "__init__.py").is_file():
+        if (folder / MANIFEST_FILE).is_file():
+            return ".".join(["modora", "addons", folder.name, *reversed(parts)])
+        parts.append(folder.name)
+        folder = folder.parent
+    return None
+
+
+def _import_addon_file(node: pytest.Collector, path: Path) -> ModuleType:
+    """Import ``path``, a module of an addon, under the addon's package name.
+
+    Pytest names a module after the folders it sits in, which gives ``shop.tests.test_order``
+    for ``addons/shop/tests/test_order.py`` (and ``shop`` for the addon's ``__init__.py``):
+    importing those would run the addon's code again as a package ``shop``, with models that
+    belong to no addon.
+    """
+    name = _addon_module_name(path)
+    assert name is not None
+    addon = ".".join(name.split(".")[:3])
+    try:
+        module = importlib.import_module(name)
+    except ModuleNotFoundError as exc:
+        if exc.name not in (addon, "modora.addons"):
+            raise
+        raise node.CollectError(
+            f"{path} belongs to the addon {addon}, which cannot be imported: add the folder "
+            "holding the addon to the addons path (MODORA_ADDONS_PATH)"
+        ) from None
+    found = Path(module.__file__ or "").resolve()
+    if found != path.resolve():
+        raise node.CollectError(
+            f"{path} belongs to the addon {addon}, but that name imports {found}: put the "
+            "folder holding the addon first in the addons path (MODORA_ADDONS_PATH)"
+        )
+    return module
+
+
+class _AddonPackage(pytest.Package):
+    """A package of an addon folder: its ``__init__.py`` is imported under the addon's name."""
+
+    def setup(self) -> None:
+        module = _import_addon_file(self, self.path / "__init__.py")
+        for names, register in (
+            (("setUpModule", "setup_module"), lambda call: call()),
+            (("tearDownModule", "teardown_module"), self.addfinalizer),
+        ):
+            func = next(
+                (getattr(module, n) for n in names if callable(getattr(module, n, None))), None
+            )
+            if func is not None:
+                register(_with_optional_argument(func, module))
+
+
+def _with_optional_argument(func: Callable[..., object], arg: object) -> Callable[[], object]:
+    import inspect
+
+    takes_arg = bool(inspect.signature(func).parameters)
+    return (lambda: func(arg)) if takes_arg else func
+
+
+class _AddonTestModule(pytest.Module):
+    """A test module of an addon, imported under the addon's package name."""
+
+    def _getobj(self) -> ModuleType:
+        module = _import_addon_file(self, self.path)
+        self.config.pluginmanager.consider_module(module)
+        return module
 
 
 def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:

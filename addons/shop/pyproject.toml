@@ -16,5 +16,13 @@ shop = "modora.addons.shop"
 requires = ["hatchling>=1.27"]
 build-backend = "hatchling.build"
 
+# The project folder is the addon folder: the wheel puts its files in modora/addons/shop/.
 [tool.hatch.build.targets.wheel]
-packages = ["modora"]  # contributes modora/addons/shop/**
+include = ["**"]
+exclude = ["/pyproject.toml", "/README.md"]
+# hatchling refuses editable installs with a prefixed path; this one puts the folder holding
+# the addon on sys.path, and Modora finds the addon through the install's direct_url.json
+dev-mode-dirs = [".."]
+
+[tool.hatch.build.targets.wheel.sources]
+"" = "modora/addons/shop/"

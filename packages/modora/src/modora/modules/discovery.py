@@ -4,7 +4,9 @@
 Addons come from two places:
 
 * **entry points** of the ``modora.addons`` group, declared by installed distributions
-  (``shop = "modora.addons.shop"``); the wheel puts the code in ``modora/addons/shop/``;
+  (``shop = "modora.addons.shop"``); the wheel puts the code in ``modora/addons/shop/``. An
+  editable install of a distribution whose project folder is the addon itself
+  (``addons/shop/__manifest__.py``) is found through its ``direct_url.json``;
 * **addons-path folders** (``--addons-path``), each holding addon folders directly, for
   development from a source checkout.
 
@@ -20,6 +22,8 @@ import importlib.util
 import logging
 import sys
 import threading
+import urllib.parse
+import urllib.request
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -28,6 +32,7 @@ from typing import Literal
 
 from modora.modules.manifest import MANIFEST_FILE, Manifest, load_manifest
 from modora.orm.models import AbstractModel, BaseModel, Model, TransientModel
+from modora.tools import json
 
 __all__ = [
     "ENTRY_POINT_GROUP",
@@ -72,8 +77,9 @@ def _namespace() -> list[str]:
 def setup_addons_path(addons_path: Iterable[str | Path] = ()) -> list[Path]:
     """Make addons importable as ``modora.addons.<name>``; returns the addons-path folders.
 
-    ``addons_path`` folders are put first in the package path. ``modora/addons`` folders found
-    on ``sys.path`` (editable installs of addon distributions) are appended.
+    ``addons_path`` folders are put first in the package path. The folders holding addons of
+    editable installs are appended: ``modora/addons`` folders found on ``sys.path`` and the
+    parent folders of addon distributions whose project folder is the addon itself.
     """
     folders = []
     for entry in addons_path:
@@ -89,13 +95,41 @@ def setup_addons_path(addons_path: Iterable[str | Path] = ()) -> list[Path]:
                 path.remove(next(p for p in path if Path(p).resolve() == folder))
             path.insert(0, str(folder))
         known = {str(Path(p).resolve()) for p in path}
-        for entry in sys.path:
-            candidate = Path(entry or ".") / "modora" / "addons"
+        candidates = [Path(entry or ".") / "modora" / "addons" for entry in sys.path]
+        candidates += _editable_addon_folders()
+        for candidate in candidates:
             if candidate.is_dir() and str(candidate.resolve()) not in known:
                 path.append(str(candidate))
                 known.add(str(candidate.resolve()))
     importlib.invalidate_caches()
     return folders
+
+
+def _editable_addon_folders() -> list[Path]:
+    """Parent folders of the addons installed in editable mode from a flat project folder.
+
+    An addon distribution may keep the addon's files at the root of its project folder
+    (``addons/shop/__manifest__.py``) and map them to ``modora/addons/shop/`` when the wheel
+    is built. An editable install of it records the project folder in ``direct_url.json``
+    (PEP 610); its parent then holds the addon folder, like an addons-path folder.
+    """
+    found = []
+    for entry_point in importlib.metadata.entry_points(group=ENTRY_POINT_GROUP):
+        dist = entry_point.dist
+        try:
+            text = dist.read_text("direct_url.json") if dist is not None else None
+            info = json.loads(text) if text else None
+        except (OSError, ValueError):
+            continue
+        if not isinstance(info, dict) or not (info.get("dir_info") or {}).get("editable"):
+            continue
+        url = urllib.parse.urlparse(str(info.get("url", "")))
+        if url.scheme != "file":
+            continue
+        folder = Path(urllib.request.url2pathname(url.path))
+        if folder.name == entry_point.name and (folder / MANIFEST_FILE).is_file():
+            found.append(folder.parent)
+    return found
 
 
 def _addon_folders(folder: Path) -> Iterable[Path]:

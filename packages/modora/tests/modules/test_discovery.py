@@ -2,6 +2,7 @@
 """P3.1: addons from installed distributions (entry points) and from addons-path folders."""
 
 import importlib
+import json
 
 import pytest
 
@@ -57,6 +58,57 @@ def test_addon_from_wheel_and_from_folder(tmp_path, write_addon, addons_dir, mon
     assert (folded.__file__ or "").startswith(str(addons_dir))
     assert [d._name for d in model_definitions("wheeled")] == ["wheeled.thing"]
     assert [d._name for d in model_definitions("folded")] == ["folded.x"]
+
+
+def install_fake_editable(site, project, name, *, editable=True):
+    """What an editable install of a flat addon project records: only dist-info metadata,
+    with the project folder in ``direct_url.json``."""
+    info = site / f"modora_{name}-0.1.0.dist-info"
+    info.mkdir(parents=True)
+    (info / "METADATA").write_text(
+        f"Metadata-Version: 2.1\nName: modora-{name}\nVersion: 0.1.0\n", encoding="utf-8"
+    )
+    (info / "entry_points.txt").write_text(
+        f"[modora.addons]\n{name} = modora.addons.{name}\n", encoding="utf-8"
+    )
+    dir_info = {"editable": True} if editable else {}
+    direct_url = {"url": project.as_uri(), "dir_info": dir_info}
+    (info / "direct_url.json").write_text(json.dumps(direct_url), encoding="utf-8")
+
+
+def test_editable_install_of_a_flat_addon(tmp_path, write_addon, monkeypatch):
+    projects = tmp_path / "projects"
+    project = write_addon(
+        "flat", files={"__init__.py": MODEL_SOURCE.format(cls="Flat", model="flat.x")},
+        folder=projects,
+    )  # fmt: skip
+    (project / "pyproject.toml").write_text("[project]\nname = 'modora-flat'\n", encoding="utf-8")
+    site = tmp_path / "site"
+    install_fake_editable(site, project, "flat")
+    monkeypatch.syspath_prepend(str(site))
+
+    addons = discover()
+    assert addons["flat"].origin == "entry point"
+    assert addons["flat"].path == project
+    assert modora.addons.__path__[-1] == str(projects)  # appended: addons paths win
+    module = importlib.import_module("modora.addons.flat")
+    assert module.__file__ == str(project / "__init__.py")
+    assert [d._name for d in model_definitions("flat")] == ["flat.x"]
+
+
+def test_flat_project_needs_an_editable_install_named_after_the_addon(
+    tmp_path, write_addon, monkeypatch
+):
+    projects = tmp_path / "projects"
+    cases = [("copied", "copied", False), ("other", "renamed", True)]  # folder, entry point
+    for folder, name, editable in cases:
+        site = tmp_path / f"site_{name}"
+        install_fake_editable(site, write_addon(folder, folder=projects), name, editable=editable)
+        with monkeypatch.context() as patch:
+            patch.syspath_prepend(str(site))
+            with pytest.raises(ModuleError, match=f"addon '{name}' is declared but its package"):
+                discover()
+    assert str(projects) not in modora.addons.__path__
 
 
 def test_addons_path_wins_over_installed_addon(tmp_path, write_addon, addons_dir, monkeypatch):

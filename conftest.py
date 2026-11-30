@@ -5,4 +5,4 @@ The database fixtures and the ``--db=sqlite|pg`` switch live in the ``modora.tes
 plugin, so addon distributions can use them too.
 """
 
-pytest_plugins = ["modora.tests.fixtures"]
+pytest_plugins = ["modora.tests.fixtures", "pytester"]

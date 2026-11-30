@@ -135,7 +135,7 @@ Business code reads data lazily (`order.customer_id.country_id.code`). An async 
 
 ### 4.1 A model, end to end
 ```python
-# addons/shop/modora/addons/shop/models/order.py
+# addons/shop/models/order.py
 from modora import api, fields, models, Command
 from modora.exceptions import UserError
 
@@ -306,7 +306,7 @@ Named binds work on both databases, and list values expand for `IN :ids`. Use `s
 ### 4.9 Access control
 A single model, **`sys.access`**, holds both model-level permissions and record-level rules:
 ```csv
-# addons/shop/.../security/sys.access.csv  (CSV data files are named after their model, §7)
+# addons/shop/security/sys.access.csv  (CSV data files are named after their model, §7)
 id,name,model,group_id,operations,domain
 shop_order_user,Own orders,shop.order,base.group_user,crud,"[('create_uid', '=', user.id)]"
 shop_order_manager,All orders,shop.order,group_manager,crud,
@@ -376,8 +376,14 @@ dependencies = ["modora>=0.1", "modora-contact"]
 [project.entry-points."modora.addons"]
 shop = "modora.addons.shop"
 
+# the project folder is the addon folder; the wheel puts it in modora/addons/shop/
 [tool.hatch.build.targets.wheel]
-packages = ["modora"]                 # contributes modora/addons/shop/**
+include = ["**"]
+exclude = ["/pyproject.toml", "/README.md"]
+dev-mode-dirs = [".."]                # editable installs: see below
+
+[tool.hatch.build.targets.wheel.sources]
+"" = "modora/addons/shop/"
 ```
 ```
 site-packages/modora/
@@ -389,13 +395,13 @@ site-packages/modora/
     ├── web/             # built in (+ prebuilt React bundle)
     └── shop/            # contributed by the `modora-shop` wheel
 ```
-Discovery = entry points ∪ `--addons-path` folders, so a module can be used from source during development or installed with `uv add modora-shop`. No source checkout is needed for production installs. An `--addons-path` folder holds addon folders directly and takes precedence over an installed addon of the same name: such folders are put first in `modora.addons.__path__`, and `modora/addons` folders found on `sys.path` (editable installs) are appended. The `modora` distribution declares its built-in addons (`base`, `locale`, …) the same way.
+Discovery = entry points ∪ `--addons-path` folders, so a module can be used from source during development or installed with `uv add modora-shop`. No source checkout is needed for production installs. An `--addons-path` folder holds addon folders directly and takes precedence over an installed addon of the same name: such folders are put first in `modora.addons.__path__`, and the folders holding addons of editable installs are appended. A distribution's project folder is the addon folder itself, as for built-in addons (§5.3); hatchling installs such a prefixed path in editable mode only when `dev-mode-dirs` names the folder to put on `sys.path` (`..`, the folder holding the addon), and discovery reads the project folder from the install's `direct_url.json` (PEP 610) and adds its parent (`addons/`) to the package path. A distribution laid out as `modora/addons/<name>/` inside its project folder works too: `modora/addons` folders found on `sys.path` are appended as well. The `modora` distribution declares its built-in addons (`base`, `locale`, …) the same way.
 
 One process runs one version of each addon's code, so all the databases it serves use that version; each database records the version it was installed or upgraded at in `sys.module` and catches up with `modora module upgrade`. Databases that must stay on different code versions are served by separate environments (one virtualenv or image per version, routed by `dbfilter` or a reverse proxy). A module's model definitions are the model classes bound at module level in its package, in the order they were created.
 
 ### 5.2 Manifest
 ```python
-# modora/addons/shop/__manifest__.py
+# addons/shop/__manifest__.py
 {
     "name": "Shop",
     "version": "0.1.0",
@@ -412,24 +418,24 @@ One process runs one version of each addon's code, so all the databases it serve
 The file is read with `ast.literal_eval`, never executed. Keys: `name` (required), `version` (numbers, `1.2.0`), `summary`, `description`, `author`, `website`, `category`, `license`, `depends`, `data`, `demo` (`.py`/`.csv` paths inside the addon), `application`, `auto_install` (`True`: when all `depends` are installed; a list: when those modules are), `installable`, and the hooks `pre_init` (before the schema sync), `post_init` (after the module's data) and `uninstall` (before its data and tables go), each naming a function of the addon package that receives `env`. Unknown keys and wrong types are errors that name the file.
 
 ### 5.3 Addon layout
-A built-in addon is the `modora/addons/<name>/` folder under `packages/modora/src/`, with its tests in `packages/modora/tests/addons/<name>/`. A separately packaged addon adds its own `pyproject.toml`:
+A built-in addon is the `modora/addons/<name>/` folder under `packages/modora/src/`, with its tests in `packages/modora/tests/addons/<name>/`. A separately packaged addon has the same layout, with its `pyproject.toml` (and `README.md`) next to the manifest; the wheel maps the folder to `modora/addons/<name>/` (§5.1):
 ```
 addons/shop/
-├── pyproject.toml
-└── modora/addons/shop/
-    ├── __init__.py          # from . import models, controllers
-    ├── __manifest__.py
-    ├── models/              # models (views may live here too, with @view)
-    ├── views/               # optional: ui.* view definitions
-    ├── data/  demo/         # Python records + CSV
-    ├── security/            # groups.py, sys.access.csv
-    ├── reports/             # modora.report components
-    ├── controllers/         # @route controllers
-    ├── static/dist/         # optional prebuilt React widgets
-    ├── i18n/                # .po files
-    ├── migrations/          # <version>/pre_*.py · post_*.py · end_*.py
-    └── tests/
+├── pyproject.toml           # not shipped in the wheel
+├── __init__.py              # from . import models, controllers
+├── __manifest__.py
+├── models/                  # models (views may live here too, with @view)
+├── views/                   # optional: ui.* view definitions
+├── data/  demo/             # Python records + CSV
+├── security/                # groups.py, sys.access.csv
+├── reports/                 # modora.report components
+├── controllers/             # @route controllers
+├── static/dist/             # optional prebuilt React widgets (a wheel `artifacts` entry)
+├── i18n/                    # .po files
+├── migrations/              # <version>/pre_*.py · post_*.py · end_*.py
+└── tests/
 ```
+Tests that need several of the example addons together (the M3 flow, installing and uninstalling `shop_discount`) are in `addons/tests/`, outside every addon, since `modora test` imports each `test*` module of an addon's `tests` package.
 
 ### 5.4 Core addons and framework models
 All of these are built in (§5.1).
@@ -603,7 +609,7 @@ Nodes are `{"lit": value}`, `{"var": "name"}` (`"parent.name"` too), `{"ctx": ke
 ## 7. Data records
 
 ```python
-# modora/addons/shop/data/sequences.py
+# addons/shop/data/sequences.py
 from modora.data import record, ref
 
 NOUPDATE = True                           # loaded on install, not overwritten on upgrade
@@ -612,7 +618,7 @@ RECORDS = [
 ]
 ```
 ```python
-# modora/addons/shop/demo/orders.py
+# addons/shop/demo/orders.py
 from modora.data import record, ref, Command
 
 RECORDS = [
@@ -785,7 +791,7 @@ frontend/  (pnpm workspace → built into modora/addons/web/static/dist)
 
 Addon widgets ship as prebuilt ES modules. React and `@modora/web` are externals resolved through an **import map**:
 ```ts
-// modora/addons/shop/static/src/stock_badge.tsx → built to static/dist/shop.js
+// addons/shop/static/src/stock_badge.tsx → built to static/dist/shop.js
 import { registry, type FieldProps } from "@modora/web";
 function StockBadge({ record, name }: FieldProps) { /* … */ }
 registry.fields.add("stock_badge", StockBadge);
@@ -823,7 +829,7 @@ class TestOrder(TransactionCase):            # each test runs in a transaction t
             self.env["shop.order"].search_fetch([], ["customer_id"]).mapped("customer_id.name")
 ```
 - **`TransactionCase`** (`modora.tests`): the class runs in one transaction rolled back at the end (`setUpClass` may create shared records), each test in a savepoint rolled back after it; `self.env` is a superuser environment; `assertQueryCount(n)`, `run_jobs()` (the jobs the test queued, §9.1) and `ref(xml_id)` help. Tags: `@tagged("slow", "-standard")`; every class is `standard` unless tagged `-standard`.
-- **Where tests run.** The class gets its registry from `modora.tests.case.registry_provider` (a context variable). `modora test -d <db> [-i module] [--tags spec]` creates and initializes the database when missing (with demo data unless `--without-demo`), installs the modules the tags or `-i` name, runs the selected tests of the addons' `tests` packages (`modora/addons/<name>/tests/test_*.py`) on it and exits with 1 on a failure. Under pytest, the `modora.tests.fixtures` plugin gives each addon a fresh database with the addon and its demo data (SQLite, or a PostgreSQL schema with `--db=pg`; `MODORA_ADDONS_PATH` is honoured), so the same classes run in the repository's test suite.
+- **Where tests run.** The class gets its registry from `modora.tests.case.registry_provider` (a context variable). `modora test -d <db> [-i module] [--tags spec]` creates and initializes the database when missing (with demo data unless `--without-demo`), installs the modules the tags or `-i` name, runs the selected tests of the addons' `tests` packages (`modora/addons/<name>/tests/test_*.py`) on it and exits with 1 on a failure. Under pytest, the `modora.tests.fixtures` plugin gives each addon a fresh database with the addon and its demo data (SQLite, or a PostgreSQL schema with `--db=pg`; `MODORA_ADDONS_PATH` is honoured), so the same classes run in the repository's test suite. The plugin imports a test file inside an addon folder (a package holding `__manifest__.py`) as `modora.addons.<name>.…`, whatever the folders above it are called; pytest would otherwise name it after its folders (`shop.tests.test_order`) and import the addon a second time.
 - **Tag specs** (`--tags`): comma-separated `[-][tag][/module][:Class[.method]]`. `/shop` runs the standard tests of `shop`, `slow` the classes tagged `slow`, `/shop:TestOrder.test_total` one test (even one tagged `-standard`), `-slow` excludes; without a positive spec the standard tests of every installed module run.
 
 CI runs every addon's tests on PostgreSQL and SQLite, plus benchmark baselines that fail on a regression of more than 20%.

@@ -16,8 +16,9 @@ no-build-package = ["nodejs-wheel-binaries"]
 
 [tool.uv.workspace]
 members = ["packages/*", "addons/*"]
-# native code, built with maturin (needs Rust): not part of `uv sync`
-exclude = ["packages/modora-speedups"]
+# native code, built with maturin (needs Rust): not part of `uv sync`; addons/tests holds the
+# tests that use the example addons together, it is not a distribution
+exclude = ["packages/modora-speedups", "addons/tests"]
 
 [tool.uv.sources]
 modora = { workspace = true }
@@ -84,6 +85,7 @@ ignore = ["E501"]  # the formatter handles line length
 "**/tests/**" = ["S", "PERF", "PT011", "PT012", "PT018"]
 # addon tests are unittest classes (TransactionCase): self.assert* is their style
 "**/modora/addons/*/tests/**" = ["S", "PERF", "PT009", "PT027"]
+"addons/*/tests/**" = ["S", "PERF", "PT009", "PT027"]  # the example addons (addons/<name>/)
 "tools/bench/**" = ["S", "PERF", "T20"]
 
 [tool.ruff.lint.isort]
@@ -97,7 +99,7 @@ quote-style = "double"
 minversion = "8.3"
 testpaths = ["packages", "addons"]
 addopts = ["-ra", "--strict-markers", "--strict-config", "--import-mode=importlib"]
-# addon tests (addons/*/modora/addons/<name>/tests) import as modora.addons.<name>.tests
+# addon tests (addons/<name>/tests) import as modora.addons.<name>.tests (modora.tests.fixtures)
 consider_namespace_packages = true
 xfail_strict = true
 markers = [
