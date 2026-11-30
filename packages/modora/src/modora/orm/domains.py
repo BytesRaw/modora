@@ -244,6 +244,18 @@ def _ids_of(value: Any) -> list[Any]:
     raise ValueError(f"expected ids, got {value!r}")
 
 
+def _table_alias(model: BaseModel, table: sa.Table, name: str) -> Any:
+    """``table AS name``, built once per registry (``Registry.sql_aliases``)."""
+    aliases = model.pool.sql_aliases
+    key = (table.name, name)
+    found = aliases.get(key)
+    if found is None:
+        found = table.alias(name)
+        _ = found.c  # build the column proxies before the alias is shared between threads
+        aliases[key] = found
+    return found
+
+
 class Query:
     """SELECT builder for one model: compiles domains and orderings into SQLAlchemy Core.
 
@@ -258,7 +270,7 @@ class Query:
         if parent is None:
             self._alias_count = 0
         name = alias or model._table
-        self.table = model._sa_table.alias(name)
+        self.table = _table_alias(model, model._sa_table, name)
         self._joins: dict[tuple[str, str], tuple[sa.FromClause, Any]] = {}
 
     # ------------------------------------------------------------ helpers
@@ -274,7 +286,7 @@ class Query:
         if joined is not None:
             return joined[0]
         comodel = self.model.env[field.comodel_name]
-        target = comodel._sa_table.alias(_alias_name(alias.name, field.name))
+        target = _table_alias(comodel, comodel._sa_table, _alias_name(alias.name, field.name))
         self._joins[key] = (target, alias.c[field.name] == target.c.id)
         return target
 

@@ -59,6 +59,12 @@ class Registries:
             self._registries[key] = registry
             return registry
 
+    def peek(self, database: str | Database) -> Registry | None:
+        """The registry of ``database`` built last, without checking that it is up to date
+        (``None`` when none was built yet). The caller checks the registry sequence itself,
+        e.g. in the transaction it opens anyway (the HTTP server does)."""
+        return self._registries.get(_key(database))
+
     @staticmethod
     def _current(loader: Loader, registry: Registry) -> bool:
         with loader.database.cursor() as cr:

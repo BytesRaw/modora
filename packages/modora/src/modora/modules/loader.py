@@ -92,6 +92,15 @@ def read_sequence(cr: Cursor) -> int:
     return int(value or 0)
 
 
+def read_signals(cr: Cursor) -> dict[int, int]:
+    """Every row of ``sys_registry_signal`` in one query (1: the registry sequence, 2: the
+    access stamp), kept in ``cr.signals`` for the rest of the transaction."""
+    rows = cr.execute(sa.select(_SIGNAL.c.id, _SIGNAL.c.sequence)).all()
+    signals = {int(row.id): int(row.sequence) for row in rows}
+    cr.signals = signals
+    return signals
+
+
 def _bump_sequence(cr: Cursor) -> int:
     stmt = sa.update(_SIGNAL).where(_SIGNAL.c.id == 1).values(sequence=_SIGNAL.c.sequence + 1)
     cr.execute(stmt)

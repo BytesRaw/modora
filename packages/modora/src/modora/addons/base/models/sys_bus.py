@@ -92,7 +92,7 @@ class SysBus(models.Model):
             .order_by(table.c.id)
             .limit(limit)
         )
-        return [message_dict(row) for row in self.env.cr.execute(stmt)]
+        return [message_dict(row) for row in self.env.cr.execute(stmt).all()]
 
     def poll(self, channels: Sequence[str], last: int | None = None) -> dict[str, Any]:
         """The messages after id ``last`` on the ``channels`` the user may follow, and the

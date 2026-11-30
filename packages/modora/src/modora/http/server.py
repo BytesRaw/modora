@@ -68,7 +68,7 @@ from modora.http.request import (
 )
 from modora.http.responses import JSON_TYPE, RawJSON, dumps, json_response
 from modora.http.routing import Endpoint, RouteMap
-from modora.modules import DatabaseNotInitialized, Registries
+from modora.modules import DatabaseNotInitialized, Registries, read_signals
 from modora.tools import json as fast_json
 
 if TYPE_CHECKING:
@@ -206,10 +206,17 @@ class Server:
             return default
         return allowed[0] if len(allowed) == 1 else None
 
-    def registry(self, name: str) -> Registry:
-        """The up-to-date registry of database ``name``."""
+    def registry(self, name: str, *, verify: bool = True) -> Registry:
+        """The registry of database ``name``: up to date with ``verify`` (one transaction to
+        read the registry sequence); otherwise the one built last, which a request checks in
+        its own transaction (:meth:`_in_transaction`)."""
+        target = self.databases.target(name)
+        if not verify:
+            registry = self.registries.peek(target)
+            if registry is not None:
+                return registry
         try:
-            return self.registries.get(self.databases.target(name))
+            return self.registries.get(target)
         except DatabaseNotInitialized:
             raise NotFound(f"Database {name!r} is not initialized") from None
 
@@ -289,7 +296,9 @@ class Server:
         self, http: StarletteRequest
     ) -> tuple[str | None, Registry | None, Endpoint, dict[str, Any]]:
         db = self.select_database(http)
-        registry = self.registry(db) if db else None
+        # the registry built last: requests that run a transaction check its sequence there,
+        # so they need no transaction of their own for it (see _in_transaction)
+        registry = self.registry(db, verify=False) if db else None
         routes = self.routes(registry) if registry is not None else self.nodb_routes()
         try:
             endpoint, params = routes.match(http.url.path, http.method)
@@ -298,7 +307,19 @@ class Server:
                 raise NotFound(
                     "No database selected: send the X-Modora-Database header or ?db=<name>"
                 ) from None
-            raise
+            if registry is None:
+                raise
+            # a module installed by another process may serve this path: check the registry
+            current = self.registry(db)  # type: ignore[arg-type]
+            if current is registry:
+                raise
+            registry = current
+            endpoint, params = self.routes(registry).match(http.url.path, http.method)
+        if endpoint.auth == "none" and registry is not None:
+            current = self.registry(db)  # type: ignore[arg-type]  # no transaction: check now
+            if current is not registry:
+                registry = current
+                endpoint, params = self.routes(registry).match(http.url.path, http.method)
         return db, registry, endpoint, params
 
     async def _read_input(
@@ -352,11 +373,17 @@ class Server:
     def _in_transaction(self, req: Request, endpoint: Endpoint) -> Response:
         registry = req.registry
         assert registry is not None
-        attempt = 0
+        attempt = refreshes = 0
         while True:
             delay = 0.0
             cr = registry.cursor()
             try:
+                if read_signals(cr).get(1, 0) != registry.sequence and refreshes < 3:
+                    refreshes += 1
+                    # another process installed, upgraded or removed modules: rebuild the
+                    # registry and route the request again on it (no retry is used up)
+                    registry, endpoint = self._refresh(req)
+                    continue
                 req.cr = cr
                 self._authenticate(req, endpoint)
                 result = endpoint.call(self._arguments(req))
@@ -376,6 +403,14 @@ class Server:
             finally:
                 cr.close()
             time.sleep(delay)
+
+    def _refresh(self, req: Request) -> tuple[Registry, Endpoint]:
+        """Rebuild the registry of ``req`` (found stale) and match its route again."""
+        assert req.db is not None
+        registry = self.registry(req.db)
+        endpoint, params = self.routes(registry).match(req.httprequest.url.path, req.method)
+        req.registry, req.endpoint, req.path_params = registry, endpoint, dict(params)
+        return registry, endpoint
 
     def _arguments(self, req: Request) -> dict[str, Any]:
         arguments: dict[str, Any] = {}

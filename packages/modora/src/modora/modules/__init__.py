@@ -12,7 +12,13 @@ from modora.modules.discovery import (
     resolve_order,
     setup_addons_path,
 )
-from modora.modules.loader import DatabaseNotInitialized, Loader, ModuleRow, read_sequence
+from modora.modules.loader import (
+    DatabaseNotInitialized,
+    Loader,
+    ModuleRow,
+    read_sequence,
+    read_signals,
+)
 from modora.modules.manifest import Manifest, ManifestError, load_manifest
 from modora.modules.registries import Registries
 
@@ -33,6 +39,7 @@ __all__ = [
     "load_manifest",
     "model_definitions",
     "read_sequence",
+    "read_signals",
     "resolve_order",
     "setup_addons_path",
 ]

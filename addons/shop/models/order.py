@@ -38,7 +38,9 @@ class ShopOrder(models.Model):
     _order = "date desc, id desc"
 
     name = fields.Char(string="Reference", required=True, default="New", index=True, copy=False)
-    date = fields.Datetime(string="Order date", default=fields.Datetime.now, required=True)
+    date = fields.Datetime(
+        string="Order date", default=fields.Datetime.now, required=True, index=True
+    )  # lists sort by it (_order): no full sort per page
     customer_id = fields.Many2one("contact.contact", string="Customer", required=True,
                                   ondelete="restrict", index=True)  # fmt: skip
     company_id = fields.Many2one("org.company", string="Company", default=_default_company,

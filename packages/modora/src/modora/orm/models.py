@@ -333,7 +333,7 @@ class BaseModel(ClientMethods):
         found: set[int] = set()
         for chunk in itertools.batched(real, 10_000, strict=False):
             stmt = sa.select(table.c.id).where(in_ids(table.c.id, chunk))
-            found.update(self.env.cr.execute(stmt).scalars())
+            found.update(self.env.cr.execute(stmt).scalars().all())
         ids = tuple(i for i in self._ids if type(i) is not int or i in found)
         return self._browse(self.env, ids, self._prefetch_ids)
 
@@ -460,7 +460,7 @@ class BaseModel(ClientMethods):
         stmt = query.select(
             [query.table.c.id], And((parse([("id", "in", real)]), rule)), order=False
         )
-        permitted = set(self.env.cr.execute(stmt).scalars())
+        permitted = set(self.env.cr.execute(stmt).scalars().all())
         if len(permitted) < len(set(real)):
             raise AccessError(
                 f"You are not allowed to {operation} some '{self._description or self._name}' "
@@ -498,7 +498,7 @@ class BaseModel(ClientMethods):
         stmt = query.select(
             [query.table.c.id], And((parse([("id", "in", batch)]), rule)), order=False
         )
-        verified.update(self.env.cr.execute(stmt).scalars())
+        verified.update(self.env.cr.execute(stmt).scalars().all())
         if id_ not in verified:
             self._raise_unreadable(self._fields["id"])
 
@@ -842,12 +842,12 @@ class BaseModel(ClientMethods):
                 table = model._sa_table
                 for chunk in itertools.batched(real, 10_000, strict=False):
                     stmt = sa.select(table.c.id).where(in_ids(table.c[step.name], chunk))
-                    found.extend(i for i in env.cr.execute(stmt).scalars() if i not in dirty)
+                    found.extend(i for i in env.cr.execute(stmt).scalars().all() if i not in dirty)
             elif step.type == "many2many":
                 rel = self.pool.relation_tables[step.relation]
                 for chunk in itertools.batched(real, 10_000, strict=False):
                     stmt = sa.select(rel.c[step.column1]).where(in_ids(rel.c[step.column2], chunk))
-                    found.extend(env.cr.execute(stmt).scalars())
+                    found.extend(env.cr.execute(stmt).scalars().all())
         elif not step.store:
             for id_, value in cache.items():
                 if type(id_) is int:
@@ -1441,7 +1441,7 @@ class BaseModel(ClientMethods):
         self.env.flush_all()
         query = Query(self)
         stmt = query.select([query.table.c.id], self._search_node(domain), order, limit, offset)
-        ids = tuple(self.env.cr.execute(stmt).scalars())
+        ids = tuple(self.env.cr.execute(stmt).scalars().all())  # all(): one fetchall
         return self._browse(self.env, ids, ids)
 
     @api.readonly

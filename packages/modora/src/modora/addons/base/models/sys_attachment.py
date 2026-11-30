@@ -120,5 +120,5 @@ class SysAttachment(models.Model):
         self.env.flush_all()
         table = self._sa_table
         stmt = sa.select(table.c.store_path).where(table.c.store_path.is_not(None)).distinct()
-        referenced = set(self.env.cr.execute(stmt).scalars())
+        referenced = set(self.env.cr.execute(stmt).scalars().all())
         return store.collect_garbage(referenced, grace_seconds)

@@ -264,6 +264,92 @@ def test_registry_sequence_signals_other_processes(make_loader, write_addon):
     assert "sig.thing" in second
 
 
+SIGNAL_ADDON = """
+from modora import fields, models
+from modora.http import Controller, route
+
+
+class Thing(models.Model):
+    _name = "sig.thing"
+
+    name = fields.Char()
+
+
+class Ping(Controller):
+    @route("/sig/ping", type="http", auth="public")
+    def ping(self):
+        return "pong"
+"""
+
+
+def _http_server(loader, addons_dir, tmp_path):
+    from starlette.testclient import TestClient
+
+    from modora.config import Config
+    from modora.http.server import Server, StaticDatabases
+
+    config = Config.load(
+        {"addons_path": [str(addons_dir)], "data_dir": str(tmp_path / "data")}, environ={}
+    )
+    server = Server(
+        config,
+        databases=StaticDatabases({"db": loader.database}, default="db"),
+        registries=Registries(addons_path=[addons_dir], data_dir=tmp_path / "data"),
+    )
+    client = TestClient(server.app())
+    with loader.registry().environment() as env:
+        env.ref("base.user_admin").write({"password": "admin-pw"})
+    info = client.post("/web/session/login", json={"login": "admin", "password": "admin-pw"})
+    client.headers["X-CSRF-Token"] = info.json()["csrf_token"]
+    return server, client
+
+
+def test_requests_follow_modules_installed_by_other_processes(
+    make_loader, write_addon, addons_dir, tmp_path
+):
+    write_addon(
+        "sig",
+        {"depends": ["base"], "data": ["sys.access.csv"]},
+        {"__init__.py": SIGNAL_ADDON,
+         "sys.access.csv": "id,name,model,group_id,operations,domain\naccess_thing,Things,sig.thing,,r,\n"},
+    )  # fmt: skip
+    loader = make_loader()
+    loader.init()
+    server, client = _http_server(loader, addons_dir, tmp_path)
+    count = {"args": [[]]}
+    assert client.post("/rpc/sig.thing/search_count", json=count).status_code == 404
+    assert client.get("/sig/ping").status_code == 404
+    built = server.registries.peek(loader.database)
+
+    make_loader().install(["sig"])  # another process
+
+    # the request finds the new sequence in its own transaction and is served on a rebuilt
+    # registry; a path only the new module serves is checked before routing gives up
+    response = client.post("/rpc/sig.thing/search_count", json=count)
+    assert response.status_code == 200, response.text
+    assert response.json() == 0
+    assert server.registries.peek(loader.database) is not built
+    assert client.get("/sig/ping").text == "pong"
+
+
+def test_a_request_runs_one_transaction(
+    make_loader, write_addon, addons_dir, tmp_path, monkeypatch
+):
+    from modora.db import Database
+
+    loader = make_loader()
+    loader.init()
+    _server, client = _http_server(loader, addons_dir, tmp_path)
+    client.post("/rpc/auth.user/search_count", json={"args": [[]]})  # registries built
+    opened = []
+    original = Database.cursor
+    monkeypatch.setattr(
+        Database, "cursor", lambda self, **kw: opened.append(1) or original(self, **kw)
+    )
+    assert client.post("/rpc/auth.user/search_count", json={"args": [[]]}).status_code == 200
+    assert len(opened) == 1  # the registry sequence is read in the request's transaction
+
+
 def test_install_failure_rolls_back(make_loader, write_addon):
     write_addon(
         "broken",

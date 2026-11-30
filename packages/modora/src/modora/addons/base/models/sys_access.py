@@ -70,6 +70,9 @@ def _has_stamp(env: Any) -> bool:
 
 def read_stamp(cr: Any) -> int:
     """The database's access stamp (0 before the first change)."""
+    signals = getattr(cr, "signals", None)
+    if signals is not None:  # read with the registry sequence at the start of the request
+        return signals.get(_STAMP_ID, 0)
     value = cr.execute(sa.select(_SIGNAL.c.sequence).where(_SIGNAL.c.id == _STAMP_ID)).scalar()
     return int(value or 0)
 

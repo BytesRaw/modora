@@ -179,6 +179,9 @@ class Cursor:
         self.postrollback = Callbacks()
         self.transaction: TransactionHooks | None = None
         self.registry: Any = None  # the ORM registry that opened this cursor, if any
+        # sys_registry_signal rows read in this transaction (modora.modules.read_signals):
+        # the HTTP server reads them once per request; None once the transaction ends
+        self.signals: dict[int, int] | None = None
         self.closed = False
 
     # ------------------------------------------------------------ statements
@@ -266,6 +269,7 @@ class Cursor:
         self.precommit.run()
         self.prerollback.clear()
         self.postrollback.clear()
+        self.signals = None
         try:
             self._conn.commit()
         except sa_exc.DBAPIError as exc:
@@ -284,6 +288,7 @@ class Cursor:
         self.postrollback.run()
 
     def _restart(self) -> None:
+        self.signals = None
         self._conn.rollback()
         if self.transaction is not None:
             self.transaction.reset()

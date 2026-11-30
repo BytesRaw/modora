@@ -19,7 +19,7 @@
 | P6 | Views and React client | **M2: `contact` app usable in the browser** | ☑ (12/12; M2 reached; end-to-end tests green on SQLite and PostgreSQL 18) |
 | P7 | Platform services | — | ☑ (8/8; green on SQLite and PostgreSQL 18) |
 | P8 | Reference apps | **M3: `shop` app: order → confirm → PDF → email** | ◐ (3/4; M3 reached; end-to-end tests green on SQLite and PostgreSQL 18) |
-| P9 | Performance and Rust | **M4: published benchmarks** | ☑ (6/6; M4 reached) |
+| P9 | Performance and Rust | **M4: published benchmarks** | ◐ (6/7; M4 reached; P9.7 in progress) |
 | P10 | Release | **M5: `uv add modora` on PyPI** | ☐ |
 
 ---
@@ -119,6 +119,7 @@ These prove the framework and serve as documentation by example.
 - [x] **P9.4** Speedups, each with a pure-Python fallback and shared tests, only if P9.1 shows them: row batch → JSON encoder, CSV/XLSX conversion, domain normalization, compute trigger propagation. (Evaluated against the P9.1 profile: JSON encoding is 10 ms of a 10k-row list load and import conversion 0.9 s of 14 s; domain normalization and trigger propagation do not appear. The native `encode_rows` measured 0.7× of dicts + orjson, so none is enabled: `NATIVE_FASTER` stays empty until a measured win.)
 - [x] **P9.5** Free-threaded evaluation (3.14t / 3.15): benchmark a thread-mode server and decide the default. (`tools/bench/bench_threads_orm.py` and `bench_threads_server.py`: on 3.14t one thread is 20–25% slower and four threads scale to 1.6× on PostgreSQL, not on SQLite, and lxml re-enables the GIL; decision: process workers on the GIL build stay the default. Fixed on the way: requests no longer queue on the registry lock to check the registry sequence.)
 - [x] **P9.6** Publish `docs/benchmarks.md`. **→ M4** (The reference flows on SQLite and PostgreSQL 18, the framework suites, the profile with the ten hot spots and their before/after numbers, the native speedups measured, and the free-threaded evaluation, with the commands that reproduce each; linked from the README and ARCHITECTURE §12.)
+- [~] **P9.7** Request-path and query costs found by profiling the shop over HTTP, request by request. *Done when:* small requests (list of 80, form, count, new form) and 4-process throughput are no longer behind on the end-to-end measurements. (Done so far: one transaction per request (the registry sequence and the access stamp read in one query inside it), table aliases built once per registry, results fetched with one `fetchall`, private fields kept out of the prefetch, the shop's order date indexed for its sort order; in-process, a count request 48 → 31 ms, a list of 80 86 → 57 ms, an order form 69 → 53 ms.)
 
 ## P10: Release (Milestone M5)
 - [ ] **P10.1** Docs site: getting started, ORM guide, module guide, `ui.*` reference, API reference, deployment.

@@ -118,7 +118,7 @@ class Currency(models.Model):
             .subquery()
         )
         stmt = sa.select(ranked.c.currency_id, ranked.c.rate).where(ranked.c.position == 1)
-        return {row.currency_id: float(row.rate) for row in self.env.cr.execute(stmt)}
+        return {row.currency_id: float(row.rate) for row in self.env.cr.execute(stmt).all()}
 
     @api.private
     def convert(

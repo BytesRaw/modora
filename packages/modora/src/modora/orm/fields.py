@@ -181,8 +181,8 @@ class Field[T]:
             self.readonly = computed and not self.inverse
         if self.copy is None:
             self.copy = not computed and self._default_copy()
-        if self.prefetch is None:
-            self.prefetch = self._default_prefetch()
+        if self.prefetch is None:  # secrets are read only when asked for, never with their row
+            self.prefetch = self._default_prefetch() and not self.private
         self.depends = tuple(self.depends or ())
         if not self.string:
             label = name.removesuffix("_ids").removesuffix("_id") if self.relational else name

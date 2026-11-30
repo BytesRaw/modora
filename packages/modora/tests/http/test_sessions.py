@@ -4,6 +4,7 @@
 from datetime import timedelta
 
 import pytest
+from sqlalchemy import event
 from starlette.testclient import TestClient
 
 from modora.addons.base.models.sys_session import token_hash
@@ -47,6 +48,21 @@ def test_password_field_is_private(env):
         as_admin.browse(demo.id).write({"password_hash": "x"})
     copied = demo.copy({"login": "demo-copy"})
     assert not copied.password_hash
+
+
+def test_password_hash_is_not_prefetched(env):
+    """Reading a user (every request does) leaves the hash in the database."""
+    assert env["auth.user"]._fields["password_hash"].prefetch is False
+    env.invalidate_all()
+    statements = []
+    listener = lambda *args: statements.append(args[2])  # noqa: E731
+    event.listen(env.cr.connection, "before_cursor_execute", listener)
+    try:
+        assert env.ref("base.user_demo").login == "demo"
+    finally:
+        event.remove(env.cr.connection, "before_cursor_execute", listener)
+    reads = [s for s in statements if "FROM auth_user" in s]
+    assert reads and not any("password_hash" in s for s in reads)
 
 
 def test_authenticate(env):

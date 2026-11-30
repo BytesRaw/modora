@@ -99,6 +99,9 @@ class Registry(Mapping[str, type[BaseModel]]):
         self.cache: dict[str, Any] = {}
         """Data derived from the registry and built on first use (HTTP routes, the OpenAPI
         document …); it is dropped with the registry when modules change."""
+        self.sql_aliases: dict[tuple[str, str], Any] = {}
+        """Table aliases by (table, alias name), built once: SQLAlchemy expressions are
+        immutable, and building an alias copies every column of its table."""
         self._compose(definitions)
         self._setup()
 
