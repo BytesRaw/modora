@@ -133,3 +133,26 @@ def test_create_app_from_config(databases, http_addons, monkeypatch, tmp_path):
         assert client.get("/shop/hello/z").json()["text"] == "Hello z"
         name = db.name
         assert client.get("/web/database/list").json() == [name]
+
+
+def test_database_listing_is_refreshed_in_the_background(tmp_path, monkeypatch):
+    """A listing older than its TTL is still served (no request waits on the server) and a
+    background thread refreshes it; a new database shows up once that is done."""
+    import time
+
+    from modora.http import server as server_module
+    from modora.http.server import ConfiguredDatabases
+
+    (tmp_path / "alpha.db").touch()
+    config = Config.load({"db_url": f"sqlite:///{(tmp_path / 'alpha.db').as_posix()}"}, environ={})
+    catalogue = ConfiguredDatabases(config)
+    assert catalogue.cached_names() is None  # nothing listed yet
+    assert catalogue.names() == ["alpha"]
+    (tmp_path / "beta.db").touch()
+    assert catalogue.cached_names() == ["alpha"]  # still fresh
+    monkeypatch.setattr(server_module, "_LIST_TTL", 0.0)
+    assert catalogue.cached_names() == ["alpha"]  # stale: served while it refreshes
+    deadline = time.monotonic() + 5
+    while catalogue.cached_names() != ["alpha", "beta"] and time.monotonic() < deadline:
+        time.sleep(0.01)
+    assert catalogue.cached_names() == ["alpha", "beta"]

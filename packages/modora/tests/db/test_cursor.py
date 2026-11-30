@@ -215,11 +215,40 @@ def test_in_ids_renders_one_array_parameter_on_postgresql():
     pg = stmt.compile(dialect=postgresql.psycopg.dialect())
     # untyped parameter typed by the cast (no ::VARCHAR): the server hashes the array
     assert "t.id = ANY (CAST(%(param_1)s AS INTEGER[]))" in str(pg)
-    assert list(pg.params.values()) == ["{3,1,2}"]
+    assert pg.construct_params() == {"param_1": [3, 1, 2]}  # one parameter, sent as "{3,1,2}"
+    process = pg.binds["param_1"].type._cached_bind_processor(pg.dialect)
+    assert process is not None and process([3, 1, 2]) == "{3,1,2}"
     lite = stmt.compile(dialect=sqlite.dialect())
     assert "IN (__[POSTCOMPILE_" in str(lite)
     empty = sa.select(table.c.id).where(in_ids(table.c.id, []))
     assert "false" in str(empty.compile(dialect=postgresql.dialect())).lower()
+
+
+def test_in_ids_statements_are_cached():
+    """Other ids give the same cache key (the ids are parameters), so the statement is compiled
+    once; an empty list renders other SQL, so it has its own key."""
+    from modora.db.functions import in_ids
+
+    table = sa.table("t", sa.column("id"))
+
+    def key(ids: list[int]) -> object:
+        found = sa.select(table.c.id).where(in_ids(table.c.id, ids))._generate_cache_key()
+        assert found is not None
+        return found.key
+
+    assert key([1, 2, 3]) == key([7, 8])
+    assert key([]) != key([1])
+
+
+def test_in_ids_cached_statements_bind_their_own_ids(database: Database, items: Table) -> None:
+    from modora.db.functions import in_ids
+
+    with database.cursor() as cr:
+        cr.execute(insert(items), [{"name": f"i{i}", "qty": i} for i in range(6)])
+        ids = cr.execute(select(items.c.id).order_by(items.c.id)).scalars().all()
+        for chosen in ([ids[0], ids[2]], [ids[5]], [ids[1], ids[3], ids[4]], []):
+            stmt = select(items.c.id).where(in_ids(items.c.id, chosen)).order_by(items.c.id)
+            assert cr.execute(stmt).scalars().all() == sorted(chosen)
 
 
 def test_in_ids_is_fast_on_large_lists(database: Database, items: Table) -> None:
@@ -243,3 +272,17 @@ def test_in_ids_is_fast_on_large_lists(database: Database, items: Table) -> None
             assert time.perf_counter() - started < 1.5, f"analyzed={analyzed}"
         cr.execute(sa.delete(items).where(in_ids(items.c.id, ids[: n // 2])))
         assert cr.execute(sql("SELECT count(*) FROM item")).scalar_one() == n // 2
+
+
+def test_date_trunc_is_cached_per_granularity():
+    from modora.db.functions import date_trunc
+
+    table = sa.table("t", sa.column("d"))
+
+    def key(granularity: str) -> object:
+        found = sa.select(date_trunc(granularity, table.c.d))._generate_cache_key()
+        assert found is not None
+        return found.key
+
+    assert key("month") == key("month")
+    assert key("month") != key("year")

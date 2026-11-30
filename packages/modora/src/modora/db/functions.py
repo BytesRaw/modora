@@ -6,14 +6,15 @@ The ORM uses these constructs instead of branching on the database type.
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, ClassVar
 
 import sqlalchemy as sa
 from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.ext.compiler import compiles
 from sqlalchemy.sql.expression import ColumnElement
 from sqlalchemy.sql.functions import FunctionElement
-from sqlalchemy.types import NullType
+from sqlalchemy.sql.visitors import InternalTraversal
+from sqlalchemy.types import NullType, TypeDecorator
 
 __all__ = ["GRANULARITIES", "date_trunc", "in_ids", "sync_id_sequence"]
 
@@ -27,8 +28,13 @@ class date_trunc(FunctionElement[Any]):
     parses. Weeks start on Monday on both.
     """
 
-    inherit_cache = False  # the granularity changes the SQL; do not reuse compiled forms
+    inherit_cache = True
     name = "date_trunc"
+    # the granularity changes the SQL, so it is part of the cache key
+    _traverse_internals: ClassVar[list[tuple[str, Any]]] = [
+        *FunctionElement._traverse_internals,
+        ("granularity", InternalTraversal.dp_string),
+    ]
 
     def __init__(self, granularity: str, expr: Any) -> None:
         if granularity not in GRANULARITIES:
@@ -66,6 +72,18 @@ def _date_trunc_sqlite(element: date_trunc, compiler: Any, **kw: Any) -> str:
             return f"strftime('%Y-01-01', {value})"
 
 
+class _IdArrayText(TypeDecorator[list[int]]):
+    """A list of ids sent as one PostgreSQL array literal ``"{1,2,3}"``, untyped: NullType
+    renders no bind cast (a String would add ``::VARCHAR``), so the ``CAST`` around the
+    parameter gives it its ``integer[]`` type."""
+
+    impl = NullType
+    cache_ok = True
+
+    def process_bind_param(self, value: Any, dialect: Any) -> str:
+        return "{" + ",".join(map(str, value)) + "}"
+
+
 class in_ids(ColumnElement[bool]):
     """``column IN (ids)`` for many integer ids, with one bind parameter where possible.
 
@@ -77,32 +95,42 @@ class in_ids(ColumnElement[bool]):
     that is searched linearly per row: 7 s for 10,000 ids over 10,000 rows wherever the planner
     picks a sequential scan, against about 10 ms (ARCHITECTURE §12). Other databases render a
     regular expanding ``IN``.
+
+    The ids are bind parameters, not part of the SQL text, so statements using it are compiled
+    once and taken from SQLAlchemy's statement cache afterwards (compiling a read by ids each
+    time cost about 1 ms).
     """
 
-    inherit_cache = False
+    inherit_cache = True
     type = sa.Boolean()
+    _traverse_internals: ClassVar[list[tuple[str, Any]]] = [
+        ("column", InternalTraversal.dp_clauseelement),
+        ("empty", InternalTraversal.dp_boolean),
+        ("array_param", InternalTraversal.dp_clauseelement),
+        ("list_param", InternalTraversal.dp_clauseelement),
+    ]
 
     def __init__(self, column: Any, ids: Any) -> None:
         self.column = column
         self.ids = [int(i) for i in ids]
+        self.empty = not self.ids
+        # one of the two is rendered, depending on the database
+        self.array_param = sa.bindparam(None, self.ids, type_=_IdArrayText())
+        self.list_param = sa.bindparam(None, self.ids, expanding=True)
 
 
 @compiles(in_ids)
 def _in_ids_default(element: in_ids, compiler: Any, **kw: Any) -> str:
-    if not element.ids:
+    if element.empty:
         return compiler.process(sa.false(), **kw)
-    return compiler.process(element.column.in_(element.ids), **kw)
+    return compiler.process(element.column.in_(element.list_param), **kw)
 
 
 @compiles(in_ids, "postgresql")
 def _in_ids_pg(element: in_ids, compiler: Any, **kw: Any) -> str:
-    if not element.ids:
+    if element.empty:
         return compiler.process(sa.false(), **kw)
-    # one parameter "{1,2,3}": the ids are ints, and sending them as an array literal avoids
-    # per-element work in the driver. NullType renders no bind cast (a String would add
-    # ::VARCHAR), and psycopg sends a str untyped, so the cast gives it its integer[] type.
-    literal = "{" + ",".join(map(str, element.ids)) + "}"
-    array = sa.cast(sa.bindparam(None, literal, type_=NullType()), ARRAY(sa.Integer()))
+    array = sa.cast(element.array_param, ARRAY(sa.Integer()))
     return compiler.process(element.column == sa.any_(array), **kw)
 
 

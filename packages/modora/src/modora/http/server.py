@@ -118,19 +118,39 @@ class ConfiguredDatabases:
         self.url = config.db_url
         self.default = database_name(self.url)
         self._lock = threading.Lock()
-        self._listed: tuple[float, list[str]] = (0.0, [])
+        self._listed: tuple[float, list[str]] | None = None
+        self._refreshing = False
 
     def names(self) -> list[str]:
+        cached = self.cached_names()
+        if cached is not None:
+            return cached
+        return self._refresh()  # the first listing: nothing to serve meanwhile
+
+    def cached_names(self) -> list[str] | None:
+        """The last listing, without touching the database (``None`` before the first one).
+        A listing older than the TTL is still returned, and refreshed by a background thread,
+        so no request waits for it."""
+        with self._lock:
+            if self._listed is None:
+                return None
+            stamp, names = self._listed
+            if time.monotonic() - stamp >= _LIST_TTL and not self._refreshing:
+                self._refreshing = True
+                threading.Thread(target=self._refresh, name="modora-db-list", daemon=True).start()
+            return names
+
+    def _refresh(self) -> list[str]:
         from modora.db.manage import list_databases
 
-        with self._lock:
-            stamp, names = self._listed
-            if time.monotonic() - stamp < _LIST_TTL:
-                return names
-        names = list_databases(self.url)
-        with self._lock:
-            self._listed = (time.monotonic(), names)
-        return names
+        try:
+            names = list_databases(self.url)
+            with self._lock:
+                self._listed = (time.monotonic(), names)
+            return names
+        finally:
+            with self._lock:
+                self._refreshing = False
 
     def target(self, name: str) -> str:
         from modora.db.manage import resolve_url
@@ -146,6 +166,9 @@ class StaticDatabases:
         self.default = default if default is not None else next(iter(self.databases), None)
 
     def names(self) -> list[str]:
+        return list(self.databases)
+
+    def cached_names(self) -> list[str]:
         return list(self.databases)
 
     def target(self, name: str) -> Database:
@@ -181,18 +204,21 @@ class Server:
         host = (host or http.headers.get("host") or http.url.hostname or "").split(",")[0]
         return host.strip().rsplit(":", 1)[0].strip("[]").lower() if host else ""
 
-    def allowed_databases(self, host: str) -> list[str]:
-        """The databases a request for ``host`` may use (``dbfilter`` applied)."""
+    def allowed_databases(self, host: str, names: list[str] | None = None) -> list[str]:
+        """The databases a request for ``host`` may use (``dbfilter`` applied to ``names``,
+        by default the catalogue's)."""
+        if names is None:
+            names = self.databases.names()
         pattern = str(self.config.dbfilter)
         if "%h" in pattern or "%d" in pattern:
             label = host.split(".", 1)[0]
             pattern = pattern.replace("%h", re.escape(host)).replace("%d", re.escape(label))
         regex = re.compile(pattern)
-        return [name for name in self.databases.names() if regex.fullmatch(name)]
+        return [name for name in names if regex.fullmatch(name)]
 
-    def select_database(self, http: HTTPConnection) -> str | None:
+    def select_database(self, http: HTTPConnection, names: list[str] | None = None) -> str | None:
         """The database of a request (``None``: no database could be chosen)."""
-        allowed = self.allowed_databases(self.request_host(http))
+        allowed = self.allowed_databases(self.request_host(http), names)
         explicit = http.headers.get(DATABASE_HEADER) or http.query_params.get("db")
         if explicit:
             if explicit not in allowed:
@@ -275,7 +301,10 @@ class Server:
     async def endpoint(self, http: StarletteRequest) -> Response:
         endpoint: Endpoint | None = None
         try:
-            db, registry, endpoint, path_params = await run_in_threadpool(self._resolve, http)
+            resolved = self._resolve_known(http)  # no thread hop when everything is known
+            if resolved is None:
+                resolved = await run_in_threadpool(self._resolve, http)
+            db, registry, endpoint, path_params = resolved
             body, form = await self._read_input(http, endpoint)
         except HTTPError as exc:
             return self._error_response(exc, endpoint, http)
@@ -291,6 +320,31 @@ class Server:
         finally:
             if form is not None:
                 await form.close()
+
+    def _resolve_known(
+        self, http: StarletteRequest
+    ) -> tuple[str | None, Registry | None, Endpoint, dict[str, Any]] | None:
+        """:meth:`_resolve` from what is already in memory (the database listing, a built
+        registry and its routes), so the event loop can do it without a thread; ``None`` when
+        that is not enough and :meth:`_resolve` must run in a worker thread."""
+        cached_names = getattr(self.databases, "cached_names", None)
+        names = cached_names() if cached_names is not None else None
+        if names is None:
+            return None
+        db = self.select_database(http, names)
+        if db is None:
+            return None
+        registry = self.registries.peek(self.databases.target(db))
+        routes = registry.cache.get("http.routes") if registry is not None else None
+        if routes is None:
+            return None
+        try:
+            endpoint, params = routes.match(http.url.path, http.method)
+        except NotFound:
+            return None  # a module installed elsewhere may serve it: let _resolve check
+        if endpoint.auth == "none":
+            return None  # served without a transaction: _resolve checks the registry
+        return db, registry, endpoint, params
 
     def _resolve(
         self, http: StarletteRequest
