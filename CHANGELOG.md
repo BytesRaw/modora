@@ -4,7 +4,7 @@ All notable changes to the `modora` package. Versions follow
 [Semantic Versioning](https://semver.org/); before 1.0, a minor version (0.x.0) may change
 public APIs and a patch version (0.x.y) only fixes bugs.
 
-## [0.1.0] - Unreleased
+## [0.1.0] - 2026-11-30
 
 First public release: the framework and its built-in addons in one package.
 
