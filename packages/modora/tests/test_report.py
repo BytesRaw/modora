@@ -55,28 +55,59 @@ ADDON = {
             price = fields.Float(digits=(16, 2))
     """,
     "reports.py": """\
-        from modora import report as r
+        from modora import models, report
 
 
-        @r.report(id="report_invoice", model="rep.invoice", name="Invoice",
-                  filename=lambda invoices: f"Invoice-{invoices.name}.pdf")
-        def report_invoice(docs):
-            return r.document(
-                r.header(r.company_logo(), r.text(docs.env.company.name, bold=True)),
-                r.footer(r.page_number()),
-                r.for_each(docs, lambda inv: r.page(
-                    r.title(inv.name),
-                    r.fields(inv, ["date", "state"]),
-                    r.text(inv.note or ""),
-                    r.table(inv.line_ids, cols=["product", "quantity", "price"]),
-                    r.totals(inv, ["amount"]),
-                )),
-            )
+        class Invoice(models.Model):
+            _inherit = "rep.invoice"
+
+            @report(id="report_invoice", name="Invoice",
+                    filename=lambda invoices: f"Invoice-{invoices.name}.pdf")
+            def report_invoice(self):
+                return report.document(
+                    report.header(report.company_logo(),
+                                  report.text(self.env.company.name, bold=True)),
+                    report.footer(report.page_number()),
+                    report.for_each(self, lambda inv: report.page(
+                        report.title(inv.name),
+                        report.fields(inv, ["date", "state"]),
+                        report.text(inv.note or ""),
+                        report.table(inv.line_ids, cols=["product", "quantity", "price"]),
+                        report.totals(inv, ["amount"]),
+                    )),
+                )
+
+            @report(id="report_note", name="Note")
+            def _report_note(self):
+                return report.document(report.for_each(self, lambda inv: report.text(inv.note)))
     """,
     "security/sys.access.csv": """\
         id,name,model,group_id,operations,domain
         access_invoice_admin,Invoices,rep.invoice,base.group_admin,crud,
         access_line_admin,Invoice lines,rep.invoice.line,base.group_admin,crud,
+    """,
+}
+
+EXTENSION = {
+    "__manifest__.py": """\
+        {"name": "Report extension", "version": "0.1.0", "depends": ["reptest"]}
+    """,
+    "__init__.py": "from . import reports\n",
+    "reports.py": """\
+        from modora import models, report
+
+
+        class Invoice(models.Model):
+            _inherit = "rep.invoice"
+
+            def report_invoice(self):
+                tree = super().report_invoice()
+                tree.children.append(report.text("Thank you for your business"))
+                return tree
+
+            @report(id="reptest.report_note", name="Short note", filename="note.pdf")
+            def _report_short_note(self):
+                return report.document(report.text("short"))
     """,
 }
 
@@ -86,19 +117,22 @@ NASTY = 'Quote " backslash \\ hash #set page(paper: "a6") ] [ $x$ <b>bold</b> *s
 @pytest.fixture(scope="module")
 def addons(tmp_path_factory):
     folder: Path = tmp_path_factory.mktemp("report_addons")
-    for relative, content in ADDON.items():
-        target = folder / "reptest" / relative
-        target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text(textwrap.dedent(content), encoding="utf-8")
+    for name, files in (("reptest", ADDON), ("reptest_ext", EXTENSION)):
+        for relative, content in files.items():
+            target = folder / name / relative
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text(textwrap.dedent(content), encoding="utf-8")
     path = list(modora.addons.__path__)
     yield folder
     modora.addons.__path__[:] = path  # type: ignore[index]
-    forget_addons(["reptest"])
+    forget_addons(["reptest", "reptest_ext"])
 
 
 @pytest.fixture(scope="module")
 def registry(install_modules, addons):
-    with install_modules("reptest", with_demo=True, addons_path=[addons]) as registry:
+    with install_modules(
+        "reptest", "reptest_ext", with_demo=True, addons_path=[addons]
+    ) as registry:
         with registry.environment() as env:
             env.ref("base.user_admin").write({"password": "admin-pw"})
             env["rep.invoice"].create({
@@ -164,8 +198,11 @@ def test_report_action_and_rendering(env):
     assert (action.type, action.res_model, action.report) == (
         "report", "rep.invoice", "reptest.report_invoice",
     )  # fmt: skip
-    assert env["sys.action"].load_reports("rep.invoice") == [
-        {"id": action.id, "name": "Invoice", "report": "reptest.report_invoice"}
+    note = env.ref("reptest.report_note")
+    reports = sorted(env["sys.action"].load_reports("rep.invoice"), key=lambda a: a["id"])
+    assert reports == [
+        {"id": action.id, "name": "Invoice", "report": "reptest.report_invoice"},
+        {"id": note.id, "name": "Short note", "report": "reptest.report_note"},
     ]
     invoice = _invoice(env)
     content, filename, mimetype = action._render_report(invoice.ids, "pdf")
@@ -209,3 +246,37 @@ def test_report_route(registry, addons):
             assert client.get(url).status_code == 403  # no read access to invoices
     finally:
         registries.close()
+
+
+def test_report_namespace():
+    import modora
+    import modora.report as module
+    from modora import report
+
+    assert report is modora.report and report is r
+    assert report.document is module.document and report.report is module.report
+    method = report(id="report_x", name="X")(lambda self: None)
+    assert method._report.id == "report_x" and method._api_private
+    with pytest.raises(ValueError, match="lowercase"):
+        report(id="Report X", name="X")
+
+
+def test_report_methods(env):
+    from modora.orm.api import is_public_method
+    from modora.report import registry_reports
+
+    model = type(env["rep.invoice"])
+    assert not is_public_method(model, "report_invoice")  # an override keeps it private
+    reports = registry_reports(env.registry)
+    assert reports["reptest.report_invoice"].module == "reptest"
+    replaced = reports["reptest.report_note"]
+    assert (replaced.module, replaced.method, replaced.name) == (
+        "reptest_ext", "_report_short_note", "Short note",
+    )  # fmt: skip
+    invoice = _invoice(env)
+    html, _name, _type = env.ref("reptest.report_invoice")._render_report(invoice.ids, "html")
+    assert b"INV/001" in html and b"Thank you for your business" in html  # super() extension
+    content, filename, _type = env.ref("reptest.report_note")._render_report(invoice.ids, "html")
+    assert b"short" in content and filename == "note.html"
+    with pytest.raises(ValueError, match=r"prints rep\.invoice,"):
+        replaced.build(env["rep.invoice.line"])

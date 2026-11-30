@@ -1,23 +1,29 @@
 # SPDX-License-Identifier: Apache-2.0
 """Reports: component trees rendered to PDF (Typst) or HTML (ARCHITECTURE §9.2, PLAN P7.4).
 
-A report is a function of an addon, decorated with :func:`report`, that receives the records
-to print and returns a tree of components::
+A report is a method of a model, decorated with :func:`report`, that runs on the records to
+print and returns a tree of components::
 
-    from modora import report as r
+    from modora import models, report
 
-    @r.report(id="report_order", model="shop.order", name="Order",
-              filename=lambda orders: f"Order-{orders.name}.pdf")
-    def report_order(docs):
-        return r.document(
-            r.header(r.company_logo(), r.address(docs.env.company)),
-            r.for_each(docs, lambda o: r.page(
-                r.title(o.name),
-                r.fields(o, ["customer_id", "date"]),
-                r.table(o.line_ids, cols=["product", "quantity", "price", "subtotal"]),
-                r.totals(o, ["amount_total"]),
-            )),
-        )
+    class ShopOrder(models.Model):
+        _inherit = "shop.order"
+
+        @report(id="report_order", name="Order",
+                filename=lambda orders: f"Order-{orders.name}.pdf")
+        def report_order(self):
+            return report.document(
+                report.header(report.company_logo(), report.address(self.env.company)),
+                report.for_each(self, lambda o: report.page(
+                    report.title(o.name),
+                    report.fields(o, ["customer_id", "date"]),
+                    report.table(o.line_ids, cols=["product", "quantity", "price", "subtotal"]),
+                    report.totals(o, ["amount_total"]),
+                )),
+            )
+
+``report`` is both the decorator and the namespace of the components (:class:`Reports`).
+A later module extends a report by overriding its method and calling ``super()``.
 
 Installing the addon stores a ``sys.action`` of type ``report`` with the external id
 ``<module>.<id>``; the web client lists it in the form's *Print* menu, and
@@ -32,12 +38,13 @@ from __future__ import annotations
 
 import base64
 import html
+import re
 import tempfile
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 from dataclasses import field as dataclass_field
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, TypeVar
 
 from modora.tools.formatting import format_field
 
@@ -47,7 +54,9 @@ if TYPE_CHECKING:
 __all__ = [
     "Node",
     "ReportDefinition",
+    "Reports",
     "address",
+    "collect_reports",
     "columns",
     "company_logo",
     "document",
@@ -58,6 +67,7 @@ __all__ = [
     "header",
     "heading",
     "image",
+    "namespace",
     "page",
     "page_number",
     "render_html",
@@ -70,6 +80,8 @@ __all__ = [
     "title",
     "totals",
 ]
+
+F = TypeVar("F", bound=Callable[..., Any])
 
 _NUMERIC = {"integer", "float", "monetary"}
 
@@ -588,14 +600,24 @@ def render_html(tree: Any, env: Any = None) -> str:
 # ---------------------------------------------------------------- definitions
 
 
+@dataclass(frozen=True, slots=True)
+class _ReportSpec:
+    id: str
+    name: str
+    filename: str | Callable[[Any], str] | None
+
+
 @dataclass
 class ReportDefinition:
-    """A report of an addon (made by :func:`report`)."""
+    """A ``@report`` method found in a model definition of a registry."""
 
     id: str
+    """The ``id`` given to ``@report``: a name in the module, or a full external id."""
     model: str
     name: str
-    func: Callable[[Any], Any]
+    method: str
+    """The method's name: it is called on the records to print, so a later module's override
+    of it (with ``super()``) changes the report."""
     filename: str | Callable[[Any], str] | None = None
     module: str | None = None
 
@@ -603,13 +625,10 @@ class ReportDefinition:
     def xml_id(self) -> str:
         return self.id if "." in self.id else f"{self.module}.{self.id}"
 
-    def __call__(self, docs: Any) -> Any:
-        return self.func(docs)
-
     def build(self, docs: BaseModel) -> Any:
         if docs._name != self.model:
             raise ValueError(f"report {self.xml_id} prints {self.model}, not {docs._name}")
-        return self.func(docs)
+        return getattr(docs, self.method)()
 
     def render(self, docs: BaseModel, format: str = "pdf") -> bytes:
         """The report of ``docs`` as PDF bytes or UTF-8 HTML."""
@@ -630,42 +649,67 @@ class ReportDefinition:
         return f"{stem}.{format}"
 
 
+_ID = re.compile(r"([a-z_][a-z0-9_]*\.)?[a-z_][a-z0-9_]*\Z")
+
+
 def report(
     *,
     id: str,
-    model: str,
     name: str,
     filename: str | Callable[[Any], str] | None = None,
-) -> Callable[[Callable[[Any], Any]], ReportDefinition]:
-    """Declare a report: ``@report(id="report_order", model="shop.order", name="Order")``.
+) -> Callable[[F], F]:
+    """Declare a report method: ``@report(id="report_order", name="Order")``.
 
+    The method belongs to a model class (``_name`` or ``_inherit``), runs on the records to
+    print and returns a component tree. ``id`` is the report's name in its module (external id
+    ``<module>.<id>``), or the full external id of another module's report to replace it.
     ``filename`` is a name or a function of the records (used when printing one record).
+    Report methods are never callable over RPC.
     """
+    if not isinstance(id, str) or not _ID.match(id):
+        raise ValueError(f"@report id {id!r}: use lowercase letters, digits and underscores")
+    spec = _ReportSpec(id, name, filename)
 
-    def decorate(func: Callable[[Any], Any]) -> ReportDefinition:
-        module = func.__module__
-        addon = module.split(".")[2] if module.startswith("modora.addons.") else None
-        return ReportDefinition(id, model, name, func, filename, addon)
+    def decorate(method: F) -> F:
+        method._report = spec  # type: ignore[attr-defined]
+        method._api_private = True  # type: ignore[attr-defined]
+        return method
 
     return decorate
 
 
-def report_definitions(module: str) -> list[ReportDefinition]:
-    """The reports defined at module level in addon ``module``'s package."""
-    import sys
+def collect_reports(registry: Any) -> list[ReportDefinition]:
+    """The ``@report`` methods of a registry's models, in module order (a later module's
+    report with the same external id replaces the earlier one)."""
+    from modora.orm.registry import module_of
 
-    from modora.modules.discovery import import_addon
-
-    import_addon(module)
-    package = f"modora.addons.{module}"
-    found: dict[int, ReportDefinition] = {}
-    for name, loaded in list(sys.modules.items()):
-        if loaded is None or not (name == package or name.startswith(package + ".")):
-            continue
-        for value in vars(loaded).values():
-            if isinstance(value, ReportDefinition) and value.module == module:
-                found[id(value)] = value
-    return list(found.values())
+    order = {name: index for index, name in enumerate(registry.modules)}
+    found: list[tuple[int, ReportDefinition]] = []
+    places: dict[tuple[str, str | None], str] = {}
+    for model in registry.values():
+        for definition in model._definitions:
+            module = definition.__dict__.get("_module") or module_of(definition)
+            for attr, value in definition.__dict__.items():
+                spec = getattr(value, "_report", None)
+                if not isinstance(spec, _ReportSpec):
+                    continue
+                where = f"{definition.__qualname__}.{attr}"
+                if not module:
+                    raise ValueError(f"{where}: a report must be defined in an addon")
+                if model._abstract:
+                    raise ValueError(f"{where}: {model._name} is abstract and cannot have reports")
+                found_def = ReportDefinition(
+                    spec.id, model._name, spec.name, attr, spec.filename, module
+                )
+                key = (found_def.xml_id, module)
+                if key in places:
+                    raise ValueError(
+                        f"{where}: report {found_def.xml_id} is already defined by {places[key]}"
+                    )
+                places[key] = where
+                found.append((order.get(module, len(order)), found_def))
+    found.sort(key=lambda item: item[0])  # stable: definition order within a module
+    return [definition for _index, definition in found]
 
 
 def registry_reports(registry: Any) -> dict[str, ReportDefinition]:
@@ -673,10 +717,7 @@ def registry_reports(registry: Any) -> dict[str, ReportDefinition]:
     same external id replaces the earlier one)."""
     reports = registry.cache.get("reports")
     if reports is None:
-        reports = {}
-        for module in registry.modules:
-            for definition in report_definitions(module):
-                reports[definition.xml_id] = definition
+        reports = {definition.xml_id: definition for definition in collect_reports(registry)}
         registry.cache["reports"] = reports
     return reports
 
@@ -695,6 +736,50 @@ def report_records(env: Any, module: str) -> list[Any]:
             report=definition.xml_id,
             view_mode=False,
         )
-        for definition in report_definitions(module)
-        if definition.model in env.registry
+        for definition in collect_reports(env.registry)
+        if definition.module == module
     ]
+
+
+# ---------------------------------------------------------------- namespace
+
+
+class Reports:
+    """``from modora import report``: the ``@report(...)`` decorator and the components under
+    one name (``report.document``, ``report.table`` …). ``from modora import report as r``
+    with ``@r.report(...)`` works too."""
+
+    __slots__ = ()
+
+    def __call__(
+        self, *, id: str, name: str, filename: str | Callable[[Any], str] | None = None
+    ) -> Callable[[F], F]:
+        return report(id=id, name=name, filename=filename)
+
+    report = staticmethod(report)
+    address = staticmethod(address)
+    columns = staticmethod(columns)
+    company_logo = staticmethod(company_logo)
+    document = staticmethod(document)
+    field = staticmethod(field)
+    fields = staticmethod(fields)
+    footer = staticmethod(footer)
+    for_each = staticmethod(for_each)
+    header = staticmethod(header)
+    heading = staticmethod(heading)
+    image = staticmethod(image)
+    page = staticmethod(page)
+    page_number = staticmethod(page_number)
+    separator = staticmethod(separator)
+    spacer = staticmethod(spacer)
+    table = staticmethod(table)
+    text = staticmethod(text)
+    title = staticmethod(title)
+    totals = staticmethod(totals)
+    render_html = staticmethod(render_html)
+    render_pdf = staticmethod(render_pdf)
+    typst_source = staticmethod(typst_source)
+
+
+namespace = Reports()
+"""What ``from modora import report`` gives."""

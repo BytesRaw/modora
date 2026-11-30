@@ -42,13 +42,16 @@ ADDON = {
                 return ui.form(ui.sheet(ui.group(ui.field("name"), name="main")), ui.chatter())
     """,
     "reports.py": """\
-        from modora import report as r
+        from modora import models, report
 
 
-        @r.report(id="report_ticket", model="mt.ticket", name="Ticket",
-                  filename=lambda t: f"Ticket {t.name}.pdf")
-        def report_ticket(docs):
-            return r.document(r.for_each(docs, lambda t: r.page(r.title(t.name))))
+        class Ticket(models.Model):
+            _inherit = "mt.ticket"
+
+            @report(id="report_ticket", name="Ticket", filename=lambda t: f"Ticket {t.name}.pdf")
+            def _report_ticket(self):
+                return report.document(report.for_each(self, lambda t: report.page(
+                    report.title(t.name))))
     """,
     "data/templates.py": """\
         from modora.data import record

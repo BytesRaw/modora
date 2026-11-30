@@ -428,7 +428,7 @@ addons/shop/
 ├── views/                   # optional: ui.* view definitions
 ├── data/  demo/             # Python records + CSV
 ├── security/                # groups.py, sys.access.csv
-├── reports/                 # modora.report components
+├── reports/                 # @report methods (modora.report components)
 ├── controllers/             # @route controllers
 ├── static/dist/             # optional prebuilt React widgets (a wheel `artifacts` entry)
 ├── i18n/                    # .po files
@@ -673,25 +673,27 @@ orders.with_delay(priority=10, eta=timedelta(minutes=5)).action_send_confirmatio
 
 ### 9.2 Reports
 ```python
-from modora import report as r
+from modora import models, report
 
-@r.report(id="report_order", model="shop.order", name="Order",
-          filename=lambda o: f"Order-{o.name}.pdf")
-def report_order(docs):
-    return r.document(
-        r.header(r.company_logo(), r.address(docs.company_id)),
-        r.for_each(docs, lambda o: r.page(
-            r.title(o.name),
-            r.table(o.line_ids, cols=["product", "quantity", "price", "subtotal"]),
-            r.totals(o, ["amount_total"]),
-        )),
-    )
+class ShopOrder(models.Model):
+    _inherit = "shop.order"
+
+    @report(id="report_order", name="Order", filename=lambda o: f"Order-{o.name}.pdf")
+    def report_order(self):
+        return report.document(
+            report.header(report.company_logo(), report.address(self.env.company)),
+            report.for_each(self, lambda o: report.page(
+                report.title(o.name),
+                report.table(o.line_ids, cols=["product", "quantity", "price", "subtotal"]),
+                report.totals(o, ["amount_total"]),
+            )),
+        )
 ```
 The component tree renders to **Typst → PDF** (default) or **HTML** (preview and email).
 
-- **Components** (`modora.report`): `document` (pages; `header` and `footer` repeat on each, `page_number()`), `page` (starts a new page), `for_each(records, fn)`, `title`, `heading`, `text`, `field(record, name, label=)`, `fields(record, names)` (label/value pairs), `table(records, cols, headers=)` (numbers aligned right), `totals(record, names)`, `columns`, `image(bytes)` (PNG, JPEG, GIF, SVG), `company_logo()`, `address(record)` (the address fields the record has), `spacer`, `separator`. Values are formatted for the user's language and time zone by `modora.tools.formatting` (Babel/CLDR: `format_number`, `format_amount`, `format_date`, `format_datetime`, `format_field`), which mail templates use too.
+- **Components** (`report.…`: `from modora import report` is both the decorator and the components' namespace; `from modora import report as r` with `@r.report` works too): `document` (pages; `header` and `footer` repeat on each, `page_number()`), `page` (starts a new page), `for_each(records, fn)`, `title`, `heading`, `text`, `field(record, name, label=)`, `fields(record, names)` (label/value pairs), `table(records, cols, headers=)` (numbers aligned right), `totals(record, names)`, `columns`, `image(bytes)` (PNG, JPEG, GIF, SVG), `company_logo()`, `address(record)` (the address fields the record has), `spacer`, `separator`. Values are formatted for the user's language and time zone by `modora.tools.formatting` (Babel/CLDR: `format_number`, `format_amount`, `format_date`, `format_datetime`, `format_field`), which mail templates use too.
 - **Safety.** Record values never become markup: they are Typst string literals (`"…"` with escapes) and HTML-escaped text. The PDF is compiled in a temporary folder holding only the source and the report's images (Typst's `root`), so a report cannot read other files.
-- **Definitions.** `@report(id, model, name, filename)` on a module-level function of an addon. Installing the addon stores a `sys.action` of type `report` (`report` = `<module>.<id>`, also its external id); a later module may replace a report by defining the same full external id. `sys.action.load_reports(model)` lists a model's reports for the form's *Print* menu; a button may return `{"type": "report", "report": …, "res_ids": […]}`.
+- **Definitions.** `@report(id, name, filename)` on a method of a model class of an addon (`_name` or `_inherit`), like `@view`: the model is the class's, the method runs on the records to print and is never callable over RPC. Installing the addon stores a `sys.action` of type `report` (`report` = `<module>.<id>`, also its external id). A later module extends a report by overriding its method with `super()`, or replaces it by declaring the same full external id (`@report(id="shop.report_order", …)`). `sys.action.load_reports(model)` lists a model's reports for the form's *Print* menu; a button may return `{"type": "report", "report": …, "res_ids": […]}`.
 - **Printing.** `GET /report/<pdf|html>/<module.id>/<id,id…>` (`?download=1` to save) renders as the user, so record rules apply (no read access: 403); `sys.action._render_report(ids, format)` returns `(content, filename, mimetype)` for server code (mail attachments). HTML reports are served with a `Content-Security-Policy` that allows only inline styles and embedded images.
 
 ### 9.3 Mail
