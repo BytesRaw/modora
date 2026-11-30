@@ -13,6 +13,7 @@ from __future__ import annotations
 from datetime import date, datetime
 from typing import Any
 
+from modora import ui, view
 from modora.exceptions import UserError
 from modora.orm import api, fields, models
 from modora.tools import formatting
@@ -203,3 +204,27 @@ class MailTemplate(models.Model):
         if not hasattr(record, "_message_post"):
             raise UserError(f"{self.model} has no discussion thread (mail.thread).")
         return self._post(record).id
+
+    @view(id="template_list", type="list")
+    def _view_list(self) -> Any:
+        return ui.list(ui.field("name"), ui.field("model"), ui.field("subject"))
+
+    @view(id="template_form", type="form")
+    def _view_form(self) -> Any:
+        return ui.form(
+            ui.sheet(
+                ui.group(
+                    ui.group(ui.field("name"), ui.field("model"), ui.field("active"), name="main"),
+                    ui.group(ui.field("email_from"), ui.field("email_to"),
+                             ui.field("recipient_field"), ui.field("report"), name="addresses"),
+                ),
+                ui.group(ui.field("subject"), name="subject"),
+                ui.notebook(
+                    ui.page("Body", ui.field("body_html", nolabel=True), name="body"),
+                ),
+            )
+        )  # fmt: skip
+
+    @view(id="template_search", type="search")
+    def _view_search(self) -> Any:
+        return ui.search(ui.field("name"), ui.field("model"))

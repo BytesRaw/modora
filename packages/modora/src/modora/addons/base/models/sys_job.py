@@ -17,6 +17,7 @@ from typing import Any
 
 import sqlalchemy as sa
 
+from modora import ui, view
 from modora.db.listen import notify
 from modora.exceptions import UserError
 from modora.orm import api, fields, models
@@ -189,6 +190,54 @@ class SysJob(models.Model):
         )
         self.invalidate_model()
         return int(result.rowcount or 0)  # type: ignore[attr-defined]
+
+    @view(id="job_list", type="list")
+    def _view_list(self) -> Any:
+        return ui.list(
+            ui.field("name"), ui.field("model"), ui.field("method"), ui.field("user_id"),
+            ui.field("eta"), ui.field("retry"), ui.field("state", widget="badge"),
+            create=False,
+        )  # fmt: skip
+
+    @view(id="job_form", type="form")
+    def _view_form(self) -> Any:
+        return ui.form(
+            ui.header(
+                ui.button("requeue", string="Run again",
+                          invisible="state not in ('failed', 'cancelled', 'done')"),
+                ui.button("cancel", string="Cancel", invisible="state not in ('pending', 'failed')"),
+                ui.field("state", widget="statusbar"),
+            ),
+            ui.sheet(
+                ui.group(
+                    ui.group(ui.field("name"), ui.field("model"), ui.field("method"),
+                             ui.field("record_ids"), ui.field("user_id"), ui.field("company_id"),
+                             name="call"),
+                    ui.group(ui.field("queue"), ui.field("priority"), ui.field("eta"),
+                             ui.field("retry"), ui.field("max_retries"), ui.field("date_started"),
+                             ui.field("date_done"), ui.field("worker"), ui.field("cron_id"),
+                             name="run"),
+                ),
+                ui.notebook(
+                    ui.page("Arguments", ui.group(ui.field("args"), ui.field("kwargs"),
+                                                  ui.field("context"), name="arguments"),
+                            name="arguments"),
+                    ui.page("Result", ui.group(ui.field("result"), name="result"), name="result"),
+                    ui.page("Error", ui.field("exc_info", nolabel=True), name="error"),
+                ),
+            ),
+            create=False,
+        )  # fmt: skip
+
+    @view(id="job_search", type="search")
+    def _view_search(self) -> Any:
+        return ui.search(
+            ui.field("name"), ui.field("model"), ui.field("method"), ui.field("uuid"),
+            ui.filter("pending", "Pending", domain=[("state", "=", "pending")]),
+            ui.filter("failed", "Failed", domain=[("state", "=", "failed")]),
+            ui.filter("done", "Done", domain=[("state", "=", "done")]),
+            ui.group_by("state"), ui.group_by("queue"), ui.group_by("model"),
+        )  # fmt: skip
 
 
 def _is_json(value: Any) -> bool:

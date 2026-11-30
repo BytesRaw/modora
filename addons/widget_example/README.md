@@ -8,7 +8,7 @@ contact tags as swatches.
   `static/dist/*.js` in the session info, and the client imports them at start.
 - The module imports `react/jsx-runtime` and `@modora/web`. The page's import map resolves
   them to the client's own React and SDK, so the module ships no copy of either.
-- `views.py` makes the tag views use the widget, through view inheritance.
+- `models/contact_tag.py` makes the tag views use the widget, through view inheritance.
 
 The module is written by hand here, so the example needs no build step. A real addon would
 build it from TSX with Vite in library mode, marking `react`, `react/jsx-runtime` and

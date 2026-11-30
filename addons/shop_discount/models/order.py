@@ -4,7 +4,9 @@
 # pyright: reportAttributeAccessIssue=false
 from __future__ import annotations
 
-from modora import _, api, fields, models
+from typing import Any
+
+from modora import _, api, fields, models, ui, view
 from modora.exceptions import UserError
 
 
@@ -49,3 +51,27 @@ class ShopOrderDiscount(models.Model):
     def _report_totals(self) -> list[str]:
         totals = super()._report_totals()
         return ["amount_subtotal", "discount", "amount_discount", *totals]
+
+    @view(id="order_form_discount", inherit_id="shop.order_form")
+    def _view_form_discount(self) -> Any:
+        return ui.inherit(
+            ui.after(ui.field("currency_id"),
+                     ui.field("discount", readonly="state != 'draft'")),
+            ui.before(ui.field("amount_total"),
+                      ui.field("amount_subtotal", invisible="not discount"),
+                      ui.field("amount_discount", invisible="not discount")),
+        )  # fmt: skip
+
+    @view(id="order_list_discount", inherit_id="shop.order_list")
+    def _view_list_discount(self) -> Any:
+        return ui.inherit(
+            ui.before(ui.field("amount_total"), ui.field("discount", optional="show")),
+        )
+
+    @view(id="order_search_discount", inherit_id="shop.order_search")
+    def _view_search_discount(self) -> Any:
+        return ui.inherit(
+            ui.xpath("//filter[@name='done']", position="after")(
+                ui.filter("discounted", "Discounted", domain=[("discount", ">", 0)])
+            ),
+        )

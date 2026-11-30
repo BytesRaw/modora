@@ -18,6 +18,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any
 
+from modora import ui, view
 from modora.exceptions import AccessError, ValidationError
 from modora.orm import api, fields, models
 from modora.orm.commands import Command
@@ -90,6 +91,27 @@ class AuthGroup(models.Model):
             todo = implied.filtered(lambda g: g.id not in result)
             result.update(todo.ids)
         return result
+
+    @view(id="group_list", type="list")
+    def _view_list(self) -> Any:
+        return ui.list(ui.field("name"), ui.field("category"), ui.field("comment"))
+
+    @view(id="group_form", type="form")
+    def _view_form(self) -> Any:
+        return ui.form(
+            ui.sheet(
+                ui.group(ui.field("name"), ui.field("category"), ui.field("comment"), name="main"),
+                ui.notebook(
+                    ui.page("Users", ui.field("user_ids", widget="many2many_tags"), name="users"),
+                    ui.page("Inherited groups", ui.field("implied_ids", widget="many2many_tags"),
+                            name="implied"),
+                ),
+            )
+        )  # fmt: skip
+
+    @view(id="group_search", type="search")
+    def _view_search(self) -> Any:
+        return ui.search(ui.field("name"), ui.field("category"), ui.group_by("category"))
 
 
 def _access_changed(env: Any) -> None:
@@ -254,3 +276,42 @@ class AuthUser(models.Model):
         keep = self.env.context.get("session_id")
         user._set_password(new_password, keep_sessions=[keep] if keep else None)
         return True
+
+    @view(id="user_list", type="list")
+    def _view_list(self) -> Any:
+        return ui.list(
+            ui.field("name"), ui.field("login"), ui.field("email"), ui.field("company_id"),
+            default_order="name",
+        )  # fmt: skip
+
+    @view(id="user_form", type="form")
+    def _view_form(self) -> Any:
+        return ui.form(
+            ui.sheet(
+                ui.group(
+                    ui.group(ui.field("name"), ui.field("login"), ui.field("email"), name="identity"),
+                    ui.group(ui.field("company_id"), ui.field("lang"), ui.field("tz"),
+                             ui.field("theme"), ui.field("active"), name="preferences"),
+                ),
+                ui.notebook(
+                    ui.page("Access rights",
+                            ui.group(ui.field("group_ids", widget="many2many_tags"), name="groups"),
+                            name="access"),
+                    ui.page("Companies",
+                            ui.group(ui.field("company_ids", widget="many2many_tags"),
+                                     name="companies"),
+                            name="companies"),
+                ),
+            )
+        )  # fmt: skip
+
+    @view(id="user_search", type="search")
+    def _view_search(self) -> Any:
+        return ui.search(
+            ui.field(
+                "name", filter_domain="['|', ('name', 'ilike', self), ('login', 'ilike', self)]"
+            ),
+            ui.field("email"),
+            ui.filter("archived", "Archived", domain=[("active", "=", False)]),
+            ui.group_by("company_id"),
+        )

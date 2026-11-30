@@ -4,7 +4,9 @@
 from __future__ import annotations
 
 from datetime import date
+from typing import Any
 
+from modora import ui, view
 from modora.exceptions import AccessError
 from modora.orm import api, fields, models
 from modora.tools.html import text_to_html
@@ -69,3 +71,31 @@ class MailActivity(models.Model):
                 if activity.user_id.id != self.env.uid and activity.create_uid.id != self.env.uid:
                     raise AccessError("Only the assignee or the author may delete an activity.")
         return super().unlink()
+
+    @view(id="activity_list", type="list")
+    def _view_list(self) -> Any:
+        return ui.list(
+            ui.field("date_deadline"), ui.field("summary"), ui.field("res_model"),
+            ui.field("user_id"), ui.field("state", widget="badge"), create=False,
+        )  # fmt: skip
+
+    @view(id="activity_form", type="form")
+    def _view_form(self) -> Any:
+        return ui.form(
+            ui.header(ui.button("action_done", string="Mark done")),
+            ui.sheet(ui.group(
+                ui.group(ui.field("summary"), ui.field("user_id"), ui.field("date_deadline"),
+                         name="main"),
+                ui.group(ui.field("res_model"), ui.field("res_id"), ui.field("state"),
+                         name="record"),
+            ), ui.group(ui.field("note"), name="note")),
+            create=False,
+        )  # fmt: skip
+
+    @view(id="activity_search", type="search")
+    def _view_search(self) -> Any:
+        return ui.search(
+            ui.field("summary"), ui.field("user_id"),
+            ui.filter("mine", "My activities", domain="[('user_id', '=', uid)]"),
+            ui.group_by("user_id"),
+        )  # fmt: skip

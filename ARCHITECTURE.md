@@ -424,17 +424,18 @@ addons/shop/
 ├── pyproject.toml           # not shipped in the wheel
 ├── __init__.py              # from . import models, controllers
 ├── __manifest__.py
-├── models/                  # models (views may live here too, with @view)
-├── views/                   # optional: ui.* view definitions
-├── data/  demo/             # Python records + CSV
+├── models/                  # one file per model (or per small group of models): fields, methods,
+│                            #   @view methods and @report methods, in the model's own class
+├── data/  demo/             # Python records + CSV: actions and menus, sequences, templates
 ├── security/                # groups.py, sys.access.csv
-├── reports/                 # @report methods (modora.report components)
 ├── controllers/             # @route controllers
 ├── static/dist/             # optional prebuilt React widgets (a wheel `artifacts` entry)
 ├── i18n/                    # .po files
 ├── migrations/              # <version>/pre_*.py · post_*.py · end_*.py
 └── tests/
 ```
+**Everything that belongs to one model is defined in that model's class**: its fields, computes, constraints and actions, its views (`@view`, §6.2) and its printed documents (`@report`, §9.2). Renaming a field then touches one file, and each model has one definition per module. A module that extends another module's model does it the same way, in one `_inherit` class holding its fields, methods and view extensions (§6.3). What belongs to the app or to several models stays in data files: actions and menus (one model may have several actions, and an app may open another module's model), groups, access rules, sequences and templates. A file that grows too long is split by model, not by kind.
+
 Tests that need several of the example addons together (the M3 flow, installing and uninstalling `shop_discount`) are in `addons/tests/`, outside every addon, since `modora test` imports each `test*` module of an addon's `tests` package.
 
 ### 5.4 Core addons and framework models
@@ -514,7 +515,8 @@ Each view row stores **its own** arch, and the combined result is computed when 
 from modora import models, ui, view
 
 class ShopOrder(models.Model):
-    _inherit = "shop.order"
+    _name = "shop.order"
+    ...                                          # fields and methods (§4.1)
 
     @view(id="order_list", type="list")          # external id: shop.order_list
     def _view_list(self):                        # runs at install/upgrade only; `self` holds no records
@@ -569,8 +571,9 @@ A view method runs when its module is installed or upgraded, on an empty records
 
 ### 6.3 Inheriting views from another module
 ```python
-class ShopOrderDiscount(models.Model):
+class ShopOrderDiscount(models.Model):           # addons/shop_discount/models/order.py
     _inherit = "shop.order"
+    ...                                          # discount fields and computes
 
     @view(id="order_form_discount", inherit_id="shop.order_form")
     def _view_form_discount(self):
@@ -676,7 +679,8 @@ orders.with_delay(priority=10, eta=timedelta(minutes=5)).action_send_confirmatio
 from modora import models, report
 
 class ShopOrder(models.Model):
-    _inherit = "shop.order"
+    _name = "shop.order"
+    ...                                          # fields, methods and views (§4.1, §6.2)
 
     @report(id="report_order", name="Order", filename=lambda o: f"Order-{o.name}.pdf")
     def report_order(self):

@@ -123,6 +123,6 @@ These prove the framework and serve as documentation by example.
 
 ## P10: Release (Milestone M5)
 - [ ] **P10.1** Docs site: getting started, ORM guide, module guide, `ui.*` reference, API reference, deployment.
-- [ ] **P10.2** `modora scaffold` templates (pyproject + manifest + model + view + access + test).
+- [ ] **P10.2** `modora scaffold` templates (pyproject + manifest + a model file with its fields, methods and views (ARCHITECTURE §5.3) + access + test).
 - [ ] **P10.3** Docker image (Granian + PostgreSQL), production config guide.
 - [ ] **P10.4** Publish `modora` (with its built-in addons) to PyPI from a Bytesraw PyPI organization (trusted publishing), SemVer, changelog. **→ M5**

@@ -3,6 +3,9 @@
 
 from __future__ import annotations
 
+from typing import Any
+
+from modora import ui, view
 from modora.orm import fields, models
 
 MODULE_STATES = [
@@ -35,6 +38,58 @@ class SysModule(models.Model):
     dependency_ids = fields.One2many("sys.module.dependency", "module_id", string="Dependencies")
 
     _name_unique = models.UniqueIndex("name", message="Module names must be unique.")
+
+    @view(id="module_kanban", type="kanban")
+    def _view_kanban(self) -> Any:
+        return ui.kanban(
+            ui.div(ui.field("title"), class_="md-card-title"),
+            ui.field("summary"),
+            ui.div(ui.field("name"), ui.field("state", widget="badge"), class_="md-card-meta"),
+            create=False,
+        )
+
+    @view(id="module_list", type="list")
+    def _view_list(self) -> Any:
+        return ui.list(
+            ui.field("title"), ui.field("name"), ui.field("category"), ui.field("version"),
+            ui.field("state", widget="badge"),
+            default_order="name", create=False,
+        )  # fmt: skip
+
+    @view(id="module_form", type="form")
+    def _view_form(self) -> Any:
+        return ui.form(
+            ui.sheet(
+                ui.group(
+                    ui.group(ui.field("title"), ui.field("name"), ui.field("summary"),
+                             ui.field("category"), name="main"),
+                    ui.group(ui.field("version"), ui.field("state", widget="badge"),
+                             ui.field("author"), ui.field("website"), ui.field("license"),
+                             name="details"),
+                ),
+                ui.notebook(
+                    ui.page("Description", ui.field("description", nolabel=True),
+                            name="description"),
+                    ui.page("Dependencies",
+                            ui.field("dependency_ids", ui.list(ui.field("name")), nolabel=True),
+                            name="dependencies"),
+                ),
+            ),
+            create=False,
+        )  # fmt: skip
+
+    @view(id="module_search", type="search")
+    def _view_search(self) -> Any:
+        return ui.search(
+            ui.field(
+                "title", filter_domain="['|', ('title', 'ilike', self), ('name', 'ilike', self)]"
+            ),
+            ui.field("category"),
+            ui.filter("installed", "Installed", domain=[("state", "=", "installed")]),
+            ui.filter("not_installed", "Not installed", domain=[("state", "=", "uninstalled")]),
+            ui.group_by("category"),
+            ui.group_by("state"),
+        )
 
 
 class SysModuleDependency(models.Model):

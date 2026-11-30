@@ -8,7 +8,7 @@ from typing import Any
 from modora import models, ui, view
 
 
-class TagViews(models.Model):
+class ContactTag(models.Model):
     _inherit = "contact.tag"
 
     @view(id="tag_list_swatch", inherit_id="contact.tag_list")

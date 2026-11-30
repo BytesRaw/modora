@@ -15,6 +15,7 @@ from typing import Any
 
 import sqlalchemy as sa
 
+from modora import ui, view
 from modora.exceptions import ValidationError
 from modora.orm import api, fields, models
 
@@ -147,6 +148,42 @@ class Currency(models.Model):
         symbol = self.symbol or self.name
         return (
             f"{symbol}{_NBSP}{number}" if self.position == "before" else f"{number}{_NBSP}{symbol}"
+        )
+
+    @view(id="currency_list", type="list")
+    def _view_list(self) -> Any:
+        return ui.list(
+            ui.field("name"), ui.field("full_name"), ui.field("symbol"), ui.field("rate"),
+            ui.field("active", widget="boolean"),
+        )  # fmt: skip
+
+    @view(id="currency_form", type="form")
+    def _view_form(self) -> Any:
+        return ui.form(
+            ui.sheet(
+                ui.group(
+                    ui.group(ui.field("name"), ui.field("full_name"), ui.field("symbol"),
+                             ui.field("position"), name="main"),
+                    ui.group(ui.field("decimal_places"), ui.field("rounding"), ui.field("active"),
+                             name="rounding"),
+                ),
+                ui.notebook(
+                    ui.page("Rates",
+                            ui.field("rate_ids", ui.list(ui.field("date"), ui.field("rate")),
+                                     nolabel=True),
+                            name="rates"),
+                ),
+            )
+        )  # fmt: skip
+
+    @view(id="currency_search", type="search")
+    def _view_search(self) -> Any:
+        return ui.search(
+            ui.field(
+                "name", filter_domain="['|', ('name', 'ilike', self), ('full_name', 'ilike', self)]"
+            ),
+            ui.filter("active", "Active", domain=[("active", "=", True)]),
+            ui.filter("archived", "Inactive", domain=[("active", "=", False)]),
         )
 
 

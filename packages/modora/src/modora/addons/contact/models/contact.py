@@ -3,6 +3,9 @@
 
 from __future__ import annotations
 
+from typing import Any
+
+from modora import ui, view
 from modora.exceptions import ValidationError
 from modora.orm import api, fields, models
 
@@ -19,6 +22,18 @@ class ContactTag(models.Model):
     contact_ids = fields.Many2many("contact.contact", string="Contacts")
 
     _name_unique = models.UniqueIndex("name", message="Tag names must be unique.")
+
+    @view(id="tag_list", type="list")
+    def _view_list(self) -> Any:
+        return ui.list(ui.field("name"), ui.field("color"))
+
+    @view(id="tag_form", type="form")
+    def _view_form(self) -> Any:
+        return ui.form(ui.sheet(ui.group(ui.field("name"), ui.field("color"), name="main")))
+
+    @view(id="tag_search", type="search")
+    def _view_search(self) -> Any:
+        return ui.search(ui.field("name"))
 
 
 class Contact(models.Model):
@@ -88,3 +103,105 @@ class Contact(models.Model):
         state = self.state_id
         if state and state.country_id != self.country_id:
             self.state_id = self.env["locale.country.state"]
+
+    @view(id="contact_kanban", type="kanban")
+    def _view_kanban(self) -> Any:
+        return ui.kanban(
+            ui.div(
+                ui.field("image", widget="image", options={"size": 48}),
+                ui.div(
+                    ui.div(ui.field("display_name"), class_="md-card-title"),
+                    ui.field("function", invisible="not function"),
+                    ui.field("email", invisible="not email"),
+                    ui.field("city", invisible="not city"),
+                    ui.field("tag_ids", widget="many2many_tags", invisible="not tag_ids"),
+                    class_="md-card-body",
+                ),
+                class_="md-card-row",
+            ),
+            default_order="name",
+        )
+
+    @view(id="contact_list", type="list")
+    def _view_list(self) -> Any:
+        return ui.list(
+            ui.field("display_name", string="Name"),
+            ui.field("function", optional="hide"),
+            ui.field("email"),
+            ui.field("phone"),
+            ui.field("city"),
+            ui.field("country_id"),
+            ui.field("tag_ids", widget="many2many_tags"),
+            default_order="name",
+        )
+
+    @view(id="contact_form", type="form")
+    def _view_form(self) -> Any:
+        return ui.form(
+            ui.sheet(
+                ui.group(
+                    ui.group(
+                        ui.field("is_company"),
+                        ui.field("name", placeholder="Name"),
+                        ui.field("parent_id", invisible="is_company", placeholder="Company",
+                                 domain="[('is_company', '=', True), ('id', '!=', id)]"),
+                        ui.field("function", invisible="is_company", placeholder="e.g. Sales Director"),
+                        ui.field("tag_ids", widget="many2many_tags"),
+                        name="identity",
+                    ),
+                    ui.group(
+                        ui.field("image", widget="image"),
+                        ui.field("email", widget="email"),
+                        ui.field("phone"),
+                        ui.field("mobile"),
+                        ui.field("website"),
+                        name="channels",
+                    ),
+                ),
+                ui.group(
+                    ui.field("street", placeholder="Street"),
+                    ui.field("street2", placeholder="Street 2"),
+                    ui.field("zip"),
+                    ui.field("city"),
+                    ui.field("state_id", domain="[('country_id', '=', country_id)]"),
+                    ui.field("country_id"),
+                    string="Address",
+                    name="address",
+                ),
+                ui.notebook(
+                    ui.page(
+                        "Contacts",
+                        ui.field(
+                            "child_ids",
+                            ui.list(ui.field("name"), ui.field("function"), ui.field("email"),
+                                    ui.field("phone")),
+                            nolabel=True,
+                            context="{'default_is_company': False}",
+                        ),
+                        name="contacts",
+                        invisible="not is_company",
+                    ),
+                    ui.page("Notes", ui.field("comment", nolabel=True), name="notes"),
+                    ui.page("Other", ui.group(ui.field("ref"), ui.field("active"), name="other"),
+                            name="other"),
+                ),
+            )
+        )  # fmt: skip
+
+    @view(id="contact_search", type="search")
+    def _view_search(self) -> Any:
+        return ui.search(
+            ui.field("name", filter_domain="['|', '|', ('name', 'ilike', self), "
+                                           "('email', 'ilike', self), ('ref', '=ilike', self)]"),
+            ui.field("email"),
+            ui.field("parent_id"),
+            ui.field("tag_ids"),
+            ui.field("country_id"),
+            ui.filter("companies", "Companies", domain=[("is_company", "=", True)]),
+            ui.filter("people", "People", domain=[("is_company", "=", False)]),
+            ui.separator(),
+            ui.filter("archived", "Archived", domain=[("active", "=", False)]),
+            ui.group_by("parent_id", "Company"),
+            ui.group_by("country_id"),
+            ui.group_by("is_company", "Company or person"),
+        )  # fmt: skip

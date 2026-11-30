@@ -11,6 +11,7 @@ from datetime import UTC
 from email.message import EmailMessage
 from typing import Any
 
+from modora import ui, view
 from modora.addons.mail.models.thread import MESSAGE_TYPES
 from modora.addons.mail.transport import deliver
 from modora.orm import api, fields, models
@@ -156,3 +157,45 @@ class MailMessage(models.Model):
         for message in failed:
             message.sudo().with_delay(queue="mail", priority=20, description="Send email")._send()
         return True
+
+    @view(id="message_list", type="list")
+    def _view_list(self) -> Any:
+        return ui.list(
+            ui.field("date"), ui.field("record_name"), ui.field("subject"),
+            ui.field("author_id"), ui.field("message_type"),
+            ui.field("email_state", widget="badge"), create=False,
+        )  # fmt: skip
+
+    @view(id="message_form", type="form")
+    def _view_form(self) -> Any:
+        return ui.form(
+            ui.header(ui.button("retry_send", string="Send again",
+                                invisible="email_state != 'failed'")),
+            ui.sheet(
+                ui.group(
+                    ui.group(ui.field("subject"), ui.field("res_model"), ui.field("res_id"),
+                             ui.field("record_name"), ui.field("message_type"), name="message"),
+                    ui.group(ui.field("date"), ui.field("author_id"), ui.field("email_from"),
+                             ui.field("email_to"), ui.field("email_state"),
+                             ui.field("message_id"), name="email"),
+                ),
+                ui.notebook(
+                    ui.page("Body", ui.field("body", nolabel=True), name="body"),
+                    ui.page("Recipients", ui.field("recipient_ids", widget="many2many_tags",
+                                                   nolabel=True), name="recipients"),
+                    ui.page("Attachments", ui.field("attachment_ids", widget="many2many_tags",
+                                                    nolabel=True), name="attachments"),
+                    ui.page("Error", ui.field("email_error", nolabel=True), name="error"),
+                ),
+            ),
+            create=False,
+        )  # fmt: skip
+
+    @view(id="message_search", type="search")
+    def _view_search(self) -> Any:
+        return ui.search(
+            ui.field("subject"), ui.field("record_name"), ui.field("res_model"),
+            ui.filter("outgoing", "Outgoing", domain=[("email_state", "=", "outgoing")]),
+            ui.filter("failed", "Failed", domain=[("email_state", "=", "failed")]),
+            ui.group_by("message_type"), ui.group_by("email_state"),
+        )  # fmt: skip

@@ -3,6 +3,9 @@
 
 from __future__ import annotations
 
+from typing import Any
+
+from modora import ui, view
 from modora.orm import api, fields, models
 
 
@@ -41,3 +44,15 @@ class SysConfig(models.Model):
         else:
             params.create({"key": key, "value": str(value)})
         return old
+
+    @view(id="config_list", type="list")
+    def _view_list(self) -> Any:
+        return ui.list(ui.field("key"), ui.field("value"), default_order="key")
+
+    @view(id="config_form", type="form")
+    def _view_form(self) -> Any:
+        return ui.form(ui.sheet(ui.group(ui.field("key"), ui.field("value"), name="main")))
+
+    @view(id="config_search", type="search")
+    def _view_search(self) -> Any:
+        return ui.search(ui.field("key"), ui.field("value"))

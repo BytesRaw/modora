@@ -16,6 +16,7 @@ from typing import Any
 
 import sqlalchemy as sa
 
+from modora import ui, view
 from modora.exceptions import ValidationError
 from modora.orm import SUPERUSER_ID, api, fields, models
 
@@ -140,3 +141,37 @@ class SysCron(models.Model):
                 self.sudo().browse(row.id)._queue_run()
                 queued += 1
         return queued
+
+    @view(id="cron_list", type="list")
+    def _view_list(self) -> Any:
+        return ui.list(
+            ui.field("name"), ui.field("model"), ui.field("method"), ui.field("interval_number"),
+            ui.field("interval_type"), ui.field("nextcall"), ui.field("active"),
+        )  # fmt: skip
+
+    @view(id="cron_form", type="form")
+    def _view_form(self) -> Any:
+        return ui.form(
+            ui.header(ui.button("run_now", string="Run now")),
+            ui.sheet(
+                ui.group(
+                    ui.group(ui.field("name"), ui.field("model"), ui.field("method"),
+                             ui.field("args"), ui.field("user_id"), name="call"),
+                    ui.group(ui.field("interval_number"), ui.field("interval_type"),
+                             ui.field("nextcall"), ui.field("lastcall"), ui.field("priority"),
+                             ui.field("max_retries"), ui.field("active"), name="schedule"),
+                ),
+                ui.notebook(
+                    ui.page("Runs", ui.field("job_ids", ui.list(
+                        ui.field("date_done"), ui.field("state"), ui.field("retry")),
+                        nolabel=True, readonly=True), name="runs"),
+                ),
+            )
+        )  # fmt: skip
+
+    @view(id="cron_search", type="search")
+    def _view_search(self) -> Any:
+        return ui.search(
+            ui.field("name"), ui.field("model"),
+            ui.filter("archived", "Archived", domain=[("active", "=", False)]),
+        )  # fmt: skip

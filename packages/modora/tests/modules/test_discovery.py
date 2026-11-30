@@ -168,9 +168,5 @@ def test_model_definitions_keep_definition_order(write_addon, addons_dir):
 
 
 def test_base_models_list_matches_the_collected_definitions():
-    from modora.addons.base import views
-
-    view_classes = [
-        v for v in vars(views).values() if isinstance(v, type) and v.__module__ == views.__name__
-    ]
-    assert model_definitions("base") == [*BASE_MODELS, *view_classes]
+    # views and reports are methods of the model classes, so there are no other definitions
+    assert model_definitions("base") == BASE_MODELS

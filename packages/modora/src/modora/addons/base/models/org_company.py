@@ -3,6 +3,9 @@
 
 from __future__ import annotations
 
+from typing import Any
+
+from modora import ui, view
 from modora.exceptions import ValidationError
 from modora.orm import api, fields, models
 
@@ -36,3 +39,33 @@ class OrgCompany(models.Model):
                     raise ValidationError(f"Company {company.name} cannot be its own parent.")
                 seen.add(parent.id)
                 parent = parent.parent_id
+
+    @view(id="company_list", type="list")
+    def _view_list(self) -> Any:
+        return ui.list(
+            ui.field("sequence", widget="handle"), ui.field("name"), ui.field("parent_id"),
+            ui.field("email"), ui.field("phone"),
+        )  # fmt: skip
+
+    @view(id="company_form", type="form")
+    def _view_form(self) -> Any:
+        return ui.form(
+            ui.sheet(
+                ui.group(
+                    ui.group(ui.field("name"), ui.field("parent_id"), ui.field("company_registry"),
+                             name="main"),
+                    ui.group(ui.field("logo", widget="image"), ui.field("email"),
+                             ui.field("phone"), ui.field("website"), name="contact"),
+                ),
+                ui.notebook(
+                    ui.page("Branches",
+                            ui.field("child_ids", ui.list(ui.field("name"), ui.field("email")),
+                                     nolabel=True),
+                            name="branches"),
+                ),
+            )
+        )  # fmt: skip
+
+    @view(id="company_search", type="search")
+    def _view_search(self) -> Any:
+        return ui.search(ui.field("name"), ui.field("email"), ui.group_by("parent_id"))

@@ -7,9 +7,9 @@ decimal places and each country's currency from Unicode CLDR through Babel.
 
 from typing import Any
 
-from . import models, views
+from . import models
 
-__all__ = ["models", "post_init", "views"]
+__all__ = ["models", "post_init"]
 
 
 def post_init(env: Any) -> None:
