@@ -814,7 +814,7 @@ The page's import map points `react`, `react/jsx-runtime`, `react-dom` and `@mod
 
 CI builds the client once (types, unit tests, build), checks that the wheel built with it serves `/web` from a clean environment without Node, and runs the Playwright end-to-end tests (`frontend/e2e`: contacts, the example addon widget, the shell, import/export, and the shop's order → confirm → PDF → email flow with a job worker) against a real server on SQLite and on PostgreSQL.
 
-The `web` addon (auto-installed with `base`) serves `GET /web` (the page), `GET /web/static/<addon>/<path>` (files of an installed addon's `static/` folder: hashed `assets/` files cached for a year, others revalidated) and redirects `/` to `/web`; these routes need no database, so the login page loads before one is chosen.
+The `web` addon (auto-installed with `base`) serves `GET /web` (the page), `GET /web/static/<addon>/<path>` (files of an installed addon's `static/` folder: hashed `assets/` files cached for a year, others revalidated; a file with a precompressed copy beside it, `<name>.br` or `<name>.gz`, is sent as the copy the browser's `Accept-Encoding` allows, Brotli first, with `Vary: Accept-Encoding`; the client build writes both copies of its scripts, stylesheets, SVG and JSON files, so nothing is compressed per request) and redirects `/` to `/web`; these routes need no database, so the login page loads before one is chosen.
 
 ---
 

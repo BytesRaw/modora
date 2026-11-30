@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import gzip
 from pathlib import Path
 
 import pytest
@@ -51,6 +52,45 @@ def test_client_page_and_files(server, client, bundle):
         assert anonymous.get("/web").status_code == 200
         assert anonymous.get("/web/static/web/dist/react.js").status_code == 200
         assert anonymous.get("/web/static/webshop/dist/webshop.js").status_code == 404
+
+
+def test_precompressed_copies(server, client, bundle):
+    """A file with ``.br``/``.gz`` copies is sent as the best copy the browser accepts."""
+    assets = bundle / "dist" / "assets"
+    source = "console.log('compressed');" * 50
+    (assets / "app-1.js").write_text(source)
+    (assets / "app-1.js.gz").write_bytes(gzip.compress(source.encode()))
+    (assets / "app-1.js.br").write_bytes(b"brotli bytes")
+    url = "/web/static/web/dist/assets/app-1.js"
+
+    best = client.get(url, headers={"Accept-Encoding": "gzip, deflate, br, zstd"})
+    assert best.headers["content-encoding"] == "br"
+    assert best.headers["content-type"].startswith("text/javascript")
+    assert best.headers["vary"] == "Accept-Encoding"
+    assert "immutable" in best.headers["cache-control"]
+
+    plain_http = client.get(url, headers={"Accept-Encoding": "gzip, deflate"})
+    assert plain_http.headers["content-encoding"] == "gzip"
+    assert plain_http.text == source  # the test client decodes gzip
+
+    for header in ("identity", "br;q=0, gzip;q=0", ""):
+        response = client.get(url, headers={"Accept-Encoding": header})
+        assert "content-encoding" not in response.headers, header
+        assert response.text == source
+        assert response.headers["vary"] == "Accept-Encoding"
+
+    # files without copies are sent as they are, with no Vary
+    other = client.get(
+        "/web/static/web/dist/assets/index-abc123.js", headers={"Accept-Encoding": "gzip"}
+    )
+    assert "content-encoding" not in other.headers and "vary" not in other.headers
+
+
+def test_accepted_encodings():
+    assert web.accepted_encodings("gzip, deflate, br;q=0.9") == {"gzip", "deflate", "br"}
+    assert web.accepted_encodings("br;q=0, GZIP; q=1.0") == {"gzip"}
+    assert web.accepted_encodings("gzip;q=nope") == set()
+    assert web.accepted_encodings(None) == set()
 
 
 def test_unbuilt_client(client, tmp_path, monkeypatch):

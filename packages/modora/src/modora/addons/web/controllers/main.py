@@ -8,7 +8,9 @@
   addresses that start with a reserved segment (:data:`RESERVED_PATHS`) are not served;
 * ``GET /web/static/<addon>/<path>``: files under the ``static/`` folder of an addon
   installed in the request's database (only ``web`` without a database). Hashed bundle files
-  (``…/assets/…``) are cached for a year, others are revalidated;
+  (``…/assets/…``) are cached for a year, others are revalidated. A file with a precompressed
+  copy next to it (``<name>.br``, ``<name>.gz``, written by the client build) is sent as that
+  copy when the browser accepts its encoding;
 * ``GET /``: redirects to ``/web``;
 * the session info (``/web/session/info`` and login) lists ``assets``: the prebuilt modules
   ``static/dist/*.js`` of the other installed addons, which the client imports at start so
@@ -58,6 +60,45 @@ def addon_assets(modules: list[str]) -> list[str]:
     return urls
 
 
+# precompressed copies, in order of preference: (encoding, suffix of the copy)
+_ENCODINGS = (("br", ".br"), ("gzip", ".gz"))
+
+
+def accepted_encodings(header: str | None) -> set[str]:
+    """The content codings an ``Accept-Encoding`` header allows (``q=0`` refuses one)."""
+    accepted: set[str] = set()
+    for item in (header or "").split(","):
+        name, _, params = item.partition(";")
+        name = name.strip().lower()
+        if not name:
+            continue
+        quality = 1.0
+        for param in params.split(";"):
+            key, _, value = param.partition("=")
+            if key.strip().lower() == "q":
+                try:
+                    quality = float(value)
+                except ValueError:
+                    quality = 0.0
+        if quality > 0:
+            accepted.add(name)
+    return accepted
+
+
+def precompressed(target: Path, header: str | None) -> tuple[Path, str | None, bool]:
+    """The file to send for ``target``: ``(file, content encoding, has copies)``, the best
+    precompressed copy the ``Accept-Encoding`` header allows, else the file itself."""
+    accepted = accepted_encodings(header)
+    copies = False
+    for encoding, suffix in _ENCODINGS:
+        copy = target.with_name(target.name + suffix)
+        if copy.is_file():
+            copies = True
+            if encoding in accepted:
+                return copy, encoding, True
+    return target, None, copies
+
+
 class WebClient(Controller):
     @route("/", type="http", auth="none", methods=["GET"])
     def root(self) -> Response:
@@ -93,11 +134,13 @@ class WebClient(Controller):
         if target.suffix in (".js", ".mjs"):
             mimetype = "text/javascript"
         cache = _IMMUTABLE if "/assets/" in f"/{path}" else _REVALIDATE
-        return FileResponse(
-            target,
-            media_type=mimetype,
-            headers={"Cache-Control": cache, "X-Content-Type-Options": "nosniff"},
-        )
+        headers = {"Cache-Control": cache, "X-Content-Type-Options": "nosniff"}
+        sent, encoding, copies = precompressed(target, request.headers.get("accept-encoding"))
+        if copies:
+            headers["Vary"] = "Accept-Encoding"
+        if encoding:
+            headers["Content-Encoding"] = encoding
+        return FileResponse(sent, media_type=mimetype, headers=headers)
 
 
 class WebSession(SessionController):

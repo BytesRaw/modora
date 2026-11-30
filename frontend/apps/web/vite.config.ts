@@ -6,9 +6,10 @@
  * `react-jsx-runtime.js`, `react-dom.js` and `modora-web.js` (`@modora/web`). The app
  * itself imports the same chunks, so addons and the app share one React and one registry.
  */
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { brotliCompressSync, constants, gzipSync } from "node:zlib";
 import react from "@vitejs/plugin-react";
 import { defineConfig, type Plugin } from "vite";
 
@@ -51,9 +52,34 @@ function thirdPartyLicenses(): Plugin {
   };
 }
 
+/** Writes a Brotli (`.br`) and a gzip (`.gz`) copy next to each script, stylesheet, SVG and
+ * JSON file of the bundle, which the `web` addon sends to browsers that accept them, so the
+ * server never compresses per request. Copies that save less than 10% are not written. */
+function precompress(): Plugin {
+  return {
+    name: "modora-precompress",
+    apply: "build",
+    writeBundle(options, bundle) {
+      const dir = options.dir as string;
+      for (const fileName of Object.keys(bundle)) {
+        if (!/\.(js|mjs|css|svg|json)$/.test(fileName)) continue;
+        const source = readFileSync(join(dir, fileName));
+        if (source.length < 1024) continue;
+        const copies: [string, Buffer][] = [
+          [".br", brotliCompressSync(source, { params: { [constants.BROTLI_PARAM_QUALITY]: 11 } })],
+          [".gz", gzipSync(source, { level: 9 })],
+        ];
+        for (const [suffix, data] of copies) {
+          if (data.length < source.length * 0.9) writeFileSync(join(dir, fileName + suffix), data);
+        }
+      }
+    },
+  };
+}
+
 export default defineConfig({
   base: "/web/static/web/dist/",
-  plugins: [react(), thirdPartyLicenses()],
+  plugins: [react(), thirdPartyLicenses(), precompress()],
   resolve: {
     alias: { "@modora/web": here("./src/sdk.ts") },
   },

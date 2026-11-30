@@ -23,11 +23,21 @@ export function toLocalInput(value: string): string {
   return new Date(date.getTime() - offset).toISOString().slice(0, 16);
 }
 
+// One formatter per locale and precision (building one costs far more than using it).
+const numberFormats = new Map<string, Intl.NumberFormat>();
+
 export function formatNumber(value: number, digits?: number): string {
-  return new Intl.NumberFormat(locale(), {
-    minimumFractionDigits: digits ?? 0,
-    maximumFractionDigits: digits ?? 20,
-  }).format(value);
+  const lang = locale();
+  const key = `${lang}|${digits ?? ""}`;
+  let format = numberFormats.get(key);
+  if (!format) {
+    format = new Intl.NumberFormat(lang, {
+      minimumFractionDigits: digits ?? 0,
+      maximumFractionDigits: digits ?? 20,
+    });
+    numberFormats.set(key, format);
+  }
+  return format.format(value);
 }
 
 export function selectionLabel(field: FieldInfo, value: unknown): string {

@@ -123,13 +123,22 @@ export function useRefreshSession(): () => Promise<void> {
   return useSessionState().refresh;
 }
 
+// One formatter per time zone: building an Intl formatter costs about 100 times more than
+// using one, and views ask for `today` once per row and cell.
+const todayFormats = new Map<string, Intl.DateTimeFormat>();
+
 /** Today in the user's time zone, `YYYY-MM-DD` (the `today` of expressions). */
 export function today(tz: string | null = null): string {
-  const parts = new Intl.DateTimeFormat("en-CA", {
-    timeZone: tz ?? undefined,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(new Date());
-  return parts;
+  const key = tz ?? "";
+  let format = todayFormats.get(key);
+  if (!format) {
+    format = new Intl.DateTimeFormat("en-CA", {
+      timeZone: tz ?? undefined,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    });
+    todayFormats.set(key, format);
+  }
+  return format.format(new Date());
 }
