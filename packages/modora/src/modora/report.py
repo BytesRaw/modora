@@ -46,8 +46,6 @@ from dataclasses import field as dataclass_field
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, TypeVar
 
-from modora.tools.formatting import format_field
-
 if TYPE_CHECKING:
     from modora.orm.models import BaseModel
 
@@ -82,6 +80,15 @@ __all__ = [
 ]
 
 F = TypeVar("F", bound=Callable[..., Any])
+
+
+def format_field(record: BaseModel, name: str) -> str:
+    """:func:`modora.tools.formatting.format_field`, imported when a report renders, so that
+    ``import modora`` (which exports :data:`namespace` as ``report``) does not load Babel."""
+    from modora.tools.formatting import format_field as format_
+
+    return format_(record, name)
+
 
 _NUMERIC = {"integer", "float", "monetary"}
 
