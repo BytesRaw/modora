@@ -8,11 +8,23 @@ license = "Apache-2.0"
 license-files = ["LICENSE", "NOTICE"]
 authors = [{ name = "Fasil", email = "fasilwdr@hotmail.com" }]
 maintainers = [{ name = "Bytesraw" }]
+keywords = [
+    "framework", "orm", "erp", "business-applications", "modular", "addons", "recordsets",
+    "sqlite", "postgresql", "rest", "openapi",
+]
 classifiers = [
-    "Development Status :: 1 - Planning",
+    "Development Status :: 2 - Pre-Alpha",
+    "Environment :: Web Environment",
+    "Intended Audience :: Developers",
+    "Operating System :: OS Independent",
     "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
     "Programming Language :: Python :: 3.13",
     "Programming Language :: Python :: 3.14",
+    "Topic :: Database",
+    "Topic :: Database :: Front-Ends",
+    "Topic :: Office/Business",
+    "Topic :: Software Development :: Libraries :: Application Frameworks",
     "Typing :: Typed",
 ]
 # Add runtime dependencies only together with the code that uses them:
@@ -55,7 +67,10 @@ web = "modora.addons.web"
 
 [project.urls]
 Homepage = "https://bytesraw.com"
+Documentation = "https://github.com/BytesRaw/modora/blob/main/ARCHITECTURE.md"
 Repository = "https://github.com/BytesRaw/modora"
+Issues = "https://github.com/BytesRaw/modora/issues"
+Changelog = "https://github.com/BytesRaw/modora/releases"
 
 [build-system]
 requires = ["hatchling>=1.27"]

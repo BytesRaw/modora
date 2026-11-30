@@ -1,0 +1,125 @@
+name: Release
+
+# Publishes the `modora` package to PyPI when a GitHub release is published.
+#
+# PyPI side: trusted publishing (OIDC), no API token. The PyPI project `modora` trusts
+# owner BytesRaw, repository modora, workflow release.yml, environment pypi.
+#
+# To release: bump `version` in packages/modora/pyproject.toml and `__version__` in
+# packages/modora/src/modora/__init__.py, merge, then publish a GitHub release whose tag is
+# that version (`v0.1.0` or `0.1.0`). A manual run (Actions > Release > Run workflow) builds
+# and checks the distributions without publishing them.
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: build and check the distributions
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: the release tag matches the package version
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          python3 - <<'EOF'
+          import os, re, sys, tomllib
+          from pathlib import Path
+
+          pkg = Path("packages/modora")
+          version = tomllib.loads((pkg / "pyproject.toml").read_text())["project"]["version"]
+          init = (pkg / "src/modora/__init__.py").read_text()
+          dunder = re.search(r'^__version__ = "([^"]+)"', init, re.MULTILINE)[1]
+          errors = []
+          if dunder != version:
+              errors.append(f"modora.__version__ is {dunder}, pyproject.toml says {version}")
+          tag = os.environ.get("TAG", "")
+          if tag and tag.removeprefix("v") != version:
+              errors.append(f"release tag {tag} does not match the package version {version}")
+          for error in errors:
+              print(f"::error::{error}")
+          print(f"modora {version}" + (f", tag {tag}" if tag else ""))
+          sys.exit(1 if errors else 0)
+          EOF
+
+      # The wheel and sdist carry the prebuilt web client (hatch_build.py); no Node at runtime.
+      - uses: pnpm/action-setup@v6
+        with:
+          package_json_file: frontend/package.json
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+        working-directory: frontend
+      - run: pnpm build
+        working-directory: frontend
+
+      - uses: astral-sh/setup-uv@v10.4.0
+        with:
+          python-version: "3.14"
+      # sdist first, then the wheel built from that sdist: checks the sdist is complete
+      - run: uv build --package modora -o dist
+      - run: uvx twine check --strict dist/*
+
+      - name: install the wheel in a clean environment
+        run: |
+          uv venv --python 3.14 "$RUNNER_TEMP/env"
+          VIRTUAL_ENV="$RUNNER_TEMP/env" uv pip install dist/*.whl
+          cd "$RUNNER_TEMP"
+          bin="$RUNNER_TEMP/env/bin"
+          env -i HOME="$HOME" PATH="$bin" "$bin/python" -c "import modora; print(modora.__version__)"
+          env -i HOME="$HOME" PATH="$bin" "$bin/modora" --help
+          env -i HOME="$HOME" PATH="$bin" "$bin/modora" db init -d "sqlite:///$RUNNER_TEMP/r.db" --admin-password admin
+          unzip -l "$GITHUB_WORKSPACE"/dist/*.whl | grep -q "modora/addons/web/static/dist/index.html"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: dist
+          path: dist
+          if-no-files-found: error
+
+  publish:
+    name: publish to PyPI
+    needs: build
+    if: github.event_name == 'release'
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi
+      url: https://pypi.org/project/modora/
+    permissions:
+      id-token: write  # trusted publishing
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: dist
+          path: dist
+      - uses: pypa/gh-action-pypi-publish@release/v1
+
+  release-assets:
+    name: attach the distributions to the GitHub release
+    needs: publish
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: dist
+          path: dist
+      - run: gh release upload "$TAG" dist/* --clobber --repo "$GITHUB_REPOSITORY"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
