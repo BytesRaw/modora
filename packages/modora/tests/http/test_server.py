@@ -156,3 +156,25 @@ def test_database_listing_is_refreshed_in_the_background(tmp_path, monkeypatch):
     while catalogue.cached_names() != ["alpha", "beta"] and time.monotonic() < deadline:
         time.sleep(0.01)
     assert catalogue.cached_names() == ["alpha", "beta"]
+
+
+def test_requests_survive_lost_connections(server, client, login, db_kind):
+    if db_kind != "pg":
+        pytest.skip("PostgreSQL connections only")
+    import sqlalchemy as sa
+
+    login(client)
+    assert client.get("/web/session/info").status_code == 200
+    database = server.registry("one").database
+    idle = list(database.engine.pool._pool.queue)  # type: ignore[attr-defined]
+    pids = [record.dbapi_connection.info.backend_pid for record in idle]
+    assert pids
+    other = type(database)(str(database.url.render_as_string(hide_password=False)))
+    try:
+        with other.cursor() as cr:  # the server's pooled connections end, as on a restart
+            for pid in pids:
+                cr.execute(sa.text("SELECT pg_terminate_backend(:pid, 5000)"), {"pid": pid})
+    finally:
+        other.dispose()
+    for _ in range(3):  # a request whose first statement finds a lost connection runs again
+        assert client.get("/web/session/info").status_code == 200

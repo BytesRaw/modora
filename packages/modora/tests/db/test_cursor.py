@@ -286,3 +286,34 @@ def test_date_trunc_is_cached_per_granularity():
 
     assert key("month") == key("month")
     assert key("month") != key("year")
+
+
+def _kill(admin: Database, pid: int) -> None:
+    with admin.cursor() as cr:
+        cr.execute(sa.text("SELECT pg_terminate_backend(:pid, 5000)"), {"pid": pid})
+
+
+def _backend_pid(database: Database) -> int:
+    with database.cursor() as cr:
+        return cr.execute(sa.text("SELECT pg_backend_pid()")).scalar_one()
+
+
+@pytest.mark.pg
+def test_lost_connections_are_replaced(pg_url: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    import modora.db.cursor as cursor_module
+
+    database, admin = Database(pg_url), Database(pg_url)
+    try:
+        # a connection in steady use is not pinged: its loss fails one statement ...
+        _kill(admin, _backend_pid(database))
+        with pytest.raises(errors.ConnectionLost), database.cursor() as cr:
+            cr.execute(sa.text("SELECT 1"))
+        assert _backend_pid(database)  # ... and the pool connects again
+        # a connection unused for PING_AFTER seconds is checked on checkout and replaced
+        lost = _backend_pid(database)
+        _kill(admin, lost)
+        monkeypatch.setattr(cursor_module, "PING_AFTER", 0.0)
+        assert _backend_pid(database) != lost
+    finally:
+        database.dispose()
+        admin.dispose()

@@ -108,13 +108,16 @@ Granian ─► Starlette ─► Server.endpoint (modora.http.server)
          ─► run_in_threadpool( handle )                     ← the ORM is synchronous
              with registry.cursor() as cr:                  ← one transaction per request
                  authenticate: Authorization: Bearer <API key> | modora_session cookie
-                               (+ X-CSRF-Token on unsafe methods) | public user
+                               (+ X-CSRF-Token on unsafe methods) | public user;
+                               verified credentials are cached per process (below)
                  env = Environment(cr, uid, {lang, tz, session choices})
                  result = endpoint(**path, query and body parameters)
                  response = encode(result)                  ← orjson, or DB-built JSON bytes
              # commit; rollback on error; serialization failures and lock timeouts run the
              # whole request again (5 retries, random backoff)
 ```
+Each request starts by reading the rows of `sys_registry_signal` in its transaction (one query): the registry sequence (modules changed elsewhere: rebuild), the access stamp (§4.9) and the session stamp. A session token or API key is checked in one query (session or key, joined with its user) and the result, a `Credential` (user, language, timezone, session context, expiry), is cached per process while the session stamp is unchanged; changing or deleting a session or an API key, and changing a user's `active`, `lang` or `tz` or deleting a user, bump the stamp at commit. Pushing a session's expiry back (at most hourly) bumps nothing: that entry is read again. Pooled PostgreSQL connections are pinged only after 30 s unused; a request whose first statement finds its connection lost (a database restart) runs again on a new one.
+
 `dbfilter` must match the database name in full; `%h` is replaced by the requested host and `%d` by its first label (`^%d$` serves `acme.example.com` from `acme`). `proxy_mode` trusts `X-Forwarded-For/-Host/-Proto`. Routes with `auth="none"` (health check, database list) run without a database or transaction. Errors become `{"error": {"type", "message", "status"}}` (JSON routes) or plain text (HTTP routes): `AccessError` 403, `MissingError` 404, `ValidationError` 422, other `UserError` 400, integrity errors 409, unexpected errors 500 (logged; the traceback is sent only with `--dev debug`).
 
 ### 3.2 Process model
@@ -250,7 +253,7 @@ flowchart TB
 - Variants: `records.sudo()`, `.with_user(u)`, `.with_context(k=v)`, `.with_company(c)`.
 - A **recordset** is an immutable ordered tuple of ids bound to an env. It supports iteration, `len`, `|` `&` `-`, `filtered`, `mapped`, `sorted`, `grouped`, `ensure_one`, `exists`.
 - **Transaction-level cache:** one cache per transaction, keyed by (field, record id).
-- **Prefetch:** reading `rec.customer_id.name` inside a loop loads that field for the *whole* prefetch set in one query, which avoids N+1.
+- **Prefetch:** reading `rec.customer_id.name` inside a loop loads that field for the *whole* prefetch set in one query, which avoids N+1. Reading a one2many of a few records (up to 100: a form, a page) loads the children with their prefetchable columns in the same query, since they are nearly always read next; for more records (batch computations, whose children are usually cached already) only the children's ids are read.
 - **Write buffering:** writes are kept in the cache and flushed in batches before searches, commits, or explicit `flush()`.
 
 Performance rules from §12: access checks run once per recordset, not per field read; cached values are already in record format; there are bulk paths (`mapped`, `read`, `sum("field")` pushed to SQL).
@@ -867,6 +870,9 @@ Measured 2026-11-27 on the development machine (Windows 11, Python 3.14.6, SQLit
 | PostgreSQL batched UPDATE of 10k rows: pipelined `executemany` / `UPDATE … FROM unnest(arrays)` / Core `VALUES` construct | 194 / **72** / 1367 ms (loopback round trip 0.4 ms) | Flushes use `unnest` on PostgreSQL (`modora.db.functions.update_rows`, P9.1) |
 | PostgreSQL 18 INSERT of 20k rows × 8 columns, pages of 1,000: multi-row `VALUES` / `INSERT … SELECT … FROM unnest(arrays) WITH ORDINALITY` | 3,740 / **842 ms**; the driver parses each page's thousands of placeholders | `insert_returning_ids` sends one array per column (P9.1); 10k shop orders are created 14.6× faster |
 | Access per transaction: rules + implied groups read again / an `AccessSnapshot` per registry checked against a stamp | about 10 queries / **1 query** per transaction (a form load 3.9× faster) | `sys.access` snapshot, bumped at commit by changes to rules, groups and memberships (P9.1) |
+| Authentication per request (shop over HTTP, PostgreSQL in Docker, in-process): ORM reads of the session, its user and the user's preferences / one joined query / a per-process `Credential` cache checked against the session stamp | 5.5–8.5 / — / **0.2 ms** | Session stamp in `sys_registry_signal`, bumped at commit (P9.7) |
+| Pool checkout with `pool_pre_ping` / ping only after 30 s unused (one round trip about 0.5 ms) | 1.5 / **0.2 ms** per request | Idle-only ping; lost connections rerun the request (P9.7) |
+| Search of all 9,000 shop orders (ids only, `date desc, id desc`): result rows / driver rows / `array_agg(id ORDER BY …)` with an index matching the order | 21.4 / 18.0 / **6.6 ms** | Unlimited searches return one array on PostgreSQL; other searches read ids straight from the driver; order indexes in the apps (P9.7) |
 
 ### Rust strategy
 - **Now:** use existing Rust/C libraries: Granian, orjson, Typst, minijinja, python-calamine, psycopg-c, lxml, rapidfuzz.

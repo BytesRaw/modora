@@ -67,9 +67,9 @@ def test_read_spec(env, shop):
         "line_ids": {"fields": {"product": {}, "price": {}}},
     }
     env.invalidate_all()
-    # orders, their line ids, partners (with the name display_name needs), lines: one query
-    # each, whatever the number of records
-    with assert_query_count(env, 4):
+    # orders, their lines (with the lines' columns), partners (with the name display_name
+    # needs): one query each, whatever the number of records
+    with assert_query_count(env, 3):
         rows = shop.read_spec(spec)
     first = rows[0]
     assert first["partner_id"] == {"id": env.ref("base.user_admin").id,

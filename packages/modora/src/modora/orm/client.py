@@ -274,7 +274,10 @@ class ClientMethods:
     ) -> dict[str, Any]:
         """``{"length": total, "records": [...]}``: a search and :meth:`read_spec` of a page.
         ``count_limit`` caps the count (large tables)."""
-        records = self.search(domain or [], offset=offset, limit=limit, order=order)
+        names = _spec_names(self, spec)
+        columns = [n for n in names if n != "id" and self._fields[n].column]
+        # the page's columns come with the search (one query), read_spec finds them cached
+        records = self.search_fetch(domain or [], columns, offset=offset, limit=limit, order=order)
         rows = records.read_spec(spec)
         if limit is not None and (len(rows) == limit or (offset and not rows)):
             length = self.search_count(domain or [], limit=count_limit)

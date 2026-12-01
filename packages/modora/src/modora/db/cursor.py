@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import re
+import time
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from typing import Any, Protocol, Self
@@ -19,6 +20,9 @@ from modora.tools import json as fast_json
 __all__ = ["Callbacks", "Cursor", "Database", "TransactionHooks"]
 
 IMMEDIATE_KEY = "modora_immediate"
+PING_AFTER = 30.0
+"""Seconds a pooled PostgreSQL connection may sit unused before it is checked on checkout."""
+_LAST_USED = "modora_last_used"
 _SCHEMA_NAME = re.compile(r"^[a-z_][a-z0-9_]{0,62}$")
 
 
@@ -46,9 +50,7 @@ class Database:
         }
         if backend == "postgresql":
             sa_url = sa_url.set(drivername="postgresql+psycopg")
-            kwargs.update(
-                isolation_level="REPEATABLE READ", pool_size=pool_size, pool_pre_ping=True
-            )
+            kwargs.update(isolation_level="REPEATABLE READ", pool_size=pool_size)
             if schema is not None:
                 if not _SCHEMA_NAME.match(schema):
                     raise ValueError(f"invalid schema name: {schema!r}")
@@ -67,6 +69,8 @@ class Database:
         self.dialect: str = self.engine.dialect.name
         if self.dialect == "sqlite":
             _setup_sqlite(self.engine)
+        else:
+            _setup_postgresql(self.engine)
 
     @property
     def name(self) -> str:
@@ -92,6 +96,29 @@ class Database:
 
     def __repr__(self) -> str:
         return f"Database({self.url.render_as_string(hide_password=True)!r})"
+
+
+def _setup_postgresql(engine: Engine) -> None:
+    # Check a pooled connection on checkout only when it sat unused for a while (the server may
+    # have closed it meanwhile): pinging every checkout costs a round trip per request. A
+    # connection lost while in steady use fails one statement, and SQLAlchemy then replaces the
+    # pool's connections (the HTTP server runs a request again when its first statement hits it).
+    @event.listens_for(engine, "connect")
+    def _on_connect(_dbapi_connection: Any, record: Any) -> None:
+        record.info[_LAST_USED] = time.monotonic()
+
+    @event.listens_for(engine, "checkin")
+    def _on_checkin(_dbapi_connection: Any, record: Any) -> None:
+        record.info[_LAST_USED] = time.monotonic()
+
+    @event.listens_for(engine, "checkout")
+    def _on_checkout(dbapi_connection: Any, record: Any, _proxy: Any) -> None:
+        if time.monotonic() - record.info.get(_LAST_USED, 0.0) < PING_AFTER:
+            return
+        try:
+            engine.dialect.do_ping(dbapi_connection)
+        except Exception as exc:  # closed by the server: the pool connects again
+            raise sa_exc.DisconnectionError() from exc
 
 
 def _setup_sqlite(engine: Engine) -> None:
@@ -206,6 +233,18 @@ class Cursor:
             raise errors.translate(exc) from exc
         self._result = result
         return result
+
+    def fetch_column(
+        self, statement: Executable, params: Mapping[str, Any] | None = None
+    ) -> list[Any]:
+        """The first column of every row of ``statement``, read straight from the driver
+        (no result rows are built: much faster for long lists of ids)."""
+        result = self.execute(statement, params)
+        try:
+            rows = result.cursor.fetchall()  # type: ignore[attr-defined]
+        finally:
+            result.close()
+        return [row[0] for row in rows]
 
     def _count_statement(self, _conn: Any, _cursor: Any, statement: str, *_: Any) -> None:
         if not statement.startswith("BEGIN"):  # transaction control is not a query

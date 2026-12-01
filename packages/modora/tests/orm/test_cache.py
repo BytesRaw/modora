@@ -51,6 +51,18 @@ def test_prefetch_reads_all_columns_at_once(env, many):
 def test_one2many_prefetch(env, data):
     env.invalidate_all()
     orders = env["shop.order"].browse(data["orders"].ids)
+    with assert_query_count(env, 1):  # the lines of all orders, with their columns
+        products = [line.product for order in orders for line in order.line_ids]
+    assert len(products) == 10
+
+
+def test_one2many_of_many_records_reads_ids_only(env, data, monkeypatch):
+    import modora.orm.models as models_module
+
+    monkeypatch.setattr(models_module, "ONE2MANY_PREFETCH_PARENTS", 1)  # these orders are "many"
+    env.invalidate_all()
+    orders = env["shop.order"].browse(data["orders"].ids)
+    assert len(orders) > 1
     with assert_query_count(env, 2):  # line ids of all orders, then the columns of all lines
         products = [line.product for order in orders for line in order.line_ids]
     assert len(products) == 10

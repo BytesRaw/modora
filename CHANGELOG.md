@@ -4,6 +4,21 @@ All notable changes to the `modora` package. Versions follow
 [Semantic Versioning](https://semver.org/); before 1.0, a minor version (0.x.0) may change
 public APIs and a patch version (0.x.y) only fixes bugs.
 
+## [Unreleased]
+
+### Changed
+- **Faster requests:** a verified session or API key is cached per process and checked
+  against a session stamp read with the registry sequence (authentication drops from several
+  milliseconds to about 0.2 ms per request); pooled PostgreSQL connections are pinged only
+  after 30 s unused, and a request whose first statement finds its connection lost runs again.
+- **Fewer queries:** `search_read_spec` reads the page's columns with the search, reading a
+  one2many also loads the children's columns, and a search without limit returns its ids as
+  one array on PostgreSQL.
+- **Shop example:** the order list's sort order is served by a `(date, id)` index.
+
+### Added
+- `modora.db.errors.ConnectionLost` and `Cursor.fetch_column()`.
+
 ## [0.1.0] - 2026-11-30
 
 First public release: the framework and its built-in addons in one package.

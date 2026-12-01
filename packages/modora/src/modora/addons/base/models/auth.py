@@ -119,6 +119,17 @@ def _access_changed(env: Any) -> None:
         env["sys.access"].sudo()._access_changed()
 
 
+#: Fields of a user that authenticated requests carry (see ``sys_session.Credential``).
+_CREDENTIAL_FIELDS = frozenset({"active", "lang", "tz", "company_id"})
+
+
+def _credentials_changed(env: Any) -> None:
+    if "sys.session" in env.registry:
+        from modora.addons.base.models.sys_session import credentials_changed
+
+        credentials_changed(env)
+
+
 def _default_company(model: Any) -> Any:
     company = model.env.company
     return company.id if company else None
@@ -221,6 +232,8 @@ class AuthUser(models.Model):
     def write(self, vals: Mapping[str, Any]) -> bool:
         if "group_ids" in vals or "active" in vals:
             _access_changed(self.env)
+        if not _CREDENTIAL_FIELDS.isdisjoint(vals):
+            _credentials_changed(self.env)
         if "password" not in vals:
             return super().write(vals)
         others = {k: v for k, v in vals.items() if k != "password"}
@@ -228,6 +241,10 @@ class AuthUser(models.Model):
         result = super().write(others) if others else True
         self._set_password(vals["password"])
         return result
+
+    def unlink(self) -> bool:
+        _credentials_changed(self.env)  # their sessions and keys go with them
+        return super().unlink()
 
     @api.private
     def _set_password(self, password: str | None, keep_sessions: list[int] | None = None) -> None:

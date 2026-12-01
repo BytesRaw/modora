@@ -21,6 +21,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
 import sqlalchemy as sa
+from sqlalchemy.dialects.postgresql import aggregate_order_by
 
 from modora.db.functions import in_ids
 
@@ -316,6 +317,18 @@ class Query:
             stmt = stmt.limit(limit)
         if offset:
             stmt = stmt.offset(offset)
+        return stmt
+
+    def select_id_array(self, domain: Any = None, order: str | None = None) -> Any:
+        """``SELECT array_agg(id ORDER BY order) FROM model WHERE domain`` (PostgreSQL): the
+        ids of every match in one row, so the driver decodes one array instead of a row per
+        record."""
+        where = self.where(domain) if domain is not None else None
+        order_by = self.order_by(order)
+        ids = aggregate_order_by(self.table.c.id, *order_by)
+        stmt = sa.select(sa.func.array_agg(ids)).select_from(self.from_clause())
+        if where is not None:
+            stmt = stmt.where(where)
         return stmt
 
     # ------------------------------------------------------------ where

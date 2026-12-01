@@ -14,6 +14,7 @@ from sqlalchemy import exc as sa_exc
 
 __all__ = [
     "CheckViolation",
+    "ConnectionLost",
     "DataError",
     "DatabaseError",
     "DeadlockDetected",
@@ -61,6 +62,11 @@ class CheckViolation(IntegrityError):
 
 class OperationalError(DatabaseError):
     pass
+
+
+class ConnectionLost(OperationalError):
+    """The connection to the database broke (e.g. the server restarted); the pool has replaced
+    its connections. Whether the transaction committed is unknown unless nothing was sent yet."""
 
 
 class SerializationFailure(OperationalError):
@@ -139,6 +145,8 @@ def translate(exc: sa_exc.DBAPIError) -> DatabaseError:
             elif "FOREIGN KEY constraint failed" in message:  # RESTRICT reports a trigger error
                 cls = ForeignKeyViolation
 
+    if exc.connection_invalidated:
+        cls = ConnectionLost
     if cls is None:
         cls = next((mine for theirs, mine in _SA_FALLBACK if isinstance(exc, theirs)), None)
     return (cls or DatabaseError)(message, constraint=constraint, orig=orig)

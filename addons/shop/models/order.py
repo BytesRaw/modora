@@ -38,9 +38,7 @@ class ShopOrder(models.Model):
     _order = "date desc, id desc"
 
     name = fields.Char(string="Reference", required=True, default="New", index=True, copy=False)
-    date = fields.Datetime(
-        string="Order date", default=fields.Datetime.now, required=True, index=True
-    )  # lists sort by it (_order): no full sort per page
+    date = fields.Datetime(string="Order date", default=fields.Datetime.now, required=True)
     customer_id = fields.Many2one("contact.contact", string="Customer", required=True,
                                   ondelete="restrict", index=True)  # fmt: skip
     company_id = fields.Many2one("org.company", string="Company", default=_default_company,
@@ -53,6 +51,8 @@ class ShopOrder(models.Model):
     amount_total = fields.Monetary(string="Total", compute="_compute_amount_total", store=True,
                                    currency_field="currency_id")  # fmt: skip
     line_count = fields.Integer(string="Lines", compute="_compute_amount_total", store=True)
+
+    _date_id_idx = models.Index("date", "id")  # the list order (_order): read, never sorted
 
     @api.depends("line_ids.subtotal")
     def _compute_amount_total(self) -> None:

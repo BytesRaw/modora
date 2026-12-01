@@ -83,6 +83,10 @@ class UniqueIndex(Index):
     unique = True
 
 
+ONE2MANY_PREFETCH_PARENTS = 100
+"""Reading a one2many of at most this many records also loads the children's columns."""
+
+
 def _ordered_unique(ids: Iterable[Any]) -> tuple[Any, ...]:
     return tuple(dict.fromkeys(ids))
 
@@ -647,6 +651,10 @@ class BaseModel(ClientMethods):
                 self._read_many2many(field)
 
     def _read_one2many(self, field: f.Field[Any]) -> None:
+        """Load the children of ``self`` in ``field``. For a few parents (a form, a page) their
+        prefetchable columns come in the same query, since they are nearly always read next;
+        for many parents (batch computations) the children are usually cached already, so only
+        their ids are read."""
         real = [i for i in self._ids if type(i) is int]
         comodel = self.env[field.comodel_name]
         inverse = field.inverse_name
@@ -655,14 +663,35 @@ class BaseModel(ClientMethods):
         if field.domain:
             domain += list(field.domain)
         node = comodel._search_node(domain, "read")
-        stmt = query.select([query.table.c.id, query.table.c[inverse]], node)
+        table = query.table
+        prefetch = [
+            x for x in comodel._fields.values()
+            if x.column and x.prefetch and x.name != inverse
+        ] if len(real) <= ONE2MANY_PREFETCH_PARENTS else []  # fmt: skip
+        stmt = query.select(
+            [table.c.id, table.c[inverse], *(table.c[x.name] for x in prefetch)], node
+        )
         children: dict[int, list[int]] = {id_: [] for id_ in real}
-        inverse_cache = self.env.transaction.cache[comodel._fields[inverse]]
-        for row in self.env.cr.execute(stmt).all():
-            child_id, parent_id = tuple(row)
+        transaction = self.env.transaction
+        inverse_cache = transaction.cache[comodel._fields[inverse]]
+        rows: Any = self.env.cr.execute(stmt).all()
+        for row in rows:
+            child_id, parent_id = row[0], row[1]
             children[parent_id].append(child_id)
             inverse_cache.setdefault(child_id, parent_id)
-        cache = self.env.transaction.cache[field]
+        for index, column in enumerate(prefetch, 2):
+            column_cache = transaction.cache[column]
+            pending = transaction.tocompute.get(column, ())
+            convert = (
+                column.convert_from_column
+                if type(column).convert_from_column is not f.Field.convert_from_column
+                else None
+            )
+            for row in rows:  # never overwrite cached (possibly dirty) or pending values
+                if row[0] not in column_cache and row[0] not in pending:
+                    value = row[index]
+                    column_cache[row[0]] = convert(value) if convert is not None else value
+        cache = transaction.cache[field]
         for id_, ids in children.items():
             cache.setdefault(id_, tuple(ids))
 
@@ -1440,8 +1469,14 @@ class BaseModel(ClientMethods):
         self.check_access("read")
         self.env.flush_all()
         query = Query(self)
-        stmt = query.select([query.table.c.id], self._search_node(domain), order, limit, offset)
-        ids = tuple(self.env.cr.execute(stmt).scalars().all())  # all(): one fetchall
+        cr = self.env.cr
+        if limit is None and not offset and cr.dialect == "postgresql":
+            # every match: one row holding the ids as an array, in order
+            stmt = query.select_id_array(self._search_node(domain), order)
+            ids = tuple(cr.execute(stmt).scalar() or ())
+        else:
+            stmt = query.select([query.table.c.id], self._search_node(domain), order, limit, offset)
+            ids = tuple(cr.fetch_column(stmt))
         return self._browse(self.env, ids, ids)
 
     @api.readonly

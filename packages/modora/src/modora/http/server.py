@@ -45,7 +45,7 @@ from starlette.websockets import WebSocket
 from modora.bus import BusHubs
 from modora.config import Config
 from modora.db import Database
-from modora.db.errors import is_retryable
+from modora.db.errors import ConnectionLost, is_retryable
 from modora.http.errors import (
     BadRequest,
     Forbidden,
@@ -427,12 +427,20 @@ class Server:
     def _in_transaction(self, req: Request, endpoint: Endpoint) -> Response:
         registry = req.registry
         assert registry is not None
-        attempt = refreshes = 0
+        attempt = refreshes = lost = 0
         while True:
             delay = 0.0
             cr = registry.cursor()
             try:
-                if read_signals(cr).get(1, 0) != registry.sequence and refreshes < 3:
+                try:
+                    signals = read_signals(cr)
+                except ConnectionLost:
+                    if lost >= 2:
+                        raise
+                    lost += 1  # nothing was done yet: run the request on a new connection
+                    req._reset()
+                    continue
+                if signals.get(1, 0) != registry.sequence and refreshes < 3:
                     refreshes += 1
                     # another process installed, upgraded or removed modules: rebuild the
                     # registry and route the request again on it (no retry is used up)
@@ -484,18 +492,18 @@ class Server:
 
     def _authenticate(self, req: Request, endpoint: Endpoint) -> None:
         """Set the user, session and context of ``req`` from its API key or session cookie."""
-        from modora.addons.base.models.sys_session import csrf_token
+        from modora.addons.base.models.sys_session import csrf_token, user_credential
         from modora.orm import SUPERUSER_ID, Environment
 
         cr = req.cr
         assert cr is not None
         root = Environment(cr, SUPERUSER_ID, {}, su=True)
-        uid: int | None = None
+        credential = None
         authorization = req.headers.get("authorization", "")
-        scheme, _, credentials = authorization.partition(" ")
+        scheme, _, secret = authorization.partition(" ")
         if authorization and scheme.lower() == "bearer":
             try:
-                uid = root["sys.api_key"]._authenticate(credentials.strip())
+                credential = root["sys.api_key"]._credential(secret.strip())
             except Exception as exc:
                 raise Unauthorized("Invalid API key") from exc
             req.api_key_auth = True
@@ -503,14 +511,14 @@ class Server:
             raise Unauthorized("This endpoint needs an API key (Authorization: Bearer <key>)")
         else:
             token = req.cookies.get(SESSION_COOKIE)
-            session = root["sys.session"]._lookup(token) if token else None
-            if session:
+            credential = root["sys.session"]._credential(token) if token else None
+            if credential is not None:
                 assert token is not None
+                assert credential.session_id is not None
                 req.session = Session(
-                    session.id, session.user_id.id, token, csrf_token(token),
-                    dict(session.context or {}),
+                    credential.session_id, credential.uid, token, csrf_token(token),
+                    dict(credential.context),
                 )  # fmt: skip
-                uid = req.session.uid
                 if endpoint.csrf and req.method not in SAFE_METHODS:
                     sent = req.headers.get(CSRF_HEADER)
                     if sent is None and req.form is not None:
@@ -518,14 +526,13 @@ class Server:
                         sent = value if isinstance(value, str) else None
                     if not sent or not hmac.compare_digest(sent, req.session.csrf_token):
                         raise Forbidden("Missing or invalid CSRF token (X-CSRF-Token header)")
-                session._touch()
-        if uid is None:
+        if credential is None:
             if endpoint.auth != "public":
                 raise Unauthorized()
-            uid = self._public_uid(root)
-        user = root["auth.user"].browse(uid)
-        req.uid = uid
-        req.context = {"lang": user.lang or "en_US", "tz": user.tz or "UTC"}
+            credential = user_credential(root, self._public_uid(root))
+        req.uid = credential.uid
+        credential.seed(root)
+        req.context = {"lang": credential.lang, "tz": credential.tz}
         if req.session is not None:
             req.context.update(req.session.context)
             req.context["session_id"] = req.session.id

@@ -1,10 +1,12 @@
 # SPDX-License-Identifier: Apache-2.0
 """P5.2: passwords, sessions, CSRF and API keys."""
 
+from contextlib import contextmanager
 from datetime import timedelta
 
 import pytest
 from sqlalchemy import event
+from sqlalchemy import text as sql_text
 from starlette.testclient import TestClient
 
 from modora.addons.base.models.sys_session import token_hash
@@ -250,3 +252,123 @@ def test_users_generate_their_own_keys(client, login, rpc, env):
     assert {row["user_id"] for row in mine} == {demo.id}  # only their own keys
     direct = client.post("/rpc/sys.api_key/create", json={"args": [{"name": "x", "key_hash": "y"}]})
     assert direct.status_code == 403  # the hash is set by the server only
+
+
+# ---------------------------------------------------------------- credential cache (P9.7)
+@contextmanager
+def _statements(server, db="one"):
+    """The SQL statements the server sends to database ``db`` during the block."""
+    engine = server.registry(db).database.engine
+    seen: list[str] = []
+    listener = lambda *args: seen.append(args[2])  # noqa: E731
+    event.listen(engine, "before_cursor_execute", listener)
+    try:
+        yield seen
+    finally:
+        event.remove(engine, "before_cursor_execute", listener)
+
+
+def _auth_reads(statements):
+    return [s for s in statements if "sys_session" in s or "sys_api_key" in s or "auth_user" in s]
+
+
+def test_sessions_are_authenticated_from_the_cache(server, client, login, env):
+    login(client)
+    with _statements(server) as first:
+        assert client.get("/web/session/info").status_code == 200
+    with _statements(server) as again:
+        assert client.post("/rpc/web.order/search_count", json={"args": [[]]}).status_code == 200
+        assert client.post("/rpc/web.order/search_count", json={"args": [[]]}).status_code == 200
+    assert any("sys_session" in s for s in first)  # read once (one query with the user) ...
+    assert not any("sys_session" in s for s in again)  # ... then known to this process
+    assert len([s for s in first if "sys_session" in s]) == 1
+    # a change made elsewhere (another process) bumps the session stamp: read again
+    demo = env.ref("base.user_demo")
+    demo.tz = "Asia/Dubai"
+    env.cr.commit()
+    with _statements(server) as after:
+        assert client.get("/web/session/info").json()["tz"] == "Asia/Dubai"
+    assert any("sys_session" in s for s in after)
+
+
+def test_logout_ends_cached_sessions(server, login, env):
+    headers = {"X-Modora-Database": "one"}
+    with TestClient(server.app(), headers=headers) as client:
+        login(client)
+        token = client.cookies["modora_session"]
+        assert client.get("/web/session/info").status_code == 200  # cached now
+        assert client.post("/web/session/logout", json={}).status_code == 200
+    with TestClient(server.app(), headers=headers, cookies={"modora_session": token}) as replay:
+        assert replay.get("/web/session/info").status_code == 401
+
+
+def test_session_changes_end_cached_sessions(server, client, login, env):
+    login(client)
+    assert client.get("/web/session/info").status_code == 200  # cached now
+    token = client.cookies["modora_session"]
+    env["sys.session"].search([("token_hash", "=", token_hash(token))]).unlink()
+    env.cr.commit()
+    assert client.get("/web/session/info").status_code == 401
+
+
+def test_touching_a_session_keeps_the_cache(server, client, login, env):
+    login(client)
+    token = client.cookies["modora_session"]
+    session = env["sys.session"].search([("token_hash", "=", token_hash(token))])
+    old = fields.Datetime.now() - timedelta(hours=2)
+    session.write({"last_seen": old})
+    env.cr.commit()
+    stamp_before = env.cr.execute(sql_text("SELECT id, sequence FROM sys_registry_signal")).all()
+    assert client.get("/web/session/info").status_code == 200  # touched by the server
+    env.cr.commit()
+    stamp_after = env.cr.execute(sql_text("SELECT id, sequence FROM sys_registry_signal")).all()
+    assert stamp_before == stamp_after  # a later expiry ends no cached session
+    with _statements(server) as first:
+        assert client.get("/web/session/info").status_code == 200
+    with _statements(server) as second:
+        assert client.get("/web/session/info").status_code == 200
+    assert any("sys_session" in s for s in first)  # the touched session is read again once
+    assert not any("sys_session" in s for s in second)
+
+
+def test_api_keys_are_authenticated_from_the_cache(server, client, api_key, env):
+    key = api_key("demo")
+    bearer = {"Authorization": f"Bearer {key}"}
+    demo = env.ref("base.user_demo").id
+    assert client.get("/shop/bearer", headers=bearer).json() == demo
+    with _statements(server) as again:
+        assert client.get("/shop/bearer", headers=bearer).json() == demo
+    assert not _auth_reads(again)
+    env["sys.api_key"].search([("user_id", "=", demo)]).unlink()
+    env.cr.commit()
+    assert client.get("/shop/bearer", headers=bearer).status_code == 401
+
+
+def test_deactivated_users_lose_cached_access(server, client, api_key, login, env):
+    user = env["auth.user"].create(
+        {"name": "Leaver", "login": "leaver", "password": "leave-pw",
+         "group_ids": [Command.link(env.ref("base.group_user").id)]}
+    )  # fmt: skip
+    env.cr.commit()
+    key = api_key("leaver")
+    login(client, "leaver", "leave-pw")
+    bearer = {"Authorization": f"Bearer {key}"}
+    assert client.get("/web/session/info").status_code == 200
+    assert client.get("/shop/bearer", headers=bearer).status_code == 200
+    user.active = False
+    env.cr.commit()
+    assert client.get("/web/session/info").status_code == 401
+    assert client.get("/shop/bearer", headers=bearer).status_code == 401
+
+
+def test_company_changes_reach_cached_sessions(server, client, login, env):
+    demo = env.ref("base.user_demo")
+    other = env["org.company"].create({"name": "Second Co"})
+    demo.write({"company_ids": [Command.link(other.id)]})
+    env.cr.commit()
+    login(client)
+    first = client.get("/web/session/info").json()["company_id"]
+    assert first == demo.company_id.id  # from the cached credential, without reading the user
+    demo.company_id = other
+    env.cr.commit()
+    assert client.get("/web/session/info").json()["company_id"] == other.id
