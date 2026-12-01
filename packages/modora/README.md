@@ -90,6 +90,15 @@ modora run                             # serve it at http://127.0.0.1:8069
 modora db dump backup.zip              # portable archive (SQLite ⇄ PostgreSQL)
 ```
 
+Start a module of your own: `scaffold` writes a model with views, menus, access rules and tests
+that install and pass as generated.
+
+```bash
+modora scaffold library --model library.book                  # addons/library
+modora run -d library --addons-path addons -i library          # create, install, serve
+modora test -d test_library --addons-path addons --tags /library
+```
+
 ## Links
 
 - Source and full README: <https://github.com/BytesRaw/modora>

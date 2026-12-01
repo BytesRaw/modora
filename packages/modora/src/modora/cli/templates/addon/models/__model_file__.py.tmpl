@@ -1,0 +1,95 @@
+# SPDX-License-Identifier: $license
+"""$model_label records.
+
+Everything that belongs to the model is defined in its class: fields, computed fields,
+constraints, actions and views. Methods receive a recordset (``self``), possibly of many
+records: work on all of them at once, with no query per record.
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+from modora import _, api, fields, models, ui, view
+from modora.exceptions import UserError, ValidationError
+
+STATES = [("draft", "Draft"), ("done", "Done")]
+
+
+class $model_class(models.Model):
+    _name = "$model"
+    _description = "$model_label"
+    _order = "date desc, id desc"
+
+    name = fields.Char(required=True)
+    date = fields.Date(default=fields.Date.today, required=True)
+    state = fields.Selection(STATES, string="Status", default="draft", required=True)
+    quantity = fields.Integer(default=1)
+    unit_price = fields.Float(digits=(16, 2))
+    total = fields.Float(compute="_compute_total", store=True, digits=(16, 2))
+    notes = fields.Text()
+
+    _date_id_idx = models.Index("date", "id")  # the list order (_order): read, never sorted
+
+    @api.depends("quantity", "unit_price")
+    def _compute_total(self) -> None:
+        for record in self:
+            record.total = record.quantity * record.unit_price
+
+    @api.constrains("quantity")
+    def _check_quantity(self) -> None:
+        for record in self:
+            if record.quantity < 0:
+                raise ValidationError(_("%s: the quantity cannot be negative.", record.name))
+
+    # ------------------------------------------------------------ actions (form buttons)
+    def action_done(self) -> bool:
+        """Mark draft records as done."""
+        if any(record.state != "draft" for record in self):
+            raise UserError(_("Only draft records can be marked done."))
+        self.write({"state": "done"})
+        return True
+
+    def action_draft(self) -> bool:
+        """Back to draft."""
+        self.write({"state": "draft"})
+        return True
+
+    # ------------------------------------------------------------ views
+    @view(id="${model_file}_list", type="list")
+    def _view_list(self) -> Any:
+        return ui.list(
+            ui.field("name"),
+            ui.field("date"),
+            ui.field("quantity", optional="hide"),
+            ui.field("total", sum="Total"),
+            ui.field("state", widget="badge"),
+        )
+
+    @view(id="${model_file}_form", type="form")
+    def _view_form(self) -> Any:
+        return ui.form(
+            ui.header(
+                ui.button("action_done", string="Mark done", class_="md-primary",
+                          invisible="state != 'draft'"),
+                ui.button("action_draft", string="Reset to draft", invisible="state == 'draft'"),
+                ui.field("state", widget="statusbar"),
+            ),
+            ui.sheet(
+                ui.group(
+                    ui.group(ui.field("name"), ui.field("date"), name="main"),
+                    ui.group(ui.field("quantity"), ui.field("unit_price"), ui.field("total"),
+                             name="amounts"),
+                ),
+                ui.notebook(ui.page("Notes", ui.field("notes", nolabel=True), name="notes")),
+            ),
+        )  # fmt: skip
+
+    @view(id="${model_file}_search", type="search")
+    def _view_search(self) -> Any:
+        return ui.search(
+            ui.field("name"),
+            ui.filter("draft", "Draft", domain=[("state", "=", "draft")]),
+            ui.filter("done", "Done", domain=[("state", "=", "done")]),
+            ui.group_by("state"),
+        )

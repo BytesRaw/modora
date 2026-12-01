@@ -168,11 +168,6 @@ def _loader(ctx: typer.Context, config: Config, url: str, with_demo: bool | None
     return loader
 
 
-def _not_implemented(command: str, task: str) -> None:
-    typer.echo(f"`modora {command}` is not implemented yet (PLAN {task}).", err=True)
-    raise typer.Exit(2)
-
-
 # ---------------------------------------------------------------- implemented commands
 
 
@@ -746,11 +741,38 @@ def run_tests(
 
 @app.command()
 def scaffold(
-    name: Annotated[str, typer.Argument(help="Module name.")],
-    dest: Annotated[Path, typer.Argument(help="Destination folder.")] = Path("addons"),
+    name: Annotated[str, typer.Argument(help="Module name (lowercase, underscores).")],
+    dest: Annotated[
+        Path, typer.Argument(help="Folder to create the module in (an addons path).")
+    ] = Path("addons"),
+    model: Annotated[
+        str | None, typer.Option(help="Name of its first model (default: <name>.item).")
+    ] = None,
+    title: Annotated[
+        str | None, typer.Option(help="Display name (default: from the name).")
+    ] = None,
+    license: Annotated[
+        str, typer.Option("--license", help="SPDX license identifier of the module.")
+    ] = "Apache-2.0",
 ) -> None:
-    """Create a new module skeleton."""
-    _not_implemented("scaffold", "P10.2")
+    """Create a new module: a Python project with a model (fields, actions, views), its access
+    rule, menus, tests and a README, ready to install and test."""
+    from modora.cli.scaffold import ScaffoldError, names_for
+    from modora.cli.scaffold import scaffold as write_addon
+
+    try:
+        names = names_for(
+            name, model=model, title=title, license=license, addons_parent=dest.as_posix()
+        )
+        written = write_addon(dest, names)
+    except ScaffoldError as exc:
+        _fail(str(exc))
+        return
+    target = dest / name
+    typer.echo(f"created {target} ({len(written)} files, model {names.model})")
+    typer.echo("next:")
+    typer.echo(f"  modora run -d {name} --addons-path {dest.as_posix()} -i {name}")
+    typer.echo(f"  modora test -d test_{name} --addons-path {dest.as_posix()} --tags /{name}")
 
 
 @i18n_app.command("export")

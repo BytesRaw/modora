@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: $license
+"""The $title app: its window action and menus."""
+
+from modora.data import action, menu
+
+RECORDS = [
+    action("action_$model_file", "$model_plural", "$model", views=("list", "form"),
+           path="$path"),
+    menu("menu_root", "$title", sequence=50, groups=["base.group_user"]),
+    menu("menu_$model_file", "$model_plural", parent="menu_root", action="action_$model_file",
+         sequence=10),
+]  # fmt: skip

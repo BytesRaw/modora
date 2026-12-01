@@ -1,0 +1,40 @@
+# $title
+
+$summary
+
+A Modora addon: this folder is both the addon (its manifest is `__manifest__.py`) and a Python
+project (`pyproject.toml`), so it runs from source or installs as the `$package` package.
+
+## Run it from source
+
+```bash
+modora run -d $module --addons-path $addons_parent -i $module
+```
+
+`--addons-path` names the folder that holds this addon folder. `-i $module` installs the addon
+(and what it depends on) into the database `$module` (`$module.db` with SQLite), which is created
+when it does not exist yet; the command then prints the admin password. Open
+http://localhost:8069, log in as `admin` and open the **$title** menu.
+
+## Test it
+
+```bash
+modora test -d test_$module --addons-path $addons_parent --tags /$module
+```
+
+## What is where
+
+| Path | What |
+|---|---|
+| `__manifest__.py` | Name, version, dependencies and the data files to load, in order |
+| `models/$model_file.py` | The `$model` model: its fields, computed fields, constraints, actions and views |
+| `security/sys.access.csv` | Who may create, read, update and delete `$model` records |
+| `data/menus.py` | The window action and the menus of the app |
+| `tests/test_$model_file.py` | Tests, run by `modora test` |
+
+## Install it as a package
+
+```bash
+uv add --editable $addons_parent/$module      # or: pip install -e $addons_parent/$module
+modora run -d $module -i $module
+```

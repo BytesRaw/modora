@@ -1,0 +1,50 @@
+# SPDX-License-Identifier: $license
+"""Tests of $model: run them with ``modora test --tags /$module``.
+
+Each test runs in a transaction that is rolled back afterwards.
+"""
+
+from __future__ import annotations
+
+from modora.exceptions import UserError, ValidationError
+from modora.tests import TransactionCase, tagged
+
+
+@tagged("$module")
+class Test$model_class(TransactionCase):
+    def _create(self, **values):
+        return self.env["$model"].create(
+            {"name": "First", "quantity": 3, "unit_price": 2.5, **values}
+        )
+
+    def test_total(self):
+        record = self._create()
+        self.assertEqual(record.total, 7.5)
+        record.quantity = 4
+        self.assertEqual(record.total, 10.0)
+
+    def test_quantity_cannot_be_negative(self):
+        with self.assertRaises(ValidationError):
+            self._create(quantity=-1)
+
+    def test_workflow(self):
+        record = self._create()
+        self.assertTrue(record.action_done())
+        self.assertEqual(record.state, "done")
+        with self.assertRaises(UserError):
+            record.action_done()
+        record.action_draft()
+        self.assertEqual(record.state, "draft")
+
+    def test_reads_are_batched(self):
+        # a performance contract: reading many records costs the same queries as reading one
+        self.env["$model"].create([{"name": f"R{i}", "quantity": i} for i in range(50)])
+        self.env.invalidate_all()
+        with self.assertQueryCount(2):  # the search, then the columns of every record
+            totals = self.env["$model"].search([]).mapped("total")
+        self.assertEqual(len(totals), 50)
+
+    def test_views(self):
+        kinds = ["list", "form", "search"]
+        views = self.env["$model"].get_views([[None, kind] for kind in kinds])
+        self.assertEqual(set(views["views"]), set(kinds))

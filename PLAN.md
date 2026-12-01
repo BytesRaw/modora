@@ -20,7 +20,7 @@
 | P7 | Platform services | — | ☑ (8/8; green on SQLite and PostgreSQL 18) |
 | P8 | Reference apps | **M3: `shop` app: order → confirm → PDF → email** | ◐ (3/4; M3 reached; end-to-end tests green on SQLite and PostgreSQL 18) |
 | P9 | Performance and Rust | **M4: published benchmarks** | ☑ (7/7; M4 reached) |
-| P10 | Release | **M5: `uv add modora` on PyPI** | ◐ (1/4; M5 reached: modora 0.1.0 on PyPI, 2026-11-30) |
+| P10 | Release | **M5: `uv add modora` on PyPI** | ◐ (2/4; M5 reached: modora 0.1.0 on PyPI, 2026-11-30) |
 
 ---
 
@@ -123,6 +123,6 @@ These prove the framework and serve as documentation by example.
 
 ## P10: Release (Milestone M5)
 - [ ] **P10.1** Docs site: getting started, ORM guide, module guide, `ui.*` reference, API reference, deployment.
-- [ ] **P10.2** `modora scaffold` templates (pyproject + manifest + a model file with its fields, methods and views (ARCHITECTURE §5.3) + access + test).
+- [x] **P10.2** `modora scaffold` templates (pyproject + manifest + a model file with its fields, methods and views (ARCHITECTURE §5.3) + access + test). (Done: `modora scaffold <name> [folder] --model --title --license` writes the templates of `modora/cli/templates/addon`: `pyproject.toml` with the entry point, the hatchling build of the folder and ruff settings, the manifest, `models/<model>.py` (fields, a stored compute, a constraint, two actions, list/form/search views), the access CSV, an action with menus, a `TransactionCase` test file with a query-count contract and a README; the CLI test installs the generated module and runs its tests with `modora test` on SQLite and PostgreSQL, ruff checks the generated code, and the project builds a wheel with the addon at `modora/addons/<name>/`.)
 - [ ] **P10.3** Docker image (Granian + PostgreSQL), production config guide.
 - [x] **P10.4** Publish `modora` (with its built-in addons) to PyPI from a Bytesraw PyPI organization (trusted publishing), SemVer, changelog. **→ M5** (Done: 0.1.0 released on 2026-11-30. `.github/workflows/release.yml` builds the web client, the sdist and the wheel, checks and installs them, publishes to PyPI through trusted publishing (environment `pypi`) when a GitHub release is published and attaches the files to the release; the tag, the version and `CHANGELOG.md` must agree. Release steps in CONTRIBUTING §5.)

@@ -25,19 +25,6 @@ def test_help_lists_commands() -> None:
         assert command in result.output
 
 
-@pytest.mark.parametrize(
-    "argv",
-    [["scaffold", "my_module"]],
-)
-def test_stubs_exit_with_plan_reference(
-    argv: list[str], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    monkeypatch.chdir(tmp_path)
-    result = runner.invoke(app, argv)
-    assert result.exit_code == 2
-    assert "not implemented yet (PLAN P" in result.output
-
-
 def test_config_command_shows_sources(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.chdir(tmp_path)
     monkeypatch.setenv("MODORA_HTTP_PORT", "9100")

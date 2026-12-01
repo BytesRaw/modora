@@ -17,6 +17,9 @@ public APIs and a patch version (0.x.y) only fixes bugs.
 - **Shop example:** the order list's sort order is served by a `(date, id)` index.
 
 ### Added
+- `modora scaffold <name> [folder] [--model …]`: a new module that is also a Python project,
+  with a model (fields, a computed field, a constraint, actions, list/form/search views), its
+  access rule, menus, tests and a README; it installs and its tests pass as generated.
 - `modora.db.errors.ConnectionLost` and `Cursor.fetch_column()`.
 
 ## [0.1.0] - 2026-11-30

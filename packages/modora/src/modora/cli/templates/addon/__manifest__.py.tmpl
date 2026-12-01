@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: $license
+{
+    "name": "$title",
+    "version": "0.1.0",
+    "summary": "$summary",
+    "license": "$license",
+    "application": True,
+    "depends": ["base"],
+    # loaded in this order on install and upgrade
+    "data": [
+        "security/sys.access.csv",
+        "data/menus.py",
+    ],
+}

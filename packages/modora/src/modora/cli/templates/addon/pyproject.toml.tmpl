@@ -1,0 +1,36 @@
+[project]
+name = "$package"
+version = "0.1.0"
+description = "$summary"
+readme = "README.md"
+requires-python = ">=3.13"
+license = "$license"
+dependencies = ["modora>=$modora_version"]
+
+# Modora finds the addon through this entry point once the project is installed
+[project.entry-points."modora.addons"]
+$module = "modora.addons.$module"
+
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+# The project folder is the addon folder: the wheel puts its files in modora/addons/$module/.
+[tool.hatch.build.targets.wheel]
+include = ["**"]
+exclude = ["/pyproject.toml", "/README.md"]
+# editable installs: put the folder holding the addon on sys.path (Modora then finds the
+# addon through the install's direct_url.json)
+dev-mode-dirs = [".."]
+
+[tool.hatch.build.targets.wheel.sources]
+"" = "modora/addons/$module/"
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B"]
+
+[tool.ruff.lint.per-file-ignores]
+"__manifest__.py" = ["B018"]  # a manifest is a bare dict, read without running it

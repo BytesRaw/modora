@@ -24,6 +24,19 @@ pip install "modora[postgresql]"   # adds psycopg's binary driver for PostgreSQL
 Or with [uv](https://docs.astral.sh/uv/): `uv add modora`. To work on Modora itself, see the
 quick start below.
 
+## Your first module
+
+```bash
+modora scaffold library --model library.book                  # addons/library
+modora run -d library --addons-path addons -i library          # http://127.0.0.1:8069
+modora test -d test_library --addons-path addons --tags /library
+```
+
+`scaffold` writes an addon that is also a Python project: `pyproject.toml`, the manifest, a
+model with its fields, computed field, constraint, actions and list, form and search views in
+one class, its access rule, a menu, tests and a README. `run -i` creates the SQLite database
+`library.db`, installs the module and prints the admin password.
+
 ## Why Modora
 
 - **Modular by design.** Modules declare models; other modules extend them in place

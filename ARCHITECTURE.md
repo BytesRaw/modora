@@ -743,7 +743,7 @@ modora db      init|dump|load|drop|duplicate acme [--with-demo]
 modora jobs    -d acme --concurrency 4 [--queue mail] [--once]
 modora test    -d sqlite:///test.db --tags /shop
 modora i18n    export|import shop --lang fr
-modora scaffold my_module ./addons
+modora scaffold library ./addons --model library.book [--title Library] [--license MIT]
 ```
 ```python
 $ modora shell -d sqlite:///modora.db
@@ -759,6 +759,7 @@ Config precedence: CLI > `MODORA_*` env vars > `modora.conf` (INI) > defaults.
 - `run` serves the `-d` database and the databases next to it (same folder or server) that match `dbfilter`, with Granian (`--workers`, `--host`, `--port`) or `--server uvicorn`; `--dev reload` restarts on code changes (Uvicorn), `--dev debug` adds tracebacks to error responses. `-i`/`-u` install or upgrade modules first (creating and initializing the database if needed). Workers receive the resolved configuration through `MODORA_SERVER_CONFIG`.
 - `db init` creates the database if needed and installs `base` plus `-i` modules, and sets the admin password (`--admin-password`, else a random one it prints); `db drop` drops the database and its file store; `db duplicate` copies both (the copy gets a new `database.uuid`). Destructive commands (`db drop`, `module uninstall`) ask for confirmation unless given `--yes`.
 - `db dump` writes a **portable zip archive**: a manifest (format, dialect, modules and versions), one JSON-lines file per table (column names, then one array per row) and the file-store files the attachments refer to. `db load` composes the registry of the dumped modules, creates the schema from it and inserts the rows, so an archive loads into either database kind (SQLite ⇄ PostgreSQL); the modules' code must be available.
+- `scaffold` writes a new addon (§5.3) into the folder given (default `addons`) from the templates in `modora/cli/templates/addon`: `pyproject.toml` (entry point, hatchling build of the folder as `modora/addons/<name>/`, ruff settings), `__manifest__.py`, `models/<model>.py` with fields, a stored computed field, a constraint, two actions and list, form and search views, `security/sys.access.csv`, `data/menus.py` (window action and menus), `tests/test_<model>.py` (`TransactionCase`, including a query-count contract) and a README. It refuses a name that is not a Python identifier, an existing folder and the name of an installed addon. The generated module installs and its tests pass as written.
 - `shell` binds `env` (superuser), `registry`, `Command`, `fields`, `models`, `api` and `sql`; it uses IPython or ptpython when installed (`--interface`), else the standard console, and runs standard input as a script when it is not a terminal. Nothing is committed unless the session calls `env.cr.commit()`.
 
 ### 9.6 Bus
