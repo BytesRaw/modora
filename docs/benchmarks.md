@@ -1,13 +1,16 @@
 # Modora benchmarks
 
-The published numbers of milestone M4 (PLAN P9). Measured 2026-11-29/30 on the development server: Linux x86-64 (4 vCPU, AMD EPYC), Python 3.14.10,
-SQLite 3.54.1, PostgreSQL 18.6 on localhost. Numbers from one machine do not carry over to
+The published numbers of milestone M4 (PLAN P9), on the development server: Linux x86-64
+(4 vCPU, AMD EPYC), Python 3.14.10, SQLite 3.54.1, PostgreSQL 18.6 on localhost. The reference
+flows, the framework suites and the request overhead were measured on 2026-12-02 (after P9.7);
+the profile and the free-threaded evaluation on 2026-11-29/30, with the code of that time. Numbers from one machine do not carry over to
 another; rerun the scripts below to compare on yours. CI gates regressions with an A/B run
 of the same suites on the same runner (`tools/bench/ab.py`), never with recorded numbers.
 
 Contents: [reference flows](#reference-flows-plan-p92) · [framework suites](#framework-suites) ·
 [profile and hot spots](#profile-of-the-reference-flows-plan-p91) ·
-[native speedups](#native-speedups-plan-p93-p94) · [free-threaded Python](#free-threaded-python-plan-p95)
+[request overhead](#request-overhead-plan-p97) · [native speedups](#native-speedups-plan-p93-p94) ·
+[free-threaded Python](#free-threaded-python-plan-p95)
 
 ## Reproducing
 
@@ -34,14 +37,17 @@ keeps the results of each commit (`bench-results-<sha>`).
 
 | Flow | SQLite 3.54 | PostgreSQL 18 |
 |---|---:|---:|
-| create 10,000 orders with 1–5 lines (30,000 lines) | 3,097 ms | 8,825 ms |
-| list load: 80 orders | 17.8 ms | 27.8 ms |
-| list load: 1,000 orders | 50.1 ms | 66.4 ms |
-| list load: 10,000 orders | 237 ms | 239 ms |
-| form load: 100 orders with lines (each a new transaction) | 2,029 ms (20 ms each) | 3,646 ms (36 ms each) |
-| confirm 1,000 orders (emails and PDFs queued) | 108 ms | 325 ms |
-| dashboards: 3 `read_group` over 10,000 orders | 27.9 ms | 35.6 ms |
-| import 50,000 contacts (4 columns, a country by name) | 4,648 ms | 7,960 ms |
+| create 10,000 orders with 1–5 lines (30,000 lines) | 3,201 ms | 11,803 ms |
+| list load: 80 orders | 6.6 ms | 15.0 ms |
+| list load: 1,000 orders | 19.9 ms | 24.5 ms |
+| list load: 10,000 orders | 157 ms | 185 ms |
+| form load: 100 orders with lines (each a new transaction) | 395 ms (4 ms each) | 1,610 ms (16 ms each) |
+| confirm 1,000 orders (emails and PDFs queued) | 120 ms | 304 ms |
+| dashboards: 3 `read_group` over 10,000 orders | 27.8 ms | 35.8 ms |
+| import 50,000 contacts (4 columns, a country by name) | 4,118 ms | 8,024 ms |
+
+The create flow on PostgreSQL varies most between runs on this VM (8.3 to 11.8 s for the same
+code the same day: it is mostly round trips and array dumping).
 
 ## Framework suites
 
@@ -49,27 +55,27 @@ The building blocks the design rests on (ARCHITECTURE §12), from the same run.
 
 | Case | SQLite | PostgreSQL 18 |
 |---|---:|---:|
-| 200,000 rows × 7: raw driver fetch | 394 ms | 445 ms |
-| … SQLAlchemy Core `select().all()` | 650 ms | 528 ms |
-| … SQLAlchemy ORM `scalars(select(Model)).all()` | 4,007 ms | 3,946 ms |
-| 50,000 inserts: SQLAlchemy Core / SQLAlchemy ORM | 399 / 4,162 ms | 2,713 / 6,545 ms |
-| 200,000 rows to JSON: dicts + orjson / built by the database | 701 / 194 ms | 1,104 / 664 ms |
-| Modora: create 10,000 orders (batch) | 451 ms | 856 ms |
-| Modora: create 10,000 lines + compute subtotals and totals | 671 ms | 1,321 ms |
-| Modora: search + read 10,000 orders, cold cache | 120 ms | 127 ms |
-| Modora: `mapped("customer_id.name")` over 10,000 orders, cold (3 queries) | 141 ms | 148 ms |
-| Modora: write 10,000 orders + flush | 135 ms | 329 ms |
-| Modora: write prices of 10,000 lines + recompute chain | 732 ms | 1,213 ms |
-| Modora: `read_group` by customer (500 groups) | 7.8 ms | 9.2 ms |
-| Modora: unlink 10,000 orders (cascading lines) | 102 ms | 225 ms |
-| API: `search_read` 10,000 rows, dicts + encoder / DB-built JSON | 191 / 62 ms (3.1×) | 234 / 107 ms (2.2×) |
+| 200,000 rows × 7: raw driver fetch | 363 ms | 405 ms |
+| … SQLAlchemy Core `select().all()` | 507 ms | 511 ms |
+| … SQLAlchemy ORM `scalars(select(Model)).all()` | 3,509 ms | 3,954 ms |
+| 50,000 inserts: SQLAlchemy Core / SQLAlchemy ORM | 325 / 3,965 ms | 2,458 / 6,196 ms |
+| 200,000 rows to JSON: dicts + orjson / built by the database | 601 / 182 ms | 1,005 / 581 ms |
+| Modora: create 10,000 orders (batch) | 367 ms | 807 ms |
+| Modora: create 10,000 lines + compute subtotals and totals | 663 ms | 1,183 ms |
+| Modora: search + read 10,000 orders, cold cache | 126 ms | 108 ms |
+| Modora: `mapped("customer_id.name")` over 10,000 orders, cold (3 queries) | 116 ms | 104 ms |
+| Modora: write 10,000 orders + flush | 133 ms | 282 ms |
+| Modora: write prices of 10,000 lines + recompute chain | 623 ms | 1,132 ms |
+| Modora: `read_group` by customer (500 groups) | 6.7 ms | 8.2 ms |
+| Modora: unlink 10,000 orders (cascading lines) | 76 ms | 164 ms |
+| API: `search_read` 10,000 rows, dicts + encoder / DB-built JSON | 213 / 63 ms (3.4×) | 192 / 100 ms (1.9×) |
 
 | Case | Result |
 |---|---:|
-| field access per record: descriptor / plain dict / bulk over the cache column | 842 / 100 / 70 ns |
-| JSON dumps of 100,000 rows: json / orjson / msgspec | 232 / 33 / 44 ms |
-| a 150-node form with 180 XPath inheritances, per cache fill | 18.6 ms |
-| Typst: a 500-row table to PDF | 43 ms |
+| field access per record: descriptor / plain dict / bulk over the cache column | 807 / 92 / 60 ns |
+| JSON dumps of 100,000 rows: json / orjson / msgspec | 231 / 33 / 46 ms |
+| a 150-node form with 180 XPath inheritances, per cache fill | 17.7 ms |
+| Typst: a 500-row table to PDF | 41 ms |
 
 ## Profile of the reference flows (PLAN P9.1)
 
@@ -139,6 +145,33 @@ renders an order's email and PDF in about 35 ms.)
     **psycopg dumping arrays element by element** (`_dump_list`: 1.2 s) — small; no change.
 
 The remaining time of the PostgreSQL flows is mostly round trips (`psycopg wait`: 22%).
+
+## Request overhead (PLAN P9.7)
+
+After the profile, the cost of a small request was what remained: a list page or a form is a
+few milliseconds of SQL, and every request also authenticated its caller, checked out a pooled
+connection and ran its reads as separate statements. Each statement costs a round trip and,
+on this VM, 0.2–0.4 ms of kernel CPU in the client, so P9.7 removed statements and work that
+was the same for every request (ARCHITECTURE §3.1, §4.5, §12).
+
+| Stage of a request (shop over HTTP, PostgreSQL) | Before | After |
+|---|---:|---:|
+| authentication: ORM reads of the session, its user and preferences / a per-process cache of verified credentials, checked against a session stamp | 5.5–8.5 ms | 0.2 ms |
+| pool checkout: ping on every checkout / ping only after 30 s unused | 1.5 ms | 0.2 ms |
+| a list page (`search_read_spec`): the search and the read of the page's columns, apart / in one query | 2 queries | 1 |
+| an order form (`read_spec` with lines and names): the line ids and the lines' columns, apart / in one query | 4 queries | 3 |
+| a search of all 9,000 orders' ids: result rows / one `array_agg(id ORDER BY …)` with a matching index | 21.4 ms | 6.6 ms |
+
+The reference flows run in-process, so they show the fewer queries but not authentication or
+the pool. Their query counts under the profiler went from 9, 5 and 5 to 8, 4 and 4 for the
+three list loads, and from 606 to 506 for 100 form loads; the published flows above were
+17.8 → 6.6 ms (SQLite) and 27.8 → 15.0 ms (PostgreSQL) for a list of 80, and 20 → 4 ms and
+36 → 16 ms per form, between the 2026-11-30 run and this one.
+
+Over HTTP, the mix of the free-threaded evaluation (a list of 80 orders and an order form,
+8 clients, SQLite, `bench_threads_server.py` below) now serves 79–83 requests/s with one
+process (p50 85–90 ms) and 316–371 requests/s with four worker processes (p50 17 ms), against
+21–28 and 59–99 requests/s measured in P9.5 before these changes.
 
 ## Native speedups (PLAN P9.3, P9.4)
 
