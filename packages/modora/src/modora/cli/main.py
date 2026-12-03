@@ -703,7 +703,10 @@ def run_tests(
     addons_path: AddonsPathOption = None,
     tags: Annotated[
         str | None,
-        typer.Option(help="Tests to run: [-][tag][/module][:Class[.method]], comma-separated."),
+        typer.Option(
+            help="Tests to run, comma-separated specs: tag, -tag, /module, "
+            "/module:Class.method (see the testing guide)."
+        ),
     ] = None,
     install: Annotated[
         list[str] | None,

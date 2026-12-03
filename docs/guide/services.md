@@ -1,0 +1,322 @@
+# Platform services
+
+Modora's services live in the database: jobs, scheduled actions, the notification bus and
+sessions need no other server. This page covers what modules use most.
+
+## Sequences
+
+`sys.sequence` gives gap-free numbers such as `L2026-00001`:
+
+```python
+# data/sequences.py
+from modora.data import record
+
+NOUPDATE = True
+RECORDS = [
+    record("seq_loan", "sys.sequence", name="Loan", code="library.loan", prefix="L{year}-",
+           padding=5),
+]
+```
+
+```python
+@api.model
+def create(self, vals_list):
+    for vals in vals_list:
+        if not vals.get("name"):
+            vals["name"] = self.env["sys.sequence"].next_by_code("library.loan")
+    return super().create(vals_list)
+```
+
+`create` overrides always receive a **list** of dicts. A number is taken by one
+`UPDATE … RETURNING`, so concurrent transactions wait for each other and a rolled-back
+transaction gives its number back. Placeholders in `prefix` and `suffix`: `{year}`, `{y}`,
+`{month}`, `{day}`, `{doy}`, `{week}`, `{weekday}`, `{hour}`, `{minute}`, `{second}`. A
+sequence of the current company wins over a shared one with the same code.
+
+## System parameters
+
+```python
+config = self.env["sys.config"]
+config.set_param("library.loan_days", "21")
+days = int(config.get_param("library.loan_days", "21"))
+config.set_param("library.loan_days", None)       # remove it
+```
+
+Both run as superuser and are not callable over RPC. Administrators edit parameters in
+Settings › Technical › System parameters.
+
+## Files
+
+`fields.Binary(attachment=True)` keeps each value in a `sys.attachment` record instead of a
+column. Attachments can also be created directly, linked to any record:
+
+```python
+self.env["sys.attachment"].create({
+    "name": "contract.pdf",
+    "res_model": "library.member",
+    "res_id": member.id,
+    "content": pdf_bytes,
+})
+```
+
+With a `data_dir` (the default, `.modora`), contents are stored in the **file store**,
+`<data_dir>/filestore/<database>/`, named by their SHA-256, so identical files are stored
+once. Clients download files with `GET /web/content/<id>` and upload them with
+`POST /web/upload` ([HTTP API](../reference/http.md#files)). Files no attachment uses any more
+are deleted by a daily job, after a grace period.
+
+## Jobs
+
+Slow work (sending emails, generating documents, calling other services) runs in background
+**jobs**, stored in the `sys.job` table and run by job workers:
+
+```python
+loans.with_delay().action_send_reminder()
+loans.with_delay(priority=5, eta=timedelta(hours=1), queue="mail", max_retries=3,
+                 description="Overdue reminders").action_send_reminder()
+```
+
+`with_delay()` returns a proxy: calling a method on it stores the call (the records, the
+arguments as JSON values, the user, the company and the context) and returns the `sys.job`
+record. The job runs after the transaction that queued it commits, as the user who queued it.
+
+| Parameter | Meaning |
+|---|---|
+| `priority` | Lower runs first (default 10). |
+| `eta` | A `datetime` or `timedelta`: not before then. |
+| `queue` | A name; workers can be limited to some queues. |
+| `max_retries` | Failures allowed before the job is marked `failed` (default 5). |
+| `description` | Shown in Settings › Technical › Jobs. |
+
+A failing job is retried after 10 s, 20 s, 40 s … (at most an hour apart); after
+`max_retries` failures it is `failed`, with the traceback, until someone requeues it.
+`UserError`s fail at once (they would fail again); raise
+`modora.jobs.RetryableJobError(seconds=60)` to retry at a chosen time. A job's work and its
+`done` state commit together.
+
+Run workers with `modora jobs -d mydb --concurrency 4`, or as threads of the web server with
+`modora run --job-workers 2` ([deployment](../deployment.md#job-workers)). On PostgreSQL
+workers wake up as soon as a job is queued; on SQLite they poll every second.
+
+## Scheduled actions
+
+A `sys.cron` record calls a model method at an interval, through a job:
+
+```python
+# data/crons.py
+from modora.data import record
+
+NOUPDATE = True
+RECORDS = [
+    record("cron_overdue", "sys.cron", name="Library: overdue reminders",
+           model="library.loan", method="_cron_send_reminders",
+           interval_number=1, interval_type="days"),
+]
+```
+
+```python
+def _cron_send_reminders(self):
+    self.search([("late", "=", True), ("state", "=", "open")]).action_send_reminder()
+```
+
+`interval_type` is `minutes`, `hours`, `days`, `weeks` or `months`. Each run is queued once,
+whatever the number of worker processes; missed runs are skipped, not repeated. The method
+may be private, and runs as `user_id` (default: the superuser). `run_now()` queues a run
+immediately.
+
+## Reports
+
+A report is a model method decorated with `@report` that returns a document made of
+components. It renders to PDF (with Typst) or HTML:
+
+```python
+from modora import models, report
+
+
+class LibraryLoan(models.Model):
+    _name = "library.loan"
+    ...                                      # fields, methods and views
+
+    @report(id="report_loan", name="Loan slip",
+            filename=lambda loans: f"Loan-{loans[:1].book_id.title}.pdf")
+    def report_loan(self):
+        return report.document(
+            report.header(report.columns(report.company_logo(),
+                                         report.address(self.env.company))),
+            report.footer(report.page_number()),
+            report.for_each(self, lambda loan: report.page(
+                report.title(f"Loan of {loan.book_id.title}"),
+                report.fields(loan, ["date_start", "date_due", "state"]),
+                report.spacer(6),
+                report.text("Please return the book on time."),
+            )),
+        )
+```
+
+Installing the module adds the report to the form's **Print** menu of the model. Users print
+it from there, and code renders it with
+`env["sys.action"]._render_report(ids, "pdf")` → `(content, filename, mimetype)`.
+Over HTTP: `GET /report/pdf/library.report_loan/3,4` (or `/report/html/…`); access rules
+apply.
+
+| Component | Use |
+|---|---|
+| `document(*parts)` | The whole document; `header` and `footer` repeat on every page. |
+| `header`, `footer` | Page header and footer; `page_number()` inside. |
+| `page(*parts)` | Starts a new page. |
+| `for_each(records, fn)` | One part per record. |
+| `title`, `heading`, `text` | Text. |
+| `field(record, name, label=None)`, `fields(record, names)` | Labelled values, formatted for the user's language. |
+| `table(records, cols, headers=None)` | A table of records; numbers aligned right. |
+| `totals(record, names)` | Amounts, right-aligned under a table. |
+| `columns(*parts)` | Parts side by side. |
+| `image(data)`, `company_logo()` | Images (PNG, JPEG, GIF, SVG). |
+| `address(record)` | The address fields the record has. |
+| `spacer(size)`, `separator()` | Spacing. |
+
+Values are formatted for the user's language and time zone, and never become markup. A
+module extends a report by overriding its method and calling `super()`, or replaces it by
+declaring a report with the same full id (`@report(id="library.report_loan", …)`).
+
+## Mail
+
+The `mail` module gives models a discussion thread. Add the `mail.thread` mixin and
+`ui.chatter()` to the form:
+
+```python
+class LibraryLoan(models.Model):
+    _name = "library.loan"
+    _inherit = ["mail.thread"]
+```
+
+```python
+loan.message_post("Reminder sent by phone.", message_type="note")       # internal note
+loan.message_post("Your book is due on Friday.")                        # emailed to followers
+loan.message_post_with_template("library.mail_overdue")                 # from a template
+loan.activity_schedule("Call the member", "2027-01-15")                 # a to-do
+```
+
+Followers are `contact.contact` records. A message (`comment`) is emailed to the followers
+with an address and to its `recipient_ids`; a `note` is never emailed. Emails are sent by a
+job (queue `mail`) after the transaction commits, and retried on failure.
+
+**Templates** are `mail.template` records. Subjects and bodies use
+[minijinja](https://github.com/mitsuhiko/minijinja) syntax with `object` (the record),
+`user`, `ctx` and the helpers `format_date`, `format_datetime`, `format_amount` and
+`format_number`:
+
+```python
+# data/mail_templates.py
+from modora.data import record
+
+RECORDS = [
+    record("mail_overdue", "mail.template", name="Library: overdue loan",
+           model="library.loan",
+           subject="{{ object.book_id.title }} is overdue",
+           body_html="<p>Please return <strong>{{ object.book_id.title }}</strong>, "
+                     "due on {{ format_date(object.date_due) }}.</p>",
+           recipient_field="member_id",
+           report="library.report_loan"),
+]
+```
+
+`recipient_field` names the field holding the contacts to email; `report` attaches a
+report as PDF. Values are escaped, and templates can read field values but not call methods.
+
+**Sending** is configured per database with system parameters:
+
+| Parameter | Values |
+|---|---|
+| `mail.transport` | `smtp`, `file` (write `.eml` files under `<data_dir>/mail/<database>/`, for development) or `none` |
+| `mail.smtp_host`, `mail.smtp_port` | The SMTP server |
+| `mail.smtp_encryption` | `none`, `starttls` or `ssl` |
+| `mail.smtp_user`, `mail.smtp_password` | Credentials |
+| `mail.default_from` | The sender address |
+
+## Notifications to browsers
+
+The **bus** pushes messages to connected clients when the transaction that sends them
+commits:
+
+```python
+self.env["sys.bus"]._send(f"user:{user.id}", "notification", {"title": "Export ready"})
+```
+
+A user may follow `user:<own id>`, `company:<id>` of their companies and `broadcast`; a module
+allows more channels by overriding `sys.bus._check_channels`. Browsers receive messages over
+`/websocket` ([HTTP API](../reference/http.md#websocket)); the web client's forms use it to
+refresh the chatter.
+
+## Translations
+
+Code, views and data are written in English. Translations live in each module's
+`i18n/<lang>.po` files (`fr.po` for every French, refined by `fr_CA.po`).
+
+```python
+from modora import _, _lt
+from modora.exceptions import UserError
+
+raise UserError(_("Book %s is already lent.", book.title))     # the user's language
+REASONS = {"lost": _lt("Lost by the member")}                    # translated when shown
+```
+
+* `_()` translates with the catalog of the module it is called from, into the language of the
+  caller's `self.env` (or of the HTTP request).
+* `_lt()` is for module-level constants, translated when used.
+* Field labels, help texts, selection labels and the `string`, `help`, `placeholder` and
+  `confirm` attributes of views are translated automatically.
+* `fields.Char(translate=True)` (also `Text`, `Html`) stores one text per language: records
+  read and write the text of `env.lang`, and searches and sorting follow it.
+
+```bash
+modora i18n export library --lang fr -d mydb          # write or update i18n/fr.po
+modora i18n import library --lang fr_FR -d mydb       # load data translations into a database
+```
+
+Languages are activated in Settings; `en_US` is active by default.
+
+## Import and export
+
+Every list view of the web client has **Import** (CSV, XLSX, XLS, ODS: a preview, a field for
+each column, a test run) and **Export** (CSV or XLSX of the chosen fields). From code:
+
+```python
+rows = books.export_data(["title", "author_id", "author_id/birth_year", "tag_ids"])
+result = env["library.book"].load(
+    ["title", "author_id", "pages"],
+    [["The Left Hand of Darkness", "Ursula K. Le Guin", "304"]],
+)
+# {"ids": [12], "created": 1, "updated": 0, "messages": []}
+```
+
+Columns are field paths: `author_id/birth_year` follows a relation, `id` is the external id,
+`author_id/id` names a related record by external id. `load` resolves each relational column
+with one query (by name, external id or id), creates new records in one call and updates rows
+whose `id` names an existing record. It is all or nothing: any error writes nothing, and
+every error is returned with its row and field.
+
+## Web client widgets
+
+A module can add field widgets to the web client without rebuilding it. It ships an ES module
+in `static/dist/` that registers the widget:
+
+```js
+// static/dist/library.js, built from TSX with react, react/jsx-runtime and @modora/web external
+import { jsx } from "react/jsx-runtime";
+import { registry } from "@modora/web";
+
+function IsbnField({ value, readonly, onChange }) {
+  return readonly
+    ? jsx("code", { children: value ?? "" })
+    : jsx("input", { value: value ?? "", onChange: (e) => onChange(e.target.value) });
+}
+
+registry.fields.add("isbn", IsbnField);
+```
+
+Every installed module's `static/dist/*.js` is loaded by the client at start; `react` and
+`@modora/web` resolve to the client's own copies. Views then use the widget by name:
+`ui.field("isbn", widget="isbn")`. A widget receives `value`, `onChange`, `readonly`,
+`required`, `record`, `field` (its description), `attrs` (the node's attributes) and `mode`
+(`form`, `list` or `kanban`). The `widget_example` module in the repository is a complete
+example.

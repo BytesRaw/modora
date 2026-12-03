@@ -15,8 +15,14 @@ public APIs and a patch version (0.x.y) only fixes bugs.
   one2many also loads the children's columns, and a search without limit returns its ids as
   one array on PostgreSQL.
 - **Shop example:** the order list's sort order is served by a `(date, id)` index.
+- The `install_modules` test fixture finds the addons of `MODORA_ADDONS_PATH` by default.
+
+### Fixed
+- `modora test --help` failed with a markup error.
 
 ### Added
+- **Documentation site** (`docs/`): getting started, guides to the ORM, modules, views,
+  platform services, testing and deployment, the HTTP, command-line and Python API references.
 - `modora scaffold <name> [folder] [--model …]`: a new module that is also a Python project,
   with a model (fields, a computed field, a constraint, actions, list/form/search views), its
   access rule, menus, tests and a README; it installs and its tests pass as generated.

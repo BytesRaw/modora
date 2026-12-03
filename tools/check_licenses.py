@@ -74,7 +74,12 @@ ALIASES = {
 OWN_PREFIXES = ("modora",)
 
 # name -> (license, reason). Keep this list short and justified.
-EXCEPTIONS: dict[str, tuple[str, str]] = {}
+EXCEPTIONS: dict[str, tuple[str, str]] = {
+    # Docs build only (the `docs` group), never shipped. Its classifiers name the GPL because the
+    # source tree's tools/editors/emacs/rst.el is GPL-3.0; that file is not in the wheel, whose
+    # files are public domain (0BSD) or BSD-2-Clause (COPYING.rst).
+    "docutils": ("0BSD AND BSD-2-Clause", "the only GPL file, an Emacs mode, is not installed"),
+}
 
 
 def _normalise(name: str) -> str:

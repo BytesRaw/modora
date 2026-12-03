@@ -1,0 +1,264 @@
+# Deployment
+
+A production Modora runs on PostgreSQL behind a reverse proxy that terminates HTTPS. It
+needs no other service: jobs, scheduled actions, notifications and sessions live in the
+database.
+
+```text
+ browsers, API clients ──HTTPS──► reverse proxy ──HTTP──► modora run --workers N ──┐
+                                   (TLS, /websocket)       modora jobs ─────────────┼──► PostgreSQL
+                                                                                     └──► file store (data_dir)
+```
+
+## Requirements
+
+* Linux, macOS or Windows with Python 3.13 or later.
+* PostgreSQL 14 or later. SQLite suits development, tests and small single-server installs
+  (one writer at a time).
+* Disk space for the file store (attachments, report images), outside the application folder.
+
+## Install
+
+Create an environment for the application and install Modora with the PostgreSQL driver and
+your modules' distributions:
+
+```bash
+uv init --no-workspace /opt/acme && cd /opt/acme
+uv add "modora[postgresql]" modora-acme-library
+```
+
+or with pip in a virtual environment: `pip install "modora[postgresql]" modora-acme-library`.
+
+The `postgresql` extra installs psycopg's precompiled C driver. Without it psycopg needs the
+system's `libpq`. Modules from a source folder instead of a package work with `addons_path`,
+but packages pin versions and deploy like any other dependency.
+
+## Database
+
+Create a PostgreSQL role for Modora. With `CREATEDB` it can create the databases itself;
+otherwise create them beforehand, owned by that role:
+
+```sql
+CREATE ROLE modora LOGIN PASSWORD 'a long random password' CREATEDB;
+```
+
+Then initialize the database with the modules you use:
+
+```bash
+modora db init postgresql://modora:…@localhost:5432/acme -i library --without-demo
+```
+
+`db init` creates the database when needed, installs `base` and the modules, and prints a
+random password for the `admin` user (or uses `--admin-password` /
+`MODORA_ADMIN_PASSWORD`). Sign in once and change it.
+
+## Configuration
+
+Put the settings in a file readable only by the service's user, and point the service at it
+with `MODORA_CONFIG` or `--config`:
+
+```ini
+# /etc/modora/acme.conf
+[modora]
+db_url = postgresql://modora:a-long-random-password@localhost:5432/acme
+data_dir = /var/lib/modora
+http_host = 127.0.0.1
+http_port = 8069
+workers = 4
+proxy_mode = true
+list_db = false
+dbfilter = ^acme$
+log_level = info
+```
+
+* `http_host = 127.0.0.1`: only the reverse proxy reaches the server.
+* `proxy_mode = true`: trust the proxy's `X-Forwarded-*` headers, so the server knows the
+  client's address and that the connection is HTTPS (session cookies are then `Secure`).
+  Enable it only behind a proxy that sets these headers.
+* `list_db = false` and a strict `dbfilter`: the server never lists databases, and serves
+  only the ones you mean to. To serve one database per host name, use
+  `dbfilter = ^%d$` (`acme.example.com` → database `acme`).
+* `data_dir`: the file store (`<data_dir>/filestore/<database>/`) and other runtime files.
+  It must be writable by the service and shared by every server process of the database.
+
+[Every option](reference/cli.md#configuration) can also be set with a `MODORA_<NAME>`
+environment variable.
+
+## Processes
+
+### HTTP workers
+
+`modora run` serves HTTP with Granian. `workers` sets the number of processes; start with
+one per CPU core and measure. Each process handles requests in a thread pool, and a worker
+that dies (killed when memory runs out, for example) is replaced while the others keep
+serving. Each process keeps a pool of database connections, so check PostgreSQL's
+`max_connections` when adding workers.
+
+### Job workers
+
+Jobs (emails, reports, anything queued with `with_delay()`) and scheduled actions need at
+least one job worker. Run them as their own service:
+
+```bash
+modora jobs --concurrency 4
+```
+
+or as threads of the web server with `job_workers = 2` (fine for small installs). Workers
+claim jobs with `SELECT … FOR UPDATE SKIP LOCKED`, so any number of them, on any number of
+machines, can share a database; each scheduled action still runs once per interval.
+`--queue mail` limits a worker to some queues, for instance to give email its own worker.
+
+### systemd
+
+```ini
+# /etc/systemd/system/modora-acme.service
+[Unit]
+Description=Modora (acme): HTTP
+After=network-online.target postgresql.service
+
+[Service]
+User=modora
+Environment=MODORA_CONFIG=/etc/modora/acme.conf
+WorkingDirectory=/opt/acme
+ExecStart=/opt/acme/.venv/bin/modora run
+Restart=always
+
+[Install]
+WantedBy=multi-user.target
+```
+
+```ini
+# /etc/systemd/system/modora-acme-jobs.service
+[Unit]
+Description=Modora (acme): jobs
+After=network-online.target postgresql.service
+
+[Service]
+User=modora
+Environment=MODORA_CONFIG=/etc/modora/acme.conf
+WorkingDirectory=/opt/acme
+ExecStart=/opt/acme/.venv/bin/modora jobs --concurrency 4
+Restart=always
+
+[Install]
+WantedBy=multi-user.target
+```
+
+Logs go to standard error, so `journalctl -u modora-acme` shows them.
+
+## Reverse proxy
+
+The proxy terminates TLS, forwards requests and upgrades `/websocket` connections. With
+nginx:
+
+```nginx
+upstream modora { server 127.0.0.1:8069; keepalive 32; }
+
+server {
+    listen 443 ssl;
+    http2 on;
+    server_name acme.example.com;
+    ssl_certificate     /etc/letsencrypt/live/acme.example.com/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/acme.example.com/privkey.pem;
+
+    client_max_body_size 128m;              # match max_request_size
+
+    location / {
+        proxy_pass http://modora;
+        proxy_http_version 1.1;
+        proxy_set_header Connection "";
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Host $host;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_read_timeout 300s;
+    }
+
+    location /websocket {
+        proxy_pass http://modora;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_read_timeout 1h;
+    }
+}
+
+server {
+    listen 80;
+    server_name acme.example.com;
+    return 301 https://$host$request_uri;
+}
+```
+
+The web client's files are served by Modora itself, precompressed (Brotli and gzip) and with
+long cache lifetimes for hashed files, so the proxy needs no static file configuration.
+Health checks can use `GET /web/health`, which needs no database.
+
+## Email
+
+Outgoing email is configured per database with system parameters, in Settings › Technical ›
+System parameters or from the shell:
+
+```python
+config = env["sys.config"]
+config.set_param("mail.transport", "smtp")
+config.set_param("mail.smtp_host", "smtp.example.com")
+config.set_param("mail.smtp_port", "587")
+config.set_param("mail.smtp_encryption", "starttls")
+config.set_param("mail.smtp_user", "acme@example.com")
+config.set_param("mail.smtp_password", "…")
+config.set_param("mail.default_from", "Acme <acme@example.com>")
+env.cr.commit()
+```
+
+Emails are sent by job workers, so mail needs a running `modora jobs` (or `job_workers`).
+
+## Backups
+
+`modora db dump` writes a **portable archive** of a database and the files its attachments
+use:
+
+```bash
+modora db dump /backups/acme-$(date +%F).zip acme
+modora db load /backups/acme-2027-01-15.zip acme_restored
+```
+
+The archive holds the data as JSON lines, so it loads into PostgreSQL or SQLite whatever it
+came from (the modules' code must be installed). Use it for copies, migrations between
+servers and test databases from production data.
+
+For large databases, use PostgreSQL's own tools (`pg_dump -Fc`, or continuous archiving) and
+back up `<data_dir>/filestore/<database>/` with them: the file store's files are named by
+their content and never change, so incremental copies (`rsync`) work well.
+
+`modora db duplicate acme acme_staging` copies a database and its file store on the same
+server, for a staging copy.
+
+## Upgrades
+
+To deploy new versions of Modora or of your modules:
+
+1. Back up the database and the file store.
+2. Install the new versions in the environment (`uv lock --upgrade-package …` then
+   `uv sync`, or `pip install -U …`).
+3. Upgrade the database: `modora module upgrade` (every installed module), which runs the
+   modules' migrations, updates the schema and reloads their data.
+4. Restart the HTTP and job services.
+
+The code of all databases served by one environment is one version, so upgrade every
+database the environment serves. Run databases that must stay on different versions from
+separate environments.
+
+## Checklist
+
+* [ ] PostgreSQL, with a dedicated role and a strong password, not reachable from outside.
+* [ ] `http_host = 127.0.0.1` behind an HTTPS reverse proxy, `proxy_mode = true`.
+* [ ] `list_db = false` and a `dbfilter` matching only your databases.
+* [ ] The `admin` password changed; users in the groups they need, no more.
+* [ ] At least one job worker running.
+* [ ] `data_dir` on persistent storage, backed up with the database.
+* [ ] Never `--dev` in production: `reload` watches files and `debug` sends tracebacks to
+      clients.

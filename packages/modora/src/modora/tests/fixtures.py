@@ -304,17 +304,22 @@ def install_modules(
     new_database: DatabaseFactory, tmp_path_factory: pytest.TempPathFactory
 ) -> Callable[..., AbstractContextManager[Registry]]:
     """``with install_modules("shop", with_demo=True) as registry:`` gives a fresh database
-    with ``base`` and the modules installed (use it in module-scoped fixtures)."""
+    with ``base`` and the modules installed (use it in module-scoped fixtures). Modules are
+    found in ``addons_path``, by default the configured one (``MODORA_ADDONS_PATH``)."""
+    from modora.config import Config
     from modora.modules import Loader
 
     @contextmanager
     def install(
-        *modules: str, with_demo: bool = False, addons_path: Iterable[str | Path] = ()
+        *modules: str, with_demo: bool = False, addons_path: Iterable[str | Path] | None = None
     ) -> Iterator[Registry]:
+        paths: Iterable[str | Path] = (
+            Config.load().addons_path if addons_path is None else addons_path
+        )
         with new_database() as db:
             loader = Loader(
                 db,
-                addons_path=addons_path,
+                addons_path=paths,
                 data_dir=tmp_path_factory.mktemp("data"),
                 with_demo=with_demo,
             )

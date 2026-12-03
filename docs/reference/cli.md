@@ -1,0 +1,160 @@
+# Command line and configuration
+
+Everything is done with the `modora` command. `modora --help` and `modora <command> --help`
+list the options.
+
+## Databases on the command line
+
+`-d` / `--db` (and the database argument of `db` commands) is a URL or a name:
+
+| Value | Database |
+|---|---|
+| `sqlite:///path/to/file.db` | A SQLite file. |
+| `postgresql://user:password@host:5432/name` | A PostgreSQL database. |
+| `name` | `name` next to the configured database: `<folder of db_url>/name.db` for SQLite, or the database `name` on the configured PostgreSQL server. |
+
+Without `-d`, commands use the `db_url` option (default `sqlite:///modora.db`).
+
+## Commands
+
+### `modora run`
+
+Run the HTTP server. It serves `-d` and the databases next to it (same folder or server) that
+match `dbfilter`.
+
+| Option | Meaning |
+|---|---|
+| `-d`, `--db` | Database URL or name. |
+| `--addons-path` | Extra addons folder (repeatable). |
+| `--workers N` | HTTP worker processes (default 0: one process). |
+| `-p`, `--port`; `--host` | Where to listen (default `127.0.0.1:8069`). |
+| `--server` | `granian` (default) or `uvicorn`. |
+| `--dev reload`, `--dev debug` | Restart when Python files change; send tracebacks in error responses. Development only. |
+| `-i`, `--install`; `-u`, `--upgrade` | Install or upgrade modules first (repeatable). Creates and initializes the database if needed. |
+| `--with-demo` / `--without-demo` | Demo data for modules installed now. |
+| `--job-workers N` | Job worker threads in the server process. |
+| `--build` / `--no-build` | In a source checkout: build the web client first (default: when missing or out of date). |
+
+### `modora db`
+
+| Command | Effect |
+|---|---|
+| `modora db init [name] [-i module …] [--with-demo] [--admin-password PW]` | Create the database if needed, install `base` (and the given modules), set the `admin` password (`MODORA_ADMIN_PASSWORD`, else a random one, printed). |
+| `modora db dump <archive.zip> [name]` | Write the database and its file store to a portable archive. |
+| `modora db load <archive.zip> [name]` | Restore an archive into a new or empty database, SQLite or PostgreSQL, whatever it was dumped from. The modules' code must be available. |
+| `modora db duplicate <target> [name]` | Copy a database and its file store; the copy gets a new `database.uuid`. |
+| `modora db drop [name] [--yes]` | Drop the database and its file store (asks first unless `--yes`). |
+
+### `modora module`
+
+| Command | Effect |
+|---|---|
+| `modora module install <modules…> [--with-demo]` | Install modules and the modules they depend on. |
+| `modora module upgrade [modules…]` | Upgrade modules (default: all installed): migrations, schema, data. |
+| `modora module uninstall <modules…> [--yes]` | Uninstall modules and every module depending on them; their data is deleted. |
+| `modora module list [--installed]` | Available and installed modules with their versions. |
+
+### `modora shell`
+
+Open Python with `env` (superuser), `registry`, `Command`, `fields`, `models`, `api` and
+`sql` bound to a database. Uses IPython or ptpython when installed (`--interface`). Standard
+input that is not a terminal runs as a script:
+
+```bash
+echo 'print(env["contact.contact"].search_count([]))' | modora shell -d demo
+```
+
+Nothing is committed unless the session calls `env.cr.commit()`.
+
+### `modora jobs`
+
+Run job and cron workers ([jobs](../guide/services.md#jobs)).
+
+| Option | Meaning |
+|---|---|
+| `--concurrency N` | Worker threads (default 1). |
+| `-q`, `--queue` | Only these queues (repeatable). |
+| `--once` | Run the due jobs and crons, then exit (for a system timer). |
+| `--timeout S` | Seconds after which a started job counts as lost and is queued again (default 3600). |
+
+### `modora test`
+
+Run the tests of installed modules ([testing](../guide/testing.md)): `--tags` selects them,
+`-i` installs modules first, `--without-demo` creates a new database without demo data.
+
+### `modora scaffold`
+
+`modora scaffold <name> [folder] [--model library.book] [--title Library] [--license MIT]`
+writes a new module into `folder` (default `addons`): a Python project with a model (fields,
+a computed field, a constraint, actions, list, form and search views), its access rule,
+menus, tests and a README. It installs and its tests pass as generated.
+
+### `modora i18n`
+
+| Command | Effect |
+|---|---|
+| `modora i18n export <module> --lang fr [-o file]` | Write the module's terms (code, views, fields, data) to `i18n/fr.po`, keeping existing translations. |
+| `modora i18n import <module> --lang fr_FR [-f file]` | Load the translations of the module's records into the database. |
+
+### `modora config`
+
+Print the effective configuration and where each value comes from:
+
+```text
+# config file: modora.conf
+db_url           = sqlite:///modora.db    # default
+http_port        = 9100    # env
+workers          = 4    # file
+```
+
+### `modora web build`
+
+In a source checkout, build the web client from `frontend/` (`--force` to rebuild). Installed
+packages ship it built.
+
+## Configuration
+
+Options are read, highest precedence first, from the command line, `MODORA_<NAME>`
+environment variables, the `[modora]` section of an INI file, and the defaults. The file is
+`--config` / `-c`, else `MODORA_CONFIG`, else `./modora.conf` when it exists.
+
+```ini
+# modora.conf
+[modora]
+db_url = postgresql://modora:secret@localhost:5432/acme
+data_dir = /var/lib/modora
+http_host = 127.0.0.1
+http_port = 8069
+workers = 4
+proxy_mode = true
+list_db = false
+dbfilter = ^acme$
+```
+
+| Option | Default | Meaning |
+|---|---|---|
+| `db_url` | `sqlite:///modora.db` | Database URL; names given to `-d` are resolved next to it. |
+| `addons_path` | | Extra folders containing modules, comma-separated. |
+| `data_dir` | `.modora` | File store and other runtime data. |
+| `http_host` | `127.0.0.1` | Interface to bind. |
+| `http_port` | `8069` | HTTP port. |
+| `workers` | `0` | HTTP worker processes (0: one process). |
+| `job_workers` | `0` | Job worker threads started by `modora run`. |
+| `dbfilter` | `.*` | Regular expression the database names served must match in full. `%h` is the requested host name, `%d` its first label (`^%d$` serves `acme.example.com` from the database `acme`). |
+| `list_db` | `true` | Allow listing databases over HTTP. |
+| `proxy_mode` | `false` | Trust the `X-Forwarded-For`, `-Host` and `-Proto` headers of a reverse proxy. |
+| `max_request_size` | `134217728` | Largest request body accepted, in bytes (128 MiB). |
+| `with_demo` | `false` | Load demo data when installing modules. |
+| `log_level` | `info` | `debug`, `info`, `warning`, `error` or `critical`. |
+| `dev` | | Developer features, comma-separated: `reload`, `debug`. |
+
+Lists (`addons_path`, `dev`) are comma-separated in files and environment variables;
+booleans accept `true`/`false`, `yes`/`no`, `on`/`off`, `1`/`0`.
+
+Other environment variables:
+
+| Variable | Meaning |
+|---|---|
+| `MODORA_CONFIG` | The configuration file. |
+| `MODORA_ADMIN_PASSWORD` | The admin password used by `modora db init`. |
+| `MODORA_TEST_PG_URL`, `MODORA_TEST_DB` | PostgreSQL for the pytest plugin ([testing](../guide/testing.md#with-pytest)). |

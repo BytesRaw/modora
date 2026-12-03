@@ -46,6 +46,13 @@ pg = ["psycopg[binary]>=3.2"]
 web = [
     "nodejs-wheel-binaries>=22; (sys_platform == 'linux' and (platform_machine == 'x86_64' or platform_machine == 'aarch64')) or sys_platform == 'darwin' or (sys_platform == 'win32' and platform_machine == 'AMD64')",
 ]
+# The documentation site (docs/). Build with: uv run --group docs sphinx-build -W docs docs/_build/html
+docs = [
+    "sphinx>=8.2",
+    "myst-parser>=4.0",
+    "furo>=2024.8.6",
+    "sphinx-copybutton>=0.5.2",
+]
 # Benchmarks only (tools/bench). Install with: uv sync --group bench
 bench = [
     "sqlalchemy>=2.0",

@@ -168,6 +168,9 @@ uv run pytest --db=pg
 
 ## Documentation
 
+- [`docs/`](docs/index.md): the documentation site (getting started, ORM, modules, views,
+  services, testing, deployment, HTTP and CLI reference, Python API). Build it with
+  `uv run --group docs sphinx-build -W docs docs/_build/html`.
 - [`ARCHITECTURE.md`](ARCHITECTURE.md): the design (ORM semantics, module system, views, APIs)
 - [`PLAN.md`](PLAN.md): the implementation plan and progress
 - [`CONTRIBUTING.md`](CONTRIBUTING.md): clean-room rule, DCO sign-off and the dev workflow

@@ -1,0 +1,316 @@
+# Views: the `ui` reference
+
+Views are defined in Python, in the model's class, by methods decorated with `@view` that
+return a tree of `ui` nodes. They run when the module is installed or upgraded; the result
+is checked against the model, stored, and sent to the web client as JSON.
+
+```python
+from modora import fields, models, ui, view
+
+
+class LibraryBook(models.Model):
+    _name = "library.book"
+    ...
+
+    @view(id="book_list", type="list")
+    def _view_list(self):
+        return ui.list(
+            ui.field("title"),
+            ui.field("author_id"),
+            ui.field("pages", sum="Pages"),
+            ui.field("state", widget="badge"),
+        )
+```
+
+## `@view`
+
+`@view(id, type=None, inherit_id=None, mode=None, priority=16)`
+
+| Argument | Meaning |
+|---|---|
+| `id` | The view's external id within the module: `book_list` becomes `library.book_list`. |
+| `type` | `list`, `form`, `search` or `kanban`. An inheriting view takes the type of its parent. |
+| `inherit_id` | The view to change: `"module.id"`, or `"id"` in the same module. |
+| `mode` | `"extension"` (default with `inherit_id`): change the parent wherever it is shown. `"primary"`: a separate view that starts from the parent's. |
+| `priority` | Among a model's primary views of one type, the lowest opens by default. |
+
+A view method receives an empty recordset of its model (`self` holds no records) and is
+never callable over RPC. A model without a view of some type gets a generated one with its
+fields.
+
+## Building nodes
+
+Every `ui` function returns a node. Positional arguments are children; keyword arguments are
+attributes. A trailing underscore is dropped (`class_` → `class`, `for_` → `for`) and `None`
+values are left out. Attribute values are JSON values: strings, numbers, booleans, lists and
+objects.
+
+The tree is checked when the module is installed. An unknown tag or attribute, a field the
+model does not have, a button calling a method that is not public, or two nodes with the same
+tag and name fail the install with a message that names the view and the node:
+
+```text
+library.book_form: form > sheet > group[main] > field[nope]: library.book has no field 'nope'
+```
+
+## View types
+
+### `ui.list`
+
+`ui.list(*children, **attrs)`: one row per record, with `field` columns and `button`s.
+
+| Attribute | Meaning |
+|---|---|
+| `string` | Title. |
+| `editable` | `"top"` or `"bottom"`: rows are edited in place, new rows added there. |
+| `default_order` | Order of the rows: `"date desc, id desc"`. |
+| `create`, `delete` | `False` hides the buttons. |
+| `limit` | Records per page (default 80). |
+
+In a list, a `field` also takes `sum` or `avg` (the label of a total under the column),
+`optional` (`"show"` or `"hide"`: the user may toggle the column) and `column_invisible` (an
+expression on the parent record, for subviews).
+
+### `ui.form`
+
+`ui.form(*children, **attrs)`: one record. Usually a `header`, a `sheet`, and a `chatter`
+for models with the `mail.thread` mixin.
+
+```python
+@view(id="book_form", type="form")
+def _view_form(self):
+    return ui.form(
+        ui.header(
+            ui.button("action_lend", string="Lend", class_="md-primary",
+                      invisible="state != 'available'"),
+            ui.field("state", widget="statusbar"),
+        ),
+        ui.sheet(
+            ui.group(
+                ui.group(ui.field("title"), ui.field("author_id"), name="main"),
+                ui.group(ui.field("pages"), ui.field("price"), name="details"),
+            ),
+            ui.notebook(
+                ui.page("Loans",
+                    ui.field("loan_ids",
+                        ui.list(ui.field("date_start"), ui.field("date_due"), editable="bottom")),
+                    name="loans"),
+                ui.page("Notes", ui.field("notes", nolabel=True), name="notes"),
+            ),
+        ),
+        ui.chatter(),
+    )
+```
+
+| Attribute | Meaning |
+|---|---|
+| `string` | Title. |
+| `create`, `edit`, `delete` | `False` disables the action. |
+
+In a form, a `field` also takes `nolabel=True` (no label beside it).
+
+### `ui.search`
+
+`ui.search(*children)`: the search bar of lists and kanban views.
+
+```python
+@view(id="book_search", type="search")
+def _view_search(self):
+    return ui.search(
+        ui.field("title"),
+        ui.field("author_id"),
+        ui.field("isbn", filter_domain="[('isbn', '=like', self + '%')]"),
+        ui.filter("available", "Available", domain=[("state", "=", "available")]),
+        ui.filter("long", "Long", domain=[("pages", ">", 500)]),
+        ui.separator(),
+        ui.filter("published", "Published", domain="[('published', '<=', today)]"),
+        ui.group_by("author_id"),
+        ui.group_by("state", "Status"),
+    )
+```
+
+* A `field` is offered when the user types: `("<field>", "ilike", text)`, or its
+  `filter_domain` with `self` standing for the text (`operator` changes `ilike`).
+* A `filter` is a predefined domain. Filters next to each other are combined with OR; groups
+  separated by `separator()` are combined with AND.
+* A `group_by` groups the records by a stored field.
+
+A window action can switch filters on at start with its context:
+`action(..., context={"search_defaults": ["available"]})`.
+
+### `ui.kanban`
+
+`ui.kanban(*children, **attrs)`: cards; the children are the layout of one card.
+
+```python
+@view(id="book_kanban", type="kanban")
+def _view_kanban(self):
+    return ui.kanban(
+        ui.field("cover", widget="image", options={"size": 64}),
+        ui.div(ui.field("title"), name="title"),
+        ui.field("author_id"),
+        ui.field("tag_ids"),
+        default_group_by="state",
+    )
+```
+
+| Attribute | Meaning |
+|---|---|
+| `default_group_by` | Columns by a Many2one or selection field; cards move between columns by drag and drop. |
+| `default_order`, `quick_create`, `create`, `limit`, `string` | As for lists. |
+
+## Content nodes
+
+| Function | Where | Attributes |
+|---|---|---|
+| `ui.field(name, *subviews, **attrs)` | all | `string`, `widget`, `options`, `invisible`, `readonly`, `required`, `domain`, `context`, `help`, `placeholder`, plus the per-view ones above |
+| `ui.button(name, **attrs)` | form, list, kanban | `string`, `type`, `class_`, `icon`, `invisible`, `context`, `confirm`, `help` |
+| `ui.header(*children)` | form | `invisible` |
+| `ui.sheet(*children)` | form | `class_` |
+| `ui.group(*children)` | form | `name`, `string`, `col`, `invisible`, `class_` |
+| `ui.notebook(*pages)` | form | `name`, `invisible`, `class_` |
+| `ui.page(string, *children)` | inside a notebook | `name`, `invisible` |
+| `ui.separator(string=None)` | form, search, kanban | `name`, `invisible` |
+| `ui.label(for_)` | form | `string`, `invisible`, `class_` |
+| `ui.div(*children)` | form, kanban | `name`, `invisible`, `class_` |
+| `ui.chatter()` | form, after the sheet | `invisible` |
+| `ui.filter(name, string)` | search | `domain`, `context`, `help`, `invisible` |
+| `ui.group_by(field, string=None)` | search | `name` (default `group_by_<field>`), `invisible` |
+
+`header` and `sheet` appear once, directly in the form; pages only inside notebooks.
+
+### Fields
+
+* **Relational subviews.** The children of a One2many or Many2many field in a form or kanban
+  are the views used to show its records: `ui.field("loan_ids", ui.list(...), ui.form(...))`.
+  They are views of the related model, so their fields are that model's.
+* **`domain`** limits the records offered by a relational field; **`context`** is passed to
+  the calls it makes (`{"default_author_id": …}` sets defaults of records created from it).
+* **`options`** is an object of widget settings (below).
+
+### Buttons
+
+`ui.button("action_lend", string="Lend")` calls the public method `action_lend` of the model
+on the form's record (or on the row of a list), after saving it. A method may return an
+action for the client to open, or `True`.
+
+| Attribute | Meaning |
+|---|---|
+| `type` | `"object"` (default): `name` is a method of the model. `"action"`: `name` is the external id of an action to open. |
+| `class_` | `md-primary` for the main action of a form; `md-danger`, `md-success`, `md-link`. |
+| `icon` | A short text, such as a symbol, shown before the label. |
+| `confirm` | A question the user must accept first. |
+| `context` | Context keys for the call. |
+
+## Expressions
+
+`invisible`, `readonly`, `required` and `column_invisible` take `True`, `False` or an
+**expression** evaluated on the record shown; `domain`, `filter_domain` and `context` take a
+value or an expression that builds one:
+
+```python
+ui.button("action_lend", string="Lend", invisible="state != 'available'")
+ui.field("date_due", readonly="state == 'returned'", required="days > 0")
+ui.field("member_id", domain="[('company_id', '=', company_id)]")
+ui.field("price", invisible="not pages or pages < 10")
+```
+
+Expressions are a small subset of Python, parsed when the module is installed (they are never
+run as code) and evaluated in the browser:
+
+| Element | Example |
+|---|---|
+| Literals | `'draft'`, `3`, `2.5`, `True`, `None`, `[1, 2]`, `{'key': 1}` |
+| Fields of the record | `state`, `author_id` (an id or `False`), `tag_ids` (a list of ids) |
+| The record holding a subview | `parent.state` |
+| Other names | `id` (false for a new record), `uid` (the user's id), `today` (`'YYYY-MM-DD'`), `self` (the searched text, in `filter_domain`) |
+| Logic | `not`, `and`, `or`, `a if test else b` |
+| Comparisons | `==`, `!=`, `<`, `<=`, `>`, `>=` (chains too), `in`, `not in` |
+| Arithmetic | `+`, `-`, `*`, `/`, `//`, `%`, unary `-` |
+| Functions | `len(x)`, `context.get('key', default)`, `context['key']` |
+
+Every name must be a field of the model (of the parent model for `parent.*`); the install
+fails otherwise. Ordering compares two numbers or two strings only, and an operation on
+unsuitable values (`1 / 0`, `1 + 'a'`) gives `null` instead of an error.
+
+## Widgets
+
+A field is shown by the widget named in `widget=`, else by the one for its type.
+
+| Widget | For | Options |
+|---|---|---|
+| `char`, `email` | Char | `password: true` hides the text |
+| `text`, `html` | Text, Html | |
+| `integer`, `float`, `monetary` | numbers | |
+| `boolean` | Boolean | |
+| `date`, `datetime` | dates | shown in the user's language and time zone |
+| `selection` | Selection | |
+| `json` | Json | |
+| `binary` | Binary: download and upload | |
+| `image` | Binary holding an image | `size` in pixels (default 96) |
+| `many2one` | Many2one: search and pick | |
+| `many2many_tags` (default for Many2many) | Many2many as tags | |
+| `one2many`, `many2many_list` | x2many as an inline list (its `ui.list` subview) | |
+| `statusbar` | Selection, in a form header | `visible`: the keys to show; `clickable: true` lets the user change the state |
+| `badge` | Selection or Char, as a coloured badge | |
+| `priority` | Selection or Integer, as stars | `max` for an Integer (default 3) |
+| `handle` | Integer `sequence` field in a list: drag rows to reorder | |
+
+An unknown widget falls back to the type's widget. Modules can add their own widgets: see
+[web client widgets](../guide/services.md#web-client-widgets).
+
+## Inheriting views
+
+A module changes another module's view with an extension view: `inherit_id` names the view,
+and the method returns `ui.inherit(...)` with the changes, applied in order:
+
+```python
+class LibraryBookFine(models.Model):
+    _inherit = "library.book"
+
+    fine_total = fields.Float()
+
+    @view(id="book_form_fines", inherit_id="library.book_form")
+    def _view_form_fines(self):
+        return ui.inherit(
+            ui.after(ui.field("price"), ui.field("fine_total")),
+            ui.inside(ui.header(), ui.button("action_reset_fines", string="Reset fines")),
+            ui.attributes(ui.field("author_id"), readonly="state != 'available'"),
+            ui.xpath("//page[@name='notes']", position="replace")(),
+            ui.xpath("//page[@name='loans']//list", position="inside")(ui.field("fine")),
+        )
+```
+
+| Change | Effect |
+|---|---|
+| `ui.before(target, *nodes)` | Insert nodes before the target. |
+| `ui.after(target, *nodes)` | Insert nodes after the target. |
+| `ui.inside(target, *nodes)` | Append nodes to the target's children. |
+| `ui.replace(target, *nodes)` | Replace the target; with no nodes, remove it. |
+| `ui.attributes(target, **attrs)` | Set attributes of the target. |
+| `ui.xpath(expr, position="inside")(*nodes)` | Any XPath selection, for targets the others cannot name. |
+
+A **target** is a node with only its tag and name: `ui.field("price")`,
+`ui.group(name="main")`, `ui.label("price")`, `ui.header()`. It selects that node outside
+relational subviews, and it must match exactly one node. Pages need a title when built, so
+select them with `ui.xpath("//page[@name='notes']", …)`. Name the groups, pages and other containers your views have,
+so that other modules can target them; never select by a visible string, since those are
+translated.
+
+An extension view changes its parent everywhere it is shown. With `mode="primary"` the view
+is a separate view that starts from its parent's combined architecture and has its own
+extensions; give it a lower `priority` to make it the model's default view of its type.
+
+Views are combined when they are first read, in the order of their `priority` and creation,
+then checked like any view: a change that breaks the parent (a field removed that another
+module uses) fails the install that causes it.
+
+## The JSON form
+
+`Node.to_json()` gives the tree the client receives:
+
+```json
+{"tag": "field", "attrs": {"name": "state", "invisible": {"op": "!=", "args": [{"var": "state"}, {"lit": "draft"}]}}, "children": []}
+```
+
+Expressions arrive as JSON trees; the client evaluates them without parsing anything.

@@ -57,3 +57,22 @@ def test_addon_outside_the_addons_path(pytester, monkeypatch):
     result = _run(pytester, monkeypatch, str(pytester.path / "addons"))
     result.assert_outcomes(errors=1)
     result.stdout.fnmatch_lines(["*elsewhere*belongs to the addon modora.addons.flatty*"])
+
+
+def test_install_modules_uses_the_configured_addons_path(pytester, monkeypatch):
+    """`install_modules` finds addons of MODORA_ADDONS_PATH, like the TransactionCase path."""
+    _write_addon(pytester, "addons")
+    pytester.makepyfile(
+        test_install=(
+            "def test_install(install_modules):\n"
+            "    with install_modules('flatty') as registry:\n"
+            "        assert 'flatty' in registry.modules\n"
+        )
+    )
+    monkeypatch.setenv("MODORA_ADDONS_PATH", str(pytester.path / "addons"))
+    monkeypatch.delenv("MODORA_CONFIG", raising=False)
+    result = pytester.runpytest_subprocess(
+        "-p", "modora.tests.fixtures", "-p", "no:cacheprovider", "--import-mode=importlib",
+        "test_install.py",
+    )  # fmt: skip
+    result.assert_outcomes(passed=1)

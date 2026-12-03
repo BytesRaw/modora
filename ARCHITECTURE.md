@@ -64,6 +64,7 @@ Modora is an **independent implementation**. It contains no code, data, schema o
 | i18n | Babel + gettext `.po`; translated columns stored as JSON | Standard tooling |
 | Speedups | **PyO3 + maturin** crate `modora-speedups` (optional, later phase) | Only for measured batch-level hot spots |
 | Quality | ruff, pytest, pyright (basic), `assertQueryCount`, CI benchmarks | "Performant" is only real if CI measures it |
+| Docs | **Sphinx** + MyST Markdown + Furo theme, autodoc for the Python API (`docs/`, the `docs` dependency group) | Markdown pages, an API reference from the docstrings, mature and BSD/MIT licensed; built with warnings as errors in CI and published to GitHub Pages |
 
 ---
 
@@ -533,7 +534,7 @@ class ShopOrder(models.Model):
     def _view_form(self):
         return ui.form(
             ui.header(
-                ui.button("action_confirm", string="Confirm", class_="btn-primary",
+                ui.button("action_confirm", string="Confirm", class_="md-primary",
                           invisible="state != 'draft'"),
                 ui.field("state", widget="statusbar"),
             ),
