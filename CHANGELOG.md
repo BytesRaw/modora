@@ -21,6 +21,13 @@ public APIs and a patch version (0.x.y) only fixes bugs.
 - `modora test --help` failed with a markup error.
 
 ### Added
+- **Teams and working time** (P11.15): `org.team` with members (role, capacity, taking
+  assignments) and `org.schedule` (weekly hours in a time zone, holidays) with business-time
+  arithmetic, `schedule.add_hours(start, hours)` and `schedule.hours_between(a, b)`, correct
+  across weekends, holidays and daylight-saving changes (`modora.tools.worktime`); companies
+  have a working schedule, `base.schedule_standard` is the default. Settings › Users &
+  Companies › Teams and Working schedules; a `float_time` widget shows hours as `hh:mm`.
+- New lines of an editable one2many list start with their model's defaults.
 - **Change tracking** (P11.1): `tracking=True` on fields of `mail.thread` models logs one
   chatter message per record and flush, with the old and new value of each changed field in
   `mail.message.change` rows (typed, searchable); the chatter shows them as *old → new*. The

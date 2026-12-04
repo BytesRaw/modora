@@ -36,3 +36,13 @@ access_job_user,Jobs: own,sys.job,group_user,r,"[('user_id', '=', uid)]"
 access_job_admin,Jobs: manage,sys.job,group_admin,crud,
 access_cron_admin,Scheduled actions: manage,sys.cron,group_admin,crud,
 access_import_user,Imports: own,sys.import,group_user,crud,"[('create_uid', '=', uid)]"
+access_schedule_user,Working schedules: read,org.schedule,group_user,r,
+access_schedule_admin,Working schedules: manage,org.schedule,group_admin,crud,
+access_schedule_hours_user,Working hours: read,org.schedule.hours,group_user,r,
+access_schedule_hours_admin,Working hours: manage,org.schedule.hours,group_admin,crud,
+access_schedule_holiday_user,Holidays: read,org.schedule.holiday,group_user,r,
+access_schedule_holiday_admin,Holidays: manage,org.schedule.holiday,group_admin,crud,
+access_team_user,Teams: read,org.team,group_user,r,
+access_team_admin,Teams: manage,org.team,group_admin,crud,
+access_team_member_user,Team members: read,org.team.member,group_user,r,
+access_team_member_admin,Team members: manage,org.team.member,group_admin,crud,

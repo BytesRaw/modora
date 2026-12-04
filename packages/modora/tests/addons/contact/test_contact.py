@@ -80,6 +80,7 @@ def test_views_and_menus(env):
     main = form["children"][0]["children"][0]["children"][0]
     assert [n["attrs"]["name"] for n in main["children"]] == [
         "name", "parent_id", "company_registry", "country_id", "currency_id",
+        "schedule_id",
     ]  # fmt: skip
 
 

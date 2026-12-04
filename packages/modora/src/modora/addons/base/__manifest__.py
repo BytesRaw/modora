@@ -13,6 +13,7 @@
         "security/groups.py",
         "data/sys.lang.csv",
         "data/base_records.py",
+        "data/schedules.py",
         "data/sys_config.py",
         "data/crons.py",
         "security/sys.access.csv",

@@ -17,6 +17,7 @@ import {
   NumberField,
   PriorityField,
   SelectionField,
+  FloatTimeField,
   TextField,
 } from "./basic";
 import { BinaryField, ImageField } from "./binary";
@@ -35,6 +36,7 @@ const builtins: Record<string, (props: FieldProps) => unknown> = {
   integer: NumberField,
   float: NumberField,
   monetary: NumberField,
+  float_time: FloatTimeField,
   boolean: BooleanField,
   date: DateField,
   datetime: DatetimeField,

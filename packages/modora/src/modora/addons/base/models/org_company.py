@@ -26,6 +26,8 @@ class OrgCompany(models.Model):
     company_registry = fields.Char(string="Company registry")
     logo = fields.Binary(attachment=True)
     user_ids = fields.Many2many("auth.user", string="Users")
+    schedule_id = fields.Many2one("org.schedule", string="Working schedule",
+                                  help="Working hours for deadlines and service levels.")  # fmt: skip
 
     _name_unique = models.UniqueIndex("name", message="Another company already has this name.")
 
@@ -53,7 +55,7 @@ class OrgCompany(models.Model):
             ui.sheet(
                 ui.group(
                     ui.group(ui.field("name"), ui.field("parent_id"), ui.field("company_registry"),
-                             name="main"),
+                             ui.field("schedule_id"), name="main"),
                     ui.group(ui.field("logo", widget="image"), ui.field("email"),
                              ui.field("phone"), ui.field("website"), name="contact"),
                 ),

@@ -7,6 +7,8 @@ for tests that build a registry by hand.
 
 from modora.addons.base.models.auth import AuthGroup, AuthUser
 from modora.addons.base.models.org_company import OrgCompany
+from modora.addons.base.models.org_schedule import OrgSchedule, OrgScheduleHoliday, OrgScheduleHours
+from modora.addons.base.models.org_team import OrgTeam, OrgTeamMember
 from modora.addons.base.models.sys_access import SysAccess
 from modora.addons.base.models.sys_attachment import SysAttachment
 from modora.addons.base.models.sys_bus import SysBus
@@ -27,6 +29,11 @@ MODELS = [
     AuthGroup,
     AuthUser,
     OrgCompany,
+    OrgSchedule,
+    OrgScheduleHours,
+    OrgScheduleHoliday,
+    OrgTeam,
+    OrgTeamMember,
     SysAccess,
     SysAttachment,
     SysBus,
@@ -53,6 +60,11 @@ __all__ = [
     "AuthGroup",
     "AuthUser",
     "OrgCompany",
+    "OrgSchedule",
+    "OrgScheduleHoliday",
+    "OrgScheduleHours",
+    "OrgTeam",
+    "OrgTeamMember",
     "SysAccess",
     "SysAction",
     "SysApiKey",

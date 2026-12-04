@@ -3,7 +3,7 @@
 
 import { type ArchNode, call, registry } from "@modora/core";
 import { evalFlag, type Scope } from "@modora/expr";
-import { type ComponentType, useEffect, useId, useState } from "react";
+import { type ComponentType, useEffect, useId, useRef, useState } from "react";
 import { formatValue } from "./format";
 import type { FieldProps, Row } from "./types";
 
@@ -175,11 +175,40 @@ function columnsOf(list: ArchNode | undefined): ArchNode[] {
 
 /** One2many (or a Many2many without the tags widget) as an editable table of its list
  * subview: rows are added, edited in place and removed, then saved as commands. */
+/** Default values of a new line (`default_get` of the comodel), Many2one values with names. */
+async function lineDefaults(
+  model: string,
+  fields: Record<string, { type: string; relation?: string }>,
+  names: string[],
+  context: Record<string, unknown>,
+): Promise<Record<string, unknown>> {
+  if (!model || !names.length) return {};
+  const values = await call<Record<string, unknown>>(model, "default_get", { args: [names], context });
+  const result: Record<string, unknown> = {};
+  for (const [name, value] of Object.entries(values ?? {})) {
+    const info = fields[name];
+    if (!info || info.type.endsWith("2many") || value === null || value === undefined) continue;
+    if (info.type === "many2one") {
+      if (typeof value !== "number" || !info.relation) continue;
+      const [found] = await call<{ id: number; display_name: string }[]>(info.relation, "read", {
+        ids: [value],
+        args: [["display_name"]],
+      });
+      if (found) result[name] = { id: found.id, display_name: found.display_name };
+    } else {
+      result[name] = value;
+    }
+  }
+  return result;
+}
+
 export function X2manyListField(props: FieldProps) {
-  const { value, readonly, onChange, field, models, subviews, record, name, mode } = props;
+  const { value, readonly, onChange, field, models, subviews, record, name, mode, context } = props;
   const rows: Row[] = (Array.isArray(value) ? value : []).filter(
     (row: Row) => row && typeof row === "object",
   );
+  const latest = useRef(rows);
+  latest.current = rows;
   const fields = models[field.relation ?? ""] ?? {};
   const list = subviews.list;
   const columns = columnsOf(list).filter((node) => fields[node.attrs.name]);
@@ -200,12 +229,29 @@ export function X2manyListField(props: FieldProps) {
         : rows.map((r) => (r === row ? { ...r, __state: "removed" } : r)),
     );
   const add = () => {
-    const blank: Row = { id: 0, __key: `new_${++newKey}`, __state: "new" };
+    const key = `new_${++newKey}`;
+    const blank: Row = { id: 0, __key: key, __state: "new" };
     for (const column of columns) {
       const info = fields[column.attrs.name];
       blank[column.attrs.name] = info.type.endsWith("2many") ? [] : info.type === "boolean" ? false : null;
     }
     onChange([...rows, blank]);
+    // then the comodel's defaults, for the cells still empty
+    lineDefaults(field.relation ?? "", fields, Object.keys(blank).filter((n) => !n.startsWith("__") && n !== "id"), context)
+      .then((defaults) => {
+        if (!Object.keys(defaults).length) return;
+        onChange(
+          latest.current.map((row) => {
+            if (row.__key !== key) return row;
+            const filled = { ...row };
+            for (const [field, value] of Object.entries(defaults)) {
+              if (filled[field] === null || filled[field] === undefined) filled[field] = value;
+            }
+            return filled;
+          }),
+        );
+      })
+      .catch(() => undefined);
   };
   const parent = record.scope.values ?? {};
   const visible = rows.filter((row) => row.__state !== "removed");

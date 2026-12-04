@@ -13,7 +13,7 @@
 | Phase | Goal | Milestone | Status |
 |---|---|---|---|
 | P0–P10 | Framework 0.1 (decisions → release) | M1–M5 | ☑ done, see *Completed* below (P8.4 dropped) |
-| P11 | Platform foundations | **M6: platform services an app needs** | ◐ (1/15) |
+| P11 | Platform foundations | **M6: platform services an app needs** | ◐ (2/15) |
 | P12 | Client: analysis views and productivity | **M7: pivot, graph, calendar, dashboards, command palette** | ☐ (0/10) |
 | P13 | CRM, the first full app | **M8: capture → qualify → win, with forecast** | ☐ (0/12) |
 | P14 | Release 0.2 | **M9: `modora` 0.2.0 with CRM on PyPI** | ☐ (0/3) |
@@ -65,7 +65,7 @@ What every business app needs from the platform, built once and generic, so CRM 
 **Shared data**
 - [ ] **P11.13 Duplicates and merge.** Models declare `_duplicate_keys` (normalised email, E.164 phone, name similarity through `pg_trgm` on PostgreSQL and a normalised key on SQLite); `find_duplicates()` works in batch, and a merge wizard repoints every reference (from `sys.model.field`) set-wise in SQL, merges followers, messages and attachments, and keeps an audit entry. *Done when:* merging two contacts referenced from orders, deals and messages leaves no dangling reference, in a constant number of queries per referencing table.
 - [ ] **P11.14 Contacts, complete.** Phone numbers normalised to E.164 (`phonenumbers`), address validation hooks, `contact.address` (delivery, billing, other), company hierarchy, `contact.industry`, tax id, `contact.bank_account` (IBAN check), and personal-data export and erasure per contact. *Done when:* the Contacts app edits all of these, and erasure anonymises a contact everywhere it is referenced.
-- [ ] **P11.15 Teams and working time.** `org.team` with members (role, capacity, active for assignment), and `org.schedule` (weekly working hours, time zone, holidays) with business-time arithmetic (`schedule.add_hours(start, 8)`, `schedule.hours_between(a, b)`) for deadlines and SLAs. *Done when:* business-time results match hand-computed cases across weekends, holidays and DST changes.
+- [x] **P11.15 Teams and working time.** `org.team` with members (role, capacity, active for assignment), and `org.schedule` (weekly working hours, time zone, holidays) with business-time arithmetic (`schedule.add_hours(start, 8)`, `schedule.hours_between(a, b)`) for deadlines and SLAs. *Done when:* business-time results match hand-computed cases across weekends, holidays and DST changes.
 
 ## P12: Client: analysis views and productivity (Milestone M7)
 The view types ARCHITECTURE §6.4 lists as phase 2, plus what makes daily work fast. Every new view is a metadata interpreter like the others, reads with a constant number of calls, and works with view inheritance.

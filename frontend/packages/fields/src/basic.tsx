@@ -94,6 +94,47 @@ export function NumberField(props: FieldProps) {
   );
 }
 
+/** Hours as a number shown as a clock time: 8.5 is `08:30` (`widget="float_time"`). */
+export function formatFloatTime(value: unknown): string {
+  if (typeof value !== "number") return "";
+  const minutes = Math.round(Math.abs(value) * 60);
+  const text = `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
+  return value < 0 ? `-${text}` : text;
+}
+
+function parseFloatTime(text: string): number | null {
+  const cleaned = text.trim();
+  if (!cleaned) return 0;
+  const clock = /^(-?)(\d{1,3}):(\d{1,2})$/.exec(cleaned);
+  if (clock) {
+    const hours = Number(clock[2]) + Number(clock[3]) / 60;
+    return clock[1] ? -hours : hours;
+  }
+  const number = Number(cleaned.replace(",", "."));
+  return Number.isNaN(number) ? null : number;
+}
+
+export function FloatTimeField(props: FieldProps) {
+  const { value, readonly, onChange, field, attrs, name } = props;
+  const [invalid, setInvalid] = useState(false);
+  const draft = useDraft(formatFloatTime(value), (text) => {
+    const number = parseFloatTime(text);
+    setInvalid(number === null);
+    if (number !== null) onChange(number);
+  });
+  if (readonly) return <Text text={formatFloatTime(value)} />;
+  return (
+    <input
+      className={`md-input md-number${invalid ? " md-invalid" : ""}`}
+      name={name}
+      inputMode="decimal"
+      placeholder="hh:mm"
+      aria-label={attrs.string ?? field.string}
+      {...draft}
+    />
+  );
+}
+
 export function BooleanField({ value, readonly, onChange, name, field, attrs }: FieldProps) {
   return (
     <input

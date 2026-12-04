@@ -779,6 +779,11 @@ class Datetime(Field[datetime]):
         """Current UTC time without microseconds (usable as ``default=fields.Datetime.now``)."""
         return datetime.now(UTC).replace(tzinfo=None, microsecond=0)
 
+    @staticmethod
+    def to_datetime(value: Any) -> datetime | None:
+        """A naive UTC datetime from a datetime, a date or an ISO string (``None`` if empty)."""
+        return _to_datetime(value)
+
     def sa_type(self) -> sa.types.TypeEngine[Any]:
         return sa.DateTime()
 

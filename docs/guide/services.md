@@ -124,6 +124,28 @@ whatever the number of worker processes; missed runs are skipped, not repeated. 
 may be private, and runs as `user_id` (default: the superuser). `run_now()` queues a run
 immediately.
 
+## Teams and working time
+
+`org.team` groups users who share work. Each member (`org.team.member`) has a role (member or
+lead), a capacity (their share of the team's assignments: 1 is a full share, 0 none) and a
+switch that takes them out of assignments; `team._assignable_members()` returns those who take
+them. Teams, and working schedules, are in Settings › Users & Companies.
+
+A working schedule (`org.schedule`) holds weekly working hours in a time zone, and holidays.
+Deadlines and service levels count business time with it; times are UTC, as stored:
+
+```python
+schedule = env.ref("base.schedule_standard")          # Mon–Fri 08:00–12:00, 13:00–17:00
+due = schedule.add_hours(fields.Datetime.now(), 8)    # one working day from now
+spent = schedule.hours_between(ticket.create_date, ticket.close_date)
+```
+
+Working hours are local times in the schedule's time zone, so they follow daylight-saving
+changes. A span crossing midnight is entered as two spans (22:00–24:00, then 00:00–06:00 the
+next day). `env["org.schedule"]._default_schedule()` is the current company's schedule (its
+*Working schedule* field), else the standard one; `team._schedule()` prefers the team's own.
+The same arithmetic is available without the ORM in `modora.tools.worktime.WorkWeek`.
+
 ## Reports
 
 A report is a model method decorated with `@report` that returns a document made of
