@@ -40,13 +40,14 @@ class ShopOrder(models.Model):
     name = fields.Char(string="Reference", required=True, default="New", index=True, copy=False)
     date = fields.Datetime(string="Order date", default=fields.Datetime.now, required=True)
     customer_id = fields.Many2one("contact.contact", string="Customer", required=True,
-                                  ondelete="restrict", index=True)  # fmt: skip
+                                  ondelete="restrict", index=True, tracking=True)  # fmt: skip
     company_id = fields.Many2one("org.company", string="Company", default=_default_company,
                                  required=True, ondelete="restrict")  # fmt: skip
     currency_id = fields.Many2one("locale.currency", string="Currency", default=_default_currency,
                                   ondelete="restrict")  # fmt: skip
     line_ids = fields.One2many("shop.order.line", "order_id", string="Lines", copy=True)
-    state = fields.Selection(STATES, string="Status", default="draft", required=True, index=True)
+    state = fields.Selection(STATES, string="Status", default="draft", required=True, index=True,
+                             tracking=True)  # fmt: skip
     note = fields.Text(string="Notes")
     amount_total = fields.Monetary(string="Total", compute="_compute_amount_total", store=True,
                                    currency_field="currency_id")  # fmt: skip

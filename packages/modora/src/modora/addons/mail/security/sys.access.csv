@@ -6,3 +6,4 @@ access_activity_user,Activities: own,mail.activity,base.group_user,crud,"['|', (
 access_activity_admin,Activities: manage,mail.activity,base.group_admin,crud,
 access_template_user,Email templates: read,mail.template,base.group_user,r,
 access_template_admin,Email templates: manage,mail.template,base.group_admin,crud,
+access_message_change_admin,Tracked changes: manage,mail.message.change,base.group_admin,crud,

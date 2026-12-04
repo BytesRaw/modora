@@ -70,7 +70,9 @@ class Transaction:
     * ``cache[field][id]``: field values in cache format,
     * ``dirty[field]``: ids whose cached value is not written to the database yet,
     * ``tocompute[field]``: ids whose stored computed value must be recomputed,
-    * ``protected[field]``: ids whose value is being computed right now.
+    * ``protected[field]``: ids whose value is being computed right now,
+    * ``tracking[model][id]``: ``(uid, {field name: old cache value})`` of tracked fields
+      written since the last flush (:meth:`BaseModel._track_changes`).
     """
 
     def __init__(self, registry: Registry, cr: Cursor) -> None:
@@ -82,6 +84,7 @@ class Transaction:
         self.tocompute: defaultdict[Field[Any], set[Any]] = defaultdict(set)
         self.protected: defaultdict[Field[Any], set[Any]] = defaultdict(set)
         self.access_cache: dict[tuple[Any, ...], Any] = {}
+        self.tracking: dict[str, dict[int, tuple[int, dict[str, Any]]]] = {}
 
     @property
     def root_env(self) -> Environment:
@@ -90,7 +93,7 @@ class Transaction:
 
     def flush(self) -> None:
         """Recompute pending fields and write pending values (cursor hook)."""
-        if self.dirty or any(self.tocompute.values()):
+        if self.dirty or self.tracking or any(self.tocompute.values()):
             self.root_env.flush_all()
 
     def reset(self) -> None:
@@ -100,6 +103,7 @@ class Transaction:
         self.tocompute.clear()
         self.protected.clear()
         self.access_cache.clear()
+        self.tracking.clear()
 
     def invalidate(self, fields: Any = None, ids: Any = None) -> None:
         """Drop cached values of ``fields`` (all if None) for ``ids`` (all if None).
@@ -273,7 +277,13 @@ class Environment(Mapping[str, "BaseModel"]):
                 continue
             models = {field.model_name for field, ids in transaction.dirty.items() if ids}
             if not models:
-                return
+                if not transaction.tracking:
+                    return
+                # changes of tracked fields: logged once everything is written
+                tracking, transaction.tracking = transaction.tracking, {}
+                for model_name, changes in sorted(tracking.items()):
+                    root[model_name]._track_changes(changes)
+                continue
             for model_name in sorted(models):
                 root[model_name]._flush()
         raise RuntimeError("flush did not converge (cyclic computed fields?)")

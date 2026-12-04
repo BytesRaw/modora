@@ -47,6 +47,8 @@ test("order → confirm → PDF → email", async ({ page }) => {
   // confirm: the status moves on and the confirmation email appears in the chatter
   await page.getByRole("button", { name: "Confirm" }).click();
   await expect(page.getByRole("button", { name: "Mark done" })).toBeVisible();
+  // the status is tracked: its change is logged in the chatter (P11.1)
+  await expect(page.locator(".md-message-changes li[data-field='state']")).toContainText("Draft → Confirmed (Status)");
   const email = page.locator(".md-message-email");
   await expect(email).toContainText(`Order ${name} confirmed`);
   await expect(email).toContainText(`Order-${name}.pdf`);

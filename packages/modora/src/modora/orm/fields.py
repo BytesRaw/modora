@@ -72,7 +72,11 @@ _BASE_ATTRS: dict[str, Any] = {
     "precompute": False,
     "translate": False,
     "prefetch": None,  # resolved in setup
+    "tracking": False,
 }
+
+UNTRACKABLE = frozenset({"one2many", "many2many", "binary", "json"})
+"""Field types whose changes cannot be tracked (``tracking=True``)."""
 
 
 SOURCE_LANG = "en_US"
@@ -115,6 +119,9 @@ class Field[T]:
     precompute: bool
     translate: bool
     prefetch: bool
+    tracking: bool
+    """Changes made by ``write`` are logged on the record's thread (models inheriting
+    ``mail.thread``, :meth:`BaseModel._track_changes`)."""
     column: bool
     # relational attributes (set by the relational subclasses; declared here for typing)
     comodel_name: Any = None
@@ -192,6 +199,8 @@ class Field[T]:
             raise TypeError(f"{self}: only Char, Text and Html fields can be translated")
         if self.precompute and not (self.compute and self.store):
             raise TypeError(f"{self}: precompute=True needs a stored computed field")
+        if self.tracking and (self.type in UNTRACKABLE or not self.store):
+            raise TypeError(f"{self}: tracking=True needs a stored scalar or many2one field")
 
     def setup_full(self, model_cls: type[BaseModel], registry: Registry) -> None:
         """Second setup pass: resolve related fields and compute dependencies."""

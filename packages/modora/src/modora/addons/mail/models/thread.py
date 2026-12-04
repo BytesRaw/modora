@@ -9,6 +9,8 @@
 
 gives the model's records messages (``message_post``), followers (``message_subscribe``) and
 activities (``activity_schedule``), and the ``chatter`` of form views (``ui.chatter()``).
+Fields declared with ``tracking=True`` log their changes: one ``notification`` message per
+record and flush, with one ``mail.message.change`` row per changed field.
 Whoever can read a record can read and post on its thread: messages, followers and activities
 are stored as superuser after that check. A comment emails the thread's followers through a
 job; a note stays internal. Each change is announced on the bus channel
@@ -17,10 +19,12 @@ job; a note stays internal. Each change is announced on the bus channel
 
 from __future__ import annotations
 
+from collections import defaultdict
 from collections.abc import Iterable, Sequence
 from datetime import date
 from typing import Any
 
+from modora.addons.mail.models.message_change import change_values
 from modora.exceptions import UserError
 from modora.orm import api, fields, models
 from modora.tools.html import sanitize_html, text_to_html
@@ -54,6 +58,29 @@ class MailThread(models.AbstractModel):
         followers = su["mail.follower"].search(key)
         activities = su["mail.activity"].search(key, order="date_deadline, id")
         today = date.today()
+        tracked = {name for name, field in self._fields.items() if field.tracking}
+        described = self.fields_get(sorted(tracked), ["string", "type", "selection"])
+        labels = {
+            name: dict(description.get("selection") or [])
+            for name, description in described.items()
+        }
+
+        def changes(message: Any) -> list[dict[str, Any]]:
+            result = []
+            for change in message.change_ids:
+                description = described.get(change.field_name)
+                if description is None:  # a field the user may not read, or no longer tracked
+                    continue
+                old, new = change._value("old"), change._value("new")
+                if description["type"] == "selection":
+                    options = labels[change.field_name]
+                    old, new = options.get(old, old), options.get(new, new)
+                result.append({
+                    "field": change.field_name, "label": description["string"],
+                    "type": description["type"], "old": old, "new": new,
+                })  # fmt: skip
+            return result
+
         return {
             "channel": thread_channel(self._name, self.id),
             "messages": [
@@ -68,6 +95,7 @@ class MailThread(models.AbstractModel):
                     "email_state": m.email_state or None,
                     "recipients": m.recipient_ids.mapped("display_name"),
                     "attachments": [{"id": a.id, "name": a.name} for a in m.attachment_ids],
+                    "changes": changes(m) if m.message_type == "notification" else [],
                 }
                 for m in messages
             ],
@@ -198,6 +226,51 @@ class MailThread(models.AbstractModel):
         bus = self.env["sys.bus"].sudo()
         for record in self:
             bus._send(thread_channel(record._name, record.id), type, payload)
+
+    # ------------------------------------------------------------ tracking
+    @api.private
+    def _track_changes(self, changes: dict[int, tuple[int, dict[str, Any]]]) -> None:
+        """Log the changes of tracked fields since the last flush: one message per record that
+        changed, with one change row per field, in one ``create`` of each model."""
+        su = self.env(su=True)
+        records = su[self._name].browse(list(changes)).exists()
+        cache = self.env.transaction.cache
+        entries: list[tuple[Any, int, list[tuple[Any, Any, Any]]]] = []
+        targets: dict[str, set[int]] = defaultdict(set)
+        for record in records:
+            uid, before = changes[record.id]
+            diffs = []
+            for name, old in before.items():
+                field = self._fields[name]
+                field.__get__(record)
+                new = cache[field].get(record.id)
+                if old == new or (not old and not new and field.type != "boolean"):
+                    continue
+                diffs.append((field, old, new))
+                if field.type == "many2one":
+                    targets[field.comodel_name].update(v for v in (old, new) if v)
+            if diffs:
+                entries.append((record, uid, diffs))
+        if not entries:
+            return
+        names: dict[str, dict[int, str]] = {
+            model: {r.id: r.display_name for r in su[model].browse(sorted(ids)).exists()}
+            for model, ids in targets.items()
+        }
+        messages = su["mail.message"].create([
+            {"res_model": self._name, "res_id": record.id, "record_name": record.display_name,
+             "message_type": "notification", "author_id": uid}
+            for record, uid, _diffs in entries
+        ])  # fmt: skip
+        su["mail.message.change"].create([
+            {"message_id": message_id, "res_model": self._name, "res_id": record.id,
+             "field_name": field.name, "field_type": field.type,
+             **change_values(field, old, new, names.get(field.comodel_name or "", {}))}
+            for message_id, (record, _uid, diffs) in zip(messages.ids, entries, strict=True)
+            for field, old, new in diffs
+        ])  # fmt: skip
+        changed = su[self._name].browse([record.id for record, _uid, _diffs in entries])
+        changed._notify_thread("mail.message/new", {})
 
     # ------------------------------------------------------------ followers
     def message_subscribe(self, contact_ids: Sequence[int]) -> bool:

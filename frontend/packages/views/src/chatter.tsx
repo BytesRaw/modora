@@ -20,6 +20,16 @@ interface ChatterMessage {
   email_state: "outgoing" | "sent" | "failed" | null;
   recipients: string[];
   attachments: { id: number; name: string }[];
+  /** Changes of tracked fields (`tracking=True`), labels already translated. */
+  changes: ChatterChange[];
+}
+
+interface ChatterChange {
+  field: string;
+  label: string;
+  type: string;
+  old: unknown;
+  new: unknown;
 }
 
 interface ChatterData {
@@ -36,6 +46,17 @@ export interface ChatterProps {
 }
 
 const EMAIL_LABELS: Record<string, string> = { outgoing: "Sending", sent: "Sent", failed: "Not sent" };
+
+function shown(change: ChatterChange, value: unknown): string {
+  if (value === null || value === undefined || value === false) return change.type === "boolean" ? "No" : "—";
+  if (value === true) return "Yes";
+  if (Array.isArray(value)) return String(value[1] ?? value[0]);
+  if (change.type === "datetime" && typeof value === "string") return when(value);
+  if (typeof value === "number" && (change.type === "float" || change.type === "monetary")) {
+    return value.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  }
+  return String(value);
+}
 
 function when(date: string | null): string {
   if (!date) return "";
@@ -231,6 +252,18 @@ export function Chatter({ model, id, context }: ChatterProps) {
             {message.subject ? <div className="md-message-subject">{message.subject}</div> : null}
             {/* sanitized by the server when stored (modora.tools.html) */}
             <div className="md-message-body" dangerouslySetInnerHTML={{ __html: message.body }} />
+            {message.changes?.length ? (
+              <ul className="md-message-changes" aria-label="Changes">
+                {message.changes.map((change) => (
+                  <li key={change.field} data-field={change.field}>
+                    <span className="md-change-old">{shown(change, change.old)}</span>
+                    <span aria-hidden="true"> → </span>
+                    <span className="md-change-new">{shown(change, change.new)}</span>
+                    <span className="md-change-label"> ({change.label})</span>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
             {message.recipients.length ? <div className="md-message-to">To: {message.recipients.join(", ")}</div> : null}
             {message.attachments.length ? (
               <div className="md-message-files">

@@ -386,6 +386,10 @@ input[type="file"]::file-selector-button { margin-right: 8px; padding: 4px 10px;
 .md-message-subject { font-weight: 600; margin-top: 4px; }
 .md-message-body { overflow-wrap: anywhere; }
 .md-message-body p { margin: 4px 0; }
+.md-message-changes { list-style: none; margin: 4px 0 0; padding: 0; font-size: 0.92em; }
+.md-change-old { color: var(--md-muted); }
+.md-change-new { font-weight: 600; }
+.md-change-label { color: var(--md-muted); }
 .md-message-files { display: flex; flex-wrap: wrap; gap: 10px; font-size: 0.9em; }
 .md-activity { display: flex; flex-wrap: wrap; gap: 8px; align-items: baseline; padding: 6px 10px; border-left: 3px solid var(--md-border); }
 .md-activity-overdue { border-left-color: #d64545; }

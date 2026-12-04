@@ -1155,6 +1155,10 @@ class BaseModel(ClientMethods):
             vals["write_uid"] = env.uid
             vals["write_date"] = f.Datetime.now()
 
+        tracked = [fields[name] for name in vals if fields[name].tracking]
+        if tracked:
+            self._track_capture(tracked)
+
         # before: old Many2one values, to fix the One2many caches of former parents
         old_parents: dict[f.Field[Any], dict[Any, Any]] = {}
         for name in vals:
@@ -1207,6 +1211,35 @@ class BaseModel(ClientMethods):
             self._update_one2many_caches(field, before)
         self._validate_constraints(set(vals))
         return True
+
+    def _track_capture(self, tracked: Sequence[f.Field[Any]]) -> None:
+        """Keep the values of ``tracked`` fields before a write: the first value since the last
+        flush wins, so a flush logs one change per field from its first to its last value."""
+        transaction = self.env.transaction
+        pending = transaction.tracking.setdefault(self._name, {})
+        uid = self.env.uid
+        todo = [
+            id_ for id_ in self._ids
+            if id_ not in pending or any(x.name not in pending[id_][1] for x in tracked)
+        ]  # fmt: skip
+        if not todo:
+            return
+        records = self.sudo().browse(todo)
+        for field in tracked:
+            cache = transaction.cache[field]
+            for record in records:
+                id_ = record._ids[0]
+                old = pending.setdefault(id_, (uid, {}))[1]
+                if field.name not in old:
+                    field.__get__(record)  # loads the whole batch on the first miss
+                    old[field.name] = cache.get(id_)
+
+    @api.private
+    def _track_changes(self, changes: dict[int, tuple[int, dict[str, Any]]]) -> None:
+        """Log changes of ``tracking=True`` fields, called at flush with
+        ``{record id: (user id, {field name: value before, in cache format})}`` for the records
+        written since the last flush; the current values are the new ones. Does nothing here:
+        ``mail.thread`` logs them on the records' threads."""
 
     def _update_one2many_caches(
         self, field: f.Field[Any], before: Mapping[Any, Any], after: Mapping[Any, Any] | None = None

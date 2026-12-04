@@ -21,6 +21,10 @@ public APIs and a patch version (0.x.y) only fixes bugs.
 - `modora test --help` failed with a markup error.
 
 ### Added
+- **Change tracking** (P11.1): `tracking=True` on fields of `mail.thread` models logs one
+  chatter message per record and flush, with the old and new value of each changed field in
+  `mail.message.change` rows (typed, searchable); the chatter shows them as *old → new*. The
+  shop example tracks an order's customer and status.
 - **Documentation site** (`docs/`): getting started, guides to the ORM, modules, views,
   platform services, testing and deployment, the HTTP, command-line and Python API references.
 - `modora scaffold <name> [folder] [--model …]`: a new module that is also a Python project,

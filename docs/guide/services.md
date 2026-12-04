@@ -200,6 +200,33 @@ Followers are `contact.contact` records. A message (`comment`) is emailed to the
 with an address and to its `recipient_ids`; a `note` is never emailed. Emails are sent by a
 job (queue `mail`) after the transaction commits, and retried on failure.
 
+**Tracking.** Fields declared with `tracking=True` log their changes on the thread:
+
+```python
+class Loan(models.Model):
+    _name = "library.loan"
+    _inherit = ["mail.thread"]
+
+    state = fields.Selection(STATES, default="open", tracking=True)
+    member_id = fields.Many2one("contact.contact", tracking=True)
+```
+
+Each flush logs one message per record whose tracked fields changed (from their value before
+the first `write` since the last flush to their current value), with one `mail.message.change`
+row per field. The rows keep the values typed (`old_char`/`new_char`, `old_integer`/
+`new_integer`, `old_float`/`new_float`, `old_datetime`/`new_datetime`; a Many2one keeps the id
+and the display name), so the history can be searched:
+
+```python
+env["mail.message.change"].search([("res_model", "=", "library.loan"),
+                                   ("field_name", "=", "state"), ("new_char", "=", "late")])
+```
+
+The chatter shows each change as *old → new* with the field's label, in the reader's language,
+and hides the fields the reader may not read. A batch write logs its changes with one insert
+per 1,000 messages and per 1,000 changes. Values written by computations (not by `write`) and
+the creation of a record are not tracked; one2many, many2many, binary and JSON fields cannot be.
+
 **Templates** are `mail.template` records. Subjects and bodies use
 [minijinja](https://github.com/mitsuhiko/minijinja) syntax with `object` (the record),
 `user`, `ctx` and the helpers `format_date`, `format_datetime`, `format_amount` and

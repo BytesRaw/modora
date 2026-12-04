@@ -48,6 +48,7 @@ class MailMessage(models.Model):
     email_state = fields.Selection(EMAIL_STATES, string="Email")
     email_error = fields.Text(readonly=True)
     message_id = fields.Char(string="Message-ID", readonly=True, copy=False, index=True)
+    change_ids = fields.One2many("mail.message.change", "message_id", string="Changes")
 
     _thread_idx = models.Index("res_model", "res_id")
 

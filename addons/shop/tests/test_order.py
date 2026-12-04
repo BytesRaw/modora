@@ -55,7 +55,13 @@ class TestOrder(TransactionCase):
             [("res_model", "=", "shop.order"), ("res_id", "=", order.id),
              ("message_type", "=", "notification")]
         )  # fmt: skip
-        self.assertIn("delivered", notes[0].body)
+        self.assertTrue(notes.filtered(lambda m: "delivered" in (m.body or "")))
+        # the status is tracked: draft → confirmed → done, one message per flush
+        states = notes.mapped("change_ids").filtered(lambda c: c.field_name == "state")
+        self.assertEqual(
+            sorted((c.old_char, c.new_char) for c in states),
+            [("confirmed", "done"), ("draft", "confirmed")],
+        )
 
     def test_confirm_needs_lines(self):
         order = self.env["shop.order"].create({"customer_id": self.alice.id})
