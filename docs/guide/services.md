@@ -146,6 +146,28 @@ next day). `env["org.schedule"]._default_schedule()` is the current company's sc
 *Working schedule* field), else the standard one; `team._schedule()` prefers the team's own.
 The same arithmetic is available without the ORM in `modora.tools.worktime.WorkWeek`.
 
+## Accounts and sign-in
+
+Administrators invite users from the user form (**Send invitation**, which needs the `mail`
+module) or hand over a link (`user.invite_link()`): the person opens it, chooses a password and
+is signed in. **Forgot your password?** on the sign-in page emails a reset link. Both links are
+single-use tokens (`auth.token`, stored hashed) valid for seven days and one hour; the address
+in the email comes from the `web.base_url` system parameter.
+
+Each user can turn on **two-factor sign-in** in their profile (a code from an authenticator
+app: TOTP, RFC 6238) and add **passkeys** (WebAuthn: the device's fingerprint, face or PIN, or a
+password manager), which sign in without a password. Administrators can turn two-factor sign-in
+off for a user who lost their phone.
+
+**Sign-in providers** (Settings › Users & Companies › Sign-in providers) let people sign in
+with any OpenID Connect provider: give its issuer address, the client id and secret
+(`provider.set_secret(...)`), and register `https://<your server>/auth/oidc/callback` as the
+redirect address with the provider. The first time, a person is matched to the user with the
+email address the provider confirms (`link_by_email`), or gets a new user (`create_users`).
+
+Passkeys and provider redirects use the server's public address: set `web.base_url` when
+Modora runs behind a proxy that changes the host name.
+
 ## Reports
 
 A report is a model method decorated with `@report` that returns a document made of

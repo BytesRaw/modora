@@ -13,12 +13,19 @@ from modora.http.errors import (
     MethodNotAllowed,
     NotFound,
     PayloadTooLarge,
+    TooManyRequests,
     Unauthorized,
 )
 from modora.http.request import Request, Session, request
 from modora.http.responses import RawJSON, json_response
-from modora.http.routing import Controller, route
-from modora.http.server import ConfiguredDatabases, Server, StaticDatabases, create_app
+from modora.http.routing import Controller, api_scoped, route
+from modora.http.server import (
+    ConfiguredDatabases,
+    Server,
+    StaticDatabases,
+    check_api_scope,
+    create_app,
+)
 
 __all__ = [
     "BadRequest",
@@ -35,7 +42,10 @@ __all__ = [
     "Server",
     "Session",
     "StaticDatabases",
+    "TooManyRequests",
     "Unauthorized",
+    "api_scoped",
+    "check_api_scope",
     "create_app",
     "json_response",
     "request",

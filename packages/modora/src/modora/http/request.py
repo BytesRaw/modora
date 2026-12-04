@@ -73,6 +73,10 @@ class Request:
         self.uid: int | None = None
         self.session: Session | None = None
         self.api_key_auth = False
+        self.api_read_only = False
+        """The request uses a read-only API key."""
+        self.api_models: frozenset[str] | None = None
+        """The models the request's API key may use (``None``: all)."""
         self.context: dict[str, Any] = {}
         self.response_headers: dict[str, str] = {}
         self._cookies: list[tuple[str, str | None, dict[str, Any]]] = []
@@ -85,6 +89,8 @@ class Request:
         self.uid = None
         self.session = None
         self.api_key_auth = False
+        self.api_read_only = False
+        self.api_models = None
         self.context = {}
         self.response_headers.clear()
         self._cookies.clear()

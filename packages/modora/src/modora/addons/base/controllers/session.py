@@ -4,7 +4,12 @@
 ``POST /web/session/login`` with ``{"login": …, "password": …}`` sets the ``modora_session``
 cookie (and ``modora_db``, so later requests go to the same database) and returns the session
 info, including the ``csrf_token`` that cookie-authenticated requests send back in the
-``X-CSRF-Token`` header.
+``X-CSRF-Token`` header. A user with two-factor codes gets ``{"second_factor": "totp",
+"ticket": …}`` instead, and finishes with ``POST /web/session/totp``.
+
+Failed attempts are counted per login and per address (``auth.throttle``): too many lock them
+for a while (``429 Too Many Requests`` with ``Retry-After``). The account routes are in
+:mod:`modora.addons.base.controllers.account`.
 """
 
 from __future__ import annotations
@@ -14,9 +19,10 @@ from typing import Any
 import msgspec
 
 from modora import __version__
+from modora.addons.base.models.auth_account import Throttled, throttle_keys
 from modora.addons.base.models.sys_session import SESSION_LIFETIME, csrf_token
 from modora.exceptions import AccessError
-from modora.http import BadRequest, Controller, Unauthorized, request, route
+from modora.http import BadRequest, Controller, TooManyRequests, Unauthorized, request, route
 from modora.http.request import DATABASE_COOKIE, SESSION_COOKIE, Session
 from modora.orm import SUPERUSER_ID, Environment
 
@@ -48,7 +54,47 @@ def session_info() -> dict[str, Any]:
         "server_version": __version__,
         "registry_sequence": env.registry.sequence,
         "modules": list(env.registry.modules),
+        "totp_enabled": bool(user.totp_enabled),
     }
+
+
+def root_env() -> Any:
+    """A superuser environment on the request's transaction."""
+    cr = request.cr
+    assert cr is not None
+    return Environment(cr, SUPERUSER_ID, {}, su=True)
+
+
+def check_throttle(root: Any, keys: list[str]) -> None:
+    try:
+        root["auth.throttle"]._check(keys)
+    except Throttled as exc:
+        raise TooManyRequests(exc.message, headers={"Retry-After": str(exc.retry_after)}) from None
+
+
+def record_failure(root: Any, keys: list[str]) -> None:
+    """Count a failed attempt and commit it now: the request itself fails and rolls back."""
+    root["auth.throttle"]._fail(keys)
+    root.flush_all()
+    root.cr.commit()
+
+
+def open_session(root: Any, uid: int) -> dict[str, Any]:
+    """Start a session for ``uid`` on this request (cookies set); returns the session info."""
+    record, token = root["sys.session"]._open(
+        uid, request.remote_addr, request.headers.get("user-agent")
+    )
+    request.session = Session(record.id, uid, token, csrf_token(token), {})
+    user = root["auth.user"].browse(uid)
+    request.update_env(
+        user=uid,
+        context={"lang": user.lang or "en_US", "tz": user.tz or "UTC", "session_id": record.id},
+    )
+    max_age = int(SESSION_LIFETIME.total_seconds())
+    request.set_cookie(SESSION_COOKIE, token, max_age=max_age)
+    if request.db:
+        request.set_cookie(DATABASE_COOKIE, request.db, max_age=max_age)
+    return session_info()
 
 
 class SessionController(Controller):
@@ -58,27 +104,36 @@ class SessionController(Controller):
             payload = msgspec.json.decode(request.body or b"{}", type=LoginPayload)
         except msgspec.DecodeError as exc:
             raise BadRequest(f"invalid login request: {exc}") from None
-        cr = request.cr
-        assert cr is not None
-        root = Environment(cr, SUPERUSER_ID, {}, su=True)
+        root = root_env()
+        keys = throttle_keys(payload.login, request.remote_addr)
+        check_throttle(root, keys)
         try:
             uid = root["auth.user"]._authenticate(payload.login, payload.password)
         except AccessError as exc:
+            record_failure(root, keys)
             raise Unauthorized(exc.message) from None
-        record, token = root["sys.session"]._open(
-            uid, request.remote_addr, request.headers.get("user-agent")
-        )
-        request.session = Session(record.id, uid, token, csrf_token(token), {})
-        user = root["auth.user"].browse(uid)
-        request.update_env(
-            user=uid,
-            context={"lang": user.lang or "en_US", "tz": user.tz or "UTC", "session_id": record.id},
-        )
-        max_age = int(SESSION_LIFETIME.total_seconds())
-        request.set_cookie(SESSION_COOKIE, token, max_age=max_age)
-        if request.db:
-            request.set_cookie(DATABASE_COOKIE, request.db, max_age=max_age)
-        return session_info()
+        root["auth.throttle"]._clear(keys[:1])
+        if root["auth.user"].browse(uid).totp_enabled:
+            ticket = root["auth.token"]._issue("login", uid)
+            return {"second_factor": "totp", "ticket": ticket}
+        return open_session(root, uid)
+
+    @route("/web/session/totp", type="json", auth="public", methods=["POST"], csrf=False)
+    def totp(self, ticket: str = "", code: str = "") -> dict[str, Any]:
+        """The second sign-in step: a code from the user's authenticator app."""
+        root = root_env()
+        token = root["auth.token"]._peek(ticket, ["login"])
+        if not token:
+            raise Unauthorized("This sign-in has expired. Sign in again.")
+        user = token.user_id
+        keys = [f"totp:{user.id}", *throttle_keys(addr=request.remote_addr)]
+        check_throttle(root, keys)
+        if not user.active or not user._totp_check(str(code)):
+            record_failure(root, keys)
+            raise Unauthorized("That code is not right.")
+        token.unlink()
+        root["auth.throttle"]._clear(keys[:1])
+        return open_session(root, user.id)
 
     @route("/web/session/logout", type="json", auth="user", methods=["POST"])
     def logout(self) -> bool:

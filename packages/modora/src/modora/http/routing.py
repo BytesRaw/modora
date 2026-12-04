@@ -57,11 +57,29 @@ from starlette.routing import compile_path
 
 from modora.http.errors import BadRequest, MethodNotAllowed, NotFound
 
-__all__ = ["Controller", "Endpoint", "RouteMap", "RouteSpec", "compose_controllers", "route"]
+__all__ = [
+    "Controller",
+    "Endpoint",
+    "RouteMap",
+    "RouteSpec",
+    "api_scoped",
+    "compose_controllers",
+    "route",
+]
 
 _logger = logging.getLogger(__name__)
 
 RouteType = Literal["json", "http"]
+
+
+def api_scoped(method: Callable[..., Any]) -> Callable[..., Any]:
+    """Mark a route handler that checks API key scopes itself (with
+    :func:`modora.http.check_api_scope`): a read-only key may then call it with an unsafe
+    method (``POST``…), which the server otherwise refuses."""
+    method._api_scoped = True  # type: ignore[attr-defined]
+    return method
+
+
 _Dynamic = tuple[re.Pattern[str], dict[str, Convertor[Any]], dict[str, "Endpoint"]]
 AuthType = Literal["user", "bearer", "public", "none"]
 _TYPES = ("json", "http")

@@ -7,7 +7,7 @@ from typing import Any
 
 from starlette.responses import Response
 
-from modora.http import Controller, request, route
+from modora.http import Controller, api_scoped, check_api_scope, request, route
 from modora.http import rest as api
 from modora.http.responses import RawJSON
 
@@ -19,23 +19,31 @@ class Rest(Controller):
 
     @route("/api/v1/{model}", type="json", auth="user", methods=["GET"])
     def search(self, model: str) -> Any:
+        check_api_scope(model, write=False)
         return api.list_records(request.env, model, request.query)
 
     @route("/api/v1/{model}", type="json", auth="user", methods=["POST"])
+    @api_scoped
     def create(self, model: str) -> Response:
+        check_api_scope(model, write=True)
         rows, ids = api.create_records(request.env, model, request.json)
         headers = {"Location": f"{api.PREFIX}/{model}/{ids[0]}"} if len(ids) == 1 else {}
         return request.make_json_response(rows, status=201, headers=headers)
 
     @route("/api/v1/{model}/{record_id:int}", type="json", auth="user", methods=["GET"])
     def read(self, model: str, record_id: int) -> Any:
+        check_api_scope(model, write=False)
         return api.read_record(request.env, model, record_id, request.query)
 
     @route("/api/v1/{model}/{record_id:int}", type="json", auth="user", methods=["PATCH"])
+    @api_scoped
     def update(self, model: str, record_id: int) -> Any:
+        check_api_scope(model, write=True)
         return api.update_record(request.env, model, record_id, request.json)
 
     @route("/api/v1/{model}/{record_id:int}", type="json", auth="user", methods=["DELETE"])
+    @api_scoped
     def delete(self, model: str, record_id: int) -> Response:
+        check_api_scope(model, write=True)
         api.delete_record(request.env, model, record_id)
         return Response(status_code=204)

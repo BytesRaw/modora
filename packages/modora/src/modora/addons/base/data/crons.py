@@ -14,6 +14,8 @@ def _cron(xml_id: str, name: str, model: str, method: str, number: int, kind: st
 RECORDS = [
     _cron("cron_bus_gc", "Delete old bus messages", "sys.bus", "_gc", 1, "hours"),
     _cron("cron_session_gc", "Delete expired sessions", "sys.session", "_gc", 1, "days"),
+    _cron("cron_token_gc", "Delete expired account tokens", "auth.token", "_gc", 1, "hours"),
+    _cron("cron_throttle_gc", "Forget old sign-in failures", "auth.throttle", "_gc", 1, "hours"),
     _cron("cron_job_gc", "Delete finished jobs", "sys.job", "_gc", 1, "days"),
     _cron("cron_attachment_gc", "Delete unreferenced files", "sys.attachment",
           "_gc_file_store", 1, "days"),

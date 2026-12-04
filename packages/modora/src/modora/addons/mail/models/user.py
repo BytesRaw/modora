@@ -35,3 +35,26 @@ class AuthUserMail(models.Model):
             for user, contact in zip(missing, created, strict=True):
                 user.contact_id = contact
         return su.mapped("contact_id")
+
+    @api.private
+    def _account_email(self, subject: str, text: str) -> bool:
+        """Email this user an account message (invitation, password reset) at once."""
+        import email.utils
+        from email.message import EmailMessage
+
+        from modora.addons.mail.transport import deliver
+
+        self.ensure_one()
+        if not self.email:
+            return False
+        sender = self.env["mail.message"].sudo()._default_sender()
+        msg = EmailMessage()
+        msg["From"] = sender
+        msg["To"] = email.utils.formataddr((self.name or "", self.email))
+        msg["Subject"] = subject
+        msg["Date"] = email.utils.formatdate(localtime=False)
+        domain = (sender.rsplit("@", 1)[-1].strip("> ") or "localhost").lower()
+        msg["Message-ID"] = email.utils.make_msgid(domain=domain)
+        msg.set_content(text)
+        deliver(self.env, msg)
+        return True

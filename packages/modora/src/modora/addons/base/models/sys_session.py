@@ -39,6 +39,13 @@ TOUCH_INTERVAL = timedelta(hours=1)
 API_KEY_PREFIX = "modora_"
 
 
+def parse_models(value: str | None) -> frozenset[str] | None:
+    """The model names of an API key's ``allowed_models`` (``None``: all models)."""
+    names = frozenset(part.strip() for part in (value or "").replace("\n", ",").split(","))
+    names -= {""}
+    return names or None
+
+
 def token_hash(token: str) -> str:
     """The stored form of a session token or API key."""
     return hashlib.sha256(token.encode()).hexdigest()
@@ -74,6 +81,10 @@ class Credential:
     last_seen: datetime | None = None
     company_id: int | None = None
     """The user's default company (``auth.user.company_id``)."""
+    read_only: bool = False
+    """An API key that may only read."""
+    models: frozenset[str] | None = None
+    """The models an API key may use through RPC and REST (``None``: all)."""
 
     def seed(self, env: Any) -> None:
         """Put the user's company into the transaction cache of ``env`` (``env.company`` then
@@ -177,7 +188,8 @@ def _statements(env: Any) -> dict[str, sa.Select[Any]]:
         )
         .limit(1),
         "key": sa.select(
-            key.c.user_id, key.c.expires_at, user.c.lang, user.c.tz, user.c.company_id
+            key.c.user_id, key.c.expires_at, key.c.scope, key.c.allowed_models, user.c.lang,
+            user.c.tz, user.c.company_id,
         )
         .join(user, user.c.id == key.c.user_id)
         .where(
@@ -356,18 +368,40 @@ class SysApiKey(models.Model):
     key_hash = fields.Char(private=True, required=True, copy=False)
     expires_at = fields.Datetime(help="The key stops working after this time (empty: never).")
     active = fields.Boolean(default=True)
+    scope = fields.Selection(
+        [("full", "Full access"), ("read", "Read only")], default="full", required=True,
+        help="Read only: the key may read records but not create, change or delete them.",
+    )  # fmt: skip
+    allowed_models = fields.Char(
+        help="Models the key may use through RPC and the REST API, comma-separated "
+        "(e.g. contact.contact, shop.order); empty: all.",
+    )  # fmt: skip
 
     _key_unique = models.UniqueIndex("key_hash")
 
     @api.model
-    def generate(self, name: str, expires_at: Any = None) -> str:
+    def generate(
+        self,
+        name: str,
+        expires_at: Any = None,
+        scope: str = "full",
+        allowed_models: str | None = None,
+    ) -> str:
         """Create an API key for the current user and return it. The key is shown only now:
-        the database keeps a hash of it."""
+        the database keeps a hash of it. ``scope="read"`` makes a read-only key;
+        ``allowed_models`` (comma-separated) limits the models it may use."""
         self.check_access("create")
-        return self._generate(self.env.uid, name, expires_at)
+        return self._generate(self.env.uid, name, expires_at, scope, allowed_models)
 
     @api.private
-    def _generate(self, user_id: int, name: str, expires_at: Any = None) -> str:
+    def _generate(
+        self,
+        user_id: int,
+        name: str,
+        expires_at: Any = None,
+        scope: str = "full",
+        allowed_models: str | None = None,
+    ) -> str:
         """Create an API key for ``user_id`` (no access check); returns the key."""
         key = API_KEY_PREFIX + secrets.token_urlsafe(32)
         self.sudo().create(
@@ -377,6 +411,8 @@ class SysApiKey(models.Model):
                 "prefix": key[: len(API_KEY_PREFIX) + 4],
                 "key_hash": token_hash(key),
                 "expires_at": expires_at,
+                "scope": scope,
+                "allowed_models": allowed_models or False,
             }
         )
         return key
@@ -408,7 +444,8 @@ class SysApiKey(models.Model):
         expires = self._fields["expires_at"].convert_from_column(row.expires_at)
         found = Credential(
             row.user_id, row.lang or "en_US", row.tz or "UTC", expires_at=expires,
-            company_id=row.company_id,
+            company_id=row.company_id, read_only=row.scope == "read",
+            models=parse_models(row.allowed_models),
         )  # fmt: skip
         if cache is not None:
             cache.put(("key", hashed), found)

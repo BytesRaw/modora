@@ -94,6 +94,11 @@ class UnsupportedMediaType(HTTPError):
     default_message = "Unsupported content type"
 
 
+class TooManyRequests(HTTPError):
+    status = 429
+    default_message = "Too many requests"
+
+
 class ServiceUnavailable(HTTPError):
     status = 503
     default_message = "Service unavailable"

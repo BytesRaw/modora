@@ -21,6 +21,13 @@ public APIs and a patch version (0.x.y) only fixes bugs.
 - `modora test --help` failed with a markup error.
 
 ### Added
+- **Account lifecycle** (P11.5): invitations and password resets by email (single-use, expiring,
+  hashed tokens) and the pages to choose the password; sign-in throttling per login and per
+  address (429 with `Retry-After`); two-factor sign-in with authenticator app codes (TOTP);
+  passkeys (WebAuthn) to sign in without a password; sign-in through OpenID Connect providers;
+  read-only and model-limited API keys (`scope`, `allowed_models`). Signatures are checked in
+  pure Python (`modora.tools.signatures`, `modora.tools.webauthn`, `modora.tools.totp`).
+- `modora.tests.webauthn` (test keys and a virtual passkey authenticator).
 - **Incoming email** (P11.4): `mail.route` addresses that create records from email, replies
   matched to their thread (quoted `Message-ID`s or a signed reply-to address that outgoing
   emails now carry when `mail.inbound_domain` is set), bounces marking the message failed and

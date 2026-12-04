@@ -310,9 +310,15 @@ class AuthUser(models.Model):
     @view(id="user_form", type="form")
     def _view_form(self) -> Any:
         return ui.form(
+            ui.header(
+                ui.button("action_invite", string="Send invitation"),
+                ui.button("action_totp_reset", string="Turn off two-factor sign-in",
+                          invisible="not totp_enabled"),
+            ),
             ui.sheet(
                 ui.group(
-                    ui.group(ui.field("name"), ui.field("login"), ui.field("email"), name="identity"),
+                    ui.group(ui.field("name"), ui.field("login"), ui.field("email"),
+                             ui.field("totp_enabled", readonly=True), name="identity"),
                     ui.group(ui.field("company_id"), ui.field("lang"), ui.field("tz"),
                              ui.field("theme"), ui.field("active"), name="preferences"),
                 ),
@@ -324,8 +330,13 @@ class AuthUser(models.Model):
                             ui.group(ui.field("company_ids", widget="many2many_tags"),
                                      name="companies"),
                             name="companies"),
+                    ui.page("Passkeys",
+                            ui.field("passkey_ids", ui.list(ui.field("name"),
+                                                            ui.field("last_used")),
+                                     nolabel=True),
+                            name="passkeys"),
                 ),
-            )
+            ),
         )  # fmt: skip
 
     @view(id="user_search", type="search")

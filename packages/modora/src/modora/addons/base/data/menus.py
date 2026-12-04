@@ -7,6 +7,8 @@ ADMIN = ["base.group_admin"]
 
 RECORDS = [
     action("action_users", "Users", "auth.user", path="users"),
+    action("action_oidc_providers", "Sign-in providers", "auth.oidc_provider",
+           path="sign-in-providers"),
     action("action_groups", "Groups", "auth.group", path="groups"),
     action("action_companies", "Companies", "org.company", path="companies"),
     action("action_teams", "Teams", "org.team", path="teams"),
@@ -33,6 +35,8 @@ RECORDS = [
     menu("menu_schedules", "Working schedules", parent="menu_users_companies",
          action="action_schedules", sequence=50),
     menu("menu_modules", "Modules", parent="menu_settings", action="action_modules", sequence=20),
+    menu("menu_oidc_providers", "Sign-in providers", parent="menu_users_companies",
+         action="action_oidc_providers", sequence=60),
     menu("menu_technical", "Technical", parent="menu_settings", sequence=90),
     menu("menu_config", "System parameters", parent="menu_technical", action="action_config",
          sequence=10),

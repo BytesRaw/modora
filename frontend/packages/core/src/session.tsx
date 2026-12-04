@@ -25,6 +25,14 @@ export interface SessionInfo {
   modules: string[];
   /** Prebuilt widget modules of installed addons (ARCHITECTURE §10). */
   assets: string[];
+  /** Whether the user signs in with a code from an authenticator app too. */
+  totp_enabled?: boolean;
+}
+
+/** The answer to a password when the user also needs a code from their app. */
+export interface SecondFactor {
+  second_factor: "totp";
+  ticket: string;
 }
 
 export function applySession(info: SessionInfo): void {
@@ -50,11 +58,117 @@ export async function loadSession(): Promise<SessionInfo | null> {
   }
 }
 
-export async function login(user: string, password: string, db?: string): Promise<SessionInfo> {
+export async function login(user: string, password: string, db?: string): Promise<SessionInfo | SecondFactor> {
   if (db) connection.database = db;
-  const info = await jsonRequest<SessionInfo>("/web/session/login", { login: user, password });
+  const info = await jsonRequest<SessionInfo | SecondFactor>("/web/session/login", { login: user, password });
+  if ("uid" in info) applySession(info);
+  return info;
+}
+
+/** The second sign-in step: the code of the user's authenticator app. */
+export async function loginWithCode(ticket: string, code: string): Promise<SessionInfo> {
+  const info = await jsonRequest<SessionInfo>("/web/session/totp", { ticket, code });
   applySession(info);
   return info;
+}
+
+/** Ask for a password reset email (the answer is the same for unknown logins). */
+export function requestReset(user: string): Promise<{ sent: boolean }> {
+  return jsonRequest("/web/session/reset", { login: user });
+}
+
+/** What an invitation or reset link is for. */
+export function tokenInfo(token: string): Promise<{ purpose: "invite" | "reset"; login: string; name: string }> {
+  return jsonRequest("/web/session/token", { token });
+}
+
+/** Choose the password through an invitation or reset link (works once). */
+export function setPasswordWithToken(token: string, password: string): Promise<{ login: string }> {
+  return jsonRequest("/web/session/password", { token, password });
+}
+
+/** The OpenID Connect providers users may sign in with. */
+export function loginProviders(): Promise<{ id: number; name: string }[]> {
+  return jsonRequest("/web/session/providers", undefined, "GET");
+}
+
+// ---------------------------------------------------------------- passkeys
+export function fromBase64Url(text: string): ArrayBuffer {
+  const base64 = text.replace(/-/g, "+").replace(/_/g, "/") + "=".repeat((4 - (text.length % 4)) % 4);
+  const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
+  return bytes.buffer;
+}
+
+export function toBase64Url(buffer: ArrayBuffer | ArrayBufferView): string {
+  const bytes = buffer instanceof ArrayBuffer ? new Uint8Array(buffer) : new Uint8Array(buffer.buffer, buffer.byteOffset, buffer.byteLength);
+  let text = "";
+  for (const byte of bytes) text += String.fromCharCode(byte);
+  return btoa(text).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+/** Whether this browser can use passkeys. */
+export function passkeysSupported(): boolean {
+  return typeof window !== "undefined" && typeof window.PublicKeyCredential === "function";
+}
+
+/** Sign in with a passkey kept by the device or a password manager. */
+export async function passkeyLogin(): Promise<SessionInfo> {
+  const start = await jsonRequest<{ ticket: string; options: { challenge: string; rpId: string; timeout: number; userVerification: UserVerificationRequirement } }>(
+    "/web/session/passkey/challenge",
+    {},
+  );
+  const credential = (await navigator.credentials.get({
+    publicKey: { ...start.options, challenge: fromBase64Url(start.options.challenge) },
+  })) as PublicKeyCredential | null;
+  if (!credential) throw new Error("No passkey was chosen.");
+  const response = credential.response as AuthenticatorAssertionResponse;
+  const info = await jsonRequest<SessionInfo>("/web/session/passkey", {
+    ticket: start.ticket,
+    credential: {
+      id: credential.id,
+      type: credential.type,
+      response: {
+        clientDataJSON: toBase64Url(response.clientDataJSON),
+        authenticatorData: toBase64Url(response.authenticatorData),
+        signature: toBase64Url(response.signature),
+        userHandle: response.userHandle ? toBase64Url(response.userHandle) : null,
+      },
+    },
+  });
+  applySession(info);
+  return info;
+}
+
+/** Create a passkey for the current user on this device. */
+export async function registerPasskey(name: string): Promise<{ id: number; name: string }> {
+  // the options as the server sends them (base64url strings), converted below
+  const begun = await jsonRequest<{ ticket: string; options: any }>("/web/session/passkey/new", {});
+  const options = begun.options;
+  const credential = (await navigator.credentials.create({
+    publicKey: {
+      ...options,
+      challenge: fromBase64Url(options.challenge),
+      user: { ...options.user, id: fromBase64Url(options.user.id) },
+      excludeCredentials: options.excludeCredentials.map((item: { type: "public-key"; id: string }) => ({
+        ...item,
+        id: fromBase64Url(item.id),
+      })),
+    },
+  })) as PublicKeyCredential | null;
+  if (!credential) throw new Error("No passkey was created.");
+  const response = credential.response as AuthenticatorAttestationResponse;
+  return jsonRequest("/web/session/passkey/register", {
+    ticket: begun.ticket,
+    name,
+    credential: {
+      id: credential.id,
+      type: credential.type,
+      response: {
+        clientDataJSON: toBase64Url(response.clientDataJSON),
+        attestationObject: toBase64Url(response.attestationObject),
+      },
+    },
+  });
 }
 
 export async function logout(): Promise<void> {

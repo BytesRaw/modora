@@ -46,3 +46,8 @@ access_team_user,Teams: read,org.team,group_user,r,
 access_team_admin,Teams: manage,org.team,group_admin,crud,
 access_team_member_user,Team members: read,org.team.member,group_user,r,
 access_team_member_admin,Team members: manage,org.team.member,group_admin,crud,
+access_passkey_user,Passkeys: own,auth.passkey,group_user,rud,"[('user_id', '=', uid)]"
+access_passkey_admin,Passkeys: manage,auth.passkey,group_admin,rud,
+access_oidc_provider_admin,Sign-in providers: manage,auth.oidc_provider,group_admin,crud,
+access_oidc_identity_user,Sign-in accounts: own,auth.oidc_identity,group_user,rd,"[('user_id', '=', uid)]"
+access_oidc_identity_admin,Sign-in accounts: manage,auth.oidc_identity,group_admin,crud,

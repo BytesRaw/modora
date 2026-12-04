@@ -109,8 +109,20 @@ export function App() {
   useEffect(() => {
     loadSession().then(start, () => setSession(null));
   }, [start]);
+  const onLoginPage = window.location.pathname === "/web/login";
+  const linkToken = onLoginPage && new URLSearchParams(window.location.search).has("token");
   if (session === undefined) return <div className="md-loading">Loading…</div>;
-  if (session === null) return <Login onLogin={start} />;
+  if (session === null || linkToken) {
+    return (
+      <Login
+        onLogin={(info) => {
+          if (window.location.pathname === "/web/login") window.history.replaceState(null, "", "/web");
+          start(info);
+        }}
+      />
+    );
+  }
+  if (onLoginPage) window.history.replaceState(null, "", "/web");
   return (
     <SessionProvider value={session} refresh={refresh}>
       <RouterProvider router={router} context={{}} />

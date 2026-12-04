@@ -448,6 +448,10 @@ class Server:
                     continue
                 req.cr = cr
                 self._authenticate(req, endpoint)
+                if req.api_read_only and req.method not in SAFE_METHODS:
+                    handler = getattr(endpoint.controller, endpoint.name, None)
+                    if not getattr(handler, "_api_scoped", False):
+                        raise Forbidden("This API key may only read.")
                 result = endpoint.call(self._arguments(req))
                 response = self._finish(req, endpoint, result)
                 cr.commit()
@@ -507,6 +511,8 @@ class Server:
             except Exception as exc:
                 raise Unauthorized("Invalid API key") from exc
             req.api_key_auth = True
+            req.api_read_only = credential.read_only
+            req.api_models = credential.models
         elif endpoint.auth == "bearer":
             raise Unauthorized("This endpoint needs an API key (Authorization: Bearer <key>)")
         else:
@@ -606,3 +612,25 @@ def create_app(config: Config | None = None, *, server: Server | None = None) ->
             config = Config.load(fast_json.loads(raw)) if raw else Config.load()
         server = Server(config)
     return server.app()
+
+
+READ_METHODS = frozenset({"fields_get", "name_search", "default_get", "get_views", "onchange"})
+"""Public methods a read-only API key may call besides those marked ``@api.readonly``."""
+
+
+def check_api_scope(model: str, method: str | None = None, *, write: bool | None = None,
+                    function: Any = None) -> None:  # fmt: skip
+    """Refuse (:class:`Forbidden`) what the current request's API key may not do: use a model
+    outside its allowed models, or, for a read-only key, write (``write=True``, or a method
+    neither marked ``@api.readonly`` nor in :data:`READ_METHODS`)."""
+    req = current_request.get()
+    if req is None or not req.api_key_auth:
+        return
+    if req.api_models is not None and model not in req.api_models:
+        raise Forbidden(f"This API key may not use {model}.")
+    if not req.api_read_only:
+        return
+    if write is None:
+        write = not (getattr(function, "_api_readonly", False) or method in READ_METHODS)
+    if write:
+        raise Forbidden("This API key may only read.")

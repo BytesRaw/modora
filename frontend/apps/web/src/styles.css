@@ -143,6 +143,16 @@ h1, h2, h3, h4 { letter-spacing: -0.01em; }
 .md-user-avatar-md { width: 30px; height: 30px; font-size: 12px; }
 .md-user-avatar-lg { width: 44px; height: 44px; font-size: 16px; }
 .md-user-popover { min-width: 240px; }
+.md-security-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.md-security-row p { margin: 2px 0 0; }
+.md-totp-setup { display: flex; flex-direction: column; gap: 10px; padding: 12px; border: 1px solid var(--md-border); border-radius: var(--md-radius); }
+.md-totp-secret { font-size: 15px; letter-spacing: 0.05em; user-select: all; }
+.md-passkeys { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.md-passkeys li { display: flex; gap: 10px; align-items: center; }
+.md-passkeys li > span:first-child { flex: 1; }
+.md-login-alt { display: flex; flex-direction: column; gap: 8px; align-items: stretch; }
+.md-login-alt .md-link { align-self: center; }
+a.md-button.md-block { text-align: center; text-decoration: none; }
 .md-inbox-button { position: relative; }
 .md-inbox-badge { position: absolute; top: 3px; right: 1px; min-width: 17px; height: 17px; padding: 0 4px; border-radius: 999px; background: var(--md-danger, #d92d20); color: #fff; font-size: 10.5px; font-weight: 700; line-height: 17px; text-align: center; }
 .md-inbox-popover { width: min(380px, calc(100vw - 32px)); max-height: min(520px, 75vh); overflow-y: auto; }

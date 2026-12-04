@@ -214,3 +214,21 @@ def test_preference_is_self_writeable(env, users):
     assert demo.notify_by == "digest"
     with pytest.raises(AccessError):
         demo.with_user(demo).update_preferences({"digest_date": "2000-01-01"})
+
+
+def test_invitation_and_reset_emails(env, users):
+    """P11.5: with mail, invitations and password resets go out by email."""
+    _admin, demo = users
+    env["sys.config"].set_param("web.base_url", "https://erp.example.com")
+    with SmtpSink() as sink:
+        sink.configure(env)
+        assert demo.action_invite()
+        env["auth.user"]._request_reset("DEMO@example.com")
+        assert sink.wait(2)
+    invite, reset = (_text(item.message) for item in sink.received)
+    assert sink.received[0].message["Subject"] == "Your invitation"
+    assert "https://erp.example.com/web/login?token=" in invite and "Your login: demo" in invite
+    assert sink.received[1].message["Subject"] == "Reset your password"
+    token = reset.split("token=", 1)[1].split()[0]
+    user, data = env["auth.token"]._consume(token, ["reset"])
+    assert (user, data["purpose"]) == (demo, "reset")

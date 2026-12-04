@@ -40,7 +40,20 @@ curl -s http://localhost:8069/rpc/sys.api_key/generate \
 ```
 
 Keys can have an expiry date and be deactivated; users manage their own keys and
-administrators all of them.
+administrators all of them. A key can be narrowed down: `scope="read"` makes it read-only
+(RPC methods that only read, `GET` on the REST API; anything else answers 403 "This API key
+may only read."), and `allowed_models` (comma-separated) lists the models it may use through
+RPC and REST:
+
+```bash
+curl -s http://localhost:8069/rpc/sys.api_key/generate \
+  -H "Authorization: Bearer $MODORA_API_KEY" -H "Content-Type: application/json" \
+  -d '{"args": ["dashboard"], "kwargs": {"scope": "read", "allowed_models": "shop.order"}}'
+```
+
+A route of your own that writes is refused to read-only keys when called with an unsafe
+method, unless its handler is marked `@api_scoped` and calls
+`modora.http.check_api_scope(model, write=…)` itself.
 
 ### Sessions
 
@@ -49,6 +62,17 @@ administrators all of them.
 | `POST /web/session/login` | `{"login": "...", "password": "..."}` | The session info; sets the `modora_session` and `modora_db` cookies (HttpOnly, SameSite=Lax, Secure over HTTPS). Wrong credentials: 401. |
 | `GET /web/session/info` | | The session info. |
 | `POST /web/session/logout` | | `true`; ends the session. |
+| `POST /web/session/totp` | `{"ticket": "...", "code": "123456"}` | The second step when the user has two-factor sign-in: `login` answered `{"second_factor": "totp", "ticket": ...}` instead of the session info. |
+| `POST /web/session/reset` | `{"login": "..."}` | `{"sent": true}`; emails a reset link to the user with that login or email, if any. |
+| `POST /web/session/token` | `{"token": "..."}` | What an invitation or reset link is for (`purpose`, `login`, `name`); 404 when expired or used. |
+| `POST /web/session/password` | `{"token": "...", "password": "..."}` | Sets the password through the link (once); `{"login": ...}`. |
+| `POST /web/session/passkey/challenge`, `POST /web/session/passkey` | `{"ticket", "credential"}` | Sign in with a passkey (WebAuthn): the options for `navigator.credentials.get()`, then its answer. |
+| `POST /web/session/passkey/new`, `POST /web/session/passkey/register` | `{"ticket", "name", "credential"}` | Add a passkey to the signed-in user. |
+| `GET /web/session/providers` | | The OpenID Connect providers (`id`, `name`). `GET /auth/oidc/<id>/start` signs in through one. |
+
+Failed sign-ins are counted per login and per address: after five failures for a login (thirty
+for an address) within 15 minutes, attempts answer 429 with `Retry-After` for a minute, then
+twice as long after each further failure (one hour at most).
 
 The session info holds the user (`uid`, `name`, `login`, `lang`, `tz`, `is_admin`), the
 companies, the `csrf_token`, the installed `modules`, the server version and the web client

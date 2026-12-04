@@ -6,6 +6,13 @@ for tests that build a registry by hand.
 """
 
 from modora.addons.base.models.auth import AuthGroup, AuthUser
+from modora.addons.base.models.auth_account import (
+    AuthPasskey,
+    AuthThrottle,
+    AuthToken,
+    AuthUserAccount,
+)
+from modora.addons.base.models.auth_oidc import AuthOidcIdentity, AuthOidcProvider
 from modora.addons.base.models.org_company import OrgCompany
 from modora.addons.base.models.org_schedule import OrgSchedule, OrgScheduleHoliday, OrgScheduleHours
 from modora.addons.base.models.org_team import OrgTeam, OrgTeamMember
@@ -28,6 +35,14 @@ from modora.addons.base.models.sys_view import SysView
 MODELS = [
     AuthGroup,
     AuthUser,
+    SysSession,
+    SysApiKey,
+    AuthToken,
+    AuthThrottle,
+    AuthUserAccount,
+    AuthPasskey,
+    AuthOidcProvider,
+    AuthOidcIdentity,
     OrgCompany,
     OrgSchedule,
     OrgScheduleHours,
@@ -48,8 +63,6 @@ MODELS = [
     SysModule,
     SysModuleDependency,
     SysSequence,
-    SysSession,
-    SysApiKey,
     SysAction,
     SysMenu,
     SysView,
@@ -58,7 +71,13 @@ MODELS = [
 __all__ = [
     "MODELS",
     "AuthGroup",
+    "AuthOidcIdentity",
+    "AuthOidcProvider",
+    "AuthPasskey",
+    "AuthThrottle",
+    "AuthToken",
     "AuthUser",
+    "AuthUserAccount",
     "OrgCompany",
     "OrgSchedule",
     "OrgScheduleHoliday",
