@@ -36,7 +36,17 @@ interface ChatterData {
   channel: string;
   messages: ChatterMessage[];
   followers: { id: number; contact_id: number; name: string; email: string }[];
-  activities: { id: number; summary: string; note: string; date_deadline: string | null; user: string; state: string }[];
+  activities: {
+    id: number;
+    summary: string;
+    note: string;
+    date_deadline: string | null;
+    user: string;
+    state: string;
+    kind: string | null;
+    category: string | null;
+    cadence: string | null;
+  }[];
 }
 
 export interface ChatterProps {
@@ -85,6 +95,16 @@ export function Chatter({ model, id, context }: ChatterProps) {
   const [planning, setPlanning] = useState(false);
   const [summary, setSummary] = useState("");
   const [deadline, setDeadline] = useState("");
+  const [kind, setKind] = useState<number | null>(null);
+  const kinds = useQuery({
+    queryKey: ["activity-kinds"],
+    queryFn: () =>
+      call<{ id: number; name: string; summary: string | null }[]>("mail.activity.kind", "search_read", {
+        kwargs: { fields: ["name", "summary"] },
+      }),
+    enabled: planning,
+    staleTime: 60_000,
+  });
   const [search, setSearch] = useState<string | null>(null);
   const [matches, setMatches] = useState<[number, string][]>([]);
 
@@ -113,13 +133,16 @@ export function Chatter({ model, id, context }: ChatterProps) {
   };
 
   const schedule = async () => {
-    if (!summary.trim()) return;
-    const ok = await run(() =>
-      call(model, "activity_schedule", { ids: [id], args: [summary], kwargs: deadline ? { date_deadline: deadline } : {}, context }),
-    );
+    if (!summary.trim() && !kind) return;
+    const kwargs: Record<string, unknown> = {};
+    if (summary.trim()) kwargs.summary = summary;
+    if (deadline) kwargs.date_deadline = deadline;
+    if (kind) kwargs.kind = kind;
+    const ok = await run(() => call(model, "activity_schedule", { ids: [id], kwargs, context }));
     if (ok) {
       setSummary("");
       setDeadline("");
+      setKind(null);
       setPlanning(false);
     }
   };
@@ -203,6 +226,14 @@ export function Chatter({ model, id, context }: ChatterProps) {
       ) : null}
       {planning ? (
         <div className="md-composer" role="group" aria-label="New activity">
+          <select aria-label="Activity kind" value={kind ?? ""} onChange={(e) => setKind(e.target.value ? Number(e.target.value) : null)}>
+            <option value="">Kind…</option>
+            {kinds.data?.map((option) => (
+              <option key={option.id} value={option.id}>
+                {option.name}
+              </option>
+            ))}
+          </select>
           <input
             aria-label="Activity summary"
             placeholder="What to do…"
@@ -216,7 +247,7 @@ export function Chatter({ model, id, context }: ChatterProps) {
             }}
           />
           <input aria-label="Due date" type="date" value={deadline} onChange={(e) => setDeadline(e.target.value)} />
-          <button type="button" className="md-button md-primary" disabled={busy || !summary.trim()} onClick={schedule}>
+          <button type="button" className="md-button md-primary" disabled={busy || (!summary.trim() && !kind)} onClick={schedule}>
             Schedule
           </button>
         </div>
@@ -230,7 +261,9 @@ export function Chatter({ model, id, context }: ChatterProps) {
         <ul className="md-activities" aria-label="Activities">
           {data.activities.map((activity) => (
             <li key={activity.id} className={`md-activity md-activity-${activity.state}`}>
+              {activity.kind ? <span className={`md-badge md-activity-kind md-kind-${activity.category ?? "todo"}`}>{activity.kind}</span> : null}{" "}
               <strong>{activity.summary}</strong> <span>{activity.date_deadline}</span> <span>{activity.user}</span>
+              {activity.cadence ? <span className="md-activity-cadence"> · {activity.cadence}</span> : null}
               <button type="button" className="md-link" onClick={() => run(() => call("mail.activity", "action_done", { ids: [activity.id] }))}>
                 Done
               </button>

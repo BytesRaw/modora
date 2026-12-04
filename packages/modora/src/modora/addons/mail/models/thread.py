@@ -112,6 +112,10 @@ class MailThread(models.AbstractModel):
                 {
                     "id": a.id,
                     "summary": a.summary,
+                    "kind": a.kind_id.name or None,
+                    "category": a.kind_id.category or None,
+                    "icon": a.kind_id.icon or None,
+                    "cadence": a.cadence_id.name or None,
                     "note": a.note or "",
                     "date_deadline": a.date_deadline.isoformat() if a.date_deadline else None,
                     "user": a.user_id.name or "",
@@ -316,27 +320,126 @@ class MailThread(models.AbstractModel):
     # ------------------------------------------------------------ activities
     def activity_schedule(
         self,
-        summary: str,
+        summary: str | None = None,
         date_deadline: str | date | None = None,
         user_id: int | None = None,
         note: str | None = None,
+        kind: int | str | None = None,
     ) -> list[int]:
-        """Plan an activity on each record (for ``user_id``, default the current user)."""
+        """Plan an activity on each record (for ``user_id``, default the current user).
+
+        ``kind`` (an id or external id of ``mail.activity.kind``) gives the summary and the due
+        date when they are not given.
+        """
         self.check_access("read")
+        kind_record = self._activity_kind(kind)
+        if not summary:
+            summary = (kind_record.summary or kind_record.name) if kind_record else None
+        if not summary:
+            raise UserError("An activity needs a summary or a kind.")
+        if not date_deadline:
+            date_deadline = kind_record._deadline() if kind_record else fields.Date.today()
         values = [
             {
                 "res_model": self._name,
                 "res_id": record.id,
                 "summary": summary,
                 "note": note or False,
-                "date_deadline": date_deadline or fields.Date.today(),
+                "date_deadline": date_deadline,
                 "user_id": user_id or self.env.uid,
+                "kind_id": kind_record.id if kind_record else False,
             }
             for record in self
         ]
         activities = self.env["mail.activity"].sudo().create(values)
         self._notify_thread("mail.activity/changed", {})
         return activities.ids
+
+    @api.private
+    def _activity_kind(self, kind: Any) -> Any:
+        if not kind:
+            return None
+        if isinstance(kind, str):
+            found = self.env(su=True).ref(kind, raise_if_not_found=False)
+        else:
+            found = self.env(su=True)["mail.activity.kind"].browse(int(kind)).exists()
+        if not found or found._name != "mail.activity.kind":
+            raise UserError(f"Activity kind {kind} not found.")
+        return found
+
+    # ------------------------------------------------------------ cadences
+    def cadence_start(self, cadence: int | str) -> int:
+        """Start a cadence (an id or external id) on the records that match its domain and are
+        not in it already: its first step's activity is planned on each, in one batch. Returns
+        how many records started."""
+        from modora.addons.mail.models.cadence import resolve_cadence
+
+        self.check_access("read")
+        found = resolve_cadence(self.env(su=True), cadence)
+        if found.model != self._name:
+            raise UserError(f"Cadence {found.name} runs on {found.model} records.")
+        steps = found._steps()
+        if not steps:
+            raise UserError(f"Cadence {found.name} has no steps.")
+        records = found._matching(self)
+        running = set(found._open_activities(records.ids).mapped("res_id"))
+        records = records.browse([i for i in records.ids if i not in running])
+        steps[0]._plan(records, dict.fromkeys(records.ids, self.env.uid))
+        if records:
+            records._cadence_log(found, "started")
+        return len(records)
+
+    def cadence_stop(self, cadence: int | str | None = None, reason: str = "stopped") -> int:
+        """Stop a cadence (all of them by default) on the records: their open cadence
+        activities are deleted. Returns how many records stopped."""
+        from modora.addons.mail.models.cadence import resolve_cadence
+
+        self.check_access("read")
+        su = self.env(su=True)
+        domain: list[Any] = [("res_model", "=", self._name), ("res_id", "in", self.ids),
+                             ("cadence_id", "!=", False)]  # fmt: skip
+        if cadence is not None:
+            domain.append(("cadence_id", "=", resolve_cadence(su, cadence).id))
+        activities = su["mail.activity"].search(domain)
+        if not activities:
+            return 0
+        by_cadence: dict[Any, set[int]] = defaultdict(set)
+        for activity in activities:
+            by_cadence[activity.cadence_id].add(activity.res_id)
+        activities.unlink()
+        stopped: set[int] = set()
+        for running, ids in by_cadence.items():
+            self.browse(sorted(ids))._cadence_log(running, reason)
+            stopped |= ids
+        return len(stopped)
+
+    @api.private
+    def _cadence_log(self, cadence: Any, event: str) -> None:
+        """Log a cadence event (started, finished, left, stopped) on the records, in one batch."""
+        texts = {
+            "started": "Cadence started: {}",
+            "finished": "Cadence finished: {}",
+            "left": "Cadence stopped: {} (the record no longer matches it)",
+            "stopped": "Cadence stopped: {}",
+        }
+        body = text_to_html(texts[event].format(cadence.name))
+        self._message_log_many(dict.fromkeys(self.ids, body))
+        self._notify_thread("mail.activity/changed", {})
+
+    @api.private
+    def _message_log_many(self, bodies: dict[int, str]) -> Any:
+        """Log a ``notification`` per record (``{record id: HTML body}``) with one ``create``,
+        without emails; returns the messages."""
+        su = self.env(su=True)
+        records = su[self._name].browse(list(bodies))
+        messages = su["mail.message"].create([
+            {"res_model": self._name, "res_id": record.id, "record_name": record.display_name,
+             "message_type": "notification", "body": sanitize_html(bodies[record.id]),
+             "author_id": self.env.uid}
+            for record in records
+        ])  # fmt: skip
+        records._notify_thread("mail.message/new", {})
+        return messages
 
     # ------------------------------------------------------------ deletion
     def unlink(self) -> bool:

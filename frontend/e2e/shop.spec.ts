@@ -74,10 +74,12 @@ test("order → confirm → PDF → email", async ({ page }) => {
 
   // an activity for later, then done: it is logged in the chatter
   await page.getByRole("button", { name: "Activity" }).click();
+  await page.getByLabel("Activity kind").selectOption({ label: "Call" });
   await page.getByLabel("Activity summary").fill("Call the customer");
   await page.getByRole("button", { name: "Schedule" }).click();
   const activity = page.locator(".md-activity", { hasText: "Call the customer" });
   await expect(activity).toBeVisible();
+  await expect(activity.locator(".md-activity-kind")).toHaveText("Call"); // its kind (P11.2)
   await activity.getByRole("button", { name: "Done" }).click();
   await expect(activity).toBeHidden();
   await expect(page.locator(".md-message-notification").first()).toContainText("Done: Call the customer");

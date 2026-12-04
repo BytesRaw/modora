@@ -249,6 +249,39 @@ and hides the fields the reader may not read. A batch write logs its changes wit
 per 1,000 messages and per 1,000 changes. Values written by computations (not by `write`) and
 the creation of a record are not tracked; one2many, many2many, binary and JSON fields cannot be.
 
+**Activity kinds and cadences.** Activities have a kind (`mail.activity.kind`: email, call,
+meeting or to-do, with an icon, a default summary and delay, and the kind to suggest next).
+`mail.kind_todo`, `mail.kind_email`, `mail.kind_call`, `mail.kind_meeting` and
+`mail.kind_follow_up` come with `mail`:
+
+```python
+loan.activity_schedule(kind="mail.kind_call")             # "Call", due tomorrow
+```
+
+A cadence (`mail.cadence`, Settings › Technical › Email › Cadences) is an ordered list of
+steps, each an activity kind with a delay in days or business hours (counted in the company's
+working schedule) and an assignee: whoever started the cadence, a user field of the record,
+or a given user. Its domain says which records it applies to:
+
+```python
+cadence = env["mail.cadence"].create({
+    "name": "Overdue loan", "model": "library.loan", "domain": "[('state', '=', 'late')]",
+    "step_ids": [
+        Command.create({"kind_id": env.ref("mail.kind_email").id, "summary": "Remind"}),
+        Command.create({"kind_id": env.ref("mail.kind_call").id, "delay_count": 16,
+                        "delay_unit": "business_hours", "assignee": "field",
+                        "assignee_field": "user_id"}),
+    ],
+})
+loans.cadence_start(cadence.id)       # the first step on every late loan, in one batch
+loans.cadence_stop()                  # end it early
+```
+
+When a step's activity is done the next step is planned; a record that no longer matches the
+domain leaves the cadence (when its step is done, or at the hourly check), and the chatter
+logs each start, end and departure. Starting a cadence and doing a step's activities work in
+batch: the same queries for ten records or a thousand.
+
 **Templates** are `mail.template` records. Subjects and bodies use
 [minijinja](https://github.com/mitsuhiko/minijinja) syntax with `object` (the record),
 `user`, `ctx` and the helpers `format_date`, `format_datetime`, `format_amount` and

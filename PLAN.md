@@ -13,7 +13,7 @@
 | Phase | Goal | Milestone | Status |
 |---|---|---|---|
 | P0–P10 | Framework 0.1 (decisions → release) | M1–M5 | ☑ done, see *Completed* below (P8.4 dropped) |
-| P11 | Platform foundations | **M6: platform services an app needs** | ◐ (2/15) |
+| P11 | Platform foundations | **M6: platform services an app needs** | ◐ (3/15) |
 | P12 | Client: analysis views and productivity | **M7: pivot, graph, calendar, dashboards, command palette** | ☐ (0/10) |
 | P13 | CRM, the first full app | **M8: capture → qualify → win, with forecast** | ☐ (0/12) |
 | P14 | Release 0.2 | **M9: `modora` 0.2.0 with CRM on PyPI** | ☐ (0/3) |
@@ -44,7 +44,7 @@ What every business app needs from the platform, built once and generic, so CRM 
 
 **Mail and collaboration**
 - [x] **P11.1 Change tracking.** `tracking=True` on fields of `mail.thread` models logs one chatter message per record and flush with the old and new values (`mail.message.change`, typed values so they stay searchable and translatable), written in one batch for all records changed together. *Done when:* writing a tracked field on 10,000 records logs their changes in a constant number of queries, and the chatter shows them.
-- [ ] **P11.2 Activity kinds and cadences.** `mail.activity.kind` (icon, default summary and delay, `email`/`call`/`meeting`/`todo` category, next kind to suggest when done) and `mail.cadence`: an ordered set of steps (kind, delay in days or business hours, assignee rule) applied to records in one call (`records.cadence_start(cadence)`), with the next step scheduled when one is done and the cadence stopped when the record leaves its domain. *Done when:* a three-step cadence applied to 1,000 records schedules, advances and stops in batch.
+- [x] **P11.2 Activity kinds and cadences.** `mail.activity.kind` (icon, default summary and delay, `email`/`call`/`meeting`/`todo` category, next kind to suggest when done) and `mail.cadence`: an ordered set of steps (kind, delay in days or business hours, assignee rule) applied to records in one call (`records.cadence_start(cadence)`), with the next step scheduled when one is done and the cadence stopped when the record leaves its domain. *Done when:* a three-step cadence applied to 1,000 records schedules, advances and stops in batch.
 - [ ] **P11.3 Inbox, mentions and notifications.** `mail.inbox` items per user (mention, assignment, message on a followed record, activity due), `@user` mentions in the composer, unread counters pushed over the bus, and a per-user choice of in-app, email, or a daily digest email. *Done when:* a mention reaches the user's inbox live and, with the digest choice, one email per day.
 - [ ] **P11.4 Incoming email.** `mail.route` addresses (`deals@…` → model, defaults, owner) read by an IMAP job and by `POST /mail/inbound` (raw MIME, for providers that forward by HTTP, signed); replies are matched through `Message-ID`/`References` and a signed reply-to token, then posted on their thread; unknown senders create a record on the route's model; bounces mark the address and the message. *Done when:* a reply to an outgoing email lands in the right chatter, and an email to a route creates a record, from both IMAP and HTTP.
 

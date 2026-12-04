@@ -32,6 +32,14 @@ class MailActivity(models.Model):
     user_id = fields.Many2one("auth.user", string="Assigned to", default=_default_user,
                               required=True, ondelete="cascade", index=True)  # fmt: skip
     state = fields.Selection(ACTIVITY_STATES, compute="_compute_state")
+    kind_id = fields.Many2one("mail.activity.kind", string="Kind", ondelete="set null")
+    category = fields.Selection(related="kind_id.category")
+    cadence_id = fields.Many2one("mail.cadence", string="Cadence", ondelete="cascade",
+                                 index=True)  # fmt: skip
+    cadence_step_id = fields.Many2one("mail.cadence.step", string="Cadence step",
+                                      ondelete="cascade")  # fmt: skip
+    cadence_starter_id = fields.Many2one("auth.user", string="Cadence started by",
+                                         ondelete="set null")  # fmt: skip
 
     @api.depends("date_deadline")
     def _compute_state(self) -> None:
@@ -50,19 +58,42 @@ class MailActivity(models.Model):
         ]
 
     def action_done(self, feedback: str | None = None) -> bool:
-        """Mark the activities done: a note is logged on each record and the activity goes."""
-        for activity in self.sudo():
-            record = self.env[activity.res_model].browse(activity.res_id)
-            if not record.exists():
+        """Mark the activities done: a note is logged on each record, the activity goes, and a
+        cadence moves on to its next step. Works in batch (a few queries per model)."""
+        from modora.addons.mail.models.cadence import advance
+
+        activities = self.sudo().exists()
+        if not activities:
+            return True
+        by_model: dict[str, list[Any]] = {}
+        for activity in activities:
+            by_model.setdefault(activity.res_model, []).append(activity)
+        done: list[int] = []
+        for model, items in by_model.items():
+            if model not in self.env:
                 continue
-            if not self.env.su and activity.user_id.id != self.env.uid:
-                record.check_access("read")  # anyone who can see the record may close it
-            text = f"Done: {activity.summary}" + (f"\n\n{feedback}" if feedback else "")
-            record._message_post(body_html=text_to_html(text), message_type="notification")
-        records = self._records()
-        self.sudo().unlink()
-        for record in records:
-            record._notify_thread("mail.activity/changed", {})
+            records = self.env[model].browse(list(dict.fromkeys(a.res_id for a in items)))
+            alive = set(records.sudo().exists().ids)
+            if not self.env.su:  # anyone who can see the record may close its activities
+                others = [a.res_id for a in items if a.user_id.id != self.env.uid]
+                if others:
+                    self.env[model].browse([i for i in others if i in alive]).check_access("read")
+            bodies: dict[int, str] = {}
+            for activity in items:
+                if activity.res_id not in alive:
+                    continue
+                text = f"Done: {activity.summary}" + (f"\n\n{feedback}" if feedback else "")
+                bodies.setdefault(activity.res_id, "")
+                bodies[activity.res_id] += text_to_html(text)
+                done.append(activity.id)
+            if bodies:
+                self.env[model].browse(list(bodies))._message_log_many(bodies)
+        advance(self.env(su=True), activities.browse(done))
+        touched = {model: sorted({a.res_id for a in items}) for model, items in by_model.items()}
+        activities.unlink()
+        for model, ids in touched.items():
+            if model in self.env:
+                self.env[model].browse(ids)._notify_thread("mail.activity/changed", {})
         return True
 
     def unlink(self) -> bool:

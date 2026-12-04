@@ -21,6 +21,12 @@ public APIs and a patch version (0.x.y) only fixes bugs.
 - `modora test --help` failed with a markup error.
 
 ### Added
+- **Activity kinds and cadences** (P11.2): `mail.activity.kind` (email, call, meeting, to-do;
+  icon, default summary and delay in days or business hours, next kind to suggest) and
+  `mail.cadence`, ordered steps of activities with assignee rules, started on records in one
+  call (`records.cadence_start(cadence)`), moved on when a step is done and stopped when a
+  record leaves the cadence's domain, all in batch. `activity_schedule(kind=…)`; marking
+  activities done works in batch; the chatter plans activities by kind.
 - **Teams and working time** (P11.15): `org.team` with members (role, capacity, taking
   assignments) and `org.schedule` (weekly hours in a time zone, holidays) with business-time
   arithmetic, `schedule.add_hours(start, hours)` and `schedule.hours_between(a, b)`, correct
