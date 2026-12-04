@@ -17,6 +17,7 @@ RECORDS = [
     _cron("cron_token_gc", "Delete expired account tokens", "auth.token", "_gc", 1, "hours"),
     _cron("cron_throttle_gc", "Forget old sign-in failures", "auth.throttle", "_gc", 1, "hours"),
     _cron("cron_job_gc", "Delete finished jobs", "sys.job", "_gc", 1, "days"),
+    _cron("cron_audit_gc", "Delete old audit events", "sys.audit", "_gc", 1, "days"),
     _cron("cron_attachment_gc", "Delete unreferenced files", "sys.attachment",
           "_gc_file_store", 1, "days"),
     _cron("cron_transient_vacuum", "Delete old wizard records", "sys.model",

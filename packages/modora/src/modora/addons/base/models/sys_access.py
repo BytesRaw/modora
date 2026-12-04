@@ -25,6 +25,7 @@ from typing import Any
 
 import sqlalchemy as sa
 
+from modora.addons.base.models.sys_audit import audit
 from modora.exceptions import ValidationError
 from modora.orm import api, fields, models
 from modora.orm.domains import Node, parse
@@ -180,15 +181,44 @@ class SysAccess(models.Model):
     def create(self, vals_list: Any) -> Any:  # type: ignore[override]
         records = super().create(vals_list)
         self._access_changed()
+        records._audit_rules("Created", {})
         return records
 
     def write(self, vals: Any) -> bool:  # type: ignore[override]
         self._access_changed()
-        return super().write(vals)
+        before = {rule.id: rule._audit_values() for rule in self.sudo()}
+        result = super().write(vals)
+        self._audit_rules("Changed", before)
+        return result
 
     def unlink(self) -> bool:
         self._access_changed()
+        audit(self.env, *(
+            {"event": "access", "model": self._name, "res_id": rule.id,
+             "description": f"Deleted access rule {rule.name!r}", "values": rule._audit_values()}
+            for rule in self.sudo()
+        ))  # fmt: skip
         return super().unlink()
+
+    @api.private
+    def _audit_values(self) -> dict[str, Any]:
+        self.ensure_one()
+        return {"model": self.model, "group": self.group_id.full_name or None,
+                "operations": self.operations, "domain": self.domain or None,
+                "active": self.active}  # fmt: skip
+
+    @api.private
+    def _audit_rules(self, verb: str, before: dict[int, dict[str, Any]]) -> None:
+        rows = []
+        for rule in self.sudo():
+            new = rule._audit_values()
+            old = before.get(rule.id, {})
+            changed = {k: {"old": old.get(k), "new": v} for k, v in new.items() if old.get(k) != v}
+            if changed:
+                rows.append({"event": "access", "model": self._name, "res_id": rule.id,
+                             "description": f"{verb} access rule {rule.name!r}",
+                             "values": changed})  # fmt: skip
+        audit(self.env, *rows)
 
     @api.private
     def _user_group_ids(self, uid: int) -> set[int]:

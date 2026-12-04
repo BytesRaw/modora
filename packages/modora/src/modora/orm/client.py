@@ -312,7 +312,14 @@ class ClientMethods:
 
         self.check_access("read")
         records: Any = self
-        return export_rows(records, list(fields))
+        rows = export_rows(records, list(fields))
+        if "sys.audit" in self.env.registry:
+            label = self._description or self._name
+            self.env["sys.audit"]._log(
+                "export", f"Exported {len(rows)} {label} records", model=self._name,
+                values={"count": len(rows), "fields": list(fields), "ids": self.ids[:1000]},
+            )  # fmt: skip
+        return rows
 
     @api.readonly
     def importable_fields(self) -> list[dict[str, Any]]:

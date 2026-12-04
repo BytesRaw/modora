@@ -17,6 +17,7 @@ from datetime import timedelta
 from typing import Any
 
 from modora import ui, view
+from modora.addons.base.models.sys_audit import audit
 from modora.addons.base.models.sys_session import token_hash
 from modora.exceptions import AccessError, UserError, ValidationError
 from modora.orm import api, fields, models
@@ -289,6 +290,8 @@ class AuthUserAccount(models.Model):
             raise ValidationError("That code is not right. Check the app and try again.")
         user.write({"totp_secret": user.totp_pending, "totp_pending": False,
                     "totp_last_step": 0})  # fmt: skip
+        audit(self.env, {"event": "two_factor", "model": "auth.user", "res_id": user.id,
+                         "description": f"Turned on two-factor sign-in for {user.login}"})  # fmt: skip
         return True
 
     @api.model
@@ -297,12 +300,19 @@ class AuthUserAccount(models.Model):
         user = self.env.user
         self._authenticate(user.login, password)
         user.sudo().write({"totp_secret": False, "totp_pending": False})
+        audit(self.env, {"event": "two_factor", "model": "auth.user", "res_id": user.id,
+                         "description": f"Turned off two-factor sign-in for {user.login}"})  # fmt: skip
         return True
 
     def action_totp_reset(self) -> bool:
         """Turn two-factor codes off for these users (administrators, for a lost phone)."""
         self.check_access("write")
         self.sudo().write({"totp_secret": False, "totp_pending": False})
+        audit(self.env, *(
+            {"event": "two_factor", "model": "auth.user", "res_id": user.id,
+             "description": f"Turned off two-factor sign-in for {user.login}"}
+            for user in self.sudo()
+        ))  # fmt: skip
         return True
 
     @api.private
@@ -331,6 +341,23 @@ class AuthPasskey(models.Model):
     last_used = fields.Datetime(readonly=True, copy=False)
 
     _credential_unique = models.UniqueIndex("credential_id")
+
+    def create(self, vals_list: Any) -> Any:
+        passkeys = super().create(vals_list)
+        audit(self.env, *(
+            {"event": "two_factor", "model": "auth.user", "res_id": key.user_id.id,
+             "description": f"Added passkey {key.name!r} for {key.user_id.login}"}
+            for key in passkeys.sudo()
+        ))  # fmt: skip
+        return passkeys
+
+    def unlink(self) -> bool:
+        audit(self.env, *(
+            {"event": "two_factor", "model": "auth.user", "res_id": key.user_id.id,
+             "description": f"Removed passkey {key.name!r} of {key.user_id.login}"}
+            for key in self.sudo()
+        ))  # fmt: skip
+        return super().unlink()
 
     @view(id="passkey_list", type="list")
     def _view_list(self) -> Any:

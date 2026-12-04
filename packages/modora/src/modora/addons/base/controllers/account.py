@@ -120,7 +120,7 @@ class Account(Controller):
                 origin=origin, rp_id=rp_id,
             )  # fmt: skip
         except (AccessError, WebAuthnError, KeyError, TypeError, ValueError):
-            record_failure(root, keys)
+            record_failure(root, keys, reason="Passkey not accepted")
             raise Unauthorized("This passkey could not sign you in.") from None
         from modora.orm import fields
 

@@ -21,6 +21,11 @@ public APIs and a patch version (0.x.y) only fixes bugs.
 - `modora test --help` failed with a markup error.
 
 ### Added
+- **Audit log** (P11.7): `sys.audit` records sign-ins, failed sign-ins and sign-outs,
+  password and two-factor changes, group and access changes, API keys, system parameters,
+  exports and deletions on models with `_audit = True`, in the transaction of the change;
+  listed in Settings › Technical › Audit log and pruned by a daily scheduled action
+  (`audit.retention_days`).
 - **Multi-company** (P11.6): `per_company=True` fields hold one value per company (JSON keyed
   by company id, read with the row; searched, sorted and grouped by the current company's
   value), `Many2one(same_company=True)` refuses links to another company's records (checked in

@@ -168,6 +168,25 @@ email address the provider confirms (`link_by_email`), or gets a new user (`crea
 Passkeys and provider redirects use the server's public address: set `web.base_url` when
 Modora runs behind a proxy that changes the host name.
 
+## Audit log
+
+Settings › Technical › **Audit log** (`sys.audit`, administrators only) lists security-relevant
+events with the user, the network address and what changed: sign-ins and sign-outs, failed
+sign-ins (with the login that was tried), password and two-factor changes, group memberships,
+access rules and API keys, system parameters (secret values masked), exports, and deletions of
+users, companies and records of any model with `_audit = True`:
+
+```python
+class Loan(models.Model):
+    _name = "library.loan"
+    _audit = True                       # deleting loans is recorded
+```
+
+Events are written in the same transaction as the change, so an action that fails leaves no
+event (failed sign-ins are the exception: they are kept). Code records its own events with
+`env["sys.audit"]._log("setting", "Changed the loan period", values={...})`. Events older than
+the `audit.retention_days` system parameter (365 by default) are deleted every day.
+
 ## Reports
 
 A report is a model method decorated with `@report` that returns a document made of

@@ -14,6 +14,7 @@ class OrgCompany(models.Model):
     _name = "org.company"
     _description = "Company"
     _order = "sequence, name, id"
+    _audit = True
 
     name = fields.Char(required=True)
     active = fields.Boolean(default=True)

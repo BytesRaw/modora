@@ -51,3 +51,4 @@ access_passkey_admin,Passkeys: manage,auth.passkey,group_admin,rud,
 access_oidc_provider_admin,Sign-in providers: manage,auth.oidc_provider,group_admin,crud,
 access_oidc_identity_user,Sign-in accounts: own,auth.oidc_identity,group_user,rd,"[('user_id', '=', uid)]"
 access_oidc_identity_admin,Sign-in accounts: manage,auth.oidc_identity,group_admin,crud,
+access_audit_admin,Audit log: read,sys.audit,group_admin,r,

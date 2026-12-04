@@ -19,6 +19,7 @@ from collections.abc import Mapping
 from typing import Any
 
 from modora import ui, view
+from modora.addons.base.models.sys_audit import audit
 from modora.exceptions import AccessError, ValidationError
 from modora.orm import api, fields, models
 from modora.orm.commands import Command
@@ -51,15 +52,44 @@ class AuthGroup(models.Model):
     def create(self, vals_list: Any) -> Any:
         groups = super().create(vals_list)
         _access_changed(self.env)
+        audit(self.env, *(
+            {"event": "group", "model": self._name, "res_id": group.id,
+             "description": f"Created group {group.full_name!r}"}
+            for group in groups
+        ))  # fmt: skip
         return groups
 
     def write(self, vals: Mapping[str, Any]) -> bool:
-        if "implied_ids" in vals or "user_ids" in vals:
-            _access_changed(self.env)
-        return super().write(vals)
+        if "implied_ids" not in vals and "user_ids" not in vals:
+            return super().write(vals)
+        _access_changed(self.env)
+        groups = self.sudo()
+        before = {g.id: (set(g.user_ids.ids), set(g.implied_ids.ids)) for g in groups}
+        result = super().write(vals)
+        rows = []
+        for group in groups:
+            users, implied = before[group.id]
+            change = _difference(self.env, "auth.user", users, set(group.user_ids.ids))
+            change |= {
+                f"implied_{key}": value
+                for key, value in _difference(
+                    self.env, "auth.group", implied, set(group.implied_ids.ids)
+                ).items()
+            }
+            if change:
+                rows.append({"event": "group", "model": self._name, "res_id": group.id,
+                             "description": f"Changed group {group.full_name!r}",
+                             "values": change})  # fmt: skip
+        audit(self.env, *rows)
+        return result
 
     def unlink(self) -> bool:
         _access_changed(self.env)
+        audit(self.env, *(
+            {"event": "group", "model": self._name, "res_id": group.id,
+             "description": f"Deleted group {group.full_name!r}"}
+            for group in self.sudo()
+        ))  # fmt: skip
         return super().unlink()
 
     @api.depends("name", "category")
@@ -130,6 +160,17 @@ def _credentials_changed(env: Any) -> None:
         credentials_changed(env)
 
 
+def _difference(env: Any, model: str, old: set[int], new: set[int]) -> dict[str, list[str]]:
+    """``{"added": [names], "removed": [names]}`` between two sets of ids (empty: no change)."""
+    if old == new:
+        return {}
+    records = env[model].sudo().with_context(active_test=False)
+    added, removed = records.browse(sorted(new - old)), records.browse(sorted(old - new))
+    name = "full_name" if model == "auth.group" else "display_name"
+    change = {"added": added.mapped(name), "removed": removed.mapped(name)}
+    return {key: value for key, value in change.items() if value}
+
+
 def _default_company(model: Any) -> Any:
     company = model.env.company
     return company.id if company else None
@@ -144,6 +185,7 @@ class AuthUser(models.Model):
     _name = "auth.user"
     _description = "User"
     _order = "name, login, id"
+    _audit = True
 
     name = fields.Char(required=True)
     login = fields.Char(required=True, index=True)
@@ -234,6 +276,11 @@ class AuthUser(models.Model):
             _access_changed(self.env)
         if not _CREDENTIAL_FIELDS.isdisjoint(vals):
             _credentials_changed(self.env)
+        groups_before = (
+            {user.id: set(user.group_ids.ids) for user in self.sudo()}
+            if "group_ids" in vals
+            else None
+        )
         if "password" not in vals:
             result = super().write(vals)
         else:
@@ -243,6 +290,17 @@ class AuthUser(models.Model):
             self._set_password(vals["password"])
         if "company_ids" in vals and "sys.session" in self.env.registry:
             self._forget_companies()
+        if groups_before is not None:
+            rows = []
+            for user in self.sudo():
+                change = _difference(
+                    self.env, "auth.group", groups_before[user.id], set(user.group_ids.ids)
+                )
+                if change:
+                    rows.append({"event": "group", "model": self._name, "res_id": user.id,
+                                 "description": f"Changed the groups of {user.login}",
+                                 "values": change})  # fmt: skip
+            audit(self.env, *rows)
         return result
 
     @api.private
@@ -270,6 +328,11 @@ class AuthUser(models.Model):
         for user in self:
             hashed = passwords.hash_password(password) if password else None
             user.sudo().write({"password_hash": hashed})
+        audit(self.env, *(
+            {"event": "password", "model": self._name, "res_id": user.id,
+             "description": f"{'Set' if password else 'Removed'} the password of {user.login}"}
+            for user in self.sudo()
+        ))  # fmt: skip
         if "sys.session" in self.env:
             self.env["sys.session"]._revoke(self.ids, keep=keep_sessions)
 

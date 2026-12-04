@@ -81,9 +81,12 @@ def check_throttle(root: Any, keys: list[str]) -> None:
         raise TooManyRequests(exc.message, headers={"Retry-After": str(exc.retry_after)}) from None
 
 
-def record_failure(root: Any, keys: list[str]) -> None:
-    """Count a failed attempt and commit it now: the request itself fails and rolls back."""
+def record_failure(root: Any, keys: list[str], login: str = "", reason: str = "") -> None:
+    """Count a failed attempt (and audit it) and commit it now: the request itself fails and
+    rolls back."""
     root["auth.throttle"]._fail(keys)
+    root["sys.audit"]._log("login_failed", reason or "Failed sign-in", user_id=None,
+                           login=login[:200] or None)  # fmt: skip
     root.flush_all()
     root.cr.commit()
 
@@ -95,6 +98,7 @@ def open_session(root: Any, uid: int) -> dict[str, Any]:
     )
     request.session = Session(record.id, uid, token, csrf_token(token), {})
     user = root["auth.user"].browse(uid)
+    root["sys.audit"]._log("login", f"{user.login} signed in", user_id=uid, login=user.login)
     request.update_env(
         user=uid,
         context={"lang": user.lang or "en_US", "tz": user.tz or "UTC", "session_id": record.id},
@@ -119,7 +123,7 @@ class SessionController(Controller):
         try:
             uid = root["auth.user"]._authenticate(payload.login, payload.password)
         except AccessError as exc:
-            record_failure(root, keys)
+            record_failure(root, keys, payload.login, "Wrong login or password")
             raise Unauthorized(exc.message) from None
         root["auth.throttle"]._clear(keys[:1])
         if root["auth.user"].browse(uid).totp_enabled:
@@ -138,7 +142,7 @@ class SessionController(Controller):
         keys = [f"totp:{user.id}", *throttle_keys(addr=request.remote_addr)]
         check_throttle(root, keys)
         if not user.active or not user._totp_check(str(code)):
-            record_failure(root, keys)
+            record_failure(root, keys, user.login, "Wrong two-factor code")
             raise Unauthorized("That code is not right.")
         token.unlink()
         root["auth.throttle"]._clear(keys[:1])
@@ -148,6 +152,7 @@ class SessionController(Controller):
     def logout(self) -> bool:
         session = request.session
         if session is not None:
+            request.env["sys.audit"]._log("logout", f"{request.env.user.login} signed out")
             request.env(su=True)["sys.session"].browse(session.id).unlink()
             request.delete_cookie(SESSION_COOKIE)
         return True

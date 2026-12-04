@@ -50,6 +50,10 @@ __all__ = ["DatabaseNotInitialized", "Loader", "ModuleRow", "read_sequence"]
 
 _logger = logging.getLogger(__name__)
 
+LOADING = "module_loading"
+"""Context key of the environments that install, update and uninstall modules (their data
+changes are not audited, :mod:`modora.addons.base.models.sys_audit`)."""
+
 _MODULE_TABLE = sa.table(
     "sys_module", sa.column("name"), sa.column("state"), sa.column("version"), sa.column("demo")
 )
@@ -242,7 +246,7 @@ class Loader:
             targets = self._dependents(rows, names)
             old = self.build_registry(rows)
             old.attach(cr)
-            env = Environment(cr, SUPERUSER_ID, {}, su=True)
+            env = Environment(cr, SUPERUSER_ID, {LOADING: True}, su=True)
             for name in reversed(old.modules):
                 if name in targets:
                     self._hook(name, "uninstall", env)
@@ -250,7 +254,7 @@ class Loader:
             registry = self.build_registry(remaining)
             self._remove_data(env, targets, keep=set(registry.models))
             registry.attach(cr)
-            env = Environment(cr, SUPERUSER_ID, {}, su=True)
+            env = Environment(cr, SUPERUSER_ID, {LOADING: True}, su=True)
             self._cleanup_schema(env, registry)
             registry.sync_schema(cr)
             self._reflect(env, registry)
@@ -282,7 +286,7 @@ class Loader:
         to_install, to_update = set(install), set(update) - set(install)
         registry = self.build_registry(final)
         registry.attach(cr)
-        env = Environment(cr, SUPERUSER_ID, {}, su=True)
+        env = Environment(cr, SUPERUSER_ID, {LOADING: True}, su=True)
         for name in registry.modules:
             if name in to_install:
                 self._hook(name, "pre_init", env)

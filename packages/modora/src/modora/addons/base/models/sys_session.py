@@ -404,6 +404,10 @@ class SysApiKey(models.Model):
     ) -> str:
         """Create an API key for ``user_id`` (no access check); returns the key."""
         key = API_KEY_PREFIX + secrets.token_urlsafe(32)
+        from modora.addons.base.models.sys_audit import audit
+
+        audit(self.env, {"event": "access", "model": "auth.user", "res_id": user_id,
+                         "description": f"Created API key {name!r} ({scope})"})  # fmt: skip
         self.sudo().create(
             {
                 "name": name,
@@ -423,6 +427,13 @@ class SysApiKey(models.Model):
 
     def unlink(self) -> bool:
         credentials_changed(self.env)
+        from modora.addons.base.models.sys_audit import audit
+
+        audit(self.env, *(
+            {"event": "access", "model": "auth.user", "res_id": key.user_id.id,
+             "description": f"Deleted API key {key.name!r} of {key.user_id.login}"}
+            for key in self.sudo()
+        ))  # fmt: skip
         return super().unlink()
 
     @api.private

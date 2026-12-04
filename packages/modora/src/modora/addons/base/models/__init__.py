@@ -18,6 +18,7 @@ from modora.addons.base.models.org_schedule import OrgSchedule, OrgScheduleHolid
 from modora.addons.base.models.org_team import OrgTeam, OrgTeamMember
 from modora.addons.base.models.sys_access import SysAccess
 from modora.addons.base.models.sys_attachment import SysAttachment
+from modora.addons.base.models.sys_audit import SysAudit
 from modora.addons.base.models.sys_bus import SysBus
 from modora.addons.base.models.sys_config import SysConfig
 from modora.addons.base.models.sys_cron import SysCron
@@ -33,6 +34,7 @@ from modora.addons.base.models.sys_ui import SysAction, SysMenu
 from modora.addons.base.models.sys_view import SysView
 
 MODELS = [
+    SysAudit,
     AuthGroup,
     AuthUser,
     SysSession,
@@ -88,6 +90,7 @@ __all__ = [
     "SysAction",
     "SysApiKey",
     "SysAttachment",
+    "SysAudit",
     "SysBus",
     "SysConfig",
     "SysCron",

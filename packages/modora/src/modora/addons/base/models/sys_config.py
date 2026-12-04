@@ -6,6 +6,7 @@ from __future__ import annotations
 from typing import Any
 
 from modora import ui, view
+from modora.addons.base.models.sys_audit import audit, masked
 from modora.orm import api, fields, models
 
 
@@ -44,6 +45,39 @@ class SysConfig(models.Model):
         else:
             params.create({"key": key, "value": str(value)})
         return old
+
+    def create(self, vals_list: Any) -> Any:
+        params = super().create(vals_list)
+        params._audit_change("Set", {})
+        return params
+
+    def write(self, vals: Any) -> bool:
+        before = {param.id: (param.key, param.value) for param in self.sudo()}
+        result = super().write(vals)
+        self._audit_change("Changed", before)
+        return result
+
+    def unlink(self) -> bool:
+        audit(self.env, *(
+            {"event": "setting", "model": self._name, "res_id": param.id,
+             "description": f"Removed parameter {param.key}",
+             "values": {"key": param.key, "old": masked(param.key, param.value)}}
+            for param in self.sudo()
+        ))  # fmt: skip
+        return super().unlink()
+
+    @api.private
+    def _audit_change(self, verb: str, before: dict[int, tuple[str, str | None]]) -> None:
+        rows = []
+        for param in self.sudo():
+            old_key, old = before.get(param.id, (param.key, None))
+            if param.id in before and (old_key, old) == (param.key, param.value):
+                continue
+            rows.append({"event": "setting", "model": self._name, "res_id": param.id,
+                         "description": f"{verb} parameter {param.key}",
+                         "values": {"key": param.key, "old": masked(old_key, old),
+                                    "new": masked(param.key, param.value)}})  # fmt: skip
+        audit(self.env, *rows)
 
     @view(id="config_list", type="list")
     def _view_list(self) -> Any:

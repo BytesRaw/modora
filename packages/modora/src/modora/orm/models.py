@@ -117,6 +117,8 @@ class BaseModel(ClientMethods):
     _rec_name: ClassVar[str | None] = None
     _table: ClassVar[str] = ""
     _log_access: ClassVar[bool] = True
+    _audit: ClassVar[bool] = False
+    """Deleting records of the model is recorded in the audit log (``sys.audit``)."""
     _parent_name: ClassVar[str] = "parent_id"
     _abstract: ClassVar[bool] = True
     _transient: ClassVar[bool] = False
@@ -1404,6 +1406,8 @@ class BaseModel(ClientMethods):
             return True
         self.check_access("unlink")
         env = self.env
+        if self._audit and "sys.audit" in env.registry:
+            env["sys.audit"]._log_deletion(self)
         transaction = env.transaction
         fields = self._fields
         # dependents of these records must be recomputed; o2m caches of parents fixed
