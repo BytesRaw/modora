@@ -8,6 +8,7 @@ Every case is also reported relative to a SQLAlchemy Core reference measured in 
 
 from __future__ import annotations
 
+import gc
 import os
 import time
 import uuid
@@ -64,6 +65,11 @@ class Line(models.Model):
 
 
 def _time(fn: Callable[[], object]) -> float:
+    # A full collection costs tens of milliseconds and runs in whichever case crosses the
+    # threshold first: every run of a version allocates alike, so it lands in the same case each
+    # round, and moves to another case when unrelated code allocates more or less. Starting each
+    # case from a collected heap makes a case pay only for its own garbage.
+    gc.collect()
     start = time.perf_counter()
     fn()
     return time.perf_counter() - start
