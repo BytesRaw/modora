@@ -1,6 +1,6 @@
 # Modora Architecture
 
-> **Status:** the database layer, the ORM core (§4), the module system (§5, §7), the `base` and `locale` addons (§5.6), the `db`/`module`/`shell`/`run` commands (§9.5) the HTTP server with sessions, RPC, REST and file transfer (§3.1, §8), views (§6), the React client with the `contact` app (§10) and the platform services (§9: jobs, cron, reports, mail, i18n, the bus, import/export, `modora test`) are implemented (PLAN P2–P7), with the `shop` and `shop_discount` reference apps (P8, milestone M3) and the performance work and published benchmarks of P9 (milestone M4, [`docs/benchmarks.md`](docs/benchmarks.md)); the release (P10) is next. Implementation order and progress are in [`PLAN.md`](PLAN.md).
+> **Status:** framework 0.1 is implemented and released (PLAN P0–P10, milestones M1–M5): the database layer, the ORM core (§4), the module system (§5, §7), the `base`, `locale`, `contact` and `mail` addons, the HTTP server with sessions, RPC, REST and file transfer (§3.1, §8), views (§6), the React client (§10), the platform services (§9), the `shop` reference apps and the published benchmarks ([`docs/benchmarks.md`](docs/benchmarks.md)). Next: the platform foundations and client views that apps need (P11–P12) and CRM, the first full app (P13); their names and main design choices are fixed in §5.7. Implementation order and progress are in [`PLAN.md`](PLAN.md).
 
 ---
 
@@ -500,6 +500,30 @@ Framework services in `base`:
 
 `locale` (built in, installed per database with `-i locale`) adds `locale.country` (ISO 3166-1, `locale.country_<alpha-2>`), `locale.country.state` (first-level ISO 3166-2 subdivisions, `locale.state_<country>_<code>`), `locale.currency` (ISO 4217, `locale.currency_<code>`; USD and EUR active) and `locale.currency.rate`, plus `country_id` and `currency_id` (default USD) on `org.company`. Codes and names are read at install time from pycountry, and symbols, decimal places and each country's currency from Unicode CLDR through Babel (NOTICE). A rate is the number of currency units one unit of a reference currency buys on a date; `currency.convert(amount, to, company, date)` uses the latest rate on or before the date (a company's rates win over shared ones, a currency without rate counts as 1) and `currency.round()` rounds half away from zero to the currency's `rounding` or decimal places.
 
+
+### 5.7 Planned addons and models (P11–P13)
+Names are fixed here so that tasks, data and external ids agree from the start; each task adds its detailed design to the section of its feature when it lands.
+
+| Addon (built in) | New models and options | Task |
+|---|---|---|
+| `base` | `sys.audit`, `sys.settings` (transient; field options `config_param=`, `implies_group=`, `installs_module=`), `sys.saved_search`, `sys.field_default`, `sys.custom_field` (`_custom_fields = True`), `sys.event` + `sys.webhook` (outbox), `sys.automation_rule`; field options `same_company=True` (Many2one) and `per_company=True`; `@api.automatable`, `@api.batch_action`; `_duplicate_keys`, `_search_fields` | P11, P12 |
+| `base` (`org.*`) | `org.team`, `org.team.member`, `org.schedule` (working hours, holidays, business-time arithmetic) | P11.15 |
+| `mail` | `mail.message.change` (`tracking=True`), `mail.activity.kind`, `mail.cadence` (+ steps), `mail.inbox`, `mail.route` | P11.1–P11.4 |
+| `contact` | `contact.address`, `contact.industry`, `contact.bank_account` | P11.14 |
+| `agenda` | `agenda.event`, `agenda.attendee` | P12.10 |
+| `attribution` | `attribution.campaign`, `attribution.source`, `attribution.channel` and a mixin | P13.1 |
+| `crm` | `crm.pipeline`, `crm.pipeline.stage`, `crm.deal`, `crm.deal.label`, `crm.deal.stage_change`, `crm.close_reason`, `crm.capture_form`, `crm.assignment_rule`, `crm.score_rule`, `crm.target`, `crm.forecast_snapshot` | P13 |
+| `crm_shop` (separate, `addons/`) | links `crm.deal` and `shop.order` | P13.11 |
+
+Design choices that hold across these:
+
+- **Generic first.** A feature two apps would need (tracking, cadences, routes, teams, schedules, merge, custom fields, automation) lives in `base`, `mail` or `contact`, never in an app; apps only declare that they use it.
+- **Data, not code, at runtime.** Custom fields live in one JSON column per model (no DDL, no registry rebuild); automation rules are a trigger, a domain and a list of typed actions, and the only code they call are methods marked `@api.automatable`. Nothing a user types is evaluated as Python.
+- **Side effects after commit.** Events go to the `sys.event` outbox in the record's transaction and are delivered by job workers (webhooks, automation, notifications), so a rolled-back change sends nothing and a slow receiver never slows a request.
+- **History as rows.** Changes that reports need later (field changes, stage changes, forecast snapshots, audit events) are appended as rows in the same batch as the change, so every report is a query, not a replay.
+- **Batch and query contracts** (§4.5, §11) apply to every new service: tracking, cadences, assignment, merge and automation work on recordsets with a constant number of queries per batch.
+- **CRM: one record from first contact to close.** A `crm.deal` starts in a pipeline's qualification stages instead of being converted from another record; stages have a kind (`open`, `won`, `lost`), so several pipelines with their own stages report the same way. Scores and assignments are explainable: each stores the factors or rule that produced it.
+
 ---
 
 ## 6. Views
@@ -598,7 +622,7 @@ Positions: `before`, `after`, `inside`, `replace`, `attributes`. Select by `name
 - **Reading.** `get_views` returns, per requested type, the given view (`sys.view` id or external id) or the model's first active primary view by `(priority, id)`, falling back to a view generated from the fields. The combined, compiled architecture is cached in the registry per `(model, type, view, lang)`; the cache is dropped when a `sys.view` record changes in the process, and with the registry when modules change (other workers rebuild theirs on the registry signal). The cached tree is then copied without the fields the user may not read, and the fields of the models of subviews are returned with the model's.
 
 ### 6.4 View types
-Phase 1: `list`, `form`, `search`, `kanban`. Phase 2: `pivot`, `graph`, `calendar`. Later: `gantt`, `map`, `hierarchy`. An unknown widget falls back to the default widget for the field type, and the build logs a warning.
+Phase 1: `list`, `form`, `search`, `kanban`. Phase 2 (PLAN P12): `pivot`, `graph`, `calendar`, `activity`, `dashboard`. Later: `gantt`, `map`, `hierarchy`. An unknown widget falls back to the default widget for the field type, and the build logs a warning.
 
 
 ### 6.5 Expressions
