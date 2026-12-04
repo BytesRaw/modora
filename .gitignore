@@ -187,6 +187,7 @@ Odoo-ORM.md
 
 # Modora local runtime files
 modora.conf
+!/docker/modora.conf
 *.db
 *.db-shm
 *.db-wal
