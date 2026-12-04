@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-/** PLAN P11.3: a mention in the chatter reaches the mentioned user's inbox live (bus). */
+/** PLAN P11.3: a mention in the chatter reaches the mentioned user's inbox live (bus); P11.4: email routes. */
 import { type APIRequestContext, expect, type Page, test } from "@playwright/test";
 
 async function login(page: Page, user: string, password: string) {
@@ -69,4 +69,13 @@ test("a mention reaches the user's inbox live", async ({ browser }) => {
   // following: the demo user follows the order
   await demo.getByRole("button", { name: "Follow", exact: true }).click();
   await expect(demo.getByRole("button", { name: "Following" })).toBeVisible();
+});
+
+test("an email route is set up in Settings", async ({ page }) => {
+  await login(page, "admin", "admin");
+  await page.goto("/web/email-routes/new");
+  await page.getByRole("textbox", { name: "Address" }).fill("Orders@Example.com");
+  await page.getByRole("textbox", { name: "Model" }).fill("shop.order");
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.locator(".md-form-title")).toHaveText("orders@example.com");
 });

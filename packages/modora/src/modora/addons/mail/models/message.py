@@ -12,6 +12,7 @@ from email.message import EmailMessage
 from typing import Any
 
 from modora import ui, view
+from modora.addons.mail.models.route import reply_address
 from modora.addons.mail.models.thread import MESSAGE_TYPES
 from modora.addons.mail.transport import deliver
 from modora.orm import api, fields, models
@@ -102,6 +103,9 @@ class MailMessage(models.Model):
         )
         domain = (msg["From"].rsplit("@", 1)[-1].strip("> ") or "localhost").lower()
         msg["Message-ID"] = self.message_id or email.utils.make_msgid(domain=domain)
+        reply_to = reply_address(self.env, self.res_model, self.res_id)
+        if reply_to:
+            msg["Reply-To"] = email.utils.formataddr((self.record_name or "", reply_to))
         body = self.body or ""
         msg.set_content(html_to_text(body) or " ")
         msg.add_alternative(f"<!doctype html><html><body>{body}</body></html>", subtype="html")

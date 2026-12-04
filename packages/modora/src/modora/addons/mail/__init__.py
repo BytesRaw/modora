@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """The ``mail`` addon: discussion threads on records (messages, followers, activities), email
-templates rendered with minijinja and outgoing email sent through jobs (ARCHITECTURE §9.3)."""
+templates rendered with minijinja, outgoing email sent through jobs and incoming email (ARCHITECTURE §9.3)."""
 
-from modora.addons.mail import models
+from modora.addons.mail import controllers, models
 
-__all__ = ["models"]
+__all__ = ["controllers", "models"]

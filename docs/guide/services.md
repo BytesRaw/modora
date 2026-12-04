@@ -333,6 +333,36 @@ report as PDF. Values are escaped, and templates can read field values but not c
 | `mail.smtp_user`, `mail.smtp_password` | Credentials |
 | `mail.default_from` | The sender address |
 
+**Incoming email** reaches `mail.route._receive(raw)` from an IMAP mailbox (read every five
+minutes by a scheduled action) or from `POST /mail/inbound`, for providers that forward
+email over HTTP. Each email is handled once (by its `Message-ID`):
+
+- **Replies** go to the record they answer. Outgoing emails carry a signed reply-to address
+  (`reply+<model>-<id>-<signature>@<mail.inbound_domain>`), and a reply is also recognised by
+  the `Message-ID`s it quotes (`In-Reply-To`, `References`). It is posted on the thread as an
+  `email` message with its attachments, and the followers find it in their inbox.
+- **Routes** (`mail.route`, Settings › Technical › Email › Routes) turn an address into new
+  records: an email to `tickets@example.com` (or to `tickets` on any domain) creates a record
+  of the route's model named after the subject, with the route's defaults and owner, and the
+  sender (a contact, created if unknown) follows it. Override `_message_new(msg, route)` on
+  a model to read more from the email.
+- **Bounces** (delivery reports) mark the original message `failed` with the reason, and the
+  contact's address as bounced (`email_bounced`, cleared when the address changes).
+- Anything else is dropped.
+
+| Parameter | Values |
+|---|---|
+| `mail.inbound_domain` | Where replies arrive, e.g. `in.example.com`; without it, outgoing emails carry no reply-to address |
+| `mail.reply_alias` | The reply address's local part (default `reply`) |
+| `mail.imap_host`, `mail.imap_port`, `mail.imap_encryption` | The IMAP server (`ssl`, the default, `starttls` or `none`) |
+| `mail.imap_user`, `mail.imap_password`, `mail.imap_folder` | The mailbox (default folder `INBOX`); emails read are marked seen once processed |
+| `mail.inbound_secret` | The key signing `POST /mail/inbound` requests |
+
+`POST /mail/inbound` takes one raw email (`Content-Type: message/rfc822`) as its body, with
+`X-Modora-Signature: sha256=<hex HMAC-SHA256 of the body keyed by mail.inbound_secret>`, and
+answers `{"action": "reply" | "new" | "bounce" | "duplicate" | "dropped"}`. Tests read email
+from `modora.tests.imap.ImapMailbox`, a small IMAP server.
+
 ## Notifications to browsers
 
 The **bus** pushes messages to connected clients when the transaction that sends them

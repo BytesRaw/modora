@@ -19,6 +19,7 @@ job; a note stays internal. Each change is announced on the bus channel
 
 from __future__ import annotations
 
+import email.utils
 from collections import defaultdict
 from collections.abc import Iterable, Sequence
 from datetime import date
@@ -232,13 +233,19 @@ class MailThread(models.AbstractModel):
         users following it (for messages and notes). ``emailed``: contacts it is emailed to."""
         self.ensure_one()
         su = self.env(su=True)
-        author = self.env.user
+        author = message.author_id
+        author_name = (
+            author.name
+            or email.utils.parseaddr(message.email_from or "")[0]
+            or (email.utils.parseaddr(message.email_from or "")[1] or "Someone")
+        )
         excerpt = html_to_text(message.body or "")
         if len(excerpt) > EXCERPT:
             excerpt = excerpt[: EXCERPT - 1].rstrip() + "…"
         common = {
             "res_model": self._name, "res_id": self.id, "record_name": message.record_name,
-            "message_id": message.id, "author_id": author.id, "body": text_to_html(excerpt),
+            "message_id": message.id, "author_id": author.id or False,
+            "body": text_to_html(excerpt),
         }  # fmt: skip
         items: list[dict[str, Any]] = []
         for user in su["auth.user"].browse(mention_ids).exists():
@@ -247,8 +254,8 @@ class MailThread(models.AbstractModel):
             except AccessError:
                 continue
             items.append({**common, "user_id": user.id, "kind": "mention",
-                          "summary": f"{author.name} mentioned you"})  # fmt: skip
-        if message.message_type in ("comment", "note"):
+                          "summary": f"{author_name} mentioned you"})  # fmt: skip
+        if message.message_type in ("comment", "note", "email"):
             contacts = (
                 su["mail.follower"]
                 .search([("res_model", "=", self._name), ("res_id", "=", self.id)])
@@ -258,12 +265,66 @@ class MailThread(models.AbstractModel):
                 users = su["auth.user"].search([("contact_id", "in", contacts.ids)])
                 items.extend(
                     {**common, "user_id": user.id, "kind": "message",
-                     "summary": f"{author.name} wrote on {message.record_name}",
+                     "summary": f"{author_name} wrote on {message.record_name}",
                      "emailed": user.contact_id.id in emailed}
                     for user in users
                 )  # fmt: skip
         if items:
             su["mail.inbox"]._notify(items)
+
+    # ------------------------------------------------------------ incoming email
+    @api.model
+    @api.private
+    def _message_new(self, msg: Any, route: Any) -> Any:
+        """Create the record an email to ``route`` opens: its subject as the record's name,
+        the route's defaults, the route's owner as ``user_id``. Override to read more."""
+        values: dict[str, Any] = {}
+        name_field = self._fields.get(self._rec_name or "")
+        subject = str(msg.get("Subject") or "").strip()
+        if name_field is not None and name_field.type == "char" and name_field.store:
+            values[name_field.name] = subject or "(no subject)"
+        user_field = self._fields.get("user_id")
+        if (
+            route.user_id
+            and user_field is not None
+            and user_field.type == "many2one"
+            and (user_field.comodel_name == "auth.user")
+        ):
+            values["user_id"] = route.user_id.id
+        values.update(route._defaults())
+        return self.create(values)
+
+    @api.private
+    def _message_receive(self, msg: Any) -> Any:
+        """Post an incoming email on the record's thread (as an ``email`` message from its
+        sender, with its attachments); returns the ``mail.message``."""
+        from modora.addons.mail.models.route import message_parts
+
+        self.ensure_one()
+        su = self.env(su=True)
+        record = self.with_env(su)
+        body, files = message_parts(msg)
+        sender = str(msg.get("From") or "")
+        address = email.utils.parseaddr(sender)[1].lower()
+        users = su["auth.user"].search([("email", "=ilike", address)]) if address else None
+        author = users.filtered(lambda u: (u.email or "").lower() == address)[:1] if users else None
+        attachments = su["sys.attachment"]
+        if files:
+            attachments = su["sys.attachment"].create([
+                {"name": name, "content": content, "mimetype": mimetype,
+                 "res_model": self._name, "res_id": self.id}
+                for name, content, mimetype in files
+            ])  # fmt: skip
+        message = su["mail.message"].create({
+            "res_model": self._name, "res_id": self.id, "record_name": record.display_name,
+            "message_type": "email", "subject": str(msg.get("Subject") or "") or False,
+            "body": sanitize_html(body), "author_id": author.id if author else False,
+            "email_from": sender or False, "message_id": str(msg.get("Message-ID") or "") or False,
+            "attachment_ids": [("set", 0, attachments.ids)],
+        })  # fmt: skip
+        record._notify_inbox(message, [], set())
+        record._notify_thread("mail.message/new", {"id": message.id})
+        return message
 
     def message_post_with_template(self, template: int | str) -> list[int]:
         """Render template ``template`` (an id or external id) for each record and post the

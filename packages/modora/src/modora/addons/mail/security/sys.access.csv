@@ -15,3 +15,5 @@ access_cadence_step_user,Cadence steps: read,mail.cadence.step,base.group_user,r
 access_cadence_step_admin,Cadence steps: manage,mail.cadence.step,base.group_admin,crud,
 access_inbox_user,Inbox: own,mail.inbox,base.group_user,r,"[('user_id', '=', uid)]"
 access_inbox_admin,Inbox: manage,mail.inbox,base.group_admin,crud,
+access_route_user,Email routes: read,mail.route,base.group_user,r,
+access_route_admin,Email routes: manage,mail.route,base.group_admin,crud,

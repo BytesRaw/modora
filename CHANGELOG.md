@@ -21,6 +21,11 @@ public APIs and a patch version (0.x.y) only fixes bugs.
 - `modora test --help` failed with a markup error.
 
 ### Added
+- **Incoming email** (P11.4): `mail.route` addresses that create records from email, replies
+  matched to their thread (quoted `Message-ID`s or a signed reply-to address that outgoing
+  emails now carry when `mail.inbound_domain` is set), bounces marking the message failed and
+  the contact's address bounced; read from IMAP by a scheduled action or posted to
+  `POST /mail/inbound` (signed). `modora.tests.imap.ImapMailbox` for tests.
 - **Inbox, mentions and notifications** (P11.3): `mail.inbox` items per user (mentions,
   assignments, messages on followed records, activities due) with the unread count pushed over
   the bus; the top bar's inbox, `@` mentions in the chatter composer

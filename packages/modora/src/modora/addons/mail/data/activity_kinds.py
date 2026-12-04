@@ -28,4 +28,7 @@ RECORDS = [
     record("cron_inbox_digest", "sys.cron", name="Send the daily notification digests",
            model="mail.inbox", method="_cron_digest", interval_number=1,
            interval_type="days"),
+    record("cron_fetch_email", "sys.cron", name="Read incoming email (IMAP)",
+           model="mail.route", method="_cron_fetch", interval_number=5,
+           interval_type="minutes"),
 ]  # fmt: skip
