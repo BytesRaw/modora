@@ -1,0 +1,216 @@
+# SPDX-License-Identifier: Apache-2.0
+"""P11.3: the inbox: mentions, assignments, followed records and due activities, live unread
+counts, and email or daily digest notifications."""
+
+from __future__ import annotations
+
+import textwrap
+from pathlib import Path
+
+import pytest
+
+import modora.addons
+from modora.exceptions import AccessError
+from modora.modules.discovery import forget_addons
+from modora.orm import Environment
+from modora.tests import run_jobs
+from modora.tests.smtp import SmtpSink
+
+ADDON = {
+    "__manifest__.py": """\
+        {"name": "Inbox test", "version": "0.1.0", "depends": ["mail"],
+         "data": ["security/sys.access.csv", "data/actions.py"]}
+    """,
+    "__init__.py": "from . import models\n",
+    "models.py": """\
+        from modora import fields, models
+
+
+        class Task(models.Model):
+            _name = "ibx.task"
+            _inherit = ["mail.thread"]
+            _description = "Task"
+
+            name = fields.Char(required=True)
+            user_id = fields.Many2one("auth.user", string="Assignee", tracking=True)
+    """,
+    "data/actions.py": """\
+        from modora.data import action
+
+        RECORDS = [action("action_tasks", "Tasks", "ibx.task", path="tasks")]
+    """,
+    "security/sys.access.csv": """\
+        id,name,model,group_id,operations,domain
+        access_task_user,Tasks,ibx.task,base.group_user,crud,"['|', ('user_id', '=', uid), ('create_uid', '=', uid)]"
+        access_task_admin,Tasks,ibx.task,base.group_admin,crud,
+    """,
+}
+
+
+@pytest.fixture(scope="module")
+def addons(tmp_path_factory):
+    folder: Path = tmp_path_factory.mktemp("inbox_addons")
+    for relative, content in ADDON.items():
+        target = folder / "inboxtest" / relative
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(textwrap.dedent(content), encoding="utf-8")
+    path = list(modora.addons.__path__)
+    yield folder
+    modora.addons.__path__[:] = path  # type: ignore[index]
+    forget_addons(["inboxtest"])
+
+
+@pytest.fixture(scope="module")
+def registry(install_modules, addons):
+    with install_modules("inboxtest", with_demo=True, addons_path=[addons]) as registry:
+        yield registry
+
+
+@pytest.fixture
+def env(registry):
+    cr = registry.cursor()
+    try:
+        yield Environment(cr, 1, {"lang": "en_US"}, su=True)
+    finally:
+        cr.close()
+
+
+@pytest.fixture
+def users(env):
+    admin, demo = env.ref("base.user_admin"), env.ref("base.user_demo")
+    admin.email, demo.email = "admin@example.com", "demo@example.com"
+    return admin, demo
+
+
+def _items(env, user):
+    return env["mail.inbox"].search([("user_id", "=", user.id)])
+
+
+def _pushed(env, uid):
+    """The unread counts queued on the user's bus channel in this transaction."""
+    return [
+        row["message"]["payload"]["unread"]
+        for row in env.cr.precommit.data.get("sys.bus", [])
+        if row["channel"] == f"user:{uid}" and row["message"]["type"] == "mail.inbox/changed"
+    ]
+
+
+def test_mentions_reach_users_who_may_read(env, users):
+    admin, demo = users
+    task = env["ibx.task"].with_user(admin).create({"name": "Fix the roof", "user_id": demo.id})
+    private = env["ibx.task"].with_user(admin).create({"name": "Budget"})
+    task.with_user(admin).message_post("@Demo can you check?", mention_ids=[demo.id])
+    private.with_user(admin).message_post("@Demo secret", mention_ids=[demo.id])
+    [item] = _items(env, demo).filtered(lambda i: i.kind == "mention")
+    assert item.res_id == task.id and item.summary == "Administrator mentioned you"
+    assert "can you check" in item.body and item.url == f"/web/tasks/{task.id}"
+    assert _pushed(env, demo.id)[-1] == len(_items(env, demo))  # the live counter
+
+    data = env["mail.inbox"].with_user(demo).load()
+    assert data["unread"] == len(_items(env, demo))
+    assert data["items"][0]["kind"] == "mention"
+    assert data["items"][0]["author"] == "Administrator"
+    env["mail.inbox"].with_user(demo).browse(item.id).mark_read()
+    assert env["mail.inbox"].with_user(demo).unread_count() == data["unread"] - 1
+    # nobody reads or marks another user's items
+    with pytest.raises(AccessError):
+        env["mail.inbox"].with_user(demo).browse(_items(env, admin).ids or [0]).read(["summary"])
+    env["mail.inbox"].with_user(demo).mark_all_read()
+    assert env["mail.inbox"].with_user(demo).unread_count() == 0
+
+
+def test_followers_assignments_and_due_activities(env, users):
+    admin, demo = users
+    task = env["ibx.task"].with_user(demo).create({"name": "Order paint"})
+    task.with_user(demo).message_follow()
+    assert task.with_user(demo).message_fetch()["following"]
+    assert demo.contact_id.email == "demo@example.com"
+
+    task.with_user(admin).message_post("Paint arrives Monday", message_type="note")
+    task.with_user(demo).message_post("Thanks")  # no item for one's own message
+    kinds = _items(env, demo).mapped("kind")
+    assert kinds == ["message"]
+
+    # a mentioned follower gets one item: the mention
+    task.with_user(admin).message_post("@Demo please confirm", mention_ids=[demo.id])
+    assert sorted(_items(env, demo).mapped("kind")) == ["mention", "message"]
+
+    # assignments: a tracked user field, and an activity planned by someone else
+    task.with_user(admin).write({"user_id": admin.id})
+    env.flush_all()
+    assert not _items(env, admin)  # assigned to oneself
+    task.with_user(admin).write({"user_id": demo.id})
+    env.flush_all()
+    task.with_user(admin).activity_schedule("Buy brushes", "2000-01-01", user_id=demo.id)
+    assigned = _items(env, demo).filtered(lambda i: i.kind == "assignment")
+    assert sorted(assigned.mapped("summary")) == [
+        "Administrator: Buy brushes", "Order paint was assigned to you",
+    ]  # fmt: skip
+
+    # due activities, once each
+    assert env["mail.activity"]._cron_due() == 1
+    assert env["mail.activity"]._cron_due() == 0
+    assert _items(env, demo).filtered(lambda i: i.kind == "activity").summary == "Due: Buy brushes"
+
+    task.with_user(demo).message_unfollow()
+    assert not task.with_user(demo).message_fetch()["following"]
+
+
+def _text(message) -> str:
+    body = message.get_body(("plain",))
+    assert body is not None
+    return body.get_content()
+
+
+def test_email_and_daily_digest(env, users):
+    admin, demo = users
+    with SmtpSink() as sink:
+        sink.configure(env)
+        env["sys.config"].set_param("web.base_url", "https://erp.example.com/")
+        demo.with_user(demo).update_preferences({"notify_by": "email"})
+        task = env["ibx.task"].with_user(admin).create({"name": "Tiles", "user_id": demo.id})
+        task.with_user(admin).message_post("@Demo hello", mention_ids=[demo.id])
+        [item] = _items(env, demo)
+        assert item.email_state == "pending"
+        run_jobs(env)
+        assert sink.wait(1)
+        message = sink.received[-1].message
+        assert message["To"] == "Demo User <demo@example.com>"
+        assert message["Subject"] == "Administrator mentioned you"
+        assert f"https://erp.example.com/web/tasks/{task.id}" in _text(message)
+        assert item.email_state == "sent"
+
+        # a follower already emailed the message itself gets no second email
+        task.with_user(demo).message_follow()
+        task.with_user(admin).message_post("For the followers")
+        followed = _items(env, demo).filtered(lambda i: i.kind == "message")
+        assert followed.email_state == "none"
+
+        run_jobs(env)  # the followers' email of that message
+        assert sink.wait(2)
+
+        # the digest: one email a day with every pending item
+        task.with_user(demo).message_unfollow()
+        demo.with_user(demo).update_preferences({"notify_by": "digest"})
+        received = len(sink.received)
+        task.with_user(admin).message_post("@Demo one", mention_ids=[demo.id])
+        task.with_user(admin).message_post("@Demo two", mention_ids=[demo.id])
+        run_jobs(env)
+        assert len(sink.received) == received  # nothing sent at once
+        assert env["mail.inbox"]._cron_digest() == 1
+        assert sink.wait(received + 1)
+        digest = sink.received[-1].message
+        assert digest["Subject"] == "2 new notifications"
+        assert _text(digest).count("mentioned you") == 2
+        task.with_user(admin).message_post("@Demo three", mention_ids=[demo.id])
+        assert env["mail.inbox"]._cron_digest() == 0  # already sent today
+        demo.sudo().digest_date = "2000-01-01"
+        assert env["mail.inbox"]._cron_digest() == 1  # the next day
+
+
+def test_preference_is_self_writeable(env, users):
+    _admin, demo = users
+    demo.with_user(demo).update_preferences({"notify_by": "digest"})
+    assert demo.notify_by == "digest"
+    with pytest.raises(AccessError):
+        demo.with_user(demo).update_preferences({"digest_date": "2000-01-01"})

@@ -95,6 +95,7 @@ test("the profile changes the user's preferences, theme and password", async ({ 
   await expect(dialog).toBeVisible();
   await dialog.getByLabel("Name", { exact: true }).fill("Demo Person");
   await dialog.getByLabel("Email", { exact: true }).fill("demo.person@example.com");
+  await dialog.getByLabel("Notifications").selectOption("Daily digest"); // the mail module's choice
   await dialog.getByText("Light", { exact: true }).click();
   await expect(html).toHaveAttribute("data-theme", "light"); // previewed
   await dialog.getByRole("button", { name: "Save" }).click();
@@ -107,6 +108,7 @@ test("the profile changes the user's preferences, theme and password", async ({ 
   // a theme previewed and cancelled is dropped
   await page.getByRole("button", { name: "User menu" }).click();
   await page.getByRole("menuitem", { name: "My profile" }).click();
+  await expect(dialog.getByLabel("Notifications")).toHaveValue("digest");
   await dialog.getByText("Dark", { exact: true }).click();
   await expect(html).toHaveAttribute("data-theme", "dark");
   await dialog.getByRole("button", { name: "Cancel" }).click();

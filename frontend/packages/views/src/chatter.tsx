@@ -34,6 +34,8 @@ interface ChatterChange {
 
 interface ChatterData {
   channel: string;
+  /** Whether the current user follows the record. */
+  following?: boolean;
   messages: ChatterMessage[];
   followers: { id: number; contact_id: number; name: string; email: string }[];
   activities: {
@@ -105,6 +107,9 @@ export function Chatter({ model, id, context }: ChatterProps) {
     enabled: planning,
     staleTime: 60_000,
   });
+  const [mentions, setMentions] = useState<[number, string][]>([]);
+  const [mentionMatches, setMentionMatches] = useState<[number, string][]>([]);
+  const mentionQuery = mode ? (/(?:^|\s)@([^\s@]{1,40})$/.exec(text)?.[1] ?? null) : null;
   const [search, setSearch] = useState<string | null>(null);
   const [matches, setMatches] = useState<[number, string][]>([]);
 
@@ -126,11 +131,35 @@ export function Chatter({ model, id, context }: ChatterProps) {
   // the chatter sits inside the record's <form>: its composers are not forms of their own
   const post = async () => {
     if (!text.trim() || !mode) return;
-    if (await run(() => call(model, "message_post", { ids: [id], args: [text], kwargs: { message_type: mode }, context }))) {
+    const kwargs: Record<string, unknown> = { message_type: mode };
+    const mentioned = mentions.filter(([, name]) => text.includes(`@${name}`)).map(([userId]) => userId);
+    if (mentioned.length) kwargs.mention_ids = [...new Set(mentioned)];
+    if (await run(() => call(model, "message_post", { ids: [id], args: [text], kwargs, context }))) {
       setText("");
+      setMentions([]);
       setMode(null);
     }
   };
+
+  const mention = ([userId, name]: [number, string]) => {
+    setText(text.replace(/@[^\s@]*$/, `@${name} `));
+    setMentions([...mentions, [userId, name]]);
+    setMentionMatches([]);
+  };
+
+  useEffect(() => {
+    if (!mentionQuery) {
+      setMentionMatches([]);
+      return;
+    }
+    let live = true;
+    call<[number, string][]>("auth.user", "name_search", { args: [mentionQuery], kwargs: { limit: 6 } })
+      .then((found) => live && setMentionMatches(found))
+      .catch(() => live && setMentionMatches([]));
+    return () => {
+      live = false;
+    };
+  }, [mentionQuery]);
 
   const schedule = async () => {
     if (!summary.trim() && !kind) return;
@@ -174,6 +203,16 @@ export function Chatter({ model, id, context }: ChatterProps) {
         <button type="button" className="md-button" onClick={() => setPlanning(!planning)}>
           Activity
         </button>
+        {data && data.following !== undefined ? (
+          <button
+            type="button"
+            className={`md-button${data.following ? " md-following" : ""}`}
+            aria-pressed={data.following}
+            onClick={() => run(() => call(model, data.following ? "message_unfollow" : "message_follow", { ids: [id], context }))}
+          >
+            {data.following ? "Following" : "Follow"}
+          </button>
+        ) : null}
         <span className="md-chatter-followers">
           {data?.followers.length ? `Followers: ${data.followers.map((f) => f.name).join(", ")}` : "No followers"}
           {search === null ? (
@@ -214,11 +253,26 @@ export function Chatter({ model, id, context }: ChatterProps) {
         <div className="md-composer" role="group" aria-label={mode === "comment" ? "New message" : "New note"}>
           <textarea
             aria-label={mode === "comment" ? "Message" : "Note"}
-            placeholder={mode === "comment" ? "Write to the followers…" : "Log an internal note…"}
+            placeholder={mode === "comment" ? "Write to the followers… (@ to mention)" : "Log an internal note… (@ to mention)"}
             value={text}
             onChange={(e) => setText(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && !e.shiftKey && mentionMatches.length) {
+                e.preventDefault();
+                mention(mentionMatches[0]);
+              }
+            }}
             rows={3}
           />
+          {mentionMatches.length ? (
+            <div className="md-mention-list" role="listbox" aria-label="Mention">
+              {mentionMatches.map((match) => (
+                <button key={match[0]} type="button" role="option" aria-selected={false} className="md-button" onClick={() => mention(match)}>
+                  @{match[1]}
+                </button>
+              ))}
+            </div>
+          ) : null}
           <button type="button" className="md-button md-primary" disabled={busy || !text.trim()} onClick={post}>
             {mode === "comment" ? "Send" : "Log"}
           </button>

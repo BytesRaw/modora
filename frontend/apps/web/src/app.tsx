@@ -55,6 +55,7 @@ import {
   UserIcon,
 } from "./icons";
 import { AppIcon, Avatar } from "./avatar";
+import { Inbox } from "./inbox";
 import { Login } from "./login";
 import { ProfileDialog } from "./profile";
 import { applyTheme, readFlag, writeFlag } from "./theme";
@@ -267,6 +268,7 @@ function Topbar({ path, onToggleSidebar }: { path: Menu[]; onToggleSidebar?: () 
   const app = path[0];
   const leaf = path.length > 1 ? path[path.length - 1] : undefined;
   const section = leaf && leaf.name !== app?.name ? leaf : undefined;
+  const hasMail = useSession().modules.includes("mail");
   return (
     <header className="md-navbar">
       {onToggleSidebar ? (
@@ -296,6 +298,7 @@ function Topbar({ path, onToggleSidebar }: { path: Menu[]; onToggleSidebar?: () 
           </span>
         )}
       </div>
+      {hasMail ? <Inbox /> : null}
       <UserMenu />
     </header>
   );

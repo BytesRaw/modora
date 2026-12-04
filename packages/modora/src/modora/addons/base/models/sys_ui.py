@@ -94,6 +94,18 @@ class SysAction(models.Model):
                    "url", "method", "help", "path", "report"]  # fmt: skip
         return action.read(fields_)[0]
 
+    @api.private
+    def _record_paths(self, model: str, res_ids: list[int]) -> dict[int, str]:
+        """Web client addresses of records (``/web/<action>/<id>``), through the model's first
+        window action; empty when the model has none."""
+        action = self.sudo().search(
+            [("type", "=", "window"), ("res_model", "=", model)], order="id", limit=1
+        )
+        if not action:
+            return {}
+        ref = action.path or f"action-{action.id}"
+        return {res_id: f"/web/{ref}/{res_id}" for res_id in res_ids}
+
     @api.readonly
     def load_reports(self, model: str) -> list[dict[str, Any]]:
         """The report actions printing ``model`` (the form's Print menu)."""

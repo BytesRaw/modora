@@ -1,0 +1,37 @@
+# SPDX-License-Identifier: Apache-2.0
+# pyright: reportAttributeAccessIssue=false
+"""Users in ``mail``: their own contact (to follow records) and how they hear about their inbox."""
+
+from __future__ import annotations
+
+from typing import Any
+
+from modora.addons.mail.models.inbox import NOTIFY_CHOICES
+from modora.orm import api, fields, models
+
+
+class AuthUserMail(models.Model):
+    _inherit = "auth.user"
+
+    contact_id = fields.Many2one("contact.contact", string="Contact", ondelete="set null",
+                                 help="The user's own contact: records they follow list it.")  # fmt: skip
+    notify_by = fields.Selection(NOTIFY_CHOICES, string="Notifications", default="inbox",
+                                 help="How the user hears about new inbox items.")  # fmt: skip
+    digest_date = fields.Date(string="Last digest", readonly=True)
+
+    @api.private
+    def _self_writeable(self) -> frozenset[str]:
+        return super()._self_writeable() | {"notify_by"}
+
+    @api.private
+    def _contacts(self) -> Any:
+        """The users' contacts, created for those who have none (one ``create``)."""
+        su = self.sudo()
+        missing = su.filtered(lambda user: not user.contact_id)
+        if missing:
+            created = su.env["contact.contact"].create(
+                [{"name": user.name, "email": user.email or False} for user in missing]
+            )
+            for user, contact in zip(missing, created, strict=True):
+                user.contact_id = contact
+        return su.mapped("contact_id")

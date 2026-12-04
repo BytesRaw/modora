@@ -1,0 +1,72 @@
+// SPDX-License-Identifier: Apache-2.0
+/** PLAN P11.3: a mention in the chatter reaches the mentioned user's inbox live (bus). */
+import { type APIRequestContext, expect, type Page, test } from "@playwright/test";
+
+async function login(page: Page, user: string, password: string) {
+  page.on("pageerror", (error) => {
+    throw error;
+  });
+  await page.goto("/web");
+  await page.getByLabel("Login").fill(user);
+  await page.getByLabel("Password").fill(password);
+  await page.getByRole("button", { name: "Log in" }).click();
+  await expect(page.locator(".md-navbar")).toBeVisible();
+}
+
+async function rpc(
+  request: APIRequestContext,
+  model: string,
+  method: string,
+  args: unknown[] = [],
+  kwargs = {},
+  ids: number[] = [],
+) {
+  const info = await (await request.get("/web/session/info")).json();
+  const response = await request.post(`/rpc/${model}/${method}`, {
+    headers: { "X-CSRF-Token": info.csrf_token },
+    data: { ids, args, kwargs, context: {} },
+  });
+  expect(response.ok(), await response.text()).toBeTruthy();
+  return response.json();
+}
+
+test("a mention reaches the user's inbox live", async ({ browser }) => {
+  const admin = await (await browser.newContext()).newPage();
+  await login(admin, "admin", "admin");
+  // the demo user may read orders: a mention only reaches users who can read the record
+  const [[groupId]] = await rpc(admin.request, "auth.group", "name_search", ["Shop / User"]);
+  const [[demoId]] = await rpc(admin.request, "auth.user", "name_search", ["Demo User"]);
+  await rpc(admin.request, "auth.user", "write", [{ group_ids: [["link", groupId]] }], {}, [demoId]);
+
+  const demo = await (await browser.newContext()).newPage();
+  await login(demo, "demo", "demo");
+  const bell = demo.getByRole("button", { name: /^Inbox/ });
+  await expect(bell).toBeVisible();
+  await expect(demo.getByTestId("inbox-unread")).toHaveCount(0);
+
+  // the admin mentions the demo user on an order
+  await admin.locator(".md-app-tile", { hasText: "Shop" }).click();
+  await admin.locator("tr.md-record").first().click();
+  await expect(admin).toHaveURL(/\/web\/[^/]+\/\d+$/);
+  const orderUrl = admin.url();
+  await admin.getByRole("button", { name: "Send message" }).click();
+  const composer = admin.getByRole("textbox", { name: "Message" });
+  await composer.fill("Please check this, @Demo");
+  await admin.getByRole("option", { name: "@Demo User" }).click();
+  await expect(composer).toHaveValue("Please check this, @Demo User ");
+  await admin.getByRole("button", { name: "Send", exact: true }).click();
+  await expect(admin.locator(".md-message-body", { hasText: "Please check this" })).toBeVisible();
+
+  // the demo user's badge counts it without a reload, and the item opens the order
+  await expect(demo.getByTestId("inbox-unread")).toHaveText("1");
+  await bell.click();
+  const item = demo.locator(".md-inbox-item", { hasText: "Administrator mentioned you" });
+  await expect(item).toContainText("Please check this");
+  await item.click();
+  await expect(demo).toHaveURL(orderUrl);
+  await expect(demo.getByTestId("inbox-unread")).toHaveCount(0);
+
+  // following: the demo user follows the order
+  await demo.getByRole("button", { name: "Follow", exact: true }).click();
+  await expect(demo.getByRole("button", { name: "Following" })).toBeVisible();
+});

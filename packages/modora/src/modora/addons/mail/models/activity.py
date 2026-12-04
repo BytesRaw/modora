@@ -40,6 +40,48 @@ class MailActivity(models.Model):
                                       ondelete="cascade")  # fmt: skip
     cadence_starter_id = fields.Many2one("auth.user", string="Cadence started by",
                                          ondelete="set null")  # fmt: skip
+    due_notified = fields.Boolean(string="Due notice sent", default=False, copy=False)
+
+    def create(self, vals_list: Any) -> Any:
+        activities = super().create(vals_list)
+        author = self.env.user
+        activities.sudo()._notify_assignees(author)
+        return activities
+
+    def write(self, vals: Any) -> bool:
+        reassigned = "user_id" in vals and vals["user_id"] != self.env.uid
+        result = super().write(vals)
+        if reassigned:
+            self.sudo()._notify_assignees(self.env.user)
+        return result
+
+    @api.private
+    def _notify_assignees(self, author: Any) -> None:
+        """Inbox items for the users of these activities that someone else planned."""
+        items = [
+            {"user_id": a.user_id.id, "kind": "assignment", "author_id": author.id,
+             "activity_id": a.id, "res_model": a.res_model, "res_id": a.res_id,
+             "summary": f"{author.name}: {a.summary}", "record_name": False}
+            for a in self if a.user_id and a.user_id != author
+        ]  # fmt: skip
+        if items:
+            self.env["mail.inbox"].sudo()._notify(items)
+
+    @api.private
+    def _cron_due(self) -> int:
+        """Inbox items for the activities due today or overdue (once per activity)."""
+        due = self.sudo().search(
+            [("date_deadline", "<=", fields.Date.today()), ("due_notified", "=", False)]
+        )
+        if not due:
+            return 0
+        self.env["mail.inbox"].sudo()._notify(
+            {"user_id": a.user_id.id, "kind": "activity", "activity_id": a.id,
+             "res_model": a.res_model, "res_id": a.res_id, "summary": f"Due: {a.summary}"}
+            for a in due
+        )  # fmt: skip
+        due.write({"due_notified": True})
+        return len(due)
 
     @api.depends("date_deadline")
     def _compute_state(self) -> None:

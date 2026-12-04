@@ -77,6 +77,8 @@ export interface Preferences {
   lang?: string;
   tz?: string;
   theme?: Theme;
+  /** With the mail module: how the user hears about new inbox items. */
+  notify_by?: "inbox" | "email" | "digest";
 }
 
 export function updatePreferences(values: Preferences): Promise<boolean> {

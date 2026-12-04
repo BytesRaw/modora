@@ -29,6 +29,13 @@ function timezones(current: string): string[] {
   return [...zones];
 }
 
+type NotifyBy = "inbox" | "email" | "digest";
+const NOTIFY_CHOICES: [NotifyBy, string][] = [
+  ["inbox", "In the app"],
+  ["email", "By email"],
+  ["digest", "Daily digest"],
+];
+
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 export function ProfileDialog({ onClose }: { onClose: () => void }) {
@@ -55,6 +62,19 @@ export function ProfileDialog({ onClose }: { onClose: () => void }) {
     staleTime: Number.POSITIVE_INFINITY,
   });
   const zones = useMemo(() => timezones(values.tz), [values.tz]);
+  const hasMail = session.modules.includes("mail");
+  const notify = useQuery({
+    queryKey: ["profile-notify", session.uid],
+    queryFn: async () => {
+      const [row] = await call<{ notify_by: string | false }[]>("auth.user", "read", {
+        ids: [session.uid],
+        kwargs: { fields: ["notify_by"] },
+      });
+      return (row?.notify_by || "inbox") as NotifyBy;
+    },
+    enabled: hasMail,
+  });
+  const [notifyBy, setNotifyBy] = useState<NotifyBy | null>(null);
 
   useEffect(() => {
     const element = dialog.current;
@@ -78,6 +98,7 @@ export function ProfileDialog({ onClose }: { onClose: () => void }) {
     if (values.lang !== (session.lang ?? "en_US")) changes.lang = values.lang;
     if (values.tz !== (session.tz ?? "UTC")) changes.tz = values.tz;
     if (values.theme !== initialTheme) changes.theme = values.theme;
+    if (notifyBy && notifyBy !== notify.data) changes.notify_by = notifyBy;
     setBusy(true);
     setError(null);
     try {
@@ -85,6 +106,7 @@ export function ProfileDialog({ onClose }: { onClose: () => void }) {
         await updatePreferences(changes);
         await refresh();
         if (changes.lang || changes.tz) await client.invalidateQueries();
+        else if (changes.notify_by) await client.invalidateQueries({ queryKey: ["profile-notify"] });
       }
       onClose();
     } catch (err) {
@@ -154,6 +176,22 @@ export function ProfileDialog({ onClose }: { onClose: () => void }) {
               </select>
             </label>
           </div>
+          {hasMail ? (
+            <label className="md-field">
+              <span>Notifications</span>
+              <select
+                className="md-input"
+                value={notifyBy ?? notify.data ?? "inbox"}
+                onChange={(e) => setNotifyBy(e.target.value as NotifyBy)}
+              >
+                {NOTIFY_CHOICES.map(([value, label]) => (
+                  <option key={value} value={value}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : null}
           <fieldset className="md-theme-picker">
             <legend>Theme</legend>
             {THEMES.map(({ value, label, Icon }) => (

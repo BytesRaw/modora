@@ -270,13 +270,19 @@ class AuthUser(models.Model):
             user.sudo().write({"password_hash": new_hash})
         return user.id
 
+    @api.private
+    def _self_writeable(self) -> frozenset[str]:
+        """Fields users change on their own record (:data:`SELF_WRITEABLE`; modules add
+        their preferences by overriding this)."""
+        return SELF_WRITEABLE
+
     @api.model
     def update_preferences(self, values: Mapping[str, Any]) -> bool:
         """Change the current user's own preferences (only :data:`SELF_WRITEABLE` fields), also
         when the user may not write users."""
         if not isinstance(values, Mapping):
             raise ValidationError("Preferences must be an object.")
-        refused = sorted(set(values) - SELF_WRITEABLE)
+        refused = sorted(set(values) - self._self_writeable())
         if refused:
             raise AccessError(f"You cannot change {', '.join(refused)} of your user.")
         if values:

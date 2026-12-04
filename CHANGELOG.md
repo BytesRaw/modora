@@ -21,6 +21,11 @@ public APIs and a patch version (0.x.y) only fixes bugs.
 - `modora test --help` failed with a markup error.
 
 ### Added
+- **Inbox, mentions and notifications** (P11.3): `mail.inbox` items per user (mentions,
+  assignments, messages on followed records, activities due) with the unread count pushed over
+  the bus; the top bar's inbox, `@` mentions in the chatter composer
+  (`message_post(mention_ids=…)`), a Follow button (`message_follow`, `message_unfollow`), and
+  a per-user choice of in-app, email or daily digest notifications in the profile.
 - **Activity kinds and cadences** (P11.2): `mail.activity.kind` (email, call, meeting, to-do;
   icon, default summary and delay in days or business hours, next kind to suggest) and
   `mail.cadence`, ordered steps of activities with assignee rules, started on records in one

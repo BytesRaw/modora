@@ -25,9 +25,12 @@ from datetime import date
 from typing import Any
 
 from modora.addons.mail.models.message_change import change_values
-from modora.exceptions import UserError
+from modora.exceptions import AccessError, UserError
 from modora.orm import api, fields, models
-from modora.tools.html import sanitize_html, text_to_html
+from modora.tools.html import html_to_text, sanitize_html, text_to_html
+
+EXCERPT = 280
+"""Characters of a message kept in inbox items."""
 
 MESSAGE_TYPES = [
     ("comment", "Message"),
@@ -81,8 +84,10 @@ class MailThread(models.AbstractModel):
                 })  # fmt: skip
             return result
 
+        own_contact = self.env.user.sudo().contact_id
         return {
             "channel": thread_channel(self._name, self.id),
+            "following": bool(own_contact) and own_contact in followers.mapped("contact_id"),
             "messages": [
                 {
                     "id": m.id,
@@ -134,12 +139,15 @@ class MailThread(models.AbstractModel):
         recipient_ids: Sequence[int] | None = None,
         attachment_ids: Sequence[int] | None = None,
         body_html: str | None = None,
+        mention_ids: Sequence[int] | None = None,
     ) -> int:
         """Post on the record's thread; returns the message id.
 
         ``body`` is plain text (``body_html``: HTML, sanitized). A ``comment`` is emailed to
         the followers with an email address and to ``recipient_ids`` (contacts); a ``note``
-        stays internal. ``attachment_ids`` are attachments of the current user.
+        stays internal. ``attachment_ids`` are attachments of the current user. Users in
+        ``mention_ids`` who may read the record get the message in their inbox, as do the
+        users following the record.
         """
         if message_type not in ("comment", "note"):
             raise UserError("Post a comment or a note.")
@@ -152,6 +160,7 @@ class MailThread(models.AbstractModel):
             message_type=message_type,
             recipient_ids=list(recipient_ids or []),
             attachment_ids=attachments.ids,
+            mention_ids=list(mention_ids or []),
         ).id
 
     @api.private
@@ -167,6 +176,7 @@ class MailThread(models.AbstractModel):
         attachment_ids: Iterable[int] = (),
         attachments: Iterable[tuple[str, bytes]] = (),
         notify_followers: bool | None = None,
+        mention_ids: Iterable[int] = (),
     ) -> Any:
         """Post a message (server code): any message type, raw ``email_to`` addresses and new
         ``attachments`` as ``(name, content)`` pairs. Returns the ``mail.message``."""
@@ -210,8 +220,50 @@ class MailThread(models.AbstractModel):
         )
         if outgoing:
             message.with_delay(queue="mail", priority=20, description="Send email")._send()
+        self._notify_inbox(
+            message, list(mention_ids), {c.id for c in emails} if outgoing else set()
+        )
         self._notify_thread("mail.message/new", {"id": message.id})
         return message.with_env(self.env)
+
+    @api.private
+    def _notify_inbox(self, message: Any, mention_ids: list[int], emailed: set[int]) -> None:
+        """Inbox items for a new message: the mentioned users who may read the record, and the
+        users following it (for messages and notes). ``emailed``: contacts it is emailed to."""
+        self.ensure_one()
+        su = self.env(su=True)
+        author = self.env.user
+        excerpt = html_to_text(message.body or "")
+        if len(excerpt) > EXCERPT:
+            excerpt = excerpt[: EXCERPT - 1].rstrip() + "…"
+        common = {
+            "res_model": self._name, "res_id": self.id, "record_name": message.record_name,
+            "message_id": message.id, "author_id": author.id, "body": text_to_html(excerpt),
+        }  # fmt: skip
+        items: list[dict[str, Any]] = []
+        for user in su["auth.user"].browse(mention_ids).exists():
+            try:
+                self.with_user(user).check_access("read")
+            except AccessError:
+                continue
+            items.append({**common, "user_id": user.id, "kind": "mention",
+                          "summary": f"{author.name} mentioned you"})  # fmt: skip
+        if message.message_type in ("comment", "note"):
+            contacts = (
+                su["mail.follower"]
+                .search([("res_model", "=", self._name), ("res_id", "=", self.id)])
+                .mapped("contact_id")
+            )
+            if contacts:
+                users = su["auth.user"].search([("contact_id", "in", contacts.ids)])
+                items.extend(
+                    {**common, "user_id": user.id, "kind": "message",
+                     "summary": f"{author.name} wrote on {message.record_name}",
+                     "emailed": user.contact_id.id in emailed}
+                    for user in users
+                )  # fmt: skip
+        if items:
+            su["mail.inbox"]._notify(items)
 
     def message_post_with_template(self, template: int | str) -> list[int]:
         """Render template ``template`` (an id or external id) for each record and post the
@@ -275,6 +327,16 @@ class MailThread(models.AbstractModel):
         ])  # fmt: skip
         changed = su[self._name].browse([record.id for record, _uid, _diffs in entries])
         changed._notify_thread("mail.message/new", {})
+        assigned = [
+            {"user_id": new, "kind": "assignment", "author_id": uid, "res_model": self._name,
+             "res_id": record.id, "record_name": record.display_name, "message_id": message_id,
+             "summary": f"{record.display_name} was assigned to you"}
+            for message_id, (record, uid, diffs) in zip(messages.ids, entries, strict=True)
+            for field, _old, new in diffs
+            if field.type == "many2one" and field.comodel_name == "auth.user" and new
+        ]  # fmt: skip
+        if assigned:
+            su["mail.inbox"]._notify(assigned)
 
     # ------------------------------------------------------------ followers
     def message_subscribe(self, contact_ids: Sequence[int]) -> bool:
@@ -304,6 +366,18 @@ class MailThread(models.AbstractModel):
         if new:
             model.create(new)
             self.browse(list(followers))._notify_thread("mail.follower/changed", {})
+
+    def message_follow(self) -> bool:
+        """The current user follows the records (through their own contact)."""
+        self.check_access("read")
+        contact = self.env.user._contacts()
+        self._subscribe({record.id: contact.ids for record in self})
+        return True
+
+    def message_unfollow(self) -> bool:
+        """The current user stops following the records."""
+        contact = self.env.user.sudo().contact_id
+        return self.message_unsubscribe(contact.ids) if contact else True
 
     def message_unsubscribe(self, contact_ids: Sequence[int]) -> bool:
         """Stop contacts from following the records."""

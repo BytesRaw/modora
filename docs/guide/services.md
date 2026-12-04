@@ -282,6 +282,24 @@ domain leaves the cadence (when its step is done, or at the hourly check), and t
 logs each start, end and departure. Starting a cadence and doing a step's activities work in
 batch: the same queries for ten records or a thousand.
 
+**The inbox** (`mail.inbox`) lists what each user should look at: a mention, a record or
+activity assigned to them, a message on a record they follow, an activity due. The bell in
+the web client's top bar shows the unread count, kept live over the bus (`user:<id>`), and
+opens the item's record. Mentions are explicit, so a name in the text alone mentions nobody:
+
+```python
+loan.message_post("Can you call them, @Demo?", mention_ids=[demo.id])
+loan.with_user(demo).message_follow()     # the user's contact follows the record
+```
+
+The composer suggests users after `@` and sends their ids. A mention reaches only users who
+can read the record. Tracked `auth.user` fields (`user_id = fields.Many2one("auth.user",
+tracking=True)`) add an assignment item when they change, assigning an activity adds one, and
+the hourly `mail.activity._cron_due` adds one per activity on its due date. Each user chooses
+in their profile how to hear about items (`notify_by`): in the app only, one email per item,
+or a daily digest email of the day's items (`mail.inbox._cron_digest`). Emails link to the
+record through the `web.base_url` system parameter.
+
 **Templates** are `mail.template` records. Subjects and bodies use
 [minijinja](https://github.com/mitsuhiko/minijinja) syntax with `object` (the record),
 `user`, `ctx` and the helpers `format_date`, `format_datetime`, `format_amount` and

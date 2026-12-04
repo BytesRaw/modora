@@ -6,17 +6,21 @@ from modora.addons.mail.models.activity_kind import MailActivityKind
 from modora.addons.mail.models.bus import SysBusThreads
 from modora.addons.mail.models.cadence import MailCadence, MailCadenceStep
 from modora.addons.mail.models.follower import MailFollower
+from modora.addons.mail.models.inbox import MailInbox
 from modora.addons.mail.models.message import MailMessage
 from modora.addons.mail.models.message_change import MailMessageChange
 from modora.addons.mail.models.template import MailTemplate
 from modora.addons.mail.models.thread import MailThread
+from modora.addons.mail.models.user import AuthUserMail
 
 __all__ = [
+    "AuthUserMail",
     "MailActivity",
     "MailActivityKind",
     "MailCadence",
     "MailCadenceStep",
     "MailFollower",
+    "MailInbox",
     "MailMessage",
     "MailMessageChange",
     "MailTemplate",

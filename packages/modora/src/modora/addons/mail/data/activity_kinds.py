@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Default activity kinds, and the hourly check that stops cadences of records that left them.
+"""Default activity kinds, and the scheduled actions of activities, cadences and digests.
 
 Loaded on install only: administrators adapt the kinds and the schedule.
 """
@@ -22,4 +22,10 @@ RECORDS = [
     record("cron_cadence_check", "sys.cron", name="Stop cadences of records that left them",
            model="mail.cadence", method="_cron_check", interval_number=1,
            interval_type="hours"),
+    record("cron_activity_due", "sys.cron", name="Notify activities due",
+           model="mail.activity", method="_cron_due", interval_number=1,
+           interval_type="hours"),
+    record("cron_inbox_digest", "sys.cron", name="Send the daily notification digests",
+           model="mail.inbox", method="_cron_digest", interval_number=1,
+           interval_type="days"),
 ]  # fmt: skip

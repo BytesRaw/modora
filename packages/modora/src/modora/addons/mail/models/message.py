@@ -73,11 +73,15 @@ class MailMessage(models.Model):
         self.ensure_one()
         if self.email_from:
             return self.email_from
-        config = self.env["sys.config"].sudo()
-        default = config.get_param("mail.default_from")
         author = self.author_id
         if author.email:
             return email.utils.formataddr((author.name or "", author.email))
+        return self._default_sender()
+
+    @api.private
+    def _default_sender(self) -> str:
+        """The system's sender: ``mail.default_from``, else the company's address."""
+        default = self.env["sys.config"].sudo().get_param("mail.default_from")
         if default:
             return default
         company = self.env.company

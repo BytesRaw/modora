@@ -143,6 +143,18 @@ h1, h2, h3, h4 { letter-spacing: -0.01em; }
 .md-user-avatar-md { width: 30px; height: 30px; font-size: 12px; }
 .md-user-avatar-lg { width: 44px; height: 44px; font-size: 16px; }
 .md-user-popover { min-width: 240px; }
+.md-inbox-button { position: relative; }
+.md-inbox-badge { position: absolute; top: 3px; right: 1px; min-width: 17px; height: 17px; padding: 0 4px; border-radius: 999px; background: var(--md-danger, #d92d20); color: #fff; font-size: 10.5px; font-weight: 700; line-height: 17px; text-align: center; }
+.md-inbox-popover { width: min(380px, calc(100vw - 32px)); max-height: min(520px, 75vh); overflow-y: auto; }
+.md-inbox-head { display: flex; align-items: center; justify-content: space-between; padding: 6px 10px 8px; }
+.md-inbox-item { align-items: flex-start; border-left: 3px solid transparent; }
+.md-inbox-item > div { min-width: 0; flex: 1; }
+.md-inbox-item.md-unread { border-left-color: var(--md-primary); background: var(--md-hover); }
+.md-inbox-summary { display: flex; justify-content: space-between; gap: 8px; }
+.md-inbox-summary time, .md-inbox-record { color: var(--md-muted); font-size: 12px; white-space: nowrap; }
+.md-inbox-body { color: var(--md-muted); font-size: 12.5px; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.md-inbox-body p { margin: 0; }
+.md-inbox-empty { padding: 18px 10px; color: var(--md-muted); text-align: center; }
 .md-user-card { display: flex; align-items: center; gap: 12px; padding: 10px 10px 8px; }
 .md-user-card > div { display: flex; flex-direction: column; min-width: 0; }
 .md-user-card > div > span { color: var(--md-muted); font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; }
@@ -376,6 +388,8 @@ input[type="file"]::file-selector-button { margin-right: 8px; padding: 4px 10px;
 .md-chatter-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .md-chatter-followers { margin-left: auto; color: var(--md-muted); font-size: 0.9em; display: flex; gap: 6px; align-items: center; }
 .md-chatter-follow, .md-composer { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-start; }
+.md-mention-list { display: flex; flex-wrap: wrap; gap: 6px; flex-basis: 100%; }
+.md-following { color: var(--md-accent-text); border-color: var(--md-primary); }
 .md-composer textarea { flex: 1 1 320px; min-height: 64px; }
 .md-composer input { flex: 1 1 200px; }
 .md-messages, .md-activities { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
