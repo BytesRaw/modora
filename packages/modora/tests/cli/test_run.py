@@ -118,6 +118,21 @@ def test_run_options(cli, db_urls, monkeypatch):
     assert cli("run", "--server", "nginx", ok=False).exit_code == 1
 
 
+def test_run_takes_the_admin_password_from_the_environment(cli, db_urls, monkeypatch):
+    """A container creates its database with `modora run -i …` and MODORA_ADMIN_PASSWORD."""
+    import modora.http.serve
+
+    monkeypatch.setattr(modora.http.serve, "serve", lambda config, server: None)
+    monkeypatch.setenv("MODORA_ADMIN_PASSWORD", "from-env")
+    url = db_urls("envpw")
+    assert "password" not in cli("run", "-d", url, "-i", "base").output
+    registry = Loader(url).registry()
+    with registry.environment() as env:
+        assert env["auth.user"]._authenticate("admin", "from-env") == env.ref("base.user_admin").id
+    registry.database.dispose()
+    assert "password" not in cli("run", "-d", url, "-i", "base").output  # already initialized
+
+
 @pytest.mark.slow
 def test_run_serves_rpc(cli, db_urls, tmp_path: Path):
     url = db_urls("served")

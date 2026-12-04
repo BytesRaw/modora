@@ -109,8 +109,12 @@ Versions follow [Semantic Versioning](https://semver.org/).
    wheel in a clean environment, publishes to PyPI (environment `pypi`) and attaches the
    files to the release. It fails without publishing if the tag, the version and the
    changelog do not agree.
+5. The same workflow builds the container image (`Dockerfile`), runs `docker/smoke.sh` on it,
+   and pushes it for `linux/amd64` and `linux/arm64` to `ghcr.io/bytesraw/modora`, tagged
+   with the version (`0.1.0`), its minor series (`0.1`) and `latest`. After the very first
+   push, make the `modora` package public in the organization's package settings.
 
-To check the build without publishing, run the workflow by hand (Actions > Release > Run
+To check the build (and the image) without publishing, run the workflow by hand (Actions > Release > Run
 workflow).
 
 ## 6. Reporting security issues

@@ -27,6 +27,13 @@ public APIs and a patch version (0.x.y) only fixes bugs.
   with a model (fields, a computed field, a constraint, actions, list/form/search views), its
   access rule, menus, tests and a README; it installs and its tests pass as generated.
 - `modora.db.errors.ConnectionLost` and `Cursor.fetch_column()`.
+- **Container image** (`Dockerfile`, published to `ghcr.io/bytesraw/modora` with each
+  release for `linux/amd64` and `linux/arm64`): Granian, the built-in addons and the
+  PostgreSQL driver, run as a non-root user with a health check; `docker/compose.yaml` runs it
+  with PostgreSQL and a job worker. Documented in the new Docker page, with a production
+  configuration guide (workers, connections, PostgreSQL settings, limits) in Deployment.
+- `modora run -i …` takes the password of the `admin` user of a database it creates from
+  `MODORA_ADMIN_PASSWORD`, like `modora db init`.
 
 ## [0.1.0] - 2026-11-30
 

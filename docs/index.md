@@ -61,7 +61,7 @@ modora scaffold library && modora run -d demo --addons-path addons -i library
   module of your own with views, tests and an API.
 * Building modules: the [ORM](guide/orm.md), [module](guide/modules.md) and
   [view](reference/ui.md) guides.
-* Running it: [deployment](deployment.md).
+* Running it: [deployment](deployment.md), or [Docker](docker.md).
 
 ```{toctree}
 :hidden:
@@ -80,6 +80,7 @@ reference/ui
 guide/services
 guide/testing
 deployment
+docker
 ```
 
 ```{toctree}

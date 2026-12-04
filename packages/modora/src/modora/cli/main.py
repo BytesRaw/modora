@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import contextlib
 import logging
+import os
 import shutil
 import sys
 from collections.abc import Iterator
@@ -607,10 +608,12 @@ def run(
             if not loader.is_initialized():
                 import secrets
 
-                password = secrets.token_urlsafe(12)
+                given = os.environ.get("MODORA_ADMIN_PASSWORD")
+                password = given or secrets.token_urlsafe(12)
                 with loader.init(install or []).environment() as env:
                     env.ref("base.user_admin").write({"password": password})
-                typer.echo(f"admin login: admin, password: {password}", err=True)
+                if not given:
+                    typer.echo(f"admin login: admin, password: {password}", err=True)
             elif install:
                 loader.install(install)
             if upgrade:

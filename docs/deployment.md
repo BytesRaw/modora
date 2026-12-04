@@ -10,6 +10,10 @@ database.
                                                                                      └──► file store (data_dir)
 ```
 
+This page installs Modora in a Python environment managed by systemd. To run it in
+containers instead, see [Docker](docker.md): the configuration and sizing advice below applies
+to both.
+
 ## Requirements
 
 * Linux, macOS or Windows with Python 3.13 or later.
@@ -146,6 +150,80 @@ WantedBy=multi-user.target
 
 Logs go to standard error, so `journalctl -u modora-acme` shows them.
 
+## Production configuration
+
+### HTTP workers and memory
+
+Each HTTP worker is a process with its own copy of the loaded code and of the registry of
+every database it has served. Python code holds one CPU core at a time per process, so the
+number of workers sets how many requests compute at once; the threads of a worker mostly
+wait on the database.
+
+* Start with `workers` = the number of CPU cores of the machine, minus what PostgreSQL and
+  the job workers need when they run on it.
+* Measure the memory of the processes under a typical load (`ps -o rss`, `systemctl status`,
+  `docker stats`) and keep a margin: imports and reports allocate while they run.
+* A worker that dies is replaced, but the requests it was serving fail. If workers are
+  killed for lack of memory, run fewer or give the machine more.
+
+### Database connections
+
+Each process keeps a connection pool per database it serves: 5 connections kept open and up
+to 10 more under load. A request uses one connection from start to end, a job worker thread
+one while it runs a job, and each process one to listen for notifications (new jobs, browser
+notifications). At most:
+
+```text
+connections = databases × (HTTP workers + job worker processes) × 15
+```
+
+Keep PostgreSQL's `max_connections` above that number, with room for maintenance and backup
+sessions. Two web workers and a job process on one database stay under 50; PostgreSQL's
+default of 100 suffices for most single-server installs.
+
+A connection pooler in front of PostgreSQL (PgBouncer) must use **session** pooling:
+notifications use `LISTEN`, and psycopg prepares frequent statements on its connection.
+
+### PostgreSQL
+
+The default PostgreSQL settings suit a small machine. On a server dedicated to it, a starting
+point (`postgresql.conf`, or `postgres -c name=value` in a container):
+
+| Setting | Starting point | Why |
+|---|---|---|
+| `shared_buffers` | 25% of RAM | PostgreSQL's own cache. |
+| `effective_cache_size` | 50–75% of RAM | What the planner may count on from the OS cache. |
+| `work_mem` | 16–64 MB | Per sort or hash, per query: large lists, group-bys and imports. |
+| `maintenance_work_mem` | 256 MB–1 GB | Index builds during installs and upgrades, vacuum. |
+| `random_page_cost` | 1.1 on SSDs | Index scans cost little more than sequential reads there. |
+| `max_wal_size` | 2–4 GB | Fewer checkpoints during large imports and upgrades. |
+| `max_connections` | see above | |
+
+Keep autovacuum on (the default). The `pg_stat_statements` extension shows which statements
+take the time if a database becomes slow.
+
+### Requests and timeouts
+
+* `max_request_size` (default 128 MB) limits uploads and imports; set the proxy's limit
+  (`client_max_body_size` for nginx) to the same value.
+* Long requests (large exports, reports of many records, imports) can take minutes: the
+  proxy's read timeout must allow them (`proxy_read_timeout 300s` above). Slow work that users
+  need not wait for belongs in jobs.
+* WebSocket connections stay open: give `/websocket` a long timeout at the proxy.
+
+### Logs
+
+Modora logs to standard error (`log_level`: `info` in production, `debug` for a
+diagnosis, which also logs every request). systemd's journal and Docker collect it; forward
+it from there to your log system.
+
+### Secrets
+
+The configuration file holds the database password: make it readable by the service's user
+only (`chmod 600`), or set `MODORA_DB_URL` from the service manager's secret store. Never
+commit it to a module's repository. Each database's email password lives in its system
+parameters; restrict Settings › Technical to administrators.
+
 ## Reverse proxy
 
 The proxy terminates TLS, forwards requests and upgrades `/websocket` connections. With
@@ -260,5 +338,7 @@ separate environments.
 * [ ] The `admin` password changed; users in the groups they need, no more.
 * [ ] At least one job worker running.
 * [ ] `data_dir` on persistent storage, backed up with the database.
+* [ ] `workers` and PostgreSQL's `max_connections` sized together
+      ([Production configuration](#production-configuration)).
 * [ ] Never `--dev` in production: `reload` watches files and `debug` sends tracebacks to
       clients.

@@ -1,0 +1,71 @@
+# SPDX-License-Identifier: Apache-2.0
+#
+# Modora with PostgreSQL: an HTTP service, a job worker service and the database
+# (docs/docker.md). Put the secrets in a `.env` file next to this one:
+#
+#   POSTGRES_PASSWORD=a-long-random-password      (letters, digits, - and _ only: it goes in a URL)
+#   MODORA_ADMIN_PASSWORD=the-first-admin-password
+#
+# then `docker compose up -d` and open http://localhost:8069 (sign in as admin). The first
+# start creates the database and installs the modules of `run -i …` below.
+
+name: modora
+
+x-modora: &modora
+  image: ${MODORA_IMAGE:-ghcr.io/bytesraw/modora:latest}
+  restart: unless-stopped
+  environment:
+    MODORA_DB_URL: postgresql://modora:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@db:5432/modora
+    MODORA_DBFILTER: ^modora$
+    MODORA_LIST_DB: "false"
+    # the published port below is reached by a reverse proxy on this host, which sets the
+    # X-Forwarded-* headers (docs/deployment.md); without one, set it to "false"
+    MODORA_PROXY_MODE: "true"
+    MODORA_WORKERS: "2"
+    MODORA_ADMIN_PASSWORD: ${MODORA_ADMIN_PASSWORD:?set MODORA_ADMIN_PASSWORD in .env}
+  volumes:
+    - modora-data:/var/lib/modora
+    # - ./addons:/mnt/addons:ro      # addons from a folder (or install them in a derived image)
+
+services:
+  web:
+    <<: *modora
+    # creates and initializes the database on the first start; later starts find the modules
+    # installed and serve at once. Repeat -i for more modules.
+    command: ["run", "-i", "contact"]
+    ports:
+      - "127.0.0.1:${MODORA_PORT:-8069}:8069"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  jobs:
+    <<: *modora
+    command: ["jobs", "--concurrency", "2"]
+    healthcheck:
+      disable: true
+    depends_on:
+      web:
+        condition: service_healthy   # the database exists once the server answers
+
+  db:
+    image: postgres:18
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: modora
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: postgres
+    # sized for a small server; see "PostgreSQL" in docs/deployment.md
+    command: >-
+      postgres -c shared_buffers=512MB -c effective_cache_size=1536MB -c max_connections=100
+    volumes:
+      - postgres-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "modora", "-d", "postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+volumes:
+  modora-data:
+  postgres-data:

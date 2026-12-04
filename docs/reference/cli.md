@@ -30,7 +30,7 @@ match `dbfilter`.
 | `-p`, `--port`; `--host` | Where to listen (default `127.0.0.1:8069`). |
 | `--server` | `granian` (default) or `uvicorn`. |
 | `--dev reload`, `--dev debug` | Restart when Python files change; send tracebacks in error responses. Development only. |
-| `-i`, `--install`; `-u`, `--upgrade` | Install or upgrade modules first (repeatable). Creates and initializes the database if needed. |
+| `-i`, `--install`; `-u`, `--upgrade` | Install or upgrade modules first (repeatable). Creates and initializes the database if needed, with `MODORA_ADMIN_PASSWORD` as the `admin` password (else a random one, printed). |
 | `--with-demo` / `--without-demo` | Demo data for modules installed now. |
 | `--job-workers N` | Job worker threads in the server process. |
 | `--build` / `--no-build` | In a source checkout: build the web client first (default: when missing or out of date). |
@@ -156,5 +156,5 @@ Other environment variables:
 | Variable | Meaning |
 |---|---|
 | `MODORA_CONFIG` | The configuration file. |
-| `MODORA_ADMIN_PASSWORD` | The admin password used by `modora db init`. |
+| `MODORA_ADMIN_PASSWORD` | The admin password of a database created by `modora db init` or `modora run -i`. |
 | `MODORA_TEST_PG_URL`, `MODORA_TEST_DB` | PostgreSQL for the pytest plugin ([testing](../guide/testing.md#with-pytest)). |

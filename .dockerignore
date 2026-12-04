@@ -1,0 +1,16 @@
+# The image is built from these files only (Dockerfile): an allow-list keeps local virtual
+# environments, databases, node_modules and build output out of the build context.
+*
+!pyproject.toml
+!uv.lock
+!packages/modora/
+!addons/*/pyproject.toml
+!frontend/
+!docker/modora.conf
+
+**/__pycache__
+**/node_modules
+packages/modora/tests
+packages/modora/src/modora/addons/web/static/dist
+frontend/test-results
+frontend/e2e
