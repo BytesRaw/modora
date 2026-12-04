@@ -358,7 +358,7 @@ class Query:
         if field is None:
             raise ValueError(f"invalid field {model._name}.{name} in domain")
         if rest:
-            if field.type == "many2one" and field.store:
+            if field.type == "many2one" and field.store and not field.per_company:
                 target = self.join_many2one(alias, field)
                 return self._condition(model.env[field.comodel_name], target, rest, op, value)
             if field.relational:
@@ -379,6 +379,9 @@ class Query:
     def _convert(self, model: BaseModel, field: Field[Any], value: Any) -> Any:
         if field.translate:  # compared with the text of the language
             return value if isinstance(value, str) else str(value)
+        if field.per_company:  # compared with the current company's JSON value
+            cached = type(field).convert_to_cache(field, value, model, validate=False)
+            return field.value_to_column(cached)
         return field.convert_to_column(field.convert_to_cache(value, model, validate=False))
 
     def _column(self, model: BaseModel, field: Field[Any], column: Any, op: str, value: Any) -> Any:
@@ -468,7 +471,7 @@ class Query:
     def _many2one(
         self, model: BaseModel, alias: sa.FromClause, field: Field[Any], op: str, value: Any
     ) -> Any:
-        column = alias.c[field.name]
+        column = _value_column(model, field, alias.c[field.name])
         comodel = model.env[field.comodel_name]
         if op in ("any", "not any"):
             sub = Query(comodel, self._unique_alias(comodel._table), self)
@@ -581,7 +584,7 @@ class Query:
         field = model._fields.get(name)
         if field is None:
             raise ValueError(f"invalid field {model._name}.{name} in order")
-        if field.type == "many2one" and field.store:
+        if field.type == "many2one" and field.store and not field.per_company:
             target = self.join_many2one(alias, field)
             comodel = model.env[field.comodel_name]
             if rest:
@@ -618,7 +621,18 @@ class Query:
 
 def _value_column(model: BaseModel, field: Field[Any], column: Any) -> Any:
     """The SQL value of a field: for translated fields, the text of the environment's
-    language, else the source text."""
+    language, else the source text; for ``per_company`` fields, the current company's value."""
+    if field.per_company:
+        from modora.orm.fields import company_key
+
+        item = column[company_key(model.env)]
+        if field.type in ("integer", "many2one"):
+            return item.as_integer()
+        if field.type in ("float", "monetary"):
+            return item.as_float()
+        if field.type == "boolean":
+            return item.as_boolean()
+        return item.as_string()
     if not field.translate:
         return column
     from modora.orm.fields import SOURCE_LANG

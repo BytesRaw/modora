@@ -372,3 +372,38 @@ def test_company_changes_reach_cached_sessions(server, client, login, env):
     demo.company_id = other
     env.cr.commit()
     assert client.get("/web/session/info").json()["company_id"] == other.id
+
+
+def test_company_switcher(client, login, env):
+    """P11.6: a session chooses its companies; the choice holds for its later requests."""
+    admin = env.ref("base.user_admin")
+    main = env.ref("base.main_company")
+    branch = env["org.company"].create({"name": "Branch"})
+    admin.write({"company_ids": [("link", branch.id)]})
+    env.cr.commit()
+    try:
+        info = login(client, "admin", ADMIN_PASSWORD)
+        assert info["company_ids"] == [main.id]
+        assert {c["id"] for c in info["allowed_companies"]} == {main.id, branch.id}
+        response = client.post("/web/session/companies", json={"company_ids": [branch.id, main.id]})
+        assert response.status_code == 200, response.text
+        assert (response.json()["company_id"], response.json()["company_ids"]) == (
+            branch.id, [branch.id, main.id]
+        )  # fmt: skip
+        info = client.get("/web/session/info").json()  # kept with the session
+        assert (info["company_id"], info["company_ids"]) == (branch.id, [branch.id, main.id])
+        other = env["org.company"].create({"name": "Not mine"})
+        env.cr.commit()
+        refused = client.post("/web/session/companies", json={"company_ids": [other.id]})
+        assert refused.status_code == 403
+        assert client.post("/web/session/companies", json={"company_ids": []}).status_code == 400
+        # the user loses the branch: the session forgets the choice
+        env.invalidate_all()
+        admin.write({"company_ids": [("unlink", branch.id)]})
+        env.cr.commit()
+        info = client.get("/web/session/info").json()
+        assert (info["company_id"], info["company_ids"]) == (main.id, [main.id])
+    finally:
+        env.invalidate_all()
+        admin.write({"company_ids": [("unlink", branch.id)]})
+        env.cr.commit()

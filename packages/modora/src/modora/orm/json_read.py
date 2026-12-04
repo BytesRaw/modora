@@ -187,7 +187,12 @@ def search_read_json(
         field = model._fields.get(name)
         if field is None:
             return None  # the regular path reports the error
-        if not field.column or field.type not in ELIGIBLE_TYPES or field.translate:
+        if (
+            not field.column
+            or field.type not in ELIGIBLE_TYPES
+            or field.translate
+            or field.per_company
+        ):
             return None
         if (field.groups or field.private) and not env.su:
             return None

@@ -132,6 +132,8 @@ Parameters every field accepts:
 | `compute`, `store`, `inverse`, `search`, `depends`, `precompute` | Computed fields, below. |
 | `related` | A path such as `"author_id.name"`, below. |
 | `translate` | One text per language (`Char`, `Text`, `Html`); see [translations](services.md#translations). |
+| `per_company` | One value per company (scalar and Many2one fields): records read and write the value of `env.company`. |
+| `same_company` | `Many2one` only: the linked record must belong to the record's company, or to none. |
 | `domain`, `context` | Relational fields: the records a client may pick, and the context it uses. |
 
 Empty values read as `None` for text, dates, selections and JSON, `0` or `0.0` for numbers,
@@ -192,6 +194,29 @@ books.mapped(lambda b: b.price * 2)
 books.sorted("pages", reverse=True)            # or sorted(key=lambda b: …)
 books.grouped("author_id")                     # {author: books of that author, …}
 ```
+
+### Several companies
+
+A user works in their default company and may be allowed others (`company_ids`). The web
+client's company switcher picks the current company (`env.company`) and the companies whose
+records are shown too (`env.companies`, from the context's `allowed_company_ids`).
+
+```python
+class Supply(models.Model):
+    _name = "library.supply"
+
+    company_id = fields.Many2one("org.company")
+    cost = fields.Float(per_company=True)                 # one cost per company
+    supplier_id = fields.Many2one("library.supplier", same_company=True)
+
+supply.with_company(paris).cost = 12.0                     # Paris's cost only
+supply.with_company(lyon).cost                              # Lyon's cost (0.0 if none)
+```
+
+A `per_company` value is stored with the row (JSON keyed by company id), so reading it costs
+no query of its own, and searching or sorting on it uses the current company's value.
+`same_company=True` refuses (with a `ValidationError`) a link to a record of another company,
+checked for the whole batch on `create` and `write`.
 
 ### Changing the environment
 

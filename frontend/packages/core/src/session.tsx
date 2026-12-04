@@ -19,6 +19,8 @@ export interface SessionInfo {
   is_admin: boolean;
   company_id: number | null;
   allowed_companies: { id: number; name: string }[];
+  /** The companies the session works with; the first is the current one. */
+  company_ids?: number[];
   csrf_token: string;
   server_version: string;
   registry_sequence: number;
@@ -42,8 +44,19 @@ export function applySession(info: SessionInfo): void {
     lang: info.lang ?? "en_US",
     tz: info.tz ?? "UTC",
     uid: info.uid,
-    ...(info.company_id ? { allowed_company_ids: [info.company_id] } : {}),
+    ...(info.company_ids?.length
+      ? { allowed_company_ids: info.company_ids }
+      : info.company_id
+        ? { allowed_company_ids: [info.company_id] }
+        : {}),
   };
+}
+
+/** Choose the companies the session works with (the first is the current one). */
+export async function switchCompanies(companyIds: number[]): Promise<SessionInfo> {
+  const info = await jsonRequest<SessionInfo>("/web/session/companies", { company_ids: companyIds });
+  applySession(info);
+  return info;
 }
 
 /** The session, or `null` when nobody is logged in. */

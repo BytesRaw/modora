@@ -133,6 +133,10 @@ class ClientMethods:
                 description["related"] = field.related
             if field.translate:
                 description["translate"] = True
+            if field.per_company:
+                description["per_company"] = True
+            if getattr(field, "same_company", False):
+                description["same_company"] = True
             if wanted is not None:
                 description = {k: v for k, v in description.items() if k in wanted}
             result[name] = description

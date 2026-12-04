@@ -110,6 +110,9 @@ def sync_schema(registry: Registry, cr: Cursor) -> list[str]:
         ]
         for table in rebuild:
             _sqlite_rebuild(cr, table, sa.inspect(cr.connection))
+            for column in table.columns:
+                if column.info.get("per_company"):  # converts only values still plain
+                    _company_column(cr, table, column, dialect.name)
     if recorder.statements:
         _logger.info("schema sync ran %d DDL statements", len(recorder.statements))
     return recorder.statements
@@ -157,7 +160,22 @@ def _alter_table(
         if column.primary_key:
             continue
         family, target = _family(current["type"]), _family(column.type)
-        if family == "string" and target == "json":
+        if target == "json" and family != "json" and column.info.get("per_company"):
+            # a field became per_company: its values become the main company's (a Many2one
+            # loses its foreign key; SQLite drops it by a rebuild, then converts the values)
+            linked = [
+                fk for fk in inspector.get_foreign_keys(table.name)
+                if fk["constrained_columns"] == [column.name]
+            ]  # fmt: skip
+            if linked and dialect != "postgresql":
+                needs_rebuild = True
+                continue
+            for fk in linked:
+                if fk.get("name"):
+                    _try(cr, sa.text(f"ALTER TABLE {quoted} DROP CONSTRAINT "
+                                     f"{_quote(connection, fk['name'])}"))  # fmt: skip
+            _company_column(cr, table, column, dialect)
+        elif family == "string" and target == "json":
             # a text field became translated: its text becomes the source text
             _translate_column(cr, table, column, dialect)
         elif family != target and dialect == "postgresql":
@@ -455,6 +473,41 @@ def drop_columns(cr: Cursor, table_name: str, columns: Iterable[str]) -> list[st
     _sqlite_rebuild(cr, table, inspector, drop=columns)
     statements.append(f"-- rebuilt {table_name} without {', '.join(columns)}")
     return statements
+
+
+def _company_column(cr: Cursor, table: sa.Table, column: sa.Column[Any], dialect: str) -> None:
+    """Turn the values of a column into ``{"<main company id>": value}`` objects (PostgreSQL
+    also changes the column type to ``jsonb``)."""
+    connection = cr.connection
+    companies = sa.table("org_company", sa.column("id", sa.Integer()))
+    found = (
+        cr.execute(sa.select(sa.func.min(companies.c.id))).scalar()
+        if sa.inspect(connection).has_table("org_company")
+        else None
+    )
+    key = str(int(found or 0))  # an integer: safe to inline in the DDL below
+    quoted, name = _quote(connection, table.name), _quote(connection, column.name)
+    if dialect == "postgresql":
+        statement = (
+            f"ALTER TABLE {quoted} ALTER COLUMN {name} TYPE jsonb USING "
+            f"CASE WHEN {name} IS NULL THEN NULL ELSE jsonb_build_object('{key}', {name}) END"
+        )
+        _try(cr, sa.text(statement))
+        return
+    values = sa.table(table.name, sa.column(column.name))
+    value = values.c[column.name]
+    _try(
+        cr,
+        sa.update(values)
+        .where(
+            value.is_not(None),
+            sa.or_(
+                sa.func.json_valid(sa.cast(value, sa.Text())) == 0,
+                sa.func.json_type(sa.cast(value, sa.Text())) != "object",
+            ),
+        )
+        .values({column.name: sa.func.json_object(key, value)}),
+    )
 
 
 def _translate_column(cr: Cursor, table: sa.Table, column: sa.Column[Any], dialect: str) -> None:

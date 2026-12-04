@@ -13,7 +13,7 @@
 | Phase | Goal | Milestone | Status |
 |---|---|---|---|
 | P0–P10 | Framework 0.1 (decisions → release) | M1–M5 | ☑ done, see *Completed* below (P8.4 dropped) |
-| P11 | Platform foundations | **M6: platform services an app needs** | ◐ (6/15) |
+| P11 | Platform foundations | **M6: platform services an app needs** | ◐ (7/15) |
 | P12 | Client: analysis views and productivity | **M7: pivot, graph, calendar, dashboards, command palette** | ☐ (0/10) |
 | P13 | CRM, the first full app | **M8: capture → qualify → win, with forecast** | ☐ (0/12) |
 | P14 | Release 0.2 | **M9: `modora` 0.2.0 with CRM on PyPI** | ☐ (0/3) |
@@ -50,7 +50,7 @@ What every business app needs from the platform, built once and generic, so CRM 
 
 **Users and security**
 - [x] **P11.5 Account lifecycle.** Invitations and password reset by email (single-use, expiring, hashed tokens), login throttling per login and address, TOTP two-factor and passkeys (WebAuthn), sign-in through any OpenID Connect provider, and API key scopes (read-only, allowed models). *Done when:* invite → set password → enable TOTP → sign in works in the browser, and a scoped key cannot write.
-- [ ] **P11.6 Multi-company.** A company switcher in the client (several allowed companies at once), `Many2one(same_company=True)` checked in batch on create/write, and `per_company=True` fields whose value differs by company (stored as JSON keyed by company id, read in the same query). *Done when:* a record cannot link a record of another company, and a per-company value reads differently under each company.
+- [x] **P11.6 Multi-company.** A company switcher in the client (several allowed companies at once), `Many2one(same_company=True)` checked in batch on create/write, and `per_company=True` fields whose value differs by company (stored as JSON keyed by company id, read in the same query). *Done when:* a record cannot link a record of another company, and a per-company value reads differently under each company.
 - [ ] **P11.7 Audit log.** `sys.audit` keeps security-relevant events (sign-ins, failed sign-ins, group and access changes, settings, exports, deletions on models that opt in) with the user, address and changed values, appended in the request's transaction; a retention cron prunes it. *Done when:* the events above are recorded and listed in Settings › Technical.
 
 **Configuration and customization**

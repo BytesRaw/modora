@@ -21,6 +21,11 @@ public APIs and a patch version (0.x.y) only fixes bugs.
 - `modora test --help` failed with a markup error.
 
 ### Added
+- **Multi-company** (P11.6): `per_company=True` fields hold one value per company (JSON keyed
+  by company id, read with the row; searched, sorted and grouped by the current company's
+  value), `Many2one(same_company=True)` refuses links to another company's records (checked in
+  batch), and a company switcher in the web client's top bar chooses the current company and
+  the companies shown too (`POST /web/session/companies`, kept with the session).
 - **Account lifecycle** (P11.5): invitations and password resets by email (single-use, expiring,
   hashed tokens) and the pages to choose the password; sign-in throttling per login and per
   address (429 with `Retry-After`); two-factor sign-in with authenticator app codes (TOTP);

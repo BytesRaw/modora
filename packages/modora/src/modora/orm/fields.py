@@ -26,6 +26,7 @@ from sqlalchemy.dialects.postgresql import JSONB
 
 from modora.exceptions import ValidationError
 from modora.orm.commands import normalize_commands
+from modora.tools import json
 
 if TYPE_CHECKING:
     from modora.orm.models import BaseModel
@@ -71,6 +72,7 @@ _BASE_ATTRS: dict[str, Any] = {
     "depends": None,
     "precompute": False,
     "translate": False,
+    "per_company": False,
     "prefetch": None,  # resolved in setup
     "tracking": False,
 }
@@ -81,6 +83,21 @@ UNTRACKABLE = frozenset({"one2many", "many2many", "binary", "json"})
 
 SOURCE_LANG = "en_US"
 """The language of source texts (code, views, data files) and the fallback of translations."""
+
+
+PER_COMPANY_TYPES = frozenset(
+    {"char", "text", "html", "selection", "integer", "float", "monetary", "boolean", "date",
+     "datetime", "many2one"}
+)  # fmt: skip
+"""Field types that can hold one value per company (``per_company=True``)."""
+
+
+def company_key(env: Any) -> str:
+    """The key of the current company in the values of ``per_company`` fields."""
+    ids = env.context.get("allowed_company_ids")
+    if ids:
+        return str(ids[0])
+    return str(env.company.id or 0)
 
 
 def TRANSLATED_TYPE() -> sa.types.TypeEngine[Any]:
@@ -118,11 +135,18 @@ class Field[T]:
     depends: tuple[str, ...]
     precompute: bool
     translate: bool
+    per_company: bool
+    """The field holds one value per company (JSON keyed by company id): records read and
+    write the value of their environment's current company."""
     prefetch: bool
     tracking: bool
     """Changes made by ``write`` are logged on the record's thread (models inheriting
     ``mail.thread``, :meth:`BaseModel._track_changes`)."""
     column: bool
+    value_to_column: Callable[[Any], Any]
+    """(``per_company`` fields) one company's cache value → its JSON value."""
+    value_from_column: Callable[[Any], Any]
+    """(``per_company`` fields) one company's JSON value → its cache value."""
     # relational attributes (set by the relational subclasses; declared here for typing)
     comodel_name: Any = None
     inverse_name: Any = None
@@ -197,10 +221,81 @@ class Field[T]:
         self.column = bool(self.store and self.has_column)
         if self.translate and not isinstance(self, _String):
             raise TypeError(f"{self}: only Char, Text and Html fields can be translated")
+        if self.per_company:
+            self._setup_per_company()
         if self.precompute and not (self.compute and self.store):
             raise TypeError(f"{self}: precompute=True needs a stored computed field")
         if self.tracking and (self.type in UNTRACKABLE or not self.store):
             raise TypeError(f"{self}: tracking=True needs a stored scalar or many2one field")
+
+    def _setup_per_company(self) -> None:
+        """Wrap the value conversions of this field so its cache holds
+        ``{company id: value}`` and records see the value of their current company."""
+        if self.type not in PER_COMPANY_TYPES:
+            raise TypeError(f"{self}: per_company=True needs a scalar or many2one field")
+        if self.compute or self.related or not self.store or self.required or self.translate:
+            raise TypeError(f"{self}: per_company fields are stored, not computed, not required "
+                            "and not translated")  # fmt: skip
+        if self.index or self.tracking:
+            raise TypeError(f"{self}: per_company fields cannot be indexed or tracked")
+        cls = type(self)
+        base_cache = cls.convert_to_cache.__get__(self)
+        base_to_column = cls.convert_to_column.__get__(self)
+        base_from_column = cls.convert_from_column.__get__(self)
+        base_record = cls.convert_to_record.__get__(self)
+        many2one = self.type == "many2one"
+
+        def to_json(value: Any) -> Any:
+            value = base_to_column(value)
+            return value.isoformat() if isinstance(value, date) else value
+
+        def convert_to_cache(value: Any, record: BaseModel, validate: bool = True) -> Any:
+            if isinstance(value, dict):
+                values = {
+                    str(key): base_cache(item, record, validate) for key, item in value.items()
+                }
+                return {key: item for key, item in values.items() if item is not None} or None
+            cached = base_cache(value, record, validate)
+            return None if cached is None else {company_key(record.env): cached}
+
+        def convert_to_record(value: Any, record: BaseModel) -> Any:
+            item = value.get(company_key(record.env)) if isinstance(value, dict) else None
+            if many2one:  # no prefetch over the other records' values (they are dicts)
+                comodel = record.env[self.comodel_name]
+                return comodel._browse(record.env, (item,) if item else (), (item,) if item else ())
+            return base_record(item, record)
+
+        def convert_to_column(value: Any) -> Any:
+            if not isinstance(value, dict):
+                return None
+            return {key: to_json(item) for key, item in value.items()} or None
+
+        def convert_from_column(value: Any) -> Any:
+            if isinstance(value, str):  # SQLite may hand back the JSON text
+                value = json.loads(value)
+            if not isinstance(value, dict):
+                return None
+            values = {str(key): base_from_column(item) for key, item in value.items()}
+            return {key: item for key, item in values.items() if item is not None} or None
+
+        self.convert_to_cache = convert_to_cache  # type: ignore[method-assign]
+        self.convert_to_record = convert_to_record  # type: ignore[method-assign]
+        self.convert_to_column = convert_to_column  # type: ignore[method-assign]
+        self.convert_from_column = convert_from_column  # type: ignore[method-assign]
+        self.value_to_column = to_json
+        self.value_from_column = base_from_column
+
+    def merge_company(self, current: Any, value: Any, record: BaseModel) -> Any:
+        """The cache value of a ``per_company`` field after writing ``value`` for the current
+        company over ``current`` (an empty value removes that company's value)."""
+        cached = type(self).convert_to_cache(self, value, record)
+        values: dict[str, Any] = dict(current) if isinstance(current, dict) else {}
+        key = company_key(record.env)
+        if cached is None:
+            values.pop(key, None)
+        else:
+            values[key] = cached
+        return values or None
 
     def setup_full(self, model_cls: type[BaseModel], registry: Registry) -> None:
         """Second setup pass: resolve related fields and compute dependencies."""
@@ -301,9 +396,10 @@ class Field[T]:
     def sa_column(self) -> sa.Column[Any]:
         return sa.Column(
             self.name,
-            TRANSLATED_TYPE() if self.translate else self.sa_type(),
+            TRANSLATED_TYPE() if self.translate or self.per_company else self.sa_type(),
             nullable=not (self.required and not self.compute),
             index=False,  # indexes are declared explicitly with stable names
+            info={"per_company": True} if self.per_company else {},
         )
 
     # ------------------------------------------------------------ value conversion
@@ -954,7 +1050,12 @@ class Many2one(_Relational):
     _extra_attrs: ClassVar[dict[str, Any]] = {
         **_Relational._extra_attrs,
         "ondelete": None,
+        "same_company": False,
     }
+    ondelete: str
+    same_company: bool
+    """The linked record must belong to the record's company (or to none): checked in batch
+    by ``create`` and ``write``. On a ``per_company`` field, to the current company."""
 
     def __init__(
         self, comodel_name: str | None = None, string: str | None = None, **kwargs: Any

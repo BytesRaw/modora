@@ -153,6 +153,10 @@ h1, h2, h3, h4 { letter-spacing: -0.01em; }
 .md-login-alt { display: flex; flex-direction: column; gap: 8px; align-items: stretch; }
 .md-login-alt .md-link { align-self: center; }
 a.md-button.md-block { text-align: center; text-decoration: none; }
+.md-company { display: inline-flex; align-items: center; gap: 6px; max-width: 220px; padding: 5px 10px; border: 1px solid var(--md-border); border-radius: 999px; background: none; color: var(--md-text); cursor: pointer; }
+.md-company:hover, .md-company[data-state="open"] { background: var(--md-hover); }
+.md-company-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 550; }
+.md-company-more { color: var(--md-muted); font-size: 12px; }
 .md-inbox-button { position: relative; }
 .md-inbox-badge { position: absolute; top: 3px; right: 1px; min-width: 17px; height: 17px; padding: 0 4px; border-radius: 999px; background: var(--md-danger, #d92d20); color: #fff; font-size: 10.5px; font-weight: 700; line-height: 17px; text-align: center; }
 .md-inbox-popover { width: min(380px, calc(100vw - 32px)); max-height: min(520px, 75vh); overflow-y: auto; }
@@ -376,6 +380,7 @@ input[type="file"]::file-selector-button { margin-right: 8px; padding: 4px 10px;
   .md-scrim { display: block; position: fixed; inset: 0; z-index: 30; background: rgba(10, 12, 18, 0.4); }
   .md-user-name { display: none; }
   .md-user { padding: 4px; }
+  .md-company { max-width: 120px; }
   .md-row { grid-template-columns: 1fr; gap: 4px; }
   .md-sheet { padding: 16px; }
   .md-search { min-width: 100%; order: 3; }

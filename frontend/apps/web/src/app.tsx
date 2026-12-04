@@ -55,6 +55,7 @@ import {
   UserIcon,
 } from "./icons";
 import { AppIcon, Avatar } from "./avatar";
+import { CompanySwitcher } from "./companies";
 import { Inbox } from "./inbox";
 import { Login } from "./login";
 import { ProfileDialog } from "./profile";
@@ -310,6 +311,7 @@ function Topbar({ path, onToggleSidebar }: { path: Menu[]; onToggleSidebar?: () 
           </span>
         )}
       </div>
+      <CompanySwitcher />
       {hasMail ? <Inbox /> : null}
       <UserMenu />
     </header>

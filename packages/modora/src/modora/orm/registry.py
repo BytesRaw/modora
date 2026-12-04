@@ -341,7 +341,7 @@ class Registry(Mapping[str, type[BaseModel]]):
             if not field.column:
                 continue
             args: list[Any] = []
-            if field.type == "many2one":
+            if field.type == "many2one" and not field.per_company:
                 cotable = self.models[field.comodel_name]._table
                 args.append(
                     sa.ForeignKey(
@@ -351,7 +351,11 @@ class Registry(Mapping[str, type[BaseModel]]):
                     )
                 )
             column = field.sa_column()
-            columns.append(sa.Column(column.name, column.type, *args, nullable=column.nullable))
+            columns.append(
+                sa.Column(
+                    column.name, column.type, *args, nullable=column.nullable, info=column.info
+                )
+            )
             if field.index:
                 indexes.append(
                     (ident(f"{table_name}__{field.name}_index"), [field.name], False, None)
@@ -418,6 +422,17 @@ class Registry(Mapping[str, type[BaseModel]]):
                                 f"{cls._name}.{attr}: @onchange on unknown field {name!r}"
                             )
                         onchanges[name].append(attr)
+        same_company = [n for n, x in cls._fields.items() if getattr(x, "same_company", False)]
+        if same_company:
+            for name in same_company:
+                comodel = self.models.get(cls._fields[name].comodel_name)
+                if comodel is None or "company_id" not in comodel._fields:
+                    raise TypeError(f"{cls._fields[name]}: same_company=True needs a company_id "
+                                    "field on the comodel")  # fmt: skip
+                if not cls._fields[name].per_company and "company_id" not in cls._fields:
+                    raise TypeError(f"{cls._fields[name]}: same_company=True needs a company_id "
+                                    f"field on {cls._name}")  # fmt: skip
+            constraints["_check_same_company"] = (*same_company, "company_id")
         self.constraint_methods[cls._name] = list(constraints.items())
         self.onchange_methods[cls._name] = dict(onchanges)
 

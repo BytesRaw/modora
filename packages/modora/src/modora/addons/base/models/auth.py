@@ -235,12 +235,27 @@ class AuthUser(models.Model):
         if not _CREDENTIAL_FIELDS.isdisjoint(vals):
             _credentials_changed(self.env)
         if "password" not in vals:
-            return super().write(vals)
-        others = {k: v for k, v in vals.items() if k != "password"}
-        self.check_access("write")
-        result = super().write(others) if others else True
-        self._set_password(vals["password"])
+            result = super().write(vals)
+        else:
+            others = {k: v for k, v in vals.items() if k != "password"}
+            self.check_access("write")
+            result = super().write(others) if others else True
+            self._set_password(vals["password"])
+        if "company_ids" in vals and "sys.session" in self.env.registry:
+            self._forget_companies()
         return result
+
+    @api.private
+    def _forget_companies(self) -> None:
+        """Sessions keep the companies chosen in the client: drop the choices that include a
+        company the user may no longer use."""
+        sessions = self.env["sys.session"].sudo().search([("user_id", "in", self.ids)])
+        for session in sessions:
+            context = dict(session.context or {})
+            chosen = context.get("allowed_company_ids")
+            if chosen and not set(chosen) <= set(session.user_id.company_ids.ids):
+                context.pop("allowed_company_ids")
+                session.write({"context": context})
 
     def unlink(self) -> bool:
         _credentials_changed(self.env)  # their sessions and keys go with them

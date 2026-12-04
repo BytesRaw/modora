@@ -22,7 +22,15 @@ from modora import __version__
 from modora.addons.base.models.auth_account import Throttled, throttle_keys
 from modora.addons.base.models.sys_session import SESSION_LIFETIME, csrf_token
 from modora.exceptions import AccessError
-from modora.http import BadRequest, Controller, TooManyRequests, Unauthorized, request, route
+from modora.http import (
+    BadRequest,
+    Controller,
+    Forbidden,
+    TooManyRequests,
+    Unauthorized,
+    request,
+    route,
+)
 from modora.http.request import DATABASE_COOKIE, SESSION_COOKIE, Session
 from modora.orm import SUPERUSER_ID, Environment
 
@@ -49,6 +57,7 @@ def session_info() -> dict[str, Any]:
         "db": request.db,
         "is_admin": user.has_group("base.group_admin"),
         "company_id": current.id if current else None,
+        "company_ids": env.companies.ids,
         "allowed_companies": [{"id": c.id, "name": c.name} for c in companies],
         "csrf_token": request.csrf_token,
         "server_version": __version__,
@@ -145,4 +154,28 @@ class SessionController(Controller):
 
     @route("/web/session/info", type="json", auth="user", methods=["GET", "POST"])
     def info(self) -> dict[str, Any]:
+        return session_info()
+
+    @route("/web/session/companies", type="json", auth="user", methods=["POST"])
+    def companies(self, company_ids: Any = None) -> dict[str, Any]:
+        """Choose the companies the session works with (the first is the current one); the
+        choice is kept with the session. Returns the session info."""
+        if (
+            not isinstance(company_ids, list)
+            or not company_ids
+            or not all(type(c) is int for c in company_ids)
+        ):
+            raise BadRequest("company_ids must be a non-empty list of company ids")
+        session = request.session
+        if session is None:
+            raise BadRequest("Only browser sessions choose companies.")
+        root = root_env()
+        allowed = set(root["auth.user"].browse(request.uid).company_ids.ids)
+        if not set(company_ids) <= allowed:
+            raise Forbidden("You are not allowed to access these companies.")
+        chosen = list(dict.fromkeys(company_ids))
+        record = root["sys.session"].browse(session.id)
+        record.write({"context": {**(record.context or {}), "allowed_company_ids": chosen}})
+        session.context["allowed_company_ids"] = chosen
+        request.update_env(context={"allowed_company_ids": chosen})
         return session_info()

@@ -25,7 +25,19 @@ from modora.orm import api
 from modora.orm import fields as f
 from modora.orm.client import ClientMethods
 from modora.orm.commands import normalize_commands
-from modora.orm.domains import TRUE, And, Cond, Node, Not, Or, Query, normalize, parse, paths_in
+from modora.orm.domains import (
+    TRUE,
+    And,
+    Cond,
+    Node,
+    Not,
+    Or,
+    Query,
+    _value_column,
+    normalize,
+    parse,
+    paths_in,
+)
 from modora.orm.environment import Environment, NewId
 
 if TYPE_CHECKING:
@@ -636,7 +648,9 @@ class BaseModel(ClientMethods):
                     cache = transaction.cache[field]
                     pending = transaction.tocompute.get(field, ())
                     values = [row[index] for row in rows]
-                    if type(field).convert_from_column is not f.Field.convert_from_column:
+                    if field.per_company or (
+                        type(field).convert_from_column is not f.Field.convert_from_column
+                    ):
                         values = list(map(field.convert_from_column, values))
                     if not cache and not pending:
                         cache.update(zip(ids, values, strict=True))
@@ -684,7 +698,8 @@ class BaseModel(ClientMethods):
             pending = transaction.tocompute.get(column, ())
             convert = (
                 column.convert_from_column
-                if type(column).convert_from_column is not f.Field.convert_from_column
+                if column.per_company
+                or type(column).convert_from_column is not f.Field.convert_from_column
                 else None
             )
             for row in rows:  # never overwrite cached (possibly dirty) or pending values
@@ -1184,6 +1199,16 @@ class BaseModel(ClientMethods):
                     cache[id_] = field.merge_translation(cache.get(id_), value, env.lang)  # type: ignore[attr-defined]
                 transaction.dirty[field].update(ids)
                 continue
+            if field.per_company and not isinstance(value, dict):
+                # the current company's value changes: merge into each record's values
+                cache = transaction.cache[field]
+                missing = [id_ for id_ in ids if id_ not in cache]
+                if missing:
+                    self.sudo().browse(missing)._fetch_field(field)
+                for id_ in ids:
+                    cache[id_] = field.merge_company(cache.get(id_), value, self)
+                transaction.dirty[field].update(ids)
+                continue
             cached = field.convert_to_cache(value, self)
             if cached is None and field.required and not field.compute:
                 raise ValidationError(
@@ -1608,7 +1633,7 @@ class BaseModel(ClientMethods):
             field = self._fields.get(name)
             if field is None or not field.column:
                 raise ValueError(f"cannot group by {spec!r}: not a stored column of {self._name}")
-            column = table.c[name]
+            column = _value_column(self, field, table.c[name])
             if granularity:
                 if field.type not in ("date", "datetime"):
                     raise ValueError(f"granularity {granularity!r} needs a date field, got {field}")
@@ -1625,7 +1650,7 @@ class BaseModel(ClientMethods):
             field = self._fields.get(name)
             if field is None or (not field.column and name != "id") or function not in _AGGREGATES:
                 raise ValueError(f"invalid aggregate {spec!r}")
-            column = table.c[name]
+            column = table.c[name] if name == "id" else _value_column(self, field, table.c[name])
             if function == "count_distinct":
                 expr = sa.func.count(sa.distinct(column))
             elif function in ("bool_and", "bool_or"):
@@ -1666,6 +1691,8 @@ class BaseModel(ClientMethods):
                 value = row[index]
                 if granularity:
                     value = _as_date(value)
+                elif field.per_company:
+                    value = field.value_from_column(value)
                 elif field.type != "many2one":
                     value = field.convert_from_column(value)
                 values[spec] = value
@@ -1706,6 +1733,34 @@ class BaseModel(ClientMethods):
         return self.create(self.copy_data(default))
 
     # ================================================================ constraints
+    def _check_same_company(self) -> None:
+        """``Many2one(same_company=True)``: the linked records belong to the record's company
+        (the current company for ``per_company`` fields), or to no company."""
+        records = self.sudo()
+        current = None
+        for field in self._fields.values():
+            if not getattr(field, "same_company", False):
+                continue
+            targets = records.mapped(field.name)
+            if not targets:
+                continue
+            targets.mapped("company_id")  # one query for the batch
+            for record in records:
+                target = record[field.name]
+                if not target or not target.company_id:
+                    continue
+                if field.per_company:
+                    current = self.env.company if current is None else current
+                    company = current
+                else:
+                    company = record.company_id
+                if target.company_id != company:
+                    raise ValidationError(
+                        f"{record.display_name}: {field.string} {target.display_name!r} belongs "
+                        f"to {target.company_id.name}, not to "
+                        f"{company.name if company else 'every company'}."
+                    )
+
     def _validate_constraints(self, names: set[str]) -> None:
         if not self._ids:
             return

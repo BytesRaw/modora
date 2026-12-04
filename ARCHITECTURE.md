@@ -272,14 +272,16 @@ Performance rules from §12: access checks run once per recordset, not per field
 | `Boolean` | `bool` | `bool` | `INTEGER` |
 | `Date` / `Datetime` (UTC) | `date` / `datetime` | `date` / `timestamp` | ISO `TEXT` |
 | `Selection` | `str` | `varchar` | `TEXT` |
-| `Json`, `translate=True` (§9.4) | `dict` / `str` | `jsonb` | JSON `TEXT` |
+| `Json`, `translate=True` (§9.4), `per_company=True` | `dict` / `str` / scalar | `jsonb` | JSON `TEXT` |
 | `Many2one` | recordset | `int4` + FK (`ondelete`) | `INTEGER` + FK |
 | `One2many` | recordset | (inverse FK) | (inverse FK) |
 | `Many2many` | recordset | relation table `<a>_<b>_rel` | same |
 | `Binary` | `bytes` | `bytea` | `BLOB` |
 | `Binary(attachment=True)` | `bytes` | `sys.attachment` + file store (no column) | same |
 
-Common parameters: `string`, `help`, `required`, `readonly`, `index`, `default`, `copy`, `groups`, `compute`, `store`, `inverse`, `search`, `related`, `depends`, `precompute`, `translate`.
+Common parameters: `string`, `help`, `required`, `readonly`, `index`, `default`, `copy`, `groups`, `compute`, `store`, `inverse`, `search`, `related`, `depends`, `precompute`, `translate`, `per_company`.
+
+**Multi-company fields.** `per_company=True` (stored, not computed, not required, not indexed; scalar or Many2one) keeps one value per company in a JSON column, `{"<company id>": value}`, read with the row in the same query. Records read and write the value of `env.company` (writing an empty value removes that company's value); domains, `ORDER BY` and `read_group` extract it (`col->>'<id>'`, typed). A per-company Many2one has no foreign key, so a deleted target is not cleared. Making an existing field per-company moves its values under the main company (lowest id) at schema sync. `Many2one(same_company=True)` is a constraint run by `create` and `write` in batch: the linked record's `company_id` must be empty or the record's `company_id` (on a per-company field, `env.company`), else `ValidationError`. A browser session chooses its companies with `POST /web/session/companies` (kept in `sys.session.context`, dropped when the user loses one of them); the client's top-bar switcher sets the current company and the ones shown too, and sends them as `allowed_company_ids`.
 
 Fields are typed generics (`fields.Char` is a `Field[str]`), so IDEs autocomplete `rec.name: str`.
 

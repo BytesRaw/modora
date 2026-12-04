@@ -61,6 +61,7 @@ method, unless its handler is marked `@api_scoped` and calls
 |---|---|---|
 | `POST /web/session/login` | `{"login": "...", "password": "..."}` | The session info; sets the `modora_session` and `modora_db` cookies (HttpOnly, SameSite=Lax, Secure over HTTPS). Wrong credentials: 401. |
 | `GET /web/session/info` | | The session info. |
+| `POST /web/session/companies` | `{company_ids}` | Choose the session's companies among the user's (the first is the current one); returns the session info. |
 | `POST /web/session/logout` | | `true`; ends the session. |
 | `POST /web/session/totp` | `{"ticket": "...", "code": "123456"}` | The second step when the user has two-factor sign-in: `login` answered `{"second_factor": "totp", "ticket": ...}` instead of the session info. |
 | `POST /web/session/reset` | `{"login": "..."}` | `{"sent": true}`; emails a reset link to the user with that login or email, if any. |
