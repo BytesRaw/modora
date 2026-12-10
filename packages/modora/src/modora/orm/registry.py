@@ -96,6 +96,10 @@ class Registry(Mapping[str, type[BaseModel]]):
         """The ``@view`` methods of the models, by external id (:mod:`modora.views`)."""
         self.lock = threading.RLock()
         self.sequence = 0
+        self.custom_definitions: dict[str, dict[str, Any]] = {}
+        """The custom fields installed on each model (:mod:`modora.orm.custom_fields`)."""
+        self.custom_stamp: int | None = None
+        """The custom field stamp the registry was last synced at (``None``: never)."""
         self.loader: Any = None
         """The :class:`~modora.modules.Loader` that built the registry (``None`` for registries
         composed by hand): code that installs modules at runtime goes through it."""
@@ -289,6 +293,12 @@ class Registry(Mapping[str, type[BaseModel]]):
                     template = f.Datetime(readonly=True)
                 template._args["copy"] = False
                 templates[name] = [template]
+        if getattr(cls, "_custom_fields", False) and "custom" not in templates:
+            templates["custom"] = [
+                f.Json(
+                    string="Custom fields", help="Values of the custom fields (sys.custom_field)."
+                )
+            ]
         for parent, link in (cls._inherits or {}).items():
             if link not in templates:
                 raise TypeError(

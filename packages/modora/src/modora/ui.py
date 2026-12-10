@@ -36,6 +36,7 @@ __all__ = [
     "before",
     "button",
     "chatter",
+    "custom_fields",
     "div",
     "field",
     "filter",
@@ -212,6 +213,13 @@ def chatter(**attrs: Any) -> Node:
     """The discussion of a form's record (messages, followers, activities): a direct child of
     ``form``, after the sheet, on models with the ``mail.thread`` mixin."""
     return Node("chatter", attrs)
+
+
+def custom_fields(**attrs: Any) -> Node:
+    """Where the model's custom fields (``sys.custom_field``) show: the rows of a form group,
+    the last columns of a list (``optional="show"``), or search fields and group-bys of a
+    search view. Replaced by one ``field`` node per custom field when the view is served."""
+    return Node("custom_fields", attrs)
 
 
 def group(*children: Node, **attrs: Any) -> Node:

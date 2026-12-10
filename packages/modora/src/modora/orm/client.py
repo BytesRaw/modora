@@ -110,9 +110,10 @@ class ClientMethods:
                 "help": terms.get(field.help, field.help) if field.help else field.help,
                 "required": bool(field.required),
                 "readonly": bool(field.readonly),
-                "store": bool(field.store),
-                "sortable": bool(field.column) or name == "id",
-                "groupable": bool(field.column) and field.type not in _NOT_GROUPABLE,
+                "store": bool(field.store or field.custom),
+                "sortable": bool(field.column or field.custom) or name == "id",
+                "groupable": bool(field.column or field.custom)
+                and field.type not in _NOT_GROUPABLE,
                 # changing it in a form may change other fields (computes, @onchange methods)
                 "on_change": name in onchanges or field in registry.field_triggers,
             }
@@ -135,6 +136,8 @@ class ClientMethods:
                 description["translate"] = True
             if field.per_company:
                 description["per_company"] = True
+            if field.custom:
+                description["custom"] = True
             if getattr(field, "same_company", False):
                 description["same_company"] = True
             if wanted is not None:
@@ -217,6 +220,9 @@ class ClientMethods:
         children = []
         for child in arch["children"]:
             attrs = child["attrs"]
+            if child["tag"] == "custom_fields":
+                children.extend(self._custom_field_nodes(arch["tag"], readable))
+                continue
             if child["tag"] == "field" and attrs.get("name") not in readable:
                 continue
             if child["tag"] == "label" and attrs.get("for") not in readable:
@@ -230,6 +236,27 @@ class ClientMethods:
             else:
                 children.append(self._client_arch(child, models))
         return {**arch, "children": children}
+
+    def _custom_field_nodes(self, parent: str, readable: set[str]) -> list[dict[str, Any]]:
+        """The nodes standing for ``ui.custom_fields()`` in a ``parent`` node: list columns,
+        search fields and group-bys, or form fields."""
+        nodes: list[dict[str, Any]] = []
+        for name, field in self._fields.items():
+            if not field.custom or name not in readable:
+                continue
+            if parent == "list":
+                nodes.append({"tag": "field", "attrs": {"name": name, "optional": "show"},
+                              "children": []})  # fmt: skip
+            elif parent == "search":
+                if field.type in ("char", "selection", "many2one"):
+                    nodes.append({"tag": "field", "attrs": {"name": name}, "children": []})
+                if field.type not in _NOT_GROUPABLE:
+                    nodes.append({"tag": "group_by",
+                                  "attrs": {"name": f"group_by_{name}", "field": name},
+                                  "children": []})  # fmt: skip
+            else:
+                nodes.append({"tag": "field", "attrs": {"name": name}, "children": []})
+        return nodes
 
     # ------------------------------------------------------------ specification reads
     @api.readonly

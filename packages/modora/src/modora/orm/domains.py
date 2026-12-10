@@ -361,12 +361,18 @@ class Query:
             if field.type == "many2one" and field.store and not field.per_company:
                 target = self.join_many2one(alias, field)
                 return self._condition(model.env[field.comodel_name], target, rest, op, value)
+            if field.type == "many2one" and field.custom:
+                return self._many2one(model, alias, field, "any", [(rest, op, value)])
             if field.relational:
                 return self._condition(model, alias, name, "any", [(rest, op, value)])
             raise ValueError(f"{field} is not relational, cannot follow {path!r}")
 
         if name == "id":
             return self._id_condition(model, alias, alias.c.id, op, value)
+        if field.custom:  # a key of the custom JSON column
+            if field.type == "many2one":
+                return self._many2one(model, alias, field, op, value)
+            return self._column(model, field, _field_sql(model, field, alias), op, value)
         if not field.store:
             domain = field.determine_domain(model, op, value)
             return self._compile(normalize(parse(domain)), model, alias)
@@ -379,7 +385,7 @@ class Query:
     def _convert(self, model: BaseModel, field: Field[Any], value: Any) -> Any:
         if field.translate:  # compared with the text of the language
             return value if isinstance(value, str) else str(value)
-        if field.per_company:  # compared with the current company's JSON value
+        if field.per_company or field.custom:  # compared with a JSON value
             cached = type(field).convert_to_cache(field, value, model, validate=False)
             return field.value_to_column(cached)
         return field.convert_to_column(field.convert_to_cache(value, model, validate=False))
@@ -471,7 +477,7 @@ class Query:
     def _many2one(
         self, model: BaseModel, alias: sa.FromClause, field: Field[Any], op: str, value: Any
     ) -> Any:
-        column = _value_column(model, field, alias.c[field.name])
+        column = _field_sql(model, field, alias)
         comodel = model.env[field.comodel_name]
         if op in ("any", "not any"):
             sub = Query(comodel, self._unique_alias(comodel._table), self)
@@ -607,6 +613,8 @@ class Query:
             raise ValueError(f"cannot order by {path!r}: {field} is not a stored Many2one")
         if name == "id":
             return [self._direction(alias.c.id, descending, nulls)]
+        if field.custom:
+            return [self._direction(_field_sql(model, field, alias), descending, nulls)]
         if not field.column:
             raise ValueError(f"cannot order by {field}: it is not stored in a column")
         return [self._direction(_value_column(model, field, alias.c[name]), descending, nulls)]
@@ -617,6 +625,15 @@ class Query:
         # Same NULL placement on every database: NULLs last ascending, first descending.
         nulls = (nulls or ("first" if descending else "last")).lower()
         return term.nulls_first() if nulls == "first" else term.nulls_last()
+
+
+def _field_sql(model: BaseModel, field: Field[Any], alias: sa.FromClause) -> Any:
+    """The SQL value of a stored or custom field of ``model`` in table or alias ``alias``."""
+    if field.custom:
+        from modora.orm.custom_fields import COLUMN, sql_value
+
+        return sql_value(field, alias.c[COLUMN])
+    return _value_column(model, field, alias.c[field.name])
 
 
 def _value_column(model: BaseModel, field: Field[Any], column: Any) -> Any:

@@ -231,6 +231,8 @@ export function ActionView({ action, breadcrumbs = [], view, recordId, onNavigat
           reports={reports.data}
           onSaved={(id) => {
             client.invalidateQueries({ queryKey: ["records", model] });
+            // records that change other models' views (custom fields): describe them again
+            if (action.context?.invalidate_views) client.invalidateQueries({ queryKey: ["views"] });
             if (!id) back();
             else if (id !== recordId) {
               if (recordId === null) savedInto.current = id;

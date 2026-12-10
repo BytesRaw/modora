@@ -30,12 +30,12 @@ class ViewError(ValueError):
 # Tags each view type may contain (subviews of x2many fields are checked as views of their own).
 _CONTENT = {
     "form": {"header", "sheet", "group", "notebook", "page", "field", "button", "separator",
-             "label", "div", "chatter"},
-    "list": {"field", "button"},
-    "search": {"field", "filter", "group_by", "separator"},
+             "label", "div", "chatter", "custom_fields"},
+    "list": {"field", "button", "custom_fields"},
+    "search": {"field", "filter", "group_by", "separator", "custom_fields"},
     "kanban": {"field", "button", "div", "separator"},
 }  # fmt: skip
-_LEAVES = {"button", "separator", "label", "filter", "group_by", "chatter"}
+_LEAVES = {"button", "separator", "label", "filter", "group_by", "chatter", "custom_fields"}
 _NAMED = {"field", "group", "notebook", "page", "separator", "div", "filter", "group_by"}
 
 _ATTRS: dict[str, set[str]] = {
@@ -48,6 +48,7 @@ _ATTRS: dict[str, set[str]] = {
                "help"},
     "header": {"invisible"},
     "chatter": {"invisible"},
+    "custom_fields": set(),
     "sheet": {"class"},
     "group": {"name", "string", "col", "invisible", "class"},
     "notebook": {"name", "invisible", "class"},
@@ -174,7 +175,7 @@ class _Validator:
 
     def groupable(self, model: type[BaseModel], name: Any, path: str) -> None:
         field = self.field(model, name, path)
-        if not field.column or field.type in _NOT_GROUPABLE:
+        if not (field.column or field.custom) or field.type in _NOT_GROUPABLE:
             raise self.fail(path, f"cannot group by {model._name}.{name} (not a stored column)")
 
     def node(
@@ -189,6 +190,8 @@ class _Validator:
         tag = node.tag
         if tag not in _CONTENT[view_type]:
             raise self.fail(path, f"<{tag}> is not allowed in a {view_type} view")
+        if tag == "custom_fields" and not getattr(model, "_custom_fields", False):
+            raise self.fail(path, f"<custom_fields> needs _custom_fields = True on {model._name}")
         if tag == "chatter" and not hasattr(model, "message_fetch"):
             raise self.fail(path, f"<chatter> needs the mail.thread mixin on {model._name}")
         if tag in ("header", "sheet", "chatter"):

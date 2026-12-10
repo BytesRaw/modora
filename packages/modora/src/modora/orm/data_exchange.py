@@ -117,7 +117,7 @@ def importable_fields(model: BaseModel) -> list[dict[str, Any]]:
         if (
             name in _NOT_IMPORTABLE
             or name not in readable
-            or not field.store
+            or not (field.store or field.custom)
             or field.readonly
             or field.type in ("binary", "one2many", "json")
         ):
@@ -275,7 +275,7 @@ def load_rows(
         seen.add(name)
         if mode and (not field.relational or mode not in ("id", ".id")):
             raise UserError(f"{spec}: only relations can be given as /id or /.id.")
-        if field.type in ("one2many", "binary", "json") or not field.store:
+        if field.type in ("one2many", "binary", "json") or not (field.store or field.custom):
             raise UserError(f"The field {field.string} cannot be imported.")
         columns.append((index, name, field, mode or ("name" if field.relational else "")))
 

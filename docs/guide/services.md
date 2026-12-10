@@ -129,6 +129,39 @@ data files loaded by modules never get them. Defaults are read once per process 
 one changes (a stamp read with the registry sequence), so they cost no query per `create`.
 Both models are listed in Settings › Technical.
 
+## Custom fields
+
+Administrators add fields to a model without code in Settings › Technical › Custom fields, on
+models that allow it:
+
+```python
+class Member(models.Model):
+    _name = "library.member"
+    _custom_fields = True               # adds the JSON column `custom`
+
+    def _view_form(self):
+        return ui.form(ui.sheet(ui.group(ui.field("name"), ui.custom_fields())))
+```
+
+A custom field has a label, a technical name (`custom_` followed by lowercase letters, digits
+and underscores; set from the label when empty), a type (text, number, date, yes/no,
+selection, link to another model), an optional tooltip and, for selections, one option per line
+(`value: Label` or `Label`). Its values are kept in the record's `custom` column, so adding or
+removing one changes no table and restarts nothing: every server process picks up the change
+with its next request. In code, a custom field is used like any other:
+
+```python
+members.search([("custom_level", "=", "gold")], order="custom_joined desc")
+members.read_group([], ["custom_level"], ["custom_level"])
+member.custom_level = "silver"
+```
+
+Forms show them where the view has `ui.custom_fields()`, lists as optional columns, and search
+views as fields to search (text, selection, link) and to group by. Import and export include
+them. Marking one *indexed* creates an index on PostgreSQL for fast filters and sorting on large
+tables. The type, model, name and linked model cannot change later; deleting a field removes
+its values from every record. The Contacts app allows custom fields.
+
 ## Files
 
 `fields.Binary(attachment=True)` keeps each value in a `sys.attachment` record instead of a

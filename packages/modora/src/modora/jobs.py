@@ -132,7 +132,9 @@ def _values(root: Environment, job_id: int) -> dict[str, Any]:
 def perform(cr: Cursor, job_id: int) -> Any:
     """Run job ``job_id`` on ``cr`` (no commit) and mark it done; returns the result."""
     from modora.addons.base.models.sys_job import decode_value, encode_value
+    from modora.orm.custom_fields import sync as sync_custom_fields
 
+    sync_custom_fields(cr.registry, cr)
     root = Environment(cr, SUPERUSER_ID, {}, su=True)
     values = _values(root, job_id)
     env = _job_env(cr, values)

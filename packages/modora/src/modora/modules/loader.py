@@ -37,6 +37,7 @@ from modora.modules.discovery import (
     resolve_order,
 )
 from modora.modules.migrations import migration_scripts, run_scripts
+from modora.orm.custom_fields import sync as sync_custom_fields
 from modora.orm.environment import SUPERUSER_ID, Environment
 from modora.orm.fields import Datetime
 from modora.orm.registry import Registry, module_of
@@ -182,8 +183,9 @@ class Loader:
         with self.database.cursor() as cr:
             rows = self.installed(cr)
             sequence = read_sequence(cr)
-        registry = self.build_registry(rows)
-        registry.sequence = sequence
+            registry = self.build_registry(rows)
+            registry.sequence = sequence
+            sync_custom_fields(registry, cr)
         return registry
 
     # ------------------------------------------------------------ operations
@@ -266,6 +268,7 @@ class Loader:
                 {"state": "uninstalled", "version": None, "demo": False}
             )
             registry.sequence = _bump_sequence(cr)
+            sync_custom_fields(registry, cr)
         _logger.info("uninstalled %s", ", ".join(sorted(targets)))
         return registry
 
@@ -273,6 +276,7 @@ class Loader:
     def _current(self, cr: Cursor, rows: dict[str, ModuleRow]) -> Registry:
         registry = self.build_registry(rows)
         registry.sequence = read_sequence(cr)
+        sync_custom_fields(registry, cr)
         return registry
 
     def _apply(
@@ -332,6 +336,7 @@ class Loader:
         if view_models:
             env["sys.view"]._check_models(view_models)
         registry.sequence = _bump_sequence(cr)
+        sync_custom_fields(registry, cr)
         return registry
 
     def _load_translations(self, env: Environment, name: str) -> None:

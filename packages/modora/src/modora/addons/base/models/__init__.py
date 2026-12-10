@@ -22,6 +22,7 @@ from modora.addons.base.models.sys_audit import SysAudit
 from modora.addons.base.models.sys_bus import SysBus
 from modora.addons.base.models.sys_config import SysConfig
 from modora.addons.base.models.sys_cron import SysCron
+from modora.addons.base.models.sys_custom_field import SysCustomField
 from modora.addons.base.models.sys_defaults import SysFieldDefault, SysSavedSearch
 from modora.addons.base.models.sys_external_id import SysExternalId
 from modora.addons.base.models.sys_import import SysImport
@@ -58,6 +59,7 @@ MODELS = [
     SysBus,
     SysConfig,
     SysCron,
+    SysCustomField,
     SysFieldDefault,
     SysSavedSearch,
     SysExternalId,
@@ -99,6 +101,7 @@ __all__ = [
     "SysBus",
     "SysConfig",
     "SysCron",
+    "SysCustomField",
     "SysExternalId",
     "SysFieldDefault",
     "SysImport",

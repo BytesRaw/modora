@@ -78,6 +78,7 @@ _BASE_ATTRS: dict[str, Any] = {
     "config_param": None,
     "implies_group": None,
     "installs_module": None,
+    "custom": False,
 }
 
 UNTRACKABLE = frozenset({"one2many", "many2many", "binary", "json"})
@@ -161,6 +162,10 @@ class Field[T]:
     (``base.group_user`` implies it) while the field is set."""
     installs_module: str | None
     """(``sys.settings`` Boolean fields) the module that saving the field set installs."""
+    custom: bool
+    """A custom field (``sys.custom_field``): its value is a key of the model's ``custom``
+    JSON column, read, searched, sorted and grouped like a stored field
+    (:mod:`modora.orm.custom_fields`)."""
     column: bool
     value_to_column: Callable[[Any], Any]
     """(``per_company`` fields) one company's cache value → its JSON value."""
@@ -246,6 +251,8 @@ class Field[T]:
             raise TypeError(f"{self}: precompute=True needs a stored computed field")
         if self.tracking and (self.type in UNTRACKABLE or not self.store):
             raise TypeError(f"{self}: tracking=True needs a stored scalar or many2one field")
+        if self.custom:
+            self._setup_custom(model_cls)
         options = [key for key in SETTING_OPTIONS if getattr(self, key)]
         if options:
             if len(options) > 1:
@@ -311,6 +318,27 @@ class Field[T]:
         self.convert_from_column = convert_from_column  # type: ignore[method-assign]
         self.value_to_column = to_json
         self.value_from_column = base_from_column
+
+    def _setup_custom(self, model_cls: type[BaseModel]) -> None:
+        """A custom field: computed from the ``custom`` JSON column and written back into it,
+        with the JSON conversions of its values (``value_to_column``/``value_from_column``)."""
+        from modora.orm.custom_fields import CUSTOM_TYPES, from_json, to_json
+
+        if self.type not in CUSTOM_TYPES.values() or self.per_company or self.translate:
+            raise TypeError(f"{self}: custom fields are char, float, date, boolean, selection "
+                            "or many2one fields")  # fmt: skip
+        if not getattr(model_cls, "_custom_fields", False):
+            raise TypeError(f"{self}: {model_cls._name} has no custom fields (_custom_fields)")
+        self.store = False
+        self.column = False
+        self.compute = "_compute_custom_fields"
+        self.inverse = "_inverse_custom_fields"
+        self.depends = ("custom",)
+        self.readonly = False
+        self.copy = True
+        self.prefetch = False
+        self.value_to_column = functools.partial(to_json, self)
+        self.value_from_column = functools.partial(from_json, self)
 
     def merge_company(self, current: Any, value: Any, record: BaseModel) -> Any:
         """The cache value of a ``per_company`` field after writing ``value`` for the current

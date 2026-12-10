@@ -33,7 +33,7 @@ from modora.orm.domains import (
     Not,
     Or,
     Query,
-    _value_column,
+    _field_sql,
     normalize,
     parse,
     paths_in,
@@ -126,6 +126,8 @@ class BaseModel(ClientMethods):
     _log_access: ClassVar[bool] = True
     _audit: ClassVar[bool] = False
     """Deleting records of the model is recorded in the audit log (``sys.audit``)."""
+    _custom_fields: ClassVar[bool] = False
+    """The model has a ``custom`` JSON column and takes custom fields (``sys.custom_field``)."""
     _parent_name: ClassVar[str] = "parent_id"
     _abstract: ClassVar[bool] = True
     _transient: ClassVar[bool] = False
@@ -1129,6 +1131,20 @@ class BaseModel(ClientMethods):
             for field in todo:
                 vals[field.name] = field.convert_to_write(record[field.name], record)
 
+    @api.private
+    def _compute_custom_fields(self) -> None:
+        """Compute method of every custom field (:mod:`modora.orm.custom_fields`)."""
+        from modora.orm.custom_fields import compute
+
+        compute(self)
+
+    @api.private
+    def _inverse_custom_fields(self) -> None:
+        """Inverse method of every custom field (:mod:`modora.orm.custom_fields`)."""
+        from modora.orm.custom_fields import inverse
+
+        inverse(self)
+
     def _apply_inverses(
         self, names: Mapping[str, Any], vals_list: list[dict[str, Any]] | None = None
     ) -> None:
@@ -1152,11 +1168,13 @@ class BaseModel(ClientMethods):
             if key in done:
                 continue
             done.add(key)
+            # fields sharing an inverse method run it once, on every record setting one
+            names_ = {x.name for x in fields if x is field or x.inverse == key}
             targets = (
                 self
                 if vals_list is None
                 else self.browse(
-                    [r._ids[0] for r, v in zip(self, vals_list, strict=True) if field.name in v]
+                    [r._ids[0] for r, v in zip(self, vals_list, strict=True) if names_ & set(v)]
                 )
             )
             field.determine_inverse(targets)
@@ -1646,12 +1664,14 @@ class BaseModel(ClientMethods):
         for spec in groupby:
             name, _, granularity = spec.partition(":")
             field = self._fields.get(name)
-            if field is None or not field.column:
+            if field is None or not (field.column or field.custom):
                 raise ValueError(f"cannot group by {spec!r}: not a stored column of {self._name}")
-            column = _value_column(self, field, table.c[name])
+            column = _field_sql(self, field, table)
             if granularity:
                 if field.type not in ("date", "datetime"):
                     raise ValueError(f"granularity {granularity!r} needs a date field, got {field}")
+                if field.custom and self.env.cr.dialect == "postgresql":
+                    column = sa.cast(column, sa.Date)  # custom dates are ISO text
                 column = date_trunc(granularity, column)
             group_exprs.append(
                 (spec, column.label(f"g{len(group_exprs)}"), field, granularity or None)
@@ -1663,9 +1683,13 @@ class BaseModel(ClientMethods):
                 continue
             name, _, function = spec.partition(":")
             field = self._fields.get(name)
-            if field is None or (not field.column and name != "id") or function not in _AGGREGATES:
+            if (
+                field is None
+                or (not (field.column or field.custom) and name != "id")
+                or function not in _AGGREGATES
+            ):
                 raise ValueError(f"invalid aggregate {spec!r}")
-            column = table.c[name] if name == "id" else _value_column(self, field, table.c[name])
+            column = table.c[name] if name == "id" else _field_sql(self, field, table)
             if function == "count_distinct":
                 expr = sa.func.count(sa.distinct(column))
             elif function in ("bool_and", "bool_or"):
@@ -1706,7 +1730,7 @@ class BaseModel(ClientMethods):
                 value = row[index]
                 if granularity:
                     value = _as_date(value)
-                elif field.per_company:
+                elif field.per_company or field.custom:
                     value = field.value_from_column(value)
                 elif field.type != "many2one":
                     value = field.convert_from_column(value)

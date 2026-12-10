@@ -21,6 +21,11 @@ public APIs and a patch version (0.x.y) only fixes bugs.
 - `modora test --help` failed with a markup error.
 
 ### Added
+- **Custom fields** (P11.10): models with `_custom_fields = True` keep administrator-defined
+  fields (`sys.custom_field`: text, number, date, yes/no, selection, link) in a `custom` JSON
+  column; they read, write, search, sort, group, import and export like stored fields, get an
+  expression index on PostgreSQL when marked indexed, and show where a view places
+  `ui.custom_fields()`. Adding one changes no table and needs no restart. Contacts allow them.
 - **Saved searches and defaults** (P11.9): favourites in the search menu (`sys.saved_search`:
   personal or shared, one default per user and action, applied when the action opens), saved
   lists of export fields, and default field values per user, company or everyone

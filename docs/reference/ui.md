@@ -176,6 +176,7 @@ def _view_kanban(self):
 | `ui.chatter()` | form, after the sheet | `invisible` |
 | `ui.filter(name, string)` | search | `domain`, `context`, `help`, `invisible` |
 | `ui.group_by(field, string=None)` | search | `name` (default `group_by_<field>`), `invisible` |
+| `ui.custom_fields()` | form, list, search | none: replaced by the model's custom fields (models with `_custom_fields = True`; form fields, optional list columns, or search fields and group-bys) |
 
 `header` and `sheet` appear once, directly in the form; pages only inside notebooks.
 

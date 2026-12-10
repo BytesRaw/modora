@@ -27,6 +27,8 @@ RECORDS = [
     action("action_audit", "Audit log", "sys.audit", path="audit-log"),
     action("action_saved_searches", "Saved searches", "sys.saved_search", path="saved-searches"),
     action("action_field_defaults", "Default values", "sys.field_default", path="default-values"),
+    action("action_custom_fields", "Custom fields", "sys.custom_field", path="custom-fields",
+           context={"invalidate_views": True}),
     menu("menu_settings", "Settings", sequence=900, groups=ADMIN, icon="base/icons/settings.svg"),
     menu("menu_general_settings", "General settings", parent="menu_settings",
          action="action_settings", sequence=5),
@@ -63,4 +65,6 @@ RECORDS = [
          action="action_saved_searches", sequence=100),
     menu("menu_field_defaults", "Default values", parent="menu_technical",
          action="action_field_defaults", sequence=110),
+    menu("menu_custom_fields", "Custom fields", parent="menu_technical",
+         action="action_custom_fields", sequence=5),
 ]  # fmt: skip

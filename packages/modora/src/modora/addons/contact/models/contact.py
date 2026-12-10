@@ -40,6 +40,7 @@ class Contact(models.Model):
     _name = "contact.contact"
     _description = "Contact"
     _order = "name, id"
+    _custom_fields = True
 
     name = fields.Char(required=True, index=True)
     is_company = fields.Boolean(string="Is a company")
@@ -132,6 +133,7 @@ class Contact(models.Model):
             ui.field("city"),
             ui.field("country_id"),
             ui.field("tag_ids", widget="many2many_tags"),
+            ui.custom_fields(),
             default_order="name",
         )
 
@@ -155,6 +157,7 @@ class Contact(models.Model):
                         ui.field("phone"),
                         ui.field("mobile"),
                         ui.field("website"),
+                        ui.custom_fields(),
                         name="channels",
                     ),
                 ),
@@ -197,6 +200,7 @@ class Contact(models.Model):
             ui.field("parent_id"),
             ui.field("tag_ids"),
             ui.field("country_id"),
+            ui.custom_fields(),
             ui.filter("companies", "Companies", domain=[("is_company", "=", True)]),
             ui.filter("people", "People", domain=[("is_company", "=", False)]),
             ui.separator(),
