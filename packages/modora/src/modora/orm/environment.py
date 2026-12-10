@@ -8,6 +8,7 @@ from collections.abc import Iterator, Mapping
 from typing import TYPE_CHECKING, Any, Literal, overload
 
 from modora.exceptions import MissingError
+from modora.orm.events import Pending
 
 if TYPE_CHECKING:
     from modora.db import Cursor
@@ -72,7 +73,8 @@ class Transaction:
     * ``tocompute[field]``: ids whose stored computed value must be recomputed,
     * ``protected[field]``: ids whose value is being computed right now,
     * ``tracking[model][id]``: ``(uid, {field name: old cache value})`` of tracked fields
-      written since the last flush (:meth:`BaseModel._track_changes`).
+      written since the last flush (:meth:`BaseModel._track_changes`),
+    * ``events``: model events not written to ``sys_event`` yet (:mod:`modora.orm.events`).
     """
 
     def __init__(self, registry: Registry, cr: Cursor) -> None:
@@ -85,6 +87,7 @@ class Transaction:
         self.protected: defaultdict[Field[Any], set[Any]] = defaultdict(set)
         self.access_cache: dict[tuple[Any, ...], Any] = {}
         self.tracking: dict[str, dict[int, tuple[int, dict[str, Any]]]] = {}
+        self.events = Pending()
 
     @property
     def root_env(self) -> Environment:
@@ -93,7 +96,7 @@ class Transaction:
 
     def flush(self) -> None:
         """Recompute pending fields and write pending values (cursor hook)."""
-        if self.dirty or self.tracking or any(self.tocompute.values()):
+        if self.dirty or self.tracking or self.events or any(self.tocompute.values()):
             self.root_env.flush_all()
 
     def reset(self) -> None:
@@ -104,6 +107,7 @@ class Transaction:
         self.protected.clear()
         self.access_cache.clear()
         self.tracking.clear()
+        self.events = Pending()
 
     def invalidate(self, fields: Any = None, ids: Any = None) -> None:
         """Drop cached values of ``fields`` (all if None) for ``ids`` (all if None).
@@ -277,6 +281,12 @@ class Environment(Mapping[str, "BaseModel"]):
                 continue
             models = {field.model_name for field, ids in transaction.dirty.items() if ids}
             if not models:
+                if transaction.events:
+                    # model events: written once their records are
+                    pending, transaction.events = transaction.events, Pending()
+                    if "sys.event" in transaction.registry:
+                        root["sys.event"]._write_events(pending)
+                    continue
                 if not transaction.tracking:
                     return
                 # changes of tracked fields: logged once everything is written

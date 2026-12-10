@@ -85,6 +85,10 @@ WEBSHOP = {
             def find_drafts(self):
                 return self.search([("state", "=", "draft")])
 
+            @api.automatable
+            def receive_order(self, payload):
+                return self.create({"name": payload["name"], "quantity": payload.get("qty", 1)})
+
             @api.private
             def hidden(self):
                 return "hidden"

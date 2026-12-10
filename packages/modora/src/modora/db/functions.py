@@ -171,9 +171,11 @@ def insert_returning_ids(cr: Any, table: sa.Table, rows: list[dict[str, Any]]) -
             arrays = [
                 sa.cast(
                     sa.bindparam(
-                        f"c{i}", [row[name] for row in page], type_=ARRAY(table.c[name].type)
+                        f"c{i}",
+                        [row[name] for row in page],
+                        type_=ARRAY(table.c[name].type, dimensions=1),
                     ),
-                    ARRAY(table.c[name].type),
+                    ARRAY(table.c[name].type, dimensions=1),
                 )
                 for i, name in enumerate(columns)
             ]
@@ -217,8 +219,12 @@ def update_rows(
                           ARRAY(sa.Integer()))]  # fmt: skip
         arrays += [
             sa.cast(
-                sa.bindparam(f"c{i}", [row[name] for row in page], type_=ARRAY(table.c[name].type)),
-                ARRAY(table.c[name].type),
+                sa.bindparam(
+                    f"c{i}",
+                    [row[name] for row in page],
+                    type_=ARRAY(table.c[name].type, dimensions=1),
+                ),
+                ARRAY(table.c[name].type, dimensions=1),
             )
             for i, name in enumerate(columns)
         ]

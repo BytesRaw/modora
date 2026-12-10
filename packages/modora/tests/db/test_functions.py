@@ -28,7 +28,7 @@ def test_insert_returning_ids_keeps_row_order(database):
         metadata.create_all(conn)
     count = INSERT_PAGE * 2 + 7
     rows = [
-        {"name": f"row {i}", "qty": i / 4, "amount": i * 1.25, "data": {"i": i} if i % 3 else None,
+        {"name": f"row {i}", "qty": i / 4, "amount": i * 1.25, "data": ({"i": i} if i % 2 else [i, {"j": i}]) if i % 3 else None,
          "day": date(2026, 1, 1) + timedelta(days=i % 300),
          "moment": datetime(2026, 1, 1) + timedelta(seconds=i), "flag": i % 2 == 0,
          "ref": None if i % 5 == 0 else i, "blob": b"\x00\x01" if i % 7 == 0 else None}
@@ -45,6 +45,7 @@ def test_insert_returning_ids_keeps_row_order(database):
             assert got.day == row["day"] and got.moment == row["moment"]
             assert got.blob == row["blob"] and got.amount == row["amount"]
         assert stored[ids[1]].data == {"i": 1}
+        assert stored[ids[2]].data == [2, {"j": 2}]  # a list is one value, not an array level
         assert insert_returning_ids(cr, table, []) == []
         [single] = insert_returning_ids(cr, table, [{"name": "one"}])
         assert stored.get(single) is None and single > ids[-1]
@@ -63,7 +64,9 @@ def test_update_rows_sets_each_row(database):
         metadata.create_all(conn)
     with database.cursor() as cr:
         ids = insert_returning_ids(cr, table, [{"name": f"r{i}", "qty": 0.0} for i in range(50)])
-        changes = [{"_id": i, "name": f"new {i}", "qty": i / 2, "data": {"i": i}} for i in ids[::2]]
+        changes = [
+            {"_id": i, "name": f"new {i}", "qty": i / 2, "data": [i, {"i": i}]} for i in ids[::2]
+        ]
         with assert_query_count(cr, 1):
             update_rows(cr, table, ("data", "name", "qty"), changes)
         update_rows(cr, table, ("name",), [{"_id": ids[1], "name": "single"}])

@@ -6,7 +6,17 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import Any
 
-__all__ = ["constrains", "depends", "is_public_method", "model", "onchange", "private", "readonly"]
+__all__ = [
+    "automatable",
+    "constrains",
+    "depends",
+    "is_automatable",
+    "is_public_method",
+    "model",
+    "onchange",
+    "private",
+    "readonly",
+]
 
 F = Callable[..., Any]
 
@@ -72,6 +82,25 @@ def readonly(method: F) -> F:
     """The method does not write; RPC may run it on a read-only transaction or replica."""
     method._api_readonly = True  # type: ignore[attr-defined]
     return method
+
+
+def automatable(method: F) -> F:
+    """The method may be called without code: by inbound webhooks (``sys.webhook.inbound``)
+    and automation rules, as the configured user. It is still not callable over RPC unless it
+    is public."""
+    method._api_automatable = True  # type: ignore[attr-defined]
+    return method
+
+
+def is_automatable(model_class: type, name: str) -> bool:
+    """Whether ``name`` is a method of ``model_class`` that a class of the model (overrides
+    included) marks with :func:`automatable`."""
+    if not name or name.startswith("__") or not callable(getattr(model_class, name, None)):
+        return False
+    return any(
+        getattr(klass.__dict__.get(name), "_api_automatable", False)
+        for klass in model_class.__mro__
+    )
 
 
 def is_public_method(model_class: type, name: str) -> bool:

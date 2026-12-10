@@ -24,6 +24,12 @@ from modora.addons.base.models.sys_config import SysConfig
 from modora.addons.base.models.sys_cron import SysCron
 from modora.addons.base.models.sys_custom_field import SysCustomField
 from modora.addons.base.models.sys_defaults import SysFieldDefault, SysSavedSearch
+from modora.addons.base.models.sys_event import (
+    SysEvent,
+    SysWebhook,
+    SysWebhookDelivery,
+    SysWebhookInbound,
+)
 from modora.addons.base.models.sys_external_id import SysExternalId
 from modora.addons.base.models.sys_import import SysImport
 from modora.addons.base.models.sys_job import SysJob
@@ -62,6 +68,10 @@ MODELS = [
     SysCustomField,
     SysFieldDefault,
     SysSavedSearch,
+    SysEvent,
+    SysWebhook,
+    SysWebhookDelivery,
+    SysWebhookInbound,
     SysExternalId,
     SysImport,
     SysJob,
@@ -102,6 +112,7 @@ __all__ = [
     "SysConfig",
     "SysCron",
     "SysCustomField",
+    "SysEvent",
     "SysExternalId",
     "SysFieldDefault",
     "SysImport",
@@ -117,4 +128,7 @@ __all__ = [
     "SysSession",
     "SysSettings",
     "SysView",
+    "SysWebhook",
+    "SysWebhookDelivery",
+    "SysWebhookInbound",
 ]

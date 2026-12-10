@@ -18,9 +18,16 @@ public APIs and a patch version (0.x.y) only fixes bugs.
 - The `install_modules` test fixture finds the addons of `MODORA_ADDONS_PATH` by default.
 
 ### Fixed
+- On PostgreSQL, creating or writing several records at once with a JSON field holding a
+  list failed or split the list (batched inserts and updates now keep it one value).
 - `modora test --help` failed with a markup error.
 
 ### Added
+- **Outbox and webhooks** (P11.11): model events (create, write of chosen fields, unlink, custom
+  events from `env["sys.event"].emit`) written to `sys.event` in the transaction of the change,
+  only for models something subscribes to; `sys.webhook` sends them in signed batches
+  (HMAC-SHA256 in `Modora-Signature`) with retries and a delivery log, and
+  `sys.webhook.inbound` lets another system call a method marked `@api.automatable`.
 - **Custom fields** (P11.10): models with `_custom_fields = True` keep administrator-defined
   fields (`sys.custom_field`: text, number, date, yes/no, selection, link) in a `custom` JSON
   column; they read, write, search, sort, group, import and export like stored fields, get an

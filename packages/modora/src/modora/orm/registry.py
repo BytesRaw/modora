@@ -100,6 +100,10 @@ class Registry(Mapping[str, type[BaseModel]]):
         """The custom fields installed on each model (:mod:`modora.orm.custom_fields`)."""
         self.custom_stamp: int | None = None
         """The custom field stamp the registry was last synced at (``None``: never)."""
+        self.event_interest: dict[str, Any] = {}
+        """What each model records as events (:mod:`modora.orm.events`)."""
+        self.events_stamp: int | None = None
+        """The subscription stamp the registry was last synced at (``None``: never)."""
         self.loader: Any = None
         """The :class:`~modora.modules.Loader` that built the registry (``None`` for registries
         composed by hand): code that installs modules at runtime goes through it."""

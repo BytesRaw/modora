@@ -162,6 +162,59 @@ them. Marking one *indexed* creates an index on PostgreSQL for fast filters and 
 tables. The type, model, name and linked model cannot change later; deleting a field removes
 its values from every record. The Contacts app allows custom fields.
 
+## Events and webhooks
+
+**Webhooks** send model events to another system. In Settings › Technical › Webhooks, a webhook
+names a model, the events it wants (records created, changed (optionally only some fields),
+deleted, or custom events by name), the URL to POST them to and the fields whose current values
+each event carries. The events of a change are written in the same transaction as the change
+and sent afterwards by a job worker, so a change that rolls back sends nothing. Each request
+carries up to *batch size* events:
+
+```json
+{"webhook": "CRM sync", "delivery": 42, "events": [
+  {"id": "17-5", "event": "write", "model": "contact.contact", "record_id": 5,
+   "fields": ["phone"], "date": "2026-12-10T21:04:11", "user_id": 2,
+   "values": {"name": "Ada", "phone": "+44 20 7946 0000"}}
+]}
+```
+
+The `Modora-Signature` header is `t=<unix time>,v1=<signature>`, where the signature is the
+hex HMAC-SHA256 of `"<t>.<body>"` with the webhook's secret; a receiver checks it and the time,
+and uses each event's `id` to ignore repeats. A request that fails (no connection, or an answer
+other than 2xx) is tried again after 30 seconds, 2 minutes, 8 minutes and so on (at most every
+6 hours) until *max attempts*, then marked failed. Settings › Technical › Webhook deliveries
+lists every request with its status and error, and *Send again* retries one.
+
+Code emits custom events; only webhooks that list the name receive them:
+
+```python
+env["sys.event"].emit(loans, "overdue", {"days": 3})
+```
+
+Nothing is recorded for a model no webhook listens to, and the events of a transaction are
+written in one `INSERT` (with the job that sends them), however many records changed.
+
+**Inbound webhooks** let another system call a method. Mark the method:
+
+```python
+from modora import api
+
+class Loan(models.Model):
+    _name = "library.loan"
+
+    @api.automatable
+    def receive_return(self, payload):
+        loan = self.search([("code", "=", payload["code"])])
+        loan.action_return()
+        return loan.id
+```
+
+then add an inbound webhook (Settings › Technical › Inbound webhooks) for the model, the method
+and the user it runs as. Its URL (`/web/hooks/<token>?db=<database>`) takes a JSON body signed
+like outgoing requests with the hook's secret, calls the method with the body and answers
+`{"result": …}`. Unsigned, wrongly signed or older than five minutes requests are refused (401).
+
 ## Files
 
 `fields.Binary(attachment=True)` keeps each value in a `sys.attachment` record instead of a

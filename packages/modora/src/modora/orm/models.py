@@ -21,7 +21,7 @@ import sqlalchemy as sa
 from modora.db import errors as db_errors
 from modora.db.functions import date_trunc, in_ids, insert_returning_ids, update_rows
 from modora.exceptions import AccessError, MissingError, ValidationError
-from modora.orm import api
+from modora.orm import api, events
 from modora.orm import fields as f
 from modora.orm.client import ClientMethods
 from modora.orm.commands import normalize_commands
@@ -1071,6 +1071,8 @@ class BaseModel(ClientMethods):
 
         records.check_access("create")
         records._validate_constraints(given | computed)
+        if self._name in self.pool.event_interest:
+            events.record_create(records)
         return records
 
     def _insert_rows(self, rows: list[dict[str, Any]]) -> list[int]:
@@ -1266,6 +1268,8 @@ class BaseModel(ClientMethods):
         for field, before in old_parents.items():
             self._update_one2many_caches(field, before)
         self._validate_constraints(set(vals))
+        if self._name in self.pool.event_interest:
+            events.record_write(self, vals)
         return True
 
     def _track_capture(self, tracked: Sequence[f.Field[Any]]) -> None:
@@ -1437,6 +1441,8 @@ class BaseModel(ClientMethods):
         env = self.env
         if self._audit and "sys.audit" in env.registry:
             env["sys.audit"]._log_deletion(self)
+        if self._name in self.pool.event_interest:
+            events.record_unlink(self)
         transaction = env.transaction
         fields = self._fields
         # dependents of these records must be recomputed; o2m caches of parents fixed

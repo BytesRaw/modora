@@ -284,12 +284,13 @@ def load(registry: Registry, cr: Cursor) -> list[Definition]:
     ]  # fmt: skip
 
 
-def sync(registry: Registry, cr: Cursor) -> None:
-    """Install the stored definitions when the stamp moved since the registry last synced
-    (no query in requests, whose signals are read anyway)."""
+def sync(registry: Registry, cr: Cursor, stamp: int | None = None) -> None:
+    """Install the stored definitions when the stamp (read if not given) moved since the
+    registry last synced."""
     if "sys.custom_field" not in registry:
         return
-    stamp = read_stamp(cr)
+    if stamp is None:
+        stamp = read_stamp(cr)
     if stamp == registry.custom_stamp:
         return
     install(registry, load(registry, cr))

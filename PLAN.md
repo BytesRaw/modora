@@ -13,7 +13,7 @@
 | Phase | Goal | Milestone | Status |
 |---|---|---|---|
 | P0–P10 | Framework 0.1 (decisions → release) | M1–M5 | ☑ done, see *Completed* below (P8.4 dropped) |
-| P11 | Platform foundations | **M6: platform services an app needs** | ◐ (11/15) |
+| P11 | Platform foundations | **M6: platform services an app needs** | ◐ (12/15) |
 | P12 | AI foundations: the assistant Ora | **M7: Ora on any provider, with the user's rights only** | ☐ (0/9) |
 | P13 | Client: analysis views and productivity | **M8: pivot, graph, calendar, dashboards, command palette** | ☐ (0/10) |
 | P14 | CRM, the first full app | **M9: capture → qualify → win, with forecast** | ☐ (0/12) |
@@ -60,7 +60,7 @@ What every business app needs from the platform, built once and generic, so CRM 
 - [x] **P11.10 Custom fields without schema changes.** Models that opt in (`_custom_fields = True`) get a `custom` JSON column; `sys.custom_field` defines typed fields on it (char, number, date, boolean, selection, many2one) that read, write, search, group, import and export like stored fields, with expression indexes on PostgreSQL when marked indexed, and show where a view puts `ui.custom_fields()`. Adding one needs no DDL and no registry rebuild. *Done when:* an administrator adds a field from the UI and filters and groups a list of 100,000 records by it.
 
 **Automation and integration**
-- [ ] **P11.11 Transactional outbox and webhooks.** Model events (create, write of chosen fields, unlink, custom events) are written to `sys.event` in the same transaction and fanned out by job workers, so nothing is sent for a rolled-back change; `sys.webhook` subscriptions POST them with an HMAC-SHA256 signature, retries and a delivery log, and inbound webhooks call an allow-listed method with a per-hook secret. *Done when:* 10,000 writes produce their events in a constant number of queries, and a failing endpoint is retried then marked failed.
+- [x] **P11.11 Transactional outbox and webhooks.** Model events (create, write of chosen fields, unlink, custom events) are written to `sys.event` in the same transaction and fanned out by job workers, so nothing is sent for a rolled-back change; `sys.webhook` subscriptions POST them with an HMAC-SHA256 signature, retries and a delivery log, and inbound webhooks call an allow-listed method with a per-hook secret. *Done when:* 10,000 writes produce their events in a constant number of queries, and a failing endpoint is retried then marked failed.
 - [ ] **P11.12 Automation rules without code.** `sys.automation_rule`: a trigger (event from P11.11, time relative to a date field, inbound webhook), a condition (domain) and actions (set values, post a message, schedule an activity or start a cadence, send a template, call a webhook, call a method marked `@api.automatable`); never evaluated Python. Rules run in batches on the job queue with a loop guard and a run log. *Done when:* a time-based rule over 10,000 records runs in batches, and a rule that would trigger itself stops at the guard.
 
 **Shared data**

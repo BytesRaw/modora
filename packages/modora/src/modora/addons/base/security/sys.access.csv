@@ -60,3 +60,7 @@ access_saved_search_user,Saved searches: own,sys.saved_search,group_user,cud,"[(
 access_saved_search_admin,Saved searches: manage,sys.saved_search,group_admin,crud,
 access_custom_field_read,Custom fields: read,sys.custom_field,group_user,r,
 access_custom_field_admin,Custom fields: manage,sys.custom_field,group_admin,crud,
+access_event_admin,Events: manage,sys.event,group_admin,crud,
+access_webhook_admin,Webhooks: manage,sys.webhook,group_admin,crud,
+access_webhook_delivery_admin,Webhook deliveries: manage,sys.webhook.delivery,group_admin,crud,
+access_webhook_inbound_admin,Inbound webhooks: manage,sys.webhook.inbound,group_admin,crud,

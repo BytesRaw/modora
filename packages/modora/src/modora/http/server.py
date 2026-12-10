@@ -69,7 +69,7 @@ from modora.http.request import (
 from modora.http.responses import JSON_TYPE, RawJSON, dumps, json_response
 from modora.http.routing import Endpoint, RouteMap
 from modora.modules import DatabaseNotInitialized, Registries, read_signals
-from modora.orm.custom_fields import sync as sync_custom_fields
+from modora.orm import live
 from modora.tools import json as fast_json
 
 if TYPE_CHECKING:
@@ -447,8 +447,8 @@ class Server:
                     # registry and route the request again on it (no retry is used up)
                     registry, endpoint = self._refresh(req)
                     continue
-                if registry.custom_stamp != signals.get(5, 0):
-                    sync_custom_fields(registry, cr)  # another process changed custom fields
+                if live.stale(registry, signals):
+                    live.sync(registry, cr)  # another process changed custom fields or hooks
                 req.cr = cr
                 self._authenticate(req, endpoint)
                 if req.api_read_only and req.method not in SAFE_METHODS:

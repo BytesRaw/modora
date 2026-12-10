@@ -421,6 +421,8 @@ def action_return(self):
   The access rules still apply to what the method reads and writes, as the calling user. Mark
   other methods `@api.private`, or start their name with `_`.
 * `@api.model` documents a method whose `self` is the model, not records.
+* `@api.automatable` lets administrators call the method without code: from inbound
+  webhooks and automation rules (see the services guide), as the user they choose.
 * Errors for users are exceptions from `modora.exceptions`: `UserError` (a message),
   `ValidationError` (invalid values), `AccessError`, `MissingError`.
 
