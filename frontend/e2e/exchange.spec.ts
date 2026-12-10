@@ -24,12 +24,23 @@ test("export contacts as CSV", async ({ page }) => {
   await page.getByRole("button", { name: "Export" }).click();
   const dialog = page.getByRole("dialog", { name: "Export Contacts" });
   await expect(dialog.getByRole("checkbox", { name: "Display name", exact: true })).toBeChecked();
+  // a saved list of fields (P11.9) comes back the next time
+  await dialog.getByRole("checkbox", { name: "Email", exact: true }).uncheck();
+  await dialog.getByLabel("List name").fill("Names only");
+  await dialog.getByRole("button", { name: "Save list" }).click();
+  await dialog.getByRole("button", { name: "Close" }).click();
+  await page.getByRole("button", { name: "Export" }).click();
+  await expect(dialog.getByRole("checkbox", { name: "Email", exact: true })).toBeChecked();
+  await dialog.getByLabel("Saved field lists").selectOption({ label: "Names only" });
+  await expect(dialog.getByRole("checkbox", { name: "Email", exact: true })).not.toBeChecked();
+  await expect(dialog.getByRole("checkbox", { name: "Display name", exact: true })).toBeChecked();
   await dialog.getByLabel("Format").selectOption("csv");
   const [download] = await Promise.all([page.waitForEvent("download"), dialog.getByRole("button", { name: "Export" }).click()]);
   expect(download.suggestedFilename()).toMatch(/\.csv$/);
   const content = readFileSync((await download.path()) as string, "utf-8");
   expect(content.split("\r\n")[0]).toContain("Display name");
   expect(content).toContain("Alice Martin");
+  expect(content.split("\r\n")[0]).not.toContain("Email");
 });
 
 test("import contacts from a CSV file with a mapping preview", async ({ page }) => {

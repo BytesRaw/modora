@@ -51,6 +51,13 @@ export interface ExportDialogProps {
   onClose: () => void;
 }
 
+/** A saved list of fields to export (`sys.saved_search` of kind `export`). */
+interface ExportList {
+  id: number;
+  name: string;
+  field_names: string[] | null;
+}
+
 export function ExportDialog({ model, title, fields, initial, domain, onClose }: ExportDialogProps) {
   const choices = Object.entries(fields)
     .filter(([, field]) => field.type !== "binary")
@@ -59,6 +66,27 @@ export function ExportDialog({ model, title, fields, initial, domain, onClose }:
   const [format, setFormat] = useState<"xlsx" | "csv">("xlsx");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [lists, setLists] = useState<ExportList[]>([]);
+  const [listName, setListName] = useState("");
+  const loadLists = () =>
+    call<ExportList[]>("sys.saved_search", "get_saved", { args: [model, null, "export"] })
+      .then(setLists)
+      .catch(() => setLists([]));
+  useEffect(() => {
+    loadLists();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [model]);
+  const saveList = async () => {
+    try {
+      await call("sys.saved_search", "create", {
+        args: [{ name: listName.trim(), kind: "export", model, field_names: chosen }],
+      });
+      setListName("");
+      await loadLists();
+    } catch (err) {
+      setError((err as Error).message);
+    }
+  };
   const toggle = (name: string) => setChosen((names) => (names.includes(name) ? names.filter((n) => n !== name) : [...names, name]));
 
   const run = async () => {
@@ -80,6 +108,35 @@ export function ExportDialog({ model, title, fields, initial, domain, onClose }:
 
   return (
     <Dialog title={`Export ${title}`} onClose={onClose}>
+      <div className="md-export-lists">
+        {lists.length ? (
+          <select
+            aria-label="Saved field lists"
+            value=""
+            onChange={(event) => {
+              const list = lists.find((l) => String(l.id) === event.target.value);
+              if (list) setChosen((list.field_names ?? []).filter((name) => fields[name]));
+            }}
+          >
+            <option value="">Saved lists…</option>
+            {lists.map((list) => (
+              <option key={list.id} value={list.id}>
+                {list.name}
+              </option>
+            ))}
+          </select>
+        ) : null}
+        <input
+          className="md-input"
+          aria-label="List name"
+          placeholder="Name of this list"
+          value={listName}
+          onChange={(event) => setListName(event.target.value)}
+        />
+        <button type="button" className="md-button" disabled={!listName.trim() || !chosen.length} onClick={saveList}>
+          Save list
+        </button>
+      </div>
       <div className="md-export-fields" role="group" aria-label="Fields to export">
         {choices.map(([name, field]) => (
           <label key={name} className="md-check">

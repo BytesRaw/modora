@@ -21,6 +21,11 @@ public APIs and a patch version (0.x.y) only fixes bugs.
 - `modora test --help` failed with a markup error.
 
 ### Added
+- **Saved searches and defaults** (P11.9): favourites in the search menu (`sys.saved_search`:
+  personal or shared, one default per user and action, applied when the action opens), saved
+  lists of export fields, and default field values per user, company or everyone
+  (`sys.field_default`, set from a form field's menu and applied by `default_get` from a
+  per-process snapshot, so without a query per `create`).
 - **Settings page** (P11.8): `sys.settings`, a transient model addons extend with fields
   declaring what they set (`config_param=`, `implies_group=`, `installs_module=`), shown as
   Settings › General settings with a section per app; the email (SMTP, IMAP, routes) and

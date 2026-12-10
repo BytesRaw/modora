@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 /** The form view interpreter. */
 
-import { type Action, type ArchNode, call, type Fields, type ReportAction, reportUrl } from "@modora/core";
+import { type Action, type ArchNode, call, type Fields, type ReportAction, reportUrl, useSession } from "@modora/core";
+import * as Popover from "@radix-ui/react-popover";
 import { evalAttr, evalFlag } from "@modora/expr";
 import { type ReactNode, useEffect, useState } from "react";
 import { Chatter } from "./chatter";
+import { toWrite } from "./arch";
 import { Field } from "./field";
 import { type FormRecord, useFormRecord } from "./record";
 
@@ -39,6 +41,55 @@ function Label({ node, fields }: { node: ArchNode; fields: Fields }) {
     <label className={`md-label${field?.required ? " md-required" : ""}`} htmlFor={`f-${name}`} title={field?.help ?? undefined}>
       {node.attrs.string ?? field?.string ?? name}
     </label>
+  );
+}
+
+/** Field types whose value can become a default from the field menu (`sys.field_default`). */
+const DEFAULTABLE = new Set(["char", "text", "html", "selection", "integer", "float", "monetary", "boolean", "date", "datetime", "many2one"]);
+
+/** The menu of a form field: make its current value the default for new records (for the
+ * user, or for everyone for administrators), or clear that default. */
+function FieldMenu({ node, ctx }: { node: ArchNode; ctx: Ctx }) {
+  const session = useSession();
+  const [done, setDone] = useState<string | null>(null);
+  const name = node.attrs.name as string;
+  const field = ctx.props.fields[name];
+  if (!field || !DEFAULTABLE.has(field.type) || field.readonly || ctx.props.arch.attrs.settings) return null;
+  const label = node.attrs.string ?? field.string ?? name;
+  const run = async (method: "set_default" | "clear_default", scope: "user" | "all") => {
+    const value = toWrite(ctx.record.values[name], field.type, undefined, ctx.props.models);
+    const args = method === "set_default" ? [ctx.props.model, name, value, scope] : [ctx.props.model, name, scope];
+    try {
+      await call("sys.field_default", method, { args });
+      setDone(method === "set_default" ? "Saved as the default." : "Default cleared.");
+    } catch (err) {
+      setDone(err instanceof Error ? err.message : String(err));
+    }
+  };
+  return (
+    <Popover.Root onOpenChange={() => setDone(null)}>
+      <Popover.Trigger className="md-field-menu" aria-label="Field options" title={`Options of ${label}`}>
+        ⋮
+      </Popover.Trigger>
+      <Popover.Portal>
+        <Popover.Content className="md-popover" align="start" sideOffset={4}>
+          <div className="md-panel" role="menu" aria-label={`${label} menu`}>
+            <button type="button" role="menuitem" className="md-menu-item" onClick={() => run("set_default", "user")}>
+              Use this value as my default
+            </button>
+            {session.is_admin ? (
+              <button type="button" role="menuitem" className="md-menu-item" onClick={() => run("set_default", "all")}>
+                Use this value as everyone's default
+              </button>
+            ) : null}
+            <button type="button" role="menuitem" className="md-menu-item" onClick={() => run("clear_default", "user")}>
+              Clear my default
+            </button>
+            {done ? <p className="md-subtle" role="status">{done}</p> : null}
+          </div>
+        </Popover.Content>
+      </Popover.Portal>
+    </Popover.Root>
   );
 }
 
@@ -86,7 +137,10 @@ function renderGroup(node: ArchNode, ctx: Ctx): ReactNode {
               </div>
             ) : (
               <div key={i} className="md-row">
-                <Label node={child} fields={ctx.props.fields} />
+                <div className="md-label-cell">
+                  <Label node={child} fields={ctx.props.fields} />
+                  <FieldMenu node={child} ctx={ctx} />
+                </div>
                 <div className="md-cell" id={`f-${child.attrs.name}`}>
                   {renderField(child, ctx)}
                 </div>

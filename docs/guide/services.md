@@ -100,6 +100,35 @@ each save. `base` has the General section (web address, audit retention, apps to
 `locale` the company's country and currency and the *Multiple currencies* group, and `mail`
 the outgoing (SMTP) and incoming (routes, IMAP) email parameters.
 
+## Saved searches and default values
+
+**Favourites.** The search menu of every list and kanban view has a *Favourites* part: apply a
+saved search, or save the current one (its domain, grouping and context) under a name,
+optionally as the default of the action (applied when it opens). Saved searches are
+`sys.saved_search` records: personal (`user_id` set, the default) or, for administrators,
+shared with every user (`user_id` empty). Each user has at most one default per action, and
+their own default wins over a shared one. Code reads what a user sees with
+`env["sys.saved_search"].get_saved(model, action_id)`. The export dialog keeps named lists of
+fields the same way (`kind="export"`, `field_names`).
+
+**Default values.** The `⋮` menu next to a form field's label makes the field's current value
+the default for new records, for the user, or for everyone (administrators):
+
+```python
+defaults = env["sys.field_default"]
+defaults.set_default("library.loan", "duration_days", 21)                  # this user
+defaults.set_default("library.loan", "branch_id", branch.id, scope="company")
+defaults.set_default("library.loan", "state", "draft", scope="all")       # everyone
+defaults.clear_default("library.loan", "duration_days")
+```
+
+`default_get` applies them after the context's `default_<name>` keys and before the field's own
+`default`: the user's default first, then the current company's, then the one for everyone.
+Scalar and many2one fields can have one (a many2one default to a deleted record is ignored);
+data files loaded by modules never get them. Defaults are read once per process and kept until
+one changes (a stamp read with the registry sequence), so they cost no query per `create`.
+Both models are listed in Settings › Technical.
+
 ## Files
 
 `fields.Binary(attachment=True)` keeps each value in a `sys.attachment` record instead of a

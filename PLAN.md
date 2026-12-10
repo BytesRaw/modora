@@ -13,7 +13,7 @@
 | Phase | Goal | Milestone | Status |
 |---|---|---|---|
 | P0–P10 | Framework 0.1 (decisions → release) | M1–M5 | ☑ done, see *Completed* below (P8.4 dropped) |
-| P11 | Platform foundations | **M6: platform services an app needs** | ◐ (9/15) |
+| P11 | Platform foundations | **M6: platform services an app needs** | ◐ (10/15) |
 | P12 | AI foundations: the assistant Ora | **M7: Ora on any provider, with the user's rights only** | ☐ (0/9) |
 | P13 | Client: analysis views and productivity | **M8: pivot, graph, calendar, dashboards, command palette** | ☐ (0/10) |
 | P14 | CRM, the first full app | **M9: capture → qualify → win, with forecast** | ☐ (0/12) |
@@ -56,7 +56,7 @@ What every business app needs from the platform, built once and generic, so CRM 
 
 **Configuration and customization**
 - [x] **P11.8 Settings framework.** `sys.settings`, a transient model that addons extend with fields declaring what they set (`config_param=`, `implies_group=`, `installs_module=`), shown as one Settings page with a section per app. *Done when:* `mail` and `locale` settings move to it and saving installs a module and grants a group.
-- [ ] **P11.9 Saved searches and defaults.** `sys.saved_search` (personal or shared favourites of an action, one default per user), `sys.field_default` (default field values per user or company, set from a form's field menu), saved export field lists. *Done when:* a favourite and a user default survive a reload and apply to the right users only.
+- [x] **P11.9 Saved searches and defaults.** `sys.saved_search` (personal or shared favourites of an action, one default per user), `sys.field_default` (default field values per user or company, set from a form's field menu), saved export field lists. *Done when:* a favourite and a user default survive a reload and apply to the right users only.
 - [ ] **P11.10 Custom fields without schema changes.** Models that opt in (`_custom_fields = True`) get a `custom` JSON column; `sys.custom_field` defines typed fields on it (char, number, date, boolean, selection, many2one) that read, write, search, group, import and export like stored fields, with expression indexes on PostgreSQL when marked indexed, and show where a view puts `ui.custom_fields()`. Adding one needs no DDL and no registry rebuild. *Done when:* an administrator adds a field from the UI and filters and groups a list of 100,000 records by it.
 
 **Automation and integration**

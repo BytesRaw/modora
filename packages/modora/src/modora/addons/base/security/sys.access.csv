@@ -53,3 +53,8 @@ access_oidc_identity_user,Sign-in accounts: own,auth.oidc_identity,group_user,rd
 access_oidc_identity_admin,Sign-in accounts: manage,auth.oidc_identity,group_admin,crud,
 access_audit_admin,Audit log: read,sys.audit,group_admin,r,
 access_settings_admin,Settings: manage,sys.settings,group_admin,crud,
+access_field_default_user,Defaults: own,sys.field_default,group_user,crud,"[('user_id', '=', uid)]"
+access_field_default_admin,Defaults: manage,sys.field_default,group_admin,crud,
+access_saved_search_read,Saved searches: own and shared,sys.saved_search,group_user,r,"['|', ('user_id', '=', uid), ('user_id', '=', False)]"
+access_saved_search_user,Saved searches: own,sys.saved_search,group_user,cud,"[('user_id', '=', uid)]"
+access_saved_search_admin,Saved searches: manage,sys.saved_search,group_admin,crud,

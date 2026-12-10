@@ -178,7 +178,9 @@ def test_csv_loads_new_rows_in_batches(make_loader, write_addon):
     with registry.environment() as env:
         assert env["catalog.shelf"].search_count([]) == 300
         from modora.modules.data_loader import DataLoader
+        from modora.modules.loader import LOADING
 
+        env = env(context={LOADING: True})  # as the loader runs data files
         data = DataLoader(env, "catalog", "init")
         path = loader.addons["catalog"].path / "data/catalog.shelf.csv"
         new_rows = "".join(f"more_{i},More {i},M{i}\n" for i in range(300))

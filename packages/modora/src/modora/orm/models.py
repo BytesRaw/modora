@@ -59,6 +59,13 @@ _definition_counter = itertools.count()  # orders model definitions by creation
 _AGGREGATES = {"sum", "avg", "min", "max", "count", "count_distinct", "bool_and", "bool_or"}
 
 
+def _user_defaults(model: BaseModel) -> dict[str, Any]:
+    """The ``sys.field_default`` values for ``model``'s user and company (base addon)."""
+    from modora.addons.base.models.sys_defaults import field_defaults
+
+    return field_defaults(model)
+
+
 class Constraint:
     """A SQL ``CHECK`` constraint declared as a model attribute::
 
@@ -928,15 +935,19 @@ class BaseModel(ClientMethods):
     @api.model
     def default_get(self, fields_list: Iterable[str]) -> dict[str, Any]:
         """Default values (write format) for ``fields_list``: context ``default_<name>`` keys
-        first, then the field defaults."""
+        first, then the defaults users set (``sys.field_default``), then the field defaults."""
         result: dict[str, Any] = {}
         context = self.env.context
         delegated = {name for (model, _link), names in self.pool.delegated_fields.items()
                      if model == self._name for name in names}  # fmt: skip
+        user_defaults = _user_defaults(self) if "sys.field_default" in self.pool else {}
         for name in fields_list:
             key = f"default_{name}"
             if key in context:
                 result[name] = context[key]
+                continue
+            if name in user_defaults:
+                result[name] = user_defaults[name]
                 continue
             field = self._fields[name]
             # fields delegated through _inherits take the parent field's default

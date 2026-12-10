@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 /** A window action: search, view switcher, and the view of the current type. */
 
-import { type Action, loadReports, loadViews, useSession, today, viewTypes } from "@modora/core";
+import { type Action, call, loadReports, loadViews, useSession, today, viewTypes } from "@modora/core";
 import { evalAttr, type Scope } from "@modora/expr";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Fragment, useMemo, useRef, useState } from "react";
@@ -10,7 +10,7 @@ import { ExportDialog, ImportDialog } from "./exchange";
 import { FormView } from "./form";
 import { KanbanView } from "./kanban";
 import { ListView } from "./list";
-import { SearchView, type SearchState } from "./search";
+import { type Favorite, SearchView, type SearchState } from "./search";
 
 /** A breadcrumb before the action's own: an action or record opened earlier. */
 export interface Breadcrumb {
@@ -48,6 +48,13 @@ export function ActionView({ action, breadcrumbs = [], view, recordId, onNavigat
     queryKey: ["views", model, types],
     queryFn: () => loadViews(model, [...new Set([...types, "form", "search"])]),
     staleTime: Number.POSITIVE_INFINITY,
+  });
+  const favorites = useQuery({
+    queryKey: ["favorites", model, action.id],
+    queryFn: () =>
+      call<Favorite[]>("sys.saved_search", "get_saved", { args: [model, action.id] }).catch(() => [] as Favorite[]),
+    staleTime: Number.POSITIVE_INFINITY,
+    enabled: !!model,
   });
   const reports = useQuery({
     queryKey: ["reports", model],
@@ -91,7 +98,7 @@ export function ActionView({ action, breadcrumbs = [], view, recordId, onNavigat
   if (descriptions.error) {
     return <div className="md-error" role="alert">{(descriptions.error as Error).message}</div>;
   }
-  if (!descriptions.data) return <div className="md-loading">Loading…</div>;
+  if (!descriptions.data || (current !== "form" && favorites.isPending)) return <div className="md-loading">Loading…</div>;
   const { views } = descriptions.data;
   const fields = fieldsOf[model] ?? {};
   const settings = current === "form" && views.form?.arch.attrs.settings === true;
@@ -152,6 +159,13 @@ export function ActionView({ action, breadcrumbs = [], view, recordId, onNavigat
               scope={scope}
               defaults={searchDefaults(action.context)}
               onChange={setSearch}
+              favorites={{
+                model,
+                actionId: action.id,
+                items: favorites.data ?? [],
+                canShare: session.is_admin,
+                onSaved: () => client.invalidateQueries({ queryKey: ["favorites", model, action.id] }),
+              }}
             />
             {multi.length > 1 ? (
             <div className="md-switcher" role="group" aria-label="Views">
