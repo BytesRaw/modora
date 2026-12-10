@@ -6,6 +6,7 @@ from modora.data import action, menu
 ADMIN = ["base.group_admin"]
 
 RECORDS = [
+    action("action_settings", "Settings", "sys.settings", views=("form",), path="settings"),
     action("action_users", "Users", "auth.user", path="users"),
     action("action_oidc_providers", "Sign-in providers", "auth.oidc_provider",
            path="sign-in-providers"),
@@ -25,6 +26,8 @@ RECORDS = [
     action("action_crons", "Scheduled actions", "sys.cron", path="scheduled-actions"),
     action("action_audit", "Audit log", "sys.audit", path="audit-log"),
     menu("menu_settings", "Settings", sequence=900, groups=ADMIN, icon="base/icons/settings.svg"),
+    menu("menu_general_settings", "General settings", parent="menu_settings",
+         action="action_settings", sequence=5),
     menu("menu_users_companies", "Users & Companies", parent="menu_settings", sequence=10),
     menu("menu_users", "Users", parent="menu_users_companies", action="action_users", sequence=10),
     menu("menu_groups", "Groups", parent="menu_users_companies", action="action_groups",

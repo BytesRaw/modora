@@ -482,7 +482,8 @@ function ActionPage() {
   const openAction = async (next: Action | string) => {
     const resolved = typeof next === "string" ? await loadAction(next) : next;
     if (resolved.type === "url" && resolved.url) {
-      window.open(resolved.url, "_blank", "noopener");
+      if (resolved.target === "self") window.location.assign(resolved.url);
+      else window.open(resolved.url, "_blank", "noopener");
       return;
     }
     if (resolved.type === "report" && resolved.report) {

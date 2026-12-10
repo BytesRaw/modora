@@ -21,7 +21,8 @@ export interface Action {
   view_mode: string | null;
   domain: unknown[] | null;
   context: Record<string, unknown> | null;
-  target: "current" | "new";
+  /** `self` (URL actions): open the address in place of the client (it reloads). */
+  target: "current" | "new" | "self";
   url: string | null;
   method: string | null;
   help: string | null;

@@ -75,10 +75,22 @@ _BASE_ATTRS: dict[str, Any] = {
     "per_company": False,
     "prefetch": None,  # resolved in setup
     "tracking": False,
+    "config_param": None,
+    "implies_group": None,
+    "installs_module": None,
 }
 
 UNTRACKABLE = frozenset({"one2many", "many2many", "binary", "json"})
 """Field types whose changes cannot be tracked (``tracking=True``)."""
+
+
+SETTING_OPTIONS = ("config_param", "implies_group", "installs_module")
+"""Field options of ``sys.settings`` fields: what saving the settings sets."""
+
+SETTING_TYPES = frozenset(
+    {"char", "text", "selection", "integer", "float", "boolean", "date", "datetime", "many2one"}
+)
+"""Field types that can hold a ``sys.config`` parameter (``config_param=``)."""
 
 
 SOURCE_LANG = "en_US"
@@ -142,6 +154,13 @@ class Field[T]:
     tracking: bool
     """Changes made by ``write`` are logged on the record's thread (models inheriting
     ``mail.thread``, :meth:`BaseModel._track_changes`)."""
+    config_param: str | None
+    """(``sys.settings`` fields) the ``sys.config`` parameter the field reads and sets."""
+    implies_group: str | None
+    """(``sys.settings`` Boolean fields) the external id of a group that internal users get
+    (``base.group_user`` implies it) while the field is set."""
+    installs_module: str | None
+    """(``sys.settings`` Boolean fields) the module that saving the field set installs."""
     column: bool
     value_to_column: Callable[[Any], Any]
     """(``per_company`` fields) one company's cache value → its JSON value."""
@@ -227,6 +246,14 @@ class Field[T]:
             raise TypeError(f"{self}: precompute=True needs a stored computed field")
         if self.tracking and (self.type in UNTRACKABLE or not self.store):
             raise TypeError(f"{self}: tracking=True needs a stored scalar or many2one field")
+        options = [key for key in SETTING_OPTIONS if getattr(self, key)]
+        if options:
+            if len(options) > 1:
+                raise TypeError(f"{self}: use only one of {', '.join(options)}")
+            if options[0] != "config_param" and self.type != "boolean":
+                raise TypeError(f"{self}: {options[0]}= needs a Boolean field")
+            if options[0] == "config_param" and self.type not in SETTING_TYPES:
+                raise TypeError(f"{self}: config_param= needs a scalar or many2one field")
 
     def _setup_per_company(self) -> None:
         """Wrap the value conversions of this field so its cache holds

@@ -21,6 +21,11 @@ public APIs and a patch version (0.x.y) only fixes bugs.
 - `modora test --help` failed with a markup error.
 
 ### Added
+- **Settings page** (P11.8): `sys.settings`, a transient model addons extend with fields
+  declaring what they set (`config_param=`, `implies_group=`, `installs_module=`), shown as
+  Settings › General settings with a section per app; the email (SMTP, IMAP, routes) and
+  localization (company country and currency, *Multiple currencies* group) settings live
+  there. `ui.form(settings=True)` marks such a page; URL actions accept `target="self"`.
 - **Audit log** (P11.7): `sys.audit` records sign-ins, failed sign-ins and sign-outs,
   password and two-factor changes, group and access changes, API keys, system parameters,
   exports and deletions on models with `_audit = True`, in the transaction of the change;

@@ -173,7 +173,9 @@ class Loader:
         """Compose a registry from ``names`` and their dependencies (no database access)."""
         order = resolve_order(self.addons, names)
         definitions = [definition for name in order for definition in model_definitions(name)]
-        return Registry(self.database, definitions, modules=order, data_dir=self.data_dir)
+        registry = Registry(self.database, definitions, modules=order, data_dir=self.data_dir)
+        registry.loader = self
+        return registry
 
     def registry(self) -> Registry:
         """The registry of the modules installed in the database."""

@@ -40,7 +40,7 @@ _NAMED = {"field", "group", "notebook", "page", "separator", "div", "filter", "g
 
 _ATTRS: dict[str, set[str]] = {
     "list": {"string", "editable", "default_order", "create", "delete", "limit", "class"},
-    "form": {"string", "create", "edit", "delete", "class"},
+    "form": {"string", "create", "edit", "delete", "class", "settings"},
     "search": {"string"},
     "kanban": {"string", "default_group_by", "default_order", "quick_create", "create", "limit",
                "class"},
@@ -71,7 +71,7 @@ _SEARCH_FIELD_ATTRS = {"name", "string", "operator", "filter_domain", "context",
 
 _EXPRESSIONS = {"invisible", "readonly", "required", "column_invisible"}
 _DOMAINS = {"domain", "filter_domain"}
-_BOOLEANS = {"create", "delete", "edit", "quick_create", "nolabel"}
+_BOOLEANS = {"create", "delete", "edit", "quick_create", "nolabel", "settings"}
 _POSITIVE = {"limit", "col"}
 _CHOICES = {
     "editable": ("top", "bottom"),

@@ -9,6 +9,7 @@
     "license": "Apache-2.0",
     "depends": ["base"],
     "data": [
+        "security/groups.py",
         "data/currencies.py",
         "data/countries.py",
         "data/defaults.py",

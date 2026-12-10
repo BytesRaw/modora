@@ -30,6 +30,7 @@ from modora.addons.base.models.sys_model import SysModel, SysModelField
 from modora.addons.base.models.sys_module import SysModule, SysModuleDependency
 from modora.addons.base.models.sys_sequence import SysSequence
 from modora.addons.base.models.sys_session import SysApiKey, SysSession
+from modora.addons.base.models.sys_settings import SysSettings
 from modora.addons.base.models.sys_ui import SysAction, SysMenu
 from modora.addons.base.models.sys_view import SysView
 
@@ -65,6 +66,7 @@ MODELS = [
     SysModule,
     SysModuleDependency,
     SysSequence,
+    SysSettings,
     SysAction,
     SysMenu,
     SysView,
@@ -105,5 +107,6 @@ __all__ = [
     "SysModuleDependency",
     "SysSequence",
     "SysSession",
+    "SysSettings",
     "SysView",
 ]

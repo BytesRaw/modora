@@ -66,6 +66,7 @@ export function ActionView({ action, breadcrumbs = [], view, recordId, onNavigat
   const [search, setSearch] = useState<SearchState>({ domain: [], groupBy: [], context: {} });
   const [title, setTitle] = useState("");
   const [exchange, setExchange] = useState<"import" | "export" | null>(null);
+  const [applied, setApplied] = useState(0); // settings pages: a fresh form after each save
   const last = useRef(multi[0] ?? "list"); // the list or kanban view a form returns to
   if (current !== "form") last.current = current;
   // Field descriptions by model, built once per loaded description: views key their record
@@ -93,6 +94,7 @@ export function ActionView({ action, breadcrumbs = [], view, recordId, onNavigat
   if (!descriptions.data) return <div className="md-loading">Loading…</div>;
   const { views } = descriptions.data;
   const fields = fieldsOf[model] ?? {};
+  const settings = current === "form" && views.form?.arch.attrs.settings === true;
   const context = { ...(action.context ?? {}), ...search.context };
   const domain = andDomains(actionDomain, search.domain);
   const open = (id: number) => onNavigate({ view: "form", id });
@@ -110,7 +112,9 @@ export function ActionView({ action, breadcrumbs = [], view, recordId, onNavigat
               <span aria-hidden="true"> / </span>
             </Fragment>
           ))}
-          {current === "form" ? (
+          {settings ? (
+            <h1>{action.name}</h1>
+          ) : current === "form" ? (
             <>
               <button type="button" className="md-link" onClick={back}>
                 {action.name}
@@ -186,7 +190,19 @@ export function ActionView({ action, breadcrumbs = [], view, recordId, onNavigat
           onDone={() => client.invalidateQueries({ queryKey: ["records", model] })}
         />
       ) : null}
-      {current === "form" ? (
+      {settings ? (
+        <FormView
+          key={`settings-${applied}`}
+          model={model}
+          id={null}
+          arch={views.form.arch}
+          fields={fields}
+          models={fieldsOf}
+          context={context}
+          onAction={onAction}
+          onSaved={() => setApplied((n) => n + 1)}
+        />
+      ) : current === "form" ? (
         <FormView
           key={form.current.key}
           model={model}

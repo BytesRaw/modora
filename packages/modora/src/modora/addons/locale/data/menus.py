@@ -11,5 +11,5 @@ RECORDS = [
     menu("menu_countries", "Countries", parent="menu_localization", action="action_countries",
          sequence=10),
     menu("menu_currencies", "Currencies", parent="menu_localization",
-         action="action_currencies", sequence=20),
+         action="action_currencies", sequence=20, groups=["group_multi_currency"]),
 ]  # fmt: skip

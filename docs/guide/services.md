@@ -45,6 +45,61 @@ config.set_param("library.loan_days", None)       # remove it
 Both run as superuser and are not callable over RPC. Administrators edit parameters in
 Settings › Technical › System parameters.
 
+## Settings
+
+Settings › **General settings** is one page with a section per app. It is the form of
+`sys.settings`, a transient model that addons extend with fields declaring what they set:
+
+```python
+from modora import ui, view
+from modora.orm import fields, models
+
+
+class LibrarySettings(models.TransientModel):
+    _inherit = "sys.settings"
+
+    library_loan_days = fields.Integer(
+        "Loan period (days)", config_param="library.loan_days"
+    )
+    group_library_fines = fields.Boolean(
+        "Fines", implies_group="library.group_fines"
+    )
+    module_library_barcode = fields.Boolean(
+        "Barcode scanners", installs_module="library_barcode"
+    )
+
+    @view(id="settings_form_library", inherit_id="base.settings_form")
+    def _view_settings_form(self):
+        return ui.inherit(
+            ui.inside(
+                ui.sheet(),
+                ui.group(
+                    ui.group(ui.field("library_loan_days"), name="library_loans"),
+                    ui.group(ui.field("group_library_fines"),
+                             ui.field("module_library_barcode"), name="library_options"),
+                    string="Library", name="library",
+                ),
+            )
+        )
+```
+
+- `config_param=` reads and writes a system parameter (its text form; an empty value, or zero
+  for a number, removes it). Parameters whose key names a secret (`password`, `secret`,
+  `token` …) are never sent to the browser, and saving the field empty keeps them.
+- `implies_group=` (Boolean): internal users get the group (`base.group_user` implies it)
+  while the field is set.
+- `installs_module=` (Boolean): saving with the field set installs the module once the
+  transaction commits, and the client reloads. Clearing it does not uninstall anything.
+
+The form opens with the current state as defaults; **Save** creates the record and calls its
+`execute()` method, which applies it (administrators only). Other fields work as usual, for
+example a related field of the company with `readonly=False`
+(`related="company_id.currency_id"`) writes through. `ui.form(..., settings=True)` marks the
+page: the client lists the sheet's titled groups as sections and shows a fresh form after
+each save. `base` has the General section (web address, audit retention, apps to install),
+`locale` the company's country and currency and the *Multiple currencies* group, and `mail`
+the outgoing (SMTP) and incoming (routes, IMAP) email parameters.
+
 ## Files
 
 `fields.Binary(attachment=True)` keeps each value in a `sys.attachment` record instead of a

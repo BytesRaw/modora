@@ -64,7 +64,7 @@ function renderGroup(node: ArchNode, ctx: Ctx): ReactNode {
   const title = node.attrs.string ? <h3 className="md-group-title">{node.attrs.string}</h3> : null;
   if (nested) {
     return (
-      <div className="md-group md-group-columns" data-name={node.attrs.name}>
+      <div className="md-group md-group-columns" data-name={node.attrs.name} id={node.attrs.name && node.attrs.string ? `settings-${node.attrs.name}` : undefined}>
         {title}
         <div className="md-columns">{node.children.map((child, i) => renderNode(child, ctx, i))}</div>
       </div>
@@ -192,7 +192,84 @@ function renderNode(node: ArchNode, ctx: Ctx, key: number): ReactNode {
   }
 }
 
+/** The titled groups of a settings page's sheet: its sections, listed above the form. */
+function SettingsSections({ arch }: { arch: ArchNode }) {
+  const sheet = arch.children.find((node) => node.tag === "sheet");
+  const sections = (sheet?.children ?? []).filter((node) => node.tag === "group" && node.attrs.string);
+  if (sections.length < 2) return null;
+  return (
+    <nav className="md-settings-nav" aria-label="Sections">
+      {sections.map((node) => (
+        <a key={node.attrs.name} href={`#settings-${node.attrs.name}`}>
+          {node.attrs.string}
+        </a>
+      ))}
+    </nav>
+  );
+}
+
+/** A settings page (`<form settings>`): always a new record of a transient model, saved then
+ * applied by its `execute` method; `onSaved` follows (the page then shows a fresh form). */
+function SettingsForm(props: FormViewProps) {
+  const record = useFormRecord(props);
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+  const apply = async () => {
+    setBusy(true);
+    setNotice(null);
+    try {
+      const id = await record.save();
+      if (!id) return;
+      const result = await call<unknown>(props.model, "execute", { ids: [id], context: props.context });
+      if (result && typeof result === "object" && "type" in (result as object)) {
+        props.onAction?.(result as Action);
+        return;
+      }
+      props.onSaved?.(id);
+    } catch (err) {
+      setNotice(err instanceof Error ? err.message : String(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+  if (record.loading && !Object.keys(record.values).length) return <div className="md-loading">Loading…</div>;
+  const ctx: Ctx = { props, record, runButton: () => undefined };
+  return (
+    <form
+      className="md-form md-settings"
+      aria-label={props.arch.attrs.string ?? "Settings"}
+      onSubmit={(event) => {
+        event.preventDefault();
+        apply();
+      }}
+    >
+      <div className="md-form-bar">
+        <SettingsSections arch={props.arch} />
+        <div className="md-form-buttons">
+          <button type="submit" className="md-button md-primary" disabled={busy}>
+            Save
+          </button>
+          <button type="button" className="md-button" disabled={busy} onClick={() => record.discard()}>
+            Discard
+          </button>
+        </div>
+      </div>
+      {record.error || notice ? (
+        <div className="md-error" role="alert">
+          {record.error ?? notice}
+        </div>
+      ) : null}
+      {props.arch.children.map((child, i) => renderNode(child, ctx, i))}
+    </form>
+  );
+}
+
 export function FormView(props: FormViewProps) {
+  if (props.arch.attrs.settings === true) return <SettingsForm {...props} />;
+  return <RecordForm {...props} />;
+}
+
+function RecordForm(props: FormViewProps) {
   const record = useFormRecord(props);
   const [busy, setBusy] = useState(false);
   const title = record.values.display_name || (record.id ? "" : "New");

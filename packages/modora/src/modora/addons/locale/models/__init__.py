@@ -2,5 +2,6 @@
 from .country import Country, CountryState
 from .currency import Currency, CurrencyRate
 from .org_company import Company
+from .settings import SysSettingsLocale
 
-__all__ = ["Company", "Country", "CountryState", "Currency", "CurrencyRate"]
+__all__ = ["Company", "Country", "CountryState", "Currency", "CurrencyRate", "SysSettingsLocale"]

@@ -96,6 +96,9 @@ class Registry(Mapping[str, type[BaseModel]]):
         """The ``@view`` methods of the models, by external id (:mod:`modora.views`)."""
         self.lock = threading.RLock()
         self.sequence = 0
+        self.loader: Any = None
+        """The :class:`~modora.modules.Loader` that built the registry (``None`` for registries
+        composed by hand): code that installs modules at runtime goes through it."""
         self.cache: dict[str, Any] = {}
         """Data derived from the registry and built on first use (HTTP routes, the OpenAPI
         document …); it is dropped with the registry when modules change."""

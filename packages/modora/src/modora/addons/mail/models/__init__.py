@@ -11,6 +11,7 @@ from modora.addons.mail.models.inbox import MailInbox
 from modora.addons.mail.models.message import MailMessage
 from modora.addons.mail.models.message_change import MailMessageChange
 from modora.addons.mail.models.route import MailRoute
+from modora.addons.mail.models.settings import SysSettingsMail
 from modora.addons.mail.models.template import MailTemplate
 from modora.addons.mail.models.thread import MailThread
 from modora.addons.mail.models.user import AuthUserMail
@@ -30,4 +31,5 @@ __all__ = [
     "MailTemplate",
     "MailThread",
     "SysBusThreads",
+    "SysSettingsMail",
 ]
