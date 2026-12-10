@@ -215,6 +215,32 @@ and the user it runs as. Its URL (`/web/hooks/<token>?db=<database>`) takes a JS
 like outgoing requests with the hook's secret, calls the method with the body and answers
 `{"result": …}`. Unsigned, wrongly signed or older than five minutes requests are refused (401).
 
+## Automation rules
+
+Settings › Automation › Automation rules does repetitive work without code. A rule has:
+
+* a **trigger**: a record created, changed (optionally only when some fields change), created or
+  changed, deleted, a custom event (`env["sys.event"].emit(records, "name")`), a time relative
+  to a date field (for example one day after `date_deadline`, or two hours before
+  `start`; negative offsets are before), or an inbound webhook (the rule's URL, called with a
+  signed body `{"ids": [...]}`, signed like inbound webhooks above);
+* a **condition**: a domain the records must match when the rule runs, written as JSON, for
+  example `[["state", "=", "draft"], ["amount", ">", 1000]]`;
+* **actions**, run in order on all the matching records at once: set values
+  (`{"state": "open"}`), call a method marked `@api.automatable`, send the records to a webhook,
+  and with the `mail` addon post a message, plan an activity, start a cadence or send an email
+  template.
+
+Rules run on the job queue, after the change that triggered them is committed, in batches of
+*batch size* records, with administrator rights. Time rules are checked every five minutes.
+Each batch is a run listed in Settings › Automation › Runs with its records, duration and, if an
+action failed, the error (the batch's changes are then undone).
+
+A rule's own changes may trigger rules again, but never itself: a rule that sets a field it
+watches runs once, and the second time is logged as stopped by the **loop guard**. The same
+holds through other rules (A changes what B watches, B changes what A watches), and a chain
+stops after five rules.
+
 ## Files
 
 `fields.Binary(attachment=True)` keeps each value in a `sys.attachment` record instead of a

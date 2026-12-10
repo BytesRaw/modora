@@ -103,6 +103,56 @@ def _check_url(url: str) -> None:
         raise ValidationError("A webhook URL starts with http:// or https://.")
 
 
+def _iso(value: Any) -> str:
+    return value.isoformat() if hasattr(value, "isoformat") else str(value)
+
+
+def _loads(value: Any) -> Any:
+    """A JSON column value read with Core (text on SQLite)."""
+    if isinstance(value, str | bytes):
+        return fast_json.loads(value)
+    return value
+
+
+def _add_values(webhook: Any, entries: list[dict[str, Any]]) -> None:
+    """Add the current values of the webhook's ``field_names`` to the entries of records that
+    still exist (one read per webhook and batch)."""
+    names = list(ev.parse_names(webhook.field_names))
+    if names and webhook.model in webhook.env.registry:
+        model = webhook.env[webhook.model].sudo()
+        names = [name for name in names if name in model._fields]
+        ids = {e["record_id"] for e in entries if e["event"] != "unlink"}
+        if not names or not ids:
+            return
+        found = model.browse(sorted(ids)).exists()
+        values = {row["id"]: row for row in found.read(names)}
+        # dates and other values as JSON
+        values = fast_json.loads(fast_json.dumps(values, non_str_keys=True))
+        for entry in entries:
+            row = values.get(str(entry["record_id"]))
+            if row is not None and entry["event"] != "unlink":
+                entry["values"] = {name: row.get(name) for name in names}
+
+
+def subscriptions_changed(records: Any) -> None:
+    """Webhooks or automation rules changed: load what the ORM records in this registry now,
+    and in every process after the commit (a stamp); a rollback loads it again."""
+    env = records.env
+    cr = env.cr
+    registry = env.registry
+    records.flush_model()
+    ev.reload(registry, cr)
+    if cr.precommit.data.get("events.bump"):
+        return
+    cr.precommit.data["events.bump"] = True
+    cr.precommit.add(lambda: ev.bump_stamp(cr))
+
+    def reload() -> None:  # back to what the database has
+        ev.reload(registry, cr)
+
+    cr.postrollback.add(reload)
+
+
 class SysEvent(models.Model):
     _name = "sys.event"
     _description = "Event"
@@ -115,6 +165,7 @@ class SysEvent(models.Model):
     field_names = fields.Json("Changed fields")
     payload = fields.Json()
     user_id = fields.Many2one("auth.user", ondelete="set null")
+    chain = fields.Json(help="The automation rules whose actions caused the event.")
     state = fields.Selection([("new", "New"), ("done", "Done")], default="new", index=True)
 
     # ------------------------------------------------------------ writing
@@ -143,7 +194,8 @@ class SysEvent(models.Model):
     # ------------------------------------------------------------ fan-out
     @api.private
     def _dispatch(self) -> int:
-        """Turn new events into webhook deliveries; returns how many events were handled."""
+        """Turn new events into webhook deliveries and automation rule runs; returns how many
+        events were handled."""
         env = self.env
         env.flush_all()  # this transaction's own events (tests run jobs in it)
         cr = env.cr
@@ -154,7 +206,7 @@ class SysEvent(models.Model):
             stmt = (
                 sa.select(table.c.id, table.c.model, table.c.event, table.c.res_ids,
                           table.c.field_names, table.c.payload, table.c.user_id,
-                          table.c.create_date)
+                          table.c.chain, table.c.create_date)
                 .where(table.c.state == "new")
                 .order_by(table.c.id)
                 .limit(BATCH)
@@ -165,6 +217,8 @@ class SysEvent(models.Model):
             if not rows:
                 break
             deliveries |= self._fan_out(rows)
+            if "sys.automation_rule" in env.registry:
+                env["sys.automation_rule"].sudo()._from_events(rows)
             ids = [row.id for row in rows]
             cr.execute(
                 sa.update(table).where(table.c.id.in_(ids))
@@ -179,11 +233,9 @@ class SysEvent(models.Model):
     def _fan_out(self, rows: list[Any]) -> Any:
         """Create the deliveries of event ``rows`` for every active webhook."""
         env = self.env
-        Delivery = env["sys.webhook.delivery"].sudo()
+        deliveries = env["sys.webhook.delivery"].sudo()
         webhooks = env["sys.webhook"].sudo().search([("active", "=", True)])
         payloads = {row.id: _loads(row.payload) for row in rows}
-        vals_list: list[dict[str, Any]] = []
-        now = fields.Datetime.now()
         for webhook in webhooks:
             write_fields = ev.parse_names(webhook.write_fields)
             custom = ev.parse_names(webhook.custom_events)
@@ -206,36 +258,8 @@ class SysEvent(models.Model):
                     if payloads[row.id] is not None:
                         entry["payload"] = payloads[row.id]
                     entries.append(entry)
-            if not entries:
-                continue
-            self._add_values(webhook, entries)
-            size = max(webhook.batch_size or 1, 1)
-            for start in range(0, len(entries), size):
-                chunk = entries[start : start + size]
-                vals_list.append({"webhook_id": webhook.id, "events": chunk,
-                                  "event_count": len(chunk), "next_try": now})  # fmt: skip
-        return Delivery.create(vals_list) if vals_list else Delivery
-
-    @api.private
-    def _add_values(self, webhook: Any, entries: list[dict[str, Any]]) -> None:
-        """Add the current values of the webhook's ``field_names`` to the entries of records
-        that still exist (one read per webhook and batch)."""
-        names = list(ev.parse_names(webhook.field_names))
-        if not names or webhook.model not in self.env.registry:
-            return
-        model = self.env[webhook.model].sudo()
-        names = [name for name in names if name in model._fields]
-        ids = {e["record_id"] for e in entries if e["event"] != "unlink"}
-        if not names or not ids:
-            return
-        found = model.browse(sorted(ids)).exists()
-        values = {row["id"]: row for row in found.read(names)}
-        # dates and other values as JSON
-        values = fast_json.loads(fast_json.dumps(values, non_str_keys=True))
-        for entry in entries:
-            row = values.get(str(entry["record_id"]))
-            if row is not None and entry["event"] != "unlink":
-                entry["values"] = {name: row.get(name) for name in names}
+            deliveries |= webhook._deliveries(entries)
+        return deliveries
 
     # ------------------------------------------------------------ clean-up
     @api.private
@@ -279,17 +303,6 @@ class SysEvent(models.Model):
             ui.filter("new", "Not sent", domain=[("state", "=", "new")]),
             ui.group_by("model"), ui.group_by("event"),
         )  # fmt: skip
-
-
-def _iso(value: Any) -> str:
-    return value.isoformat() if hasattr(value, "isoformat") else str(value)
-
-
-def _loads(value: Any) -> Any:
-    """A JSON column value read with Core (text on SQLite)."""
-    if isinstance(value, str | bytes):
-        return fast_json.loads(value)
-    return value
 
 
 class SysWebhook(models.Model):
@@ -357,20 +370,24 @@ class SysWebhook(models.Model):
 
     @api.private
     def _subscriptions_changed(self) -> None:
-        env = self.env
-        cr = env.cr
-        registry = env.registry
-        self.flush_model()
-        ev.reload(registry, cr)
-        if cr.precommit.data.get("events.bump"):
-            return
-        cr.precommit.data["events.bump"] = True
-        cr.precommit.add(lambda: ev.bump_stamp(cr))
+        subscriptions_changed(self)
 
-        def reload() -> None:  # back to what the database has
-            ev.reload(registry, cr)
-
-        cr.postrollback.add(reload)
+    @api.private
+    def _deliveries(self, entries: list[dict[str, Any]]) -> Any:
+        """Create the deliveries of ``entries`` (event dicts) for this webhook, in batches,
+        with the values it sends; they are sent by the caller (``_send``)."""
+        self.ensure_one()
+        Delivery = self.env["sys.webhook.delivery"].sudo()
+        if not entries:
+            return Delivery
+        _add_values(self, entries)
+        size = max(self.batch_size or 1, 1)
+        now = fields.Datetime.now()
+        return Delivery.create([
+            {"webhook_id": self.id, "events": entries[start : start + size],
+             "event_count": len(entries[start : start + size]), "next_try": now}
+            for start in range(0, len(entries), size)
+        ])  # fmt: skip
 
     def action_new_secret(self) -> bool:
         """Replace the signing secret (receivers must use the new one)."""

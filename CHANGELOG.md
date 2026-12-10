@@ -23,6 +23,10 @@ public APIs and a patch version (0.x.y) only fixes bugs.
 - `modora test --help` failed with a markup error.
 
 ### Added
+- **Automation rules** (P11.12): `sys.automation_rule` with event, time and webhook triggers, a
+  domain condition and actions (set values, call an `@api.automatable` method, send to a
+  webhook; with `mail`: post a message, plan an activity, start a cadence, send a template),
+  run in batches on the job queue with a run log and a loop guard. Never evaluated Python.
 - **Outbox and webhooks** (P11.11): model events (create, write of chosen fields, unlink, custom
   events from `env["sys.event"].emit`) written to `sys.event` in the transaction of the change,
   only for models something subscribes to; `sys.webhook` sends them in signed batches

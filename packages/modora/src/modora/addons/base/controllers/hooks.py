@@ -4,7 +4,8 @@
 ``POST /web/hooks/<token>?db=<database>`` with a JSON body and a ``Modora-Signature`` header
 (``t=<unix time>,v1=<hex HMAC-SHA256 of "<t>.<body>">`` with the hook's secret) calls the
 hook's ``@api.automatable`` method with the body, as the hook's user, and answers
-``{"result": …}``.
+``{"result": …}``. The token of an automation rule triggered by a webhook works the same way:
+its body ``{"ids": [...]}`` names the records to run the rule on.
 """
 
 from __future__ import annotations
@@ -24,6 +25,11 @@ class Hooks(Controller):
         hook = root["sys.webhook.inbound"].search(
             [("token", "=", token), ("active", "=", True)], limit=1
         )
+        if not hook and "sys.automation_rule" in root.registry:
+            hook = root["sys.automation_rule"].search(
+                [("token", "=", token), ("active", "=", True), ("trigger", "=", "webhook")],
+                limit=1,
+            )
         if not hook:
             raise NotFound("Unknown webhook.")
         body = request.body or b""
@@ -33,4 +39,6 @@ class Hooks(Controller):
             payload = fast_json.loads(body) if body else None
         except ValueError:
             raise BadRequest("The body must be JSON.") from None
+        if hook._name == "sys.automation_rule":
+            return {"result": hook._from_webhook(payload)}
         return {"result": hook._receive(payload)}

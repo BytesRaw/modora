@@ -19,6 +19,11 @@ from modora.addons.base.models.org_team import OrgTeam, OrgTeamMember
 from modora.addons.base.models.sys_access import SysAccess
 from modora.addons.base.models.sys_attachment import SysAttachment
 from modora.addons.base.models.sys_audit import SysAudit
+from modora.addons.base.models.sys_automation import (
+    SysAutomationAction,
+    SysAutomationRule,
+    SysAutomationRun,
+)
 from modora.addons.base.models.sys_bus import SysBus
 from modora.addons.base.models.sys_config import SysConfig
 from modora.addons.base.models.sys_cron import SysCron
@@ -62,16 +67,19 @@ MODELS = [
     OrgTeamMember,
     SysAccess,
     SysAttachment,
+    SysEvent,
+    SysWebhook,
+    SysWebhookDelivery,
+    SysWebhookInbound,
+    SysAutomationRule,
+    SysAutomationAction,
+    SysAutomationRun,
     SysBus,
     SysConfig,
     SysCron,
     SysCustomField,
     SysFieldDefault,
     SysSavedSearch,
-    SysEvent,
-    SysWebhook,
-    SysWebhookDelivery,
-    SysWebhookInbound,
     SysExternalId,
     SysImport,
     SysJob,
@@ -108,6 +116,9 @@ __all__ = [
     "SysApiKey",
     "SysAttachment",
     "SysAudit",
+    "SysAutomationAction",
+    "SysAutomationRule",
+    "SysAutomationRun",
     "SysBus",
     "SysConfig",
     "SysCron",

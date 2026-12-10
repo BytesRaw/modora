@@ -9,7 +9,7 @@ that rolls back drops them too); a job queued in the same transaction fans them 
 
 What is subscribed to lives in the registry (``registry.event_interest``: model → what it
 records), so a write of a model nobody listens to costs nothing. Subscriptions come from the
-database (active ``sys.webhook`` rows) and are kept in step like custom fields: a stamp
+database (active ``sys.webhook`` and ``sys.automation_rule`` rows) and are kept in step like custom fields: a stamp
 (``sys_registry_signal`` row 6) bumped when they change, compared by :func:`sync` at the start
 of each request and job.
 
@@ -36,7 +36,8 @@ KINDS = ("create", "write", "unlink")
 #: Models whose changes never become events (the outbox itself and its plumbing).
 SILENT = frozenset(
     {"sys.event", "sys.job", "sys.webhook", "sys.webhook.delivery", "sys.webhook.inbound",
-     "sys.bus", "sys.session", "sys.audit", "auth.throttle"}
+     "sys.automation_rule", "sys.automation_action", "sys.automation_run", "sys.bus",
+     "sys.session", "sys.audit", "auth.throttle"}
 )  # fmt: skip
 
 _STAMP_ID = 6  # row of sys_registry_signal counting changes of subscriptions
@@ -44,6 +45,9 @@ _SIGNAL = sa.table(
     "sys_registry_signal", sa.column("id", sa.Integer), sa.column("sequence", sa.Integer)
 )
 _MAGIC = frozenset({"create_uid", "create_date", "write_uid", "write_date"})
+
+CHAIN = "automation_chain"
+"""Context key: the ids of the automation rules running, outermost first."""
 
 
 @dataclass(frozen=True)
@@ -73,11 +77,17 @@ class Interest:
 
 @dataclass
 class Pending:
-    """The events of a transaction not written yet: ``groups[(model, kind, fields, uid)]`` lists
-    record ids; custom events with a payload are kept one by one in ``single``."""
+    """The events of a transaction not written yet: ``groups[(model, kind, fields, uid,
+    chain)]`` lists record ids; custom events with a payload are kept one by one in
+    ``single``. ``chain`` lists the automation rules whose actions caused the change (the
+    context key :data:`CHAIN`), for their loop guard."""
 
-    groups: dict[tuple[str, str, tuple[str, ...], int], list[int]] = field(default_factory=dict)
-    single: list[tuple[str, str, tuple[int, ...], int, Any]] = field(default_factory=list)
+    groups: dict[tuple[str, str, tuple[str, ...], int, tuple[int, ...]], list[int]] = field(
+        default_factory=dict
+    )
+    single: list[tuple[str, str, tuple[int, ...], int, Any, tuple[int, ...]]] = field(
+        default_factory=list
+    )
 
     def __bool__(self) -> bool:
         return bool(self.groups or self.single)
@@ -119,7 +129,9 @@ def emit(records: BaseModel, name: str, payload: Mapping[str, Any] | None = None
         _add(records, name, ())
     elif ids:
         pending = records.env.transaction.events
-        pending.single.append((records._name, name, ids, records.env.uid, dict(payload)))
+        pending.single.append(
+            (records._name, name, ids, records.env.uid, dict(payload), _chain(records))
+        )
     return True
 
 
@@ -128,18 +140,24 @@ def _add(records: BaseModel, kind: str, names: tuple[str, ...]) -> None:
     if not ids:
         return
     pending = records.env.transaction.events
-    pending.groups.setdefault((records._name, kind, names, records.env.uid), []).extend(ids)
+    key = (records._name, kind, names, records.env.uid, _chain(records))
+    pending.groups.setdefault(key, []).extend(ids)
+
+
+def _chain(records: BaseModel) -> tuple[int, ...]:
+    return tuple(records.env.context.get(CHAIN) or ())
 
 
 def rows(pending: Pending) -> list[dict[str, Any]]:
     """The ``sys_event`` rows (without magic columns) for ``pending`` events."""
     found: list[dict[str, Any]] = []
-    for (model, kind, names, uid), ids in pending.groups.items():
+    for (model, kind, names, uid, chain), ids in pending.groups.items():
         found.append({"model": model, "event": kind, "res_ids": list(dict.fromkeys(ids)),
-                      "field_names": list(names), "payload": None, "user_id": uid})  # fmt: skip
-    for model, kind, ids, uid, payload in pending.single:
+                      "field_names": list(names), "payload": None, "user_id": uid,
+                      "chain": list(chain)})  # fmt: skip
+    for model, kind, ids, uid, payload, chain in pending.single:
         found.append({"model": model, "event": kind, "res_ids": list(ids), "field_names": [],
-                      "payload": payload, "user_id": uid})  # fmt: skip
+                      "payload": payload, "user_id": uid, "chain": list(chain)})  # fmt: skip
     return found
 
 
@@ -175,7 +193,29 @@ def load(registry: Registry, cr: Cursor) -> dict[str, Interest]:
                 unlink=bool(row.on_unlink),
                 custom=frozenset(parse_names(row.custom_events)),
             ))  # fmt: skip
+    if "sys.automation_rule" in registry:
+        table = registry["sys.automation_rule"]._sa_table
+        stmt = sa.select(
+            table.c.model, table.c.trigger, table.c.write_fields, table.c.event_name
+        ).where(table.c.active.is_(True), table.c.trigger.in_(RULE_TRIGGERS))
+        for row in cr.execute(stmt).all():
+            add(row.model, rule_interest(row.trigger, row.write_fields, row.event_name))
     return {model: interest for model, interest in found.items() if _records(interest)}
+
+
+RULE_TRIGGERS = ("create", "write", "create_or_write", "unlink", "event")
+"""Automation rule triggers that come from model events."""
+
+
+def rule_interest(trigger: str, write_fields: str | None, event_name: str | None) -> Interest:
+    """What an automation rule with this trigger subscribes to."""
+    writes = frozenset(parse_names(write_fields))
+    return Interest(
+        create=trigger in ("create", "create_or_write"),
+        write=writes if trigger in ("write", "create_or_write") else None,
+        unlink=trigger == "unlink",
+        custom=frozenset([event_name]) if trigger == "event" and event_name else frozenset(),
+    )
 
 
 def _records(interest: Interest) -> bool:

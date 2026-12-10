@@ -77,3 +77,28 @@ def test_subscriptions_reach_the_server_registry(client, env, login, rpc):
         env["sys.event"].search([]).unlink()
         env["web.order"].search([("name", "=", "Seen")]).unlink()
         env.cr.commit()
+
+
+def test_automation_rule_triggered_by_a_webhook(client, env):
+    from modora.data import Command
+    from modora.tests import run_jobs
+
+    rule = env["sys.automation_rule"].create({
+        "name": "Mark paid", "model": "web.order", "trigger": "webhook",
+        "action_ids": [Command.create({"kind": "set_values", "values": {"paid": True}})],
+    })  # fmt: skip
+    orders = env["web.order"].create([{"name": "Hooked A"}, {"name": "Hooked B"}])
+    env.cr.commit()
+    try:
+        response = _post(client, rule, {"ids": orders.ids})
+        assert response.status_code == 200, response.text
+        assert response.json()["result"] == {"queued": 1, "records": 2}
+        assert _post(client, rule, {"ids": "nope"}).status_code in (400, 422)
+        env.invalidate_all()
+        run_jobs(env)
+        assert orders.mapped("paid") == [True, True]
+        assert rule.run_ids.state == "done"
+    finally:
+        rule.unlink()
+        orders.unlink()
+        env.cr.commit()
