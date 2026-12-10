@@ -241,6 +241,46 @@ watches runs once, and the second time is logged as stopped by the **loop guard*
 holds through other rules (A changes what B watches, B changes what A watches), and a chain
 stops after five rules.
 
+## Duplicates and merge
+
+A model names the fields that identify its records and how to compare them:
+
+```python
+class Contact(models.Model):
+    _name = "contact.contact"
+    _duplicate_keys = {"email": "email", "phone": "phone", "mobile": "phone", "name": "name"}
+```
+
+* `email`: the same address, ignoring case and surrounding spaces;
+* `phone`: the same number once spaces, dashes, dots, slashes and brackets are removed; all the
+  fields of this kind compare with each other (a phone number matches a mobile number);
+* `name`: on PostgreSQL, a trigram similarity of at least 0.6 (the `pg_trgm` extension, created
+  when the database role may do so); elsewhere, or without the extension, the same name once
+  lowercased and stripped of spaces and punctuation.
+
+`records.find_duplicates()` returns `{id: {duplicate id: ["email", ...]}}` for a whole
+recordset, in one query per kind of key, leaving out records the user cannot see (archived ones
+included).
+
+`merge_records(target, sources)` (`modora.addons.base.models.sys_merge`) moves everything that
+points at the sources to the target and deletes them, with a fixed number of statements per
+referencing table, whatever the number of rows:
+
+* every stored Many2one to the model is repointed (a record that would then point at itself is
+  cleared);
+* every Many2many relation table gets the sources' pairs the target lacks;
+* records attached through `res_model`/`res_id` (messages, followers, activities, attachments)
+  follow; history (audit log, outbox events, jobs) keeps the old ids;
+* the target's empty fields take the sources' values (oldest source first) and its Many2many
+  fields the union of theirs.
+
+A model whose rows could collide after a merge removes them first in `_merge_prepare` (a contact
+following a record through both merged contacts keeps one follower row). Each merge is written
+to the audit log (*Merge*).
+
+In Contacts, a contact's **Merge duplicates** button opens an assistant with the contacts that
+duplicate it, why they match and the one to keep (the oldest, by default).
+
 ## Files
 
 `fields.Binary(attachment=True)` keeps each value in a `sys.attachment` record instead of a

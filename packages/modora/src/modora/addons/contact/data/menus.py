@@ -7,6 +7,8 @@ RECORDS = [
     action("action_contacts", "Contacts", "contact.contact", views=("kanban", "list", "form"),
            path="contacts"),
     action("action_tags", "Contact tags", "contact.tag", path="contact-tags"),
+    action("action_merge", "Merge contacts", "contact.merge", views=("form",),
+           path="merge-contacts"),
     menu("menu_root", "Contacts", sequence=20, icon="contact/icons/app.svg"),
     menu("menu_contacts", "Contacts", parent="menu_root", action="action_contacts", sequence=10),
     menu("menu_configuration", "Configuration", parent="menu_root", sequence=90),

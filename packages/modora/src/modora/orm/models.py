@@ -21,7 +21,7 @@ import sqlalchemy as sa
 from modora.db import errors as db_errors
 from modora.db.functions import date_trunc, in_ids, insert_returning_ids, update_rows
 from modora.exceptions import AccessError, MissingError, ValidationError
-from modora.orm import api, events
+from modora.orm import api, duplicates, events
 from modora.orm import fields as f
 from modora.orm.client import ClientMethods
 from modora.orm.commands import normalize_commands
@@ -128,6 +128,9 @@ class BaseModel(ClientMethods):
     """Deleting records of the model is recorded in the audit log (``sys.audit``)."""
     _custom_fields: ClassVar[bool] = False
     """The model has a ``custom`` JSON column and takes custom fields (``sys.custom_field``)."""
+    _duplicate_keys: ClassVar[Mapping[str, str]] = {}
+    """Fields identifying a record and how they compare: ``{"email": "email", "phone":
+    "phone", "name": "name"}`` (:mod:`modora.orm.duplicates`, :meth:`find_duplicates`)."""
     _parent_name: ClassVar[str] = "parent_id"
     _abstract: ClassVar[bool] = True
     _transient: ClassVar[bool] = False
@@ -1132,6 +1135,22 @@ class BaseModel(ClientMethods):
             record = self.new(vals)
             for field in todo:
                 vals[field.name] = field.convert_to_write(record[field.name], record)
+
+    @api.readonly
+    def find_duplicates(self) -> dict[int, dict[int, list[str]]]:
+        """Records that duplicate these by the model's ``_duplicate_keys``: ``{id: {duplicate
+        id: [matching fields]}}``, one query per key for the whole recordset."""
+        self.check_access("read")
+        return duplicates.find_duplicates(self)
+
+    @api.private
+    def _merge_prepare(
+        self, model_name: str, field_name: str, target_id: int, source_ids: list[int]
+    ) -> None:
+        """Called before merging records ``source_ids`` of ``model_name`` into ``target_id``
+        repoints this model's ``field_name`` (a Many2one, or ``res_id`` of ``res_model``/
+        ``res_id`` pairs): drop the rows that would then break a unique constraint
+        (``mail.follower`` does)."""
 
     @api.private
     def _compute_custom_fields(self) -> None:

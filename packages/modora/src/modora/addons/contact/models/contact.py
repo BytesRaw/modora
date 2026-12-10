@@ -3,10 +3,12 @@
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, ClassVar
 
 from modora import ui, view
-from modora.exceptions import ValidationError
+from modora.addons.base.models.sys_merge import merge_records
+from modora.data import Command
+from modora.exceptions import UserError, ValidationError
 from modora.orm import api, fields, models
 
 ADDRESS_FIELDS = ("street", "street2", "zip", "city", "state_id", "country_id")
@@ -41,6 +43,12 @@ class Contact(models.Model):
     _description = "Contact"
     _order = "name, id"
     _custom_fields = True
+    _duplicate_keys: ClassVar[dict[str, str]] = {
+        "email": "email",
+        "phone": "phone",
+        "mobile": "phone",
+        "name": "name",
+    }
 
     name = fields.Char(required=True, index=True)
     is_company = fields.Boolean(string="Is a company")
@@ -91,6 +99,13 @@ class Contact(models.Model):
                 seen.add(parent.id)
                 parent = parent.parent_id
 
+    def action_merge_duplicates(self) -> dict[str, Any]:
+        """Open the merge assistant on this contact and the contacts that duplicate it."""
+        self.ensure_one()
+        wizard = self.env["contact.merge"].with_context(active_id=self.id).create({})
+        action = self.env["sys.action"].load_action("contact.action_merge")
+        return {**action, "res_id": wizard.id}
+
     @api.onchange("parent_id")
     def _onchange_parent_id(self) -> None:
         """A person joining a company gets its address, unless they have one."""
@@ -140,6 +155,7 @@ class Contact(models.Model):
     @view(id="contact_form", type="form")
     def _view_form(self) -> Any:
         return ui.form(
+            ui.header(ui.button("action_merge_duplicates", string="Merge duplicates")),
             ui.sheet(
                 ui.group(
                     ui.group(
@@ -208,4 +224,63 @@ class Contact(models.Model):
             ui.group_by("parent_id", "Company"),
             ui.group_by("country_id"),
             ui.group_by("is_company", "Company or person"),
+        )  # fmt: skip
+
+
+class ContactMerge(models.TransientModel):
+    _name = "contact.merge"
+    _description = "Merge Contacts"
+
+    contact_ids = fields.Many2many("contact.contact", string="Contacts to merge")
+    target_id = fields.Many2one("contact.contact", string="Keep", ondelete="cascade",
+                                help="The contact that stays; the others are merged into it.")  # fmt: skip
+    reasons = fields.Text("Why they match", readonly=True)
+
+    def _compute_display_name(self) -> None:
+        for wizard in self:
+            wizard.display_name = "Merge contacts"
+
+    def default_get(self, fields_list: Any) -> dict[str, Any]:
+        values = super().default_get(fields_list)
+        active_id = self.env.context.get("active_id")
+        if not active_id:
+            return values
+        contact = self.env["contact.contact"].browse(active_id).exists()
+        if not contact:
+            return values
+        found = contact.find_duplicates().get(contact.id, {})
+        ids = [contact.id, *found]
+        values["contact_ids"] = [Command.set(ids)]
+        values["target_id"] = min(ids)  # the oldest stays
+        labels = {c.id: c.display_name for c in contact.browse(list(found))}
+        values["reasons"] = (
+            "\n".join(f"{labels[other]}: same {', '.join(names)}" for other, names in found.items())
+            or "No duplicates found: add the contacts to merge."
+        )
+        return values
+
+    def action_merge(self) -> dict[str, Any]:
+        """Merge the contacts into the one kept and open it."""
+        self.ensure_one()
+        target = self.target_id
+        if not target or target not in self.contact_ids:
+            raise UserError("Choose the contact to keep among the contacts to merge.")
+        merge_records(target, self.contact_ids - target)
+        action = self.env["sys.action"].load_action("contact.action_contacts")
+        return {**action, "res_id": target.id, "target": "main"}
+
+    @view(id="contact_merge_form", type="form")
+    def _view_form(self) -> Any:
+        return ui.form(
+            ui.header(ui.button("action_merge", string="Merge",
+                                confirm="The other contacts are deleted once merged.")),
+            ui.sheet(
+                ui.group(
+                    ui.field("contact_ids", widget="many2many_tags"),
+                    ui.field("target_id", domain="[('id', 'in', contact_ids)]"),
+                    ui.field("reasons"),
+                    name="merge",
+                ),
+            ),
+            string="Merge contacts", create=False, delete=False,
         )  # fmt: skip

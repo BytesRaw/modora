@@ -491,7 +491,8 @@ function ActionPage() {
       if (ids.length) window.open(reportUrl(resolved.report, ids), "_blank", "noopener");
       return;
     }
-    go([...steps, { ref: actionRef(resolved), id: resolved.res_id ?? null }]);
+    const opened = { ref: actionRef(resolved), id: resolved.res_id ?? null };
+    go(resolved.target === "main" ? [opened] : [...steps, opened]);
   };
 
   const action = current?.data;

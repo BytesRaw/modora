@@ -31,7 +31,10 @@ class SysAction(models.Model):
     domain = fields.Json(help="Domain applied to the records shown.")
     context = fields.Json(help="Context given to the views.")
     target = fields.Selection(
-        [("current", "Main area"), ("new", "Dialog")], default="current", required=True
+        [("current", "Main area"), ("main", "Main area, new trail"), ("new", "Dialog")],
+        default="current",
+        required=True,
+        help="Main area, new trail: the action replaces the breadcrumbs instead of adding a step.",
     )
     url = fields.Char(help="Address opened by a URL action.")
     method = fields.Char(help="Public model method called by a server action.")

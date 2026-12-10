@@ -45,6 +45,7 @@ EVENTS = [
     ("setting", "Setting"),
     ("export", "Export"),
     ("delete", "Deletion"),
+    ("merge", "Merge"),
 ]
 RETENTION_DAYS = 365
 _SECRET_WORDS = ("secret", "password", "token", "api_key", "private")

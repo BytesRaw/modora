@@ -23,6 +23,12 @@ public APIs and a patch version (0.x.y) only fixes bugs.
 - `modora test --help` failed with a markup error.
 
 ### Added
+- **Duplicates and merge** (P11.13): `_duplicate_keys` on a model (email, phone, name; names
+  by trigram similarity on PostgreSQL), `find_duplicates()` for a whole recordset in one query
+  per kind of key, and `merge_records(target, sources)`, which repoints every Many2one,
+  Many2many and `res_model`/`res_id` reference set-wise, fills the target's empty fields and
+  writes an audit entry. Contacts have a *Merge duplicates* assistant. Actions accept
+  `target="main"` to open with a new breadcrumb trail.
 - **Automation rules** (P11.12): `sys.automation_rule` with event, time and webhook triggers, a
   domain condition and actions (set values, call an `@api.automatable` method, send to a
   webhook; with `mail`: post a message, plan an activity, start a cadence, send a template),
