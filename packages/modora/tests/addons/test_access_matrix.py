@@ -191,6 +191,10 @@ REVIEWED: dict[str, str] = {
     "addons/base/models/sys_config.py:SysConfig.write": "audit log only; write is checked",
     "addons/base/models/sys_config.py:SysConfig.unlink": "audit log only; unlink is checked",
     "addons/base/models/sys_cron.py:SysCron.run_now": "check_access('write') first",
+    "addons/ai/models/chat.py:AiChat.send": "check_access('write') on the caller's own chat "
+    "first; sudo only records the run and reads Ora's name",
+    "addons/ai/models/provider.py:AiProvider.action_test": "check_access('write') first "
+    "(AI managers); sudo stores the result",
     "addons/base/models/sys_defaults.py:SysFieldDefault.set_default": "user scope for everyone, "
     "other scopes administrators only; create access on the model is checked",
     "addons/base/models/sys_event.py:SysWebhookDelivery.action_retry": "check_access('write') "

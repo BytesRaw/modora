@@ -66,3 +66,54 @@ Ollama …), run the same two-tool conversation the protocol tests replay:
 ```bash
 uv run python tools/ai_check.py --base-url http://localhost:8080/v1 --model qwen2.5
 ```
+
+## The `ai` addon
+
+Install `ai` (Settings > General > AI assistant, or `modora db init -i ai`). It adds the **AI**
+app: chats with Ora for its users, and for AI managers (administrators included) the
+providers, the model catalogue, budgets and usage.
+
+### Providers and models
+
+An **AI provider** (`ai.provider`) is where models run: its protocol (Anthropic, OpenAI-compatible,
+Gemini, or scripted for tests), an optional base URL (a server of your own, such as a local
+OpenAI-compatible one), and the company that may use it (empty: every company). The API key is
+write-only: type it in the form and it is stored, never shown again, and hidden from every
+read, search and export. To keep keys out of the database, name a server environment variable
+instead (**Key from environment**, which must start with `MODORA_AI_`). **Test** sends a short
+request to the provider's first model and shows the answer.
+
+The **model catalogue** (`ai.llm`) ships with the current Anthropic and OpenAI models, their
+context windows and list prices (US dollars per million tokens, input, output, cached input and
+cache writes) and what they accept (tools, images, PDFs, structured output, prompt caching).
+The records are data: correct a price, add a model of your own server, or deactivate one. A
+model without a provider runs on the first active provider of its protocol for the company.
+Settings > AI chooses the default model per purpose: **Assistant model** (conversations and
+agent work) and **Quick tasks model** (titles, classification, extraction).
+
+Code calls a model through the catalogue, so budgets apply and the usage is recorded:
+
+```python
+llm = env["ai.llm"]._for_purpose("fast")
+response = llm._complete(Request(llm.model_id, [Message.user("Summarise: …")]), purpose="fast")
+```
+
+### Chats, usage and budgets
+
+* **Chats** (`ai.chat`, `ai.chat.message`) belong to the user who started them. No one else
+  reads them, administrators included (only superuser code does).
+* Every call to a model is a **run** (`ai.run`): user, company, model, input, output and cached
+  tokens, cost from the catalogue prices, duration, tool calls and outcome. Users see their own
+  runs under AI > Usage, and AI managers see everyone's.
+* **Budgets** (`ai.budget`) cap tokens or cost (US dollars) per day or month, for one user or
+  for a whole company (every user's runs together). They are checked before each call, from
+  the runs of the current day or month (UTC), in two queries. A user over budget gets a clear
+  message, for example *Your AI budget for this month is used up (12,400 of 10,000 tokens).
+  Ask an AI manager to raise it, or try again next month.*
+* Settings > AI also sets Ora's display name (the name of the bot user `ai.user_ora`), whether
+  every internal user may ask Ora (off: only members of **AI / User**), and how long usage and
+  chats are kept (runs: 400 days by default; chats: kept until a retention is set). Two
+  scheduled actions delete what is older.
+* **Privacy:** a removed user's chats go with them, while the runs stay (without the user) so
+  company budgets still count them. Erasing a contact's personal data (Contacts > Erase personal
+  data) also removes their names and addresses from everyone's chats.

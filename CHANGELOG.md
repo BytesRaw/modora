@@ -33,6 +33,13 @@ public APIs and a patch version (0.x.y) only fixes bugs.
 - `modora test --help` failed with a markup error.
 
 ### Added
+- **The `ai` addon** (P12.3): AI providers with write-only API keys (or a `MODORA_AI_*` server
+  environment variable) and a test button, a model catalogue shipped as data (context windows,
+  list prices, capabilities) with a default model per purpose, chats with Ora visible to their
+  owner only, runs recording tokens, cost, duration and outcome of every model call, budgets per
+  user or company (tokens or cost per day or month) checked before each call, Ora's bot user,
+  the groups AI / User and AI / Manager, a Settings section, retention of runs and chats, and
+  chats scrubbed by personal-data erasure.
 - **AI providers** (P12.2): `modora.ai` with normalised messages (text, images, documents,
   tool calls and results), tools as JSON Schema, streaming events, structured output and
   token usage; the Anthropic Messages, OpenAI Chat Completions (and any OpenAI-compatible

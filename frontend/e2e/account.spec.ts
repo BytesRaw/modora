@@ -37,7 +37,7 @@ async function invite(context: BrowserContext, login_: string, name: string): Pr
   const admin = await context.newPage();
   await login(admin, "admin", "admin");
   await expect(admin.locator(".md-navbar")).toBeVisible();
-  const [group] = await rpc(admin.request, "auth.group", "name_search", { args: ["User"] });
+  const [group] = await rpc(admin.request, "auth.group", "name_search", { args: ["Internal user"] });
   const id = await rpc(admin.request, "auth.user", "create", {
     args: [{ name, login: login_, email: `${login_}@example.com`, group_ids: [["link", group[0]]] }],
   });

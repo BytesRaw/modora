@@ -1,0 +1,10 @@
+id,name,model,group_id,operations,domain
+access_provider_manager,AI providers: manage,ai.provider,group_manager,crud,
+access_llm_user,AI models: read,ai.llm,group_user,r,
+access_llm_manager,AI models: manage,ai.llm,group_manager,crud,
+access_chat_own,AI chats: own,ai.chat,group_user,crud,"[('user_id', '=', uid)]"
+access_chat_message_own,AI chat messages: own,ai.chat.message,group_user,crud,"[('chat_id.user_id', '=', uid)]"
+access_run_own,AI runs: own,ai.run,group_user,r,"[('user_id', '=', uid)]"
+access_run_manager,AI runs: all,ai.run,group_manager,r,
+access_budget_own,AI budgets: own,ai.budget,group_user,r,"['|', ('user_id', '=', uid), ('user_id', '=', False)]"
+access_budget_manager,AI budgets: manage,ai.budget,group_manager,crud,

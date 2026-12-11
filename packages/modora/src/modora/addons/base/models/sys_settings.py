@@ -109,6 +109,10 @@ class SysSettings(models.TransientModel):
         "Email and discussions", installs_module="mail",
         help="Messages, followers, activities and email on records.",
     )  # fmt: skip
+    module_ai = fields.Boolean(
+        "AI assistant", installs_module="ai",
+        help="Ora, an assistant that acts with each user's rights.",
+    )  # fmt: skip
 
     @view(id="settings_form", type="form")
     def _view_form(self) -> Any:
@@ -118,7 +122,8 @@ class SysSettings(models.TransientModel):
                     ui.group(ui.field("company_id"), ui.field("web_base_url"),
                              ui.field("audit_retention_days"), name="general_left"),
                     ui.group(ui.field("module_locale"), ui.field("module_contact"),
-                             ui.field("module_mail"), name="general_apps"),
+                             ui.field("module_mail"), ui.field("module_ai"),
+                             name="general_apps"),
                     string="General", name="general",
                 ),
             ),

@@ -1,0 +1,289 @@
+# SPDX-License-Identifier: Apache-2.0
+"""P12.3: the ``ai`` addon: providers with write-only keys, the model catalogue, chats seen by
+their owner only, runs with usage and cost, budgets checked before each call, settings,
+retention and personal-data erasure."""
+
+from __future__ import annotations
+
+from datetime import timedelta
+
+import pytest
+
+from modora.exceptions import AccessError, UserError
+from modora.orm import Environment, fields
+from modora.tests import assert_query_count
+
+
+@pytest.fixture(scope="module")
+def registry(install_modules):
+    with install_modules("ai", "contact", with_demo=True) as registry:
+        yield registry
+
+
+@pytest.fixture
+def env(registry):
+    cr = registry.cursor()
+    try:
+        yield Environment(cr, 1, {"lang": "en_US"}, su=True)
+    finally:
+        cr.rollback()
+        cr.close()
+
+
+@pytest.fixture
+def fake(env):
+    """A scripted provider and its model, chosen as the assistant's model."""
+    for key in [k for k in env.registry.cache if k.startswith("ai.provider:")]:
+        del env.registry.cache[key]  # ids come back after a rollback
+    provider = env["ai.provider"].create(
+        {"name": "Scripted", "kind": "fake", "fake_script": ["Hello!", "Second answer"]}
+    )
+    llm = env["ai.llm"].create({
+        "name": "Scripted model", "model_id": "fake-1", "kind": "fake",
+        "provider_id": provider.id, "price_input": 1.0, "price_output": 2.0,
+    })  # fmt: skip
+    env["sys.config"].set_param("ai.llm_agent", str(llm.id))
+    return provider, llm
+
+
+@pytest.fixture
+def users(env):
+    admin, demo = env.ref("base.user_admin"), env.ref("base.user_demo")
+    plain = env["auth.user"].create({
+        "name": "Plain", "login": "plain", "group_ids": [env.ref("base.group_user").id],
+    })  # fmt: skip
+    return admin, demo, plain
+
+
+def test_install_ships_the_catalogue_ora_and_groups(env, users):
+    admin, demo, _plain = users
+    llms = env["ai.llm"].with_context(active_test=False).search([])
+    assert {"claude-opus-5-5", "gpt-5.4-mini"} <= set(llms.mapped("model_id"))
+    opus = env.ref("ai.llm_claude_opus")
+    assert opus.context_window == 1_000_000 and opus.price_input == 4.0
+    assert not env.ref("ai.llm_gemini_flash").active  # unverified figures ship inactive
+    ora = env.ref("ai.user_ora")
+    assert ora.name == "Ora" and not ora.active
+    assert demo.has_group("ai.group_user") and not demo.has_group("ai.group_manager")
+    assert admin.has_group("ai.group_manager")
+
+
+def test_the_api_key_is_write_only(env, users):
+    _admin, demo, _plain = users
+    manager = env["auth.user"].create({
+        "name": "AI manager", "login": "aimanager",
+        "group_ids": [env.ref("ai.group_manager").id],
+    })  # fmt: skip
+    provider = (
+        env["ai.provider"]
+        .with_user(manager)
+        .create({"name": "Anthropic", "kind": "anthropic", "new_api_key": "sk-secret"})
+    )
+    assert provider.sudo().api_key == "sk-secret"
+    assert provider.read(["has_key"])[0]["has_key"] is True
+    with pytest.raises(AccessError):
+        provider.read(["api_key"])
+    with pytest.raises(AccessError):
+        provider.search([("api_key", "=", "sk-secret")])
+    assert not provider.read(["new_api_key"])[0]["new_api_key"]
+    provider.write({"new_api_key": False, "name": "Renamed"})  # empty keeps the key
+    assert provider.sudo().api_key == "sk-secret"
+    # plain users see neither providers nor their keys
+    with pytest.raises(AccessError):
+        env["ai.provider"].with_user(demo).search([])
+    with pytest.raises(UserError, match="MODORA_AI_"):
+        provider.write({"key_env": "HOME"})
+    provider.write({"key_env": "MODORA_AI_TEST_KEY"})
+    assert provider._key() == "sk-secret"  # a stored key wins
+
+
+def test_key_from_the_server_environment(env, monkeypatch):
+    provider = env["ai.provider"].create(
+        {"name": "From env", "kind": "openai", "key_env": "MODORA_AI_TEST_KEY"}
+    )
+    assert provider._key() is None
+    monkeypatch.setenv("MODORA_AI_TEST_KEY", "from-env")
+    assert provider._key() == "from-env"
+    client = provider._client()
+    assert client.api_key == "from-env" and provider._client() is client  # kept per process
+    provider.base_url = "http://localhost:8080/v1"
+    assert provider._client() is not client  # rebuilt once the record changes
+
+
+def test_a_chat_records_its_run(env, users, fake):
+    _admin, demo, _plain = users
+    provider, llm = fake
+    chat = env["ai.chat"].with_user(demo).create({})
+    result = chat.send("What is a recordset?")
+    assert result["answer"] == "Hello!"
+    assert chat.name == "What is a recordset?"
+    assert chat.message_ids.mapped("role") == ["user", "assistant"]
+    [run] = env["ai.run"].search([("chat_id", "=", chat.id)])
+    assert run.user_id == demo and run.llm_id == llm and run.outcome == "done"
+    assert run.input_tokens == 10 and run.output_tokens == 5 and run.tokens == 15
+    assert run.cost == pytest.approx((10 * 1.0 + 5 * 2.0) / 1_000_000)
+    # the history goes back to the model
+    assert chat.send("And a domain?")["answer"] == "Second answer"
+    request = provider._client().requests[-1]
+    assert [m.role for m in request.messages] == ["user", "assistant", "user"]
+    assert "Ora" in (request.system or "")
+    with pytest.raises(UserError, match="Write a question"):
+        chat.send("  ")
+
+
+def test_chats_are_seen_by_their_owner_only(env, users, fake):
+    admin, demo, plain = users
+    mine = env["ai.chat"].with_user(demo).create({"name": "Mine"})
+    mine.send("hello")
+    theirs = env["ai.chat"].with_user(admin).create({"name": "Admin's"})
+    assert env["ai.chat"].with_user(demo).search([]) == mine.with_user(demo)
+    # administrators have no way around it either
+    assert env["ai.chat"].with_user(admin).search([]) == theirs
+    for user in (admin, plain):
+        with pytest.raises(AccessError):
+            mine.with_user(user).read(["name"])
+        with pytest.raises(AccessError):
+            mine.with_user(user).send("hi")
+        assert not env["ai.chat.message"].with_user(user).search([("chat_id", "=", mine.id)])
+    with pytest.raises(AccessError):
+        mine.with_user(demo).write({"user_id": admin.id})
+    forced = env["ai.chat"].with_user(demo).create({"user_id": admin.id})
+    assert forced.user_id == demo
+
+
+def test_runs_are_read_by_their_user_and_managers(env, users, fake):
+    admin, demo, plain = users
+    env["ai.chat"].with_user(demo).create({}).send("one")
+    env["ai.chat"].with_user(plain).create({}).send("two")
+    assert env["ai.run"].with_user(demo).search([]).mapped("user_id") == demo
+    assert env["ai.run"].with_user(admin).search([]).mapped("user_id") == demo | plain
+    with pytest.raises(AccessError):
+        env["ai.run"].with_user(demo).search([]).write({"tokens": 0})
+
+
+def test_users_without_the_group_cannot_ask(env, users, fake):
+    _admin, demo, _plain = users
+    settings = env["sys.settings"].create({"ai_everyone": False})
+    settings.execute()
+    env.invalidate_all()
+    assert not demo.has_group("ai.group_user")
+    with pytest.raises(AccessError):
+        env["ai.chat"].with_user(demo).create({})
+
+
+@pytest.mark.parametrize("scope", ["user", "company"])
+def test_a_user_over_budget_is_refused(env, users, fake, scope):
+    _admin, demo, _plain = users
+    budget = env["ai.budget"].create({
+        "company_id": env.company.id, "user_id": demo.id if scope == "user" else False,
+        "period": "month", "max_tokens": 20,
+    })  # fmt: skip
+    chat = env["ai.chat"].with_user(demo).create({})
+    chat.send("first")  # 15 tokens: under the limit before the call
+    chat.send("second")  # 15 + 25: still under before this one
+    runs = env["ai.run"].search([("user_id", "=", demo.id)])
+    whose = "Your" if scope == "user" else "My Company's"
+    with pytest.raises(UserError) as caught:
+        chat.send("third")
+    message = str(caught.value)
+    assert message.startswith(f"{whose} AI budget for this month is used up")
+    assert f"{sum(runs.mapped('tokens')):,} of 20 tokens" in message
+    assert "Ask an AI manager to raise it" in message
+    assert env["ai.run"].search_count([("user_id", "=", demo.id)]) == len(runs)  # no new run
+    budget.max_tokens = 0
+    budget.max_cost = 0.01
+    chat.send("now within the cost")
+
+
+def test_budgets_count_the_period(env, users, fake):
+    _admin, demo, plain = users
+    env["ai.budget"].create({"user_id": demo.id, "period": "day", "max_cost": 1.0})
+    old = fields.Datetime.now() - timedelta(days=40)
+    env["ai.run"].create({"user_id": demo.id, "company_id": env.company.id, "date": old,
+                          "tokens": 10**6, "cost": 100.0, "outcome": "done"})  # fmt: skip
+    env["ai.run"].create({"user_id": plain.id, "company_id": env.company.id,
+                          "date": fields.Datetime.now(), "tokens": 10**6, "cost": 100.0,
+                          "outcome": "done"})  # fmt: skip
+    env["ai.chat"].with_user(demo).create({}).send("old and other users' runs do not count")
+    usage = env["ai.budget"]._usage(env.company.id, demo.id)
+    assert usage["day", "mine"][0] == 15 and usage["day", "all"][0] == 10**6 + 15
+
+
+def test_the_budget_check_is_two_queries(env, users, fake):
+    _admin, demo, _plain = users
+    env["ai.budget"].create({"user_id": demo.id, "max_tokens": 10**9})
+    env["ai.budget"].create({"period": "day", "max_cost": 10**6})
+    for _ in range(30):
+        env["ai.run"].create({"user_id": demo.id, "company_id": env.company.id, "tokens": 5})
+    budgets = env["ai.budget"].with_user(demo)
+    with assert_query_count(env, 2):
+        budgets._check()
+
+
+def test_settings_name_ora_and_choose_models(env, users, fake):
+    _provider, llm = fake
+    fast = env.ref("ai.llm_claude_haiku")
+    settings = env["sys.settings"].create(
+        {"ai_ora_name": "Iris", "ai_llm_agent": llm.id, "ai_llm_fast": fast.id}
+    )
+    settings.execute()
+    assert env.ref("ai.user_ora").name == "Iris"
+    assert env["ai.llm"]._for_purpose("agent") == llm
+    shown = env["sys.settings"].default_get(["ai_ora_name", "ai_llm_fast"])
+    assert shown == {"ai_ora_name": "Iris", "ai_llm_fast": fast.id} | {
+        k: v for k, v in shown.items() if k not in ("ai_ora_name", "ai_llm_fast")
+    }
+    chat = env["ai.chat"].create({})
+    chat.send("hi")
+    assert "Iris" in fake[0]._client().requests[-1].system
+
+
+def test_no_provider_gives_a_clear_message(env, users):
+    _admin, demo, _plain = users
+    chat = env["ai.chat"].with_user(demo).create({})
+    with pytest.raises(UserError, match="Ora is not set up yet"):
+        chat.send("hello")
+
+
+def test_the_provider_test_button(env, fake):
+    provider, _llm = fake
+    provider.action_test()
+    assert provider.last_test.startswith("OK, Scripted model answered 'Hello!'")
+    empty = env["ai.provider"].create({"name": "Empty", "kind": "fake"})
+    with pytest.raises(UserError, match="Add a model"):
+        empty.action_test()
+
+
+def test_retention(env, users, fake):
+    _admin, demo, _plain = users
+    chat = env["ai.chat"].with_user(demo).create({})
+    chat.send("hello")
+    old = fields.Datetime.now() - timedelta(days=500)
+    run = env["ai.run"].create({"user_id": demo.id, "company_id": env.company.id, "date": old})
+    stale = env["ai.chat"].create({"name": "Stale", "last_date": old})
+    env.flush_all()
+    assert env["ai.run"]._gc() == 1 and not run.exists()
+    assert env["ai.chat"]._gc() == 0  # chats are kept unless a retention is set
+    env["sys.config"].set_param("ai.chat_retention_days", "30")
+    assert env["ai.chat"]._gc() == 1
+    assert not stale.exists() and chat.exists()
+
+
+def test_removed_users_take_their_chats_and_erasure_scrubs_the_rest(env, users, fake):
+    admin, _demo, plain = users
+    contact = plain._contacts()
+    contact.write({"name": "Dana Erasure", "email": "dana@example.com"})
+    mine = env["ai.chat"].with_user(plain).create({})
+    mine.send("my question")
+    run = env["ai.run"].search([("chat_id", "=", mine.id)])
+    other = env["ai.chat"].with_user(admin).create({})
+    other.send("What did Dana Erasure order? Mail dana@example.com")
+    plain.unlink()
+    assert not mine.exists()
+    assert run.exists() and not run.user_id  # the usage still counts for the company
+    contact.action_erase_personal_data()
+    other.invalidate_recordset()
+    text = other.message_ids[0].content
+    assert "Dana Erasure" not in text and "dana@example.com" not in text
+    assert "[erased]" in text
+    assert "Dana" not in other.name

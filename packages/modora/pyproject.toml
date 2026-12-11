@@ -62,6 +62,7 @@ postgresql = ["psycopg[binary]>=3.2"]
 modora = "modora.cli:main"
 
 [project.entry-points."modora.addons"]
+ai = "modora.addons.ai"
 base = "modora.addons.base"
 contact = "modora.addons.contact"
 locale = "modora.addons.locale"
