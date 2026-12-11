@@ -114,6 +114,7 @@ class Agent:
             if not chat:
                 raise UserError("The run has no chat.")
             llm = run.llm_id.with_env(env(su=False))
+            llm._check_allowed()
             client = llm._provider()._client()
             model_id, max_output = llm.sudo().model_id, llm.sudo().max_output
             system = chat._system_prompt()

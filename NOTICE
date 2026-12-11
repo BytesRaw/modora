@@ -35,3 +35,6 @@ and itoa (https://github.com/dtolnay/itoa, MIT OR Apache-2.0).
 
 The AI providers (modora.ai) send their requests with httpx2 (https://pypi.org/project/httpx2/,
 BSD-3-Clause), the maintained successor of httpx.
+
+The assistant reads the text of PDF attachments with pypdf (https://pypi.org/project/pypdf/,
+BSD-3-Clause).

@@ -16,6 +16,8 @@ __all__ = [
     "onchange",
     "private",
     "readonly",
+    "tool",
+    "tool_options",
 ]
 
 F = Callable[..., Any]
@@ -90,6 +92,35 @@ def automatable(method: F) -> F:
     is public."""
     method._api_automatable = True  # type: ignore[attr-defined]
     return method
+
+
+def tool(confirm: bool = False) -> Callable[[F], F]:
+    """Offer a public method to the assistant Ora as a tool. Its parameters (type hints) and
+    docstring describe it to the model. ``confirm=True`` for methods with side effects (they
+    change data or send something out): Ora proposes the call and the user approves it.
+
+    The method must be public: Ora calls it through RPC's entry point, as the user. A method
+    marked with :func:`model` is called on the model, any other on the records of an ``ids``
+    argument Ora adds.
+    """
+
+    def decorate(method: F) -> F:
+        method._api_tool = {"confirm": bool(confirm)}  # type: ignore[attr-defined]
+        return method
+
+    return decorate
+
+
+def tool_options(model_class: type, name: str) -> dict[str, Any] | None:
+    """The :func:`tool` options of method ``name`` (the closest class marking it wins), or
+    ``None`` when it is not a public tool."""
+    if not is_public_method(model_class, name):
+        return None
+    for klass in model_class.__mro__:
+        options = getattr(klass.__dict__.get(name), "_api_tool", None)
+        if options is not None:
+            return dict(options)
+    return None
 
 
 def is_automatable(model_class: type, name: str) -> bool:

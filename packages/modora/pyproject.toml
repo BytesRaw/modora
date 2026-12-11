@@ -41,6 +41,7 @@ dependencies = [
     "phonenumbers>=9.0",
     "psycopg>=3.2",
     "pycountry>=24.6",
+    "pypdf>=7.3",
     "python-calamine>=0.3",
     "python-multipart>=0.0.20",
     "sqlalchemy>=2.1",

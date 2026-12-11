@@ -48,6 +48,10 @@ class AiLlm(models.Model):
     supports_structured_output = fields.Boolean("Structured output")
     supports_prompt_caching = fields.Boolean("Prompt caching")
     active = fields.Boolean(default=True)
+    company_ids = fields.Many2many(
+        "org.company", string="Companies",
+        help="The companies whose users Ora may run on this model (empty: every company).",
+    )  # fmt: skip
     note = fields.Char(help="Where the figures come from, and when they were checked.")
 
     # ------------------------------------------------------------ choosing
@@ -61,9 +65,11 @@ class AiLlm(models.Model):
         llm = self.browse()
         if value and str(value).isdigit():
             llm = self.sudo().browse(int(value)).exists().filtered("active")
+        if llm and not llm._allowed():
+            llm = self.browse()
         if not llm:
             for candidate in self.sudo().search([]):
-                if candidate._provider(raise_if_none=False):
+                if candidate._allowed() and candidate._provider(raise_if_none=False):
                     llm = candidate
                     break
         if not llm:
@@ -72,13 +78,26 @@ class AiLlm(models.Model):
         return llm.with_env(self.env)
 
     @api.private
+    def _allowed(self) -> bool:
+        """Whether the current company lets Ora use this model."""
+        self.ensure_one()
+        companies = self.sudo().company_ids
+        return not companies or self.env.company in companies
+
+    @api.private
+    def _check_allowed(self) -> None:
+        if not self._allowed():
+            raise UserError(f"{self.sudo().name} is not one of the models {self.env.company.name} "
+                            "lets Ora use.")  # fmt: skip
+
+    @api.private
     def _provider(self, raise_if_none: bool = True) -> Any:
         """The provider that runs the model for the current company."""
         self.ensure_one()
         llm = self.sudo()
         company = self.env.company.id
         own = llm.provider_id
-        if own and own.active and own.company_id.id in (False, company):
+        if own and own.active and (not own.company_id or own.company_id.id == company):
             return own
         provider = self.env["ai.provider"].sudo().search(
             [("kind", "=", llm.kind), "|", ("company_id", "=", False),
@@ -115,6 +134,7 @@ class AiLlm(models.Model):
         recorded as an ``ai.run`` (tokens, cost, duration, outcome). Raises
         :class:`UserError` over budget and :class:`ProviderError` when the call fails."""
         self.ensure_one()
+        self._check_allowed()
         client = self._provider()._client()
         run = self.env["ai.run"]._begin(self, purpose, chat=chat)
         started = time.monotonic()
@@ -154,4 +174,5 @@ class AiLlm(models.Model):
                          name="features"),
                 string="Capabilities",
             ),
+            ui.group(ui.field("company_ids", widget="many2many_tags"), name="companies"),
         ))  # fmt: skip

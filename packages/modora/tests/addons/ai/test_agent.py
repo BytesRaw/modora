@@ -178,11 +178,9 @@ def test_tools_have_the_users_rights_only(env):
     errors = [r.content for req in requests[1:] for r in req.messages[-1].tool_results]
     assert "password_hash" in errors[0] or "not allowed" in errors[0].lower()
     assert "not allowed" in errors[1].lower() or "access" in errors[1].lower()
-    assert outcome == "waiting"  # users are readable: the change waits, and then fails
-    action = env["ai.action"].search([("run_id", "=", run_id)])
-    action.with_user(plain).approve()
-    assert turn(env, run_id) == "done"
-    assert action.state == "failed" and "not allowed" in action.result.lower()
+    assert outcome == "done"  # the change is refused when proposed: no action waits
+    assert not env["ai.action"].search([("run_id", "=", run_id)])
+    assert "not allowed" in errors[2].lower()
     assert admin.email != "evil@example.com"
     assert any("Unknown tool" in r.content for req in requests for m in req.messages
                for r in m.tool_results)  # fmt: skip

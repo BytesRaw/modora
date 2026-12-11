@@ -54,8 +54,9 @@ class AiChat(models.Model):
         return super().write(vals)
 
     # ------------------------------------------------------------ talking
-    def send(self, text: str) -> dict[str, Any]:
-        """Ask Ora ``text`` in this chat. The answer comes from a job and streams over the bus
+    def send(self, text: str, attachment_ids: list[int] | None = None) -> dict[str, Any]:
+        """Ask Ora ``text`` in this chat, with files (``sys.attachment`` ids the user may
+        read: PDFs and images go to models that read them, others as their text). The answer comes from a job and streams over the bus
         (``ai.chat/delta``, ``message``, ``action`` and ``done`` on the user's channel);
         returns ``{"run_id", "message_id"}``. Raises a :class:`UserError` when a budget is
         used up or Ora is still answering."""
@@ -85,9 +86,14 @@ class AiChat(models.Model):
                            "date_done": fields.Datetime.now()})  # fmt: skip
             runs.write({"outcome": "cancelled"})
         llm = self.llm_id or self.env["ai.llm"]._for_purpose("agent")
+        llm._check_allowed()
+        attachments = self.env["sys.attachment"].browse(
+            [int(i) for i in attachment_ids or []]).exists()  # fmt: skip
+        attachments.check_access("read")
         message = self.env["ai.chat.message"].create({
             "chat_id": self.id, "role": "user", "content": text,
             "parts": Message.user(text).to_json(),
+            "attachment_ids": attachments.ids,
         })  # fmt: skip
         run = self.env["ai.run"]._begin(llm, "agent", chat=self)
         message.sudo().run_id = run.id
@@ -130,6 +136,9 @@ class AiChat(models.Model):
                 open_calls = []
             if row.parts:
                 message = Message.from_json(row.parts)
+                if row.role == "user" and row.attachment_ids:
+                    documents = self.env["ai.document"]._parts(row.attachment_ids)
+                    message = Message("user", [*message.parts, *documents])
             elif row.role == "user":
                 message = Message.user(row.content or "")
             else:
@@ -213,6 +222,8 @@ class AiChatMessage(models.Model):
     content = fields.Text()
     parts = fields.Json(help="The full message (tool calls, results, documents) for replay.")
     run_id = fields.Many2one("ai.run", string="Run", ondelete="set null")
+    attachment_ids = fields.Many2many("sys.attachment", string="Files",
+                                      help="Files sent with a question.")  # fmt: skip
 
     @view(id="chat_message_list", type="list")
     def _view_list(self) -> Any:

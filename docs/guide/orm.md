@@ -423,6 +423,9 @@ def action_return(self):
 * `@api.model` documents a method whose `self` is the model, not records.
 * `@api.automatable` lets administrators call the method without code: from inbound
   webhooks and automation rules (see the services guide), as the user they choose.
+* `@api.tool()` offers a public method to the assistant Ora as a tool; its type hints and
+  docstring describe it to the model. Use `@api.tool(confirm=True)` when it changes data or
+  sends something out: Ora proposes the call and the user approves it (see the AI guide).
 * Errors for users are exceptions from `modora.exceptions`: `UserError` (a message),
   `ValidationError` (invalid values), `AccessError`, `MissingError`.
 
@@ -520,6 +523,9 @@ access_loan_own,Own loans,library.loan,base.group_user,cr,"[('create_uid', '=', 
 * `groups=` on a field restricts it to some groups; `private=True` to superuser code. Such a
   field cannot be read, exported, searched on, sorted by or grouped by by other users, through
   a relation or not. Give `groups=` to sensitive values and `private=True` to secrets.
+* `ai=False` on a field keeps it from the assistant: Ora never reads, searches, groups,
+  describes or writes it, so its values are never sent to a model provider (salaries, health
+  data). Private fields are kept from it too.
 * An attachment of a record (`res_model`, `res_id`) is reached only by users who may read that
   record, unless it is `public`.
 

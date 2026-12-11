@@ -154,11 +154,52 @@ recorded on the run and shown to the user.
 
 ### Tools
 
-Tools are `AiTool(name, description, parameters, run, confirm=False, preview=None)`
+Ora has a small generic set of tools, each run as the user through RPC's entry point:
+
+| Tool | What it does | Approval |
+|---|---|---|
+| `list_models`, `describe_model` | the models the user may read; a model's fields with their labels, `help` texts, choices and relations | |
+| `search_records`, `group_records` | `search_read_spec` and `read_group_spec`, a page of at most 100 records | |
+| `find_records`, `read_record` | `name_search`; one record's fields, with its address in the client | |
+| `open_record` | the address of a record (or a model's list) for the client to open | |
+| `list_attachments`, `read_attachment` | a record's files; a file's text | |
+| `create_record`, `update_records`, `delete_records` | `create`, `write`, `unlink` | yes |
+| `<model>_<method>` | public methods marked `@api.tool` on models the user may read | with `confirm=True` |
+
+Good `help` texts on fields make Ora better: `describe_model` shows them to the model.
+
+**What Ora never sees.** Fields that are `private`, restricted by `groups=` the user is not
+in, or marked `ai=False` are refused in every tool (fields read, domains, orders, groupings,
+aggregates, values written, and dotted paths through relations), so their values never reach a
+provider. Models the user may not read are not listed and every tool refuses them.
+
+**Methods as tools.** Mark a public method with `@api.tool`; its type hints become the JSON
+Schema of the tool's arguments (through msgspec, which also validates the model's arguments)
+and its docstring the description:
+
+```python
+class Order(models.Model):
+    _inherit = "shop.order"
+
+    @api.tool(confirm=True)
+    def action_send_reminder(self, days_late: int = 7) -> bool:
+        """Email the customers of these orders a payment reminder."""
+        ...
+
+    @api.model
+    @api.tool()
+    def overdue_total(self, currency: str | None = None) -> float:
+        """The total of overdue orders."""
+        ...
+```
+
+A method on records gets an `ids` argument; one marked `@api.model` is called on the model.
+
+**Tools in code.** `AiTool(name, description, parameters, run, confirm=False, preview=None)`
 (`modora.addons.ai.tools`): `parameters` is a JSON Schema, `run(env, arguments)` returns a
 JSON-friendly value, and `preview(env, arguments)` describes the change of a confirmed tool.
-`modora.addons.ai.tools.call(env, model, method, …)` calls a public method as RPC does. Addons
-add tools by extending the `ai.toolbox` model:
+`modora.addons.ai.tools.call(env, model, method, …)` calls a public method as RPC does. Add
+tools by extending the `ai.toolbox` model:
 
 ```python
 from modora.addons.ai.tools import AiTool, call
@@ -183,6 +224,21 @@ class Toolbox(models.AbstractModel):
             late_orders,
         )]
 ```
+
+### Documents
+
+Files reach Ora in two ways: sent with a question (`chat.send(text, attachment_ids=[…])`, the
+user must be able to read them) or read by a tool (`read_attachment`, which follows the
+attached record's access). A model that reads PDFs or images (its catalogue entry says so) gets
+the file itself; every other file is sent as its text: PDFs through `pypdf`, spreadsheets and
+CSV through the import readers, plain text as is. Texts are extracted once per content and kept
+by checksum (`ai.document`); a scheduled action forgets those of deleted files.
+
+### Models per company
+
+A model of the catalogue may name the **companies** whose users Ora runs on it (empty: every
+company). A company whose users may not use a model never sends it a request: the default
+model is skipped, and a chat set to that model is refused with a clear message.
 
 ### Testing a turn
 

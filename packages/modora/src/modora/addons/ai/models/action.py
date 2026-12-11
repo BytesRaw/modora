@@ -7,7 +7,7 @@ from __future__ import annotations
 from typing import Any
 
 from modora import ui, view
-from modora.addons.ai.tools import AiTool, base_tools
+from modora.addons.ai.tools import AiTool, base_tools, method_tools
 from modora.exceptions import UserError
 from modora.orm import api, fields, models
 
@@ -26,8 +26,9 @@ class AiToolbox(models.AbstractModel):
 
     @api.private
     def _tools(self) -> list[AiTool]:
-        """The tools offered to the model (extend with ``super()``)."""
-        return base_tools()
+        """The tools offered to the model (extend with ``super()``): the base set and the
+        methods marked ``@api.tool`` on models the user may read."""
+        return [*base_tools(), *method_tools(self.env)]
 
 
 class AiAction(models.Model):

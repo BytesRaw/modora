@@ -64,6 +64,7 @@ _BASE_ATTRS: dict[str, Any] = {
     "copy": None,  # resolved in setup
     "groups": None,
     "private": False,
+    "ai": True,
     "compute": None,
     "store": None,  # resolved in setup
     "inverse": None,
@@ -140,6 +141,9 @@ class Field[T]:
     private: bool
     """Only code running as superuser reads, writes or searches the field; it is left out of
     default reads and field descriptions (used for secrets such as password hashes)."""
+    ai: bool
+    """``False``: the assistant never reads, searches, groups or describes the field, so its
+    values are never sent to a model provider (salaries, health data …)."""
     compute: str | Callable[[Any], None] | None
     store: bool
     inverse: str | Callable[[Any], None] | None

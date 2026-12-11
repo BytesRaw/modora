@@ -33,6 +33,14 @@ public APIs and a patch version (0.x.y) only fixes bugs.
 - `modora test --help` failed with a markup error.
 
 ### Added
+- **Ora's tools and documents** (P12.5): describe models and fields, search, group, find and
+  read records, open them in the client, list and read attachments, and create, change or
+  delete records after approval; public methods marked `@api.tool` (schema from type hints,
+  `confirm=True` for side effects); fields marked `ai=False` (and private or group-restricted
+  ones) never reach a provider; files sent with a question go natively to models that read
+  PDFs and images, otherwise as text extracted once per content (`pypdf`, new dependency,
+  BSD-3-Clause; spreadsheets through the import readers); each company chooses the models Ora
+  may use. `modora.tests.make_pdf` builds small PDFs for tests.
 - **Ora's agent loop** (P12.4): a turn runs as a job with no database transaction open while
   the model works (each step commits in a short transaction of its own), streams its answer
   over the bus, runs tools as the user through the RPC entry point, turns changes into pending

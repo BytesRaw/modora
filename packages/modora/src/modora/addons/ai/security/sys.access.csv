@@ -9,3 +9,4 @@ access_run_manager,AI runs: all,ai.run,group_manager,r,
 access_budget_own,AI budgets: own,ai.budget,group_user,r,"['|', ('user_id', '=', uid), ('user_id', '=', False)]"
 access_budget_manager,AI budgets: manage,ai.budget,group_manager,crud,
 access_action_own,AI actions: own,ai.action,group_user,r,"[('user_id', '=', uid)]"
+access_document_manager,AI document texts: manage,ai.document,group_manager,rd,

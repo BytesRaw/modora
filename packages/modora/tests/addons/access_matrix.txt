@@ -33,6 +33,14 @@ ai.chat.message
   base.group_public                -
   base.group_user                  crud: [('chat_id.user_id', '=', uid)]
   locale.group_multi_currency      -
+ai.document
+  (no group)                       -
+  ai.group_manager                 rd
+  ai.group_user                    -
+  base.group_admin                 rd
+  base.group_public                -
+  base.group_user                  -
+  locale.group_multi_currency      -
 ai.llm
   (no group)                       -
   ai.group_manager                 crud

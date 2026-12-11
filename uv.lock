@@ -955,6 +955,7 @@ dependencies = [
     { name = "phonenumbers" },
     { name = "psycopg" },
     { name = "pycountry" },
+    { name = "pypdf" },
     { name = "python-calamine" },
     { name = "python-multipart" },
     { name = "sqlalchemy" },
@@ -986,6 +987,7 @@ requires-dist = [
     { name = "psycopg", specifier = ">=3.2" },
     { name = "psycopg", extras = ["binary"], marker = "extra == 'postgresql'", specifier = ">=3.2" },
     { name = "pycountry", specifier = ">=24.6" },
+    { name = "pypdf", specifier = ">=7.3" },
     { name = "python-calamine", specifier = ">=0.3" },
     { name = "python-multipart", specifier = ">=0.0.20" },
     { name = "sqlalchemy", specifier = ">=2.1" },
@@ -1603,6 +1605,15 @@ wheels = [
     { url = "https://files.pythonhosted.org/packages/2b/d8/1e2afea84dd834121666a6663a1c189d3fdd513bbf1b16d6ede7db5146d8/pyinstrument-5.1.4-graalpy313-graalpy253_313_native-manylinux2014_aarch64.manylinux_2_17_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:bfa9982f73bc0ec5cbd7b8393b9e9c772c77a919de9212fcaf5acb24dd748008", size = 125771, upload-time = "2026-11-27T19:44:12.269Z" },
     { url = "https://files.pythonhosted.org/packages/8c/9c/6ff42db704a47b92539af66519cf2f341f86707b2699eb1d4ab623170249/pyinstrument-5.1.4-graalpy313-graalpy253_313_native-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:18100473d9a6401518c128c426acf52ae1c7b8aa819776189d9fb758ad9cdcda", size = 124704, upload-time = "2026-11-27T19:44:13.534Z" },
     { url = "https://files.pythonhosted.org/packages/a6/42/0d0a045584f154092d08262813d288bd6a989d87e4d928f62aaf04ccb673/pyinstrument-5.1.4-graalpy313-graalpy253_313_native-win_amd64.whl", hash = "sha256:bdc9486c16d850b51aeb860baca47b15f2829c3146c08442df3cce111356ed5b", size = 124298, upload-time = "2026-11-27T19:44:14.658Z" },
+]
+
+[[package]]
+name = "pypdf"
+version = "7.3.1"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/e5/d0/f3a47dbd3f5b0cb678f4b58f0ee38e44eb168b0a9f0e1b462fa946be5a43/pypdf-7.3.1.tar.gz", hash = "sha256:b4ff1c72c540a8491e7bab197e34eb4f21db5d92e4c962a66b1cf4abf336e234", size = 7289174, upload-time = "2026-12-08T10:34:01.965Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/0c/27/855f823c6d03844599493065fe6128070150f623bd009eb1cb6c5aa9f7b3/pypdf-7.3.1-py3-none-any.whl", hash = "sha256:2068a8b29c28e498eb1c1fe531c53ef8f9be323252cb42fb9b3d1d3190ea91c3", size = 437077, upload-time = "2026-12-08T10:34:00.251Z" },
 ]
 
 [[package]]
