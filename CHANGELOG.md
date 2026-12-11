@@ -17,6 +17,16 @@ public APIs and a patch version (0.x.y) only fixes bugs.
 - **Shop example:** the order list's sort order is served by a `(date, id)` index.
 - The `install_modules` test fixture finds the addons of `MODORA_ADDONS_PATH` by default.
 
+### Security
+- **Access hardening** (P12.1): attachments of a record are reached only by users who may
+  read that record; fields hidden by `private=True` or `groups=` can no longer be sorted by,
+  grouped by, aggregated or exported by other users; `exists` is no longer callable over RPC;
+  `sys.cron.run_now`, `sys.automation_rule.action_check_now`,
+  `sys.webhook.delivery.action_retry` and `message_post_with_template` check the caller's
+  rights before elevating; webhook secrets and tokens are visible to administrators only. An
+  access-matrix snapshot (`access_matrix.txt`) and an adversarial RPC/REST suite keep the
+  boundary reviewed.
+
 ### Fixed
 - On PostgreSQL, creating or writing several records at once with a JSON field holding a
   list failed or split the list (batched inserts and updates now keep it one value).

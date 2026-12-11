@@ -93,6 +93,7 @@ class SysCron(models.Model):
     # ------------------------------------------------------------ running
     def run_now(self) -> bool:
         """Queue a run of each cron now (its schedule does not change)."""
+        self.check_access("write")
         for cron in self:
             cron.sudo()._queue_run()
         return True

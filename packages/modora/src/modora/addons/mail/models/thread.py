@@ -329,6 +329,7 @@ class MailThread(models.AbstractModel):
     def message_post_with_template(self, template: int | str) -> list[int]:
         """Render template ``template`` (an id or external id) for each record and post the
         result as an email; returns the message ids."""
+        self.check_access("read")
         su = self.env(su=True)
         if isinstance(template, str):
             record = su.ref(template)
@@ -336,6 +337,7 @@ class MailThread(models.AbstractModel):
             record = su["mail.template"].browse(template).exists()
         if not record or record._name != "mail.template":
             raise UserError(f"Email template {template} not found.")
+        record.with_env(self.env).check_access("read")
         return [record.with_env(self.env)._post(rec).id for rec in self]
 
     @api.private

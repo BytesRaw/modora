@@ -356,7 +356,7 @@ class BaseModel(ClientMethods):
             raise ValueError(f"expected a single record, got {self!r}")
         return self
 
-    @api.readonly
+    @api.private
     def exists(self) -> Self:
         """The records of ``self`` that still exist in the database (one query)."""
         real = [i for i in self._ids if type(i) is int]
@@ -1699,6 +1699,10 @@ class BaseModel(ClientMethods):
         every groupby and aggregate spec to its value (Many2one groups give ids).
         """
         self.check_access("read")
+        self._check_field_access(
+            [spec.partition(":")[0] for spec in (*groupby, *aggregates) if spec != "__count"],
+            "group by",
+        )
         self.env.flush_all()
         query = Query(self)
         node = self._search_node(domain)

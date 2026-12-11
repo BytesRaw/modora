@@ -517,10 +517,35 @@ access_loan_own,Own loans,library.loan,base.group_user,cr,"[('create_uid', '=', 
 * An operation is allowed when one of the user's rows grants it, on the union of those rows'
   `domain`s (an empty domain: every record). Domains can use `user`, `uid` and `company_ids`.
 * `sudo()` skips the checks in trusted server code.
-* `groups=` on a field restricts it to some groups; `private=True` to superuser code.
+* `groups=` on a field restricts it to some groups; `private=True` to superuser code. Such a
+  field cannot be read, exported, searched on, sorted by or grouped by by other users, through
+  a relation or not. Give `groups=` to sensitive values and `private=True` to secrets.
+* An attachment of a record (`res_model`, `res_id`) is reached only by users who may read that
+  record, unless it is `public`.
 
 Groups are `auth.group` records; a group's `implied_ids` are granted with it. See
 [security files](modules.md#groups-and-access-rules).
+
+### The public API is the boundary
+
+Every public method of a model can be called over RPC by any signed-in user, and the
+assistant Ora acts with exactly the user's API rights. So a public method that elevates with
+`sudo()` must check the caller first:
+
+```python
+def action_archive_all(self):
+    self.check_access("write")             # the caller's rights, before elevating
+    self.sudo()._archive_related()
+    return True
+```
+
+Two tests keep this reviewed: `packages/modora/tests/addons/test_access_matrix.py` fails when a
+new public method calls `sudo()` until it is listed with the reason it is safe, and compares
+`access_matrix.txt` (every model × group: operations, record rules and hidden fields) with the
+current rules, so any change to access shows in review. After a deliberate change, rewrite the
+snapshot with `MODORA_UPDATE_SNAPSHOTS=1 uv run pytest packages/modora/tests/addons/test_access_matrix.py`
+and commit it. `addons/tests/test_access_adversarial.py` makes a plain user try to read, write
+and search outside their rights through RPC and REST.
 
 ## SQL
 

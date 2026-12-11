@@ -36,6 +36,8 @@ from modora.exceptions import ValidationError
 from modora.orm import api, fields, models
 from modora.orm import events as ev
 
+ADMIN = "base.group_admin"
+
 MAX_DEPTH = 5
 """Rules a chain of rules may hold: a rule started by this many others does not run."""
 
@@ -72,8 +74,9 @@ class SysAutomationRule(models.Model):
     action_ids = fields.One2many("sys.automation_action", "rule_id", string="Actions")
     batch_size = fields.Integer(default=500, help="Records handled by one job at most.")
     last_check = fields.Datetime("Checked until", readonly=True)
-    token = fields.Char(default=lambda self: secrets.token_urlsafe(18), copy=False, readonly=True)
-    secret = fields.Char(default=lambda self: secrets.token_urlsafe(32), copy=False)
+    token = fields.Char(default=lambda self: secrets.token_urlsafe(18), copy=False, readonly=True,
+                        groups=ADMIN)  # fmt: skip
+    secret = fields.Char(default=lambda self: secrets.token_urlsafe(32), copy=False, groups=ADMIN)
     url = fields.Char("Webhook URL", compute="_compute_url")
     run_ids = fields.One2many("sys.automation_run", "rule_id", string="Runs")
 
@@ -250,6 +253,7 @@ class SysAutomationRule(models.Model):
 
     def action_check_now(self) -> bool:
         """Check time rules now instead of waiting for the scheduled action."""
+        self.check_access("write")
         rules = self.filtered(lambda r: r.trigger == "time" and r.active)
         if rules:
             rules.sudo()._run_time_rules()

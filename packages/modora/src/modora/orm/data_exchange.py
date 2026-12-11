@@ -71,6 +71,8 @@ def export_rows(records: BaseModel, paths: Sequence[str]) -> list[list[Any]]:
             if part not in model._fields:
                 raise ValueError(f"{model._name} has no field {part!r}")
             field = model._fields[part]
+            if field.private or field.groups:
+                model._check_field_access([part], "export")
             if i < len(parts) - 1:
                 if not field.relational:
                     raise ValueError(f"{'/'.join(parts)}: {part} is not relational")

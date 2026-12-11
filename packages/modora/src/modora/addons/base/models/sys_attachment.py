@@ -19,6 +19,7 @@ import sqlalchemy as sa
 
 from modora.exceptions import ValidationError
 from modora.orm import api, fields, models
+from modora.orm.domains import And, Cond, Node, Or, RecordsOf
 from modora.tools.filestore import FileStore, checksum, store_dir
 
 ATTACHMENT_TYPES = [("binary", "File"), ("url", "URL")]
@@ -73,6 +74,44 @@ class SysAttachment(models.Model):
     company_id = fields.Many2one("org.company", ondelete="set null")
 
     _res_index = models.Index("res_model", "res_id")
+
+    # ------------------------------------------------------------ access
+    @api.private
+    def _access_info(self, operation: str) -> tuple[bool, Node | None]:
+        """The rules of ``sys.access``, and the record the attachment belongs to: an
+        attachment of a record is reached only by users who may read that record (public
+        attachments and attachments of no record excepted), for every operation."""
+        allowed, rule = super()._access_info(operation)
+        env = self.env
+        if env.su or not allowed or "sys.access" not in self.pool:
+            return allowed, rule
+        key = ("attachment.parents", env.uid)
+        cache = env.transaction.access_cache
+        parents = cache.get(key)
+        if parents is None:
+            parents = cache[key] = self._parent_rule()
+        return True, parents if rule is None else And((rule, parents))
+
+    @api.private
+    def _parent_rule(self) -> Node:
+        """``res_model`` empty, the attachment public, or its record readable by the user."""
+        whole: list[str] = []
+        ruled: list[Node] = []
+        for name, cls in self.env.registry.models.items():
+            if cls._abstract or name == self._name:
+                continue
+            readable, rule = self.env[name]._access_info("read")
+            if not readable:
+                continue
+            if rule is None:
+                whole.append(name)
+            else:
+                ruled.append(And((Cond("res_model", "=", name),
+                                  Cond("res_id", "in", RecordsOf(name, rule)))))  # fmt: skip
+        options: list[Node] = [Cond("res_model", "=", False), Cond("public", "=", True)]
+        if whole:
+            options.append(Cond("res_model", "in", tuple(sorted(whole))))
+        return Or((*options, *ruled))
 
     @api.constrains("type", "url")
     def _check_url(self) -> None:

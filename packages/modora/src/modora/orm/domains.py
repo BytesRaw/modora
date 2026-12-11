@@ -39,6 +39,7 @@ __all__ = [
     "Not",
     "Or",
     "Query",
+    "RecordsOf",
     "and_domains",
     "normalize",
     "or_domains",
@@ -105,6 +106,16 @@ class Not(Node):
 
 TRUE = And(())
 FALSE = Or(())
+
+
+@dataclass(frozen=True, slots=True)
+class RecordsOf:
+    """The value of an ``in``/``not in`` condition on an integer column: the ids of the
+    records of ``model`` that match ``node``, compiled as a subquery (record rules use it to
+    follow a ``res_model``/``res_id`` reference, see ``sys.attachment``)."""
+
+    model: str
+    node: Node
 
 
 def parse(domain: Any) -> Node:
@@ -401,6 +412,11 @@ class Query:
             if op == "=":
                 return column == converted
             return sa.or_(column != converted, column.is_(None))
+        if op in ("in", "not in") and isinstance(value, RecordsOf):
+            target = model.env[value.model]
+            sub = Query(target, self._unique_alias(target._table), self)
+            subquery = sub.select([sub.table.c.id], value.node, order=False)
+            return column.in_(subquery) if op == "in" else column.not_in(subquery)
         if op in ("in", "not in"):
             values = (
                 list(value)
@@ -569,6 +585,8 @@ class Query:
                 raise ValueError(f"invalid order term {part!r}")
             path = match["path"]
             has_id = has_id or path == "id"
+            if order and not self.model.env.su:
+                self._check_order_access(path)
             descending = (match["dir"] or "asc").lower() == "desc"
             terms.extend(
                 self._order_terms(self.model, self.table, path, descending, match["nulls"], 0)
@@ -576,6 +594,20 @@ class Query:
         if not has_id:
             terms.append(self.table.c.id)
         return terms
+
+    def _check_order_access(self, path: str) -> None:
+        """Refuse an order on a field the user may not read (``private`` or ``groups=``), so
+        the order of the results cannot reveal its values."""
+        model: Any = self.model
+        for part in path.split("."):
+            field = model._fields.get(part)
+            if field is None:
+                return
+            if field.private or field.groups:
+                model._check_field_access([part], "sort by")
+            if not field.relational:
+                return
+            model = model.env[field.comodel_name]
 
     def _order_terms(
         self,

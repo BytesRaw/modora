@@ -35,6 +35,8 @@ from modora.orm import api, fields, models
 from modora.orm import events as ev
 from modora.tools import json as fast_json
 
+ADMIN = "base.group_admin"
+
 SIGNATURE_HEADER = "Modora-Signature"
 """The header holding ``t=<unix time>,v1=<hex HMAC-SHA256 of "<t>.<body>">``."""
 
@@ -325,7 +327,7 @@ class SysWebhook(models.Model):
         "Values sent", help="Comma-separated fields whose current values each event carries."
     )
     secret = fields.Char(
-        default=lambda self: secrets.token_urlsafe(32), copy=False,
+        default=lambda self: secrets.token_urlsafe(32), copy=False, groups=ADMIN,
         help="Key of the HMAC-SHA256 signature in the Modora-Signature header.",
     )  # fmt: skip
     batch_size = fields.Integer(default=50, help="Events sent in one request at most.")
@@ -503,6 +505,7 @@ class SysWebhookDelivery(models.Model):
 
     def action_retry(self) -> bool:
         """Send failed or pending deliveries again now, with a fresh count of attempts."""
+        self.check_access("write")
         todo = self.filtered(lambda d: d.state != "done")
         if not todo:
             raise UserError("These deliveries were sent already.")
@@ -565,8 +568,9 @@ class SysWebhookInbound(models.Model):
         "auth.user", "Run as", required=True, ondelete="restrict",
         default=lambda self: self.env.uid,
     )  # fmt: skip
-    token = fields.Char(default=lambda self: secrets.token_urlsafe(18), copy=False, readonly=True)
-    secret = fields.Char(default=lambda self: secrets.token_urlsafe(32), copy=False)
+    token = fields.Char(default=lambda self: secrets.token_urlsafe(18), copy=False, readonly=True,
+                        groups=ADMIN)  # fmt: skip
+    secret = fields.Char(default=lambda self: secrets.token_urlsafe(32), copy=False, groups=ADMIN)
     url = fields.Char("URL", compute="_compute_url")
     call_count = fields.Integer("Calls", readonly=True)
     last_call = fields.Datetime(readonly=True)
