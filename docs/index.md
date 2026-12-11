@@ -78,6 +78,7 @@ guide/orm
 guide/modules
 reference/ui
 guide/services
+guide/ai
 guide/testing
 deployment
 docker

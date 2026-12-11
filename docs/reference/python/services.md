@@ -66,3 +66,21 @@
 .. automodule:: modora.config
    :members: Config, Option
 ```
+
+## AI providers: `modora.ai`
+
+```{eval-rst}
+.. automodule:: modora.ai
+   :members: make_provider, PROTOCOLS
+
+.. automodule:: modora.ai.types
+   :members: Message, Text, Image, Document, ToolCall, ToolResult, Reasoning, Tool, Request,
+      Response, Usage, Capabilities, TextDelta, ToolCallEvent, Finished, ProviderError
+
+.. autoclass:: modora.ai.base.Provider
+   :members: stream, complete, capabilities
+
+.. autoclass:: modora.ai.fake.FakeProvider
+
+.. autofunction:: modora.ai.loop.run_tools
+```

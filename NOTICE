@@ -32,3 +32,6 @@ MIT) and write them with XlsxWriter (https://github.com/jmcnamara/XlsxWriter, BS
 The optional native package modora-speedups (packages/modora-speedups) is built with PyO3
 (https://pyo3.rs, MIT OR Apache-2.0), ryu (https://github.com/dtolnay/ryu, Apache-2.0 OR BSL-1.0)
 and itoa (https://github.com/dtolnay/itoa, MIT OR Apache-2.0).
+
+The AI providers (modora.ai) send their requests with httpx2 (https://pypi.org/project/httpx2/,
+BSD-3-Clause), the maintained successor of httpx.

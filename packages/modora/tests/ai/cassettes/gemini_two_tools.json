@@ -1,0 +1,335 @@
+{
+ "model": "gemini-3-flash",
+ "exchanges": [
+  {
+   "method": "POST",
+   "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash:streamGenerateContent?alt=sse",
+   "headers": {
+    "x-goog-api-key": "g-test"
+   },
+   "request": {
+    "contents": [
+     {
+      "role": "user",
+      "parts": [
+       {
+        "text": "How much is order S00042 in euros?"
+       }
+      ]
+     }
+    ],
+    "systemInstruction": {
+     "parts": [
+      {
+       "text": "You answer questions about the shop."
+      }
+     ]
+    },
+    "tools": [
+     {
+      "functionDeclarations": [
+       {
+        "name": "find_order",
+        "description": "Find a sales order by its reference.",
+        "parametersJsonSchema": {
+         "type": "object",
+         "properties": {
+          "reference": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "reference"
+         ]
+        }
+       },
+       {
+        "name": "convert_currency",
+        "description": "Convert an amount between currencies.",
+        "parametersJsonSchema": {
+         "type": "object",
+         "properties": {
+          "amount": {
+           "type": "number"
+          },
+          "source": {
+           "type": "string"
+          },
+          "target": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "amount",
+          "source",
+          "target"
+         ]
+        }
+       }
+      ]
+     }
+    ],
+    "generationConfig": {
+     "maxOutputTokens": 1024
+    }
+   },
+   "response": {
+    "status": 200,
+    "headers": {
+     "content-type": "text/event-stream"
+    },
+    "body": "data: {\"candidates\": [{\"content\": {\"role\": \"model\", \"parts\": [{\"functionCall\": {\"name\": \"find_order\", \"args\": {\"reference\": \"S00042\"}}, \"thoughtSignature\": \"c2lnMQ==\"}]}, \"finishReason\": \"STOP\", \"index\": 0}], \"usageMetadata\": {\"promptTokenCount\": 380, \"candidatesTokenCount\": 20, \"thoughtsTokenCount\": 50, \"cachedContentTokenCount\": 0, \"totalTokenCount\": 450}, \"modelVersion\": \"gemini-3-flash\"}\n\n"
+   }
+  },
+  {
+   "method": "POST",
+   "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash:streamGenerateContent?alt=sse",
+   "headers": {
+    "x-goog-api-key": "g-test"
+   },
+   "request": {
+    "contents": [
+     {
+      "role": "user",
+      "parts": [
+       {
+        "text": "How much is order S00042 in euros?"
+       }
+      ]
+     },
+     {
+      "role": "model",
+      "parts": [
+       {
+        "functionCall": {
+         "name": "find_order",
+         "args": {
+          "reference": "S00042"
+         }
+        },
+        "thoughtSignature": "c2lnMQ=="
+       }
+      ]
+     },
+     {
+      "role": "user",
+      "parts": [
+       {
+        "functionResponse": {
+         "name": "find_order",
+         "response": {
+          "id": 42,
+          "reference": "S00042",
+          "amount_total": 120.0,
+          "currency": "USD"
+         }
+        }
+       }
+      ]
+     }
+    ],
+    "systemInstruction": {
+     "parts": [
+      {
+       "text": "You answer questions about the shop."
+      }
+     ]
+    },
+    "tools": [
+     {
+      "functionDeclarations": [
+       {
+        "name": "find_order",
+        "description": "Find a sales order by its reference.",
+        "parametersJsonSchema": {
+         "type": "object",
+         "properties": {
+          "reference": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "reference"
+         ]
+        }
+       },
+       {
+        "name": "convert_currency",
+        "description": "Convert an amount between currencies.",
+        "parametersJsonSchema": {
+         "type": "object",
+         "properties": {
+          "amount": {
+           "type": "number"
+          },
+          "source": {
+           "type": "string"
+          },
+          "target": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "amount",
+          "source",
+          "target"
+         ]
+        }
+       }
+      ]
+     }
+    ],
+    "generationConfig": {
+     "maxOutputTokens": 1024
+    }
+   },
+   "response": {
+    "status": 200,
+    "headers": {
+     "content-type": "text/event-stream"
+    },
+    "body": "data: {\"candidates\": [{\"content\": {\"role\": \"model\", \"parts\": [{\"functionCall\": {\"name\": \"convert_currency\", \"args\": {\"amount\": 120.0, \"source\": \"USD\", \"target\": \"EUR\"}}, \"thoughtSignature\": \"c2lnMg==\"}]}, \"finishReason\": \"STOP\", \"index\": 0}], \"usageMetadata\": {\"promptTokenCount\": 380, \"candidatesTokenCount\": 20, \"thoughtsTokenCount\": 50, \"cachedContentTokenCount\": 0, \"totalTokenCount\": 450}, \"modelVersion\": \"gemini-3-flash\"}\n\n"
+   }
+  },
+  {
+   "method": "POST",
+   "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash:streamGenerateContent?alt=sse",
+   "headers": {
+    "x-goog-api-key": "g-test"
+   },
+   "request": {
+    "contents": [
+     {
+      "role": "user",
+      "parts": [
+       {
+        "text": "How much is order S00042 in euros?"
+       }
+      ]
+     },
+     {
+      "role": "model",
+      "parts": [
+       {
+        "functionCall": {
+         "name": "find_order",
+         "args": {
+          "reference": "S00042"
+         }
+        },
+        "thoughtSignature": "c2lnMQ=="
+       }
+      ]
+     },
+     {
+      "role": "user",
+      "parts": [
+       {
+        "functionResponse": {
+         "name": "find_order",
+         "response": {
+          "id": 42,
+          "reference": "S00042",
+          "amount_total": 120.0,
+          "currency": "USD"
+         }
+        }
+       }
+      ]
+     },
+     {
+      "role": "model",
+      "parts": [
+       {
+        "functionCall": {
+         "name": "convert_currency",
+         "args": {
+          "amount": 120.0,
+          "source": "USD",
+          "target": "EUR"
+         }
+        },
+        "thoughtSignature": "c2lnMg=="
+       }
+      ]
+     },
+     {
+      "role": "user",
+      "parts": [
+       {
+        "functionResponse": {
+         "name": "convert_currency",
+         "response": {
+          "amount": 110.4,
+          "currency": "EUR"
+         }
+        }
+       }
+      ]
+     }
+    ],
+    "systemInstruction": {
+     "parts": [
+      {
+       "text": "You answer questions about the shop."
+      }
+     ]
+    },
+    "tools": [
+     {
+      "functionDeclarations": [
+       {
+        "name": "find_order",
+        "description": "Find a sales order by its reference.",
+        "parametersJsonSchema": {
+         "type": "object",
+         "properties": {
+          "reference": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "reference"
+         ]
+        }
+       },
+       {
+        "name": "convert_currency",
+        "description": "Convert an amount between currencies.",
+        "parametersJsonSchema": {
+         "type": "object",
+         "properties": {
+          "amount": {
+           "type": "number"
+          },
+          "source": {
+           "type": "string"
+          },
+          "target": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "amount",
+          "source",
+          "target"
+         ]
+        }
+       }
+      ]
+     }
+    ],
+    "generationConfig": {
+     "maxOutputTokens": 1024
+    }
+   },
+   "response": {
+    "status": 200,
+    "headers": {
+     "content-type": "text/event-stream"
+    },
+    "body": "data: {\"candidates\": [{\"content\": {\"role\": \"model\", \"parts\": [{\"text\": \"Order S000\"}]}, \"index\": 0}], \"modelVersion\": \"gemini-3-flash\"}\n\ndata: {\"candidates\": [{\"content\": {\"role\": \"model\", \"parts\": [{\"text\": \"42 comes to 110.40 EUR.\"}]}, \"finishReason\": \"STOP\", \"index\": 0}], \"usageMetadata\": {\"promptTokenCount\": 500, \"candidatesTokenCount\": 14, \"cachedContentTokenCount\": 128, \"totalTokenCount\": 514}, \"modelVersion\": \"gemini-3-flash\"}\n\n"
+   }
+  }
+ ]
+}

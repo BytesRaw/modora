@@ -33,6 +33,12 @@ public APIs and a patch version (0.x.y) only fixes bugs.
 - `modora test --help` failed with a markup error.
 
 ### Added
+- **AI providers** (P12.2): `modora.ai` with normalised messages (text, images, documents,
+  tool calls and results), tools as JSON Schema, streaming events, structured output and
+  token usage; the Anthropic Messages, OpenAI Chat Completions (and any OpenAI-compatible
+  server) and Gemini protocols written on `httpx2` (new dependency, BSD-3-Clause); capability
+  fallbacks, prompt caching, retries with back-off, a scripted `FakeProvider` and
+  `tools/ai_check.py` to try a model server by hand.
 - **Contacts, complete** (P11.14): phone numbers stored in E.164 (new dependency
   `phonenumbers`), address and tax id validation hooks, extra addresses
   (`contact.address`: delivery, billing, other, found with `address_get`), company
