@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 /** A window action: search, view switcher, and the view of the current type. */
 
-import { type Action, call, loadReports, loadViews, useSession, today, viewTypes } from "@modora/core";
+import { type Action, call, loadReports, loadViews, onRecordsChanged, screen, useSession, today, viewTypes } from "@modora/core";
 import { evalAttr, type Scope } from "@modora/expr";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Fragment, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { andDomains } from "./arch";
 import { ExportDialog, ImportDialog } from "./exchange";
 import { FormView } from "./form";
@@ -72,6 +72,19 @@ export function ActionView({ action, breadcrumbs = [], view, recordId, onNavigat
   }, [action.domain, scope]);
   const [search, setSearch] = useState<SearchState>({ domain: [], groupBy: [], context: {} });
   const [title, setTitle] = useState("");
+  // what Ora sees: this action, and its open record
+  const openId = current === "form" ? (recordId ?? action.res_id ?? null) : null;
+  useEffect(() => {
+    screen.set({ action: action.name, model, id: openId, ids: [], label: openId ? title : undefined });
+  }, [action.name, model, openId, title]);
+  useEffect(() => () => screen.set({}), []);
+  // lists and kanbans reload when Ora changed records of the model
+  useEffect(
+    () => onRecordsChanged((models) => {
+      if (models.includes(model)) client.invalidateQueries({ queryKey: ["records", model] });
+    }),
+    [client, model],
+  );
   const [exchange, setExchange] = useState<"import" | "export" | null>(null);
   const [applied, setApplied] = useState(0); // settings pages: a fresh form after each save
   const last = useRef(multi[0] ?? "list"); // the list or kanban view a form returns to

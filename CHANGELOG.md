@@ -33,6 +33,12 @@ public APIs and a patch version (0.x.y) only fixes bugs.
 - `modora test --help` failed with a markup error.
 
 ### Added
+- **Ora in the web client** (P12.6): a side panel on every screen (top-bar button, Ctrl/⌘+J)
+  that sends the open action, record or selection with the question, streams the answer with
+  links to records, shows proposed changes as cards to approve or decline, reloads the views
+  of changed models and lists the user's chats; `@Ora` in a chatter asks about that record and
+  is answered there as a note. `screen`, `recordsChanged` and `onRecordsChanged` in
+  `@modora/core`.
 - **Ora's tools and documents** (P12.5): describe models and fields, search, group, find and
   read records, open them in the client, list and read attachments, and create, change or
   delete records after approval; public methods marked `@api.tool` (schema from type hints,

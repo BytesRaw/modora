@@ -4,6 +4,7 @@ included)."""
 
 from __future__ import annotations
 
+import re
 from datetime import timedelta
 from typing import Any
 
@@ -12,8 +13,9 @@ import sqlalchemy as sa
 from modora import ui, view
 from modora.addons.base.models.sys_privacy import scrub
 from modora.ai import Message, ToolCall, ToolResult
-from modora.exceptions import AccessError, UserError
+from modora.exceptions import AccessError, MissingError, UserError
 from modora.orm import api, fields, models
+from modora.tools.html import text_to_html
 
 ROLES = [("user", "User"), ("assistant", "Ora"), ("tool", "Tool results")]
 NOT_RUN = "Not run: the conversation moved on."
@@ -22,8 +24,11 @@ MAX_TEXT = 20_000
 SYSTEM = (
     "You are {name}, the assistant of a business application. Answer briefly and precisely. "
     "You act with the rights of the user you talk to, and never claim to have done something "
-    "you did not do."
+    "you did not do. When you mention a record that has an address in the web client "
+    "(`__url` from read_record, or open_record), link it as [its name](its address). "
+    "Questions may start with what the user has on screen, in brackets."
 )
+ORA_MENTION = r"(?:^|\s)@{name}\b"
 
 
 class AiChat(models.Model):
@@ -41,6 +46,8 @@ class AiChat(models.Model):
     message_ids = fields.One2many("ai.chat.message", "chat_id", string="Messages")
     last_date = fields.Datetime("Last message", default=lambda self: fields.Datetime.now())
     context = fields.Json(help="What the user had open: action, model and record ids.")
+    res_model = fields.Char("Record model", help="The record whose chatter asked @Ora.")
+    res_id = fields.Integer("Record ID")
 
     def create(self, vals_list: Any) -> Any:
         for vals in vals_list:
@@ -54,9 +61,13 @@ class AiChat(models.Model):
         return super().write(vals)
 
     # ------------------------------------------------------------ talking
-    def send(self, text: str, attachment_ids: list[int] | None = None) -> dict[str, Any]:
+    def send(self, text: str, attachment_ids: list[int] | None = None,
+             context: dict[str, Any] | None = None) -> dict[str, Any]:  # fmt: skip
         """Ask Ora ``text`` in this chat, with files (``sys.attachment`` ids the user may
-        read: PDFs and images go to models that read them, others as their text). The answer comes from a job and streams over the bus
+        read: PDFs and images go to models that read them, others as their text) and what
+        the user has on screen (``context``: ``model``, ``id`` of the open record or the
+        selected ``ids``, ``action``: its title). The answer comes from a job and streams over
+        the bus
         (``ai.chat/delta``, ``message``, ``action`` and ``done`` on the user's channel);
         returns ``{"run_id", "message_id"}``. Raises a :class:`UserError` when a budget is
         used up or Ora is still answering."""
@@ -90,19 +101,129 @@ class AiChat(models.Model):
         attachments = self.env["sys.attachment"].browse(
             [int(i) for i in attachment_ids or []]).exists()  # fmt: skip
         attachments.check_access("read")
+        screen = self._screen_text(context)
         message = self.env["ai.chat.message"].create({
             "chat_id": self.id, "role": "user", "content": text,
-            "parts": Message.user(text).to_json(),
+            "parts": Message.user(f"{screen}\n\n{text}" if screen else text).to_json(),
             "attachment_ids": attachments.ids,
         })  # fmt: skip
         run = self.env["ai.run"]._begin(llm, "agent", chat=self)
         message.sudo().run_id = run.id
         values: dict[str, Any] = {"last_date": fields.Datetime.now()}
+        if screen:
+            values["context"] = {k: context[k] for k in ("model", "id", "ids", "action")
+                                 if context and k in context}  # fmt: skip
         if self.name == "New chat":
             values["name"] = text.splitlines()[0][:60]
         self.write(values)
         run.with_env(self.env)._queue_turn()
         return {"run_id": run.id, "message_id": message.id}
+
+    @api.private
+    def _screen_text(self, context: Any) -> str:
+        """What the user has on screen, in words for the model (read with the user's rights:
+        nothing the user may not read)."""
+        if not isinstance(context, dict):
+            return ""
+        model = context.get("model")
+        if not isinstance(model, str) or model not in self.env.registry:
+            return ""
+        records = self.env[model]
+        if records._abstract or records._transient or not records._access_info("read")[0]:
+            return ""
+        action = str(context.get("action") or "").strip()[:100]
+        where = f"{action} ({records._description}, {model})" if action else (
+            f"{records._description} ({model})")  # fmt: skip
+        record_id = context.get("id")
+        ids = [i for i in (context.get("ids") or [])[:50] if isinstance(i, int)]
+        try:
+            if isinstance(record_id, int) and record_id > 0:
+                [row] = records.browse(record_id).read(["display_name"])
+                return f'[On screen: {where}, the record "{row["display_name"]}" (id {record_id}).]'
+            if ids:
+                rows = records.browse(ids).read(["display_name"])
+                chosen = ", ".join(f"{row['display_name']} (id {row['id']})" for row in rows)
+                return f"[On screen: the list {where}; selected: {chosen}.]"
+        except (AccessError, MissingError, ValueError):
+            return ""
+        return f"[On screen: the list {where}.]"
+
+    # ------------------------------------------------------------ the client's panel
+    @api.model
+    def panel(self) -> dict[str, Any]:
+        """What the client's side panel needs: the assistant's name, whether the user may use
+        it, and the user's recent chats."""
+        available = self.env.user.has_group("ai.group_user")
+        chats = self.search([("user_id", "=", self.env.uid)], limit=30) if available else []
+        return {
+            "name": self._ora_name(),
+            "available": available,
+            "chats": [{"id": chat.id, "name": chat.name,
+                       "last_date": chat.last_date.isoformat(sep=" ") if chat.last_date else None}
+                      for chat in chats],
+        }  # fmt: skip
+
+    def load_chat(self) -> dict[str, Any]:
+        """The chat for the side panel: the questions and answers, the changes Ora proposed
+        (with their state) and the state of the last turn."""
+        self.ensure_one()
+        self.check_access("read")
+        actions = self.env["ai.action"].search([("chat_id", "=", self.id)])
+        by_call = {action.call_id: action for action in actions}
+        messages = []
+        for message in self.message_ids:
+            if message.role == "tool":
+                continue
+            proposed = []
+            if message.role == "assistant" and message.parts:
+                for call in Message.from_json(message.parts).tool_calls:
+                    action = by_call.get(call.id)
+                    if action:
+                        proposed.append({"id": action.id, "summary": action.summary or "",
+                                         "state": action.state, "tool": action.tool})  # fmt: skip
+            if message.content or proposed:
+                messages.append({"id": message.id, "role": message.role,
+                                 "content": message.content or "", "actions": proposed})  # fmt: skip
+        run = self.env["ai.run"].search([("chat_id", "=", self.id)], order="id desc", limit=1)
+        error = (run.error or "").split("\n\n", 1)[0] if run.outcome == "error" else None
+        return {"id": self.id, "name": self.name, "messages": messages,
+                "state": run.outcome or None, "error": error}  # fmt: skip
+
+    # ------------------------------------------------------------ @Ora in a chatter
+    @api.model
+    @api.private
+    def _mentions_ora(self, text: str) -> bool:
+        pattern = ORA_MENTION.format(name=re.escape(self._ora_name()))
+        return bool(re.search(pattern, text or "", re.IGNORECASE))
+
+    @api.model
+    @api.private
+    def _ask_from_thread(self, record: Any, text: str) -> None:
+        """A user wrote ``@Ora`` on ``record``'s chatter: ask in the user's chat about that
+        record; the answer is posted there as a note."""
+        if not self.env.user.has_group("ai.group_user"):
+            return
+        chat = self.search([("res_model", "=", record._name), ("res_id", "=", record.id),
+                            ("user_id", "=", self.env.uid)], limit=1)  # fmt: skip
+        if not chat:
+            chat = self.create({"name": (record.display_name or record._description)[:60],
+                                "res_model": record._name, "res_id": record.id})  # fmt: skip
+        try:
+            with self.env.cr.savepoint():
+                chat.send(text, context={"model": record._name, "id": record.id})
+        except UserError as exc:
+            chat._post_to_thread(str(exc))
+
+    @api.private
+    def _post_to_thread(self, text: str) -> None:
+        """Post ``text`` as Ora's note on the chat's record."""
+        self.ensure_one()
+        ora = self.env.ref("ai.user_ora", raise_if_not_found=False)
+        if not ora or not self.res_model or self.res_model not in self.env.registry:
+            return
+        record = self.env(user=ora.id, su=True)[self.res_model].browse(self.res_id).exists()
+        if record and hasattr(record, "_message_post"):
+            record._message_post(body_html=text_to_html(text), message_type="note")
 
     @api.private
     def _system_prompt(self) -> str:

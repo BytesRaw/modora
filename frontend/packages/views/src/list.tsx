@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 /** The list view interpreter: TanStack Table columns, virtualized rows, groups. */
 
-import { type ArchNode, call, type Fields, useSession, today } from "@modora/core";
+import { type ArchNode, call, type Fields, screen, useSession, today } from "@modora/core";
 import { evalFlag, type Scope } from "@modora/expr";
 import { formatNumber, formatValue, normalize } from "@modora/fields";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type ColumnDef, flexRender, getCoreRowModel, useReactTable } from "@tanstack/react-table";
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { fieldNodes, readSpec } from "./arch";
 import { Field } from "./field";
 
@@ -67,6 +67,10 @@ function Records(props: ListViewProps & { columns: ArchNode[]; domain: unknown[]
   const [offset, setOffset] = useState(0);
   const [order, setOrder] = useState<string | null>(arch.attrs.default_order ?? null);
   const [selected, setSelected] = useState<Set<number>>(new Set());
+  // the selection is what Ora is asked about
+  useEffect(() => {
+    if (!props.nested) screen.patch(model, { ids: [...selected] });
+  }, [selected, model, props.nested]);
   const [dragging, setDragging] = useState<number | null>(null);
   const client = useQueryClient();
   const key = ["records", model, "list", domain, order, offset, limit, spec, context];

@@ -386,6 +386,37 @@ input[type="file"]::file-selector-button { margin-right: 8px; padding: 4px 10px;
 .md-card-meta { display: flex; justify-content: space-between; margin-top: 8px; color: var(--md-muted); }
 .md-card-field { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
+
+/* ------------------------------------------------------------------ Ora (P12.6) */
+.md-ora { position: sticky; top: 0; display: flex; flex-direction: column; flex: 0 0 var(--md-ora-w, 380px); width: var(--md-ora-w, 380px); height: 100vh; background: var(--md-surface); border-left: 1px solid var(--md-border); }
+.md-ora-head { display: flex; align-items: center; gap: 4px; height: var(--md-topbar-h); padding: 0 8px 0 16px; border-bottom: 1px solid var(--md-border); flex-shrink: 0; color: var(--md-primary); }
+.md-ora-title { flex: 1; min-width: 0; margin-left: 6px; color: var(--md-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.md-ora-messages, .md-ora-history { flex: 1; overflow-y: auto; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; }
+.md-ora-empty { margin: 24px 4px; text-align: center; }
+.md-ora-message { max-width: 92%; padding: 9px 12px; border-radius: 12px; line-height: 1.45; overflow-wrap: anywhere; }
+.md-ora-user { align-self: flex-end; background: var(--md-accent); color: var(--md-accent-text); border-bottom-right-radius: 4px; }
+.md-ora-assistant { align-self: flex-start; background: var(--md-hover); border-bottom-left-radius: 4px; }
+.md-ora-text p { margin: 0; }
+.md-ora-text p + p { margin-top: 8px; }
+.md-ora-text a { color: var(--md-primary); font-weight: 550; }
+.md-ora-thinking { font-size: 13px; padding: 4px 2px; }
+.md-ora-card { margin-top: 8px; padding: 10px; border: 1px solid var(--md-border-strong); border-radius: var(--md-radius); background: var(--md-surface); }
+.md-ora-card[data-state="pending"] { border-color: var(--md-primary); }
+.md-ora-summary { margin: 0 0 8px; font: inherit; font-size: 13px; white-space: pre-wrap; }
+.md-ora-card-buttons { display: flex; gap: 8px; }
+.md-ora-state { font-size: 12px; font-weight: 650; color: var(--md-muted); }
+.md-ora-card[data-state="done"] .md-ora-state { color: var(--md-success-text); }
+.md-ora-card[data-state="failed"] .md-ora-state { color: var(--md-danger); }
+.md-ora-compose { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px 16px; border-top: 1px solid var(--md-border); }
+.md-ora-compose .md-error { width: 100%; margin: 0; }
+.md-ora-sees { width: 100%; font-size: 12px; color: var(--md-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.md-ora-input { flex: 1; height: auto; min-height: 40px; max-height: 160px; resize: vertical; }
+.md-ora-compose .md-button { align-self: flex-end; }
+.md-ora-chat { display: flex; flex-direction: column; gap: 2px; width: 100%; padding: 8px 10px; border: 0; border-radius: var(--md-radius); background: none; text-align: left; cursor: pointer; }
+.md-ora-chat:hover { background: var(--md-hover); }
+.md-ora-chat[aria-current="true"] { background: var(--md-accent); color: var(--md-accent-text); }
+.md-ora-button[aria-pressed="true"] { color: var(--md-primary); background: var(--md-accent); }
+
 /* ------------------------------------------------------------------ small screens */
 @media (max-width: 900px) {
   .md-main { padding: 16px; }
@@ -400,6 +431,7 @@ input[type="file"]::file-selector-button { margin-right: 8px; padding: 4px 10px;
   .md-sheet { padding: 16px; }
   .md-search { min-width: 100%; order: 3; }
   .md-theme-picker { grid-template-columns: 1fr; }
+  .md-ora { position: fixed; z-index: 45; right: 0; top: 0; bottom: 0; width: min(100vw, 420px); box-shadow: var(--md-shadow-lg); }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }

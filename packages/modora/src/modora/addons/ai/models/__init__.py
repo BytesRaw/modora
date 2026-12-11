@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 """Models of the ``ai`` addon."""
 
-from modora.addons.ai.models import action, chat, document, llm, provider, run, settings
+from modora.addons.ai.models import action, chat, document, llm, provider, run, settings, thread
 
-__all__ = ["action", "chat", "document", "llm", "provider", "run", "settings"]
+__all__ = ["action", "chat", "document", "llm", "provider", "run", "settings", "thread"]

@@ -1,0 +1,84 @@
+// SPDX-License-Identifier: Apache-2.0
+/**
+ * PLAN P12.6: Ora in the client. With a scripted model, a user asks about the order open on
+ * screen, approves the change Ora proposes, and sees the form update without reloading.
+ */
+import { type APIRequestContext, expect, type Page, test } from "@playwright/test";
+
+async function login(page: Page) {
+  page.on("pageerror", (error) => {
+    throw error;
+  });
+  await page.goto("/web");
+  await page.getByLabel("Login").fill("admin");
+  await page.getByLabel("Password").fill("admin");
+  await page.getByRole("button", { name: "Log in" }).click();
+  await expect(page.locator(".md-navbar")).toBeVisible();
+}
+
+async function rpc(request: APIRequestContext, model: string, method: string, args: unknown[] = [], ids: number[] = []) {
+  const info = await (await request.get("/web/session/info")).json();
+  const response = await request.post(`/rpc/${model}/${method}`, {
+    headers: { "X-CSRF-Token": info.csrf_token },
+    data: { ids, args, kwargs: {}, context: {} },
+  });
+  expect(response.ok(), await response.text()).toBeTruthy();
+  return response.json();
+}
+
+test("Ora answers about the open order and applies an approved change", async ({ page }) => {
+  await login(page);
+  const request = page.request;
+  const [[customerId]] = await rpc(request, "contact.contact", "name_search", [""]);
+  const [orderId] = await rpc(request, "shop.order", "create", [[{ customer_id: customerId }]]);
+  const [{ display_name: orderName }] = await rpc(request, "shop.order", "read", [["display_name"]], [orderId]);
+
+  // a scripted model: read the order, propose a note, then answer with a link to it
+  const script = [
+    { tool: "read_record", arguments: { model: "shop.order", id: orderId, fields: ["state", "note"] } },
+    { tool: "update_records", arguments: { model: "shop.order", ids: [orderId], values: { note: "Rush delivery" } } },
+    `Done: [${orderName}](/web/orders/${orderId}) is now marked **Rush delivery**.`,
+  ];
+  const [providerId] = await rpc(request, "ai.provider", "create", [[{ name: "Ora script", kind: "fake", fake_script: script }]]);
+  const [llmId] = await rpc(request, "ai.llm", "create", [
+    [{ name: "Ora scripted", model_id: "ora-1", kind: "fake", provider_id: providerId }],
+  ]);
+  const settings = await rpc(request, "sys.settings", "create", [[{ ai_llm_agent: llmId }]]);
+  await rpc(request, "sys.settings", "execute", [], settings);
+
+  // the order is open; Ora sees it
+  await page.goto(`/web/orders/${orderId}`);
+  await expect(page.locator(".md-form-title")).toHaveText(orderName);
+  await page.getByRole("button", { name: "Ask Ora" }).click();
+  const panel = page.getByRole("complementary", { name: "Ora" });
+  await expect(panel).toBeVisible();
+  await expect(panel.getByText(`Sees: Orders · ${orderName}`)).toBeVisible();
+
+  await panel.getByRole("textbox", { name: "Message Ora" }).fill("This one is urgent, can you mark it?");
+  await panel.getByRole("textbox", { name: "Message Ora" }).press("Enter");
+  await expect(panel.getByRole("log").getByText("This one is urgent, can you mark it?")).toBeVisible();
+
+  // the proposed change waits for approval
+  const card = panel.getByRole("region", { name: "Proposed change" });
+  await expect(card).toContainText("Notes: (empty) → Rush delivery");
+  await card.getByRole("button", { name: "Approve" }).click();
+  await expect(card).toContainText("Done");
+
+  // the answer links the order, and the open form shows the new note without a reload
+  const link = panel.getByRole("link", { name: orderName });
+  await expect(link).toBeVisible();
+  await expect(panel.locator("strong", { hasText: "Rush delivery" })).toBeVisible();
+  await page.getByRole("tab", { name: "Notes" }).click();
+  await expect(page.getByRole("tabpanel").locator("textarea")).toHaveValue("Rush delivery");
+
+  // the chat is in the history; the panel stays open on other screens
+  await panel.getByRole("button", { name: "Chat history" }).click();
+  await expect(panel.getByRole("button", { name: /This one is urgent/ })).toBeVisible();
+  await page.goto("/web/orders");
+  await expect(page.getByRole("complementary", { name: "Ora" })).toBeVisible();
+  await expect(page.getByRole("complementary", { name: "Ora" }).getByText("Sees: Orders")).toBeVisible();
+  // Ctrl+J closes it
+  await page.keyboard.press("Control+j");
+  await expect(page.getByRole("complementary", { name: "Ora" })).toHaveCount(0);
+  await rpc(request, "shop.order", "unlink", [], [orderId]); // other tests count the orders
+});

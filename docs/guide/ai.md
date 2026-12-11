@@ -240,6 +240,30 @@ A model of the catalogue may name the **companies** whose users Ora runs on it (
 company). A company whose users may not use a model never sends it a request: the default
 model is skipped, and a chat set to that model is refused with a clear message.
 
+### Ora in the web client
+
+The **Ask Ora** button in the top bar (or **Ctrl+J**, **⌘J** on a Mac) opens Ora's side panel
+on every screen; it stays open while you move around. A question goes with what you have on
+screen: the action, the open record, or the rows selected in a list (the panel shows it as
+"Sees: …"). Ora reads it with your rights, so a record you may not read is never described.
+Answers stream in as they are written, and records Ora mentions are links that open them.
+
+A change Ora proposes shows as a card with the exact change ("Notes: (empty) → Rush
+delivery"). **Approve** runs it as you; **Decline** tells Ora it was refused. Once a change is
+applied, the lists and forms showing that model reload (a form keeps your unsaved edits). The
+history button lists your chats.
+
+**`@Ora` in a chatter.** A message or note that mentions `@Ora` (the name set in the settings)
+asks Ora about that record. The answer is posted in the thread as a note by Ora; a change
+still waits for approval in the panel, and the note says so. Each user has one chat per
+record, so follow-up mentions continue the conversation.
+
+For client code: views report what is on screen through `screen` (`@modora/core`), and
+`recordsChanged(models)` / `onRecordsChanged(handler)` tell views to reload. The server side
+is `ai.chat.panel()`, `chat.load_chat()` and `chat.send(text, attachment_ids, context)`; the bus
+events are `ai.chat/delta`, `message`, `action`, `done` (with the `changed` models) and
+`open` on the user's channel.
+
 ### Testing a turn
 
 `FakeProvider` scripts the model. To run a turn inside a test's transaction, run the agent on

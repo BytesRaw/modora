@@ -56,6 +56,8 @@ class AiTool:
     run: Callable[[Any, dict[str, Any]], Any]
     confirm: bool = False
     preview: Callable[[Any, dict[str, Any]], str] | None = None
+    model: str | None = None
+    """The model the tool changes when it is not given in the arguments (``model``)."""
 
     def spec(self) -> Tool:
         return Tool(self.name, self.description, self.parameters)
@@ -541,7 +543,8 @@ def _method_tool(model: Any, method_name: str, options: dict[str, Any]) -> AiToo
         return f"{target._description}: {first}{on}" + (f" ({shown})" if shown else "")
 
     return AiTool(name, doc, schema, run, confirm=bool(options.get("confirm")),
-                  preview=preview if options.get("confirm") else None)  # fmt: skip
+                  preview=preview if options.get("confirm") else None,
+                  model=model_name)  # fmt: skip
 
 
 def _arguments_struct(model: str, method: str, function: Any) -> type[msgspec.Struct]:

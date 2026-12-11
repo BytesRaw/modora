@@ -227,7 +227,7 @@ def test_a_provider_error_ends_the_run(env):
     run = env["ai.run"].browse(run_id)
     assert "no answer left" in run.error
     assert bus(env, "done")[-1] == {"run_id": run_id, "chat_id": chat.id, "outcome": "error",
-                                    "error": "fake: the script has no answer left"}  # fmt: skip
+                                    "error": "fake: the script has no answer left", "changed": []}  # fmt: skip
     # the chat is free again
     run_id = chat.send("hello again")["run_id"]
     assert env["ai.run"].browse(run_id).outcome == "running"

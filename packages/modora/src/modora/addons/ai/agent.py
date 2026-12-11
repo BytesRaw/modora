@@ -60,6 +60,7 @@ class Agent:
         self.registry = registry
         self.uid = uid
         self.context = context
+        self.changed: set[str] = set()  # models changed by approved actions
         self.run_id = run_id
         self.cursor = cursor
         self.started = time.monotonic()
@@ -164,6 +165,14 @@ class Agent:
             if pending:
                 with self.step(su=True) as env:
                     env["ai.run"].browse(self.run_id).outcome = "waiting"
+                    chat = env["ai.chat"].browse(chat_id)
+                    if chat.res_model:
+                        summaries = env["ai.action"].browse(pending).mapped("summary")
+                        chat._post_to_thread(
+                            "I need your approval first:\n"
+                            + "\n".join(summaries)
+                            + f"\nApprove or decline it in {chat._ora_name()} (top bar)."
+                        )
                 self.push("action", {"chat_id": chat_id, "action_ids": pending})
                 return "waiting"
 
@@ -226,6 +235,7 @@ class Agent:
                     env(su=True)["ai.action"].browse(action_id).write(
                         {"state": "done", "result": content[:2000]})  # fmt: skip
                     action = env(su=True)["ai.action"].browse(action_id)
+                    self.changed.add(str(call.arguments.get("model") or tool.model or ""))
                     audit(env, {"event": "ai", "model": call.arguments.get("model"),
                                 "description": f"Ora: {action.summary or call.name}"[:500],
                                 "values": {"via": "ai", "tool": call.name,
@@ -238,6 +248,8 @@ class Agent:
             self.log(call, error=error, duration=time.monotonic() - started, action_id=action_id)
             return ToolResult(call.id, call.name, error, is_error=True)
         self.log(call, result=content, duration=time.monotonic() - started, action_id=action_id)
+        if call.name == "open_record" and isinstance(value, dict) and value.get("open"):
+            self.push("open", {"url": value["open"]})  # the client opens it
         return ToolResult(call.id, call.name, content)
 
     def propose(self, chat_id: int, call: ToolCall, tool: AiTool) -> tuple[int, str | None]:
@@ -320,8 +332,16 @@ class Agent:
                                                "parts": Message.assistant(answer).to_json()})  # fmt: skip
             if chat:
                 chat.last_date = run.write_date
+                if chat.res_model:  # asked with @Ora in a chatter: answer there too
+                    said = answer or next((m.content for m in reversed(chat.message_ids)
+                                           if m.role == "assistant" and m.content), None)  # fmt: skip
+                    if outcome == "error":
+                        said = f"I could not answer: {error}"
+                    if said and outcome != "cancelled":
+                        chat._post_to_thread(said)
             chat_id = chat.id
-        self.push("done", {"chat_id": chat_id, "outcome": outcome, "error": error})
+        self.push("done", {"chat_id": chat_id, "outcome": outcome, "error": error,
+                           "changed": sorted(m for m in self.changed if m)})  # fmt: skip
         return outcome
 
 

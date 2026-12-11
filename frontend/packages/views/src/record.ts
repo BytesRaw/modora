@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 /** The record of a form: loading, edits with `onchange`, saving (ARCHITECTURE §8). */
 
-import { type ArchNode, call, type Fields, useSession, today } from "@modora/core";
+import { type ArchNode, call, type Fields, onRecordsChanged, useSession, today } from "@modora/core";
 import type { Scope } from "@modora/expr";
 import { normalize } from "@modora/fields";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -132,6 +132,14 @@ export function useFormRecord(options: {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [model, id, specKey, contextKey]);
+
+  // changed elsewhere (Ora applied a change): reload, keeping the user's edits
+  useEffect(
+    () => onRecordsChanged((models) => {
+      if (id && models.includes(model)) load();
+    }),
+    [id, model, load],
+  );
 
   useEffect(() => {
     if (id !== null && id === justSaved.current) {

@@ -57,6 +57,7 @@ import {
 import { AppIcon, Avatar } from "./avatar";
 import { CompanySwitcher } from "./companies";
 import { Inbox } from "./inbox";
+import { OraButton, OraPanel } from "./ora";
 import { Login } from "./login";
 import { ProfileDialog } from "./profile";
 import { applyTheme, readFlag, writeFlag } from "./theme";
@@ -312,6 +313,7 @@ function Topbar({ path, onToggleSidebar }: { path: Menu[]; onToggleSidebar?: () 
         )}
       </div>
       <CompanySwitcher />
+      <OraButton />
       {hasMail ? <Inbox /> : null}
       <UserMenu />
     </header>
@@ -412,6 +414,7 @@ function Shell({ path, children }: { path: Menu[]; children: ReactNode }) {
         <Topbar path={path} onToggleSidebar={hasSidebar ? toggleSidebar : undefined} />
         <main className="md-main">{children}</main>
       </div>
+      <OraPanel />
     </div>
   );
 }
