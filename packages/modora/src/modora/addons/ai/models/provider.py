@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 import time
 from typing import Any
@@ -110,7 +111,8 @@ class AiProvider(models.Model):
         }
         key_value = provider._key() if provider.kind != "fake" else None
         stamp = (provider.kind, provider.base_url, key_value, provider.timeout,
-                 repr(provider.fake_script), repr(sorted(capabilities.items())))  # fmt: skip
+                 json.dumps(provider.fake_script, sort_keys=True, default=str),
+                 repr(sorted(capabilities.items())))  # fmt: skip
         cache = self.env.registry.cache
         key = f"ai.provider:{provider.id}"
         found = cache.get(key)

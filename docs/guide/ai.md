@@ -117,3 +117,81 @@ response = llm._complete(Request(llm.model_id, [Message.user("Summarise: …")])
 * **Privacy:** a removed user's chats go with them, while the runs stay (without the user) so
   company budgets still count them. Erasing a contact's personal data (Contacts > Erase personal
   data) also removes their names and addresses from everyone's chats.
+
+## The agent loop
+
+`chat.send(text)` stores the question, checks the budgets, records a run and queues a job;
+it returns at once with `{"run_id", "message_id"}`. The job (`ai.run._job_turn`, run by
+`modora jobs` workers) runs the turn:
+
+1. **No transaction while the model works.** The worker's own transaction is committed before
+   the turn starts. Every step (load the conversation, run a tool, store an answer, push text
+   to the browser) opens a cursor, commits and closes it, and the model is called between
+   steps. A slow model never holds a lock, on PostgreSQL or SQLite.
+2. **Streaming.** Text is pushed to the user's bus channel while the model writes it
+   (`ai.chat/delta`, at most four times a second), then `ai.chat/message` once an answer is
+   stored, `ai.chat/action` when actions wait for approval and `ai.chat/done` at the end (with
+   the outcome and any error).
+3. **Tools as the user.** Each tool call runs in a transaction of its own, as the signed-in
+   user, through the same entry point as RPC: public methods only, the user's access rules and
+   companies. A failing tool is rolled back and its error goes back to the model, which may try
+   otherwise.
+4. **Approval for changes.** Tools that change data or send something out (`confirm=True`) do
+   not run: each call becomes a pending **action** (`ai.action`) with the exact change in words
+   (*Acme: Email: info@acme.example → sales@acme.example*). The turn stops with the outcome
+   *Waiting for approval*. `action.approve()` or `action.decline()` (the user's own actions
+   only) decides it; once every action of the turn is decided, a new job runs the approved
+   ones as the user and continues the conversation, telling the model which were declined. A
+   new question in the same chat drops the actions still waiting.
+5. **Limits and audit.** Each turn stops at `ai.max_steps` model calls (default 20),
+   `ai.max_tool_calls` tool calls (30) or `ai.max_turn_seconds` (300), system parameters; the
+   budgets are checked before every model call. Every tool call is logged on the run (tool,
+   arguments, result or error, duration), and each approved change adds an audit event
+   (`sys.audit`, event *Change made by Ora*, `values["via"] == "ai"`).
+
+A failed job is not retried (calling the model again would cost twice): the failure is
+recorded on the run and shown to the user.
+
+### Tools
+
+Tools are `AiTool(name, description, parameters, run, confirm=False, preview=None)`
+(`modora.addons.ai.tools`): `parameters` is a JSON Schema, `run(env, arguments)` returns a
+JSON-friendly value, and `preview(env, arguments)` describes the change of a confirmed tool.
+`modora.addons.ai.tools.call(env, model, method, …)` calls a public method as RPC does. Addons
+add tools by extending the `ai.toolbox` model:
+
+```python
+from modora.addons.ai.tools import AiTool, call
+from modora.orm import api, models
+
+
+class Toolbox(models.AbstractModel):
+    _inherit = "ai.toolbox"
+
+    @api.private
+    def _tools(self):
+        def late_orders(env, arguments):
+            return call(env, "shop.order", "search_read", kwargs={
+                "domain": [("state", "=", "confirmed"), ("date", "<", arguments["before"])],
+                "fields": ["name", "customer_id", "amount_total"],
+            })
+
+        return [*super()._tools(), AiTool(
+            "late_orders", "Confirmed orders not delivered before a date (YYYY-MM-DD).",
+            {"type": "object", "properties": {"before": {"type": "string"}},
+             "required": ["before"]},
+            late_orders,
+        )]
+```
+
+### Testing a turn
+
+`FakeProvider` scripts the model. To run a turn inside a test's transaction, run the agent on
+the test's cursor (each step becomes a savepoint):
+
+```python
+from modora.addons.ai.agent import Agent
+
+run_id = chat.send("Change Acme's email")["run_id"]
+Agent(env.registry, uid, {}, run_id, cursor=env.cr).run()   # "waiting", "done", …
+```

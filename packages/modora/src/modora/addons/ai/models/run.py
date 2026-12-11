@@ -16,6 +16,7 @@ from modora.orm import api, fields, models
 
 OUTCOMES = [
     ("running", "Running"),
+    ("waiting", "Waiting for approval"),
     ("done", "Done"),
     ("error", "Failed"),
     ("limit", "Stopped at a limit"),
@@ -78,6 +79,61 @@ class AiRun(models.Model):
             "duration": duration, "outcome": outcome, "error": error or False, "steps": steps,
             "tool_calls": tool_calls if tool_calls is not None else run.tool_calls,
         })  # fmt: skip
+
+    @api.private
+    def _add_usage(self, usage: Usage, duration: float = 0.0, steps: int = 0) -> None:
+        """Add the usage of model calls of the run (its cost from the model's prices)."""
+        self.ensure_one()
+        run = self.sudo()
+        cost = run.llm_id._cost(usage) if run.llm_id else 0.0
+        run.write({
+            "input_tokens": run.input_tokens + usage.input_tokens,
+            "output_tokens": run.output_tokens + usage.output_tokens,
+            "cache_read_tokens": run.cache_read_tokens + usage.cache_read_tokens,
+            "cache_write_tokens": run.cache_write_tokens + usage.cache_write_tokens,
+            "tokens": run.tokens + usage.total, "cost": run.cost + cost,
+            "duration": run.duration + duration, "steps": run.steps + steps,
+        })  # fmt: skip
+
+    @api.private
+    def _log_tool_call(self, entry: dict[str, Any]) -> None:
+        self.ensure_one()
+        run = self.sudo()
+        run.tool_calls = [*(run.tool_calls or []), entry]
+
+    # ------------------------------------------------------------ turns
+    @api.private
+    def _queue_turn(self) -> Any:
+        """Queue the job that runs (or continues) the turn, as the run's user. Not retried:
+        a failure is recorded on the run, and calling the model again would cost twice."""
+        self.ensure_one()
+        return self.with_delay(priority=0, max_retries=0,
+                               description=f"Ora: turn of run {self.id}")._job_turn()  # fmt: skip
+
+    @api.private
+    def _job_turn(self) -> str:
+        """(Job) run the turn: the model is called with no transaction open, each step in a
+        short transaction of its own (:class:`modora.addons.ai.agent.Agent`)."""
+        from modora.addons.ai.agent import Agent
+
+        self.ensure_one()
+        context = {k: v for k, v in self.env.context.items() if k != "job_final_attempt"}
+        agent = Agent(self.env.registry, self.env.uid, context, self.id)
+        return self.env.cr.run_without_transaction(lambda _connection: agent.run())
+
+    @api.private
+    def _resume_when_decided(self) -> None:
+        """Continue a waiting turn once none of its actions waits for the user."""
+        for run in self:
+            if run.sudo().outcome != "waiting":
+                continue
+            waiting = (
+                self.env["ai.action"]
+                .sudo()
+                .search_count([("run_id", "=", run.id), ("state", "=", "pending")])
+            )
+            if not waiting:
+                run._queue_turn()
 
     @api.model
     @api.private

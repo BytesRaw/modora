@@ -10,6 +10,7 @@ translates these to and from its own format, so the rest of Modora never sees on
 
 from __future__ import annotations
 
+import base64
 from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from typing import Any, Literal
@@ -116,6 +117,47 @@ class Message:
     @property
     def tool_calls(self) -> list[ToolCall]:
         return [p for p in self.parts if isinstance(p, ToolCall)]
+
+    @property
+    def tool_results(self) -> list[ToolResult]:
+        return [p for p in self.parts if isinstance(p, ToolResult)]
+
+    def to_json(self) -> dict[str, Any]:
+        """The message as JSON-friendly values (bytes in base64), for storage."""
+        return {"role": self.role, "parts": [_part_to_json(p) for p in self.parts]}
+
+    @classmethod
+    def from_json(cls, value: Mapping[str, Any]) -> Message:
+        """A message stored with :meth:`to_json`."""
+        role = value.get("role")
+        if role not in ("user", "assistant"):
+            raise ValueError(f"unknown message role {role!r}")
+        return cls(role, [_part_from_json(p) for p in value.get("parts") or []])
+
+
+_PART_TYPES: dict[str, type] = {
+    "text": Text, "image": Image, "document": Document, "tool_call": ToolCall,
+    "tool_result": ToolResult, "reasoning": Reasoning,
+}  # fmt: skip
+_PART_NAMES = {cls: name for name, cls in _PART_TYPES.items()}
+
+
+def _part_to_json(part: Part) -> dict[str, Any]:
+    values: dict[str, Any] = {"type": _PART_NAMES[type(part)]}
+    for name in part.__slots__:  # type: ignore[union-attr]
+        value = getattr(part, name)
+        values[name] = base64.b64encode(value).decode() if isinstance(value, bytes) else value
+    return values
+
+
+def _part_from_json(value: Mapping[str, Any]) -> Part:
+    cls = _PART_TYPES.get(value.get("type", ""))
+    if cls is None:
+        raise ValueError(f"unknown message part {value.get('type')!r}")
+    values = {name: value[name] for name in cls.__slots__ if name in value}  # type: ignore[attr-defined]
+    if cls in (Image, Document) and isinstance(values.get("data"), str):
+        values["data"] = base64.b64decode(values["data"])
+    return cls(**values)
 
 
 # ---------------------------------------------------------------- requests

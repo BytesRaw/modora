@@ -11,11 +11,12 @@ import sqlalchemy as sa
 
 from modora import ui, view
 from modora.addons.base.models.sys_privacy import scrub
-from modora.ai import Message, Request
+from modora.ai import Message, ToolCall, ToolResult
 from modora.exceptions import AccessError, UserError
 from modora.orm import api, fields, models
 
-ROLES = [("user", "User"), ("assistant", "Ora"), ("tool", "Tool")]
+ROLES = [("user", "User"), ("assistant", "Ora"), ("tool", "Tool results")]
+NOT_RUN = "Not run: the conversation moved on."
 #: Longest question sent in one message.
 MAX_TEXT = 20_000
 SYSTEM = (
@@ -54,8 +55,10 @@ class AiChat(models.Model):
 
     # ------------------------------------------------------------ talking
     def send(self, text: str) -> dict[str, Any]:
-        """Ask Ora ``text`` in this chat and return its answer (``{"answer", "message_id"}``).
-        Raises a :class:`UserError` when a budget is used up."""
+        """Ask Ora ``text`` in this chat. The answer comes from a job and streams over the bus
+        (``ai.chat/delta``, ``message``, ``action`` and ``done`` on the user's channel);
+        returns ``{"run_id", "message_id"}``. Raises a :class:`UserError` when a budget is
+        used up or Ora is still answering."""
         self.ensure_one()
         self.check_access("write")
         if not self.env.user.has_group("ai.group_user"):
@@ -65,24 +68,92 @@ class AiChat(models.Model):
             raise UserError("Write a question first.")
         if len(text) > MAX_TEXT:
             raise UserError(f"Questions are limited to {MAX_TEXT:,} characters.")
+        runs = (
+            self.env["ai.run"]
+            .sudo()
+            .search([("chat_id", "=", self.id), ("outcome", "in", ["running", "waiting"])])
+        )
+        if runs.filtered(lambda run: run.outcome == "running"):
+            raise UserError("Ora is still answering in this chat.")
+        if runs:  # a new question answers the pending actions: they do not run
+            actions = (
+                self.env["ai.action"]
+                .sudo()
+                .search([("run_id", "in", runs.ids), ("state", "=", "pending")])
+            )
+            actions.write({"state": "declined", "result": NOT_RUN,
+                           "date_done": fields.Datetime.now()})  # fmt: skip
+            runs.write({"outcome": "cancelled"})
         llm = self.llm_id or self.env["ai.llm"]._for_purpose("agent")
-        history = [
-            Message.user(m.content) if m.role == "user" else Message.assistant(m.content)
-            for m in self.message_ids
-            if m.role in ("user", "assistant") and m.content
-        ]
-        messages = self.env["ai.chat.message"]
-        messages.create({"chat_id": self.id, "role": "user", "content": text})
-        request = Request(llm.sudo().model_id, [*history, Message.user(text)],
-                          system=SYSTEM.format(name=self._ora_name()))  # fmt: skip
-        response = llm._complete(request, purpose="agent", chat=self)
-        answer = response.message.text
-        message = messages.create({"chat_id": self.id, "role": "assistant", "content": answer})
+        message = self.env["ai.chat.message"].create({
+            "chat_id": self.id, "role": "user", "content": text,
+            "parts": Message.user(text).to_json(),
+        })  # fmt: skip
+        run = self.env["ai.run"]._begin(llm, "agent", chat=self)
+        message.sudo().run_id = run.id
         values: dict[str, Any] = {"last_date": fields.Datetime.now()}
         if self.name == "New chat":
             values["name"] = text.splitlines()[0][:60]
         self.write(values)
-        return {"answer": answer, "message_id": message.id}
+        run.with_env(self.env)._queue_turn()
+        return {"run_id": run.id, "message_id": message.id}
+
+    @api.private
+    def _system_prompt(self) -> str:
+        self.ensure_one()
+        return SYSTEM.format(name=self._ora_name())
+
+    @api.private
+    def _history(self) -> list[Message]:
+        """The conversation for the model: every tool call answered (calls whose actions
+        were dropped get a "not run" result)."""
+        self.ensure_one()
+        result: list[Message] = []
+        open_calls: list[ToolCall] = []
+
+        def close_calls(answered: list[ToolResult]) -> list[ToolResult]:
+            ids = {r.call_id for r in answered}
+            missing = [ToolResult(c.id, c.name, NOT_RUN, is_error=True)
+                       for c in open_calls if c.id not in ids]  # fmt: skip
+            order = {c.id: i for i, c in enumerate(open_calls)}
+            return sorted([*answered, *missing], key=lambda r: order.get(r.call_id, 1 << 30))
+
+        for row in self.message_ids:
+            if row.role == "tool":
+                stored = Message.from_json(row.parts) if row.parts else Message("user", [])
+                if open_calls:
+                    result.append(Message("user", list(close_calls(stored.tool_results))))
+                    open_calls = []
+                continue
+            if open_calls:
+                result.append(Message("user", list(close_calls([]))))
+                open_calls = []
+            if row.parts:
+                message = Message.from_json(row.parts)
+            elif row.role == "user":
+                message = Message.user(row.content or "")
+            else:
+                message = Message.assistant(row.content or "")
+            result.append(message)
+            open_calls = list(message.tool_calls) if message.role == "assistant" else []
+        if open_calls:
+            result.append(Message("user", list(close_calls([]))))
+        return result
+
+    @api.private
+    def _complete_tool_results(self, results: dict[str, ToolResult]) -> None:
+        """Add the results of decided actions to the chat's last tool message."""
+        self.ensure_one()
+        last = self.message_ids.filtered(lambda m: m.role == "tool")[-1:]
+        if not last:
+            return
+        stored = Message.from_json(last.parts) if last.parts else Message("user", [])
+        known = {r.call_id for r in stored.tool_results}
+        parts = [*stored.tool_results, *(r for k, r in results.items() if k not in known)]
+        last.write({
+            "parts": Message("user", list(parts)).to_json(),
+            "content": "\n".join(f"{p.name}: {p.content[:200]}" for p in parts),
+        })  # fmt: skip
 
     @api.model
     @api.private

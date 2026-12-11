@@ -9,6 +9,7 @@ from datetime import timedelta
 
 import pytest
 
+from modora.addons.ai.agent import Agent
 from modora.exceptions import AccessError, UserError
 from modora.orm import Environment, fields
 from modora.tests import assert_query_count
@@ -28,6 +29,16 @@ def env(registry):
     finally:
         cr.rollback()
         cr.close()
+
+
+def ask(chat, text):
+    """Send ``text`` and run the turn at once on the test's cursor; returns the answer."""
+    result = chat.send(text)
+    env = chat.env
+    Agent(env.registry, env.uid, dict(env.context), result["run_id"], cursor=env.cr).run()
+    chat.invalidate_recordset()
+    answers = chat.message_ids.filtered(lambda m: m.role == "assistant")
+    return answers[-1].content if answers else None
 
 
 @pytest.fixture
@@ -114,8 +125,7 @@ def test_a_chat_records_its_run(env, users, fake):
     _admin, demo, _plain = users
     provider, llm = fake
     chat = env["ai.chat"].with_user(demo).create({})
-    result = chat.send("What is a recordset?")
-    assert result["answer"] == "Hello!"
+    assert ask(chat, "What is a recordset?") == "Hello!"
     assert chat.name == "What is a recordset?"
     assert chat.message_ids.mapped("role") == ["user", "assistant"]
     [run] = env["ai.run"].search([("chat_id", "=", chat.id)])
@@ -123,18 +133,18 @@ def test_a_chat_records_its_run(env, users, fake):
     assert run.input_tokens == 10 and run.output_tokens == 5 and run.tokens == 15
     assert run.cost == pytest.approx((10 * 1.0 + 5 * 2.0) / 1_000_000)
     # the history goes back to the model
-    assert chat.send("And a domain?")["answer"] == "Second answer"
+    assert ask(chat, "And a domain?") == "Second answer"
     request = provider._client().requests[-1]
     assert [m.role for m in request.messages] == ["user", "assistant", "user"]
     assert "Ora" in (request.system or "")
     with pytest.raises(UserError, match="Write a question"):
-        chat.send("  ")
+        ask(chat, "  ")
 
 
 def test_chats_are_seen_by_their_owner_only(env, users, fake):
     admin, demo, plain = users
     mine = env["ai.chat"].with_user(demo).create({"name": "Mine"})
-    mine.send("hello")
+    ask(mine, "hello")
     theirs = env["ai.chat"].with_user(admin).create({"name": "Admin's"})
     assert env["ai.chat"].with_user(demo).search([]) == mine.with_user(demo)
     # administrators have no way around it either
@@ -143,7 +153,7 @@ def test_chats_are_seen_by_their_owner_only(env, users, fake):
         with pytest.raises(AccessError):
             mine.with_user(user).read(["name"])
         with pytest.raises(AccessError):
-            mine.with_user(user).send("hi")
+            ask(mine.with_user(user), "hi")
         assert not env["ai.chat.message"].with_user(user).search([("chat_id", "=", mine.id)])
     with pytest.raises(AccessError):
         mine.with_user(demo).write({"user_id": admin.id})
@@ -153,8 +163,8 @@ def test_chats_are_seen_by_their_owner_only(env, users, fake):
 
 def test_runs_are_read_by_their_user_and_managers(env, users, fake):
     admin, demo, plain = users
-    env["ai.chat"].with_user(demo).create({}).send("one")
-    env["ai.chat"].with_user(plain).create({}).send("two")
+    ask(env["ai.chat"].with_user(demo).create({}), "one")
+    ask(env["ai.chat"].with_user(plain).create({}), "two")
     assert env["ai.run"].with_user(demo).search([]).mapped("user_id") == demo
     assert env["ai.run"].with_user(admin).search([]).mapped("user_id") == demo | plain
     with pytest.raises(AccessError):
@@ -179,12 +189,12 @@ def test_a_user_over_budget_is_refused(env, users, fake, scope):
         "period": "month", "max_tokens": 20,
     })  # fmt: skip
     chat = env["ai.chat"].with_user(demo).create({})
-    chat.send("first")  # 15 tokens: under the limit before the call
-    chat.send("second")  # 15 + 25: still under before this one
+    ask(chat, "first")  # 15 tokens: under the limit before the call
+    ask(chat, "second")  # 15 + 25: still under before this one
     runs = env["ai.run"].search([("user_id", "=", demo.id)])
     whose = "Your" if scope == "user" else "My Company's"
     with pytest.raises(UserError) as caught:
-        chat.send("third")
+        ask(chat, "third")
     message = str(caught.value)
     assert message.startswith(f"{whose} AI budget for this month is used up")
     assert f"{sum(runs.mapped('tokens')):,} of 20 tokens" in message
@@ -192,7 +202,7 @@ def test_a_user_over_budget_is_refused(env, users, fake, scope):
     assert env["ai.run"].search_count([("user_id", "=", demo.id)]) == len(runs)  # no new run
     budget.max_tokens = 0
     budget.max_cost = 0.01
-    chat.send("now within the cost")
+    ask(chat, "now within the cost")
 
 
 def test_budgets_count_the_period(env, users, fake):
@@ -204,7 +214,7 @@ def test_budgets_count_the_period(env, users, fake):
     env["ai.run"].create({"user_id": plain.id, "company_id": env.company.id,
                           "date": fields.Datetime.now(), "tokens": 10**6, "cost": 100.0,
                           "outcome": "done"})  # fmt: skip
-    env["ai.chat"].with_user(demo).create({}).send("old and other users' runs do not count")
+    ask(env["ai.chat"].with_user(demo).create({}), "old and other users' runs do not count")
     usage = env["ai.budget"]._usage(env.company.id, demo.id)
     assert usage["day", "mine"][0] == 15 and usage["day", "all"][0] == 10**6 + 15
 
@@ -234,7 +244,7 @@ def test_settings_name_ora_and_choose_models(env, users, fake):
         k: v for k, v in shown.items() if k not in ("ai_ora_name", "ai_llm_fast")
     }
     chat = env["ai.chat"].create({})
-    chat.send("hi")
+    ask(chat, "hi")
     assert "Iris" in fake[0]._client().requests[-1].system
 
 
@@ -242,7 +252,7 @@ def test_no_provider_gives_a_clear_message(env, users):
     _admin, demo, _plain = users
     chat = env["ai.chat"].with_user(demo).create({})
     with pytest.raises(UserError, match="Ora is not set up yet"):
-        chat.send("hello")
+        ask(chat, "hello")
 
 
 def test_the_provider_test_button(env, fake):
@@ -257,7 +267,7 @@ def test_the_provider_test_button(env, fake):
 def test_retention(env, users, fake):
     _admin, demo, _plain = users
     chat = env["ai.chat"].with_user(demo).create({})
-    chat.send("hello")
+    ask(chat, "hello")
     old = fields.Datetime.now() - timedelta(days=500)
     run = env["ai.run"].create({"user_id": demo.id, "company_id": env.company.id, "date": old})
     stale = env["ai.chat"].create({"name": "Stale", "last_date": old})
@@ -274,10 +284,10 @@ def test_removed_users_take_their_chats_and_erasure_scrubs_the_rest(env, users, 
     contact = plain._contacts()
     contact.write({"name": "Dana Erasure", "email": "dana@example.com"})
     mine = env["ai.chat"].with_user(plain).create({})
-    mine.send("my question")
+    ask(mine, "my question")
     run = env["ai.run"].search([("chat_id", "=", mine.id)])
     other = env["ai.chat"].with_user(admin).create({})
-    other.send("What did Dana Erasure order? Mail dana@example.com")
+    ask(other, "What did Dana Erasure order? Mail dana@example.com")
     plain.unlink()
     assert not mine.exists()
     assert run.exists() and not run.user_id  # the usage still counts for the company

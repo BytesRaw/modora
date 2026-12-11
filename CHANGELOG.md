@@ -33,6 +33,12 @@ public APIs and a patch version (0.x.y) only fixes bugs.
 - `modora test --help` failed with a markup error.
 
 ### Added
+- **Ora's agent loop** (P12.4): a turn runs as a job with no database transaction open while
+  the model works (each step commits in a short transaction of its own), streams its answer
+  over the bus, runs tools as the user through the RPC entry point, turns changes into pending
+  actions (`ai.action`) the user approves or declines, stops at limits of steps, tool calls and
+  time, logs every tool call on the run and audits approved changes (`via: ai`). Addons add
+  tools through `ai.toolbox`; `Message.to_json()`/`from_json()` store conversations.
 - **The `ai` addon** (P12.3): AI providers with write-only API keys (or a `MODORA_AI_*` server
   environment variable) and a test button, a model catalogue shipped as data (context windows,
   list prices, capabilities) with a default model per purpose, chats with Ora visible to their
