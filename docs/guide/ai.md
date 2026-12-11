@@ -325,3 +325,41 @@ for email in emails:
 It runs with the current user's rights and budgets, like the action, and raises `UserError`
 when the budget is used up (or the model fails) before any answer came back.
 `modora.ai.schema.errors(value, schema)` is the checker used for the answers.
+
+## External agents: `/mcp`
+
+The `ai` addon serves Ora's tools to external agents (desktop assistants, IDEs, other agent
+frameworks) at **`/mcp`**, a Model Context Protocol server over Streamable HTTP. Point the
+agent at `https://<your server>/mcp` with an API key as a bearer token:
+
+```json
+{
+  "mcpServers": {
+    "modora": {
+      "type": "http",
+      "url": "https://erp.example.com/mcp",
+      "headers": { "Authorization": "Bearer modora_..." }
+    }
+  }
+}
+```
+
+The key's user must be allowed to use the assistant, and every tool runs with that user's
+rights: the same tools as Ora, the same refusals (models the user may not read, fields marked
+`ai=False`). The key's **scope** applies:
+
+* a **read-only** key is offered the read-only tools only, and a call to any other is refused
+  ("This API key may only read");
+* a key limited to some **models** may use only those (`list_models` lists only them).
+
+Each tool is annotated `readOnlyHint`, and changes `destructiveHint` (updates and deletes:
+yes; creating records: no), so the agent can ask its user before running them. Changes made
+through `/mcp` run at once (there are no approval cards for an external agent) and are recorded
+in the audit log as `MCP: <tool>`. Prefer read-only keys for agents that only answer
+questions.
+
+The server is stateless: each `POST` carries one JSON-RPC message (`initialize`, `ping`,
+`tools/list`, `tools/call`) and gets a JSON answer; there is no server-to-client stream, so
+`GET` answers 405. Requests from a web page on another site (an `Origin` header that is not the
+server's) are refused.
+

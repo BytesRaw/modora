@@ -33,6 +33,11 @@ public APIs and a patch version (0.x.y) only fixes bugs.
 - `modora test --help` failed with a markup error.
 
 ### Added
+- **`/mcp`, Ora's tools for external agents** (P12.8): a Model Context Protocol server
+  (Streamable HTTP, stateless JSON answers) signed in with an API key whose user may use the
+  assistant; read-only keys get the read-only tools only and cannot write, keys limited to some
+  models stay within them; tools carry read-only and destructive annotations; changes are
+  audited. `AiTool` gains `read_only` and `destructive`.
 - **Ora in automation rules** (P12.7): an *Ask Ora* action that classifies records into a
   selection or boolean field, fills fields or summarises them (into a field or a note), in
   batches with the fast model, as the action's user and within the budgets, every answer

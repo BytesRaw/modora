@@ -34,6 +34,7 @@ from modora.ai import Tool
 from modora.exceptions import AccessError, UserError
 from modora.http.responses import RawJSON
 from modora.http.rpc import call_method
+from modora.http.server import READ_METHODS
 from modora.orm import api
 from modora.tools import json as fast_json
 
@@ -58,6 +59,20 @@ class AiTool:
     preview: Callable[[Any, dict[str, Any]], str] | None = None
     model: str | None = None
     """The model the tool changes when it is not given in the arguments (``model``)."""
+    read_only: bool | None = None
+    """Whether the tool only reads (default: tools without ``confirm``); read-only API keys
+    get these only (``/mcp``)."""
+    destructive: bool | None = None
+    """Whether a change may overwrite or delete data (default: ``confirm``), as opposed to
+    only adding records."""
+
+    @property
+    def reads_only(self) -> bool:
+        return (not self.confirm) if self.read_only is None else self.read_only
+
+    @property
+    def is_destructive(self) -> bool:
+        return self.confirm if self.destructive is None else self.destructive
 
     def spec(self) -> Tool:
         return Tool(self.name, self.description, self.parameters)
@@ -451,6 +466,7 @@ def base_tools() -> list[AiTool]:
             _create_record,
             confirm=True,
             preview=_preview_create,
+            destructive=False,
         ),
         AiTool(
             "update_records",
@@ -542,9 +558,11 @@ def _method_tool(model: Any, method_name: str, options: dict[str, Any]) -> AiToo
         first = doc.splitlines()[0]
         return f"{target._description}: {first}{on}" + (f" ({shown})" if shown else "")
 
+    read_only = not options.get("confirm") and (
+        getattr(function, "_api_readonly", False) or method_name in READ_METHODS)  # fmt: skip
     return AiTool(name, doc, schema, run, confirm=bool(options.get("confirm")),
                   preview=preview if options.get("confirm") else None,
-                  model=model_name)  # fmt: skip
+                  model=model_name, read_only=read_only)  # fmt: skip
 
 
 def _arguments_struct(model: str, method: str, function: Any) -> type[msgspec.Struct]:
