@@ -87,7 +87,7 @@ test("create and edit a contact", async ({ page }) => {
   // back to the list: the new contact is there
   await page.locator(".md-breadcrumbs").getByRole("button", { name: "Contacts" }).click();
   const row = page.locator("tr.md-record", { hasText: "Nadia Rahman" });
-  await expect(row).toContainText("+33 6 00 00 00 01");
+  await expect(row).toContainText("+33600000001"); // stored in E.164
   await expect(row).toContainText("VIP");
 
   // a company with a contact line added in the form

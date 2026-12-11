@@ -65,7 +65,12 @@ def test_views_and_menus(env):
     assert {view["id"] for view in described["views"].values()} == {
         env.ref(f"contact.contact_{kind}").id for kind in ("kanban", "list", "form", "search")
     }
-    assert set(described["models"]) == {"contact.contact"}  # the form's subview is a contact list
+    # the form's subviews: contacts, addresses, bank accounts
+    assert set(described["models"]) == {
+        "contact.contact",
+        "contact.address",
+        "contact.bank_account",
+    }
     menus = env["sys.menu"].load_menus()
     names = [menu["name"] for menu in menus]
     assert names.index("Contacts") < names.index("Settings")

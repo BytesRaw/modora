@@ -2,7 +2,7 @@
 {
     "name": "Contacts",
     "version": "0.1.0",
-    "summary": "Companies and people: addresses, phones, emails and tags",
+    "summary": "Companies and people: addresses, phones, bank accounts, industries and tags",
     "category": "Contacts",
     "author": "Bytesraw",
     "website": "https://bytesraw.com",
@@ -11,6 +11,7 @@
     "depends": ["base", "locale"],
     "data": [
         "security/sys.access.csv",
+        "data/industries.py",
         "data/menus.py",
     ],
     "demo": ["demo/contacts.py"],

@@ -241,6 +241,70 @@ watches runs once, and the second time is logged as stopped by the **loop guard*
 holds through other rules (A changes what B watches, B changes what A watches), and a chain
 stops after five rules.
 
+## Contacts
+
+The `contact` addon keeps companies and people, with what most apps need from them:
+
+* **Phone numbers** (`phone`, `mobile`, and the phone of extra addresses) are stored in
+  international format (E.164, `+33123456789`) when they are valid numbers, read as national
+  numbers of the contact's country, else of the current company's. Anything else (an
+  extension, a note) is kept as typed. The client shows what is stored.
+* **Addresses:** a contact's own address, plus any number of `contact.address` rows of type
+  *delivery*, *billing* or *other* (Addresses tab). `contacts.address_get("delivery")` returns
+  `{contact id: record}` for a whole batch in one query: the contact's first address of that
+  type, else its company's (up the hierarchy), else the contact itself. Both kinds of record
+  have the same address fields.
+* **Company hierarchy:** a company's *Company* field names its parent company; *Group* shows the
+  top of the hierarchy and the *Subsidiaries* tab the companies below. Domains reach a whole
+  group with `("customer_id", "child_of", group_id)`.
+* **Industries** (Contacts › Configuration › Industries) and a **tax id**, stored without
+  spaces or separators (`FR40303265045`).
+* **Bank accounts** (Bank accounts tab): an account number that looks like an IBAN is stored
+  without spaces and checked (length per country and check digits); other account numbers are
+  kept as entered. A BIC has 8 or 11 characters.
+
+Checks are hooks a localisation addon extends, each returning the problems it finds:
+
+```python
+class ContactAddressNL(models.AbstractModel):
+    _inherit = "contact.address.mixin"
+
+    def _address_problems(self):
+        problems = super()._address_problems()
+        for record in self.filtered(lambda r: r.country_id.code == "NL" and r.zip):
+            if not re.fullmatch(r"\d{4} ?[A-Z]{2}", record.zip):
+                problems[record.id].append(f"{record.zip} is not a Dutch postcode.")
+        return problems
+```
+
+`_tax_id_problems()` on `contact.contact` works the same way (`{id: problem}`); the built-in
+rule only checks the characters and, when the tax id starts with a country prefix, that it
+matches the contact's country.
+
+## Personal data
+
+A model whose records describe people sets `_personal_data = True` and says how to erase one
+(`_erase_personal_data`); contacts do. Then:
+
+* **Export:** `GET /web/personal-data/<model>/<id>` (a contact's *Export personal data* button)
+  downloads a JSON file with the record's stored values, the records of its One2many fields
+  (addresses, bank accounts) and every record that refers to it (orders, messages, followers,
+  attachments …). Each export is written to the audit log.
+* **Erasure:** *Erase personal data* (or `erase_personal_data(records)`) anonymises the record
+  in place and cannot be undone. A contact becomes *Erased contact*, archived, with every
+  personal field cleared and its addresses, bank accounts and attachments deleted. Records that
+  refer to it keep doing so, so an order keeps its (anonymous) customer. Copies of its name,
+  email address, phone numbers and street are replaced by `[erased]` in messages and inbox
+  items, and its follower rows are removed. A contact linked to a user cannot be erased.
+
+The erasure is written to the audit log without the erased values. The audit log, outbox
+events and webhook deliveries are history: they are pruned after their retention period
+(`audit.retention_days`, `events.retention_days`, 30 days for deliveries).
+
+Another model that copies personal data implements `_erase_references(model, ids, texts)`.
+It is called on every model for each erasure, and `sys_privacy.scrub()` replaces texts in
+chosen columns with one statement.
+
 ## Duplicates and merge
 
 A model names the fields that identify its records and how to compare them:

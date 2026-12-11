@@ -8,10 +8,22 @@ from modora.addons.base.controllers import (
     export,
     hooks,
     main,
+    privacy,
     report,
     rest,
     rpc,
     session,
 )
 
-__all__ = ["account", "content", "export", "hooks", "main", "report", "rest", "rpc", "session"]
+__all__ = [
+    "account",
+    "content",
+    "export",
+    "hooks",
+    "main",
+    "privacy",
+    "report",
+    "rest",
+    "rpc",
+    "session",
+]

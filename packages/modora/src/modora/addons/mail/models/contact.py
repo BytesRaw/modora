@@ -5,7 +5,8 @@ from __future__ import annotations
 
 from typing import Any
 
-from modora.orm import fields, models
+from modora.exceptions import UserError
+from modora.orm import api, fields, models
 
 
 class ContactMail(models.Model):
@@ -19,3 +20,16 @@ class ContactMail(models.Model):
         if "email" in vals and "email_bounced" not in vals:
             vals = {**vals, "email_bounced": False}
         return super().write(vals)
+
+    @api.private
+    def _erase_personal_data(self) -> None:
+        users = (
+            self.env["auth.user"]
+            .sudo()
+            .with_context(active_test=False)
+            .search([("contact_id", "in", self.ids)])
+        )
+        if users:
+            names = ", ".join(sorted(users.mapped("login")))
+            raise UserError(f"These contacts belong to users ({names}): remove the users first.")
+        super()._erase_personal_data()

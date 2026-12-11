@@ -37,6 +37,7 @@ dependencies = [
     "minijinja>=2.0",
     "msgspec>=0.19",
     "orjson>=3.10",
+    "phonenumbers>=9.0",
     "psycopg>=3.2",
     "pycountry>=24.6",
     "python-calamine>=0.3",

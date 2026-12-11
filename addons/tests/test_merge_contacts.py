@@ -88,7 +88,7 @@ def test_merge_leaves_no_dangling_reference(env):
     assert not _references(env, [dup_id])
     assert not env["contact.contact"].browse(dup_id).exists()
     assert env["shop.order"].search_count([("customer_id", "=", keep.id)]) == 6
-    assert (keep.phone, keep.city) == ("+44 20 7946 0000", "London")  # empty fields filled
+    assert (keep.phone, keep.city) == ("+442079460000", "London")  # empty fields filled (E.164)
     assert keep.email == "ada@example.com"  # set ones kept
     messages = env["mail.message"].search([("recipient_ids", "in", keep.id)])
     assert len(messages) == 2 and all(m.recipient_ids == keep for m in messages)

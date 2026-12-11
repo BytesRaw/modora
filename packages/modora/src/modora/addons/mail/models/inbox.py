@@ -17,7 +17,10 @@ from datetime import date
 from email.message import EmailMessage
 from typing import Any
 
+import sqlalchemy as sa
+
 from modora import ui, view
+from modora.addons.base.models.sys_privacy import scrub
 from modora.addons.mail.transport import deliver
 from modora.orm import api, fields, models
 from modora.tools.html import html_to_text
@@ -65,6 +68,11 @@ class MailInbox(models.Model):
     _email_idx = models.Index("email_state", where="email_state = 'pending'")
 
     # ------------------------------------------------------------ creating
+    @api.private
+    def _erase_references(self, model_name: str, ids: list[int], texts: list[str]) -> None:
+        if model_name == "contact.contact":
+            scrub(self.env.cr, self._sa_table, ["summary", "body", "record_name"], texts, sa.true())
+
     @api.private
     def _notify(self, items: Iterable[Mapping[str, Any]]) -> Any:
         """Create inbox items (``user_id``, ``kind``, ``summary`` and the other fields) in one

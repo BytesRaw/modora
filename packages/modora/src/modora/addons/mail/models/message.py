@@ -11,7 +11,10 @@ from datetime import UTC
 from email.message import EmailMessage
 from typing import Any
 
+import sqlalchemy as sa
+
 from modora import ui, view
+from modora.addons.base.models.sys_privacy import scrub
 from modora.addons.mail.models.route import reply_address
 from modora.addons.mail.models.thread import MESSAGE_TYPES
 from modora.addons.mail.transport import deliver
@@ -208,3 +211,12 @@ class MailMessage(models.Model):
             ui.filter("failed", "Failed", domain=[("email_state", "=", "failed")]),
             ui.group_by("message_type"), ui.group_by("email_state"),
         )  # fmt: skip
+
+    @api.private
+    def _erase_references(self, model_name: str, ids: list[int], texts: list[str]) -> None:
+        """Erased contacts: their names, addresses and numbers leave every message (one
+        statement); the messages stay, addressed to the anonymous contact."""
+        if model_name == "contact.contact":
+            table = self._sa_table
+            columns = ["email_from", "email_to", "subject", "body", "record_name"]
+            scrub(self.env.cr, table, columns, texts, sa.true())

@@ -48,3 +48,10 @@ class MailFollower(models.Model):
         else:
             return
         self.env.cr.execute(sa.delete(table).where(condition))
+
+    @api.private
+    def _erase_references(self, model_name: str, ids: list[int], texts: list[str]) -> None:
+        """An erased contact follows nothing any more."""
+        if model_name == "contact.contact":
+            table = self._sa_table
+            self.env.cr.execute(sa.delete(table).where(in_ids(table.c.contact_id, ids)))

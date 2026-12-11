@@ -23,6 +23,15 @@ public APIs and a patch version (0.x.y) only fixes bugs.
 - `modora test --help` failed with a markup error.
 
 ### Added
+- **Contacts, complete** (P11.14): phone numbers stored in E.164 (new dependency
+  `phonenumbers`), address and tax id validation hooks, extra addresses
+  (`contact.address`: delivery, billing, other, found with `address_get`), company
+  hierarchies (a company's parent company, group and subsidiaries), industries, tax ids, and
+  bank accounts with an IBAN check.
+- **Personal data** (P11.14): models with `_personal_data = True` can export everything about
+  a record (`/web/personal-data/<model>/<id>`, JSON) and erase it: the record is anonymised,
+  copies of its names, addresses and numbers are removed from messages, and its attachments
+  deleted; references keep pointing at the anonymous record. Contacts have both buttons.
 - **Duplicates and merge** (P11.13): `_duplicate_keys` on a model (email, phone, name; names
   by trigram similarity on PostgreSQL), `find_duplicates()` for a whole recordset in one query
   per kind of key, and `merge_records(target, sources)`, which repoints every Many2one,

@@ -128,6 +128,9 @@ class BaseModel(ClientMethods):
     """Deleting records of the model is recorded in the audit log (``sys.audit``)."""
     _custom_fields: ClassVar[bool] = False
     """The model has a ``custom`` JSON column and takes custom fields (``sys.custom_field``)."""
+    _personal_data: ClassVar[bool] = False
+    """Records describe people: their data can be exported and erased
+    (``modora.addons.base.models.sys_privacy``; implement :meth:`_erase_personal_data`)."""
     _duplicate_keys: ClassVar[Mapping[str, str]] = {}
     """Fields identifying a record and how they compare: ``{"email": "email", "phone":
     "phone", "name": "name"}`` (:mod:`modora.orm.duplicates`, :meth:`find_duplicates`)."""
@@ -1151,6 +1154,22 @@ class BaseModel(ClientMethods):
         repoints this model's ``field_name`` (a Many2one, or ``res_id`` of ``res_model``/
         ``res_id`` pairs): drop the rows that would then break a unique constraint
         (``mail.follower`` does)."""
+
+    @api.private
+    def _personal_texts(self) -> list[str]:
+        """Texts of these records that other models may have copied (names, email addresses,
+        phone numbers): erasing the records replaces them where models look for them."""
+        return []
+
+    @api.private
+    def _erase_personal_data(self) -> None:
+        """Anonymise these records in place (models with ``_personal_data = True``)."""
+        raise NotImplementedError(f"{self._name} does not say how to erase its records")
+
+    @api.private
+    def _erase_references(self, model_name: str, ids: list[int], texts: list[str]) -> None:
+        """Called on every model when records ``ids`` of ``model_name`` are erased: remove
+        this model's copies of ``texts`` and rows that only describe those records."""
 
     @api.private
     def _compute_custom_fields(self) -> None:
