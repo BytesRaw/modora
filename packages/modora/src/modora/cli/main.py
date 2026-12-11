@@ -514,6 +514,57 @@ def _auto_build_web(build: bool | None) -> None:
 
 
 @app.command()
+def introspect(
+    ctx: typer.Context,
+    db: DbOption = None,
+    addons_path: AddonsPathOption = None,
+    model: Annotated[
+        list[str] | None, typer.Option("--model", "-m", help="A model to describe (repeatable).")
+    ] = None,
+    addon: Annotated[
+        str | None, typer.Option(help="Only the models this addon defines or extends.")
+    ] = None,
+    private: Annotated[
+        bool, typer.Option("--private", help="Also the methods whose names start with _.")
+    ] = False,
+    arch: Annotated[
+        bool, typer.Option("--arch", help="Also each model's combined view architectures.")
+    ] = False,
+    output: Annotated[
+        Path | None, typer.Option("--output", "-o", help="Write the JSON to this file.")
+    ] = None,
+) -> None:
+    """Describe the database's models (fields, methods, views) as JSON, for developers and
+    coding agents writing addons."""
+    import json
+
+    from modora.orm import SUPERUSER_ID, Environment
+    from modora.tools.introspect import introspect as describe
+
+    config = _command_setup(ctx, addons_path=addons_path)
+    url = _database_url(config, db)
+    with _errors():
+        _require_database(url)
+        registry = _loader(ctx, config, url).registry()
+        cr = registry.cursor()
+        try:
+            env = Environment(cr, SUPERUSER_ID, {}, su=True)
+            try:
+                result = describe(env, model or None, addon=addon, private=private, arch=arch)
+            except ValueError as exc:
+                _fail(str(exc))
+                raise
+        finally:
+            cr.close()
+    text = json.dumps(result, indent=2, ensure_ascii=False, default=str)
+    if output:
+        output.write_text(text + "\n", encoding="utf-8")
+        typer.echo(f"described {len(result['models'])} models in {output}")
+    else:
+        typer.echo(text)
+
+
+@app.command()
 def shell(
     ctx: typer.Context,
     db: DbOption = None,

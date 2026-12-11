@@ -11,7 +11,19 @@ from modora.cli import app
 
 runner = CliRunner()
 
-COMMANDS = ["shell", "run", "module", "db", "jobs", "test", "i18n", "scaffold", "config", "web"]
+COMMANDS = [
+    "shell",
+    "run",
+    "module",
+    "db",
+    "jobs",
+    "test",
+    "i18n",
+    "scaffold",
+    "config",
+    "web",
+    "introspect",
+]
 
 
 def test_version() -> None:

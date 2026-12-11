@@ -7,7 +7,7 @@ from __future__ import annotations
 from typing import Any
 
 from modora import ui, view
-from modora.addons.ai.tools import AiTool, base_tools, method_tools
+from modora.addons.ai.tools import AiTool, base_tools, builder_tools, method_tools, search_tools
 from modora.exceptions import UserError
 from modora.orm import api, fields, models
 
@@ -26,9 +26,13 @@ class AiToolbox(models.AbstractModel):
 
     @api.private
     def _tools(self) -> list[AiTool]:
-        """The tools offered to the model (extend with ``super()``): the base set and the
-        methods marked ``@api.tool`` on models the user may read."""
-        return [*base_tools(), *method_tools(self.env)]
+        """The tools offered to the model (extend with ``super()``): the base set, saving
+        searches, the methods marked ``@api.tool`` on models the user may read, and for
+        administrators the tools that build without code (custom fields, automation rules)."""
+        tools = [*base_tools(), *search_tools(), *method_tools(self.env)]
+        if self.env.user.has_group("base.group_admin"):
+            tools.extend(builder_tools())
+        return tools
 
 
 class AiAction(models.Model):

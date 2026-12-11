@@ -492,6 +492,235 @@ def base_tools() -> list[AiTool]:
     ]
 
 
+# ---------------------------------------------------------------- building without code
+#: Action kinds Ora may put in an automation rule (none sends data out of the database).
+RULE_ACTION_KEYS = {
+    "set_values": ("values",),
+    "call_method": ("method",),
+    "message": ("body", "message_type"),
+    "activity": ("activity_summary", "activity_days"),
+    "ai": ("ai_task", "ai_prompt", "ai_sources", "ai_targets", "ai_batch_size"),
+}
+_FIELD_TYPES = ["char", "number", "date", "boolean", "selection", "many2one"]
+_TRIGGERS = ["create", "write", "create_or_write", "unlink", "time"]
+
+
+def _field_values(env: Any, arguments: dict[str, Any]) -> dict[str, Any]:
+    model = _model(env, arguments.get("model"))
+    if not getattr(type(model), "_custom_fields", False):
+        raise UserError(f"{model._description} records take no custom fields.")
+    kind = arguments.get("type")
+    if kind not in _FIELD_TYPES:
+        raise UserError(f"Field types: {', '.join(_FIELD_TYPES)}.")
+    options = arguments.get("options") or []
+    values: dict[str, Any] = {"model": model._name, "string": str(arguments.get("label") or ""),
+                              "field_type": kind, "help": arguments.get("help") or False}  # fmt: skip
+    if kind == "selection":
+        values["selection"] = "\n".join(str(o) for o in options) if isinstance(
+            options, list) else str(options)  # fmt: skip
+    if kind == "many2one":
+        values["relation"] = arguments.get("linked_model")
+    return values
+
+
+def _create_field(env: Any, arguments: dict[str, Any]) -> Any:
+    [field_id] = call(env, "sys.custom_field", "create", args=[[_field_values(env, arguments)]])
+    [row] = call(env, "sys.custom_field", "read", ids=[field_id], args=[["name", "model"]])
+    return {"created": "custom field", "model": row["model"], "field": row["name"]}
+
+
+def _preview_field(env: Any, arguments: dict[str, Any]) -> str:
+    values = _field_values(env, arguments)
+    if not env["sys.custom_field"]._access_info("create")[0]:
+        raise AccessError("Only administrators add custom fields.")
+    detail = values["field_type"]
+    if values.get("selection"):
+        detail += ": " + values["selection"].replace("\n", ", ")
+    if values.get("relation"):
+        detail += f" to {values['relation']}"
+    return (f"Add the custom field \"{values['string']}\" ({detail}) to "
+            f"{env[values['model']]._description} records.")  # fmt: skip
+
+
+def _rule_values(env: Any, arguments: dict[str, Any]) -> dict[str, Any]:
+    from modora.data import Command
+
+    model = _model(env, arguments.get("model"))
+    trigger = arguments.get("trigger") or "create"
+    if trigger not in _TRIGGERS:
+        raise UserError(f"Triggers: {', '.join(_TRIGGERS)}.")
+    actions = []
+    for index, action in enumerate(arguments.get("actions") or []):
+        kind = action.get("kind") if isinstance(action, dict) else None
+        if kind not in RULE_ACTION_KEYS:
+            raise UserError(f"Action kinds: {', '.join(RULE_ACTION_KEYS)}.")
+        values = {"kind": kind, "sequence": index + 1}
+        values.update({k: action[k] for k in RULE_ACTION_KEYS[kind] if k in action})
+        actions.append(values)
+    if not actions:
+        raise UserError("A rule needs at least one action.")
+    changed = arguments.get("changed_fields") or []
+    condition = arguments.get("condition") or []
+    check_paths(model, [*domain_paths(condition)])
+    values = {"name": str(arguments.get("name") or "Rule by Ora"), "model": model._name,
+              "trigger": trigger, "domain": condition or False,
+              "write_fields": ",".join(changed) if isinstance(changed, list) else str(changed),
+              "action_ids": [Command.create(a) for a in actions]}  # fmt: skip
+    if trigger == "time":
+        values.update({k: arguments[k] for k in ("date_field", "offset", "offset_unit")
+                       if k in arguments})  # fmt: skip
+    return values
+
+
+def _create_rule(env: Any, arguments: dict[str, Any]) -> Any:
+    [rule_id] = call(env, "sys.automation_rule", "create", args=[[_rule_values(env, arguments)]])
+    return {"created": "automation rule", "id": rule_id}
+
+
+def _preview_rule(env: Any, arguments: dict[str, Any]) -> str:
+    values = _rule_values(env, arguments)
+    if not env["sys.automation_rule"]._access_info("create")[0]:
+        raise AccessError("Only administrators make automation rules.")
+    when = {"create": "a record is created", "write": "a record changes",
+            "create_or_write": "a record is created or changes", "unlink": "a record is deleted",
+            "time": "a date is reached"}[values["trigger"]]  # fmt: skip
+    if values["write_fields"]:
+        when += f" ({values['write_fields']})"
+    lines = [f"Create the automation rule \"{values['name']}\" on "
+             f"{env[values['model']]._description} records: when {when}"
+             + (f", if {fast_json.dumps(values['domain']).decode()}" if values["domain"] else "")
+             + ":"]  # fmt: skip
+    for command in values["action_ids"]:
+        action = dict(command[2])
+        settings = {k: v for k, v in action.items() if k not in ("kind", "sequence")}
+        lines.append(f"- {action['kind']}: {fast_json.dumps(settings, default=str).decode()}")
+    return "\n".join(lines)
+
+
+def _search_values(env: Any, arguments: dict[str, Any]) -> dict[str, Any]:
+    model = _model(env, arguments.get("model"))
+    domain = arguments.get("domain") or []
+    group_by = list(arguments.get("group_by") or [])
+    check_paths(model, [*domain_paths(domain), *group_by])
+    return {"name": str(arguments.get("name") or "Search by Ora"), "model": model._name,
+            "domain": domain, "group_by": group_by or False,
+            "user_id": False if arguments.get("shared") else env.uid}  # fmt: skip
+
+
+def _create_search(env: Any, arguments: dict[str, Any]) -> Any:
+    [search_id] = call(env, "sys.saved_search", "create", args=[[_search_values(env, arguments)]])
+    return {"created": "saved search", "id": search_id}
+
+
+def _preview_search(env: Any, arguments: dict[str, Any]) -> str:
+    values = _search_values(env, arguments)
+    if not values["user_id"] and not env.user.has_group("base.group_admin"):
+        raise AccessError("Only administrators share saved searches.")
+    who = "shared with everyone" if not values["user_id"] else "for you"
+    grouped = f", grouped by {', '.join(values['group_by'])}" if values["group_by"] else ""
+    return (
+        f'Save the search "{values["name"]}" of {env[values["model"]]._description} '
+        f"records ({who}): {fast_json.dumps(values['domain']).decode()}{grouped}"
+    )
+
+
+def search_tools() -> list[AiTool]:
+    """Saving searches: every user for themselves, administrators for everyone."""
+    return [
+        AiTool(
+            "save_search",
+            "Save a search (a domain, optionally grouped) as a favourite of "
+            "the user; shared: for every user (administrators only).",
+            _object(
+                {
+                    "model": _MODEL,
+                    "name": {"type": "string"},
+                    "domain": _DOMAIN,
+                    "group_by": _FIELDS,
+                    "shared": {"type": "boolean"},
+                },
+                "model",
+                "name",
+                "domain",
+            ),
+            _create_search,
+            confirm=True,
+            preview=_preview_search,
+            destructive=False,
+        ),
+    ]
+
+
+def builder_tools() -> list[AiTool]:
+    """Building without code, for administrators: data, never code; each change confirmed
+    by the administrator and audited."""
+    action = {"type": "object", "properties": {
+        "kind": {"type": "string", "enum": list(RULE_ACTION_KEYS)},
+        "values": {"type": "object", "description": "set_values: field values to write"},
+        "method": {"type": "string", "description": "call_method: a method marked automatable"},
+        "body": {"type": "string"}, "message_type": {"type": "string", "enum": ["note", "comment"]},
+        "activity_summary": {"type": "string"}, "activity_days": {"type": "integer"},
+        "ai_task": {"type": "string", "enum": ["classify", "extract", "summarise"]},
+        "ai_prompt": {"type": "string"}, "ai_sources": {"type": "string"},
+        "ai_targets": {"type": "string"},
+    }, "required": ["kind"]}  # fmt: skip
+    return [
+        AiTool(
+            "create_custom_field",
+            "Add a custom field to a model that takes custom fields "
+            "(administrators). Types: char (text), number, date, boolean, selection (give "
+            "options as 'value: Label'), many2one (give linked_model). Returns the field's "
+            "technical name.",
+            _object(
+                {
+                    "model": _MODEL,
+                    "label": {"type": "string"},
+                    "type": {"type": "string", "enum": _FIELD_TYPES},
+                    "options": {"type": "array", "items": {"type": "string"}},
+                    "linked_model": {"type": "string"},
+                    "help": {"type": "string"},
+                },
+                "model",
+                "label",
+                "type",
+            ),
+            _create_field,
+            confirm=True,
+            preview=_preview_field,
+            destructive=False,
+        ),
+        AiTool(
+            "create_automation_rule",
+            "Make an automation rule (administrators): when "
+            "records are created, changed (changed_fields), deleted or a date is reached "
+            "(date_field, offset, offset_unit), and they match the condition, run the "
+            "actions in order: set_values, call_method, message, activity, or ai (Ora "
+            "classifies, fills fields or summarises).",
+            _object(
+                {
+                    "model": _MODEL,
+                    "name": {"type": "string"},
+                    "trigger": {"type": "string", "enum": _TRIGGERS},
+                    "changed_fields": _FIELDS,
+                    "condition": _DOMAIN,
+                    "date_field": {"type": "string"},
+                    "offset": {"type": "integer"},
+                    "offset_unit": {"type": "string", "enum": ["minutes", "hours", "days"]},
+                    "actions": {"type": "array", "items": action},
+                },
+                "model",
+                "name",
+                "trigger",
+                "actions",
+            ),
+            _create_rule,
+            confirm=True,
+            preview=_preview_rule,
+            destructive=False,
+        ),
+    ]
+
+
 # ---------------------------------------------------------------- methods marked @api.tool
 def method_tools(env: Any) -> list[AiTool]:
     """Tools for the public methods marked :func:`modora.orm.api.tool` on models the user may

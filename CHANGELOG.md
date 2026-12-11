@@ -33,6 +33,10 @@ public APIs and a patch version (0.x.y) only fixes bugs.
 - `modora test --help` failed with a markup error.
 
 ### Added
+- **Building without code, first part** (P12.9, in progress): `modora introspect` describes a
+  database's models (fields, methods, views) as JSON; Ora's tools `create_custom_field` and
+  `create_automation_rule` for administrators and `save_search` for everyone, each confirmed
+  and audited.
 - **`/mcp`, Ora's tools for external agents** (P12.8): a Model Context Protocol server
   (Streamable HTTP, stateless JSON answers) signed in with an API key whose user may use the
   assistant; read-only keys get the read-only tools only and cannot write, keys limited to some
