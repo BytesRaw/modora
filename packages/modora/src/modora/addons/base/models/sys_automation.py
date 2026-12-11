@@ -230,12 +230,17 @@ class SysAutomationRule(models.Model):
         model = env[self.model]
         records = model.search([("id", "in", list(ids)), *self._condition()], order="id")
         state, error = "done", ""
+        notes: list[str] = []
         try:
             with env.cr.savepoint():
                 for action in self.action_ids.sorted(lambda a: (a.sequence, a.id)):
-                    action.with_env(env)._apply(records)
+                    note = action.with_env(env)._apply(records)
+                    if note:
+                        notes.append(note)
         except Exception as exc:  # logged: the job itself succeeds
             state, error = "failed", f"{type(exc).__name__}: {exc}"
+        if state == "done" and notes:  # an action left some records out
+            state, error = "partial", "\n".join(notes)
         self._log(state, len(records), chain=tuple(chain or ()), error=error,
                   duration=time.monotonic() - started)  # fmt: skip
         return len(records)
@@ -375,10 +380,11 @@ class SysAutomationAction(models.Model):
             raise ValidationError("Choose the webhook to send the records to.")
 
     @api.private
-    def _apply(self, records: Any) -> None:
-        """Run the action on ``records`` (all of them at once where it can)."""
+    def _apply(self, records: Any) -> str | None:
+        """Run the action on ``records`` (all of them at once where it can); returns a note
+        when it left some of them out (the run is then logged as partly done)."""
         if not records:
-            return
+            return None
         if self.kind == "set_values":
             records.write(dict(self.values or {}))
         elif self.kind == "call_method":
@@ -394,6 +400,7 @@ class SysAutomationAction(models.Model):
             deliveries = self.webhook_id.sudo()._deliveries(entries)
             if deliveries:
                 deliveries.with_delay(priority=10, description="Send webhooks")._send()
+        return None
 
     @view(id="automation_action_form", type="form")
     def _view_form(self) -> Any:
@@ -420,7 +427,12 @@ class SysAutomationRun(models.Model):
 
     rule_id = fields.Many2one("sys.automation_rule", required=True, ondelete="cascade", index=True)
     state = fields.Selection(
-        [("done", "Done"), ("failed", "Failed"), ("guarded", "Stopped by the loop guard")],
+        [
+            ("done", "Done"),
+            ("partial", "Partly done"),
+            ("failed", "Failed"),
+            ("guarded", "Stopped by the loop guard"),
+        ],
         required=True,
     )
     record_count = fields.Integer("Records")

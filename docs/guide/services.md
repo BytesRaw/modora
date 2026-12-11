@@ -229,12 +229,15 @@ Settings › Automation › Automation rules does repetitive work without code. 
 * **actions**, run in order on all the matching records at once: set values
   (`{"state": "open"}`), call a method marked `@api.automatable`, send the records to a webhook,
   and with the `mail` addon post a message, plan an activity, start a cadence or send an email
-  template.
+  template; with the `ai` addon, **Ask Ora** classifies the records into a field, fills fields
+  or summarises them (see the AI guide).
 
 Rules run on the job queue, after the change that triggered them is committed, in batches of
 *batch size* records, with administrator rights. Time rules are checked every five minutes.
 Each batch is a run listed in Settings › Automation › Runs with its records, duration and, if an
-action failed, the error (the batch's changes are then undone).
+action failed, the error (the batch's changes are then undone). A run is *partly done* when an
+action left some records out and said why (Ora gave no valid answer for them, or a budget ran
+out); what it did is kept.
 
 A rule's own changes may trigger rules again, but never itself: a rule that sets a field it
 watches runs once, and the second time is logged as stopped by the **loop guard**. The same

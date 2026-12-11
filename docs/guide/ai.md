@@ -275,3 +275,53 @@ from modora.addons.ai.agent import Agent
 run_id = chat.send("Change Acme's email")["run_id"]
 Agent(env.registry, uid, {}, run_id, cursor=env.cr).run()   # "waiting", "done", …
 ```
+
+## Ora on many records
+
+### In automation rules
+
+An automation rule's **Ask Ora** action works on the rule's records in batches, one call to the
+model per *records per request* (25 by default), with the **fast** model of the settings:
+
+| Task | What Ora answers | What is written |
+|---|---|---|
+| Classify into a field | one of the choices of a selection field (or yes/no for a boolean) | the field, one `write` per class |
+| Fill fields | a value per field (text, number, yes/no, date, choice), or nothing | the values given |
+| Summarise | a short summary | a text field, or a note in the chatter |
+
+*Read fields* are what Ora sees of each record (its name if empty); *Instructions* say what to
+do in your words. The action runs **as its user** (*Run as*, by default whoever made it): Ora
+reads only the records and fields that user may read, writes with the user's rights, and every
+call counts against the user's and the company's budgets and shows in AI › Usage. Fields marked
+`ai=False` cannot be read.
+
+Every answer is checked against the JSON Schema the model was asked for before anything is
+written: a wrong choice, a date that is no date or a missing record is skipped, and the run is
+logged as *partly done* with the reason. When a budget runs out mid-way, the records done so far
+keep their values and the rest are listed as left.
+
+### In code
+
+`records.ai_extract(schema, sources, instructions=None, batch_size=25)` asks about each
+record and returns its checked answer, or `None`. The schema is a JSON Schema object or a
+`msgspec.Struct`:
+
+```python
+import msgspec
+
+
+class Lead(msgspec.Struct):
+    budget: float | None
+    decision_date: str | None  # YYYY-MM-DD
+
+
+answers = emails.ai_extract(Lead, ["subject", "body"],
+                            instructions="What budget and decision date does the sender give?")
+for email in emails:
+    if answer := answers[email.id]:
+        email.write({"budget": answer["budget"]})
+```
+
+It runs with the current user's rights and budgets, like the action, and raises `UserError`
+when the budget is used up (or the model fails) before any answer came back.
+`modora.ai.schema.errors(value, schema)` is the checker used for the answers.

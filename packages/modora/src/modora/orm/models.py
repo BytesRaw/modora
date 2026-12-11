@@ -20,7 +20,7 @@ import sqlalchemy as sa
 
 from modora.db import errors as db_errors
 from modora.db.functions import date_trunc, in_ids, insert_returning_ids, update_rows
-from modora.exceptions import AccessError, MissingError, ValidationError
+from modora.exceptions import AccessError, MissingError, UserError, ValidationError
 from modora.orm import api, duplicates, events
 from modora.orm import fields as f
 from modora.orm.client import ClientMethods
@@ -1170,6 +1170,29 @@ class BaseModel(ClientMethods):
     def _erase_references(self, model_name: str, ids: list[int], texts: list[str]) -> None:
         """Called on every model when records ``ids`` of ``model_name`` are erased: remove
         this model's copies of ``texts`` and rows that only describe those records."""
+
+    @api.private
+    def ai_extract(
+        self, schema: Any, sources: Any = None, instructions: str | None = None,
+        batch_size: int = 25,
+    ) -> dict[int, dict[str, Any] | None]:  # fmt: skip
+        """Ask the assistant for values about each of these records (the ``ai`` addon).
+
+        ``schema`` describes one record's answer (a JSON Schema object, or a
+        :class:`msgspec.Struct` type); ``sources`` are the fields it reads (with the current
+        user's rights; fields marked ``ai=False`` are refused). Records go to the model in
+        batches of ``batch_size``, each call within the budgets and recorded as an ``ai.run``.
+        Returns the checked answer of each record, or ``None`` when the model gave none that
+        matches the schema. Raises :class:`UserError` when a budget is used up or the model
+        fails before any answer came back.
+        """
+        if "ai.extract" not in self.env.registry:
+            raise UserError("Install the AI app to ask the assistant.")
+        result = self.env["ai.extract"]._run(self, schema, sources, instructions=instructions,
+                                             batch_size=batch_size)  # fmt: skip
+        if result.stopped and not result.values:
+            raise UserError(result.stopped)
+        return {record_id: result.values.get(record_id) for record_id in self.ids}
 
     @api.private
     def _compute_custom_fields(self) -> None:

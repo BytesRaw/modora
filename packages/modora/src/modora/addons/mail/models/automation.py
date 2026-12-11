@@ -70,7 +70,7 @@ class AutomationActionMail(models.Model):
             raise ValidationError(f"Choose an email template of {model_name} records.")
         return None
 
-    def _apply(self, records: Any) -> None:
+    def _apply(self, records: Any) -> str | None:
         if self.kind not in MAIL_KINDS or not records:
             return super()._apply(records)
         if self.kind == "message":

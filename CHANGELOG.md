@@ -33,6 +33,12 @@ public APIs and a patch version (0.x.y) only fixes bugs.
 - `modora test --help` failed with a markup error.
 
 ### Added
+- **Ora in automation rules** (P12.7): an *Ask Ora* action that classifies records into a
+  selection or boolean field, fills fields or summarises them (into a field or a note), in
+  batches with the fast model, as the action's user and within the budgets, every answer
+  checked against its JSON Schema before writing; `records.ai_extract(schema, sources)` for
+  code; `modora.ai.schema.errors` checks JSON against a schema. Automation runs can be
+  *partly done* when an action leaves records out (actions' `_apply` may return a note).
 - **Ora in the web client** (P12.6): a side panel on every screen (top-bar button, Ctrl/⌘+J)
   that sends the open action, record or selection with the question, streams the answer with
   links to records, shows proposed changes as cards to approve or decline, reloads the views
