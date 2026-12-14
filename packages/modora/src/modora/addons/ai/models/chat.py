@@ -5,8 +5,9 @@ included)."""
 from __future__ import annotations
 
 import re
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from typing import Any
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import sqlalchemy as sa
 
@@ -26,7 +27,8 @@ SYSTEM = (
     "You act with the rights of the user you talk to, and never claim to have done something "
     "you did not do. When you mention a record that has an address in the web client "
     "(`__url` from read_record, or open_record), link it as [its name](its address). "
-    "Questions may start with what the user has on screen, in brackets."
+    "Questions may start with what the user has on screen, in brackets. "
+    "Today is {today}. The user is {user} ({company})."
 )
 ORA_MENTION = r"(?:^|\s)@{name}\b"
 
@@ -227,8 +229,21 @@ class AiChat(models.Model):
 
     @api.private
     def _system_prompt(self) -> str:
+        """The instructions sent first (the same all day, so providers can cache them)."""
         self.ensure_one()
-        return SYSTEM.format(name=self._ora_name())
+        user = self.user_id
+        return SYSTEM.format(name=self._ora_name(), today=self._today(user.tz),
+                             user=user.name, company=self.env.company.name)  # fmt: skip
+
+    @api.model
+    @api.private
+    def _today(self, tz: str | None) -> str:
+        """The date where the user is, e.g. ``Monday 2026-12-14``."""
+        try:
+            zone = ZoneInfo(tz or "UTC")
+        except (ValueError, ZoneInfoNotFoundError):  # unknown here: no time zone data
+            zone = UTC
+        return datetime.now(zone).strftime("%A %Y-%m-%d")
 
     @api.private
     def _history(self) -> list[Message]:

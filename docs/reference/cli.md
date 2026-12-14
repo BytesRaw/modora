@@ -89,6 +89,21 @@ writes a new module into `folder` (default `addons`): a Python project with a mo
 a computed field, a constraint, actions, list, form and search views), its access rule,
 menus, tests and a README. It installs and its tests pass as generated.
 
+### `modora introspect`
+
+Describe the database's models as JSON, for developers and coding agents
+([writing an addon](../guide/addon-authors.md)): fields, methods and views, each with the
+module it comes from.
+
+| Option | Meaning |
+|---|---|
+| `-d`, `--db`; `--addons-path` | The database, and extra addons folders. |
+| `-m`, `--model` | Only this model (repeatable). |
+| `--addon` | Only the models this module defines or extends. |
+| `--private` | Also the methods whose names start with `_`. |
+| `--arch` | Also the combined architecture of each view type. |
+| `-o`, `--output` | Write to this file instead of the standard output. |
+
 ### `modora i18n`
 
 | Command | Effect |

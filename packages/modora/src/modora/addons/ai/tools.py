@@ -368,6 +368,11 @@ _DOMAIN = {"type": "array", "description": "Conditions such as [[\"state\", \"=\
            "dotted paths follow relations."}  # fmt: skip
 _FIELDS = {"type": "array", "items": {"type": "string"}}
 _IDS = {"type": "array", "items": {"type": "integer"}}
+_VALUES = {"type": "object", "description": "Values by field name: the id of the linked record "
+           "for many2one, YYYY-MM-DD for dates, YYYY-MM-DD HH:MM:SS (UTC) for datetimes, the "
+           'technical value for selections; for one2many and many2many a list of ["create", 0, '
+           '{values}], ["update", id, {values}], ["delete", id], ["link", id], ["unlink", id] or '
+           '["set", 0, [ids]].'}  # fmt: skip
 
 
 def _object(properties: dict[str, Any], *required: str) -> dict[str, Any]:
@@ -462,7 +467,7 @@ def base_tools() -> list[AiTool]:
         AiTool(
             "create_record",
             "Create a record. The user approves it before it is made.",
-            _object({"model": _MODEL, "values": {"type": "object"}}, "model", "values"),
+            _object({"model": _MODEL, "values": _VALUES}, "model", "values"),
             _create_record,
             confirm=True,
             preview=_preview_create,
@@ -472,7 +477,7 @@ def base_tools() -> list[AiTool]:
             "update_records",
             "Change field values of records. The user approves the change before it is made.",
             _object(
-                {"model": _MODEL, "ids": _IDS, "values": {"type": "object"}},
+                {"model": _MODEL, "ids": _IDS, "values": _VALUES},
                 "model",
                 "ids",
                 "values",

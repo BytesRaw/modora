@@ -80,6 +80,7 @@ class ShopOrder(models.Model):
             self.note = self.customer_id.comment
 
     # ------------------------------------------------------------ workflow
+    @api.tool(confirm=True)
     def action_confirm(self) -> bool:
         """Confirm draft orders and email their customers the confirmation (by a job)."""
         for order in self:
@@ -100,6 +101,7 @@ class ShopOrder(models.Model):
             order.message_post_with_template("shop.mail_order_confirmation")
         return True
 
+    @api.tool(confirm=True)
     def action_done(self) -> bool:
         """Mark confirmed orders as delivered."""
         if any(order.state != "confirmed" for order in self):
@@ -108,6 +110,7 @@ class ShopOrder(models.Model):
         self._message_log(_("Order delivered."))
         return True
 
+    @api.tool(confirm=True)
     def action_cancel(self) -> bool:
         """Cancel orders that are not done yet."""
         if any(order.state == "done" for order in self):

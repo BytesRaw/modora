@@ -33,10 +33,15 @@ public APIs and a patch version (0.x.y) only fixes bugs.
 - `modora test --help` failed with a markup error.
 
 ### Added
-- **Building without code, first part** (P12.9, in progress): `modora introspect` describes a
+- **Building without code, and evals** (P12.9): `modora introspect` describes a
   database's models (fields, methods, views) as JSON; Ora's tools `create_custom_field` and
   `create_automation_rule` for administrators and `save_search` for everyone, each confirmed
-  and audited.
+  and audited; a step-by-step guide for addon authors and coding agents
+  (`docs/guide/addon-authors.md`); and an eval suite (`tools/ai_evals.py`, run nightly) that
+  scores each model provider on 23 business tasks.
+- **Ora** knows today's date, the user and their company; the tools that write records say how
+  links and lines are given; the shop's confirm, deliver and cancel actions are Ora tools, so
+  confirming an order through Ora also sends its email.
 - **`/mcp`, Ora's tools for external agents** (P12.8): a Model Context Protocol server
   (Streamable HTTP, stateless JSON answers) signed in with an API key whose user may use the
   assistant; read-only keys get the read-only tools only and cannot write, keys limited to some

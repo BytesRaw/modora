@@ -59,6 +59,8 @@ modora scaffold library && modora run -d demo --addons-path addons -i library
 
 * New to Modora: [Getting started](getting-started.md) takes you from `pip install` to a
   module of your own with views, tests and an API.
+* Writing an addon: the [step-by-step guide](guide/addon-authors.md), for developers and coding
+  agents.
 * Building modules: the [ORM](guide/orm.md), [module](guide/modules.md) and
   [view](reference/ui.md) guides.
 * Running it: [deployment](deployment.md), or [Docker](docker.md).
@@ -74,6 +76,7 @@ getting-started
 :hidden:
 :caption: Guides
 
+guide/addon-authors
 guide/orm
 guide/modules
 reference/ui
