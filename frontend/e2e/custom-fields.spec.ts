@@ -26,7 +26,7 @@ test("a custom field is added, filled, searched and grouped without a restart", 
   // the contact form and list show it at once
   await page.goto("/web");
   await page.locator(".md-app-tile", { hasText: "Contacts" }).click();
-  await page.locator(".md-switcher").getByRole("button", { name: "List" }).click();
+  await page.locator(".md-switcher").getByRole("radio", { name: "List" }).click();
   const rows = page.locator("tr.md-record");
   await expect(rows.first()).toBeVisible();
   await expect(page.locator("thead")).toContainText("Loyalty tier");
@@ -52,7 +52,7 @@ test("a custom field is added, filled, searched and grouped without a restart", 
   await page.getByRole("button", { name: "Filters and grouping" }).click();
   await page.getByRole("menuitemcheckbox", { name: "Loyalty tier" }).click();
   await page.keyboard.press("Escape");
-  await expect(page.locator(".md-group-header", { hasText: "Gold" })).toContainText("(2)");
+  await expect(page.locator(".md-group-header", { hasText: "Gold" }).locator(".md-group-count")).toHaveText("2");
 
   // removed again: the column goes and later tests see the contacts as before
   await page.goto("/web/custom-fields");
@@ -60,7 +60,7 @@ test("a custom field is added, filled, searched and grouped without a restart", 
   await page.getByRole("button", { name: "Delete" }).click();
   await expect(page.locator("tr.md-record", { hasText: "Loyalty tier" })).toHaveCount(0);
   await page.goto("/web/contacts");
-  await page.locator(".md-switcher").getByRole("button", { name: "List" }).click();
+  await page.locator(".md-switcher").getByRole("radio", { name: "List" }).click();
   await expect(rows.first()).toBeVisible();
   await expect(page.locator("thead")).not.toContainText("Loyalty tier");
 });

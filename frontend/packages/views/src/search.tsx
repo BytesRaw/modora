@@ -3,6 +3,7 @@
 
 import { type ArchNode, call, type Fields } from "@modora/core";
 import { evalAttr, evalFlag, type Scope } from "@modora/expr";
+import { Button, Checkbox, CheckIcon, CloseIcon, FilterIcon, SearchIcon, StarIcon, TextInput } from "@modora/ui";
 import * as Popover from "@radix-ui/react-popover";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { andDomains, orDomains } from "./arch";
@@ -175,29 +176,47 @@ export function SearchView({ arch, fields, scope, defaults = [], onChange, favor
   const isActiveFilter = (name: string) => facets.some((f) => f.kind === "filter" && f.names.includes(name));
   const isActiveGroup = (spec: string) => facets.some((f) => f.kind === "groupby" && f.specs.includes(spec));
 
+  const hasPanel = Boolean(filters.length || groupBys.length || favorites);
   return (
     <div className="md-search" role="search">
-      <div className="md-searchbox">
-        {facets.map((facet, index) => (
-          <span key={index} className="md-facet">
-            <span className="md-facet-kind">
-              {facet.kind === "field" ? facet.label : facet.kind === "filter" ? "Filter" : facet.kind === "favorite" ? "★" : "Group by"}
+      <div className="md-searchbox md-glass md-capsule">
+        <span className="md-searchbox-icon" aria-hidden="true">
+          <SearchIcon />
+        </span>
+        <div className="md-facets">
+          {facets.map((facet, index) => (
+            <span key={index} className="md-facet" data-kind={facet.kind}>
+              <span className="md-facet-kind">
+                {facet.kind === "field" ? (
+                  facet.label
+                ) : facet.kind === "filter" ? (
+                  <FilterIcon size={14} />
+                ) : facet.kind === "favorite" ? (
+                  <StarIcon size={14} />
+                ) : (
+                  "Group by"
+                )}
+              </span>
+              <span className="md-facet-text">
+                {facet.kind === "field"
+                  ? facet.values.join(" or ")
+                  : facet.kind === "favorite"
+                    ? facet.favorite.name
+                    : facet.labels.join(facet.kind === "filter" ? " or " : " > ")}
+              </span>
+              <button type="button" aria-label="Remove facet" onClick={() => setFacets(facets.filter((f) => f !== facet))}>
+                <CloseIcon size={14} />
+              </button>
             </span>
-            {facet.kind === "field"
-              ? facet.values.join(" or ")
-              : facet.kind === "favorite"
-                ? facet.favorite.name
-                : facet.labels.join(facet.kind === "filter" ? " or " : " > ")}
-            <button type="button" aria-label="Remove facet" onClick={() => setFacets(facets.filter((f) => f !== facet))}>
-              ×
-            </button>
-          </span>
-        ))}
+          ))}
+        </div>
         <input
           className="md-search-input"
+          type="search"
           aria-label="Search"
-          placeholder="Search…"
+          placeholder={facets.length ? "" : "Search…"}
           value={text}
+          autoComplete="off"
           onChange={(event) => {
             setText(event.target.value);
             setActive(0);
@@ -206,33 +225,45 @@ export function SearchView({ arch, fields, scope, defaults = [], onChange, favor
             if (event.key === "Enter" && text && visibleFields[active]) addFieldValue(visibleFields[active], text);
             else if (event.key === "ArrowDown") setActive((i) => Math.min(i + 1, visibleFields.length - 1));
             else if (event.key === "ArrowUp") setActive((i) => Math.max(i - 1, 0));
+            else if (event.key === "Escape") setText("");
             else if (event.key === "Backspace" && !text && facets.length) setFacets(facets.slice(0, -1));
           }}
         />
-        {filters.length || groupBys.length || favorites ? (
+        {hasPanel ? (
           <Popover.Root>
-            <Popover.Trigger className="md-button" aria-label="Filters and grouping">
-              ▾
+            <Popover.Trigger className="md-icon-button" aria-label="Filters and grouping" title="Filters and grouping">
+              <FilterIcon />
             </Popover.Trigger>
             <Popover.Portal>
-              <Popover.Content className="md-popover" align="end" sideOffset={4}>
+              <Popover.Content
+                className="md-glass md-glass-float md-search-panel"
+                align="end"
+                sideOffset={10}
+                collisionPadding={8}
+                aria-label="Filters and grouping"
+              >
                 {filters.length ? (
-                  <div className="md-panel">
-                    <h4>Filters</h4>
+                  <div className="md-search-column">
+                    <h4>
+                      <FilterIcon size={16} /> Filters
+                    </h4>
                     {filters.map((item, i) => (
                       <div key={item.node.attrs.name}>
                         {i > 0 && filters[i - 1].group !== item.group ? <hr /> : null}
-                        <button
-                          type="button"
-                          role="menuitemcheckbox"
-                          aria-checked={isActiveFilter(item.node.attrs.name)}
-                          className="md-menu-item"
-                          onClick={() => toggleFilter(item)}
-                        >
-                          {isActiveFilter(item.node.attrs.name) ? "✓ " : ""}
+                        <Choice checked={isActiveFilter(item.node.attrs.name)} onClick={() => toggleFilter(item)}>
                           {item.node.attrs.string}
-                        </button>
+                        </Choice>
                       </div>
+                    ))}
+                  </div>
+                ) : null}
+                {groupBys.length ? (
+                  <div className="md-search-column">
+                    <h4>Group by</h4>
+                    {groupBys.map((node) => (
+                      <Choice key={node.attrs.name} checked={isActiveGroup(node.attrs.field)} onClick={() => toggleGroupBy(node)}>
+                        {node.attrs.string ?? fields[node.attrs.field]?.string ?? node.attrs.field}
+                      </Choice>
                     ))}
                   </div>
                 ) : null}
@@ -248,48 +279,45 @@ export function SearchView({ arch, fields, scope, defaults = [], onChange, favor
                     current={() => current.current}
                   />
                 ) : null}
-                {groupBys.length ? (
-                  <div className="md-panel">
-                    <h4>Group by</h4>
-                    {groupBys.map((node) => (
-                      <button
-                        key={node.attrs.name}
-                        type="button"
-                        role="menuitemcheckbox"
-                        aria-checked={isActiveGroup(node.attrs.field)}
-                        className="md-menu-item"
-                        onClick={() => toggleGroupBy(node)}
-                      >
-                        {isActiveGroup(node.attrs.field) ? "✓ " : ""}
-                        {node.attrs.string ?? fields[node.attrs.field]?.string ?? node.attrs.field}
-                      </button>
-                    ))}
-                  </div>
-                ) : null}
               </Popover.Content>
             </Popover.Portal>
           </Popover.Root>
         ) : null}
       </div>
       {text ? (
-        <ul className="md-dropdown md-search-suggestions" role="listbox">
+        <ul className="md-search-suggestions md-glass md-glass-float" role="listbox" aria-label="Search in">
           {visibleFields.map((node, i) => (
             <li
               key={node.attrs.name}
               role="option"
               aria-selected={i === active}
-              className={i === active ? "md-active" : undefined}
+              className={i === active ? "md-hot" : undefined}
               onMouseDown={(event) => {
                 event.preventDefault();
                 addFieldValue(node, text);
               }}
             >
-              Search <b>{node.attrs.string ?? fields[node.attrs.name]?.string}</b> for: {text}
+              <SearchIcon size={16} />
+              <span>
+                Search <b>{node.attrs.string ?? fields[node.attrs.name]?.string}</b> for: {text}
+              </span>
             </li>
           ))}
         </ul>
       ) : null}
     </div>
+  );
+}
+
+/** A filter, group-by or favourite of the panel: a check mark when active. */
+function Choice({ checked, onClick, children }: { checked: boolean; onClick: () => void; children: React.ReactNode }) {
+  return (
+    <button type="button" role="menuitemcheckbox" aria-checked={checked} className="md-search-choice" onClick={onClick}>
+      <span className="md-search-check" aria-hidden="true">
+        {checked ? <CheckIcon size={16} /> : null}
+      </span>
+      <span className="md-search-choice-label">{children}</span>
+    </button>
   );
 }
 
@@ -341,25 +369,20 @@ function FavoritesPanel({
     favorites.onSaved();
   };
   return (
-    <div className="md-panel md-favorites">
-      <h4>Favourites</h4>
+    <div className="md-search-column md-favorites">
+      <h4>
+        <StarIcon size={16} /> Favourites
+      </h4>
       {favorites.items.map((favorite) => (
         <div key={favorite.id} className="md-favorite">
-          <button
-            type="button"
-            role="menuitemcheckbox"
-            aria-checked={active === favorite.id}
-            className="md-menu-item"
-            onClick={() => onApply(favorite)}
-          >
-            {active === favorite.id ? "✓ " : ""}
+          <Choice checked={active === favorite.id} onClick={() => onApply(favorite)}>
             {favorite.name}
             {favorite.is_default ? <span className="md-subtle"> (default)</span> : null}
             {favorite.shared ? <span className="md-subtle"> (shared)</span> : null}
-          </button>
+          </Choice>
           {!favorite.shared || favorites.canShare ? (
-            <button type="button" className="md-link" aria-label={`Delete ${favorite.name}`} onClick={() => remove(favorite)}>
-              ×
+            <button type="button" className="md-icon-button" aria-label={`Delete ${favorite.name}`} title="Delete" onClick={() => remove(favorite)}>
+              <CloseIcon size={16} />
             </button>
           ) : null}
         </div>
@@ -371,19 +394,17 @@ function FavoritesPanel({
           if (name.trim()) save();
         }}
       >
-        <input className="md-input" aria-label="Name of the search" placeholder="Save current search as…" value={name} onChange={(e) => setName(e.target.value)} />
-        <label className="md-check">
-          <input type="checkbox" checked={isDefault} onChange={(e) => setIsDefault(e.target.checked)} /> Default
-        </label>
-        {favorites.canShare ? (
-          <label className="md-check">
-            <input type="checkbox" checked={shared} onChange={(e) => setShared(e.target.checked)} /> Shared with everyone
-          </label>
-        ) : null}
-        <button type="submit" className="md-button" disabled={!name.trim()}>
+        <TextInput aria-label="Name of the search" placeholder="Save current search as…" value={name} onChange={(e) => setName(e.target.value)} block />
+        <Checkbox label="Default" checked={isDefault} onChange={setIsDefault} />
+        {favorites.canShare ? <Checkbox label="Shared with everyone" checked={shared} onChange={setShared} /> : null}
+        <Button type="submit" disabled={!name.trim()}>
           Save
-        </button>
-        {error ? <div className="md-error" role="alert">{error}</div> : null}
+        </Button>
+        {error ? (
+          <div className="md-error" role="alert">
+            {error}
+          </div>
+        ) : null}
       </form>
     </div>
   );

@@ -20,7 +20,7 @@ async function openContactList(page: Page) {
   await page.goto("/web");
   await page.locator(".md-app-tile", { hasText: "Contacts" }).click();
   await expect(page.locator(".md-breadcrumbs h1")).toHaveText("Contacts");
-  await page.locator(".md-switcher").getByRole("button", { name: "List" }).click();
+  await page.locator(".md-switcher").getByRole("radio", { name: "List" }).click();
 }
 
 test("favourites and defaults are personal and survive a reload", async ({ page }) => {

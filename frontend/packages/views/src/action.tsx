@@ -3,6 +3,7 @@
 
 import { type Action, call, loadReports, loadViews, onRecordsChanged, screen, useSession, today, viewTypes } from "@modora/core";
 import { evalAttr, type Scope } from "@modora/expr";
+import { Button, DownloadIcon, KanbanIcon, ListIcon, PlusIcon, SegmentedControl, UploadIcon } from "@modora/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { andDomains } from "./arch";
@@ -30,6 +31,7 @@ export interface ActionViewProps {
 }
 
 const LABELS: Record<string, string> = { list: "List", kanban: "Kanban", form: "Form" };
+const ICONS: Record<string, typeof ListIcon> = { list: ListIcon, kanban: KanbanIcon };
 
 /** The `search_defaults` of an action's context: names of the search view's filters and
  * group-bys active when the action opens. */
@@ -149,57 +151,55 @@ export function ActionView({ action, breadcrumbs = [], view, recordId, onNavigat
           )}
         </nav>
         {current !== "form" ? (
-          <>
+          <div className="md-control-actions">
             {views[current]?.arch.attrs.create !== false ? (
-              <button type="button" className="md-button md-primary" onClick={() => onNavigate({ view: "form", id: null })}>
+              <Button variant="primary" icon={PlusIcon} onClick={() => onNavigate({ view: "form", id: null })}>
                 New
-              </button>
+              </Button>
             ) : null}
             {current === "list" ? (
               <div className="md-exchange" role="group" aria-label="Import and export">
                 {views.list?.arch.attrs.create !== false ? (
-                  <button type="button" className="md-button" onClick={() => setExchange("import")}>
+                  <Button variant="quiet" icon={UploadIcon} onClick={() => setExchange("import")}>
                     Import
-                  </button>
+                  </Button>
                 ) : null}
-                <button type="button" className="md-button" onClick={() => setExchange("export")}>
+                <Button variant="quiet" icon={DownloadIcon} onClick={() => setExchange("export")}>
                   Export
-                </button>
+                </Button>
               </div>
             ) : null}
-            <SearchView
-              key={model}
-              arch={views.search.arch}
-              fields={fields}
-              scope={scope}
-              defaults={searchDefaults(action.context)}
-              onChange={setSearch}
-              favorites={{
-                model,
-                actionId: action.id,
-                items: favorites.data ?? [],
-                canShare: session.is_admin,
-                onSaved: () => client.invalidateQueries({ queryKey: ["favorites", model, action.id] }),
-              }}
-            />
-            {multi.length > 1 ? (
-            <div className="md-switcher" role="group" aria-label="Views">
-              {multi.map((type) => (
-                <button
-                  key={type}
-                  type="button"
-                  aria-pressed={type === current}
-                  className={type === current ? "md-active" : undefined}
-                  onClick={() => onNavigate({ view: type, id: null })}
-                >
-                  {LABELS[type] ?? type}
-                </button>
-              ))}
-            </div>
-            ) : null}
-          </>
+          </div>
         ) : null}
       </div>
+      {current !== "form" ? (
+        <div className="md-control-bar">
+          <SearchView
+            key={model}
+            arch={views.search.arch}
+            fields={fields}
+            scope={scope}
+            defaults={searchDefaults(action.context)}
+            onChange={setSearch}
+            favorites={{
+              model,
+              actionId: action.id,
+              items: favorites.data ?? [],
+              canShare: session.is_admin,
+              onSaved: () => client.invalidateQueries({ queryKey: ["favorites", model, action.id] }),
+            }}
+          />
+          {multi.length > 1 ? (
+            <SegmentedControl
+              className="md-switcher"
+              label="Views"
+              value={current}
+              options={multi.map((type) => ({ value: type, label: LABELS[type] ?? type, icon: ICONS[type] }))}
+              onChange={(type) => onNavigate({ view: type, id: null })}
+            />
+          ) : null}
+        </div>
+      ) : null}
       {exchange === "export" ? (
         <ExportDialog
           model={model}

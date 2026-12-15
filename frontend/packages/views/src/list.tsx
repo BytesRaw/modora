@@ -4,6 +4,7 @@
 import { type ArchNode, call, type Fields, screen, useSession, today } from "@modora/core";
 import { evalFlag, type Scope } from "@modora/expr";
 import { formatNumber, formatValue, normalize } from "@modora/fields";
+import { Button, Checkbox, ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, ChevronUpIcon, CloseIcon, TrashIcon } from "@modora/ui";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type ColumnDef, flexRender, getCoreRowModel, useReactTable } from "@tanstack/react-table";
 import { useVirtualizer } from "@tanstack/react-virtual";
@@ -45,6 +46,11 @@ function groupLabel(fields: Fields, spec: string, value: unknown): string {
   return field ? formatValue(field, value) || String(value) : String(value);
 }
 
+/** No value: such cells leave no blank line in the cards of phones. */
+function isEmpty(value: unknown): boolean {
+  return value === false || value === null || value === undefined || value === "" || (Array.isArray(value) && value.length === 0);
+}
+
 function totals(columns: ArchNode[]): string[] {
   return columns
     .filter((c) => c.attrs.sum || c.attrs.avg)
@@ -65,7 +71,7 @@ function Records(props: ListViewProps & { columns: ArchNode[]; domain: unknown[]
   const { model, arch, fields, models, columns, domain, context, onOpen } = props;
   const spec = useMemo(() => readSpec(arch, fields, models), [arch, fields, models]);
   const scopeOf = useScope(context);
-  const limit = Number(arch.attrs.limit ?? 80);
+  const [limit, setLimit] = useState(() => Number(arch.attrs.limit ?? 80));
   const [offset, setOffset] = useState(0);
   const [order, setOrder] = useState<string | null>(arch.attrs.default_order ?? null);
   const [selected, setSelected] = useState<Set<number>>(new Set());
@@ -95,26 +101,28 @@ function Records(props: ListViewProps & { columns: ArchNode[]; domain: unknown[]
       {
         id: "__select",
         header: () => (
-          <input
-            type="checkbox"
+          <Checkbox
+            round
             aria-label="Select all"
             checked={records.length > 0 && selected.size === records.length}
-            onChange={(e) => setSelected(e.target.checked ? new Set(records.map((r) => r.id)) : new Set())}
+            indeterminate={selected.size > 0 && selected.size < records.length}
+            onChange={(checked) => setSelected(checked ? new Set(records.map((r) => r.id)) : new Set())}
           />
         ),
         cell: ({ row }) => (
-          <input
-            type="checkbox"
-            aria-label={`Select ${row.original.display_name ?? row.original.id}`}
-            checked={selected.has(row.original.id)}
-            onClick={(e) => e.stopPropagation()}
-            onChange={(e) => {
-              const next = new Set(selected);
-              if (e.target.checked) next.add(row.original.id);
-              else next.delete(row.original.id);
-              setSelected(next);
-            }}
-          />
+          <span className="md-select-cell" onClick={(e) => e.stopPropagation()}>
+            <Checkbox
+              round
+              aria-label={`Select ${row.original.display_name ?? row.original.id}`}
+              checked={selected.has(row.original.id)}
+              onChange={(checked) => {
+                const next = new Set(selected);
+                if (checked) next.add(row.original.id);
+                else next.delete(row.original.id);
+                setSelected(next);
+              }}
+            />
+          </span>
         ),
       },
       ...columns.map(
@@ -124,15 +132,17 @@ function Records(props: ListViewProps & { columns: ArchNode[]; domain: unknown[]
             const name = node.attrs.name as string;
             const sortable = fields[name]?.sortable;
             const direction = order === name ? "asc" : order === `${name} desc` ? "desc" : null;
+            const Arrow = direction === "desc" ? ChevronDownIcon : ChevronUpIcon;
             return (
               <button
                 type="button"
                 className="md-th"
                 disabled={!sortable}
+                aria-sort={direction === "asc" ? "ascending" : direction === "desc" ? "descending" : undefined}
                 onClick={() => setOrder(direction === "asc" ? `${name} desc` : name)}
               >
                 {node.attrs.string ?? fields[name]?.string}
-                {direction ? (direction === "asc" ? " ▲" : " ▼") : ""}
+                {direction ? <Arrow size={14} /> : null}
               </button>
             );
           },
@@ -165,7 +175,7 @@ function Records(props: ListViewProps & { columns: ArchNode[]; domain: unknown[]
   const virtual = useVirtualizer({
     count: rows.length,
     getScrollElement: () => scroller.current,
-    estimateSize: () => 37,
+    estimateSize: () => 52,
     overscan: 12,
     initialRect: { width: 1000, height: 800 },
   });
@@ -202,26 +212,32 @@ function Records(props: ListViewProps & { columns: ArchNode[]; domain: unknown[]
     <div className="md-list">
       {!props.nested ? (
         <div className="md-list-bar">
-          {selected.size > 0 && props.pick ? (
-            <button type="button" className="md-button md-primary" onClick={() => props.pick?.onPick([...selected])}>
+          <Pager
+            offset={offset}
+            limit={limit}
+            length={length}
+            onChange={(nextOffset, nextLimit) => {
+              setOffset(nextOffset);
+              setLimit(nextLimit);
+            }}
+          />
+        </div>
+      ) : null}
+      {selected.size > 0 ? (
+        <div className="md-selection-bar md-glass md-capsule" role="toolbar" aria-label="Selection">
+          <span className="md-selection-count">{selected.size} selected</span>
+          {props.pick ? (
+            <Button variant="primary" onClick={() => props.pick?.onPick([...selected])}>
               Select {selected.size}
-            </button>
-          ) : selected.size > 0 ? (
-            <button type="button" className="md-button md-danger" onClick={removeSelected}>
-              Delete {selected.size} selected
-            </button>
+            </Button>
           ) : (
-            <span />
+            <Button variant="danger" icon={TrashIcon} onClick={removeSelected}>
+              Delete
+            </Button>
           )}
-          <div className="md-pager" aria-label="Pager">
-            {length > 0 ? `${offset + 1}-${Math.min(offset + limit, length)} / ${length}` : "0"}
-            <button type="button" aria-label="Previous page" disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - limit))}>
-              ‹
-            </button>
-            <button type="button" aria-label="Next page" disabled={offset + limit >= length} onClick={() => setOffset(offset + limit)}>
-              ›
-            </button>
-          </div>
+          <button type="button" className="md-icon-button" aria-label="Clear the selection" title="Clear the selection" onClick={() => setSelected(new Set())}>
+            <CloseIcon />
+          </button>
         </div>
       ) : null}
       <div className="md-scroll" ref={scroller}>
@@ -242,7 +258,9 @@ function Records(props: ListViewProps & { columns: ArchNode[]; domain: unknown[]
               return (
                 <tr
                   key={row.id}
-                  className="md-record"
+                  ref={virtual.measureElement}
+                  data-index={item.index}
+                  className={selected.has(row.original.id) ? "md-record md-selected" : "md-record"}
                   data-id={row.original.id}
                   draggable={Boolean(handle)}
                   onDragStart={() => setDragging(item.index)}
@@ -254,7 +272,9 @@ function Records(props: ListViewProps & { columns: ArchNode[]; domain: unknown[]
                   onClick={() => onOpen(row.original.id, records.map((r) => r.id))}
                 >
                   {row.getVisibleCells().map((cell) => (
-                    <td key={cell.id}>{flexRender(cell.column.columnDef.cell, cell.getContext())}</td>
+                    <td key={cell.id} data-empty={isEmpty(row.original[cell.column.id]) || undefined}>
+                      {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                    </td>
                   ))}
                 </tr>
               );
@@ -293,6 +313,61 @@ function Records(props: ListViewProps & { columns: ArchNode[]; domain: unknown[]
   );
 }
 
+/** The range of records shown and the arrows to the next ones; the range can be typed
+ * (`1-200` shows 200 records at once). */
+function Pager({ offset, limit, length, onChange }: { offset: number; limit: number; length: number; onChange: (offset: number, limit: number) => void }) {
+  const [editing, setEditing] = useState(false);
+  const range = `${offset + 1}-${Math.min(offset + limit, length)}`;
+  const [draft, setDraft] = useState(range);
+  const apply = () => {
+    setEditing(false);
+    const match = /^\s*(\d+)\s*(?:-\s*(\d+))?\s*$/.exec(draft);
+    if (!match) return;
+    const first = Math.max(1, Number(match[1]));
+    const last = match[2] ? Math.max(first, Number(match[2])) : first + limit - 1;
+    onChange(first - 1, Math.min(last - first + 1, 10000));
+  };
+  return (
+    <div className="md-pager" aria-label="Pager" role="group">
+      {length === 0 ? (
+        <span className="md-pager-range">0</span>
+      ) : editing ? (
+        <input
+          className="md-pager-input"
+          aria-label="Records shown"
+          autoFocus
+          value={draft}
+          onChange={(event) => setDraft(event.target.value)}
+          onBlur={apply}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") apply();
+            else if (event.key === "Escape") setEditing(false);
+          }}
+        />
+      ) : (
+        <button
+          type="button"
+          className="md-pager-range"
+          aria-label={`Records ${range} of ${length}: change`}
+          onClick={() => {
+            setDraft(range);
+            setEditing(true);
+          }}
+        >
+          {range}
+        </button>
+      )}
+      {length > 0 ? <span className="md-pager-total">/ {length}</span> : null}
+      <button type="button" className="md-icon-button" aria-label="Previous page" disabled={offset === 0} onClick={() => onChange(Math.max(0, offset - limit), limit)}>
+        <ChevronLeftIcon />
+      </button>
+      <button type="button" className="md-icon-button" aria-label="Next page" disabled={offset + limit >= length} onClick={() => onChange(offset + limit, limit)}>
+        <ChevronRightIcon />
+      </button>
+    </div>
+  );
+}
+
 function Groups(props: ListViewProps & { columns: ArchNode[]; level: number; domain: unknown[] }) {
   const { model, fields, groupBy, level, domain, context, columns } = props;
   const spec = groupBy[level];
@@ -312,7 +387,7 @@ function Groups(props: ListViewProps & { columns: ArchNode[]; level: number; dom
       {(query.data?.groups ?? []).map((group, index) => {
         const expanded = open.has(index);
         return (
-          <section key={index} className="md-group-section" style={{ marginLeft: level * 16 }}>
+          <section key={index} className="md-group-section" style={{ "--md-group-level": level } as React.CSSProperties}>
             <button
               type="button"
               className="md-group-header"
@@ -324,8 +399,13 @@ function Groups(props: ListViewProps & { columns: ArchNode[]; level: number; dom
                 setOpen(next);
               }}
             >
-              <span>{expanded ? "▾" : "▸"} {groupLabel(fields, spec, group[spec])}</span>
-              <span className="md-count">({group.__count})</span>
+              <span className="md-chevron" data-open={expanded} aria-hidden="true">
+                <ChevronRightIcon size={16} />
+              </span>
+              <span className="md-group-label">{groupLabel(fields, spec, group[spec])}</span>
+              <span className="md-group-count" aria-label={`${group.__count} records`}>
+                {group.__count}
+              </span>
               {totals(columns).map((total) => (
                 <span key={total} className="md-total">
                   {formatNumber(Number(group[total] ?? 0), 2)}

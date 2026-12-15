@@ -37,6 +37,12 @@ public APIs and a patch version (0.x.y) only fixes bugs.
   app's first menus and a "Menu" button for the whole tree. Opening Ora moves the content
   aside on screens of 1240 px and wider. Addons can put panels beside the app tiles with
   `registry.homePanels` and the `HomePanel` component.
+- **List and search on the library** (P16.6): the search is a glass capsule with its facets
+  as chips and a panel of filters, group-bys and favourites; the views switch with a
+  segmented control. A selection shows a floating bar with its count, Delete (or Select, when
+  choosing records) and a button to clear it. The pager's range can be typed (`1-500`).
+  Groups show their count as a pill. On phones, rows become cards. A browser test scrolls
+  10,000 rows and compares the dropped frames with the previous look in the same run.
 - **Faster requests:** a verified session or API key is cached per process and checked
   against a session stamp read with the registry sequence (authentication drops from several
   milliseconds to about 0.2 ms per request); pooled PostgreSQL connections are pinged only

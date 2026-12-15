@@ -9,7 +9,7 @@ async function openContactList(page: Page) {
   await page.getByLabel("Password").fill("admin");
   await page.getByRole("button", { name: "Log in" }).click();
   await page.locator(".md-app-tile", { hasText: "Contacts" }).click();
-  await page.locator(".md-switcher").getByRole("button", { name: "List" }).click();
+  await page.locator(".md-switcher").getByRole("radio", { name: "List" }).click();
   await expect(page.locator("tr.md-record").first()).toBeVisible();
 }
 
