@@ -69,6 +69,12 @@ public APIs and a patch version (0.x.y) only fixes bugs.
   another column by mouse, by touch (press and hold, then drag) and by keyboard (Space, the
   arrow keys, Space; Escape cancels), with the lifted card following the pointer and the
   target column marked. Moves are announced to screen readers.
+- **Ora on the library** (P16.11): the orb in the top bar (still, turning while Ora
+  works) opens the panel, which grows out of it: a column beside the page from 1,240 px
+  (never covering the field a proposed change is about), over the page below that, and a
+  sheet from the bottom on phones. A first look with a large orb, answers that stream in
+  with a caret, confirm cards with Approve and Decline, and the context line ("Sees: …")
+  inside the question box. New component `Orb`.
 - **Faster requests:** a verified session or API key is cached per process and checked
   against a session stamp read with the registry sequence (authentication drops from several
   milliseconds to about 0.2 ms per request); pooled PostgreSQL connections are pinged only

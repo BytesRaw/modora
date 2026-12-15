@@ -1,0 +1,417 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/* Ora: the orb, the panel (a column beside the stage from 1240 px, over it below, a sheet from
+   the bottom on phones), the conversation, confirm cards and the context line (PLAN P16.11).
+   The panel's place and room are in shell.css. */
+
+/* ---------------------------------------------------------------- the orb */
+.md-orb {
+  position: relative;
+  display: block;
+  flex: none;
+  width: var(--md-orb, 28px);
+  height: var(--md-orb, 28px);
+  overflow: hidden;
+  border-radius: 50%;
+  background: var(--md-primary-fill);
+  box-shadow: 0 4px 12px -3px color-mix(in oklab, var(--md-primary) 60%, transparent);
+}
+.md-orb-swirl {
+  position: absolute;
+  inset: -35%;
+  background:
+    radial-gradient(circle at 28% 30%, #62e0dc, #62e0dc00 42%),
+    radial-gradient(circle at 74% 38%, #ff9f8a, #ff9f8a00 40%),
+    radial-gradient(circle at 54% 78%, #92b8ff, #92b8ff00 44%),
+    var(--md-primary-fill);
+}
+/* it turns only while Ora works, and in the open panel's greeting: a still orb costs no frames
+   (the top bar's glass would repaint under a turning one) */
+.md-ora-hello .md-orb-swirl {
+  animation: md-orb-turn 14s linear infinite;
+}
+/* the light on the glass */
+.md-orb::after {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: radial-gradient(ellipse 60% 34% at 50% 14%, #ffffffe0, #fff0);
+  box-shadow:
+    inset 0 0 calc(var(--md-orb, 28px) * 0.16) #ffffffb0,
+    inset 0 -1px 2px #ffffff88;
+  content: "";
+}
+.md-orb-busy .md-orb-swirl {
+  animation: md-orb-turn 1.2s linear infinite;
+}
+@keyframes md-orb-turn {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+/* the top bar's button */
+.md-ora-button .md-orb {
+  transition: transform var(--md-duration) var(--md-ease-spring);
+}
+.md-ora-button:hover .md-orb {
+  transform: scale(1.1);
+}
+.md-ora-button:active .md-orb {
+  transform: scale(0.9);
+}
+.md-ora-button[aria-pressed="true"] {
+  background: var(--md-fill);
+}
+
+/* ---------------------------------------------------------------- the panel */
+.md-ora {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  transform-origin: calc(100% - 40px) 0;
+}
+.md-ora-pop {
+  animation: md-ora-grow 480ms var(--md-ease-spring);
+}
+@keyframes md-ora-grow {
+  from {
+    opacity: 0.4;
+    transform: scale(0.2, 0.1);
+    border-radius: 140px;
+  }
+}
+/* a ring of colour turns around the panel while Ora works */
+.md-ora-busy::before {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  padding: 2.5px;
+  border-radius: inherit;
+  background: conic-gradient(from var(--md-ora-angle, 0deg), #62e0dc, var(--md-primary), #ff9f8a, #ffd9a8, #62e0dc);
+  content: "";
+  pointer-events: none;
+  mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  animation: md-ora-ring 1.6s linear infinite;
+}
+@property --md-ora-angle {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+@keyframes md-ora-ring {
+  to {
+    --md-ora-angle: 1turn;
+  }
+}
+.md-ora-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 8px 6px 16px;
+}
+.md-ora-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--md-text-lg, 17px);
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.md-ora-messages,
+.md-ora-history {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 8px 14px 14px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+
+/* the first look: a large orb and what Ora can do */
+.md-ora-hello {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  margin: auto 0;
+  padding: 10px 12px 18px;
+  text-align: center;
+}
+.md-ora-hello .md-orb {
+  margin-bottom: 8px;
+  box-shadow: 0 18px 34px -10px color-mix(in oklab, var(--md-primary) 60%, transparent);
+}
+.md-ora-hello h2 {
+  margin: 0;
+  font-size: var(--md-text-2xl, 22px);
+}
+.md-ora-hello p {
+  margin: 0;
+  color: var(--md-muted);
+  text-wrap: balance;
+}
+
+/* the conversation */
+.md-ora-message {
+  overflow-wrap: anywhere;
+  line-height: 1.5;
+}
+.md-ora-user {
+  align-self: flex-end;
+  max-width: 86%;
+  padding: 9px 15px;
+  border-radius: 20px 20px 6px 20px;
+  background: linear-gradient(var(--md-primary-fill), var(--md-primary));
+  color: var(--md-on-primary);
+  box-shadow: inset 0 1px 1px #ffffff66;
+}
+.md-ora-assistant {
+  padding: 0 4px;
+}
+.md-ora-text p {
+  margin: 0;
+}
+.md-ora-text p + p {
+  margin-top: 8px;
+}
+.md-ora-text a {
+  color: var(--md-primary-strong);
+  font-weight: 650;
+  text-underline-offset: 2px;
+}
+/* a streamed answer ends in a blinking caret */
+.md-ora-caret {
+  display: inline-block;
+  width: 2px;
+  height: 1.1em;
+  margin-left: 2px;
+  border-radius: 1px;
+  background: var(--md-primary);
+  vertical-align: text-bottom;
+  animation: md-ora-blink 1s steps(2, start) infinite;
+}
+@keyframes md-ora-blink {
+  to {
+    visibility: hidden;
+  }
+}
+.md-ora-thinking {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 0 4px;
+  color: var(--md-muted);
+}
+
+/* confirm cards */
+.md-ora-card {
+  margin-top: 10px;
+  padding: 14px;
+  border-radius: var(--md-radius-xl);
+  background: var(--md-surface);
+  box-shadow: 0 6px 18px -8px var(--md-shade);
+}
+.md-ora-card[data-state="pending"] {
+  box-shadow:
+    0 0 0 2px var(--md-primary),
+    0 6px 18px -8px var(--md-shade);
+}
+.md-ora-card-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+  color: var(--md-primary-strong);
+}
+.md-ora-card-head strong {
+  flex: 1;
+  color: var(--md-text);
+}
+.md-ora-state {
+  padding: 2px 9px;
+  border-radius: var(--md-radius-full);
+  background: var(--md-fill);
+  color: var(--md-muted);
+  font-size: var(--md-text-xs);
+  font-weight: 700;
+}
+.md-ora-card[data-state="done"] .md-ora-state {
+  background: var(--md-success-bg);
+  color: var(--md-success-text);
+}
+.md-ora-card[data-state="failed"] .md-ora-state {
+  background: var(--md-danger-bg);
+  color: var(--md-danger-text);
+}
+.md-ora-summary {
+  margin: 0 0 4px;
+  font: inherit;
+  font-size: var(--md-text-sm);
+  white-space: pre-wrap;
+}
+.md-ora-card-buttons {
+  display: flex;
+  gap: 6px;
+  margin-top: 10px;
+}
+.md-ora-card-buttons .md-btn {
+  flex: 1;
+}
+.md-ora-images {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 8px 0 0;
+}
+.md-ora-images figure {
+  margin: 0;
+}
+.md-ora-images img {
+  display: block;
+  max-width: 160px;
+  max-height: 160px;
+  border-radius: var(--md-radius);
+  background: repeating-conic-gradient(var(--md-fill) 0 25%, transparent 0 50%) 0 0 / 16px 16px;
+  box-shadow: 0 0 0 1px var(--md-line);
+}
+.md-ora-images figcaption {
+  color: var(--md-muted);
+  font-size: var(--md-text-xs);
+}
+
+/* chats */
+.md-ora-chat {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: var(--md-radius-lg);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.md-ora-chat:hover,
+.md-ora-chat:focus-visible {
+  background: var(--md-hover);
+}
+.md-ora-chat[aria-current="true"] {
+  background: var(--md-fill);
+  font-weight: 650;
+}
+.md-ora-chat small,
+.md-ora-empty {
+  color: var(--md-muted);
+}
+.md-ora-empty {
+  margin: 24px 4px;
+  text-align: center;
+}
+
+/* the composer: the context line above the question */
+.md-ora-compose {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0 10px 10px;
+}
+.md-ora-compose .md-error {
+  margin: 0;
+}
+.md-ora-say {
+  padding: 4px;
+  border-radius: 26px;
+  background: var(--md-surface);
+  box-shadow: 0 4px 16px -6px var(--md-shade);
+}
+.md-ora-say:focus-within {
+  outline: 2px solid var(--md-primary);
+}
+.md-ora-sees {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 12px 0;
+  color: var(--md-muted);
+  font-size: var(--md-text-xs);
+}
+.md-ora-sees span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.md-ora-say-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+}
+.md-ora-input {
+  flex: 1;
+  min-height: 44px;
+  max-height: 160px;
+  padding: 11px 12px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 16px;
+  outline: 0;
+  resize: none;
+  field-sizing: content;
+}
+
+/* phones: a sheet from the bottom, with a handle */
+@media (max-width: 600px) {
+  .md-ora {
+    z-index: 30; /* over the bottom bar */
+    top: auto;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    width: auto;
+    height: min(86dvh, 720px);
+    border-radius: 28px 28px 0 0;
+    transform-origin: 50% 100%;
+  }
+  .md-ora-pop {
+    animation: md-ora-rise 380ms var(--md-ease-out);
+  }
+  .md-ora-head {
+    padding-top: 18px;
+  }
+  .md-ora-head::before {
+    position: absolute;
+    top: 7px;
+    left: 50%;
+    width: 40px;
+    height: 5px;
+    border-radius: 3px;
+    background: var(--md-line);
+    content: "";
+    transform: translateX(-50%);
+  }
+}
+@keyframes md-ora-rise {
+  from {
+    transform: translateY(100%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .md-orb-swirl,
+  .md-ora-busy::before,
+  .md-ora-caret {
+    animation: none;
+  }
+  .md-ora-pop {
+    animation: none;
+  }
+}

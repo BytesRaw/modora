@@ -74,11 +74,24 @@
   gap: 26px;
   align-items: start;
 }
+/* the chatter beside the sheet when the stage is wide enough: from 1,360 px, or from 1,756 px
+   while Ora's column takes 396 px of it */
 @media (min-width: 1360px) {
-  .md-form:not(.md-form-embedded) .md-form-body:has(> .md-chatter) {
+  .md-app:not([data-ora]) .md-form:not(.md-form-embedded) .md-form-body:has(> .md-chatter) {
     grid-template-columns: minmax(0, 1fr) 380px;
   }
-  .md-form:not(.md-form-embedded) .md-form-body > .md-chatter {
+  .md-app:not([data-ora]) .md-form:not(.md-form-embedded) .md-form-body > .md-chatter {
+    position: sticky;
+    top: 68px;
+    max-height: calc(100dvh - var(--md-topbar-h) - 120px);
+    overflow: auto;
+  }
+}
+@media (min-width: 1756px) {
+  .md-app[data-ora] .md-form:not(.md-form-embedded) .md-form-body:has(> .md-chatter) {
+    grid-template-columns: minmax(0, 1fr) 380px;
+  }
+  .md-app[data-ora] .md-form:not(.md-form-embedded) .md-form-body > .md-chatter {
     position: sticky;
     top: 68px;
     max-height: calc(100dvh - var(--md-topbar-h) - 120px);

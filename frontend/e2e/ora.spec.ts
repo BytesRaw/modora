@@ -46,7 +46,8 @@ test("Ora answers about the open order and applies an approved change", async ({
   const settings = await rpc(request, "sys.settings", "create", [[{ ai_llm_agent: llmId }]]);
   await rpc(request, "sys.settings", "execute", [], settings);
 
-  // the order is open; Ora sees it
+  // the order is open; Ora sees it (from 1240 px the panel is a column beside the stage)
+  await page.setViewportSize({ width: 1240, height: 860 });
   await page.goto(`/web/orders/${orderId}`);
   await expect(page.locator(".md-form-title")).toHaveText(orderName);
   await page.getByRole("button", { name: "Ask Ora" }).click();
@@ -61,6 +62,12 @@ test("Ora answers about the open order and applies an approved change", async ({
   // the proposed change waits for approval
   const card = panel.getByRole("region", { name: "Proposed change" });
   await expect(card).toContainText("Notes: (empty) → Rush delivery");
+  // the field the card talks about stays in view beside the panel
+  await page.getByRole("tab", { name: "Notes" }).click();
+  const notes = page.getByRole("tabpanel").locator("textarea");
+  const [field, room] = [await notes.boundingBox(), await panel.boundingBox()];
+  expect(field && room).toBeTruthy();
+  if (field && room) expect(field.x + field.width).toBeLessThanOrEqual(room.x);
   await card.getByRole("button", { name: "Approve" }).click();
   await expect(card).toContainText("Done");
 
@@ -68,7 +75,6 @@ test("Ora answers about the open order and applies an approved change", async ({
   const link = panel.getByRole("link", { name: orderName });
   await expect(link).toBeVisible();
   await expect(panel.locator("strong", { hasText: "Rush delivery" })).toBeVisible();
-  await page.getByRole("tab", { name: "Notes" }).click();
   await expect(page.getByRole("tabpanel").locator("textarea")).toHaveValue("Rush delivery");
 
   // the chat is in the history; the panel stays open on other screens

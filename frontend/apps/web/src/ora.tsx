@@ -10,10 +10,10 @@
  */
 
 import { bus, call, RpcError, recordsChanged, type Screen, screen, useSession } from "@modora/core";
+import { ArrowUpIcon, Button, CheckIcon, CloseIcon, cx, EyeIcon, HistoryIcon, IconButton, Orb, PlusIcon, SparkIcon } from "@modora/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { type ReactNode, useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { CloseIcon, HistoryIcon, PlusIcon, SparkleIcon } from "./icons";
 
 interface PanelInfo {
   name: string;
@@ -50,6 +50,8 @@ interface ChatData {
 interface PanelState {
   open: boolean;
   chatId: number | null;
+  /** The panel has been drawn since it opened: it grows out of the orb only the first time. */
+  shown?: boolean;
 }
 
 const OPEN_KEY = "modora.ora.open";
@@ -66,6 +68,7 @@ function readOpen(): boolean {
 
 function setState(next: Partial<PanelState>) {
   state = { ...state, ...next };
+  if (next.open === false) state.shown = false;
   try {
     window.sessionStorage.setItem(OPEN_KEY, state.open ? "1" : "0");
   } catch {
@@ -81,6 +84,26 @@ function usePanel(): PanelState {
       return () => listeners.delete(listener);
     },
     () => state,
+  );
+}
+
+// whether Ora is working: the top bar's orb turns faster meanwhile
+let busyNow = false;
+const busyListeners = new Set<() => void>();
+
+function setBusy(busy: boolean) {
+  if (busy === busyNow) return;
+  busyNow = busy;
+  for (const listener of busyListeners) listener();
+}
+
+function useBusy(): boolean {
+  return useSyncExternalStore(
+    (listener) => {
+      busyListeners.add(listener);
+      return () => busyListeners.delete(listener);
+    },
+    () => busyNow,
   );
 }
 
@@ -108,6 +131,7 @@ export function OraButton() {
   const info = usePanelInfo(installed);
   const panel = usePanel();
   const available = installed && Boolean(info.data?.available);
+  const busy = useBusy();
   useEffect(() => {
     if (!available) return;
     const onKey = (event: KeyboardEvent) => {
@@ -127,10 +151,11 @@ export function OraButton() {
       className="md-icon-button md-ora-button"
       aria-label={`Ask ${name}`}
       aria-pressed={panel.open}
+      aria-keyshortcuts="Control+J Meta+J"
       title={`Ask ${name} (Ctrl+J)`}
       onClick={() => setState({ open: !panel.open })}
     >
-      <SparkleIcon />
+      <Orb size={26} busy={busy} />
     </button>
   );
 }
@@ -265,27 +290,33 @@ function Panel({ info, chatId }: { info: PanelInfo; chatId: number | null }) {
         .join(" · ")
     : null;
 
+  // the panel grows out of the orb when it opens (not when it stays open across screens)
+  const [pop] = useState(() => !state.shown);
+  useEffect(() => {
+    state.shown = true;
+  }, []);
+  useEffect(() => {
+    setBusy(running);
+    return () => setBusy(false);
+  }, [running]);
+
   return (
-    <aside className="md-ora md-glass" aria-label={info.name}>
+    <aside className={cx("md-ora md-glass", pop && "md-ora-pop", running && "md-ora-busy")} aria-label={info.name} aria-busy={running}>
       <header className="md-ora-head">
-        <SparkleIcon />
+        <Orb size={28} busy={running} />
         <strong className="md-ora-title">{history ? "Chats" : (chat.data?.name ?? info.name)}</strong>
-        <button
-          type="button"
-          className="md-icon-button"
-          aria-label="Chat history"
-          aria-pressed={history}
+        <IconButton
+          icon={HistoryIcon}
+          label="Chat history"
+          pressed={history}
           onClick={() => {
             setHistory(!history);
             client.invalidateQueries({ queryKey: PANEL_KEY });
           }}
-        >
-          <HistoryIcon />
-        </button>
-        <button
-          type="button"
-          className="md-icon-button"
-          aria-label="New chat"
+        />
+        <IconButton
+          icon={PlusIcon}
+          label="New chat"
           onClick={() => {
             setHistory(false);
             setStreamed("");
@@ -293,12 +324,8 @@ function Panel({ info, chatId }: { info: PanelInfo; chatId: number | null }) {
             runRef.current = null;
             setState({ chatId: null });
           }}
-        >
-          <PlusIcon />
-        </button>
-        <button type="button" className="md-icon-button" aria-label={`Close ${info.name}`} onClick={() => setState({ open: false })}>
-          <CloseIcon />
-        </button>
+        />
+        <IconButton icon={CloseIcon} label={`Close ${info.name}`} onClick={() => setState({ open: false })} />
       </header>
       {history ? (
         <nav className="md-ora-history" aria-label="Chats">
@@ -317,19 +344,21 @@ function Panel({ info, chatId }: { info: PanelInfo; chatId: number | null }) {
                 }}
               >
                 <span>{item.name}</span>
-                <small className="md-muted">{item.last_date?.slice(0, 16) ?? ""}</small>
+                <small>{item.last_date?.slice(0, 16) ?? ""}</small>
               </button>
             ))
           ) : (
-            <p className="md-muted md-ora-empty">No chats yet.</p>
+            <p className="md-ora-empty">No chats yet.</p>
           )}
         </nav>
       ) : (
         <div className="md-ora-messages" role="log" aria-live="polite" aria-label="Conversation">
           {!messages.length && !running ? (
-            <p className="md-muted md-ora-empty">
-              Ask {info.name} about what you see, or to find, explain or change records. Changes wait for your approval.
-            </p>
+            <div className="md-ora-hello">
+              <Orb size={88} />
+              <h2>What can I do for you?</h2>
+              <p>Ask about what you see, or to find, explain or change records. Nothing changes until you approve it.</p>
+            </div>
           ) : null}
           {messages.map((message) => (
             <div key={message.id} className={`md-ora-message md-ora-${message.role}`}>
@@ -341,12 +370,12 @@ function Panel({ info, chatId }: { info: PanelInfo; chatId: number | null }) {
           ))}
           {streamed ? (
             <div className="md-ora-message md-ora-assistant" data-streaming="true">
-              <RichText text={streamed} onOpen={open} />
+              <RichText text={streamed} onOpen={open} caret />
             </div>
           ) : running ? (
-            <div className="md-ora-thinking md-muted" role="status">
-              {info.name} is thinking…
-            </div>
+            <p className="md-ora-thinking" role="status">
+              <Orb size={18} busy /> {info.name} is thinking…
+            </p>
           ) : null}
           {chat.data?.state === "error" && chat.data.error ? (
             <div className="md-error" role="alert">
@@ -368,29 +397,32 @@ function Panel({ info, chatId }: { info: PanelInfo; chatId: number | null }) {
             {error}
           </div>
         ) : null}
-        {sees ? (
-          <div className="md-ora-sees" title={`${info.name} sees what you have open`}>
-            Sees: {sees}
+        <div className="md-ora-say">
+          {sees ? (
+            <div className="md-ora-sees" title={`${info.name} sees what you have open`}>
+              <EyeIcon size={16} />
+              <span>Sees: {sees}</span>
+            </div>
+          ) : null}
+          <div className="md-ora-say-row">
+            <textarea
+              ref={inputRef}
+              className="md-ora-input"
+              aria-label={`Message ${info.name}`}
+              placeholder={`Ask ${info.name}…`}
+              rows={1}
+              value={text}
+              onChange={(event) => setText(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Enter" && !event.shiftKey) {
+                  event.preventDefault();
+                  send();
+                } else if (event.key === "Escape") setState({ open: false });
+              }}
+            />
+            <IconButton icon={ArrowUpIcon} label="Send" type="submit" tone="primary" disabled={running || !text.trim()} />
           </div>
-        ) : null}
-        <textarea
-          ref={inputRef}
-          className="md-input md-ora-input"
-          aria-label={`Message ${info.name}`}
-          placeholder={`Ask ${info.name}…`}
-          rows={2}
-          value={text}
-          onChange={(event) => setText(event.target.value)}
-          onKeyDown={(event) => {
-            if (event.key === "Enter" && !event.shiftKey) {
-              event.preventDefault();
-              send();
-            } else if (event.key === "Escape") setState({ open: false });
-          }}
-        />
-        <button type="submit" className="md-button md-primary" disabled={running || !text.trim()}>
-          Send
-        </button>
+        </div>
       </form>
     </aside>
   );
@@ -407,6 +439,11 @@ const STATES: Record<Proposed["state"], string> = {
 function ActionCard({ action, onDecide }: { action: Proposed; onDecide: (action: Proposed, method: "approve" | "decline") => void }) {
   return (
     <section className="md-ora-card" aria-label="Proposed change" data-state={action.state}>
+      <header className="md-ora-card-head">
+        <SparkIcon size={18} />
+        <strong>Proposed change</strong>
+        <span className="md-ora-state">{STATES[action.state]}</span>
+      </header>
       <pre className="md-ora-summary">{action.summary}</pre>
       {action.images?.length ? (
         <div className="md-ora-images">
@@ -420,16 +457,12 @@ function ActionCard({ action, onDecide }: { action: Proposed; onDecide: (action:
       ) : null}
       {action.state === "pending" ? (
         <div className="md-ora-card-buttons">
-          <button type="button" className="md-button md-primary" onClick={() => onDecide(action, "approve")}>
+          <Button variant="primary" icon={CheckIcon} onClick={() => onDecide(action, "approve")}>
             Approve
-          </button>
-          <button type="button" className="md-button" onClick={() => onDecide(action, "decline")}>
-            Decline
-          </button>
+          </Button>
+          <Button onClick={() => onDecide(action, "decline")}>Decline</Button>
         </div>
-      ) : (
-        <span className="md-ora-state">{STATES[action.state]}</span>
-      )}
+      ) : null}
     </section>
   );
 }
@@ -438,12 +471,15 @@ function ActionCard({ action, onDecide }: { action: Proposed; onDecide: (action:
 const LINK = /\[([^\]\n]+)\]\((\/web\/[^)\s]+)\)|(\/web\/[\w\-./]+)|\*\*([^*\n]+)\*\*/g;
 
 /** Plain text with paragraphs, **bold** and links to records (`[name](/web/…)`). */
-export function RichText({ text, onOpen }: { text: string; onOpen: (url: string) => void }) {
+export function RichText({ text, onOpen, caret = false }: { text: string; onOpen: (url: string) => void; caret?: boolean }) {
+  const paragraphs = text.split(/\n{2,}/);
   return (
     <div className="md-ora-text">
-      {text.split(/\n{2,}/).map((paragraph, i) => (
-
-        <p key={i}>{inline(paragraph, onOpen)}</p>
+      {paragraphs.map((paragraph, i) => (
+        <p key={i}>
+          {inline(paragraph, onOpen)}
+          {caret && i === paragraphs.length - 1 ? <span className="md-ora-caret" aria-hidden="true" /> : null}
+        </p>
       ))}
     </div>
   );
