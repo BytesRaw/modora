@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 /** App icons and user avatars, each with a stable colour derived from its name. */
 
+import { Avatar as UiAvatar } from "@modora/ui";
 import type { Menu } from "@modora/core";
 import type { CSSProperties } from "react";
 
@@ -37,20 +38,7 @@ export function AppIcon({ menu, size = "md" }: { menu: Menu; size?: "sm" | "md" 
   );
 }
 
-function initials(name: string): string {
-  const words = name.trim().split(/\s+/).filter(Boolean);
-  const letters = words.length > 1 ? [words[0][0], words[words.length - 1][0]] : [name.slice(0, 2)];
-  return letters.join("").toUpperCase();
-}
-
+/** The user's face: initials on a colour of their name (the library's `Avatar`). */
 export function Avatar({ name, size = "md" }: { name: string; size?: "md" | "lg" }) {
-  return (
-    <span
-      className={`md-user-avatar md-user-avatar-${size}`}
-      style={{ "--md-app-hue": hue(name) } as CSSProperties}
-      aria-hidden="true"
-    >
-      {initials(name)}
-    </span>
-  );
+  return <UiAvatar name={name} size={size === "lg" ? 44 : 32} />;
 }

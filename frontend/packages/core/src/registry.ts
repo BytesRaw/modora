@@ -42,7 +42,10 @@ export class Registry<T> {
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Component = (props: any) => unknown;
 
-/** `registry.fields`: field widgets by name (a field type is the default widget name). */
+/** `registry.fields`: field widgets by name (a field type is the default widget name).
+ * `registry.homePanels`: panels beside the app tiles of the root menu, in key order; a panel
+ * that renders nothing takes no room. */
 export const registry = {
   fields: new Registry<Component>("fields"),
+  homePanels: new Registry<Component>("homePanels"),
 };

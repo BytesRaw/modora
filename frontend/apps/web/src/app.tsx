@@ -26,6 +26,7 @@ import {
   useRefreshSession,
   useSession,
   viewTypes,
+  registry,
   reportUrl,
 } from "@modora/core";
 import { ActionView, type Breadcrumb } from "@modora/views";
@@ -42,7 +43,16 @@ import {
   useParams,
   useSearch,
 } from "@tanstack/react-router";
-import { type ReactElement, type ReactNode, useCallback, useEffect, useMemo, useState } from "react";
+import {
+  type ComponentType,
+  type ReactElement,
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import {
   AppsIcon,
   ChevronIcon,
@@ -55,10 +65,11 @@ import {
   SunIcon,
   UserIcon,
 } from "./icons";
+import { MoreIcon } from "@modora/ui";
 import { AppIcon, Avatar } from "./avatar";
 import { CompanySwitcher } from "./companies";
 import { Inbox } from "./inbox";
-import { OraButton, OraPanel } from "./ora";
+import { OraButton, OraPanel, useOraOpen } from "./ora";
 import { Login } from "./login";
 import { ProfileDialog } from "./profile";
 import { applyGlass, applyTheme, readFlag, switchTheme, writeFlag } from "./theme";
@@ -195,7 +206,7 @@ function SideSection({ menu, active, onPick }: { menu: Menu; active?: number; on
 
 function Sidebar({ app, active, onPick }: { app: Menu; active?: number; onPick: () => void }) {
   return (
-    <aside className="md-sidebar" aria-label={`${app.name} menu`}>
+    <aside className="md-sidebar md-glass" aria-label={`${app.name} menu`}>
       <Link to="/web/$" params={{ _splat: menuTarget(app) }} className="md-sidebar-head" onClick={onPick}>
         <AppIcon menu={app} size="sm" />
         <span className="md-sidebar-title">{app.name}</span>
@@ -208,6 +219,38 @@ function Sidebar({ app, active, onPick }: { app: Menu; active?: number; onPick: 
         <span>Modora</span>
       </div>
     </aside>
+  );
+}
+
+/** The menu item of `menus` (or below) that is open, as the bottom bar shows it. */
+function holds(menu: Menu, active?: number): boolean {
+  return menu.id === active || menu.children.some((child) => holds(child, active));
+}
+
+/** Phones: the app's first menus in a bar at the bottom; "Menu" opens the whole sidebar. */
+function BottomBar({ app, active, onMenu }: { app: Menu; active?: number; onMenu: () => void }) {
+  const entries = app.children.filter((menu) => menuTarget(menu));
+  const many = entries.length > 3 || entries.some((menu) => menu.children.length > 0);
+  const shown = many ? entries.filter((menu) => !menu.children.length).slice(0, 3) : entries;
+  return (
+    <nav className="md-bottombar md-glass md-capsule" aria-label="Sections">
+      {shown.map((menu) => (
+        <Link
+          key={menu.id}
+          to="/web/$"
+          params={{ _splat: menuTarget(menu) }}
+          className="md-bottombar-link"
+          aria-current={holds(menu, active) ? "page" : undefined}
+        >
+          {menu.name}
+        </Link>
+      ))}
+      {many ? (
+        <button type="button" className="md-bottombar-link" onClick={onMenu}>
+          <MoreIcon /> Menu
+        </button>
+      ) : null}
+    </nav>
   );
 }
 
@@ -317,37 +360,47 @@ function Topbar({ path, onToggleSidebar }: { path: Menu[]; onToggleSidebar?: () 
   const hasMail = useSession().modules.includes("mail");
   return (
     <header className="md-navbar">
-      {onToggleSidebar ? (
-        <button type="button" className="md-icon-button" aria-label="Toggle sidebar" onClick={onToggleSidebar}>
-          <SidebarIcon />
-        </button>
-      ) : null}
-      <Link to="/web" className="md-icon-button" aria-label="Apps" title="All apps">
-        <AppsIcon />
-      </Link>
-      <div className="md-topbar-trail">
-        {app ? (
-          <>
-            <span className="md-topbar-app">{app.name}</span>
-            {section ? (
-              <>
-                <span className="md-topbar-sep" aria-hidden="true">
-                  /
-                </span>
-                <span className="md-topbar-section">{section.name}</span>
-              </>
-            ) : null}
-          </>
-        ) : (
-          <span className="md-topbar-brand">
-            <Logo size={22} /> Modora
-          </span>
-        )}
+      <div className="md-where md-glass md-capsule">
+        {onToggleSidebar ? (
+          <button
+            type="button"
+            className="md-icon-button md-sidebar-toggle"
+            aria-label="Toggle sidebar"
+            title="Toggle sidebar"
+            onClick={onToggleSidebar}
+          >
+            <SidebarIcon />
+          </button>
+        ) : null}
+        <Link to="/web" className="md-icon-button" aria-label="Apps" title="All apps">
+          <AppsIcon />
+        </Link>
+        <div className="md-crumb">
+          {app ? (
+            <>
+              <span>{app.name}</span>
+              {section ? (
+                <>
+                  <span className="md-crumb-sep" aria-hidden="true">
+                    /
+                  </span>
+                  <span className="md-crumb-section">{section.name}</span>
+                </>
+              ) : null}
+            </>
+          ) : (
+            <span className="md-crumb-brand">
+              <Logo size={22} /> Modora
+            </span>
+          )}
+        </div>
       </div>
-      <CompanySwitcher />
-      <OraButton />
-      {hasMail ? <Inbox /> : null}
-      <UserMenu />
+      <div className="md-navbar-tools md-glass md-capsule">
+        <CompanySwitcher />
+        <OraButton />
+        {hasMail ? <Inbox /> : null}
+        <UserMenu />
+      </div>
     </header>
   );
 }
@@ -359,6 +412,20 @@ function greeting(hour: number): string {
   if (hour < 12) return "Good morning";
   if (hour < 18) return "Good afternoon";
   return "Good evening";
+}
+
+/** The panels addons put beside the tiles (`registry.homePanels`, ARCHITECTURE §10). */
+function HomePanels() {
+  useSyncExternalStore(registry.homePanels.subscribe, registry.homePanels.snapshot);
+  const keys = registry.homePanels.keys().sort();
+  return (
+    <div className="md-home-panels">
+      {keys.map((key) => {
+        const Panel = registry.homePanels.get(key) as ComponentType | undefined;
+        return Panel ? <Panel key={key} /> : null;
+      })}
+    </div>
+  );
 }
 
 function Home({ menus, loading }: { menus: Menu[]; loading: boolean }) {
@@ -384,7 +451,7 @@ function Home({ menus, loading }: { menus: Menu[]; loading: boolean }) {
           {greeting(now.getHours())}, {session.name.split(" ")[0]}
         </h1>
         {menus.length > 6 || query ? (
-          <label className="md-home-search">
+          <label className="md-home-search md-glass md-capsule">
             <SearchIcon />
             <input
               type="search"
@@ -400,13 +467,16 @@ function Home({ menus, loading }: { menus: Menu[]; loading: boolean }) {
           </label>
         ) : null}
       </div>
-      <div className="md-app-grid">
-        {shown.map((menu) => (
-          <Link key={menu.id} to="/web/$" params={{ _splat: menuTarget(menu) }} className="md-app-tile">
-            <AppIcon menu={menu} />
-            <span className="md-app-name">{menu.name}</span>
-          </Link>
-        ))}
+      <div className="md-home-deck">
+        <nav className="md-app-grid md-glass" aria-label="Apps">
+          {shown.map((menu) => (
+            <Link key={menu.id} to="/web/$" params={{ _splat: menuTarget(menu) }} className="md-app-tile">
+              <AppIcon menu={menu} />
+              <span className="md-app-name">{menu.name}</span>
+            </Link>
+          ))}
+        </nav>
+        <HomePanels />
       </div>
       {!loading && menus.length === 0 ? <p className="md-empty">No apps installed yet.</p> : null}
       {menus.length > 0 && shown.length === 0 ? <p className="md-empty">No app matches “{query}”.</p> : null}
@@ -417,14 +487,16 @@ function Home({ menus, loading }: { menus: Menu[]; loading: boolean }) {
 // ------------------------------------------------------------------ pages
 
 const SIDEBAR_KEY = "modora.sidebar.collapsed";
-const narrow = () => window.matchMedia("(max-width: 900px)").matches;
+const narrow = () => window.matchMedia("(max-width: 860px)").matches;
 
-/** The frame of every page: the sidebar of the current app (if any), the top bar, the page. */
-function Shell({ path, children }: { path: Menu[]; children: ReactNode }) {
+/** The frame of every page: the top bar, the sidebar of the current app (if any), the
+ * stage, the bottom bar on phones, and the room Ora's panel takes when open. */
+function Shell({ path, home = false, children }: { path: Menu[]; home?: boolean; children: ReactNode }) {
   const app = path[0];
   const hasSidebar = Boolean(app?.children.length);
   const [collapsed, setCollapsed] = useState(() => readFlag(SIDEBAR_KEY));
   const [drawer, setDrawer] = useState(false);
+  const ora = useOraOpen();
   const toggleSidebar = () => {
     if (narrow()) setDrawer(!drawer);
     else {
@@ -432,20 +504,24 @@ function Shell({ path, children }: { path: Menu[]; children: ReactNode }) {
       setCollapsed(!collapsed);
     }
   };
+  useEffect(() => {
+    if (!drawer) return;
+    const onKey = (event: KeyboardEvent) => event.key === "Escape" && setDrawer(false);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [drawer]);
   const classes = ["md-app"];
   if (!hasSidebar) classes.push("md-no-sidebar");
   else if (collapsed) classes.push("md-collapsed");
   if (drawer) classes.push("md-drawer-open");
+  const active = path[path.length - 1]?.id;
   return (
-    <div className={classes.join(" ")}>
-      {app && hasSidebar ? (
-        <Sidebar app={app} active={path[path.length - 1]?.id} onPick={() => setDrawer(false)} />
-      ) : null}
-      {drawer ? <div className="md-scrim" aria-hidden="true" onClick={() => setDrawer(false)} /> : null}
-      <div className="md-workspace">
-        <Topbar path={path} onToggleSidebar={hasSidebar ? toggleSidebar : undefined} />
-        <main className="md-main">{children}</main>
-      </div>
+    <div className={classes.join(" ")} data-ora={ora ? "" : undefined}>
+      <Topbar path={path} onToggleSidebar={hasSidebar ? toggleSidebar : undefined} />
+      {app && hasSidebar ? <Sidebar app={app} active={active} onPick={() => setDrawer(false)} /> : null}
+      {drawer ? <div className="md-shell-scrim" aria-hidden="true" onClick={() => setDrawer(false)} /> : null}
+      <main className={home ? "md-main md-home-main" : "md-main"}>{children}</main>
+      {app && hasSidebar ? <BottomBar app={app} active={active} onMenu={() => setDrawer(true)} /> : null}
       <OraPanel />
     </div>
   );
@@ -454,7 +530,7 @@ function Shell({ path, children }: { path: Menu[]; children: ReactNode }) {
 function HomePage() {
   const menus = useMenus();
   return (
-    <Shell path={[]}>
+    <Shell path={[]} home>
       {menus.error ? <div className="md-error">{(menus.error as Error).message}</div> : null}
       <Home menus={menus.data ?? []} loading={menus.isPending} />
     </Shell>

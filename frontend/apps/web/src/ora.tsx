@@ -136,6 +136,15 @@ export function OraButton() {
 }
 
 // ------------------------------------------------------------------ the panel
+/** Whether the panel is open: the shell makes room for it on wide screens. */
+export function useOraOpen(): boolean {
+  const session = useSession();
+  const panel = usePanel();
+  const installed = session.modules.includes("ai");
+  const info = usePanelInfo(installed);
+  return installed && panel.open && Boolean(info.data?.available);
+}
+
 /** The side panel; renders nothing while closed. */
 export function OraPanel() {
   const session = useSession();
@@ -257,7 +266,7 @@ function Panel({ info, chatId }: { info: PanelInfo; chatId: number | null }) {
     : null;
 
   return (
-    <aside className="md-ora" aria-label={info.name}>
+    <aside className="md-ora md-glass" aria-label={info.name}>
       <header className="md-ora-head">
         <SparkleIcon />
         <strong className="md-ora-title">{history ? "Chats" : (chat.data?.name ?? info.name)}</strong>

@@ -3,7 +3,7 @@
  * float above the content (ARCHITECTURE §10.1). Both bend the backdrop at their edge where
  * the browser can (`watchRefraction`). */
 
-import { type ComponentPropsWithoutRef, type ElementType, forwardRef, useEffect, useImperativeHandle, useRef } from "react";
+import { type ComponentPropsWithoutRef, type ElementType, forwardRef, type ReactNode, useEffect, useImperativeHandle, useRef } from "react";
 import { cx } from "./cx";
 import { watchRefraction } from "./refraction";
 
@@ -44,3 +44,25 @@ export const Capsule = forwardRef(function Capsule<T extends ElementType = "div"
   const Tag = (as ?? "div") as ElementType;
   return <Tag ref={ref} className={cx("md-glass md-capsule", float && "md-glass-float", className)} {...rest} />;
 }) as <T extends ElementType = "div">(props: GlassProps<T> & { ref?: React.Ref<HTMLElement> }) => React.ReactElement;
+
+export interface HomePanelProps {
+  /** The panel's heading, also its accessible name. */
+  title: string;
+  /** Buttons at the end of the heading. */
+  actions?: ReactNode;
+  children?: ReactNode;
+  className?: string;
+}
+
+/** A panel beside the app tiles of the root menu (`registry.homePanels`). */
+export function HomePanel({ title, actions, children, className }: HomePanelProps) {
+  return (
+    <section className={cx("md-home-panel md-glass", className)} aria-label={title}>
+      <div className="md-home-panel-head">
+        <h2>{title}</h2>
+        {actions}
+      </div>
+      {children}
+    </section>
+  );
+}

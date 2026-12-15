@@ -31,6 +31,12 @@ public APIs and a patch version (0.x.y) only fixes bugs.
   adds the record's picture or initials. Many2many tags take their colour from
   `options={"color_field": ...}`. One2many lines with a `handle` column move by mouse, touch
   or keyboard. New: `name_create(name)` on every model, and `display_name` can be searched.
+- **The glass shell** (P16.5): the top bar is two glass capsules, the sidebar a glass
+  panel and the views sit on a paper stage that scrolls on its own; the root menu shows the
+  apps as glossy tiles on glass. On phones and tablets (up to 860 px) a bottom bar holds the
+  app's first menus and a "Menu" button for the whole tree. Opening Ora moves the content
+  aside on screens of 1240 px and wider. Addons can put panels beside the app tiles with
+  `registry.homePanels` and the `HomePanel` component.
 - **Faster requests:** a verified session or API key is cached per process and checked
   against a session stamp read with the registry sequence (authentication drops from several
   milliseconds to about 0.2 ms per request); pooled PostgreSQL connections are pinged only

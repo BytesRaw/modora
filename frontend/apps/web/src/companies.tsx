@@ -3,6 +3,7 @@
  * companies whose records are shown too. The choice is kept with the session; the page
  * reloads so every view reads again under the new companies. */
 
+import { BuildingIcon } from "@modora/ui";
 import { switchCompanies, useSession } from "@modora/core";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { useState } from "react";
@@ -33,6 +34,9 @@ export function CompanySwitcher() {
   return (
     <DropdownMenu.Root modal={false}>
       <DropdownMenu.Trigger className="md-company" aria-label="Companies" disabled={busy}>
+        <span className="md-company-icon" aria-hidden="true">
+          <BuildingIcon />
+        </span>
         <span className="md-company-name">{current?.name ?? "Company"}</span>
         {chosen.length > 1 ? <span className="md-company-more">+{chosen.length - 1}</span> : null}
       </DropdownMenu.Trigger>

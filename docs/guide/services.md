@@ -795,6 +795,19 @@ Every installed module's `static/dist/*.js` is loaded by the client at start; `r
 (`form`, `list` or `kanban`). The `widget_example` module in the repository is a complete
 example.
 
+The same module can put a panel beside the app tiles of the home screen, for example a
+summary of the user's work. Panels show in the order of their keys; one that renders nothing
+takes no room:
+
+```js
+import { jsx } from "react/jsx-runtime";
+import { HomePanel, registry } from "@modora/web";
+
+registry.homePanels.add("library_due", () =>
+  jsx(HomePanel, { title: "Books due back", children: "Nothing due this week." }),
+);
+```
+
 A widget's stylesheet should use the client's design tokens, CSS custom properties named
 `--md-*`, so it follows the theme (light or dark) and the user's glass setting: colours such
 as `--md-text`, `--md-muted`, `--md-surface`, `--md-fill`, `--md-line`, `--md-primary` and

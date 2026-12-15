@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
-/** The shell: the apps home, the sidebar of an app, the user menu, the profile and the theme. */
-import { expect, type Page, test } from "@playwright/test";
+/** The shell: the apps home, the sidebar of an app, the user menu, the profile and the theme;
+ * PLAN P16.5: the glass shell at 360, 720, 1280 and 1920 px, with and without Ora open. */
+import { type APIRequestContext, expect, type Page, test } from "@playwright/test";
 
 async function login(page: Page, user: string, password: string) {
   await page.goto("/web");
@@ -151,4 +152,100 @@ test("the profile changes the user's preferences, theme and password", async ({ 
   await dialog.getByRole("button", { name: "Save" }).click();
   await expect(dialog).toBeHidden();
   await expect(html).not.toHaveAttribute("data-theme", /.+/);
+});
+
+async function rpc(request: APIRequestContext, model: string, method: string, args: unknown[] = [], ids: number[] = []) {
+  const info = await (await request.get("/web/session/info")).json();
+  const response = await request.post(`/rpc/${model}/${method}`, {
+    headers: { "X-CSRF-Token": info.csrf_token },
+    data: { ids, args, kwargs: {}, context: {} },
+  });
+  expect(response.ok(), await response.text()).toBeTruthy();
+  return response.json();
+}
+
+/** Nothing scrolls sideways: not the page, not the stage the views sit on. */
+async function expectNoSidewaysScroll(page: Page, where: string) {
+  const widths = await page.evaluate(() => {
+    const main = document.querySelector(".md-main");
+    return {
+      page: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      stage: main ? main.scrollWidth - main.clientWidth : 0,
+    };
+  });
+  expect(widths, `${where}: sideways overflow in px`).toEqual({ page: 0, stage: 0 });
+}
+
+test("the shell fits phones, tablets and desktops, with and without Ora", async ({ page }) => {
+  test.setTimeout(120_000);
+  await login(page, "admin", "admin");
+  // Ora needs a model: a scripted one, unless an earlier test chose one
+  const settings = await rpc(page.request, "sys.settings", "default_get", [["ai_llm_agent"]]);
+  if (!settings.ai_llm_agent) {
+    const [provider] = await rpc(page.request, "ai.provider", "create", [[{ name: "Shell script", kind: "fake", fake_script: ["Hello."] }]]);
+    const [llm] = await rpc(page.request, "ai.llm", "create", [[{ name: "Shell model", model_id: "shell-1", kind: "fake", provider_id: provider }]]);
+    const created = await rpc(page.request, "sys.settings", "create", [[{ ai_llm_agent: llm }]]);
+    await rpc(page.request, "sys.settings", "execute", [], created);
+  }
+  const contact = (await rpc(page.request, "contact.contact", "name_search", ["Jonas"]))[0][0];
+
+  for (const width of [360, 720, 1280, 1920]) {
+    await page.setViewportSize({ width, height: width < 600 ? 780 : 900 });
+    const phone = width <= 860;
+    for (const ora of [false, true]) {
+      const label = `${width} px${ora ? ", Ora open" : ""}`;
+      await page.goto("/web");
+      await expect(page.locator(".md-app-tile", { hasText: "Contacts" })).toBeVisible();
+      const askOra = page.getByRole("button", { name: "Ask Ora" });
+      if ((await askOra.getAttribute("aria-pressed")) !== String(ora)) await askOra.click();
+      const panel = page.getByRole("complementary", { name: "Ora" });
+      await expect(panel).toBeVisible({ visible: ora });
+      await expectNoSidewaysScroll(page, `home, ${label}`);
+
+      await page.goto("/web/contacts?view=list");
+      await expect(page.locator("tr.md-record").first()).toBeVisible();
+      await expectNoSidewaysScroll(page, `list, ${label}`);
+      // the app's menus: the sidebar, or on phones the bottom bar and its drawer
+      if (phone) {
+        const bar = page.getByRole("navigation", { name: "Sections" });
+        await expect(bar.getByRole("link", { name: "Contacts" })).toHaveAttribute("aria-current", "page");
+        if (!ora || width > 600) {
+          await bar.getByRole("button", { name: "Menu" }).click();
+          await expect(page.getByRole("navigation", { name: "Menu" }).getByRole("link", { name: "Tags" })).toBeVisible();
+          await page.keyboard.press("Escape");
+          await expect(page.getByRole("navigation", { name: "Menu" })).toBeHidden();
+        }
+      } else {
+        await expect(page.getByRole("navigation", { name: "Menu" }).getByRole("link", { name: "Tags" })).toBeVisible();
+        await expect(page.getByRole("navigation", { name: "Sections" })).toBeHidden();
+      }
+
+      await page.goto(`/web/contacts/${contact}`);
+      await expect(page.locator(".md-form-title")).toHaveText("Jonas Weber");
+      await expectNoSidewaysScroll(page, `form, ${label}`);
+      if (ora && width >= 1240) {
+        // the content moves aside: the panel covers none of it
+        const stage = await page.locator(".md-main").boundingBox();
+        const side = await panel.boundingBox();
+        expect(stage && side && stage.x + stage.width <= side.x).toBeTruthy();
+      }
+    }
+  }
+  await page.getByRole("button", { name: "Ask Ora" }).click(); // leave it closed for later tests
+});
+
+test("an addon's panel shows beside the app tiles; without one the tiles take the room", async ({ page }) => {
+  await login(page, "admin", "admin");
+  const tiles = page.getByRole("navigation", { name: "Apps" });
+  const alone = (await tiles.boundingBox())?.width ?? 0;
+  await page.evaluate(async () => {
+    const web = "@modora/web";
+    const { HomePanel, registry } = await import(/* @vite-ignore */ web);
+    const { createElement } = await import(/* @vite-ignore */ "react");
+    registry.homePanels.add("zz_test", () => createElement(HomePanel, { title: "Team notes" }, "Hello from an addon."));
+  });
+  const panel = page.getByRole("region", { name: "Team notes" });
+  await expect(panel).toContainText("Hello from an addon.");
+  const shared = (await tiles.boundingBox())?.width ?? 0;
+  expect(shared).toBeLessThan(alone);
 });
