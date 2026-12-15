@@ -136,12 +136,23 @@ class AiProvider(models.Model):
         return client
 
     def action_test(self) -> bool:
-        """Send a short request to the provider's first model and note the answer."""
+        """Send a short request to the provider's first model and note the answer. A provider
+        without models yet is checked by listing its models (no tokens spent)."""
         self.check_access("write")
         for provider in self:
             llm = provider.llm_ids.filtered("active")[:1]
             if not llm:
-                raise UserError(f"Load {provider.name}'s models, or add one, before testing it.")
+                try:
+                    listed = provider._client().models()
+                except ProviderError as error:
+                    provider.sudo().last_test = f"Failed: {error}"
+                    continue
+                chat = len({info.id for info in listed if info.chat})
+                provider.sudo().last_test = (
+                    f"Connected: {provider.name} lists {chat} chat models. Load models to add "
+                    "them, then test again to ask the first one."
+                )
+                continue
             request = Request(llm.model_id, [Message.user("Reply with the word OK.")],
                               max_tokens=16, cache=False)  # fmt: skip
             try:

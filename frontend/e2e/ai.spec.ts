@@ -30,6 +30,15 @@ test("an administrator configures a provider and tests it", async ({ page }) => 
   await expect(page.getByLabel("API key")).toHaveValue("");
   await expect(page.getByText("sk-test-secret")).toHaveCount(0);
 
+  // a provider without a key: the test's error is shown on the form
+  await page.goto("/web/ai-providers/new");
+  await page.getByRole("textbox", { name: "Name" }).fill("No key");
+  await page.getByLabel("Protocol").selectOption({ label: "Google Gemini API" });
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.locator(".md-form-title")).toHaveText("No key");
+  await page.getByRole("button", { name: "Test" }).click();
+  await expect(page.getByRole("alert")).toHaveText("The AI provider No key has no API key.");
+
   // a scripted provider, a model that runs on it, and a test call
   await page.goto("/web/ai-providers/new");
   await page.getByRole("textbox", { name: "Name" }).fill("Office server");

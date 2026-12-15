@@ -259,9 +259,29 @@ def test_the_provider_test_button(env, fake):
     provider, _llm = fake
     provider.action_test()
     assert provider.last_test.startswith("OK, Scripted model answered 'Hello!'")
+    # no models yet: the test checks the connection by listing them
     empty = env["ai.provider"].create({"name": "Empty", "kind": "fake"})
-    with pytest.raises(UserError, match="Load Empty's models, or add one"):
-        empty.action_test()
+    empty.action_test()
+    assert empty.last_test == (
+        "Connected: Empty lists 1 chat models. Load models to add them, then test again to "
+        "ask the first one."
+    )
+    keyless = env["ai.provider"].create({"name": "Keyless", "kind": "gemini"})
+    with pytest.raises(UserError, match="Keyless has no API key"):
+        keyless.action_test()
+
+
+def test_the_provider_test_lists_the_models_when_there_are_none(env, monkeypatch):
+    import httpx2 as httpx
+
+    def refuse(request):
+        return httpx.Response(400, json=[{"error": {"message": "API key not valid."}}])
+
+    _serving(monkeypatch, env, refuse)
+    provider = env["ai.provider"].create({"name": "Gemini", "kind": "gemini",
+                                          "base_url": "https://gemini.example/v1beta"})  # fmt: skip
+    provider.action_test()
+    assert provider.last_test == "Failed: gemini: HTTP 400: API key not valid."
 
 
 def _serving(monkeypatch, env, answer):

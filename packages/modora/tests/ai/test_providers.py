@@ -344,12 +344,24 @@ def test_gemini_lists_its_models_page_by_page():
                      "supportedGenerationMethods": ["generateContent", "countTokens"]}],
          "nextPageToken": "p2"},
         {"models": [{"name": "models/text-embedding-005",
-                     "supportedGenerationMethods": ["embedContent"]}]},
+                     "supportedGenerationMethods": ["embedContent"]},
+                    # generateContent, but speech, images or music: not chat models
+                    {"name": "models/gemini-2.5-flash-preview-tts",
+                     "supportedGenerationMethods": ["countTokens", "generateContent"]},
+                    {"name": "models/gemini-3.1-flash-image",
+                     "supportedGenerationMethods": ["generateContent"]},
+                    {"name": "models/lyria-3.5", "supportedGenerationMethods": ["generateContent"]},
+                    {"name": "models/gemma-4-31b-it",
+                     "supportedGenerationMethods": ["generateContent"]}]},
     ], seen)  # fmt: skip
     found = provider.models()
     assert [(m.id, m.chat) for m in found] == [
         ("gemini-3.7-flash", True),
         ("text-embedding-005", False),
+        ("gemini-2.5-flash-preview-tts", False),
+        ("gemini-3.1-flash-image", False),
+        ("lyria-3.5", False),
+        ("gemma-4-31b-it", True),
     ]
     assert found[0].context_window == 1048576 and found[0].max_output == 65536
     assert seen[1].url.params["pageToken"] == "p2"

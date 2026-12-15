@@ -10,6 +10,7 @@ come with function calls are replayed with them.
 from __future__ import annotations
 
 import base64
+import re
 from collections.abc import Iterator
 from typing import Any, ClassVar
 from urllib.parse import quote
@@ -38,6 +39,13 @@ from modora.tools import json as fast_json
 
 __all__ = ["GeminiProvider"]
 
+#: Model ids that the list marks for ``generateContent`` but that don't hold a conversation:
+#: speech, images, music, transcription, and agents with tools of their own.
+NOT_CHAT = re.compile(
+    r"tts|image|nano-banana|lyria|imagen|veo|transcri|embed|audio|live|robotics|computer-use"
+    r"|antigravity|deep-research|genie"
+)
+
 STOP_REASONS: dict[str, StopReason] = {
     "STOP": "end", "MAX_TOKENS": "max_tokens", "SAFETY": "refusal", "RECITATION": "refusal",
     "BLOCKLIST": "refusal", "PROHIBITED_CONTENT": "refusal", "SPII": "refusal",
@@ -63,10 +71,11 @@ class GeminiProvider(Provider):
                 model = str(row.get("name") or "").removeprefix("models/")
                 if model:
                     methods = row.get("supportedGenerationMethods") or []
+                    chat = "generateContent" in methods and not NOT_CHAT.search(model.lower())
                     found.append(ModelInfo(model, str(row.get("displayName") or model),
                                            context_window=count(row.get("inputTokenLimit")),
                                            max_output=count(row.get("outputTokenLimit")),
-                                           chat="generateContent" in methods))  # fmt: skip
+                                           chat=chat))  # fmt: skip
             if not body.get("nextPageToken"):
                 return found
             params = {"pageSize": 1000, "pageToken": body["nextPageToken"]}

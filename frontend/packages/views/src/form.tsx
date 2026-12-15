@@ -330,8 +330,11 @@ function RecordForm(props: FormViewProps) {
   const { onTitle } = props;
   useEffect(() => onTitle?.(title), [title, onTitle]);
 
+  // a button's failure (e.g. a UserError), shown until the next button or save
+  const [notice, setNotice] = useState<string | null>(null);
   const save = async () => {
     setBusy(true);
+    setNotice(null);
     const id = await record.save();
     setBusy(false);
     if (id) props.onSaved?.(id);
@@ -340,6 +343,7 @@ function RecordForm(props: FormViewProps) {
 
   const runButton = async (node: ArchNode) => {
     if (node.attrs.confirm && !window.confirm(node.attrs.confirm)) return;
+    setNotice(null);
     const id = await save();
     if (!id) return;
     if (node.attrs.type === "action") {
@@ -347,6 +351,7 @@ function RecordForm(props: FormViewProps) {
       return;
     }
     const context = evalAttr(node.attrs.context, record.scope);
+    let failure: string | null = null;
     try {
       const result = await call<unknown>(props.model, node.attrs.name, {
         ids: [id],
@@ -355,9 +360,12 @@ function RecordForm(props: FormViewProps) {
       if (result && typeof result === "object" && "type" in (result as object)) {
         props.onAction?.(result as Action);
       }
+    } catch (err) {
+      failure = err instanceof Error ? err.message : String(err);
     } finally {
       await record.reload();
     }
+    setNotice(failure); // after the reload, which clears the record's own error
   };
 
   if (record.loading && !Object.keys(record.values).length) return <div className="md-loading">Loading…</div>;
@@ -417,9 +425,9 @@ function RecordForm(props: FormViewProps) {
           ) : null}
         </div>
       </div>
-      {record.error ? (
+      {record.error || notice ? (
         <div className="md-error" role="alert">
-          {record.error}
+          {record.error ?? notice}
         </div>
       ) : null}
       {props.arch.children.map((child, i) => renderNode(child, ctx, i))}
