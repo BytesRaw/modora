@@ -24,6 +24,7 @@ __all__ = [
     "Finished",
     "Image",
     "Message",
+    "ModelInfo",
     "Part",
     "ProviderError",
     "Reasoning",
@@ -187,6 +188,19 @@ class Capabilities:
     def from_mapping(cls, values: Mapping[str, Any] | None) -> Capabilities:
         known = {k: bool(v) for k, v in (values or {}).items() if k in cls.__slots__}
         return cls(**known)
+
+
+@dataclass(frozen=True, slots=True)
+class ModelInfo:
+    """A model a provider offers, as its list of models describes it (what it leaves out is
+    ``None``). ``chat`` is false for models that don't answer conversations (embeddings,
+    images, speech, moderation)."""
+
+    id: str
+    name: str = ""
+    context_window: int | None = None
+    max_output: int | None = None
+    chat: bool = True
 
 
 @dataclass(frozen=True, slots=True)

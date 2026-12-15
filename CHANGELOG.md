@@ -31,8 +31,16 @@ public APIs and a patch version (0.x.y) only fixes bugs.
 - On PostgreSQL, creating or writing several records at once with a JSON field holding a
   list failed or split the list (batched inserts and updates now keep it one value).
 - `modora test --help` failed with a markup error.
+- A form saved right after an edit that recomputes other fields (Save clicked while the
+  `onchange` call was still running) stayed in edit mode with those fields unsaved; the save
+  now waits for the call and sends its result.
 
 ### Added
+- **Loading a provider's models:** *Load models* on an AI provider asks the provider for its
+  list of models (no tokens spent; it also checks the key and the address) and adds the chat
+  models it doesn't run yet, or links the catalogue's entry of the same id; embedding, image,
+  speech and safety models are left out. `modora.ai.Provider.models()` returns the list as
+  `ModelInfo` for each protocol.
 - **Building without code, and evals** (P12.9): `modora introspect` describes a
   database's models (fields, methods, views) as JSON; Ora's tools `create_custom_field` and
   `create_automation_rule` for administrators and `save_search` for everyone, each confirmed

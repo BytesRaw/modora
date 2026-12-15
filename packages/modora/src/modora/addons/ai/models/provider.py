@@ -6,6 +6,7 @@ from __future__ import annotations
 import json
 import os
 import time
+from datetime import UTC, datetime
 from typing import Any
 
 from modora import ui, view
@@ -61,7 +62,7 @@ class AiProvider(models.Model):
         '{"tool": "search", "arguments": {...}}. The last answer repeats.',
     )
     llm_ids = fields.One2many("ai.llm", "provider_id", string="Models")
-    last_test = fields.Text("Last test", readonly=True)
+    last_test = fields.Text("Last check", readonly=True)
 
     @api.depends("api_key")
     def _compute_has_key(self) -> None:
@@ -140,7 +141,7 @@ class AiProvider(models.Model):
         for provider in self:
             llm = provider.llm_ids.filtered("active")[:1]
             if not llm:
-                raise UserError(f"Add a model to {provider.name} before testing it.")
+                raise UserError(f"Load {provider.name}'s models, or add one, before testing it.")
             request = Request(llm.model_id, [Message.user("Reply with the word OK.")],
                               max_tokens=16, cache=False)  # fmt: skip
             try:
@@ -154,6 +155,62 @@ class AiProvider(models.Model):
             )
         return True
 
+    def action_load_models(self) -> bool:
+        """Add the chat models the provider lists that it doesn't run yet (a catalogue entry
+        of the same protocol and id that no provider runs is linked instead), and note what
+        was done. Listing costs no tokens and checks the key and the address too."""
+        self.check_access("write")
+        llms = self.env["ai.llm"].with_context(active_test=False)
+        for provider in self:
+            try:
+                listed = provider._client().models()
+            except ProviderError as error:
+                provider.sudo().last_test = f"Loading the models failed: {error}"
+                continue
+            chat, seen = [], set()  # once each, as first listed
+            for info in listed:
+                if info.chat and info.id not in seen:
+                    seen.add(info.id)
+                    chat.append(info)
+            skipped = len({info.id for info in listed if not info.chat})
+            known = llms.search([("kind", "=", provider.kind),
+                                 ("model_id", "in", [info.id for info in chat])])  # fmt: skip
+            runs = {llm.model_id for llm in known if llm.provider_id == provider}
+            free = {llm.model_id: llm for llm in known if not llm.provider_id}
+            linked = llms.browse([free[info.id].id for info in chat
+                                  if info.id not in runs and info.id in free])  # fmt: skip
+            linked.write({"provider_id": provider.id})
+            caps = PROTOCOLS[provider.kind].default_capabilities
+            last = max([0, *provider.with_context(active_test=False).llm_ids.mapped("sequence")])
+            today = datetime.now(UTC).date().isoformat()
+            new = [
+                {
+                    "name": info.name or info.id, "model_id": info.id, "kind": provider.kind,
+                    "provider_id": provider.id, "sequence": last + 10 * (index + 1),
+                    "context_window": info.context_window or 0,
+                    "max_output": info.max_output or 0,
+                    "supports_tools": caps.tools, "supports_images": caps.images,
+                    "supports_pdf": caps.pdf,
+                    "supports_structured_output": caps.structured_output,
+                    "supports_prompt_caching": caps.prompt_caching,
+                    "company_ids": [provider.company_id.id] if provider.company_id else [],
+                    "note": f"Listed by {provider.name} on {today}: set its prices, and check "
+                            "its capabilities.",
+                }
+                for index, info in enumerate(
+                    i for i in chat if i.id not in runs and i.id not in free)
+            ]  # fmt: skip
+            if new:
+                llms.create(new)
+            provider.sudo().last_test = (
+                f"Loaded {len(new)} new models"
+                + (f", linked {len(linked)} of the catalogue" if linked else "")
+                + f"; {len(runs)} already there"
+                + (f"; left out {skipped} that are not chat models" if skipped else "")
+                + "."
+            )  # fmt: skip
+        return True
+
     @view(id="provider_list", type="list")
     def _view_list(self) -> Any:
         return ui.list(ui.field("sequence", widget="handle"), ui.field("name"), ui.field("kind"),
@@ -163,7 +220,8 @@ class AiProvider(models.Model):
     @view(id="provider_form", type="form")
     def _view_form(self) -> Any:
         return ui.form(
-            ui.header(ui.button("action_test", string="Test", type="object")),
+            ui.header(ui.button("action_load_models", string="Load models", type="object"),
+                      ui.button("action_test", string="Test", type="object")),
             ui.sheet(
                 ui.group(
                     ui.group(ui.field("name"), ui.field("kind"), ui.field("base_url"),

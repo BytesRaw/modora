@@ -46,7 +46,8 @@ export default defineConfig({
   testDir: "e2e",
   timeout: 30_000,
   workers: 1,
-  reporter: [["list"]],
+  // on GitHub, failures are also annotations, readable without the job log
+  reporter: process.env.GITHUB_ACTIONS ? [["list"], ["github"]] : [["list"]],
   use: { baseURL: `http://127.0.0.1:${port}`, trace: "retain-on-failure" },
   webServer: {
     // only the test database: a PostgreSQL server may hold others

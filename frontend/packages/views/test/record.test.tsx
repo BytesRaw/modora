@@ -4,11 +4,11 @@ import type { ArchNode, Fields } from "@modora/core";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const calls: { method: string; resolve: (value: unknown) => void }[] = [];
+const calls: { method: string; options: { args?: unknown[] }; resolve: (value: unknown) => void }[] = [];
 vi.mock("@modora/core", async (original) => ({
   ...(await original<typeof import("@modora/core")>()),
   // every RPC waits until the test answers it
-  call: vi.fn((_model: string, method: string) => new Promise((resolve) => calls.push({ method, resolve }))),
+  call: vi.fn((_model: string, method: string, options: { args?: unknown[] } = {}) => new Promise((resolve) => calls.push({ method, options, resolve }))),
   useSession: () => ({ uid: 2, tz: null }),
 }));
 
@@ -29,8 +29,7 @@ async function answer(method: string, value: unknown) {
   await act(async () => pending.resolve(value));
 }
 
-function mount(id: number | null = 8) {
-  const fields = makeFields();
+function mount(id: number | null = 8, fields: Fields = makeFields()) {
   return renderHook((props: { fields: Fields }) => useFormRecord({ model: "contact.contact", id, arch, fields: props.fields, models: { "contact.contact": props.fields }, context: {} }), {
     initialProps: { fields },
   });
@@ -105,6 +104,24 @@ describe("useFormRecord", () => {
     });
     await answer("save", [row({ phone: "+33" })]);
     await act(() => saving);
+    await waitFor(() => expect(result.current.dirty).toBe(false));
+  });
+
+  it("a save waits for the onchange of an edit made just before, and sends its result", async () => {
+    const fields = { ...makeFields(), name: info("char", { on_change: true }) };
+    const { result } = mount(8, fields);
+    await answer("read_spec", [row()]);
+    act(() => result.current.update("name", "Nadia Rahman"));
+    let saving!: Promise<number | null>;
+    act(() => {
+      saving = result.current.save(); // clicked before the onchange answered
+    });
+    expect(calls.map((c) => c.method)).toEqual(["onchange"]);
+    await answer("onchange", { value: { phone: "+33 6 00 00 00 02" } });
+    await waitFor(() => expect(calls.map((c) => c.method)).toEqual(["save"]));
+    expect(calls[0].options.args?.[0]).toEqual({ name: "Nadia Rahman", phone: "+33 6 00 00 00 02" });
+    await answer("save", [row({ name: "Nadia Rahman", phone: "+33 6 00 00 00 02" })]);
+    expect(await saving).toBe(8);
     await waitFor(() => expect(result.current.dirty).toBe(false));
   });
 });

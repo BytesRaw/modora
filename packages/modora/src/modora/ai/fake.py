@@ -26,6 +26,7 @@ from modora.ai.types import (
     Event,
     Finished,
     Message,
+    ModelInfo,
     ProviderError,
     Request,
     Response,
@@ -73,6 +74,11 @@ class FakeProvider(Provider):
 
     def close(self) -> None:
         pass
+
+    def models(self) -> list[ModelInfo]:
+        """The models it was given capabilities for, else one ``scripted`` model."""
+        named = [model for model in self._capabilities if model != "*"]
+        return [ModelInfo(model, model) for model in named or ["scripted"]]
 
     def _events(self, request: Request, caps: Capabilities) -> Iterator[Event]:
         with self._lock:

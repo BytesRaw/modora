@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 /**
- * PLAN P12.3: an administrator configures a model provider in the browser. P12.7: an
- * automation rule asks Ora to fill a field (scripted model, run by the job worker).
+ * PLAN P12.3: an administrator configures a model provider in the browser and loads its
+ * models. P12.7: an automation rule asks Ora to fill a field (scripted model, run by the job
+ * worker).
  */
 import { type APIRequestContext, expect, type Page, test } from "@playwright/test";
 
@@ -50,6 +51,9 @@ test("an administrator configures a provider and tests it", async ({ page }) => 
   await page.goto(provider);
   await page.getByRole("button", { name: "Test" }).click();
   await expect(page.getByText("OK, Office model answered 'Ready to help.'")).toBeVisible();
+  // loading the provider's list of models: the one it runs is already there
+  await page.getByRole("button", { name: "Load models" }).click();
+  await expect(page.getByText("Loaded 0 new models; 1 already there.")).toBeVisible();
 
   // the usage of the test is recorded
   await page.goto("/web/ai-usage");
@@ -70,44 +74,45 @@ test("an automation rule asks Ora to fill a field", async ({ page }) => {
   await login(page);
   const request = page.request;
   const [contactId] = await rpc(request, "contact.contact", "create", [[{ name: "Ora Lead" }]]);
-  const answer = JSON.stringify({ results: [{ id: contactId, function: "Head of purchasing" }] });
-  const [providerId] = await rpc(request, "ai.provider", "create", [[{ name: "Rules script", kind: "fake", fake_script: [{ text: answer }] }]]);
-  const [llmId] = await rpc(request, "ai.llm", "create", [[{ name: "Rules model", model_id: "rules-1", kind: "fake", provider_id: providerId }]]);
-  const settings = await rpc(request, "sys.settings", "create", [[{ ai_llm_fast: llmId }]]);
-  await rpc(request, "sys.settings", "execute", [], settings);
+  try {
+    const answer = JSON.stringify({ results: [{ id: contactId, function: "Head of purchasing" }] });
+    const [providerId] = await rpc(request, "ai.provider", "create", [[{ name: "Rules script", kind: "fake", fake_script: [{ text: answer }] }]]);
+    const [llmId] = await rpc(request, "ai.llm", "create", [[{ name: "Rules model", model_id: "rules-1", kind: "fake", provider_id: providerId }]]);
+    const settings = await rpc(request, "sys.settings", "create", [[{ ai_llm_fast: llmId }]]);
+    await rpc(request, "sys.settings", "execute", [], settings);
 
-  // the rule: when a contact's notes change, Ora fills the job position from them
-  await page.goto("/web/automation-rules/new");
-  await page.getByRole("textbox", { name: "Name" }).fill("Ora reads notes");
-  await page.getByLabel("Model").selectOption({ label: "Contact" });
-  await page.getByLabel("Trigger").selectOption({ label: "Record changed" });
-  await page.getByRole("textbox", { name: "Changed fields" }).fill("comment");
-  await page.getByRole("button", { name: "Add a line" }).click();
-  const line = page.locator(".md-subtable tbody tr").first();
-  await line.getByLabel("Kind").selectOption({ label: "Ask Ora" });
-  await line.getByLabel("Task").selectOption({ label: "Fill fields" });
-  await line.getByRole("textbox", { name: "Read fields" }).fill("comment");
-  await line.getByRole("textbox", { name: "Fields to fill" }).fill("function");
-  await line.getByRole("textbox", { name: "Fields to fill" }).press("Tab");
-  await page.getByRole("button", { name: "Save" }).click();
-  await expect(page.getByRole("button", { name: "Save" })).toBeHidden();
-  const ruleUrl = page.url();
+    // the rule: when a contact's notes change, Ora fills the job position from them
+    await page.goto("/web/automation-rules/new");
+    await page.getByRole("textbox", { name: "Name" }).fill("Ora reads notes");
+    await page.getByLabel("Model").selectOption({ label: "Contact" });
+    await page.getByLabel("Trigger").selectOption({ label: "Record changed" });
+    await page.getByRole("textbox", { name: "Changed fields" }).fill("comment");
+    await page.getByRole("button", { name: "Add a line" }).click();
+    const line = page.locator(".md-subtable tbody tr").first();
+    await line.getByLabel("Kind").selectOption({ label: "Ask Ora" });
+    await line.getByLabel("Task").selectOption({ label: "Fill fields" });
+    await line.getByRole("textbox", { name: "Read fields" }).fill("comment");
+    await line.getByRole("textbox", { name: "Fields to fill" }).fill("function");
+    await line.getByRole("textbox", { name: "Fields to fill" }).press("Tab");
+    await page.getByRole("button", { name: "Save" }).click();
+    await expect(page.getByRole("button", { name: "Save" })).toBeHidden();
 
-  // the notes change: the job worker runs the rule, Ora's answer is checked and written
-  await rpc(request, "contact.contact", "write", [{ comment: "Head of purchasing at Acme" }], [contactId]);
-  await page.goto(`/web/contacts/${contactId}`);
-  await expect(async () => {
-    await page.reload();
-    await expect(page.getByLabel("Job position")).toHaveValue("Head of purchasing", { timeout: 1000 });
-  }).toPass({ timeout: 20_000 });
-  await page.goto("/web/automation-runs");
-  await expect(page.locator("tr.md-record", { hasText: "Ora reads notes" }).first()).toContainText("Done");
-  // the call is in Ora's usage
-  await page.goto("/web/ai-usage");
-  await expect(page.getByRole("gridcell", { name: "Rules model" }).first()).toBeVisible();
-
-  // removed again (later tests count contacts)
-  const ruleId = Number(ruleUrl.split("/").pop());
-  await rpc(request, "sys.automation_rule", "unlink", [], [ruleId]);
-  await rpc(request, "contact.contact", "unlink", [], [contactId]);
+    // the notes change: the job worker runs the rule, Ora's answer is checked and written
+    await rpc(request, "contact.contact", "write", [{ comment: "Head of purchasing at Acme" }], [contactId]);
+    await page.goto(`/web/contacts/${contactId}`);
+    await expect(async () => {
+      await page.reload();
+      await expect(page.getByLabel("Job position")).toHaveValue("Head of purchasing", { timeout: 1000 });
+    }).toPass({ timeout: 20_000 });
+    await page.goto("/web/automation-runs");
+    await expect(page.locator("tr.md-record", { hasText: "Ora reads notes" }).first()).toContainText("Done");
+    // the call is in Ora's usage
+    await page.goto("/web/ai-usage");
+    await expect(page.getByRole("gridcell", { name: "Rules model" }).first()).toBeVisible();
+  } finally {
+    // removed again, also when a step failed (later tests count contacts)
+    const rules = await rpc(request, "sys.automation_rule", "search", [[["name", "=", "Ora reads notes"]]]);
+    if (rules.length) await rpc(request, "sys.automation_rule", "unlink", [], rules);
+    await rpc(request, "contact.contact", "unlink", [], [contactId]);
+  }
 });

@@ -195,6 +195,8 @@ REVIEWED: dict[str, str] = {
     "first; sudo only records the run and reads Ora's name",
     "addons/ai/models/provider.py:AiProvider.action_test": "check_access('write') first "
     "(AI managers); sudo stores the result",
+    "addons/ai/models/provider.py:AiProvider.action_load_models": "check_access('write') "
+    "first (AI managers); models are created with the caller's rights, sudo stores the result",
     "addons/base/models/sys_defaults.py:SysFieldDefault.set_default": "user scope for everyone, "
     "other scopes administrators only; create access on the model is checked",
     "addons/base/models/sys_event.py:SysWebhookDelivery.action_retry": "check_access('write') "

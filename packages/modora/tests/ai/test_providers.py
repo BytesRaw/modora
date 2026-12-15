@@ -282,3 +282,93 @@ def test_prompt_caching_only_where_supported():
 def test_unknown_protocol():
     with pytest.raises(ValueError, match="unknown AI protocol"):
         make_provider("telepathy")
+
+
+# ---------------------------------------------------------------- lists of models
+def _listing(kind: str, pages: list[dict[str, Any]], seen: list[httpx.Request]) -> Any:
+    """A provider whose GETs answer ``pages`` in turn (and whose requests land in ``seen``)."""
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        return httpx.Response(200, json=pages[len(seen) - 1])
+
+    client = httpx.Client(transport=httpx.MockTransport(handler))
+    return make_provider(kind, api_key=KEYS[kind], client=client)
+
+
+def test_openai_lists_its_models_and_tells_chat_models_apart():
+    seen: list[httpx.Request] = []
+    provider = _listing("openai", [{"object": "list", "data": [
+        {"id": "gpt-5.4-mini", "object": "model", "owned_by": "openai"},
+        {"id": "text-embedding-4", "object": "model"},
+        {"id": "acme/vision-guard-2b", "object": "model"},
+        {"id": "acme/chat-70b", "context_length": 131072},
+        {"object": "model"},  # no id: left out
+    ]}], seen)  # fmt: skip
+    found = provider.models()
+    assert [(m.id, m.chat) for m in found] == [
+        ("gpt-5.4-mini", True), ("text-embedding-4", False), ("acme/vision-guard-2b", False),
+        ("acme/chat-70b", True),
+    ]  # fmt: skip
+    assert found[3].context_window == 131072 and found[0].context_window is None
+    assert str(seen[0].url) == "https://api.openai.com/v1/models"
+    assert seen[0].method == "GET" and seen[0].headers["authorization"] == "Bearer sk-test"
+
+
+def test_anthropic_lists_its_models_page_by_page():
+    seen: list[httpx.Request] = []
+    provider = _listing("anthropic", [
+        {"data": [{"id": "claude-opus-5-5", "display_name": "Claude Opus 5.5",
+                   "max_input_tokens": 1000000, "max_tokens": 128000}],
+         "has_more": True, "last_id": "claude-opus-5-5"},
+        {"data": [{"id": "claude-haiku-5-5", "display_name": "Claude Haiku 5.5"}],
+         "has_more": False, "last_id": "claude-haiku-5-5"},
+    ], seen)  # fmt: skip
+    found = provider.models()
+    assert [(m.id, m.name) for m in found] == [
+        ("claude-opus-5-5", "Claude Opus 5.5"),
+        ("claude-haiku-5-5", "Claude Haiku 5.5"),
+    ]
+    assert found[0].context_window == 1000000 and found[0].max_output == 128000
+    assert found[1].max_output is None
+    assert seen[0].url.params["limit"] == "1000" and "after_id" not in seen[0].url.params
+    assert seen[1].url.params["after_id"] == "claude-opus-5-5"
+    assert seen[0].headers["x-api-key"] == "sk-test" and "anthropic-version" in seen[0].headers
+
+
+def test_gemini_lists_its_models_page_by_page():
+    seen: list[httpx.Request] = []
+    provider = _listing("gemini", [
+        {"models": [{"name": "models/gemini-3.7-flash", "displayName": "Gemini 3.7 Flash",
+                     "inputTokenLimit": 1048576, "outputTokenLimit": 65536,
+                     "supportedGenerationMethods": ["generateContent", "countTokens"]}],
+         "nextPageToken": "p2"},
+        {"models": [{"name": "models/text-embedding-005",
+                     "supportedGenerationMethods": ["embedContent"]}]},
+    ], seen)  # fmt: skip
+    found = provider.models()
+    assert [(m.id, m.chat) for m in found] == [
+        ("gemini-3.7-flash", True),
+        ("text-embedding-005", False),
+    ]
+    assert found[0].context_window == 1048576 and found[0].max_output == 65536
+    assert seen[1].url.params["pageToken"] == "p2"
+    assert seen[0].headers["x-goog-api-key"] == "g-test"
+
+
+def test_listing_models_fails_clearly():
+    def refuse(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(401, json={"error": {"message": "Incorrect API key provided."}})
+
+    client = httpx.Client(transport=httpx.MockTransport(refuse))
+    with pytest.raises(ProviderError, match="HTTP 401: Incorrect API key"):
+        make_provider("openai", api_key="bad", client=client).models()
+    seen: list[httpx.Request] = []
+    with pytest.raises(ProviderError, match="no 'data'"):
+        _listing("openai", [{"models": []}], seen).models()
+
+
+def test_the_fake_provider_lists_its_models():
+    assert [m.id for m in FakeProvider().models()] == ["scripted"]
+    named = FakeProvider(capabilities={"fake-1": Capabilities(), "*": Capabilities()})
+    assert [m.id for m in named.models()] == ["fake-1"]

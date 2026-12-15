@@ -80,8 +80,16 @@ Gemini, or scripted for tests), an optional base URL (a server of your own, such
 OpenAI-compatible one), and the company that may use it (empty: every company). The API key is
 write-only: type it in the form and it is stored, never shown again, and hidden from every
 read, search and export. To keep keys out of the database, name a server environment variable
-instead (**Key from environment**, which must start with `MODORA_AI_`). **Test** sends a short
-request to the provider's first model and shows the answer.
+instead (**Key from environment**, which must start with `MODORA_AI_`).
+
+**Load models** asks the provider for its list of models and adds the chat models it doesn't
+run yet, with their context window when the list gives it; a catalogue entry of the same
+protocol and id that no provider runs is linked to it instead, keeping its prices. Models that
+don't chat (embeddings, images, speech, safety classifiers) are left out, and loading again adds
+only what is new. The list costs no tokens and proves the key and the address, so it is the
+first step for a new provider: new models have no prices (set them for the usage costs to be
+right), and you deactivate the ones Ora should not use. **Test** then sends a short request to
+the provider's first active model and shows the answer.
 
 The **model catalogue** (`ai.llm`) ships with the current Anthropic and OpenAI models, their
 context windows and list prices (US dollars per million tokens, input, output, cached input and

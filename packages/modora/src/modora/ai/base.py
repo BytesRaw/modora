@@ -24,6 +24,7 @@ from modora.ai.types import (
     Finished,
     Image,
     Message,
+    ModelInfo,
     Part,
     ProviderError,
     Reasoning,
@@ -39,7 +40,7 @@ from modora.ai.types import (
 )
 from modora.tools import json as fast_json
 
-__all__ = ["RETRY_STATUSES", "Provider", "prepare", "server_sent_events"]
+__all__ = ["RETRY_STATUSES", "Provider", "count", "prepare", "server_sent_events"]
 
 RETRY_STATUSES = frozenset({408, 409, 429, 500, 502, 503, 504, 529})
 """Statuses worth another try: timeouts, conflicts, rate limits, overload, server errors."""
@@ -115,6 +116,11 @@ class Provider:
         """Call the model and return the whole response."""
         return collect(self.stream(request))
 
+    def models(self) -> list[ModelInfo]:
+        """The models the provider offers, from its list of models (a request that costs no
+        tokens; it also proves the key and the address). Raises :class:`ProviderError`."""
+        raise ProviderError(f"{self.protocol}: the provider cannot list its models")
+
     # ------------------------------------------------------------ for protocols
     def _events(self, request: Request, caps: Capabilities) -> Iterator[Event]:
         raise NotImplementedError
@@ -127,10 +133,30 @@ class Provider:
         :class:`ProviderError` on an error status, after the retries)."""
         body = fast_json.dumps(payload)
         headers = {"content-type": "application/json", **self._headers()}
+        return self._send("POST", url, body, headers, stream)
+
+    def _get(self, url: str, params: Mapping[str, Any] | None = None) -> Any:
+        """GET ``url`` and return its JSON body (retried like :meth:`_post`)."""
+        response = self._send("GET", url, None, self._headers(), False, params)
+        try:
+            return response.json()
+        except ValueError as exc:
+            raise ProviderError(f"{self.protocol}: {url} did not answer JSON") from exc
+
+    def _send(
+        self,
+        method: str,
+        url: str,
+        body: bytes | None,
+        headers: Mapping[str, str],
+        stream: bool,
+        params: Mapping[str, Any] | None = None,
+    ) -> httpx.Response:
         attempt = 0
         while True:
             try:
-                built = self._client.build_request("POST", url, content=body, headers=headers)
+                built = self._client.build_request(method, url, content=body, headers=headers,
+                                                   params=params)  # fmt: skip
                 response = self._client.send(built, stream=stream)
             except httpx.TransportError as exc:
                 if attempt >= self.max_retries:
@@ -159,6 +185,21 @@ class Provider:
             if found is not None:
                 return min(found, MAX_DELAY)
         return min(self.backoff * (2**attempt) * (0.75 + random.random() / 2), MAX_DELAY)
+
+
+def count(value: Any) -> int | None:
+    """``value`` when it is a positive integer (a token limit in a list of models), else
+    ``None``."""
+    return value if type(value) is int and value > 0 else None
+
+
+def rows_of(body: Any, key: str, protocol: str) -> list[dict[str, Any]]:
+    """The objects of list ``key`` in a JSON ``body`` (raises :class:`ProviderError`
+    when there is no such list)."""
+    rows = body.get(key) if isinstance(body, dict) else None
+    if not isinstance(rows, list):
+        raise ProviderError(f"{protocol}: the list of models has no {key!r}")
+    return [row for row in rows if isinstance(row, dict)]
 
 
 def server_sent_events(response: httpx.Response) -> Iterator[tuple[str, str]]:

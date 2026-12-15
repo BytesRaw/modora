@@ -12,7 +12,7 @@ import base64
 from collections.abc import Iterator
 from typing import Any, ClassVar
 
-from modora.ai.base import Provider, server_sent_events
+from modora.ai.base import Provider, count, rows_of, server_sent_events
 from modora.ai.types import (
     Capabilities,
     Document,
@@ -20,6 +20,7 @@ from modora.ai.types import (
     Finished,
     Image,
     Message,
+    ModelInfo,
     ProviderError,
     Reasoning,
     Request,
@@ -57,6 +58,21 @@ class AnthropicProvider(Provider):
         if self.api_key:
             headers["x-api-key"] = self.api_key
         return headers
+
+    def models(self) -> list[ModelInfo]:
+        found: list[ModelInfo] = []
+        params: dict[str, Any] = {"limit": 1000}
+        while True:  # in pages
+            body = self._get(f"{self.base_url}/v1/models", params)
+            for row in rows_of(body, "data", self.protocol):
+                model = row.get("id")
+                if isinstance(model, str) and model:
+                    found.append(ModelInfo(model, str(row.get("display_name") or model),
+                                           context_window=count(row.get("max_input_tokens")),
+                                           max_output=count(row.get("max_tokens"))))  # fmt: skip
+            if not body.get("has_more") or not body.get("last_id"):
+                return found
+            params = {"limit": 1000, "after_id": body["last_id"]}
 
     def payload(self, request: Request) -> dict[str, Any]:
         """The JSON body of ``request`` (already prepared for the model's capabilities)."""

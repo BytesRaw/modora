@@ -260,8 +260,73 @@ def test_the_provider_test_button(env, fake):
     provider.action_test()
     assert provider.last_test.startswith("OK, Scripted model answered 'Hello!'")
     empty = env["ai.provider"].create({"name": "Empty", "kind": "fake"})
-    with pytest.raises(UserError, match="Add a model"):
+    with pytest.raises(UserError, match="Load Empty's models, or add one"):
         empty.action_test()
+
+
+def _serving(monkeypatch, env, answer):
+    """Providers of this test list their models through ``answer(request)``."""
+    import httpx2 as httpx
+
+    from modora.ai import make_provider
+
+    def client(provider):
+        transport = httpx.MockTransport(answer)
+        return make_provider(provider.kind, api_key="sk-test", base_url=provider.base_url,
+                             client=httpx.Client(transport=transport))  # fmt: skip
+
+    monkeypatch.setattr(type(env["ai.provider"]), "_client", client)
+
+
+def test_load_models_adds_the_chat_models_the_provider_lists(env, users, monkeypatch):
+    import httpx2 as httpx
+
+    listed = {"data": [{"id": "gpt-5.4-mini"}, {"id": "acme/chat-70b", "context_length": 131072},
+                       {"id": "acme/chat-70b"}, {"id": "acme/embed-2"}]}  # fmt: skip
+    _serving(monkeypatch, env, lambda request: httpx.Response(200, json=listed))
+    company = env.company
+    provider = env["ai.provider"].create({"name": "Acme", "kind": "openai",
+                                          "base_url": "https://acme.example/v1",
+                                          "company_id": company.id})  # fmt: skip
+    catalogue = env.ref("ai.llm_gpt_5_4_mini")
+    provider.action_load_models()
+    models = provider.llm_ids
+    assert sorted(models.mapped("model_id")) == ["acme/chat-70b", "gpt-5.4-mini"]
+    new = models.filtered(lambda m: m.model_id == "acme/chat-70b")
+    assert new.kind == "openai" and new.context_window == 131072 and new.active
+    assert new.company_ids == company and "set its prices" in new.note
+    assert catalogue.provider_id == provider and catalogue.price_input == 0.75  # linked, kept
+    assert provider.last_test == ("Loaded 1 new models, linked 1 of the catalogue; 0 already "
+                                  "there; left out 1 that are not chat models.")  # fmt: skip
+    # again: nothing new, nothing twice
+    provider.action_load_models()
+    assert len(provider.llm_ids) == 2
+    assert provider.last_test.startswith("Loaded 0 new models; 2 already there")
+    # a test can use them now
+    assert provider.llm_ids.filtered("active")[:1]
+
+
+def test_load_models_notes_a_failure_and_needs_write_access(env, users, monkeypatch):
+    import httpx2 as httpx
+
+    _serving(monkeypatch, env, lambda request: httpx.Response(
+        401, json={"error": {"message": "Incorrect API key provided."}}))  # fmt: skip
+    provider = env["ai.provider"].create({"name": "Acme", "kind": "openai",
+                                          "base_url": "https://acme.example/v1"})  # fmt: skip
+    provider.action_load_models()
+    assert provider.last_test.startswith("Loading the models failed: openai: HTTP 401")
+    assert not provider.llm_ids
+    _admin, demo, _plain = users
+    with pytest.raises(AccessError):
+        provider.with_user(demo).action_load_models()
+
+
+def test_load_models_of_a_scripted_provider(env):
+    provider = env["ai.provider"].create({"name": "Script", "kind": "fake", "fake_script": ["OK"]})
+    provider.action_load_models()
+    assert provider.llm_ids.mapped("model_id") == ["scripted"]
+    provider.action_test()
+    assert provider.last_test.startswith("OK, scripted answered")
 
 
 def test_retention(env, users, fake):

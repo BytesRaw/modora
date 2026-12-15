@@ -81,6 +81,7 @@ export function useFormRecord(options: {
   const edits = useRef(0);
   const editedAt = useRef(new Map<string, number>());
   const loads = useRef(0); // only the latest load applies
+  const changes = useRef(new Set<Promise<unknown>>()); // onchange calls in flight: save waits
   const justSaved = useRef<number | null>(null); // a new record saved here: no reload needed
   const contextKey = JSON.stringify(context);
   // the spec by value: a parent that rebuilds equal field descriptions must not reload
@@ -122,7 +123,8 @@ export function useFormRecord(options: {
         }
         setValues(defaults);
         setSaved({});
-        setDirty(new Set(Object.keys(defaults)));
+        dirtyRef.current = new Set(Object.keys(defaults));
+        setDirty(dirtyRef.current);
       }
       setRecordId(id);
     } catch (err) {
@@ -169,10 +171,11 @@ export function useFormRecord(options: {
       valuesRef.current = next;
       editedAt.current.set(name, ++edits.current);
       setValues(next);
-      setDirty((names) => new Set(names).add(name));
+      dirtyRef.current = new Set(dirtyRef.current).add(name);
+      setDirty(dirtyRef.current);
       if (!fields[name]?.on_change) return;
       const names = Object.keys(spec).filter((n) => n !== "display_name");
-      call<{ value: Values; warnings?: string[] }>(model, "onchange", {
+      const change = call<{ value: Values; warnings?: string[] }>(model, "onchange", {
         ids: recordId ? [recordId] : [],
         args: [writeValues(next, names.filter((n) => fields[n]?.type !== "one2many")), [name], names],
         context,
@@ -181,14 +184,15 @@ export function useFormRecord(options: {
           const changed = await withNames(result.value, fields, valuesRef.current);
           delete changed[name];
           if (Object.keys(changed).length === 0) return;
-          setValues((current) => ({ ...current, ...changed }));
-          setDirty((all) => {
-            const copy = new Set(all);
-            for (const key of Object.keys(changed)) copy.add(key);
-            return copy;
-          });
+          // the refs too: a save waiting for this call sends what it changed
+          valuesRef.current = { ...valuesRef.current, ...changed };
+          setValues(valuesRef.current);
+          dirtyRef.current = new Set([...dirtyRef.current, ...Object.keys(changed)]);
+          setDirty(dirtyRef.current);
         })
-        .catch((err) => setError(err instanceof Error ? err.message : String(err)));
+        .catch((err) => setError(err instanceof Error ? err.message : String(err)))
+        .finally(() => changes.current.delete(change));
+      changes.current.add(change);
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [fields, model, recordId, spec, writeValues, contextKey],
@@ -196,10 +200,13 @@ export function useFormRecord(options: {
 
   const save = useCallback(async () => {
     setError(null);
-    if (recordId && dirty.size === 0) return recordId;
+    // a change still being computed (Save clicked right after an edit) is saved with it
+    while (changes.current.size) await Promise.allSettled([...changes.current]);
+    const names = dirtyRef.current;
+    if (recordId && names.size === 0) return recordId;
     try {
       const started = edits.current;
-      const payload = writeValues(valuesRef.current, dirty);
+      const payload = writeValues(valuesRef.current, names);
       const [row] = await call<Values[]>(model, "save", {
         ids: recordId ? [recordId] : [],
         args: [payload, spec],
@@ -209,7 +216,8 @@ export function useFormRecord(options: {
       const later = [...editedAt.current].filter(([, at]) => at > started).map(([name]) => name);
       setValues(keepEdits(row, later));
       setSaved(row);
-      setDirty(new Set(later));
+      dirtyRef.current = new Set(later);
+      setDirty(dirtyRef.current);
       if (!recordId) justSaved.current = row.id;
       setRecordId(row.id);
       return row.id as number;
@@ -218,7 +226,7 @@ export function useFormRecord(options: {
       return null;
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [dirty, model, recordId, spec, writeValues, contextKey]);
+  }, [model, recordId, spec, writeValues, contextKey]);
 
   const discard = useCallback(() => {
     if (!recordId) {
@@ -226,7 +234,8 @@ export function useFormRecord(options: {
       return;
     }
     setValues(saved);
-    setDirty(new Set());
+    dirtyRef.current = new Set();
+    setDirty(dirtyRef.current);
     setError(null);
   }, [recordId, saved, load]);
 

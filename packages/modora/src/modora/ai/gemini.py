@@ -14,7 +14,7 @@ from collections.abc import Iterator
 from typing import Any, ClassVar
 from urllib.parse import quote
 
-from modora.ai.base import Provider, server_sent_events
+from modora.ai.base import Provider, count, rows_of, server_sent_events
 from modora.ai.types import (
     Capabilities,
     Document,
@@ -22,6 +22,7 @@ from modora.ai.types import (
     Finished,
     Image,
     Message,
+    ModelInfo,
     Request,
     Response,
     StopReason,
@@ -52,6 +53,23 @@ class GeminiProvider(Provider):
 
     def _headers(self) -> dict[str, str]:
         return {"x-goog-api-key": self.api_key} if self.api_key else {}
+
+    def models(self) -> list[ModelInfo]:
+        found: list[ModelInfo] = []
+        params: dict[str, Any] = {"pageSize": 1000}
+        while True:  # in pages
+            body = self._get(f"{self.base_url}/models", params)
+            for row in rows_of(body, "models", self.protocol):
+                model = str(row.get("name") or "").removeprefix("models/")
+                if model:
+                    methods = row.get("supportedGenerationMethods") or []
+                    found.append(ModelInfo(model, str(row.get("displayName") or model),
+                                           context_window=count(row.get("inputTokenLimit")),
+                                           max_output=count(row.get("outputTokenLimit")),
+                                           chat="generateContent" in methods))  # fmt: skip
+            if not body.get("nextPageToken"):
+                return found
+            params = {"pageSize": 1000, "pageToken": body["nextPageToken"]}
 
     def payload(self, request: Request) -> dict[str, Any]:
         """The JSON body of ``request`` (already prepared for the model's capabilities)."""

@@ -10,10 +10,11 @@ caches long prompt prefixes by itself, so nothing is marked; cached tokens are r
 from __future__ import annotations
 
 import base64
+import re
 from collections.abc import Iterator
 from typing import Any, ClassVar
 
-from modora.ai.base import Provider, server_sent_events
+from modora.ai.base import Provider, count, rows_of, server_sent_events
 from modora.ai.types import (
     Capabilities,
     Document,
@@ -21,6 +22,7 @@ from modora.ai.types import (
     Finished,
     Image,
     Message,
+    ModelInfo,
     Request,
     Response,
     StopReason,
@@ -37,6 +39,11 @@ from modora.tools import json as fast_json
 __all__ = ["OpenAIProvider"]
 
 OPENAI_URL = "https://api.openai.com/v1"
+#: Model ids of OpenAI-compatible lists that are not chat models (the lists don't say).
+NOT_CHAT = re.compile(
+    r"embed|rerank|moderation|whisper|tts|transcri|speech|audio|dall-e|image|video|clip"
+    r"|guard|safety|detect"
+)
 STOP_REASONS: dict[str, StopReason] = {
     "stop": "end", "tool_calls": "tool_calls", "function_call": "tool_calls",
     "length": "max_tokens", "content_filter": "refusal",
@@ -52,6 +59,17 @@ class OpenAIProvider(Provider):
 
     def _headers(self) -> dict[str, str]:
         return {"authorization": f"Bearer {self.api_key}"} if self.api_key else {}
+
+    def models(self) -> list[ModelInfo]:
+        body = self._get(f"{self.base_url}/models")
+        found = []
+        for row in rows_of(body, "data", self.protocol):
+            model = row.get("id")
+            if isinstance(model, str) and model:
+                window = count(row.get("context_window")) or count(row.get("context_length"))
+                found.append(ModelInfo(model, model, context_window=window,
+                                       chat=not NOT_CHAT.search(model.lower())))  # fmt: skip
+        return found
 
     def payload(self, request: Request) -> dict[str, Any]:
         """The JSON body of ``request`` (already prepared for the model's capabilities)."""
