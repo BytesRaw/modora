@@ -84,6 +84,7 @@ public APIs and a patch version (0.x.y) only fixes bugs.
   now fits its content. `pnpm screens` compares every screen in light and dark with its
   picture and runs axe on it (no serious issue), and opens the same screens in Firefox and
   WebKit. New docs page: the web client, with screenshots.
+- The web client has a tab icon (the Modora mark); browsers no longer ask for `/favicon.ico`.
 - **Faster requests:** a verified session or API key is cached per process and checked
   against a session stamp read with the registry sequence (authentication drops from several
   milliseconds to about 0.2 ms per request); pooled PostgreSQL connections are pinged only

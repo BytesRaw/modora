@@ -253,3 +253,12 @@ test("an addon's panel shows beside the app tiles; without one the tiles take th
   const shared = (await tiles.boundingBox())?.width ?? 0;
   expect(shared).toBeLessThan(alone);
 });
+
+test("the page declares its icon, so browsers do not ask for /favicon.ico", async ({ page }) => {
+  await page.goto("/web/login");
+  const href = await page.locator('link[rel="icon"]').getAttribute("href");
+  expect(href).toBeTruthy();
+  const icon = await page.request.get(href as string);
+  expect(icon.status()).toBe(200);
+  expect(icon.headers()["content-type"]).toContain("image/svg+xml");
+});
