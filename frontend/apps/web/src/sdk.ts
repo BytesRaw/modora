@@ -4,7 +4,11 @@
  *
  *     import { registry, type FieldProps } from "@modora/web";
  *     registry.fields.add("stock_badge", StockBadge);
+ *
+ * The component library (`@modora/ui`) comes along, so a widget looks like the rest of the
+ * client: `import { Button, StatusPill } from "@modora/web";`.
  */
 export { call, type FieldInfo, jsonRequest, Registry, RpcError, registry, useSession } from "@modora/core";
 export { evalAttr, evalFlag, evaluate } from "@modora/expr";
 export { type FieldProps, formatNumber, formatValue, type RecordData, selectionLabel, widgetFor } from "@modora/fields";
+export * from "@modora/ui";

@@ -1,0 +1,216 @@
+// SPDX-License-Identifier: Apache-2.0
+/** Rows edited in place (`RecordTable`) and the handle that reorders them (`DragHandle`): by
+ * dragging with the mouse or a finger, or with the keyboard (focus the handle, Alt+Arrow
+ * Up/Down, or Space to pick the row up, the arrows to move it and Space to put it down). The
+ * new position is announced. */
+
+import { type KeyboardEvent, type PointerEvent, type ReactNode, useRef, useState } from "react";
+import { cx } from "./cx";
+import { GripIcon, PlusIcon, TrashIcon } from "./icons";
+
+export interface Column<R> {
+  key: string;
+  header: ReactNode;
+  cell: (row: R, index: number) => ReactNode;
+  align?: "start" | "end";
+  width?: string;
+}
+
+export interface RecordTableProps<R> {
+  label: string;
+  rows: R[];
+  rowKey: (row: R) => string | number;
+  columns: Column<R>[];
+  /** Rows can be reordered: called with the row's old and new index. */
+  onMove?: (from: number, to: number) => void;
+  onRemove?: (row: R, index: number) => void;
+  onAdd?: () => void;
+  addLabel?: string;
+  readOnly?: boolean;
+  /** What a row is called in announcements and button labels ("line"). */
+  rowName?: string;
+  empty?: ReactNode;
+  className?: string;
+}
+
+export function RecordTable<R>({
+  label,
+  rows,
+  rowKey,
+  columns,
+  onMove,
+  onRemove,
+  onAdd,
+  addLabel = "Add a line",
+  readOnly = false,
+  rowName = "line",
+  empty,
+  className,
+}: RecordTableProps<R>) {
+  const body = useRef<HTMLTableSectionElement>(null);
+  const [dragging, setDragging] = useState<number | null>(null);
+  const [target, setTarget] = useState<number | null>(null);
+  const [announce, setAnnounce] = useState("");
+  const movable = Boolean(onMove) && !readOnly;
+
+  const rowAt = (clientY: number): number => {
+    const items = Array.from(body.current?.querySelectorAll<HTMLTableRowElement>(":scope > tr") ?? []);
+    for (let i = 0; i < items.length; i++) {
+      const box = items[i].getBoundingClientRect();
+      if (clientY < box.top + box.height / 2) return i;
+    }
+    return Math.max(0, items.length - 1);
+  };
+
+  const move = (from: number, to: number) => {
+    if (from === to || to < 0 || to >= rows.length) return;
+    onMove?.(from, to);
+    setAnnounce(`${capital(rowName)} moved to position ${to + 1} of ${rows.length}.`);
+    requestAnimationFrame(() => body.current?.querySelectorAll<HTMLElement>(".md-drag-handle")[to]?.focus());
+  };
+
+  return (
+    <div className={cx("md-record-table", className)}>
+      <table aria-label={label}>
+        <thead>
+          <tr>
+            {movable ? <th className="md-col-handle" aria-label="Order" /> : null}
+            {columns.map((column) => (
+              <th key={column.key} style={{ width: column.width }} className={column.align === "end" ? "md-num" : undefined}>
+                {column.header}
+              </th>
+            ))}
+            {onRemove && !readOnly ? <th className="md-col-actions" aria-label="Actions" /> : null}
+          </tr>
+        </thead>
+        <tbody ref={body}>
+          {rows.map((row, index) => (
+            <tr
+              key={rowKey(row)}
+              className={cx(dragging === index && "md-row-moving", target === index && dragging !== null && dragging !== index && "md-row-target")}
+            >
+              {movable ? (
+                <td className="md-col-handle">
+                  <DragHandle
+                    label={`Move ${rowName} ${index + 1}`}
+                    onKeyMove={(delta) => move(index, index + delta)}
+                    onDragStart={() => {
+                      setDragging(index);
+                      setTarget(index);
+                    }}
+                    onDragMove={(y) => setTarget(rowAt(y))}
+                    onDragEnd={(y) => {
+                      const to = rowAt(y);
+                      setDragging(null);
+                      setTarget(null);
+                      move(index, to);
+                    }}
+                    onDragCancel={() => {
+                      setDragging(null);
+                      setTarget(null);
+                    }}
+                  />
+                </td>
+              ) : null}
+              {columns.map((column) => (
+                <td key={column.key} className={column.align === "end" ? "md-num" : undefined}>
+                  {column.cell(row, index)}
+                </td>
+              ))}
+              {onRemove && !readOnly ? (
+                <td className="md-col-actions">
+                  <button
+                    type="button"
+                    className="md-icon-btn md-icon-btn-danger md-row-remove"
+                    aria-label={`Delete ${rowName} ${index + 1}`}
+                    title="Delete"
+                    onClick={() => onRemove(row, index)}
+                  >
+                    <TrashIcon size={18} />
+                  </button>
+                </td>
+              ) : null}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {!rows.length && empty ? <div className="md-record-table-empty">{empty}</div> : null}
+      {onAdd && !readOnly ? (
+        <button type="button" className="md-btn md-btn-link md-record-table-add" onClick={onAdd}>
+          <PlusIcon size={18} />
+          {addLabel}
+        </button>
+      ) : null}
+      <span className="md-visually-hidden" aria-live="assertive">
+        {announce}
+      </span>
+    </div>
+  );
+}
+
+function capital(text: string): string {
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+export interface DragHandleProps {
+  label: string;
+  /** Move by the keyboard: -1 up, +1 down. */
+  onKeyMove?: (delta: number) => void;
+  onDragStart?: () => void;
+  /** The pointer's vertical position while dragging. */
+  onDragMove?: (clientY: number) => void;
+  onDragEnd?: (clientY: number) => void;
+  onDragCancel?: () => void;
+  disabled?: boolean;
+}
+
+export function DragHandle({ label, onKeyMove, onDragStart, onDragMove, onDragEnd, onDragCancel, disabled = false }: DragHandleProps) {
+  const [lifted, setLifted] = useState(false);
+  const pointer = useRef<number | null>(null);
+  const onKeyDown = (event: KeyboardEvent) => {
+    if (disabled) return;
+    if (event.key === " " || event.key === "Enter") {
+      event.preventDefault();
+      setLifted((value) => !value);
+    } else if ((event.key === "ArrowUp" || event.key === "ArrowDown") && (lifted || event.altKey)) {
+      event.preventDefault();
+      onKeyMove?.(event.key === "ArrowUp" ? -1 : 1);
+    } else if (event.key === "Escape" && lifted) {
+      setLifted(false);
+    }
+  };
+  const onPointerDown = (event: PointerEvent<HTMLButtonElement>) => {
+    if (disabled || event.button !== 0) return;
+    event.preventDefault();
+    pointer.current = event.pointerId;
+    event.currentTarget.setPointerCapture(event.pointerId);
+    onDragStart?.();
+  };
+  return (
+    <button
+      type="button"
+      className={cx("md-drag-handle", lifted && "md-lifted")}
+      aria-label={label}
+      aria-pressed={lifted}
+      aria-roledescription="drag handle"
+      aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
+      title={`${label} (drag, or Alt+Arrow keys)`}
+      disabled={disabled}
+      onKeyDown={onKeyDown}
+      onBlur={() => setLifted(false)}
+      onPointerDown={onPointerDown}
+      onPointerMove={(event) => pointer.current === event.pointerId && onDragMove?.(event.clientY)}
+      onPointerUp={(event) => {
+        if (pointer.current !== event.pointerId) return;
+        pointer.current = null;
+        onDragEnd?.(event.clientY);
+      }}
+      onPointerCancel={() => {
+        pointer.current = null;
+        onDragCancel?.();
+      }}
+    >
+      <GripIcon size={16} />
+    </button>
+  );
+}

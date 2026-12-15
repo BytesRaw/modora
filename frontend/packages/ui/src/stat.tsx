@@ -1,0 +1,35 @@
+// SPDX-License-Identifier: Apache-2.0
+/** Related-record buttons of a form (`StatButton`): an icon, a count and a label, opening
+ * the related records; a row of them is a `StatBar` that scrolls sideways on small screens. */
+
+import type { ButtonHTMLAttributes, ComponentType, ReactNode } from "react";
+import { cx } from "./cx";
+import type { IconProps } from "./icons";
+
+export interface StatButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, "children" | "value"> {
+  icon?: ComponentType<IconProps>;
+  /** The number or value shown large; null while it loads. */
+  value: ReactNode;
+  label: string;
+}
+
+export function StatButton({ icon: Icon, value, label, className, type = "button", ...rest }: StatButtonProps) {
+  const loading = value === null || value === undefined;
+  return (
+    <button type={type} className={cx("md-stat", className)} aria-busy={loading || undefined} {...rest}>
+      {Icon ? <Icon size={22} /> : null}
+      <span className="md-stat-text">
+        <span className="md-stat-value">{loading ? "–" : value}</span>
+        <span className="md-stat-label">{label}</span>
+      </span>
+    </button>
+  );
+}
+
+export function StatBar({ children, label = "Related records", className }: { children: ReactNode; label?: string; className?: string }) {
+  return (
+    <div className={cx("md-stat-bar", className)} role="group" aria-label={label}>
+      {children}
+    </div>
+  );
+}

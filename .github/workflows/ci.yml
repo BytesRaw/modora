@@ -166,6 +166,10 @@ jobs:
         working-directory: frontend
       - run: pnpm e2e
         working-directory: frontend
+      - name: component gallery (screenshots, keyboard, narrow screens)
+        if: matrix.db == 'sqlite'
+        run: pnpm gallery-test
+        working-directory: frontend
       - uses: actions/upload-artifact@v7
         if: failure()
         with:

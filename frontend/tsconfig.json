@@ -23,5 +23,5 @@
       "@modora/web": ["./apps/web/src/sdk.ts"]
     }
   },
-  "include": ["packages/*/src", "packages/*/test", "apps/web/src", "apps/web/vite.config.ts", "e2e", "vitest.config.ts", "playwright.config.ts"]
+  "include": ["packages/*/src", "packages/*/test", "apps/web/src", "apps/web/vite.config.ts", "e2e", "e2e-gallery", "playwright.gallery.config.ts", "vitest.config.ts", "vitest.setup.ts", "playwright.config.ts"]
 }

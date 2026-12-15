@@ -13,6 +13,12 @@ public APIs and a patch version (0.x.y) only fixes bugs.
   material over a wallpaper that follows the theme, and switching between light and dark is
   animated (not with reduced motion or slow graphics). Users choose clear or tinted glass in
   the user menu or their profile (`auth.user.glass`). The Inter font is served by the client.
+- **Component library** (P16.2): `@modora/ui` holds the client's base components (buttons,
+  segmented controls and tabs, text, number, duration and rich-text inputs, switches, check
+  boxes, date picker, combobox and tags, editable tables with drag handles, file and image
+  fields, avatars, status pills and steps, menus, dialogs, sheets and toasts), each usable by
+  keyboard and screen reader. Addon widgets import them from `@modora/web`. `pnpm dev` serves a
+  gallery of every component in each state, checked by screenshot tests in light and dark.
 - **Faster requests:** a verified session or API key is cached per process and checked
   against a session stamp read with the registry sequence (authentication drops from several
   milliseconds to about 0.2 ms per request); pooled PostgreSQL connections are pinged only
