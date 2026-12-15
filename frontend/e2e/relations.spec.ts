@@ -40,38 +40,52 @@ test.beforeEach(async ({ page }) => {
 test("a company and tags by keyboard alone, with one search per pause", async ({ page }) => {
   await page.goto("/web/contacts/new");
   await page.getByLabel("Name", { exact: true }).fill("Keyboard Kim");
-  const searches = countCalls(page, "name_search");
+  const method = "contact.contact/name_search";
+  const searches = countCalls(page, method);
+  const searched = (text: string) =>
+    page.waitForResponse((r) => r.url().endsWith(`/${method}`) && (r.request().postData() ?? "").includes(`"${text}"`));
   const company = page.getByRole("combobox", { name: "Company" });
+  const opened = searched("");
   await company.focus(); // the list opens with the first companies: one search
+  await opened;
   await expect(page.getByRole("listbox", { name: "Company" })).toBeVisible();
+  expect(searches()).toBe(1);
+  const typed = searched("Bluefin");
   await company.fill("Bluefin"); // one more after the pause
+  await typed;
   await expect(page.getByRole("option", { name: "Bluefin Logistics", exact: true })).toBeVisible();
-  await expect.poll(searches).toBe(2);
+  expect(searches()).toBe(2);
   await company.press("Enter"); // the first match
   await expect(company).toHaveValue("Bluefin Logistics");
 
   // a tag that does not exist yet: "Create" with the arrow keys and Enter
+  const friend = `Keyboard friend ${Date.now().toString(36)}`; // new on every run
   const tags = page.getByRole("combobox", { name: "Tags" });
   await tags.focus();
-  await tags.pressSequentially("Keyboard friend", { delay: 10 });
-  const create = page.getByRole("option", { name: 'Create "Keyboard friend"' });
+  const tagSearch = page.waitForResponse(
+    (r) => r.url().endsWith("/contact.tag/name_search") && (r.request().postData() ?? "").includes(`"${friend}"`),
+  );
+  await tags.pressSequentially(friend, { delay: 10 });
+  await tagSearch; // the rows of the whole name, not of a part typed so far
+  const create = page.getByRole("option", { name: `Create "${friend}"` });
   await expect(create).toBeVisible();
   while ((await create.getAttribute("aria-selected")) !== "true") await tags.press("ArrowDown");
   await tags.press("Enter");
-  await expect(page.locator(".md-chip", { hasText: "Keyboard friend" })).toBeVisible();
-  // Backspace in the empty input takes the last tag off again, Escape leaves the list
+  const chip = page.locator(".md-chip", { hasText: friend });
+  await expect(chip).toBeVisible();
+  // Backspace in the empty input takes the last tag off again
   await tags.press("Backspace");
-  await expect(page.locator(".md-chip", { hasText: "Keyboard friend" })).toHaveCount(0);
-  await tags.pressSequentially("Keyboard", { delay: 10 });
-  await expect(page.getByRole("option", { name: "Keyboard friend", exact: true })).toBeVisible();
+  await expect(chip).toHaveCount(0);
+  await tags.pressSequentially(friend, { delay: 10 });
+  await expect(page.getByRole("option", { name: friend, exact: true })).toBeVisible();
   await tags.press("Enter");
-  await expect(page.locator(".md-chip", { hasText: "Keyboard friend" })).toBeVisible();
+  await expect(chip).toBeVisible();
 
   await page.getByRole("button", { name: "Save" }).click();
   await expect(page).toHaveURL(/\/web\/contacts\/\d+$/);
   await page.reload();
   await expect(page.getByRole("combobox", { name: "Company" })).toHaveValue("Bluefin Logistics");
-  await expect(page.locator(".md-chip", { hasText: "Keyboard friend" })).toBeVisible();
+  await expect(page.locator(".md-chip", { hasText: friend })).toBeVisible();
 });
 
 test("create and edit a company in a dialog, open it from the field, search more", async ({ page }) => {
