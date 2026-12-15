@@ -46,7 +46,7 @@ test("addresses name the actions opened in turn and survive a reload", async ({ 
   await login(page, "admin", "admin");
   await page.locator(".md-app-tile", { hasText: "Contacts" }).click();
   await expect(page).toHaveURL(/\/web\/contacts$/);
-  await page.locator(".md-switcher").getByRole("button", { name: "List" }).click();
+  await page.locator(".md-switcher").getByRole("radio", { name: "List" }).click();
   await expect(page).toHaveURL(/\/web\/contacts\?view=list$/);
   await page.locator("tr.md-record", { hasText: "Jonas Weber" }).click();
   await expect(page).toHaveURL(/\/web\/contacts\/\d+$/);
@@ -224,10 +224,14 @@ test("the shell fits phones, tablets and desktops, with and without Ora", async 
       await expect(page.locator(".md-form-title")).toHaveText("Jonas Weber");
       await expectNoSidewaysScroll(page, `form, ${label}`);
       if (ora && width >= 1240) {
-        // the content moves aside: the panel covers none of it
-        const stage = await page.locator(".md-main").boundingBox();
-        const side = await panel.boundingBox();
-        expect(stage && side && stage.x + stage.width <= side.x).toBeTruthy();
+        // the content moves aside (an animation): then the panel covers none of it
+        await expect
+          .poll(async () => {
+            const stage = await page.locator(".md-main").boundingBox();
+            const side = await panel.boundingBox();
+            return Boolean(stage && side && stage.x + stage.width <= side.x);
+          })
+          .toBe(true);
       }
     }
   }
