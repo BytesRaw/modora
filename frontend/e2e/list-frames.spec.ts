@@ -3,8 +3,9 @@
  * PLAN P16.6: scrolling a list of 10,000 rows drops no more frames with the glass look than
  * with the old one. Both are measured in this run, in turn, on the same page: the old look is
  * the client's stylesheet as built at P16.5 (`fixtures/look-p16.5.css`), put in place of the
- * current one. Four rounds each; the medians are compared, with the 15% by which the same look
- * varies between rounds on a shared machine.
+ * current one. Six rounds each; the medians are compared, with the 20% by which the medians of
+ * the same build differ between runs on a shared machine (four rounds at 15% failed one run
+ * in two with no change to the client).
  */
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -109,10 +110,10 @@ test("10,000 rows scroll with no more dropped frames than the old look", async (
     await expect(page.locator("tr.md-record").first()).toContainText(`${PREFIX} 00001`, { timeout: 60_000 });
 
     // in turn, so a busy machine weighs on both alike; the medians are compared, with the
-    // 15% that the same look varies between rounds on a shared machine
+    // 20% that the same build's medians vary between runs on a shared machine
     const glass: number[] = [];
     const old: number[] = [];
-    for (let round = 0; round < 4; round++) {
+    for (let round = 0; round < 6; round++) {
       await useLook(page, "glass");
       glass.push(await scrollFrames(page));
       await useLook(page, "old");
@@ -121,7 +122,7 @@ test("10,000 rows scroll with no more dropped frames than the old look", async (
     await useLook(page, "glass");
     test.info().annotations.push({ type: "dropped frames", description: JSON.stringify({ glass, old }) });
     console.log(`dropped frames while scrolling ${ROWS} rows: glass ${glass.join(", ")}; old ${old.join(", ")}`);
-    expect(median(glass), `dropped frames: glass ${glass}, old ${old}`).toBeLessThanOrEqual(median(old) * 1.15 + 2);
+    expect(median(glass), `dropped frames: glass ${glass}, old ${old}`).toBeLessThanOrEqual(median(old) * 1.2 + 2);
   } finally {
     const ids = await rpc(request, "contact.contact", "search", [[["name", "=like", `${PREFIX} %`]]]);
     if (ids.length) await rpc(request, "contact.contact", "unlink", [], ids);
