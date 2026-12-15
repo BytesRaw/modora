@@ -192,6 +192,7 @@ class Server:
             addons_path=self.config.addons_path, data_dir=self.config.data_dir
         )
         self.debug = "debug" in self.config.dev
+        self.slow_seconds = max(0, int(self.config.log_slow_ms)) / 1000
         self._lock = threading.Lock()
         self._nodb_routes: RouteMap | None = None
         self.bus = BusHubs()
@@ -415,14 +416,25 @@ class Server:
         endpoint = req.endpoint
         assert endpoint is not None
         token = current_request.set(req)
+        started = time.monotonic()
+        response: Response | None = None
         try:
             if endpoint.auth == "none" or req.registry is None:
                 result = endpoint.call(self._arguments(req))
-                return self._finish(req, endpoint, result)
-            return self._in_transaction(req, endpoint)
+                response = self._finish(req, endpoint, result)
+            else:
+                response = self._in_transaction(req, endpoint)
+            return response
         except Exception as exc:
-            return self._error_response(exc, endpoint, req.httprequest)
+            response = self._error_response(exc, endpoint, req.httprequest)
+            return response
         finally:
+            elapsed = time.monotonic() - started
+            if self.slow_seconds and elapsed >= self.slow_seconds:
+                _logger.warning(
+                    "%s %s: slow request, %.0f ms (status %s)", req.method, req.path,
+                    elapsed * 1000, response.status_code if response is not None else "-",
+                )  # fmt: skip
             current_request.reset(token)
 
     def _in_transaction(self, req: Request, endpoint: Endpoint) -> Response:
@@ -579,8 +591,9 @@ class Server:
             _logger.error(
                 "%s %s failed", http.method, http.url.path, exc_info=(type(exc), exc, exc.__traceback__)
             )  # fmt: skip
-        else:
-            _logger.debug("%s %s: %s %s", http.method, http.url.path, info.status, info.message)
+        else:  # refused requests are worth a line: they are what users run into
+            _logger.info("%s %s: %s %s: %s", http.method, http.url.path, info.status, info.type,
+                         info.message)  # fmt: skip
         wants_json = endpoint is None or endpoint.type == "json"
         if endpoint is None:
             accept = http.headers.get("accept", "")
@@ -613,6 +626,9 @@ def create_app(config: Config | None = None, *, server: Server | None = None) ->
         if config is None:
             raw = os.environ.get(CONFIG_ENV)
             config = Config.load(fast_json.loads(raw)) if raw else Config.load()
+            from modora.log import setup_logging
+
+            setup_logging(config)  # a worker process of `modora run`: log like the CLI
         server = Server(config)
     return server.app()
 

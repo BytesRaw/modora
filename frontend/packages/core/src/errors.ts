@@ -1,0 +1,51 @@
+// SPDX-License-Identifier: Apache-2.0
+/**
+ * Errors of the browser sent to the server log (`POST /web/client/error`, logger
+ * `modora.client`), so problems seen only in the client are found with the server's own.
+ * Requests the server refused are logged there already and are not sent again. Each message
+ * is sent once per page, and at most {@link MAX_REPORTS} in all.
+ */
+
+import { connection, jsonRequest, RpcError } from "./rpc";
+
+export const MAX_REPORTS = 20;
+const sent = new Set<string>();
+
+export type ClientErrorKind = "error" | "rejection" | "render";
+
+function describe(error: unknown): { message: string; stack: string } {
+  if (error instanceof Error) return { message: `${error.name}: ${error.message}`, stack: error.stack ?? "" };
+  if (typeof error === "string") return { message: error, stack: "" };
+  try {
+    return { message: JSON.stringify(error) ?? String(error), stack: "" };
+  } catch {
+    return { message: String(error), stack: "" };
+  }
+}
+
+/** Send `error` to the server log (once a user is signed in; never throws). */
+export function reportClientError(kind: ClientErrorKind, error: unknown, extra = ""): void {
+  if (error instanceof RpcError) return; // the server logged it when it answered
+  if (!connection.csrfToken || sent.size >= MAX_REPORTS) return;
+  const { message, stack } = describe(error);
+  if (!message || sent.has(message)) return;
+  sent.add(message);
+  jsonRequest("/web/client/error", {
+    kind,
+    message,
+    url: window.location.pathname + window.location.search,
+    stack: [stack, extra].filter(Boolean).join("\n"),
+  }).catch(() => {
+    /* the report is best effort: a failing server must not loop */
+  });
+}
+
+/** Report uncaught errors and unhandled promise rejections of the page. */
+export function installErrorReporting(): void {
+  window.addEventListener("error", (event) => {
+    // resource load errors (an image, a script) carry no error object: not ours to report
+    if (event.error !== undefined && event.error !== null) reportClientError("error", event.error);
+    else if (event.message) reportClientError("error", event.message, `${event.filename}:${event.lineno}`);
+  });
+  window.addEventListener("unhandledrejection", (event) => reportClientError("rejection", event.reason));
+}

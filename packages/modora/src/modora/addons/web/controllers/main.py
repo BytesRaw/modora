@@ -12,6 +12,9 @@
   copy next to it (``<name>.br``, ``<name>.gz``, written by the client build) is sent as that
   copy when the browser accepts its encoding;
 * ``GET /``: redirects to ``/web``;
+* ``POST /web/client/error``: an error of the signed-in user's browser (an uncaught exception,
+  a failed request), written to the server log (``modora.client``), so problems seen only in
+  the browser show up beside the server's own;
 * the session info (``/web/session/info`` and login) lists ``assets``: the prebuilt modules
   ``static/dist/*.js`` of the other installed addons, which the client imports at start so
   their widgets register (ARCHITECTURE §10).
@@ -22,6 +25,7 @@ chosen.
 
 from __future__ import annotations
 
+import logging
 import mimetypes
 from pathlib import Path
 from typing import Any
@@ -33,6 +37,7 @@ from modora.addons.base.models.sys_ui import RESERVED_PATHS
 from modora.http import Controller, NotFound, request, route
 from modora.modules.discovery import import_addon
 
+_client_logger = logging.getLogger("modora.client")
 _IMMUTABLE = "public, max-age=31536000, immutable"
 _REVALIDATE = "no-cache"
 _UNBUILT = (
@@ -155,3 +160,21 @@ class WebSession(SessionController):
         info = super().info()
         info["assets"] = addon_assets(list(request.env.registry.modules))
         return info
+
+
+def _clip(value: Any, size: int) -> str:
+    text = value if isinstance(value, str) else ""
+    return text if len(text) <= size else text[:size] + "…"
+
+
+class ClientErrors(Controller):
+    @route("/web/client/error", type="json", auth="user", methods=["POST"])
+    def error(self, message: Any = None, kind: Any = None, url: Any = None,
+              stack: Any = None) -> None:  # fmt: skip
+        """Log an error the client ran into (``kind``: ``error``, ``rejection``, ``render``,
+        ``rpc``), with the page it happened on and the stack when there is one."""
+        lines = [f"{_clip(kind, 20) or 'error'} on {_clip(url, 300) or '?'}: "
+                 f"{_clip(message, 2000) or '(no message)'}"]  # fmt: skip
+        if stack := _clip(stack, 4000):
+            lines.append(stack)
+        _client_logger.warning("%s", "\n".join(lines))

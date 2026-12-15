@@ -21,6 +21,7 @@ __all__ = [
     "TransactionCase",
     "assert_query_count",
     "make_pdf",
+    "make_png",
     "rollback_env",
     "run_jobs",
     "tagged",
@@ -132,3 +133,23 @@ def make_pdf(*lines: str) -> bytes:
         start,
     )
     return data
+
+
+def make_png(
+    width: int = 32, height: int = 32, rgb: tuple[int, int, int] = (40, 120, 200)
+) -> bytes:
+    """A valid PNG of one colour, for tests that set or show images."""
+    import struct
+    import zlib
+
+    def chunk(kind: bytes, data: bytes) -> bytes:
+        crc = zlib.crc32(kind + data) & 0xFFFFFFFF
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", crc)
+
+    row = b"\x00" + bytes(rgb) * width
+    return (
+        b"\x89PNG\r\n\x1a\n"
+        + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0))
+        + chunk(b"IDAT", zlib.compress(row * height))
+        + chunk(b"IEND", b"")
+    )

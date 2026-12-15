@@ -26,6 +26,8 @@ interface Proposed {
   summary: string;
   state: "pending" | "approved" | "declined" | "done" | "failed";
   tool: string;
+  /** Pictures the change sets, shown instead of their bytes. */
+  images?: { label: string; src: string }[];
 }
 
 interface ChatMessage {
@@ -397,6 +399,16 @@ function ActionCard({ action, onDecide }: { action: Proposed; onDecide: (action:
   return (
     <section className="md-ora-card" aria-label="Proposed change" data-state={action.state}>
       <pre className="md-ora-summary">{action.summary}</pre>
+      {action.images?.length ? (
+        <div className="md-ora-images">
+          {action.images.map((image, i) => (
+            <figure key={i}>
+              <img src={image.src} alt={image.label} />
+              <figcaption>{image.label}</figcaption>
+            </figure>
+          ))}
+        </div>
+      ) : null}
       {action.state === "pending" ? (
         <div className="md-ora-card-buttons">
           <button type="button" className="md-button md-primary" onClick={() => onDecide(action, "approve")}>

@@ -8,10 +8,8 @@ whole interface. A stub exits with status 2 and names the PLAN task that impleme
 from __future__ import annotations
 
 import contextlib
-import logging
 import os
 import shutil
-import sys
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Annotated, Any
@@ -21,6 +19,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from modora import __version__
 from modora.config import OPTIONS, Config, ConfigError
+from modora.log import setup_logging
 
 app = typer.Typer(
     name="modora",
@@ -80,32 +79,6 @@ def load_config(ctx: typer.Context, **cli: Any) -> Config:
     except ConfigError as exc:
         typer.echo(f"error: {exc}", err=True)
         raise typer.Exit(1) from None
-
-
-class _StderrHandler(logging.StreamHandler):  # type: ignore[type-arg]
-    """Writes to the current ``sys.stderr`` (which test runners replace per command)."""
-
-    @property
-    def stream(self) -> Any:  # type: ignore[override]
-        return sys.stderr
-
-    @stream.setter
-    def stream(self, value: Any) -> None:
-        pass
-
-
-def setup_logging(config: Config) -> None:
-    """Send log records of ``config.log_level`` and above to standard error."""
-    root = logging.getLogger()
-    handler = next((h for h in root.handlers if isinstance(h, _StderrHandler)), None)
-    if handler is None:
-        handler = _StderrHandler()
-        handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(name)s: %(message)s"))
-        root.addHandler(handler)
-    level = getattr(logging, str(config.log_level).upper(), None)
-    if not isinstance(level, int):
-        raise ConfigError(f"log_level: unknown level {config.log_level!r}")
-    root.setLevel(level)
 
 
 def _fail(message: str) -> None:

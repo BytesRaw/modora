@@ -215,7 +215,20 @@ take the time if a database becomes slow.
 
 Modora logs to standard error (`log_level`: `info` in production, `debug` for a
 diagnosis, which also logs every request). systemd's journal and Docker collect it; forward
-it from there to your log system.
+it from there to your log system. Each line reads
+`<time> <pid> <LEVEL> <logger> <database> uid=<user>: <message>` (`-` outside a request).
+Worth watching:
+
+* `ERROR`: unexpected failures with their traceback (requests answered 500, failed jobs);
+* `modora.http` at `INFO`: requests the server refused (`POST /rpc/…: 422 ValidationError: …`),
+  and at `WARNING` requests slower than `log_slow_ms` (2000 ms; 0 turns it off);
+* `modora.client` at `WARNING`: errors of signed-in users' browsers (uncaught exceptions,
+  failed renders), sent to `POST /web/client/error`.
+
+```bash
+journalctl -u modora --since "1 hour ago" -p warning     # warnings and errors only
+journalctl -u modora --since today | grep -E "ERROR|WARNING|modora.http .*: [45][0-9][0-9]"
+```
 
 ### Secrets
 

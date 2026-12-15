@@ -13,18 +13,25 @@ function readBase64(file: File): Promise<string> {
   });
 }
 
-function contentUrl({ record, name }: FieldProps): string | null {
-  return record.id ? `/web/content/${record.model}/${record.id}/${name}` : null;
+/** The address of the stored content; `write_date` (read with file fields) versions it, so
+ * the browser fetches it again once the record changed (saved here, by Ora or elsewhere). */
+function contentUrl({ record, name }: FieldProps, download = false): string | null {
+  if (!record.id) return null;
+  const query = new URLSearchParams();
+  if (record.values.write_date) query.set("v", String(record.values.write_date));
+  if (download) query.set("download", "1");
+  const search = query.toString();
+  return `/web/content/${record.model}/${record.id}/${name}${search ? `?${search}` : ""}`;
 }
 
 export function BinaryField(props: FieldProps) {
   const { readonly, onChange, value, name, field } = props;
-  const url = contentUrl(props);
+  const url = contentUrl(props, true);
   const pending = typeof value === "string" && value.length > 0;
   return (
     <span className="md-binary">
       {url && !pending ? (
-        <a href={`${url}?download=1`} className="md-link">
+        <a href={url} className="md-link">
           Download
         </a>
       ) : null}

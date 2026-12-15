@@ -21,6 +21,7 @@ from modora.exceptions import ValidationError
 from modora.orm import api, fields, models
 from modora.orm.domains import And, Cond, Node, Or, RecordsOf
 from modora.tools.filestore import FileStore, checksum, store_dir
+from modora.tools.images import image_info
 
 ATTACHMENT_TYPES = [("binary", "File"), ("url", "URL")]
 
@@ -47,6 +48,8 @@ def _guess_mimetype(name: str | None, content: bytes) -> str:
     for magic, mimetype in signatures.items():
         if content.startswith(magic):
             return mimetype
+    if image := image_info(content):  # WebP
+        return image.mimetype
     return "application/octet-stream"
 
 

@@ -262,7 +262,7 @@ class JobRunner:
                 try:
                     perform(cr, job_id)
                     cr.commit()
-                    _logger.info("job %s done", job_id)
+                    _logger.debug("job %s done", job_id)
                     return "done"
                 except Exception as exc:
                     cr.rollback()
@@ -273,7 +273,7 @@ class JobRunner:
                     state = record_failure(cr, job_id, exc)
                     cr.commit()
                     log = _logger.error if state == "failed" else _logger.warning
-                    log("job %s failed (%s): %s", job_id, state, exc)
+                    log("job %s failed (%s): %s", job_id, state, exc, exc_info=exc)
                     return state
         finally:
             cr.close()

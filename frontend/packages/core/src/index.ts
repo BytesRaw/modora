@@ -2,6 +2,7 @@
 export * from "./actions";
 export * from "./address";
 export * from "./bus";
+export * from "./errors";
 export * from "./registry";
 export * from "./rpc";
 export * from "./screen";

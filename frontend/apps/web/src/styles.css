@@ -404,6 +404,10 @@ input[type="file"]::file-selector-button { margin-right: 8px; padding: 4px 10px;
 .md-ora-card[data-state="pending"] { border-color: var(--md-primary); }
 .md-ora-summary { margin: 0 0 8px; font: inherit; font-size: 13px; white-space: pre-wrap; }
 .md-ora-card-buttons { display: flex; gap: 8px; }
+.md-ora-images { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 8px; }
+.md-ora-images figure { margin: 0; }
+.md-ora-images img { display: block; max-width: 160px; max-height: 160px; border: 1px solid var(--md-border); border-radius: var(--md-radius); background: repeating-conic-gradient(var(--md-border) 0 25%, transparent 0 50%) 0 0 / 12px 12px; }
+.md-ora-images figcaption { font-size: 12px; color: var(--md-muted); }
 .md-ora-state { font-size: 12px; font-weight: 650; color: var(--md-muted); }
 .md-ora-card[data-state="done"] .md-ora-state { color: var(--md-success-text); }
 .md-ora-card[data-state="failed"] .md-ora-state { color: var(--md-danger); }

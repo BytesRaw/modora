@@ -12,11 +12,15 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 import sqlalchemy as sa
 
 from modora import ui, view
+from modora.addons.ai.tools import preview_images
 from modora.addons.base.models.sys_privacy import scrub
 from modora.ai import Message, ToolCall, ToolResult
 from modora.exceptions import AccessError, MissingError, UserError
 from modora.orm import api, fields, models
 from modora.tools.html import text_to_html
+
+IMAGE_TOOLS = frozenset({"create_record", "update_records"})
+"""Tools whose proposed changes may carry images to show on the card."""
 
 ROLES = [("user", "User"), ("assistant", "Ora"), ("tool", "Tool results")]
 NOT_RUN = "Not run: the conversation moved on."
@@ -188,7 +192,9 @@ class AiChat(models.Model):
                     action = by_call.get(call.id)
                     if action:
                         proposed.append({"id": action.id, "summary": action.summary or "",
-                                         "state": action.state, "tool": action.tool})  # fmt: skip
+                                         "state": action.state, "tool": action.tool,
+                                         "images": preview_images(self.env, action.arguments or {})
+                                         if action.tool in IMAGE_TOOLS else []})  # fmt: skip
             if message.content or proposed:
                 messages.append({"id": message.id, "role": message.role,
                                  "content": message.content or "", "actions": proposed})  # fmt: skip

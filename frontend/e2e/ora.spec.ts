@@ -82,3 +82,45 @@ test("Ora answers about the open order and applies an approved change", async ({
   await expect(page.getByRole("complementary", { name: "Ora" })).toHaveCount(0);
   await rpc(request, "shop.order", "unlink", [], [orderId]); // other tests count the orders
 });
+
+test("Ora's proposed image shows as a picture, and the form shows it once approved", async ({ page }) => {
+  await login(page);
+  const request = page.request;
+  const [contactId] = await rpc(request, "contact.contact", "create", [[{ name: "Pictured Person" }]]);
+  // a real 24x24 PNG (Ora refuses made-up placeholder pixels)
+  const png =
+    "iVBORw0KGgoAAAANSUhEUgAAABgAAAAYCAIAAABvFaqvAAAAH0lEQVR4nGO4Y2NDFcQwatCoQaMGjRo0atCoQQNvEADETf0fnHzjMQAAAABJRU5ErkJggg==";
+  const script = [
+    { tool: "update_records", arguments: { model: "contact.contact", ids: [contactId], values: { image: png } } },
+    "The picture is set.",
+  ];
+  const [providerId] = await rpc(request, "ai.provider", "create", [[{ name: "Ora image script", kind: "fake", fake_script: script }]]);
+  const [llmId] = await rpc(request, "ai.llm", "create", [
+    [{ name: "Ora image scripted", model_id: "ora-img", kind: "fake", provider_id: providerId }],
+  ]);
+  const settings = await rpc(request, "sys.settings", "create", [[{ ai_llm_agent: llmId }]]);
+  await rpc(request, "sys.settings", "execute", [], settings);
+
+  await page.goto(`/web/contacts/${contactId}`);
+  await expect(page.locator(".md-form-title")).toHaveText("Pictured Person");
+  await page.getByRole("button", { name: "Ask Ora" }).click();
+  const panel = page.getByRole("complementary", { name: "Ora" });
+  await panel.getByRole("textbox", { name: "Message Ora" }).fill("Add a picture for this contact");
+  await panel.getByRole("textbox", { name: "Message Ora" }).press("Enter");
+
+  // the card describes the file and shows it, never its base64 text
+  const card = panel.getByRole("region", { name: "Proposed change" });
+  await expect(card).toContainText("Image: (empty) → PNG image, 24x24 px");
+  await expect(card).not.toContainText(png.slice(0, 20));
+  const preview = card.getByRole("img", { name: "Image" });
+  await expect(preview).toHaveAttribute("src", `data:image/png;base64,${png}`);
+  await card.getByRole("button", { name: "Approve" }).click();
+  await expect(card).toContainText("Done");
+
+  // the open form shows the new picture without a reload: its address carries the record's
+  // version, so the empty answer fetched before is not reused
+  const formImage = page.locator(".md-form .md-image img");
+  await expect(formImage).toHaveAttribute("src", new RegExp(`^/web/content/contact\\.contact/${contactId}/image\\?v=`));
+  await expect.poll(() => formImage.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(24);
+  await rpc(request, "contact.contact", "unlink", [], [contactId]);
+});

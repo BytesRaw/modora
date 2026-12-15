@@ -12,12 +12,14 @@ import pytest
 
 import modora.addons
 from modora.addons.ai.agent import Agent
+from modora.addons.ai.models.chat import IMAGE_TOOLS
 from modora.addons.ai.models.document import extract_text
+from modora.addons.ai.tools import preview_images
 from modora.ai import Document, Image
 from modora.exceptions import AccessError, UserError
 from modora.modules.discovery import forget_addons
 from modora.orm import Environment
-from modora.tests import assert_query_count, make_pdf
+from modora.tests import assert_query_count, make_pdf, make_png
 
 ADDON = {
     "__manifest__.py": """\
@@ -38,6 +40,7 @@ ADDON = {
             title = fields.Char()
             salary = fields.Float(ai=False)
             manager_id = fields.Many2one("aitest.employee", string="Manager")
+            photo = fields.Binary(attachment=True)
 
             @api.tool(confirm=True)
             def promote(self, title: str, raise_percent: int = 0) -> bool:
@@ -227,3 +230,64 @@ def test_damaged_files_have_no_text():
     assert extract_text(b"%PDF-1.4 broken", "application/pdf") == ""
     assert extract_text(b"\x00\x01", "application/octet-stream") == ""
     assert extract_text("Grüße".encode(), "text/plain") == "Grüße"
+
+
+GIF_1PX = "R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"
+
+
+def test_images_are_shown_not_their_bytes(env, staff):
+    demo = _demo(env)
+    tools = _tools(demo)
+    _boss, ann = staff
+    png = base64.b64encode(make_png(32, 24)).decode()
+    arguments = {"model": "aitest.employee", "ids": [ann.id], "values": {"photo": png}}
+    summary = tools["update_records"].preview(demo, arguments)
+    assert (
+        summary == "Change 1 Employee record(s):\nAnn: Photo: (empty) → PNG image, 32x24 px, "
+        f"{len(make_png(32, 24))} bytes"
+    )
+    assert png not in summary
+    [image] = preview_images(demo, arguments)
+    assert image == {"label": "Photo", "src": f"data:image/png;base64,{png}"}
+    assert {"create_record", "update_records"} == IMAGE_TOOLS
+    tools["update_records"].run(demo, arguments)
+    assert ann.photo == make_png(32, 24)
+    # the old value is described too
+    other = base64.b64encode(make_png(64, 64)).decode()
+    again = {**arguments, "values": {"photo": other}}
+    assert "Photo: PNG image, 32x24 px" in tools["update_records"].preview(demo, again)
+
+
+def test_made_up_placeholder_images_are_refused(env, staff):
+    demo = _demo(env)
+    tools = _tools(demo)
+    _boss, ann = staff
+    for name in ("update_records", "create_record"):
+        values = (
+            {"photo": GIF_1PX} if name == "update_records" else {"name": "Eve", "photo": GIF_1PX}
+        )
+        arguments = {"model": "aitest.employee", "ids": [ann.id], "values": values}
+        with pytest.raises(UserError, match="1x1 px placeholder, not a real image"):
+            tools[name].preview(demo, arguments)
+        with pytest.raises(UserError, match="placeholder"):
+            tools[name].run(demo, arguments)
+        assert preview_images(demo, arguments) == []
+    bad = {"model": "aitest.employee", "ids": [ann.id], "values": {"photo": "not base64!"}}
+    with pytest.raises(UserError, match="not valid base64"):
+        tools["update_records"].preview(demo, bad)
+
+
+def test_an_attached_file_sets_an_image(env, staff):
+    demo = _demo(env)
+    tools = _tools(demo)
+    _boss, ann = staff
+    content = make_png(48, 48)
+    attachment = demo["sys.attachment"].create({
+        "name": "ann.png", "res_model": "aitest.employee", "res_id": ann.id, "content": content,
+    })  # fmt: skip
+    arguments = {"model": "aitest.employee", "ids": [ann.id],
+                 "values": {"photo": {"attachment_id": attachment.id}}}  # fmt: skip
+    assert "PNG image, 48x48 px" in tools["update_records"].preview(demo, arguments)
+    assert preview_images(demo, arguments)[0]["src"].startswith("data:image/png;base64,")
+    tools["update_records"].run(demo, arguments)
+    assert ann.photo == content

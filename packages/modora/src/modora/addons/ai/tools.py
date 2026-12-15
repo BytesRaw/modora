@@ -21,6 +21,8 @@ Addons add tools by extending ``ai.toolbox``, or mark public methods with
 
 from __future__ import annotations
 
+import base64
+import binascii
 import inspect
 import re
 import typing
@@ -37,6 +39,7 @@ from modora.http.rpc import call_method
 from modora.http.server import READ_METHODS
 from modora.orm import api
 from modora.tools import json as fast_json
+from modora.tools.images import describe_file, image_info
 
 #: Most records a search tool returns.
 MAX_RECORDS = 100
@@ -284,11 +287,75 @@ def _read_attachment(env: Any, arguments: dict[str, Any]) -> Any:
 
 
 # ---------------------------------------------------------------- changing (confirmed)
+#: Images with fewer pixels than this are placeholders a model made up, not pictures.
+MIN_IMAGE_PIXELS = 16 * 16
+#: Largest image shown on a proposed change in the panel (bytes).
+MAX_PREVIEW_IMAGE = 2 * 1024 * 1024
+
+
 def _values_of(model: Any, values: Any) -> dict[str, Any]:
+    """The values of a create or write, checked, with file contents as base64 text."""
     if not isinstance(values, dict) or not values:
         raise UserError("Give the new values by field name.")
     check_paths(model, values)
-    return values
+    result = dict(values)
+    for name, value in values.items():
+        field = model._fields.get(name)
+        if field is not None and field.type == "binary" and value:
+            result[name] = base64.b64encode(_file_content(model.env, name, value)).decode()
+    return result
+
+
+def _file_content(env: Any, name: str, value: Any) -> bytes:
+    """The content of a file field's new value: base64 text (a data URL too) or
+    ``{"attachment_id": id}``, a file the user may read. Tiny images are refused: a model
+    cannot draw, and a placeholder pixel would replace a picture with nothing visible."""
+    if isinstance(value, dict) and set(value) == {"attachment_id"}:
+        attachment_id = int(value["attachment_id"])
+        call(env, "sys.attachment", "read", ids=[attachment_id], args=[["name"]])
+        content = env["sys.attachment"].browse(attachment_id).content or b""
+        if not content:
+            raise UserError(f"Attachment {attachment_id} has no content.")
+    elif isinstance(value, str):
+        text = value.split(",", 1)[1] if value.startswith("data:") else value
+        try:
+            content = base64.b64decode(text, validate=True)
+        except (binascii.Error, ValueError):
+            raise UserError(f"{name}: not valid base64 content.") from None
+    else:
+        raise UserError(f'{name}: give the file as base64 text or {{"attachment_id": id}}.')
+    info = image_info(content)
+    if info is not None and info.width * info.height < MIN_IMAGE_PIXELS:
+        raise UserError(
+            f"{name}: this is a {info.width}x{info.height} px placeholder, not a real image. "
+            "You cannot draw or download pictures: tell the user so, and offer to set it from "
+            'a file attached to the record or the chat ({"attachment_id": id}).'
+        )
+    return content
+
+
+def preview_images(env: Any, arguments: Mapping[str, Any]) -> list[dict[str, str]]:
+    """The images a proposed create or write sets, as ``{"label", "src"}`` (data URLs), so
+    the user sees the picture they approve rather than its bytes."""
+    values = arguments.get("values")
+    if not isinstance(values, dict) or str(arguments.get("model") or "") not in env.registry:
+        return []
+    model = env[str(arguments["model"])]
+    images = []
+    for name, value in values.items():
+        field = model._fields.get(name)
+        if field is None or field.type != "binary" or not value or hidden(field):
+            continue
+        try:
+            content = _file_content(env, name, value)
+        except (UserError, AccessError, ValueError):
+            continue
+        info = image_info(content)
+        if info is None or len(content) > MAX_PREVIEW_IMAGE:
+            continue
+        src = f"data:{info.mimetype};base64,{base64.b64encode(content).decode()}"
+        images.append({"label": _label(model, name), "src": src})
+    return images
 
 
 def _create_record(env: Any, arguments: dict[str, Any]) -> Any:
@@ -305,7 +372,8 @@ def _preview_create(env: Any, arguments: dict[str, Any]) -> str:
     values = _values_of(model, arguments.get("values"))
     if not model._access_info("create")[0]:
         raise AccessError(f"You are not allowed to create {model._description} records.")
-    lines = [f"{_label(model, name)}: {_shown(value)}" for name, value in sorted(values.items())]
+    lines = [f"{_label(model, name)}: {_shown(value, model, name)}"
+             for name, value in sorted(values.items())]  # fmt: skip
     return f"Create a {model._description} record:\n" + "\n".join(lines)
 
 
@@ -326,8 +394,8 @@ def _preview_update(env: Any, arguments: dict[str, Any]) -> str:
     rows = call(env, model._name, "read", ids=ids, args=[["display_name", *names]])
     lines = []
     for row in rows:
-        changes = ", ".join(f"{_label(model, name)}: {_shown(row.get(name))} → "
-                            f"{_shown(values[name])}" for name in names)  # fmt: skip
+        changes = ", ".join(f"{_label(model, name)}: {_shown(row.get(name), model, name)} → "
+                            f"{_shown(values[name], model, name)}" for name in names)  # fmt: skip
         lines.append(f"{row.get('display_name') or row['id']}: {changes}")
     return f"Change {len(rows)} {model._description} record(s):\n" + "\n".join(lines)
 
@@ -354,11 +422,19 @@ def _label(model: Any, name: str) -> str:
     return field.string if field is not None and field.string else name
 
 
-def _shown(value: Any) -> str:
+def _shown(value: Any, model: Any = None, name: str = "") -> str:
     if isinstance(value, list | tuple) and len(value) == 2 and isinstance(value[1], str):
         return value[1]  # a many2one as (id, name)
-    if value is False or value is None:
+    if value is False or value is None or value == b"":
         return "(empty)"
+    field = model._fields.get(name) if model is not None else None
+    if isinstance(value, bytes | bytearray):
+        return describe_file(bytes(value))
+    if field is not None and field.type == "binary" and isinstance(value, str):
+        try:  # checked by _values_of already
+            return describe_file(base64.b64decode(value.split(",", 1)[-1], validate=True))
+        except (binascii.Error, ValueError):
+            return "(not a file)"
     return str(value)
 
 
@@ -372,7 +448,9 @@ _VALUES = {"type": "object", "description": "Values by field name: the id of the
            "for many2one, YYYY-MM-DD for dates, YYYY-MM-DD HH:MM:SS (UTC) for datetimes, the "
            'technical value for selections; for one2many and many2many a list of ["create", 0, '
            '{values}], ["update", id, {values}], ["delete", id], ["link", id], ["unlink", id] or '
-           '["set", 0, [ids]].'}  # fmt: skip
+           '["set", 0, [ids]]; for files and images base64 content, or {"attachment_id": '
+           "id} to use a file attached to a record or to the chat. You cannot draw or download "
+           "pictures: never make up image data."}  # fmt: skip
 
 
 def _object(properties: dict[str, Any], *required: str) -> dict[str, Any]:

@@ -94,6 +94,7 @@ OPTIONS: tuple[Option, ...] = (
     Option("max_request_size", int, 128 * 1024 * 1024, "largest request body accepted, in bytes"),
     Option("with_demo", bool, False, "load demo data when installing modules"),
     Option("log_level", str, "info", "debug, info, warning, error or critical"),
+    Option("log_slow_ms", int, 2000, "log HTTP requests slower than this, in ms (0: never)"),
     Option("dev", tuple, (), "developer features, comma-separated: reload, debug"),
 )
 _BY_NAME: dict[str, Option] = {option.name: option for option in OPTIONS}

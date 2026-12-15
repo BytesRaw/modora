@@ -1027,8 +1027,8 @@ class Binary(Field[bytes]):
             if not value:
                 if attachment:
                     attachment.unlink()
-            elif attachment:
-                attachment.write({"content": value})
+            elif attachment:  # the type is guessed again: a PNG may replace a GIF
+                attachment.write({"content": value, "mimetype": False})
             else:
                 to_create.append(
                     {"name": field.name, "res_model": field.model_name, "res_id": id_,

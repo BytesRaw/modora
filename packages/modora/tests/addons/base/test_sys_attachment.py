@@ -101,6 +101,24 @@ def test_attachment_fields_without_file_store_use_the_database(database):
         assert new.image is None
 
 
+def test_replacing_an_attachment_field_guesses_its_type_again(database):
+    from modora.orm import Registry
+    from modora.tests import make_png
+
+    registry = Registry(database, [*BASE_MODELS, Picture])
+    registry.sync_schema()
+    with registry.cursor() as cr:
+        env = Environment(cr, 1, {}, su=True)
+        env["auth.user"].create({"name": "Root", "login": "__root__"})
+        picture = env["test.picture"].create({"name": "p", "image": b"GIF89a\x01\x00\x01\x00"})
+        attachment = env["sys.attachment"].search([("res_model", "=", "test.picture")])
+        assert attachment.mimetype == "image/gif"
+        picture.image = make_png()
+        env.flush_all()
+        env.invalidate_all()
+        assert attachment.mimetype == "image/png" and picture.image == make_png()
+
+
 def test_attachment_field_needs_base(database):
     from modora.orm import Registry
 

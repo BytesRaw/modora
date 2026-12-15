@@ -74,12 +74,16 @@ function entry(name: string, fields: Fields, node: ArchNode | null, models: Reco
 /** What to read for a view: its fields, the names its expressions use and `display_name`. */
 export function readSpec(arch: ArchNode, fields: Fields, models: Record<string, Fields>): Spec {
   const spec: Spec = {};
+  let files = false;
   for (const node of fieldNodes(arch)) {
     const name = node.attrs.name as string;
     const type = fields[name]?.type;
+    files ||= type === "binary";
     if (!type || type === "binary") continue; // binary content is fetched from /web/content
     spec[name] = entry(name, fields, node, models);
   }
+  // the version of file contents: their addresses change with it, so a changed picture shows
+  if (files && fields.write_date && !("write_date" in spec)) spec.write_date = {};
   for (const name of expressionNames(arch)) {
     if (fields[name] && !(name in spec) && fields[name].type !== "binary") {
       spec[name] = entry(name, fields, null, models);
