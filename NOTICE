@@ -33,6 +33,10 @@ The optional native package modora-speedups (packages/modora-speedups) is built 
 (https://pyo3.rs, MIT OR Apache-2.0), ryu (https://github.com/dtolnay/ryu, Apache-2.0 OR BSL-1.0)
 and itoa (https://github.com/dtolnay/itoa, MIT OR Apache-2.0).
 
+The web client bundles the Inter typeface (https://rsms.me/inter/, by Rasmus Andersson and the
+Inter project authors), SIL Open Font License 1.1, through the `@fontsource-variable/inter` npm
+package. The license text ships with the client in `THIRD-PARTY-LICENSES.txt`.
+
 The AI providers (modora.ai) send their requests with httpx2 (https://pypi.org/project/httpx2/,
 BSD-3-Clause), the maintained successor of httpx.
 

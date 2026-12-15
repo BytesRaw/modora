@@ -7,6 +7,12 @@ public APIs and a patch version (0.x.y) only fixes bugs.
 ## [Unreleased]
 
 ### Changed
+- **The glass look, first part** (P16.1): the web client's colours, radii, spacing, type,
+  shadows and motion are design tokens (`--md-*`) with one value for light and dark, checked
+  for a contrast of at least 4.5:1 on every surface; floating bars and panels use a glass
+  material over a wallpaper that follows the theme, and switching between light and dark is
+  animated (not with reduced motion or slow graphics). Users choose clear or tinted glass in
+  the user menu or their profile (`auth.user.glass`). The Inter font is served by the client.
 - **Faster requests:** a verified session or API key is cached per process and checked
   against a session stamp read with the registry sequence (authentication drops from several
   milliseconds to about 0.2 ms per request); pooled PostgreSQL connections are pinged only

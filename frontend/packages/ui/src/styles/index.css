@@ -1,0 +1,4 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/* Everything the components of @modora/ui need: tokens, then the material and the page. */
+@import "./tokens.css";
+@import "./material.css";

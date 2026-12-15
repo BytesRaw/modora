@@ -20,6 +20,7 @@ import {
   type SessionInfo,
   type Step,
   SessionProvider,
+  type Glass,
   type Theme,
   updatePreferences,
   useRefreshSession,
@@ -60,7 +61,7 @@ import { Inbox } from "./inbox";
 import { OraButton, OraPanel } from "./ora";
 import { Login } from "./login";
 import { ProfileDialog } from "./profile";
-import { applyTheme, readFlag, writeFlag } from "./theme";
+import { applyGlass, applyTheme, readFlag, switchTheme, writeFlag } from "./theme";
 
 interface ActionSearch {
   /** The view type of the last action, when not its first one. */
@@ -99,13 +100,17 @@ export function App() {
   const start = useCallback(async (info: SessionInfo | null) => {
     if (info) {
       applyTheme(info.theme ?? "system");
+      applyGlass(info.glass ?? "clear");
       await loadAssets(info);
     }
     setSession(info);
   }, []);
   const refresh = useCallback(async () => {
     const info = await loadSession();
-    if (info) applyTheme(info.theme ?? "system");
+    if (info) {
+      applyTheme(info.theme ?? "system");
+      applyGlass(info.glass ?? "clear");
+    }
     setSession(info);
   }, []);
   useEffect(() => {
@@ -214,6 +219,11 @@ const THEMES: { value: Theme; label: string; icon: () => ReactElement }[] = [
   { value: "dark", label: "Dark", icon: MoonIcon },
 ];
 
+const GLASSES: { value: Glass; label: string }[] = [
+  { value: "clear", label: "Clear glass" },
+  { value: "tinted", label: "Tinted glass" },
+];
+
 function UserMenu() {
   const session = useSession();
   const refresh = useRefreshSession();
@@ -221,13 +231,26 @@ function UserMenu() {
   const setTheme = async (value: string) => {
     const theme = value as Theme;
     const previous = session.theme ?? "system";
-    applyTheme(theme);
+    const shown = switchTheme(theme);
     try {
       await updatePreferences({ theme });
+      await shown;
       await refresh();
     } catch (error) {
       applyTheme(previous);
       console.error("could not save the theme", error);
+    }
+  };
+  const setGlass = async (value: string) => {
+    const glass = value as Glass;
+    const previous = session.glass ?? "clear";
+    applyGlass(glass);
+    try {
+      await updatePreferences({ glass });
+      await refresh();
+    } catch (error) {
+      applyGlass(previous);
+      console.error("could not save the glass", error);
     }
   };
   return (
@@ -256,6 +279,15 @@ function UserMenu() {
               {THEMES.map(({ value, label, icon: ThemeIcon }) => (
                 <DropdownMenu.RadioItem key={value} value={value} className="md-menu-item">
                   <ThemeIcon /> {label}
+                  <DropdownMenu.ItemIndicator className="md-menu-check">✓</DropdownMenu.ItemIndicator>
+                </DropdownMenu.RadioItem>
+              ))}
+            </DropdownMenu.RadioGroup>
+            <DropdownMenu.Label className="md-menu-label">Glass</DropdownMenu.Label>
+            <DropdownMenu.RadioGroup value={session.glass ?? "clear"} onValueChange={setGlass}>
+              {GLASSES.map(({ value, label }) => (
+                <DropdownMenu.RadioItem key={value} value={value} className="md-menu-item">
+                  {label}
                   <DropdownMenu.ItemIndicator className="md-menu-check">✓</DropdownMenu.ItemIndicator>
                 </DropdownMenu.RadioItem>
               ))}

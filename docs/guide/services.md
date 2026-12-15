@@ -794,3 +794,11 @@ Every installed module's `static/dist/*.js` is loaded by the client at start; `r
 `required`, `record`, `field` (its description), `attrs` (the node's attributes) and `mode`
 (`form`, `list` or `kanban`). The `widget_example` module in the repository is a complete
 example.
+
+A widget's stylesheet should use the client's design tokens, CSS custom properties named
+`--md-*`, so it follows the theme (light or dark) and the user's glass setting: colours such
+as `--md-text`, `--md-muted`, `--md-surface`, `--md-fill`, `--md-line`, `--md-primary` and
+`--md-danger`, radii (`--md-radius-sm` … `--md-radius-2xl`), spacing (`--md-space-1` …
+`--md-space-12`) and the type scale (`--md-text-xs` … `--md-text-2xl`). Each colour token is
+one value for both themes, and every text colour has a contrast of at least 4.5:1 on every
+surface it can sit on. Touch targets should be at least `--md-target` (44 px).

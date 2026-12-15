@@ -52,6 +52,7 @@ def session_info() -> dict[str, Any]:
         "login": user.login,
         "email": user.email or None,
         "theme": user.theme or "system",
+        "glass": user.glass or "clear",
         "lang": env.context.get("lang"),
         "tz": env.context.get("tz"),
         "db": request.db,

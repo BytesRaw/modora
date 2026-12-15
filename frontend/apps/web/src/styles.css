@@ -1,104 +1,13 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 
-/* ------------------------------------------------------------------ tokens
- * Light by default; dark when the user picks it (data-theme="dark") or when the device prefers
- * it and the user left the theme on System. */
+/* The tokens (colours, radii, type, shadows, motion) are in @modora/ui (tokens.css). */
 :root {
-  --md-bg: #f4f5f8;
-  --md-surface: #ffffff;
-  --md-surface-2: #f9fafb;
-  --md-sidebar: #fbfbfd;
-  --md-text: #161922;
-  --md-muted: #687080;
-  --md-subtle: #9aa1ae;
-  --md-border: #e4e7ee;
-  --md-border-strong: #cdd2dc;
-  --md-primary: #4f46e5;
-  --md-primary-hover: #4338ca;
-  --md-primary-text: #ffffff;
-  --md-accent: #eef0ff;
-  --md-accent-text: #3b34b8;
-  --md-hover: #f1f3f7;
-  --md-danger: #d92d20;
-  --md-danger-bg: #fef1f0;
-  --md-danger-text: #a01b12;
-  --md-success-bg: #ecfdf3;
-  --md-success-text: #05603a;
-  --md-focus: color-mix(in srgb, var(--md-primary) 35%, transparent);
-  --md-shadow-sm: 0 1px 2px rgba(16, 24, 40, 0.06);
-  --md-shadow: 0 1px 3px rgba(16, 24, 40, 0.06), 0 1px 2px rgba(16, 24, 40, 0.04);
-  --md-shadow-lg: 0 12px 32px -8px rgba(16, 24, 40, 0.18), 0 4px 8px -4px rgba(16, 24, 40, 0.08);
-  --md-tile-l: 56%;
-  --md-radius: 8px;
-  --md-radius-lg: 12px;
-  --md-topbar-h: 56px;
-  --md-sidebar-w: 252px;
-  color-scheme: light;
-  font-family: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  font-size: 14px;
-  line-height: 1.45;
-  color: var(--md-text);
-  background: var(--md-bg);
-  -webkit-font-smoothing: antialiased;
-}
-:root[data-theme="dark"] {
-  --md-bg: #0d0f14;
-  --md-surface: #161920;
-  --md-surface-2: #1b1f27;
-  --md-sidebar: #12151b;
-  --md-text: #e8eaef;
-  --md-muted: #9aa2b1;
-  --md-subtle: #6b7383;
-  --md-border: #262b35;
-  --md-border-strong: #353b48;
-  --md-primary: #6d68f5;
-  --md-primary-hover: #807cff;
-  --md-accent: #232650;
-  --md-accent-text: #c9c8ff;
-  --md-hover: #1e222b;
-  --md-danger: #f97066;
-  --md-danger-bg: #3a1513;
-  --md-danger-text: #fecdca;
-  --md-success-bg: #0f2c1f;
-  --md-success-text: #a6f4c5;
-  --md-shadow-lg: 0 16px 40px -8px rgba(0, 0, 0, 0.6), 0 4px 10px -4px rgba(0, 0, 0, 0.5);
-  --md-tile-l: 50%;
-  color-scheme: dark;
-}
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    --md-bg: #0d0f14;
-    --md-surface: #161920;
-    --md-surface-2: #1b1f27;
-    --md-sidebar: #12151b;
-    --md-text: #e8eaef;
-    --md-muted: #9aa2b1;
-    --md-subtle: #6b7383;
-    --md-border: #262b35;
-    --md-border-strong: #353b48;
-    --md-primary: #6d68f5;
-    --md-primary-hover: #807cff;
-    --md-accent: #232650;
-    --md-accent-text: #c9c8ff;
-    --md-hover: #1e222b;
-    --md-danger: #f97066;
-    --md-danger-bg: #3a1513;
-    --md-danger-text: #fecdca;
-    --md-success-bg: #0f2c1f;
-    --md-success-text: #a6f4c5;
-    --md-shadow-lg: 0 16px 40px -8px rgba(0, 0, 0, 0.6), 0 4px 10px -4px rgba(0, 0, 0, 0.5);
-    --md-tile-l: 50%;
-    color-scheme: dark;
-  }
+  --md-tile-l: 54%;
 }
 
 /* ------------------------------------------------------------------ base */
-* { box-sizing: border-box; }
-body { margin: 0; background: var(--md-bg); }
-button { font: inherit; color: inherit; }
 a { color: inherit; }
 h1, h2, h3, h4 { letter-spacing: -0.01em; }
-:focus-visible { outline: 2px solid var(--md-primary); outline-offset: 2px; }
 .md-muted { color: var(--md-muted); }
 .md-loading, .md-empty { padding: 32px 24px; color: var(--md-muted); text-align: center; }
 .md-error { margin: 8px 0; padding: 10px 12px; border-radius: var(--md-radius); background: var(--md-danger-bg); color: var(--md-danger-text); }
@@ -107,7 +16,7 @@ h1, h2, h3, h4 { letter-spacing: -0.01em; }
 /* ------------------------------------------------------------------ shell */
 .md-app { display: flex; min-height: 100vh; }
 .md-workspace { display: flex; flex-direction: column; flex: 1; min-width: 0; }
-.md-main { flex: 1; padding: 20px 28px 32px; min-width: 0; }
+.md-main { flex: 1; padding: 20px 28px 32px; min-width: 0; background: var(--md-paper); }
 
 .md-sidebar { position: sticky; top: 0; display: flex; flex-direction: column; flex: 0 0 var(--md-sidebar-w); width: var(--md-sidebar-w); height: 100vh; background: var(--md-sidebar); border-right: 1px solid var(--md-border); }
 .md-collapsed .md-sidebar { display: none; }

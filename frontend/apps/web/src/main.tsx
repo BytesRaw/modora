@@ -4,11 +4,15 @@ import { installErrorReporting, reportClientError } from "@modora/core";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
+import { Wallpaper } from "@modora/ui";
 import { App } from "./app";
+import "@modora/ui/src/styles/index.css";
 import "./styles.css";
-import { applyTheme, storedTheme } from "./theme";
+import { applyGlass, applyTheme, storedGlass, storedTheme } from "./theme";
 
-applyTheme(storedTheme()); // before the first paint, so a dark theme does not flash light
+// before the first paint, so a dark theme does not flash light
+applyTheme(storedTheme());
+applyGlass(storedGlass());
 installErrorReporting(); // browser errors go to the server log
 
 const client = new QueryClient({
@@ -25,6 +29,7 @@ if (root) {
   createRoot(root, { onUncaughtError: onRenderError, onCaughtError: onRenderError }).render(
     <StrictMode>
       <QueryClientProvider client={client}>
+        <Wallpaper />
         <App />
       </QueryClientProvider>
     </StrictMode>,

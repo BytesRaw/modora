@@ -87,6 +87,15 @@ test("the profile changes the user's preferences, theme and password", async ({ 
   await expect(html).toHaveAttribute("data-theme", "dark");
   await page.reload();
   await expect(html).toHaveAttribute("data-theme", "dark");
+  await expect(html).toHaveAttribute("data-night", "");
+
+  // clear or tinted glass, next to the theme
+  await expect(html).toHaveAttribute("data-glass", "clear");
+  await page.getByRole("button", { name: "User menu" }).click();
+  await page.getByRole("menuitemradio", { name: "Tinted glass" }).click();
+  await expect(html).toHaveAttribute("data-glass", "tinted");
+  await page.reload();
+  await expect(html).toHaveAttribute("data-glass", "tinted");
 
   // the profile dialog
   await page.getByRole("button", { name: "User menu" }).click();
@@ -98,11 +107,15 @@ test("the profile changes the user's preferences, theme and password", async ({ 
   await dialog.getByLabel("Notifications").selectOption("Daily digest"); // the mail module's choice
   await dialog.getByText("Light", { exact: true }).click();
   await expect(html).toHaveAttribute("data-theme", "light"); // previewed
+  await expect(html).not.toHaveAttribute("data-night", "");
+  await dialog.getByText("Clear", { exact: true }).click();
+  await expect(html).toHaveAttribute("data-glass", "clear");
   await dialog.getByRole("button", { name: "Save" }).click();
   await expect(dialog).toBeHidden();
   await expect(page.locator(".md-user-name")).toHaveText("Demo Person");
   await page.reload();
   await expect(html).toHaveAttribute("data-theme", "light");
+  await expect(html).toHaveAttribute("data-glass", "clear");
   await expect(page.locator(".md-user-name")).toHaveText("Demo Person");
 
   // a theme previewed and cancelled is dropped

@@ -6,6 +6,8 @@ import { call, connection, jsonRequest, RpcError } from "./rpc";
 
 /** The colour scheme of the web client; `system` follows the device. */
 export type Theme = "system" | "light" | "dark";
+/** How much of the wallpaper shows through floating bars and panels. */
+export type Glass = "clear" | "tinted";
 
 export interface SessionInfo {
   uid: number;
@@ -13,6 +15,7 @@ export interface SessionInfo {
   login: string;
   email: string | null;
   theme: Theme;
+  glass?: Glass;
   lang: string | null;
   tz: string | null;
   db: string | null;
@@ -204,6 +207,7 @@ export interface Preferences {
   lang?: string;
   tz?: string;
   theme?: Theme;
+  glass?: Glass;
   /** With the mail module: how the user hears about new inbox items. */
   notify_by?: "inbox" | "email" | "digest";
 }

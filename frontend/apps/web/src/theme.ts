@@ -1,30 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
-/** The colour scheme: `data-theme` on <html> (none for `system`), remembered on this device so
- * the login page and the first paint after a reload use it too. */
+/** Remembered settings of this device. The theme and the glass are in `@modora/ui`. */
 
-import type { Theme } from "@modora/core";
-
-const KEY = "modora.theme";
-
-export function storedTheme(): Theme {
-  try {
-    const value = localStorage.getItem(KEY);
-    return value === "light" || value === "dark" ? value : "system";
-  } catch {
-    return "system";
-  }
-}
-
-export function applyTheme(theme: Theme): void {
-  const root = document.documentElement;
-  if (theme === "light" || theme === "dark") root.dataset.theme = theme;
-  else delete root.dataset.theme;
-  try {
-    localStorage.setItem(KEY, theme);
-  } catch {
-    // private mode or storage disabled: the theme still applies to this page
-  }
-}
+export { applyGlass, applyTheme, storedGlass, storedTheme, switchTheme } from "@modora/ui";
 
 /** Read and write a remembered on/off setting of this device. */
 export function readFlag(key: string): boolean {

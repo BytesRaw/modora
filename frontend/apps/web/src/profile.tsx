@@ -4,6 +4,7 @@
 import {
   call,
   changePassword,
+  type Glass,
   type Preferences,
   type Theme,
   passkeysSupported,
@@ -16,12 +17,17 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { Avatar } from "./avatar";
 import { CloseIcon, MonitorIcon, MoonIcon, SunIcon } from "./icons";
-import { applyTheme } from "./theme";
+import { applyGlass, applyTheme } from "./theme";
 
 const THEMES: { value: Theme; label: string; Icon: () => ReturnType<typeof SunIcon> }[] = [
   { value: "system", label: "System", Icon: MonitorIcon },
   { value: "light", label: "Light", Icon: SunIcon },
   { value: "dark", label: "Dark", Icon: MoonIcon },
+];
+
+const GLASSES: { value: Glass; label: string }[] = [
+  { value: "clear", label: "Clear" },
+  { value: "tinted", label: "Tinted" },
 ];
 
 function timezones(current: string): string[] {
@@ -46,12 +52,14 @@ export function ProfileDialog({ onClose }: { onClose: () => void }) {
   const client = useQueryClient();
   const dialog = useRef<HTMLDialogElement>(null);
   const initialTheme = session.theme ?? "system";
+  const initialGlass: Glass = session.glass ?? "clear";
   const [values, setValues] = useState({
     name: session.name,
     email: session.email ?? "",
     lang: session.lang ?? "en_US",
     tz: session.tz ?? "UTC",
     theme: initialTheme,
+    glass: initialGlass,
   });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -86,7 +94,8 @@ export function ProfileDialog({ onClose }: { onClose: () => void }) {
   }, []);
 
   const close = () => {
-    applyTheme(initialTheme); // drop a theme previewed but not saved
+    applyTheme(initialTheme); // drop a theme and glass previewed but not saved
+    applyGlass(initialGlass);
     onClose();
   };
   const set = <K extends keyof typeof values>(key: K, value: (typeof values)[K]) =>
@@ -100,6 +109,7 @@ export function ProfileDialog({ onClose }: { onClose: () => void }) {
     if (values.lang !== (session.lang ?? "en_US")) changes.lang = values.lang;
     if (values.tz !== (session.tz ?? "UTC")) changes.tz = values.tz;
     if (values.theme !== initialTheme) changes.theme = values.theme;
+    if (values.glass !== initialGlass) changes.glass = values.glass;
     if (notifyBy && notifyBy !== notify.data) changes.notify_by = notifyBy;
     setBusy(true);
     setError(null);
@@ -212,6 +222,24 @@ export function ProfileDialog({ onClose }: { onClose: () => void }) {
                 <span className="md-theme-label">
                   <Icon /> {label}
                 </span>
+              </label>
+            ))}
+          </fieldset>
+          <fieldset className="md-theme-picker">
+            <legend>Glass</legend>
+            {GLASSES.map(({ value, label }) => (
+              <label key={value} className="md-theme-option" data-glass-option={value}>
+                <input
+                  type="radio"
+                  name="glass"
+                  value={value}
+                  checked={values.glass === value}
+                  onChange={() => {
+                    set("glass", value);
+                    applyGlass(value); // preview
+                  }}
+                />
+                <span className="md-theme-label">{label}</span>
               </label>
             ))}
           </fieldset>

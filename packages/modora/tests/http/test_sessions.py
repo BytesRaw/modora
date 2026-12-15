@@ -90,6 +90,7 @@ def test_login_logout_and_session_info(client, login, env):
     assert info["uid"] == admin.id
     assert info["is_admin"] is True
     assert info["theme"] == "system"
+    assert info["glass"] == "clear"
     assert info["db"] == "one"
     assert info["allowed_companies"] == [
         {"id": env.ref("base.main_company").id, "name": "My Company"}
@@ -199,10 +200,12 @@ def test_update_preferences(client, login, env, rpc):
     denied = client.post("/rpc/auth.user/write", json={
         "ids": [env.ref("base.user_demo").id], "args": [{"name": "Nope"}]})  # fmt: skip
     assert denied.status_code == 403
-    values = {"name": "Demo User", "email": "demo@example.com", "theme": "dark", "tz": "Asia/Dubai"}
+    values = {"name": "Demo User", "email": "demo@example.com", "theme": "dark", "tz": "Asia/Dubai",
+              "glass": "tinted"}  # fmt: skip
     assert rpc(client, "auth.user", "update_preferences", args=[values]) is True
     info = client.get("/web/session/info").json()
     assert (info["name"], info["email"], info["theme"]) == ("Demo User", "demo@example.com", "dark")
+    assert info["glass"] == "tinted"
     # other fields of the own record, and other users, stay out of reach
     refused = client.post(
         "/rpc/auth.user/update_preferences", json={"args": [{"login": "root", "name": "x"}]}

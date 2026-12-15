@@ -1,0 +1,173 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/* Design tokens of the web client (ARCHITECTURE §10.1).
+ *
+ * Every colour is a `light-dark(<light>, <dark>)` pair, so one declaration serves both themes:
+ * the root's `color-scheme` picks the side. `data-theme="light"` or `"dark"` on <html> forces a
+ * theme; without it the device's setting decides. Colours are hex values (`#rrggbb` or
+ * `#rrggbbaa`) on purpose: `test/contrast.test.ts` reads this file and checks every pair of
+ * text colour and surface it lists.
+ *
+ * Addon stylesheets may use any `--md-*` property below. Names of the first client
+ * (`--md-bg`, `--md-surface`, `--md-text`, `--md-muted`, `--md-primary`, `--md-border`, …) keep
+ * working: they are part of this set or aliases at the end of it. */
+
+:root {
+  color-scheme: light dark;
+
+  /* ---------------------------------------------------------------- colour roles: text */
+  --md-text: light-dark(#0f1530, #f3f5ff);
+  --md-muted: light-dark(#3d4666, #b9c0dc);
+  --md-subtle: light-dark(#485172, #b3bad6);
+  --md-primary-strong: light-dark(#3d33bf, #bfbcff);
+  --md-danger: light-dark(#a1211a, #ffa79f);
+  --md-success: light-dark(#0b6b4b, #74dfb5);
+  --md-warning: light-dark(#8a4b00, #ffc24d);
+  --md-note-text: light-dark(#3b2f9e, #d6d3ff);
+  --md-on-primary: light-dark(#ffffff, #ffffff);
+
+  /* ---------------------------------------------------------------- colour roles: surfaces */
+  /* the content stage (lists, forms): nearly opaque, never glass */
+  --md-paper: light-dark(#fffffff7, #12162af7);
+  /* cards and inputs inside the stage, menus' items */
+  --md-surface: light-dark(#ffffff, #12162a);
+  --md-surface-2: light-dark(#f4f5fb, #1a1f3a);
+  /* a light wash over the surface below: chips, segmented tracks, read-only boxes */
+  --md-fill: light-dark(#0f15300d, #ffffff14);
+  --md-hover: light-dark(#4f46e50f, #ffffff12);
+  --md-accent: light-dark(#4f46e51f, #7a74ff38);
+  --md-danger-bg: light-dark(#b3261e14, #ff9d941f);
+  --md-success-bg: light-dark(#0b6b4b17, #74dfb51f);
+  --md-warning-bg: light-dark(#e08a001f, #ffc24d1f);
+  /* team notes: violet, with a lock (colour is never the only signal) */
+  --md-note-bg: light-dark(#e9e7ff, #2d2b63);
+  --md-note-rim: light-dark(#4f46e533, #9d98ff4d);
+
+  /* ---------------------------------------------------------------- colour roles: accents */
+  --md-primary: light-dark(#4f46e5, #7a74ff);
+  --md-primary-hover: light-dark(#4338ca, #8f8aff);
+  /* filled buttons: a gradient between these two, white text in both themes */
+  --md-primary-fill: light-dark(#5b53ee, #5b53ee);
+  --md-primary-fill-2: light-dark(#463cdb, #463cdb);
+  --md-danger-fill: light-dark(#c0362a, #c0362a);
+  --md-line: light-dark(#0f153017, #ffffff1a);
+  --md-line-strong: light-dark(#0f15302e, #ffffff2e);
+  --md-badge: light-dark(#d93a26, #d93a26);
+  --md-presence: light-dark(#14a38f, #1fb5a0);
+
+  /* ---------------------------------------------------------------- the glass material */
+  /* clear glass lets the wallpaper show; tinted (data-glass="tinted") is calmer */
+  --md-glass-tint: light-dark(#ffffff9e, #0f142c99);
+  --md-glass-float: light-dark(#ffffffd1, #141a36db);
+  --md-glass-rim: light-dark(#ffffff, #ffffff99);
+  --md-glass-rim-soft: light-dark(#ffffff4d, #ffffff1f);
+  --md-glass-blur: 14px;
+  --md-glass-saturate: 1.7;
+  --md-shade: light-dark(#1b2a6b2e, #00000080);
+  --md-scrim: light-dark(#1b2a6b2b, #0000008c);
+
+  /* ---------------------------------------------------------------- the wallpaper */
+  --md-sky-1: light-dark(#6dbcf0, #070b22);
+  --md-sky-2: light-dark(#c9e8fb, #191c48);
+  --md-sky-3: light-dark(#ffe0cb, #2c2f6e);
+  --md-sun: light-dark(#fff6e2, #e6e9ff);
+  --md-halo: light-dark(#fff3d6b3, #aab4ff59);
+  --md-crater: light-dark(#fff6e200, #c3c9ef);
+  --md-cloud: light-dark(#ffffffb3, #ffffff00);
+  --md-hill-1: light-dark(#a9cdf3, #262c66);
+  --md-hill-2: light-dark(#7fb0f0, #1f2b70);
+  --md-sea-1: light-dark(#8fe3df, #157083);
+  --md-sea-2: light-dark(#4fc6d2, #0f5568);
+  --md-dune-1: light-dark(#ffc0a3, #b4566a);
+  --md-dune-2: light-dark(#ff9b85, #8d3a52);
+  --md-shore: light-dark(#7d8df5, #2f2f8f);
+
+  /* ---------------------------------------------------------------- radii */
+  --md-radius-xs: 8px;
+  --md-radius-sm: 12px;
+  --md-radius: 14px;
+  --md-radius-lg: 20px;
+  --md-radius-xl: 26px;
+  --md-radius-2xl: 32px;
+  --md-radius-full: 999px;
+
+  /* ---------------------------------------------------------------- spacing (4 px steps) */
+  --md-space-1: 4px;
+  --md-space-2: 8px;
+  --md-space-3: 12px;
+  --md-space-4: 16px;
+  --md-space-5: 20px;
+  --md-space-6: 24px;
+  --md-space-8: 32px;
+  --md-space-12: 48px;
+  /* the smallest touch target */
+  --md-target: 44px;
+
+  /* ---------------------------------------------------------------- type */
+  --md-font: "Inter Variable", "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --md-font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --md-text-xs: 13px;
+  --md-text-sm: 14px;
+  --md-text-md: 15px;
+  --md-text-lg: 17px;
+  --md-text-xl: 20px;
+  --md-text-2xl: 24px;
+  --md-text-display: clamp(30px, 4vw, 44px);
+  --md-leading: 1.45;
+  --md-leading-tight: 1.15;
+  --md-weight: 450;
+  --md-weight-medium: 550;
+  --md-weight-strong: 650;
+
+  /* ---------------------------------------------------------------- shadows */
+  --md-shadow-sm: 0 2px 8px -3px var(--md-shade);
+  --md-shadow: 0 4px 14px -8px var(--md-shade);
+  --md-shadow-md: 0 10px 34px -8px var(--md-shade), 0 1px 3px var(--md-shade);
+  --md-shadow-lg: 0 26px 50px -14px var(--md-shade);
+  --md-shadow-primary: inset 0 1px 1px #ffffff8c, inset 0 -1px 1px #ffffff40, 0 6px 16px -4px #4f46e58c;
+  --md-raised: inset 0 1px 1px var(--md-glass-rim), 0 3px 10px -2px var(--md-shade);
+
+  /* ---------------------------------------------------------------- motion */
+  --md-ease: cubic-bezier(0.2, 0, 0, 1);
+  --md-ease-out: cubic-bezier(0.2, 0.8, 0.3, 1);
+  --md-ease-in: cubic-bezier(0.6, 0, 0.9, 0.5);
+  /* a little overshoot: pills that slide, buttons that are pressed, panels that unfold */
+  --md-ease-spring: cubic-bezier(0.3, 1.5, 0.5, 1);
+  --md-ease-settle: cubic-bezier(0.25, 1.25, 0.4, 1);
+  --md-duration-fast: 150ms;
+  --md-duration: 250ms;
+  --md-duration-slow: 450ms;
+
+  /* ---------------------------------------------------------------- layout */
+  --md-topbar-h: 52px;
+  --md-sidebar-w: 236px;
+  --md-ora-w: 372px;
+  --md-gap: 12px;
+
+  /* ---------------------------------------------------------------- names of the first client */
+  --md-bg: var(--md-sky-1);
+  --md-border: var(--md-line);
+  --md-border-strong: var(--md-line-strong);
+  --md-sidebar: var(--md-glass-tint);
+  --md-primary-text: var(--md-on-primary);
+  --md-accent-text: var(--md-primary-strong);
+  --md-danger-text: var(--md-danger);
+  --md-success-text: var(--md-success);
+  --md-focus: color-mix(in srgb, var(--md-primary) 35%, transparent);
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+}
+:root[data-glass="tinted"] {
+  --md-glass-tint: light-dark(#ffffffd6, #141a36db);
+  --md-glass-float: light-dark(#fffffff5, #141a36f5);
+}
+@media (prefers-reduced-transparency: reduce) {
+  :root {
+    --md-glass-tint: light-dark(#fffffff5, #141a36f5);
+    --md-glass-float: light-dark(#fffffff5, #141a36f5);
+  }
+}

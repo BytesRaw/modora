@@ -26,7 +26,7 @@ from modora.orm.commands import Command
 from modora.tools import passwords
 
 #: Fields of their own user record that users may change (the profile in the web client).
-SELF_WRITEABLE = frozenset({"name", "email", "lang", "tz", "theme"})
+SELF_WRITEABLE = frozenset({"name", "email", "lang", "tz", "theme", "glass"})
 
 
 class AuthGroup(models.Model):
@@ -197,6 +197,11 @@ class AuthUser(models.Model):
         [("system", "System"), ("light", "Light"), ("dark", "Dark")],
         default="system",
         help="Colour scheme of the web client; System follows the device setting.",
+    )
+    glass = fields.Selection(
+        [("clear", "Clear"), ("tinted", "Tinted")],
+        default="clear",
+        help="How much of the background shows through the web client's floating bars and panels.",
     )
     group_ids = fields.Many2many("auth.group", string="Groups")
     company_id = fields.Many2one(
@@ -398,7 +403,7 @@ class AuthUser(models.Model):
                     ui.group(ui.field("name"), ui.field("login"), ui.field("email"),
                              ui.field("totp_enabled", readonly=True), name="identity"),
                     ui.group(ui.field("company_id"), ui.field("lang"), ui.field("tz"),
-                             ui.field("theme"), ui.field("active"), name="preferences"),
+                             ui.field("theme"), ui.field("glass"), ui.field("active"), name="preferences"),
                 ),
                 ui.notebook(
                     ui.page("Access rights",
