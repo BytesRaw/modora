@@ -10,11 +10,12 @@
     "@modora/core": "workspace:*",
     "@modora/expr": "workspace:*",
     "@modora/fields": "workspace:*",
+    "@modora/ui": "workspace:*",
     "@radix-ui/react-dialog": "1.3.1",
     "@radix-ui/react-popover": "1.3.1",
+    "@tanstack/react-query": "5.108.4",
     "@tanstack/react-table": "8.21.3",
-    "@tanstack/react-virtual": "3.14.28",
-    "@tanstack/react-query": "5.108.4"
+    "@tanstack/react-virtual": "3.14.28"
   },
   "peerDependencies": {
     "react": "^19.2.0"

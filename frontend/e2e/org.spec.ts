@@ -21,7 +21,7 @@ test("a team with members, and the standard schedule", async ({ page }) => {
   await page.goto("/web/teams/new");
   await page.getByRole("textbox", { name: "Name" }).fill("Inside sales");
   await page.getByRole("button", { name: "Add a line" }).click();
-  const row = page.locator(".md-subtable tbody tr").last();
+  const row = page.locator(".md-record-table tbody tr").last();
   await expect(row.getByLabel("Role")).toHaveValue("member"); // the line's defaults
   await row.getByRole("combobox", { name: "User" }).fill("Admin");
   await page.getByRole("option", { name: "Administrator" }).click();
@@ -36,7 +36,7 @@ test("a team with members, and the standard schedule", async ({ page }) => {
   await page.goto("/web/working-schedules");
   await page.locator("tr.md-record", { hasText: "Standard 40 hours" }).click();
   await expect(page.locator("#f-weekly_hours")).toContainText("40");
-  const hours = page.locator(".md-subtable tbody tr");
+  const hours = page.locator(".md-record-table tbody tr");
   await expect(hours).toHaveCount(10);
   await expect(hours.first().getByLabel("From")).toHaveValue("08:00");
   await expect(hours.first().getByLabel("To")).toHaveValue("12:00");

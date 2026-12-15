@@ -67,7 +67,9 @@ function entry(name: string, fields: Fields, node: ArchNode | null, models: Reco
     if (list && comodel && node?.attrs.widget !== "many2many_tags") {
       return { fields: readSpec(list, comodel, models) };
     }
-    return { fields: { display_name: {} } };
+    // tags in their colours: `options.color_field` names the comodel's colour field
+    const colour = node?.attrs.options?.color_field;
+    return { fields: typeof colour === "string" && colour ? { display_name: {}, [colour]: {} } : { display_name: {} } };
   }
   return {};
 }

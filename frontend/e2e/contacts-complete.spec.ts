@@ -28,13 +28,13 @@ test("a contact's details are edited, exported and erased", async ({ page }) => 
   // a delivery address and a bank account, edited in the form
   await page.getByRole("tab", { name: "Addresses" }).click();
   await page.getByRole("button", { name: "Add a line" }).click();
-  const address = page.locator(".md-subtable tbody tr").first();
+  const address = page.locator(".md-record-table tbody tr").first();
   await address.getByLabel("Street").fill("4 Quai Rambaud");
   await address.getByLabel("City").fill("Lyon");
   await address.getByLabel("City").press("Tab");
   await page.getByRole("tab", { name: "Bank accounts" }).click();
   await page.getByRole("button", { name: "Add a line" }).click();
-  const account = page.locator(".md-subtable tbody tr").first();
+  const account = page.locator(".md-record-table tbody tr").first();
   await account.getByLabel("Account number").fill("FR76 3000 6000 0112 3456 7890 189");
   await account.getByLabel("Account number").press("Tab");
   await page.getByRole("button", { name: "Save" }).click();
@@ -45,16 +45,16 @@ test("a contact's details are edited, exported and erased", async ({ page }) => 
   await expect(page.getByLabel("Phone")).toHaveValue("+33123456789");
   await expect(page.getByLabel("Tax ID")).toHaveValue("FR40303265045");
   await page.getByRole("tab", { name: "Bank accounts" }).click();
-  await expect(page.locator(".md-subtable tbody tr").first().getByLabel("Account number")).toHaveValue(
+  await expect(page.locator(".md-record-table tbody tr").first().getByLabel("Account number")).toHaveValue(
     "FR7630006000011234567890189",
   );
   await page.getByRole("tab", { name: "Addresses" }).click();
-  await expect(page.locator(".md-subtable tbody tr").first().getByLabel("City")).toHaveValue("Lyon");
+  await expect(page.locator(".md-record-table tbody tr").first().getByLabel("City")).toHaveValue("Lyon");
 
   // a wrong IBAN is refused
   await page.getByRole("tab", { name: "Bank accounts" }).click();
   await page.getByRole("button", { name: "Add a line" }).click();
-  const wrong = page.locator(".md-subtable tbody tr").last();
+  const wrong = page.locator(".md-record-table tbody tr").last();
   await wrong.getByLabel("Account number").fill("FR76 3000 6000 0112 3456 7890 188");
   await wrong.getByLabel("Account number").press("Tab");
   await page.getByRole("button", { name: "Save" }).click();
@@ -75,7 +75,7 @@ test("a contact's details are edited, exported and erased", async ({ page }) => 
   await expect(page.locator(".md-form-title")).toHaveText("Erased contact");
   await expect(page.getByLabel("Phone")).toHaveValue("");
   await page.getByRole("tab", { name: "Addresses" }).click();
-  await expect(page.locator(".md-subtable tbody tr")).toHaveCount(0);
+  await expect(page.locator(".md-record-table tbody tr")).toHaveCount(0);
 
   // removed (later tests count contacts)
   await page.goto(url);

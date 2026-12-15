@@ -48,10 +48,18 @@ describe("arch helpers", () => {
       name: {},
       partner_id: { fields: { display_name: {} } },
       tag_ids: { fields: { display_name: {} } },
+      image: { size: true }, // a binary field: its size, not its content
       line_ids: { fields: { product: {}, price: {} } },
       state: {},
       display_name: {},
     });
+  });
+
+  it("reads a tag's colour field when the widget names one", () => {
+    const tags = node("form", {}, [
+      node("field", { name: "tag_ids", widget: "many2many_tags", options: { color_field: "color" } }),
+    ]);
+    expect(readSpec(tags, fields, models).tag_ids).toEqual({ fields: { display_name: {}, color: {} } });
   });
 
   it("converts values to write commands", () => {

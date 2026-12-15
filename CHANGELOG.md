@@ -25,6 +25,12 @@ public APIs and a patch version (0.x.y) only fixes bugs.
   show the file's name and size (read without its content: `read_spec` takes
   `{"size": true}` for a binary field), and an image field without a picture shows initials.
   Forms save the same values as before. A password field no longer shows its value read-only.
+- **Relation widgets on the library** (P16.4): a Many2one searches while typing and offers to
+  create the typed name, to create and edit it in a dialog, and to search more in a dialog; its
+  open button shows the record in a dialog, so the form keeps its edits. `many2one_avatar`
+  adds the record's picture or initials. Many2many tags take their colour from
+  `options={"color_field": ...}`. One2many lines with a `handle` column move by mouse, touch
+  or keyboard. New: `name_create(name)` on every model, and `display_name` can be searched.
 - **Faster requests:** a verified session or API key is cached per process and checked
   against a session stamp read with the registry sequence (authentication drops from several
   milliseconds to about 0.2 ms per request); pooled PostgreSQL connections are pinged only

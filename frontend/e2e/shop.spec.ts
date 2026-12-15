@@ -33,7 +33,7 @@ test("order → confirm → PDF → email", async ({ page }) => {
   await page.getByRole("option", { name: "Bluefin Logistics, Alice Martin" }).click();
   for (const [product, quantity, price] of [["Pen", "3", "2.5"], ["Notebook", "2", "4"]]) {
     await page.getByRole("button", { name: "Add a line" }).click();
-    const row = page.locator(".md-subtable tbody tr").last();
+    const row = page.locator(".md-record-table tbody tr").last();
     await row.getByLabel("Product").fill(product);
     await row.getByLabel("Quantity").fill(quantity);
     await row.getByLabel("Unit price").fill(price);

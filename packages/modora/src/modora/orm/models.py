@@ -151,7 +151,9 @@ class BaseModel(ClientMethods):
     _prefetch_ids: Iterable[Any]
 
     id = f.Id()
-    display_name = f.Char(compute="_compute_display_name", string="Display name")
+    display_name = f.Char(
+        compute="_compute_display_name", string="Display name", search="_search_display_name"
+    )
 
     if TYPE_CHECKING:
         # Models are composed per database at runtime: fields and methods added by other
@@ -461,6 +463,13 @@ class BaseModel(ClientMethods):
             if field is not None and field.relational:
                 value = value.display_name if value else None
             record.display_name = str(value) if value else f"{record._name},{record._ids[0]}"
+
+    def _search_display_name(self, operator: str, value: Any) -> list[Any]:
+        """``display_name`` is searched through the name field (``_rec_name``)."""
+        rec_name = self._rec_name
+        if not rec_name or rec_name not in self._fields or not self._fields[rec_name].store:
+            raise ValueError(f"{self._name}.display_name cannot be searched: no stored name field")
+        return [(rec_name, operator, value)]
 
     # ================================================================ access control
     def _access_info(self, operation: str) -> tuple[bool, Node | None]:

@@ -24,7 +24,7 @@ test("an automation rule acts on new contacts and logs its runs", async ({ page 
   await page.getByRole("textbox", { name: "Condition" }).fill('[["is_company", "=", false]]');
   await page.getByRole("textbox", { name: "Condition" }).press("Tab");
   await page.getByRole("button", { name: "Add a line" }).click();
-  const line = page.locator(".md-subtable tbody tr").first();
+  const line = page.locator(".md-record-table tbody tr").first();
   await line.getByRole("textbox", { name: "Values" }).fill('{"function": "Prospect"}');
   await line.getByRole("textbox", { name: "Values" }).press("Tab");
   await page.getByRole("button", { name: "Save" }).click();

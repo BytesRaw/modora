@@ -27,6 +27,7 @@ import type { FieldProps } from "./types";
 
 export * from "./format";
 export { normalize } from "./relational";
+export * from "./services";
 export type * from "./types";
 
 const builtins: Record<string, (props: FieldProps) => unknown> = {
@@ -45,6 +46,7 @@ const builtins: Record<string, (props: FieldProps) => unknown> = {
   binary: BinaryField,
   image: ImageField,
   many2one: Many2oneField,
+  many2one_avatar: Many2oneField,
   one2many: X2manyListField,
   many2many: Many2manyTagsField,
   many2many_tags: Many2manyTagsField,

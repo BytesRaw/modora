@@ -11,6 +11,7 @@ import { FormView } from "./form";
 import { KanbanView } from "./kanban";
 import { ListView } from "./list";
 import { type Favorite, SearchView, type SearchState } from "./search";
+import { RecordServicesProvider } from "./services";
 
 /** A breadcrumb before the action's own: an action or record opened earlier. */
 export interface Breadcrumb {
@@ -121,6 +122,7 @@ export function ActionView({ action, breadcrumbs = [], view, recordId, onNavigat
   const back = () => onNavigate({ view: last.current, id: null });
 
   return (
+    <RecordServicesProvider>
     <div className="md-action">
       <div className="md-control-panel">
         <nav className="md-breadcrumbs" aria-label="Breadcrumbs">
@@ -277,5 +279,6 @@ export function ActionView({ action, breadcrumbs = [], view, recordId, onNavigat
         />
       )}
     </div>
+    </RecordServicesProvider>
   );
 }

@@ -1,169 +1,197 @@
 // SPDX-License-Identifier: Apache-2.0
-/** Widgets of Many2one, Many2many and One2many fields. */
+/** Widgets of Many2one, Many2many and One2many fields, on the component library. */
 
 import { type ArchNode, call, registry } from "@modora/core";
 import { evalFlag, type Scope } from "@modora/expr";
-import { type ComponentType, useEffect, useId, useRef, useState } from "react";
+import {
+  Avatar,
+  Combobox,
+  type ComboExtra,
+  type ComboOption,
+  ExternalIcon,
+  IconButton,
+  PencilIcon,
+  PlusIcon,
+  RecordTable,
+  SearchIcon,
+  TagInput,
+  tone,
+} from "@modora/ui";
+import { type ComponentType, useRef } from "react";
+import { labelOf } from "./basic";
 import { formatValue } from "./format";
+import { type NamedRecord, useRecordServices } from "./services";
 import type { FieldProps, Row } from "./types";
 
 type Pair = [number, string];
 
-/** `name_search` suggestions for `text`, debounced. */
-function useSuggestions(model: string | undefined, text: string, open: boolean, domain: unknown[]) {
-  const [items, setItems] = useState<Pair[]>([]);
-  const key = JSON.stringify(domain);
-  useEffect(() => {
-    if (!open || !model) return;
-    let cancelled = false;
-    const timer = setTimeout(() => {
-      call<Pair[]>(model, "name_search", { kwargs: { name: text, domain: JSON.parse(key), limit: 8 } })
-        .then((result) => {
-          if (!cancelled) setItems(result);
-        })
-        .catch(() => setItems([]));
-    }, 150);
-    return () => {
-      cancelled = true;
-      clearTimeout(timer);
-    };
-  }, [model, text, open, key]);
-  return items;
+/** How many matches a search while typing shows; "Search more…" finds the rest. */
+const LIMIT = 8;
+
+/** The picture of a record when the node names its image field (`options.image`), so no
+ * address is asked for that has no picture behind it. */
+function pictureOf(model: string, id: number, attrs: Record<string, any>): string | null {
+  const image = attrs.options?.image;
+  return typeof image === "string" && image ? `/web/content/${model}/${id}/${image}` : null;
 }
 
-function Autocomplete({
-  model,
-  label,
-  initial,
-  domain,
-  exclude = [],
-  onPick,
-  placeholder,
-}: {
-  model: string | undefined;
-  label: string;
-  initial: string;
-  domain: unknown[];
-  exclude?: number[];
-  onPick: (item: Pair | null) => void;
-  placeholder?: string;
-}) {
-  const [text, setText] = useState(initial);
-  const [open, setOpen] = useState(false);
-  const [active, setActive] = useState(0);
-  const listId = useId();
-  useEffect(() => setText(initial), [initial]);
-  const items = useSuggestions(model, text === initial ? "" : text, open, domain).filter(
-    ([id]) => !exclude.includes(id),
-  );
-  const pick = (item: Pair | null) => {
-    setOpen(false);
-    onPick(item);
+/** Matches for `text` with `name_search` (as before: one call per search). */
+async function search(model: string, text: string, domain: unknown[], context: Record<string, unknown>, exclude: number[] = []) {
+  const found = await call<Pair[]>(model, "name_search", {
+    kwargs: { name: text, domain, limit: LIMIT + exclude.length },
+    context,
+  });
+  return found.filter(([id]) => !exclude.includes(id)).slice(0, LIMIT);
+}
+
+/** The rows after the matches: create the typed text, create and edit it, search more. */
+function useExtras(
+  props: FieldProps,
+  pick: (records: NamedRecord[]) => void,
+  options: { multiple?: boolean; exclude?: number[] } = {},
+) {
+  const services = useRecordServices();
+  const { field, attrs, domain, context } = props;
+  const model = field.relation ?? "";
+  const label = labelOf(props);
+  const noCreate = Boolean(attrs.options?.no_create);
+  return (text: string, matches: ComboOption[]): ComboExtra[] => {
+    const typed = text.trim();
+    const extras: ComboExtra[] = [];
+    const exact = matches.some((option) => option.label.toLowerCase() === typed.toLowerCase());
+    if (typed && !noCreate && !attrs.options?.no_quick_create && !exact) {
+      extras.push({
+        key: "create",
+        label: `Create "${typed}"`,
+        icon: PlusIcon,
+        onSelect: async () => {
+          const [id, name] = await call<Pair>(model, "name_create", { args: [typed], context });
+          pick([{ id, display_name: name }]);
+        },
+      });
+    }
+    if (services && !noCreate) {
+      extras.push({
+        key: "create-edit",
+        label: typed ? `Create and edit "${typed}"…` : "Create and edit…",
+        icon: PencilIcon,
+        onSelect: async () => {
+          const created = await services.editRecord(model, null, { name: typed, title: `New: ${label}`, context });
+          if (created) pick([created]);
+        },
+      });
+    }
+    if (services && matches.length >= LIMIT) {
+      extras.push({
+        key: "search",
+        label: "Search more…",
+        icon: SearchIcon,
+        onSelect: async () => {
+          const picked = await services.searchRecords(model, {
+            title: `Search: ${label}`,
+            text: typed,
+            domain,
+            multiple: options.multiple,
+            exclude: options.exclude,
+            context,
+          });
+          if (picked.length) pick(picked);
+        },
+      });
+    }
+    return extras;
   };
-  return (
-    <div className="md-autocomplete">
-      <input
-        className="md-input"
-        role="combobox"
-        aria-label={label}
-        aria-expanded={open}
-        aria-controls={listId}
-        placeholder={placeholder}
-        value={text}
-        onFocus={() => setOpen(true)}
-        onChange={(event) => {
-          setText(event.target.value);
-          setActive(0);
-          setOpen(true);
-        }}
-        onBlur={() =>
-          setTimeout(() => {
-            setOpen(false);
-            if (!text) onPick(null);
-            else setText(initial);
-          }, 150)
-        }
-        onKeyDown={(event) => {
-          if (event.key === "ArrowDown") setActive((i) => Math.min(i + 1, items.length - 1));
-          else if (event.key === "ArrowUp") setActive((i) => Math.max(i - 1, 0));
-          else if (event.key === "Enter" && open && items[active]) {
-            event.preventDefault();
-            pick(items[active]);
-          } else if (event.key === "Escape") setOpen(false);
-        }}
-      />
-      {open && items.length > 0 ? (
-        <ul className="md-dropdown" id={listId} role="listbox">
-          {items.map((item, i) => (
-            <li
-              key={item[0]}
-              role="option"
-              aria-selected={i === active}
-              className={i === active ? "md-active" : undefined}
-              onMouseDown={(event) => {
-                event.preventDefault();
-                pick(item);
-              }}
-            >
-              {item[1]}
-            </li>
-          ))}
-        </ul>
-      ) : null}
-    </div>
-  );
 }
 
-export function Many2oneField({ value, readonly, onChange, field, attrs, domain }: FieldProps) {
+export function Many2oneField(props: FieldProps) {
+  const { value, readonly, onChange, field, attrs, domain, context, name, invalid, mode } = props;
+  const services = useRecordServices();
+  const model = field.relation ?? "";
+  const label = labelOf(props);
   const text = value ? String(value.display_name ?? "") : "";
-  if (readonly) return <span className="md-value">{text}</span>;
+  const avatar = attrs.widget === "many2one_avatar";
+  const canOpen = Boolean(services && value?.id && !attrs.options?.no_open);
+  const extras = useExtras(props, ([record]) => onChange(record));
+  const face = value?.id && avatar ? <Avatar name={text} src={pictureOf(model, value.id, attrs)} size={24} /> : null;
+
+  if (readonly) {
+    if (!value) return <span className={mode === "form" ? "md-readout md-readout-field" : "md-readout"} />;
+    const content = (
+      <>
+        {face}
+        <span className="md-readout-text">{text}</span>
+      </>
+    );
+    // a form opens the record; lists and cards open their own row instead
+    if (canOpen && mode === "form") {
+      return (
+        <button type="button" className="md-readout md-readout-field md-readout-link md-relation-link" onClick={() => services?.openRecord(model, value.id)}>
+          {content}
+        </button>
+      );
+    }
+    return <span className={`md-readout md-relation-link${mode === "form" ? " md-readout-field" : ""}`}>{content}</span>;
+  }
   return (
-    <Autocomplete
-      model={field.relation}
-      label={attrs.string ?? field.string}
-      initial={text}
-      domain={domain}
+    <Combobox
+      name={name}
+      label={label}
+      value={text}
       placeholder={attrs.placeholder}
-      onPick={(item) => onChange(item ? { id: item[0], display_name: item[1] } : null)}
+      invalid={invalid}
+      load={async (typed) =>
+        (await search(model, typed, domain, context)).map(([id, display]) => ({
+          key: id,
+          label: display,
+          avatar: avatar ? { name: display, src: pictureOf(model, id, attrs) } : undefined,
+        }))
+      }
+      extras={extras}
+      onSelect={(option) => onChange(option ? { id: Number(option.key), display_name: option.label } : null)}
+      suffix={
+        canOpen ? (
+          <IconButton
+            icon={ExternalIcon}
+            label={`Open ${text}`}
+            className="md-combobox-open"
+            onClick={async () => {
+              // edited in a dialog, so the edits of this form stay
+              const saved = await services?.editRecord(model, value.id, { title: text, context });
+              if (saved && saved.display_name !== text) onChange(saved);
+            }}
+          />
+        ) : null
+      }
     />
   );
 }
 
-/** Many2many as removable tags with an autocomplete to add more. */
-export function Many2manyTagsField({ value, readonly, onChange, field, attrs, domain }: FieldProps) {
-  const tags: Row[] = (Array.isArray(value) ? value : []).filter(
-    (tag: Row) => tag && typeof tag === "object",
-  );
+/** Many2many as coloured tags (`options.color_field` names the comodel's colour, an index
+ * of the tag tones) with a search to add more. */
+export function Many2manyTagsField(props: FieldProps) {
+  const { value, readonly, onChange, field, attrs, domain, context, name, invalid } = props;
+  const model = field.relation ?? "";
+  const tags: Row[] = (Array.isArray(value) ? value : []).filter((tag: Row) => tag && typeof tag === "object");
+  const colour: string | undefined = attrs.options?.color_field;
+  const ids = tags.map((tag) => tag.id);
+  const add = (records: NamedRecord[]) => {
+    const fresh = records.filter((record) => !ids.includes(record.id));
+    if (fresh.length) onChange([...tags, ...fresh.map((record) => ({ id: record.id, display_name: record.display_name }))]);
+  };
+  const extras = useExtras(props, add, { multiple: true, exclude: ids });
   return (
-    <div className="md-tags">
-      {tags.map((tag) => (
-        <span key={tag.id} className="md-tag">
-          {tag.display_name}
-          {readonly ? null : (
-            <button
-              type="button"
-              aria-label={`Remove ${tag.display_name}`}
-              onClick={() => onChange(tags.filter((t) => t.id !== tag.id))}
-            >
-              ×
-            </button>
-          )}
-        </span>
-      ))}
-      {readonly ? null : (
-        <Autocomplete
-          model={field.relation}
-          label={attrs.string ?? field.string}
-          initial=""
-          domain={domain}
-          exclude={tags.map((tag) => tag.id)}
-          placeholder="Add…"
-          onPick={(item) => {
-            if (item) onChange([...tags, { id: item[0], display_name: item[1] }]);
-          }}
-        />
-      )}
-    </div>
+    <TagInput
+      name={name}
+      label={labelOf(props)}
+      readOnly={readonly}
+      invalid={invalid}
+      placeholder={attrs.placeholder}
+      tags={tags.map((tag) => ({ key: tag.id, label: String(tag.display_name ?? ""), tone: colour ? tone(Number(tag[colour] ?? 0)) : undefined }))}
+      load={async (typed) => (await search(model, typed, domain, context, ids)).map(([id, display]) => ({ key: id, label: display }))}
+      extras={extras}
+      onAdd={(option) => add([{ id: Number(option.key), display_name: option.label }])}
+      onRemove={(key) => onChange(tags.filter((tag) => tag.id !== key))}
+    />
   );
 }
 
@@ -173,8 +201,6 @@ function columnsOf(list: ArchNode | undefined): ArchNode[] {
   return (list?.children ?? []).filter((node) => node.tag === "field");
 }
 
-/** One2many (or a Many2many without the tags widget) as an editable table of its list
- * subview: rows are added, edited in place and removed, then saved as commands. */
 /** Default values of a new line (`default_get` of the comodel), Many2one values with names. */
 async function lineDefaults(
   model: string,
@@ -202,38 +228,64 @@ async function lineDefaults(
   return result;
 }
 
+/** One2many (or a Many2many without the tags widget) as an editable table of its list
+ * subview: rows are added, edited in place, removed and, with a `handle` column, moved by
+ * dragging or with the keyboard; saved as commands. */
 export function X2manyListField(props: FieldProps) {
   const { value, readonly, onChange, field, models, subviews, record, name, mode, context } = props;
-  const rows: Row[] = (Array.isArray(value) ? value : []).filter(
-    (row: Row) => row && typeof row === "object",
-  );
+  const rows: Row[] = (Array.isArray(value) ? value : []).filter((row: Row) => row && typeof row === "object");
   const latest = useRef(rows);
   latest.current = rows;
   const fields = models[field.relation ?? ""] ?? {};
   const list = subviews.list;
-  const columns = columnsOf(list).filter((node) => fields[node.attrs.name]);
-  if (mode !== "form") return <span className="md-value">{formatValue(field, value)}</span>;
+  const columns = columnsOf(list).filter(
+    (node) => fields[node.attrs.name] && !evalFlag(node.attrs.column_invisible, record.scope),
+  );
+  if (mode !== "form") return <span className="md-readout">{formatValue(field, value)}</span>;
   if (!list) {
-    return <span className="md-value">{rows.filter((r) => r.__state !== "removed").length} records</span>;
+    return <span className="md-readout md-readout-field">{rows.filter((r) => r.__state !== "removed").length} records</span>;
   }
+  const label = labelOf(props);
+  const handle = columns.find((column) => column.attrs.widget === "handle")?.attrs.name as string | undefined;
+  const shown = columns.filter((column) => column.attrs.widget !== "handle");
+  const editable = !readonly;
+  const changed = (row: Row, changes: Record<string, unknown>): Row => ({
+    ...row,
+    ...changes,
+    __state: row.__state === "new" ? "new" : "changed",
+  });
   const update = (row: Row, changes: Record<string, unknown>) =>
-    onChange(
-      rows.map((r) =>
-        r === row ? { ...r, ...changes, __state: r.__state === "new" ? "new" : "changed" } : r,
-      ),
-    );
+    onChange(rows.map((r) => (r === row ? changed(r, changes) : r)));
   const remove = (row: Row) =>
     onChange(
-      row.__state === "new"
-        ? rows.filter((r) => r !== row)
-        : rows.map((r) => (r === row ? { ...r, __state: "removed" } : r)),
+      row.__state === "new" ? rows.filter((r) => r !== row) : rows.map((r) => (r === row ? { ...r, __state: "removed" } : r)),
     );
+  const visible = rows.filter((row) => row.__state !== "removed");
+  /** Moves a line: the visible lines get ascending sequence numbers, only the changed ones
+   * are written. */
+  const move = (from: number, to: number) => {
+    if (!handle) return;
+    const order = [...visible];
+    const [moved] = order.splice(from, 1);
+    order.splice(to, 0, moved);
+    const base = Math.min(...order.map((row) => (typeof row[handle] === "number" ? row[handle] : 0)), 0);
+    const renumbered = new Map(order.map((row, i) => [row, base + i + 1]));
+    const removed = rows.filter((row) => row.__state === "removed");
+    onChange([
+      ...order.map((row) => (row[handle] === renumbered.get(row) ? row : changed(row, { [handle]: renumbered.get(row) }))),
+      ...removed,
+    ]);
+  };
   const add = () => {
     const key = `new_${++newKey}`;
     const blank: Row = { id: 0, __key: key, __state: "new" };
     for (const column of columns) {
       const info = fields[column.attrs.name];
       blank[column.attrs.name] = info.type.endsWith("2many") ? [] : info.type === "boolean" ? false : null;
+    }
+    if (handle) {
+      const last = Math.max(0, ...visible.map((row) => (typeof row[handle] === "number" ? row[handle] : 0)));
+      blank[handle] = last + 1;
     }
     onChange([...rows, blank]);
     // then the comodel's defaults, for the cells still empty
@@ -244,8 +296,8 @@ export function X2manyListField(props: FieldProps) {
           latest.current.map((row) => {
             if (row.__key !== key) return row;
             const filled = { ...row };
-            for (const [field, value] of Object.entries(defaults)) {
-              if (filled[field] === null || filled[field] === undefined) filled[field] = value;
+            for (const [fieldName, fieldValue] of Object.entries(defaults)) {
+              if (filled[fieldName] === null || filled[fieldName] === undefined) filled[fieldName] = fieldValue;
             }
             return filled;
           }),
@@ -254,71 +306,54 @@ export function X2manyListField(props: FieldProps) {
       .catch(() => undefined);
   };
   const parent = record.scope.values ?? {};
-  const visible = rows.filter((row) => row.__state !== "removed");
-  const editable = !readonly;
   return (
-    <div className="md-x2many">
-      <table className="md-table md-subtable">
-        <thead>
-          <tr>
-            {columns.map((column) => (
-              <th key={column.attrs.name}>{column.attrs.string ?? fields[column.attrs.name].string}</th>
-            ))}
-            {editable ? <th aria-label="Actions" /> : null}
-          </tr>
-        </thead>
-        <tbody>
-          {visible.map((row, index) => {
-            const scope: Scope = { ...record.scope, values: normalize(row), parent };
-            return (
-              <tr key={row.id || row.__key} data-row={index}>
-                {columns.map((column) => {
-                  const info = fields[column.attrs.name];
-                  const cellReadonly =
-                    !editable || info.readonly || evalFlag(column.attrs.readonly, scope);
-                  const Widget = (registry.fields.get(column.attrs.widget) ??
-                    registry.fields.get(info.type) ??
-                    registry.fields.get("char")) as ComponentType<FieldProps>;
-                  if (evalFlag(column.attrs.column_invisible, record.scope)) return null;
-                  return (
-                    <td key={column.attrs.name}>
-                      {evalFlag(column.attrs.invisible, scope) ? null : (
-                        <Widget
-                          {...props}
-                          name={column.attrs.name}
-                          value={row[column.attrs.name]}
-                          field={info}
-                          attrs={column.attrs}
-                          readonly={cellReadonly}
-                          required={info.required}
-                          mode="form"
-                          record={{ model: field.relation ?? "", id: row.id || null, values: row, scope }}
-                          subviews={{}}
-                          domain={[]}
-                          context={{}}
-                          onChange={(next: unknown) => update(row, { [column.attrs.name]: next })}
-                        />
-                      )}
-                    </td>
-                  );
-                })}
-                {editable ? (
-                  <td className="md-row-actions">
-                    <button type="button" aria-label={`Delete line ${index + 1}`} onClick={() => remove(row)}>
-                      ×
-                    </button>
-                  </td>
-                ) : null}
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
-      {editable ? (
-        <button type="button" className="md-link" onClick={add} data-field={name}>
-          Add a line
-        </button>
-      ) : null}
+    <div data-field={name}>
+      <RecordTable<Row>
+        label={label}
+        rows={visible}
+        rowKey={(row) => row.id || (row.__key as string)}
+        rowName="line"
+        readOnly={!editable}
+        onMove={editable && handle ? move : undefined}
+        onRemove={editable ? (row) => remove(row) : undefined}
+        onAdd={editable ? add : undefined}
+        addLabel="Add a line"
+        columns={shown.map((column) => {
+          const info = fields[column.attrs.name];
+          const numeric = ["integer", "float", "monetary"].includes(info.type);
+          return {
+            key: column.attrs.name,
+            header: column.attrs.string ?? info.string,
+            align: numeric ? "end" : "start",
+            cell: (row: Row) => {
+              const scope: Scope = { ...record.scope, values: normalize(row), parent };
+              if (evalFlag(column.attrs.invisible, scope)) return null;
+              const cellReadonly = !editable || info.readonly || evalFlag(column.attrs.readonly, scope);
+              const Widget = (registry.fields.get(column.attrs.widget) ??
+                registry.fields.get(info.type) ??
+                registry.fields.get("char")) as ComponentType<FieldProps>;
+              return (
+                <Widget
+                  {...props}
+                  name={column.attrs.name}
+                  value={row[column.attrs.name]}
+                  field={info}
+                  attrs={column.attrs}
+                  readonly={cellReadonly}
+                  required={info.required}
+                  invalid={false}
+                  mode="list"
+                  record={{ model: field.relation ?? "", id: row.id || null, values: row, scope }}
+                  subviews={{}}
+                  domain={[]}
+                  context={{}}
+                  onChange={(next: unknown) => update(row, { [column.attrs.name]: next })}
+                />
+              );
+            },
+          };
+        })}
+      />
     </div>
   );
 }

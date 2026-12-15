@@ -1812,3 +1812,44 @@ textarea.md-input-control {
 .md-readout-inline {
   display: inline-flex;
 }
+
+/* ================================================================ relation fields */
+/* the open button inside a relation's input */
+.md-combobox .md-combobox-open {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  min-width: 32px;
+  min-height: 32px;
+  margin-right: 4px;
+}
+/* a related record shown read-only: picture or initials, then the name */
+.md-relation-link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--md-space-2);
+  max-width: 100%;
+}
+button.md-relation-link {
+  border: 0;
+  background: none;
+  padding-inline: 0;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.md-readout-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* a record's form or a search in a dialog */
+.md-record-dialog .md-form-bar {
+  position: static;
+  margin: 0 0 var(--md-space-3);
+}
+.md-record-dialog .md-sheet {
+  box-shadow: none;
+  margin: 0;
+}

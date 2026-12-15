@@ -76,7 +76,7 @@ test("create and edit a contact", async ({ page }) => {
   await page.getByRole("button", { name: "Save" }).click();
   await expect(page.locator(".md-form-title")).toHaveText("Bluefin Logistics, Nadia Rahman");
   await expect(page).toHaveURL(/\/web\/contacts\/\d+$/);
-  await expect(page.locator(".md-tag", { hasText: "VIP" })).toBeVisible();
+  await expect(page.locator(".md-chip", { hasText: "VIP" })).toBeVisible();
 
   // edit and save again
   await page.getByLabel("Phone").fill("+33 6 00 00 00 01");
@@ -96,10 +96,10 @@ test("create and edit a contact", async ({ page }) => {
   await page.getByLabel("Name", { exact: true }).fill("Harbor Tools");
   await page.getByRole("tab", { name: "Contacts" }).click();
   await page.getByRole("button", { name: "Add a line" }).click();
-  await page.locator(".md-subtable tbody tr").first().getByLabel("Name").fill("Leo Park");
-  await page.locator(".md-subtable tbody tr").first().getByLabel("Name").press("Tab");
+  await page.locator(".md-record-table tbody tr").first().getByLabel("Name").fill("Leo Park");
+  await page.locator(".md-record-table tbody tr").first().getByLabel("Name").press("Tab");
   await page.getByRole("button", { name: "Save" }).click();
   await expect(page.locator(".md-form-title")).toHaveText("Harbor Tools");
-  await expect(page.locator(".md-subtable tbody tr")).toHaveCount(1);
-  await expect(page.locator(".md-subtable tbody tr").first().getByLabel("Name")).toHaveValue("Leo Park");
+  await expect(page.locator(".md-record-table tbody tr")).toHaveCount(1);
+  await expect(page.locator(".md-record-table tbody tr").first().getByLabel("Name")).toHaveValue("Leo Park");
 });

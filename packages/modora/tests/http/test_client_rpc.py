@@ -135,6 +135,22 @@ def test_name_search(env, shop):
     assert env["sys.session"].name_search(limit=1) is not None  # no name field: no filter
 
 
+def test_name_create_and_display_name_search(client, login, rpc, env, shop):
+    login(client)
+    created = rpc(client, "web.order", "name_create", args=["SPEC-quick"])
+    order = env["web.order"].browse(created[0])
+    assert created == [order.id, "SPEC-quick"] and order.state == "draft"  # with defaults
+    # a relation's "Search more…" filters on the display name: the name field underneath
+    found = env["web.order"].search([("display_name", "ilike", "spec-quick")])
+    assert found == order
+    with pytest.raises(ValueError, match="no name field"):
+        env["sys.session"].name_create("x")
+    with pytest.raises(ValueError, match="a name is needed"):
+        env["web.order"].name_create("  ")
+    order.unlink()
+    env.cr.commit()
+
+
 def test_read_group_spec(env, shop):
     domain = [("name", "=like", "SPEC-%")]
     result = env["web.order"].read_group_spec(domain, ["partner_id"], ["__count", "amount:sum"])

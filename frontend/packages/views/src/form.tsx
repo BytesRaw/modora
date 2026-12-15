@@ -26,6 +26,9 @@ export interface FormViewProps {
   onTitle?: (title: string) => void;
   /** Reports of the model, offered in the Print menu of saved records. */
   reports?: ReportAction[];
+  /** Shown in a dialog (a relation's record): no chatter, no Print or Delete, and the
+   * dialog carries the title. */
+  embedded?: boolean;
 }
 
 interface Ctx {
@@ -228,7 +231,7 @@ function renderNode(node: ArchNode, ctx: Ctx, key: number): ReactNode {
         </div>
       );
     case "chatter":
-      return ctx.record.id ? (
+      return ctx.record.id && !ctx.props.embedded ? (
         <Chatter key={key} model={ctx.props.model} id={ctx.record.id as number} context={ctx.props.context} />
       ) : null;
     case "sheet":
@@ -380,7 +383,7 @@ function RecordForm(props: FormViewProps) {
       }}
     >
       <div className="md-form-bar">
-        <h2 className="md-form-title">{title}</h2>
+        {props.embedded ? <span /> : <h2 className="md-form-title">{title}</h2>}
         <div className="md-form-buttons">
           {record.dirty || !record.id ? (
             <>
@@ -392,7 +395,7 @@ function RecordForm(props: FormViewProps) {
               </button>
             </>
           ) : null}
-          {record.id && !record.dirty && props.reports?.length ? (
+          {record.id && !record.dirty && !props.embedded && props.reports?.length ? (
             <details className="md-print">
               <summary className="md-button">Print</summary>
               <div className="md-print-menu" role="menu">
@@ -410,7 +413,7 @@ function RecordForm(props: FormViewProps) {
               </div>
             </details>
           ) : null}
-          {record.id && props.arch.attrs.delete !== false ? (
+          {record.id && !props.embedded && props.arch.attrs.delete !== false ? (
             <button
               type="button"
               className="md-button md-danger"

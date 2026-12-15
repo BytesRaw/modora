@@ -26,6 +26,8 @@ export interface ListViewProps {
   groupBy: string[];
   /** Open a record; `ids` are the records of the page, in order. */
   onOpen: (id: number, ids: number[]) => void;
+  /** Choosing records (a search in a dialog): the selection is picked, not deleted. */
+  pick?: { onPick: (ids: number[]) => void };
 }
 
 interface Group {
@@ -69,8 +71,8 @@ function Records(props: ListViewProps & { columns: ArchNode[]; domain: unknown[]
   const [selected, setSelected] = useState<Set<number>>(new Set());
   // the selection is what Ora is asked about
   useEffect(() => {
-    if (!props.nested) screen.patch(model, { ids: [...selected] });
-  }, [selected, model, props.nested]);
+    if (!props.nested && !props.pick) screen.patch(model, { ids: [...selected] });
+  }, [selected, model, props.nested, props.pick]);
   const [dragging, setDragging] = useState<number | null>(null);
   const client = useQueryClient();
   const key = ["records", model, "list", domain, order, offset, limit, spec, context];
@@ -200,7 +202,11 @@ function Records(props: ListViewProps & { columns: ArchNode[]; domain: unknown[]
     <div className="md-list">
       {!props.nested ? (
         <div className="md-list-bar">
-          {selected.size > 0 ? (
+          {selected.size > 0 && props.pick ? (
+            <button type="button" className="md-button md-primary" onClick={() => props.pick?.onPick([...selected])}>
+              Select {selected.size}
+            </button>
+          ) : selected.size > 0 ? (
             <button type="button" className="md-button md-danger" onClick={removeSelected}>
               Delete {selected.size} selected
             </button>

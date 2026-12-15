@@ -99,7 +99,7 @@ test("an automation rule asks Ora to fill a field", async ({ page }) => {
     await page.getByLabel("Trigger").selectOption({ label: "Record changed" });
     await page.getByRole("textbox", { name: "Changed fields" }).fill("comment");
     await page.getByRole("button", { name: "Add a line" }).click();
-    const line = page.locator(".md-subtable tbody tr").first();
+    const line = page.locator(".md-record-table tbody tr").first();
     await line.getByLabel("Kind").selectOption({ label: "Ask Ora" });
     await line.getByLabel("Task").selectOption({ label: "Fill fields" });
     await line.getByRole("textbox", { name: "Read fields" }).fill("comment");

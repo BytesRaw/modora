@@ -20,7 +20,8 @@
   binary field with ``{"size": true}`` reads as the size of its content in bytes (``None``
   when empty), without loading the content;
 * :meth:`~ClientMethods.save`: create or write a form's values and read them back;
-* :meth:`~ClientMethods.name_search`: ``[id, display_name]`` pairs for autocompletion;
+* :meth:`~ClientMethods.name_search`: ``[id, display_name]`` pairs for autocompletion, and
+  :meth:`~ClientMethods.name_create` to create a record from a typed name;
 * :meth:`~ClientMethods.read_group_spec`: groups with labels and the domain of each group.
 
 ``onchange`` and ``read_group`` themselves are regular ORM methods.
@@ -430,6 +431,17 @@ class ClientMethods:
             conditions.append((rec_name, operator, name))
         records = self.search(conditions, limit=limit)
         return [[row["id"], row["display_name"]] for row in records.read(["display_name"])]
+
+    def name_create(self, name: str) -> list[Any]:
+        """Create a record from just its name (the name field of ``_rec_name``), with the
+        defaults for the rest: ``[id, display_name]``. A relation field's "Create" uses it."""
+        rec_name = self._rec_name
+        if not rec_name or rec_name not in self._fields or not self._fields[rec_name].store:
+            raise ValueError(f"{self._name} has no name field to create a record from")
+        if not isinstance(name, str) or not name.strip():
+            raise ValueError("a name is needed to create a record")
+        record = self.create({rec_name: name.strip()})
+        return [record.id, record.display_name]
 
     @api.readonly
     def read_group_spec(
