@@ -549,3 +549,143 @@
     max-height: none;
   }
 }
+
+/* ================================================================ kanban */
+.md-kanban {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 12px;
+}
+.md-kanban-grouped {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  padding-bottom: 10px;
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+}
+.md-kanban:not(.md-kanban-grouped) > .md-cards {
+  display: contents;
+}
+.md-column {
+  flex: 0 0 300px;
+  min-height: 160px;
+  padding: 10px;
+  border: 2px solid transparent;
+  border-radius: var(--md-radius-xl);
+  background: var(--md-fill);
+  scroll-snap-align: start;
+  transition:
+    background var(--md-duration) var(--md-ease),
+    border-color var(--md-duration) var(--md-ease);
+}
+/* the marked target column */
+.md-column.md-drop {
+  border-color: var(--md-primary);
+  background: color-mix(in oklab, var(--md-primary) 12%, var(--md-fill));
+}
+.md-column-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 2px 4px 10px;
+  font-size: var(--md-text-sm);
+  font-weight: 700;
+}
+.md-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.md-card {
+  min-width: 0;
+  padding: 12px 14px;
+  overflow: hidden;
+  border: 1px solid var(--md-line);
+  border-radius: var(--md-radius-lg);
+  background: var(--md-surface);
+  box-shadow: var(--md-raised);
+  cursor: pointer;
+  user-select: none;
+  -webkit-touch-callout: none;
+  transition:
+    box-shadow var(--md-duration) var(--md-ease),
+    transform var(--md-duration) var(--md-ease),
+    opacity var(--md-duration) var(--md-ease);
+}
+.md-card:hover {
+  box-shadow: var(--md-shadow-lg);
+  transform: translateY(-1px);
+}
+.md-card:focus-visible {
+  outline: 2px solid var(--md-primary);
+  outline-offset: 2px;
+}
+/* where the dragged card was taken from */
+.md-card-placeholder {
+  border-style: dashed;
+  box-shadow: none;
+  opacity: 0.4;
+}
+/* the lifted card: following the pointer, or raised in place for the keyboard */
+.md-card-floating {
+  position: fixed;
+  z-index: 90;
+  pointer-events: none;
+  box-shadow: var(--md-shadow-lg);
+  transform: rotate(2deg) scale(1.03);
+  cursor: grabbing;
+}
+.md-card-lifted {
+  box-shadow: var(--md-shadow-lg);
+  outline: 2px solid var(--md-primary);
+  transform: scale(1.03);
+}
+.md-dragging,
+.md-dragging * {
+  cursor: grabbing !important;
+}
+.md-more {
+  margin: 4px;
+  color: var(--md-muted);
+  font-size: var(--md-text-xs);
+}
+.md-card-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+.md-card-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.md-card-title {
+  font-weight: 650;
+}
+.md-card-meta {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 8px;
+  color: var(--md-muted);
+}
+.md-card-field {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@media (max-width: 600px) {
+  .md-column {
+    flex-basis: min(300px, 82vw);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .md-card-floating,
+  .md-card-lifted {
+    transform: none;
+  }
+}

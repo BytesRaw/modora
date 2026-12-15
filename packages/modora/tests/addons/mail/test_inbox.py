@@ -156,6 +156,34 @@ def test_followers_assignments_and_due_activities(env, users):
     assert not task.with_user(demo).message_fetch()["following"]
 
 
+def test_my_activities_for_the_bell(env, users):
+    """P16.9: the bell's Activities tab: the user's activities soonest first with the record's
+    name and address; names only of records the user may read; Tomorrow moves the date."""
+    from datetime import date, timedelta
+
+    admin, demo = users
+    mine = env["ibx.task"].with_user(demo).create({"name": "Paint the fence"})
+    other = env["ibx.task"].with_user(admin).create({"name": "Secret budget"})
+    today = date.today()
+    mine.with_user(demo).activity_schedule("Buy paint", today.isoformat(), user_id=demo.id)
+    mine.with_user(demo).activity_schedule("Call the painter", "2000-01-01", user_id=demo.id)
+    mine.with_user(demo).activity_schedule("For the admin", today.isoformat(), user_id=admin.id)
+    other.activity_schedule("Hidden record", (today + timedelta(days=3)).isoformat(),
+                            user_id=demo.id)  # fmt: skip
+    rows = env["mail.activity"].with_user(demo).load_mine()
+    assert [r["summary"] for r in rows] == ["Call the painter", "Buy paint", "Hidden record"]
+    assert [r["state"] for r in rows] == ["overdue", "today", "planned"]
+    assert rows[0]["record_name"] == "Paint the fence"
+    assert rows[0]["url"] == f"/web/tasks/{mine.id}"
+    assert rows[0]["model_label"] == "Task"
+    assert rows[2]["record_name"] == ""  # the demo user may not read the admin's task
+
+    late = env["mail.activity"].with_user(demo).browse(rows[0]["id"])
+    late.action_tomorrow()
+    assert late.date_deadline == today + timedelta(days=1)
+    assert late.state == "planned"
+
+
 def _text(message) -> str:
     body = message.get_body(("plain",))
     assert body is not None

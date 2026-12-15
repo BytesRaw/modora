@@ -4,6 +4,9 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import { useState } from "react";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import {
+  ToggleBar,
+  ChatIcon,
+  LockIcon,
   Button,
   Calendar,
   Checkbox,
@@ -421,5 +424,46 @@ describe("Files and rich text", () => {
     box.innerHTML = "<p>Hello</p>";
     key(box, "Enter", { ctrlKey: true });
     expect(change).toHaveBeenCalledWith("<p>Hello</p>");
+  });
+});
+
+describe("ToggleBar", () => {
+  function Bar({ onChange }: { onChange?: (value: string | null) => void }) {
+    const [value, setValue] = useState<string | null>(null);
+    return (
+      <ToggleBar
+        label="Write"
+        value={value}
+        onChange={(next) => {
+          setValue(next);
+          onChange?.(next);
+        }}
+        items={[
+          { value: "message", label: "Send message", icon: ChatIcon },
+          { value: "note", label: "Log note", icon: LockIcon },
+        ]}
+      />
+    );
+  }
+  test("one pressed at a time, pressed again releases; arrows move the focus", () => {
+    const change = vi.fn();
+    render(<Bar onChange={change} />);
+    const bar = screen.getByRole("toolbar", { name: "Write" });
+    const message = screen.getByRole("button", { name: "Send message" });
+    const note = screen.getByRole("button", { name: "Log note" });
+    // one tab stop: the first button while none is pressed
+    expect(message.tabIndex).toBe(0);
+    expect(note.tabIndex).toBe(-1);
+    fireEvent.click(note);
+    expect(note.getAttribute("aria-pressed")).toBe("true");
+    expect(message.getAttribute("aria-pressed")).toBe("false");
+    expect(note.tabIndex).toBe(0);
+    fireEvent.click(note);
+    expect(change).toHaveBeenLastCalledWith(null);
+    message.focus();
+    key(bar, "ArrowRight");
+    expect(document.activeElement).toBe(note);
+    key(bar, "ArrowRight");
+    expect(document.activeElement).toBe(message);
   });
 });

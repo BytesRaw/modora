@@ -125,6 +125,8 @@ class MailThread(models.AbstractModel):
                     "note": a.note or "",
                     "date_deadline": a.date_deadline.isoformat() if a.date_deadline else None,
                     "user": a.user_id.name or "",
+                    "user_id": a.user_id.id or None,
+                    "kind_id": a.kind_id.id or None,
                     "state": _activity_state(a.date_deadline, today),
                 }
                 for a in activities

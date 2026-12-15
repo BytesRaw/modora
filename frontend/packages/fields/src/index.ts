@@ -26,7 +26,7 @@ import { StatusbarField } from "./status";
 import type { FieldProps } from "./types";
 
 export * from "./format";
-export { normalize } from "./relational";
+export { Many2oneField, normalize } from "./relational";
 export * from "./services";
 export type * from "./types";
 

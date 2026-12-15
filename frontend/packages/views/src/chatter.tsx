@@ -5,7 +5,23 @@
  * followers) and internal notes, refreshed live through the bus channel of the thread.
  */
 
-import { bus, call } from "@modora/core";
+import { bus, call, useSession } from "@modora/core";
+import { Many2oneField } from "@modora/fields";
+import {
+  Avatar,
+  Button,
+  ChatIcon,
+  CheckIcon,
+  ClockIcon,
+  DatePicker,
+  IconButton,
+  iconFor,
+  LockIcon,
+  PencilIcon,
+  TextArea,
+  TextInput,
+  ToggleBar,
+} from "@modora/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 
@@ -46,8 +62,11 @@ interface ChatterData {
     user: string;
     state: string;
     kind: string | null;
+    kind_id: number | null;
+    icon: string | null;
     category: string | null;
     cadence: string | null;
+    user_id: number | null;
   }[];
 }
 
@@ -90,23 +109,39 @@ export function Chatter({ model, id, context }: ChatterProps) {
     return bus.subscribe(channel, () => client.invalidateQueries({ queryKey: ["chatter", model, id] }));
   }, [channel, client, model, id]);
 
-  const [mode, setMode] = useState<"comment" | "note" | null>(null);
+  const session = useSession();
+  const [mode, setMode] = useState<"comment" | "note" | "activity" | null>(null);
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [planning, setPlanning] = useState(false);
+  const planning = mode === "activity";
+  // the activity being edited (null: a new one)
+  const [editing, setEditing] = useState<number | null>(null);
   const [summary, setSummary] = useState("");
-  const [deadline, setDeadline] = useState("");
+  const [deadline, setDeadline] = useState<string | null>(null);
   const [kind, setKind] = useState<number | null>(null);
+  const [assignee, setAssignee] = useState<{ id: number; display_name: string } | null>(null);
   const kinds = useQuery({
     queryKey: ["activity-kinds"],
     queryFn: () =>
-      call<{ id: number; name: string; summary: string | null }[]>("mail.activity.kind", "search_read", {
-        kwargs: { fields: ["name", "summary"] },
+      call<{ id: number; name: string; summary: string | null; icon: string | null }[]>("mail.activity.kind", "search_read", {
+        kwargs: { fields: ["name", "summary", "icon"] },
       }),
     enabled: planning,
     staleTime: 60_000,
   });
+  const resetActivity = () => {
+    setEditing(null);
+    setSummary("");
+    setDeadline(null);
+    setKind(null);
+    setAssignee(null);
+  };
+  const choose = (next: "comment" | "note" | "activity" | null) => {
+    if (next !== "activity") resetActivity();
+    setError(null);
+    setMode(next);
+  };
   const [mentions, setMentions] = useState<[number, string][]>([]);
   const [mentionMatches, setMentionMatches] = useState<[number, string][]>([]);
   const mentionQuery = mode ? (/(?:^|\s)@([^\s@]{1,40})$/.exec(text)?.[1] ?? null) : null;
@@ -137,7 +172,7 @@ export function Chatter({ model, id, context }: ChatterProps) {
     if (await run(() => call(model, "message_post", { ids: [id], args: [text], kwargs, context }))) {
       setText("");
       setMentions([]);
-      setMode(null);
+      choose(null);
     }
   };
 
@@ -163,17 +198,33 @@ export function Chatter({ model, id, context }: ChatterProps) {
 
   const schedule = async () => {
     if (!summary.trim() && !kind) return;
-    const kwargs: Record<string, unknown> = {};
-    if (summary.trim()) kwargs.summary = summary;
-    if (deadline) kwargs.date_deadline = deadline;
-    if (kind) kwargs.kind = kind;
-    const ok = await run(() => call(model, "activity_schedule", { ids: [id], kwargs, context }));
-    if (ok) {
-      setSummary("");
-      setDeadline("");
-      setKind(null);
-      setPlanning(false);
+    let ok: boolean;
+    if (editing) {
+      const values: Record<string, unknown> = { kind_id: kind || false, user_id: assignee?.id ?? session.uid };
+      if (summary.trim()) values.summary = summary;
+      if (deadline) values.date_deadline = deadline;
+      ok = await run(() => call("mail.activity", "write", { ids: [editing], args: [values] }));
+    } else {
+      const kwargs: Record<string, unknown> = {};
+      if (summary.trim()) kwargs.summary = summary;
+      if (deadline) kwargs.date_deadline = deadline;
+      if (kind) kwargs.kind = kind;
+      if (assignee) kwargs.user_id = assignee.id;
+      ok = await run(() => call(model, "activity_schedule", { ids: [id], kwargs, context }));
     }
+    if (ok) {
+      resetActivity();
+      setMode(null);
+    }
+  };
+  const edit = (activity: ChatterData["activities"][number]) => {
+    setEditing(activity.id);
+    setSummary(activity.summary);
+    setDeadline(activity.date_deadline);
+    setKind(activity.kind_id);
+    setAssignee(activity.user_id ? { id: activity.user_id, display_name: activity.user } : null);
+    setError(null);
+    setMode("activity");
   };
 
   useEffect(() => {
@@ -191,40 +242,48 @@ export function Chatter({ model, id, context }: ChatterProps) {
   }, [search]);
 
   const data = query.data;
+  const kindChoices = (kinds.data ?? []).map((option) => ({ value: String(option.id), label: option.name, icon: iconFor(option.icon, "check") }));
+  const chosenKind = kinds.data?.find((option) => option.id === kind);
+  const note = mode === "note";
   return (
     <section className="md-chatter" aria-label="Discussion">
       <div className="md-chatter-bar">
-        <button type="button" className={`md-button${mode === "comment" ? " md-primary" : ""}`} onClick={() => setMode(mode === "comment" ? null : "comment")}>
-          Send message
-        </button>
-        <button type="button" className={`md-button${mode === "note" ? " md-primary" : ""}`} onClick={() => setMode(mode === "note" ? null : "note")}>
-          Log note
-        </button>
-        <button type="button" className="md-button" onClick={() => setPlanning(!planning)}>
-          Activity
-        </button>
-        {data && data.following !== undefined ? (
-          <button
-            type="button"
-            className={`md-button${data.following ? " md-following" : ""}`}
-            aria-pressed={data.following}
-            onClick={() => run(() => call(model, data.following ? "message_unfollow" : "message_follow", { ids: [id], context }))}
-          >
-            {data.following ? "Following" : "Follow"}
-          </button>
-        ) : null}
-        <span className="md-chatter-followers">
-          {data?.followers.length ? `Followers: ${data.followers.map((f) => f.name).join(", ")}` : "No followers"}
-          {search === null ? (
-            <button type="button" className="md-link" onClick={() => setSearch("")}>
-              Add
-            </button>
+        <ToggleBar
+          label="Write"
+          className="md-chatter-modes"
+          value={mode}
+          onChange={choose}
+          items={[
+            { value: "comment", label: "Send message", icon: ChatIcon },
+            { value: "note", label: "Log note", icon: LockIcon },
+            { value: "activity", label: "Activity", icon: ClockIcon },
+          ]}
+        />
+        <div className="md-chatter-people">
+          {data && data.following !== undefined ? (
+            <Button
+              variant="quiet"
+              size="sm"
+              className={data.following ? "md-following" : undefined}
+              aria-pressed={data.following}
+              onClick={() => run(() => call(model, data.following ? "message_unfollow" : "message_follow", { ids: [id], context }))}
+            >
+              {data.following ? "Following" : "Follow"}
+            </Button>
           ) : null}
-        </span>
+          <span className="md-chatter-followers">
+            {data?.followers.length ? `Followers: ${data.followers.map((f) => f.name).join(", ")}` : "No followers"}
+            {search === null ? (
+              <Button variant="link" size="sm" onClick={() => setSearch("")}>
+                Add
+              </Button>
+            ) : null}
+          </span>
+        </div>
       </div>
       {search !== null ? (
         <div className="md-chatter-follow">
-          <input
+          <TextInput
             aria-label="Add a follower"
             placeholder="Contact name…"
             value={search}
@@ -233,28 +292,34 @@ export function Chatter({ model, id, context }: ChatterProps) {
             onKeyDown={(e) => e.key === "Enter" && e.preventDefault()}
           />
           {matches.map(([contactId, name]) => (
-            <button
+            <Button
               key={contactId}
-              type="button"
-              className="md-button"
+              size="sm"
               onClick={async () => {
                 if (await run(() => call(model, "message_subscribe", { ids: [id], args: [[contactId]], context }))) setSearch(null);
               }}
             >
               {name}
-            </button>
+            </Button>
           ))}
-          <button type="button" className="md-link" onClick={() => setSearch(null)}>
+          <Button variant="link" size="sm" onClick={() => setSearch(null)}>
             Cancel
-          </button>
+          </Button>
         </div>
       ) : null}
-      {mode ? (
-        <div className="md-composer" role="group" aria-label={mode === "comment" ? "New message" : "New note"}>
-          <textarea
-            aria-label={mode === "comment" ? "Message" : "Note"}
-            placeholder={mode === "comment" ? "Write to the followers… (@ to mention)" : "Log an internal note… (@ to mention)"}
+      {mode === "comment" || mode === "note" ? (
+        <div className={`md-composer${note ? " md-composer-note" : ""}`} role="group" aria-label={note ? "New note" : "New message"}>
+          {note ? (
+            <span className="md-team-only">
+              <LockIcon size={16} /> Team only
+            </span>
+          ) : null}
+          <TextArea
+            block
+            aria-label={note ? "Note" : "Message"}
+            placeholder={note ? "Log an internal note… (@ to mention)" : "Write to the followers… (@ to mention)"}
             value={text}
+            autoFocus
             onChange={(e) => setText(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === "Enter" && !e.shiftKey && mentionMatches.length) {
@@ -267,30 +332,38 @@ export function Chatter({ model, id, context }: ChatterProps) {
           {mentionMatches.length ? (
             <div className="md-mention-list" role="listbox" aria-label="Mention">
               {mentionMatches.map((match) => (
-                <button key={match[0]} type="button" role="option" aria-selected={false} className="md-button" onClick={() => mention(match)}>
-                  @{match[1]}
+                <button key={match[0]} type="button" role="option" aria-selected={false} className="md-mention" onClick={() => mention(match)}>
+                  <Avatar name={match[1]} size={24} />@{match[1]}
                 </button>
               ))}
             </div>
           ) : null}
-          <button type="button" className="md-button md-primary" disabled={busy || !text.trim()} onClick={post}>
-            {mode === "comment" ? "Send" : "Log"}
-          </button>
+          <div className="md-composer-buttons">
+            <Button variant="quiet" onClick={() => choose(null)}>
+              Cancel
+            </Button>
+            <Button variant="primary" loading={busy} disabled={!text.trim()} onClick={post}>
+              {note ? "Log" : "Send"}
+            </Button>
+          </div>
         </div>
       ) : null}
       {planning ? (
-        <div className="md-composer" role="group" aria-label="New activity">
-          <select aria-label="Activity kind" value={kind ?? ""} onChange={(e) => setKind(e.target.value ? Number(e.target.value) : null)}>
-            <option value="">Kind…</option>
-            {kinds.data?.map((option) => (
-              <option key={option.id} value={option.id}>
-                {option.name}
-              </option>
-            ))}
-          </select>
-          <input
+        <div className="md-composer md-composer-activity" role="group" aria-label={editing ? "Edit the activity" : "New activity"}>
+          {kindChoices.length ? (
+            <ToggleBar
+              label="Activity kind"
+              className="md-activity-kinds"
+              value={kind === null ? null : String(kind)}
+              onChange={(value) => setKind(value === null ? null : Number(value))}
+              items={kindChoices}
+            />
+          ) : null}
+          <TextInput
+            block
             aria-label="Activity summary"
-            placeholder="What to do…"
+            autoFocus
+            placeholder={chosenKind?.summary || chosenKind?.name || "What to do…"}
             value={summary}
             onChange={(e) => setSummary(e.target.value)}
             onKeyDown={(e) => {
@@ -300,10 +373,34 @@ export function Chatter({ model, id, context }: ChatterProps) {
               }
             }}
           />
-          <input aria-label="Due date" type="date" value={deadline} onChange={(e) => setDeadline(e.target.value)} />
-          <button type="button" className="md-button md-primary" disabled={busy || (!summary.trim() && !kind)} onClick={schedule}>
-            Schedule
-          </button>
+          <div className="md-composer-row">
+            <DatePicker label="Due date" value={deadline} onChange={(day) => setDeadline(day)} placeholder="Due date" />
+            <div className="md-composer-user">
+              <Many2oneField
+                name="user_id"
+                value={assignee}
+                field={{ type: "many2one", string: "Assigned to", relation: "auth.user", help: null, required: false, readonly: false, store: true, sortable: true, groupable: true }}
+                attrs={{ placeholder: `Assigned to ${editing ? "" : "me"}`.trim(), options: { no_create: true, no_open: true } }}
+                readonly={false}
+                required={false}
+                mode="form"
+                record={{ model: "mail.activity", id: editing, values: {}, scope: { context: {}, uid: session.uid, today: "" } }}
+                onChange={setAssignee}
+                domain={[]}
+                context={{}}
+                models={{}}
+                subviews={{}}
+              />
+            </div>
+          </div>
+          <div className="md-composer-buttons">
+            <Button variant="quiet" onClick={() => choose(null)}>
+              Cancel
+            </Button>
+            <Button variant="primary" loading={busy} disabled={!summary.trim() && !kind} onClick={schedule}>
+              {editing ? "Save the activity" : "Schedule"}
+            </Button>
+          </div>
         </div>
       ) : null}
       {error ? (
@@ -313,54 +410,76 @@ export function Chatter({ model, id, context }: ChatterProps) {
       ) : null}
       {data?.activities.length ? (
         <ul className="md-activities" aria-label="Activities">
-          {data.activities.map((activity) => (
-            <li key={activity.id} className={`md-activity md-activity-${activity.state}`}>
-              {activity.kind ? <span className={`md-badge md-activity-kind md-kind-${activity.category ?? "todo"}`}>{activity.kind}</span> : null}{" "}
-              <strong>{activity.summary}</strong> <span>{activity.date_deadline}</span> <span>{activity.user}</span>
-              {activity.cadence ? <span className="md-activity-cadence"> · {activity.cadence}</span> : null}
-              <button type="button" className="md-link" onClick={() => run(() => call("mail.activity", "action_done", { ids: [activity.id] }))}>
-                Done
-              </button>
-            </li>
-          ))}
+          {data.activities.map((activity) => {
+            const Icon = iconFor(activity.icon, "check");
+            return (
+              <li key={activity.id} className={`md-activity md-activity-${activity.state}`}>
+                <span className="md-activity-icon" aria-hidden="true">
+                  <Icon size={18} />
+                </span>
+                <div className="md-activity-text">
+                  <strong className="md-activity-summary">{activity.summary}</strong>
+                  <span className="md-activity-meta">
+                    {activity.kind ? <span className="md-activity-kind">{activity.kind}</span> : null}
+                    <time dateTime={activity.date_deadline ?? undefined}>{activity.date_deadline}</time>
+                    <span>{activity.user}</span>
+                    {activity.cadence ? <span className="md-activity-cadence">{activity.cadence}</span> : null}
+                  </span>
+                </div>
+                <div className="md-activity-buttons">
+                  <IconButton icon={PencilIcon} label={`Edit ${activity.summary}`} onClick={() => edit(activity)} />
+                  <Button variant="quiet" size="sm" icon={CheckIcon} onClick={() => run(() => call("mail.activity", "action_done", { ids: [activity.id] }))}>
+                    Done
+                  </Button>
+                </div>
+              </li>
+            );
+          })}
         </ul>
       ) : null}
       {query.error ? <div className="md-error">{(query.error as Error).message}</div> : null}
       <ol className="md-messages" aria-label="Messages">
         {data?.messages.map((message) => (
           <li key={message.id} className={`md-message md-message-${message.message_type}`}>
-            <div className="md-message-head">
-              <strong>{message.author}</strong> <time>{when(message.date)}</time>
-              {message.message_type === "note" ? <span className="md-badge">Note</span> : null}
-              {message.email_state ? (
-                <span className={`md-badge md-email-${message.email_state}`}>{EMAIL_LABELS[message.email_state]}</span>
+            <Avatar name={message.author || "?"} size={36} className="md-message-avatar" />
+            <div className="md-message-main">
+              <div className="md-message-head">
+                <strong>{message.author}</strong> <time>{when(message.date)}</time>
+                {message.message_type === "note" ? (
+                  <span className="md-team-only">
+                    <LockIcon size={14} /> Team only
+                  </span>
+                ) : null}
+                {message.email_state ? (
+                  <span className={`md-email-state md-email-${message.email_state}`}>{EMAIL_LABELS[message.email_state]}</span>
+                ) : null}
+              </div>
+              {message.subject ? <div className="md-message-subject">{message.subject}</div> : null}
+              {/* sanitized by the server when stored (modora.tools.html) */}
+              <div className="md-message-body" dangerouslySetInnerHTML={{ __html: message.body }} />
+              {message.changes?.length ? (
+                <ul className="md-message-changes" aria-label="Changes">
+                  {message.changes.map((change) => (
+                    <li key={change.field} data-field={change.field}>
+                      <span className="md-change-old">{shown(change, change.old)}</span>
+                      <span aria-hidden="true"> → </span>
+                      <span className="md-change-new">{shown(change, change.new)}</span>
+                      <span className="md-change-label"> ({change.label})</span>
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+              {message.recipients.length ? <div className="md-message-to">To: {message.recipients.join(", ")}</div> : null}
+              {message.attachments.length ? (
+                <div className="md-message-files">
+                  {message.attachments.map((file) => (
+                    <a key={file.id} href={`/web/content/${file.id}?download=1`}>
+                      {file.name}
+                    </a>
+                  ))}
+                </div>
               ) : null}
             </div>
-            {message.subject ? <div className="md-message-subject">{message.subject}</div> : null}
-            {/* sanitized by the server when stored (modora.tools.html) */}
-            <div className="md-message-body" dangerouslySetInnerHTML={{ __html: message.body }} />
-            {message.changes?.length ? (
-              <ul className="md-message-changes" aria-label="Changes">
-                {message.changes.map((change) => (
-                  <li key={change.field} data-field={change.field}>
-                    <span className="md-change-old">{shown(change, change.old)}</span>
-                    <span aria-hidden="true"> → </span>
-                    <span className="md-change-new">{shown(change, change.new)}</span>
-                    <span className="md-change-label"> ({change.label})</span>
-                  </li>
-                ))}
-              </ul>
-            ) : null}
-            {message.recipients.length ? <div className="md-message-to">To: {message.recipients.join(", ")}</div> : null}
-            {message.attachments.length ? (
-              <div className="md-message-files">
-                {message.attachments.map((file) => (
-                  <a key={file.id} href={`/web/content/${file.id}?download=1`}>
-                    {file.name}
-                  </a>
-                ))}
-              </div>
-            ) : null}
           </li>
         ))}
       </ol>

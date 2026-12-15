@@ -23,4 +23,5 @@ export * from "./status";
 export * from "./table";
 export * from "./theme";
 export * from "./toast";
+export * from "./banner";
 export * from "./wallpaper";

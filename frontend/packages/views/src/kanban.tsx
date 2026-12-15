@@ -1,11 +1,26 @@
 // SPDX-License-Identifier: Apache-2.0
-/** The kanban view interpreter: cards from the view's nodes, in columns when grouped. */
+/** The kanban view interpreter: cards from the view's nodes, in columns when grouped. A card
+ * moves to another column by mouse (drag), by touch (press and hold, then drag) and by
+ * keyboard (Space lifts it, the arrow keys choose the column, Space drops, Escape cancels);
+ * the lifted card follows the pointer and the target column is marked. */
 
-import { type ArchNode, call, type Fields, useSession, today } from "@modora/core";
+import { type ArchNode, call, type Fields, today, useSession } from "@modora/core";
 import { evalFlag, type Scope } from "@modora/expr";
 import { formatValue, normalize } from "@modora/fields";
+import { cx } from "@modora/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { type ReactNode, useMemo, useState } from "react";
+import {
+  createContext,
+  type KeyboardEvent,
+  type PointerEvent,
+  type ReactNode,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { readSpec } from "./arch";
 import { Field } from "./field";
 
@@ -38,6 +53,7 @@ function Card({ record, props, scope }: { record: Values; props: KanbanViewProps
           key={key}
           type="button"
           className={`md-button ${node.attrs.class ?? ""}`}
+          onPointerDown={(event) => event.stopPropagation()}
           onClick={async (event) => {
             event.stopPropagation();
             if (node.attrs.type !== "action") {
@@ -59,10 +75,255 @@ function Card({ record, props, scope }: { record: Values; props: KanbanViewProps
   return <>{props.arch.children.map(render)}</>;
 }
 
-function Cards({ props, domain, groupValue }: { props: KanbanViewProps; domain: unknown[]; groupValue?: unknown }) {
+// ------------------------------------------------------------------ moving cards
+
+interface Lifted {
+  record: Values;
+  scope: Scope;
+  from: number;
+  over: number | null;
+  by: "pointer" | "keyboard";
+  /** Where the lifted card is drawn (pointer), and where it was taken. */
+  x: number;
+  y: number;
+  dx: number;
+  dy: number;
+  width: number;
+}
+
+interface Board {
+  movable: boolean;
+  lifted: Lifted | null;
+  lift: (lifted: Lifted) => void;
+  /** Pointer moves: the card follows, the column under it is marked. */
+  follow: (x: number, y: number) => void;
+  /** Keyboard: one column to the left (-1) or right (+1). */
+  step: (delta: number) => void;
+  drop: () => void;
+  cancel: () => void;
+}
+
+const BoardContext = createContext<Board | null>(null);
+
+/** The column under a point (the lifted card itself lets the pointer through). */
+function columnAt(x: number, y: number): number | null {
+  for (const element of document.elementsFromPoint(x, y)) {
+    const column = (element as HTMLElement).closest?.("[data-column]");
+    if (column) return Number((column as HTMLElement).dataset.column);
+  }
+  return null;
+}
+
+const nameOf = (record: Values) => String(record.display_name ?? record.name ?? `#${record.id}`);
+
+/** Long enough that a swipe still scrolls the board on a touch screen. */
+const HOLD_MS = 350;
+const SLOP = 6;
+
+function useCardMoves(record: Values, scope: Scope, column: number | undefined, onOpen: () => void) {
+  const board = useContext(BoardContext);
+  const element = useRef<HTMLElement>(null);
+  const moved = useRef(false);
+  const enabled = Boolean(board?.movable) && column !== undefined;
+  const lifted = board?.lifted?.record.id === record.id ? (board?.lifted ?? null) : null;
+  const boardRef = useRef(board);
+  boardRef.current = board;
+
+  const liftAt = useCallback(
+    (x: number, y: number) => {
+      const card = element.current;
+      if (!card || column === undefined) return;
+      const rect = card.getBoundingClientRect();
+      moved.current = true;
+      boardRef.current?.lift({
+        record,
+        scope,
+        from: column,
+        over: column,
+        by: "pointer",
+        x,
+        y,
+        dx: x - rect.left,
+        dy: y - rect.top,
+        width: rect.width,
+      });
+    },
+    [record, scope, column],
+  );
+  // the touch listeners live as long as the card: they read the latest liftAt from here
+  const liftRef = useRef(liftAt);
+  liftRef.current = liftAt;
+
+  // the mouse (and pen): drag once the pointer has moved a few pixels
+  const onPointerDown = (event: PointerEvent<HTMLElement>) => {
+    if (!enabled || event.button !== 0 || event.pointerType === "touch") return;
+    moved.current = false;
+    const startX = event.clientX;
+    const startY = event.clientY;
+    let started = false;
+    const move = (e: globalThis.PointerEvent) => {
+      if (!started) {
+        if (Math.hypot(e.clientX - startX, e.clientY - startY) < SLOP) return;
+        started = true;
+        liftAt(startX, startY);
+      }
+      e.preventDefault();
+      boardRef.current?.follow(e.clientX, e.clientY);
+    };
+    const up = () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      window.removeEventListener("pointercancel", cancel);
+      if (started) boardRef.current?.drop();
+    };
+    const cancel = () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      window.removeEventListener("pointercancel", cancel);
+      if (started) boardRef.current?.cancel();
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+    window.addEventListener("pointercancel", cancel);
+  };
+
+  // touch: press and hold lifts the card; moving before that scrolls as usual
+  useEffect(() => {
+    const card = element.current;
+    if (!card || !enabled) return;
+    let timer = 0;
+    let holding = false;
+    let start: { x: number; y: number } | null = null;
+    const onStart = (event: TouchEvent) => {
+      if (event.touches.length !== 1) return;
+      const touch = event.touches[0];
+      start = { x: touch.clientX, y: touch.clientY };
+      holding = false;
+      moved.current = false;
+      timer = window.setTimeout(() => {
+        if (!start) return;
+        holding = true;
+        liftRef.current(start.x, start.y);
+        navigator.vibrate?.(10);
+      }, HOLD_MS);
+    };
+    const onMove = (event: TouchEvent) => {
+      const touch = event.touches[0];
+      if (!touch || !start) return;
+      if (!holding) {
+        if (Math.hypot(touch.clientX - start.x, touch.clientY - start.y) > SLOP) {
+          window.clearTimeout(timer);
+          start = null;
+        }
+        return;
+      }
+      event.preventDefault(); // the board does not scroll under a lifted card
+      boardRef.current?.follow(touch.clientX, touch.clientY);
+    };
+    const onEnd = (event: TouchEvent) => {
+      window.clearTimeout(timer);
+      start = null;
+      if (holding) {
+        holding = false;
+        event.preventDefault(); // no click: the card was moved, not opened
+        if (event.type === "touchcancel") boardRef.current?.cancel();
+        else boardRef.current?.drop();
+      }
+    };
+    card.addEventListener("touchstart", onStart, { passive: true });
+    card.addEventListener("touchmove", onMove, { passive: false });
+    card.addEventListener("touchend", onEnd);
+    card.addEventListener("touchcancel", onEnd);
+    return () => {
+      window.clearTimeout(timer);
+      card.removeEventListener("touchstart", onStart);
+      card.removeEventListener("touchmove", onMove);
+      card.removeEventListener("touchend", onEnd);
+      card.removeEventListener("touchcancel", onEnd);
+    };
+  }, [enabled]);
+
+  // the keyboard: Space lifts, arrows choose the column, Space or Enter drops, Escape cancels
+  const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
+    if (event.target !== event.currentTarget) return;
+    if (lifted?.by === "keyboard") {
+      const keys: Record<string, () => void> = {
+        ArrowLeft: () => board?.step(-1),
+        ArrowRight: () => board?.step(1),
+        ArrowUp: () => board?.step(-1),
+        ArrowDown: () => board?.step(1),
+        " ": () => board?.drop(),
+        Enter: () => board?.drop(),
+        Escape: () => board?.cancel(),
+        Tab: () => board?.cancel(),
+      };
+      const action = keys[event.key];
+      if (action) {
+        if (event.key !== "Tab") event.preventDefault();
+        action();
+      }
+      return;
+    }
+    if (event.key === "Enter") {
+      event.preventDefault();
+      onOpen();
+    } else if (event.key === " " && enabled && column !== undefined) {
+      event.preventDefault();
+      const rect = event.currentTarget.getBoundingClientRect();
+      board?.lift({ record, scope, from: column, over: column, by: "keyboard", x: rect.left, y: rect.top, dx: 0, dy: 0, width: rect.width });
+    }
+  };
+
+  const onClick = () => {
+    if (moved.current) {
+      moved.current = false;
+      return;
+    }
+    onOpen();
+  };
+  return { element, lifted, enabled, onPointerDown, onKeyDown, onClick };
+}
+
+function CardShell({
+  record,
+  props,
+  scope,
+  column,
+  onOpen,
+}: {
+  record: Values;
+  props: KanbanViewProps;
+  scope: Scope;
+  column?: number;
+  onOpen: () => void;
+}) {
+  const moves = useCardMoves(record, scope, column, onOpen);
+  return (
+    <article
+      ref={moves.element}
+      className={cx("md-card", moves.lifted?.by === "pointer" && "md-card-placeholder", moves.lifted?.by === "keyboard" && "md-card-lifted")}
+      data-id={record.id}
+      tabIndex={0}
+      aria-roledescription={moves.enabled ? "movable card" : "card"}
+      aria-label={nameOf(record)}
+      aria-describedby={moves.enabled ? "md-kanban-help" : undefined}
+      onPointerDown={moves.onPointerDown}
+      onKeyDown={moves.onKeyDown}
+      onClick={moves.onClick}
+    >
+      <Card record={record} props={props} scope={scope} />
+    </article>
+  );
+}
+
+function Cards({ props, domain, column }: { props: KanbanViewProps; domain: unknown[]; column?: number }) {
   const { model, arch, fields, models, context, onOpen } = props;
   const session = useSession();
-  const spec = useMemo(() => readSpec(arch, fields, models), [arch, fields, models]);
+  const spec = useMemo(() => {
+    const read = readSpec(arch, fields, models);
+    // the card's name, for screen readers
+    return "display_name" in read || !fields.display_name ? read : { ...read, display_name: {} };
+  }, [arch, fields, models]);
   const limit = Number(arch.attrs.limit ?? 40);
   const query = useQuery({
     queryKey: ["records", model, "kanban", domain, spec, context, limit],
@@ -74,20 +335,17 @@ function Cards({ props, domain, groupValue }: { props: KanbanViewProps; domain: 
       }),
   });
   const records = query.data?.records ?? [];
-  void groupValue;
   return (
     <div className="md-cards">
       {records.map((record) => (
-        <article
+        <CardShell
           key={record.id}
-          className="md-card"
-          data-id={record.id}
-          draggable
-          onDragStart={(event) => event.dataTransfer.setData("text/plain", String(record.id))}
-          onClick={() => onOpen(record.id, records.map((r) => r.id))}
-        >
-          <Card record={record} props={props} scope={{ values: normalize(record), context, uid: session.uid, today: today(session.tz) }} />
-        </article>
+          record={record}
+          props={props}
+          column={column}
+          scope={{ values: normalize(record), context, uid: session.uid, today: today(session.tz) }}
+          onOpen={() => onOpen(record.id, records.map((r) => r.id))}
+        />
       ))}
       {!query.isLoading && records.length === 0 ? <p className="md-empty">No records</p> : null}
       {query.data && query.data.length > records.length ? (
@@ -101,13 +359,122 @@ export function KanbanView(props: KanbanViewProps) {
   const { model, fields, domain, context } = props;
   const groupBy = props.groupBy[0] ?? (props.arch.attrs.default_group_by as string | undefined);
   const client = useQueryClient();
-  const [over, setOver] = useState<number | null>(null);
+  const [lifted, setLifted] = useState<Lifted | null>(null);
+  const [said, setSaid] = useState("");
+  const liftedRef = useRef(lifted);
+  liftedRef.current = lifted;
   const groups = useQuery({
     enabled: Boolean(groupBy),
     queryKey: ["records", model, "kanban-groups", domain, groupBy, context],
     queryFn: () =>
       call<{ groups: Values[] }>(model, "read_group_spec", { args: [domain, [groupBy], ["__count"]], context }),
   });
+  const name = groupBy?.split(":")[0] ?? "";
+  const field = fields[name];
+  const movable = Boolean(groupBy) && !groupBy?.includes(":") && (field?.type === "many2one" || field?.type === "selection");
+  const columns = useMemo(
+    () =>
+      (groups.data?.groups ?? []).map((group) => {
+        const value = group[groupBy ?? ""];
+        const label =
+          value === null || value === false
+            ? "None"
+            : field?.type === "many2one"
+              ? value.display_name
+              : formatValue(field, value) || String(value);
+        return { group, value, label };
+      }),
+    [groups.data, groupBy, field],
+  );
+  const columnsRef = useRef(columns);
+  columnsRef.current = columns;
+
+  const board = useMemo<Board>(() => {
+    const labelOf = (index: number | null) => (index === null ? "" : (columnsRef.current[index]?.label ?? ""));
+    return {
+      movable,
+      lifted,
+      lift: (next) => {
+        setLifted(next);
+        setSaid(
+          next.by === "keyboard"
+            ? `Lifted ${nameOf(next.record)} in ${labelOf(next.from)}. Arrow keys choose the column, Space drops it, Escape cancels.`
+            : `Lifted ${nameOf(next.record)}.`,
+        );
+      },
+      follow: (x, y) =>
+        setLifted((current) => {
+          if (!current) return current;
+          const over = columnAt(x, y);
+          return { ...current, x, y, over };
+        }),
+      step: (delta) => {
+        const current = liftedRef.current;
+        if (!current) return;
+        const count = columnsRef.current.length;
+        const over = Math.min(count - 1, Math.max(0, (current.over ?? current.from) + delta));
+        setLifted({ ...current, over });
+        setSaid(`${labelOf(over)}${over === current.from ? " (where it is)" : ""}`);
+      },
+      cancel: () => {
+        const current = liftedRef.current;
+        setLifted(null);
+        if (current) {
+          setSaid(`${nameOf(current.record)} stays in ${labelOf(current.from)}.`);
+          if (current.by === "keyboard") focusCard(current.record.id);
+        }
+      },
+      drop: async () => {
+        const current = liftedRef.current;
+        setLifted(null);
+        if (!current) return;
+        const target = current.over;
+        if (target === null || target === current.from || !columnsRef.current[target]) {
+          setSaid(`${nameOf(current.record)} stays in ${labelOf(current.from)}.`);
+          if (current.by === "keyboard") focusCard(current.record.id);
+          return;
+        }
+        const value = columnsRef.current[target].value;
+        const written = field?.type === "many2one" ? (value?.id ?? false) : (value ?? false);
+        try {
+          await call(model, "write", { ids: [current.record.id], args: [{ [name]: written }], context });
+          setSaid(`Moved ${nameOf(current.record)} to ${labelOf(target)}.`);
+        } finally {
+          await client.invalidateQueries({ queryKey: ["records", model] });
+          if (current.by === "keyboard") focusCard(current.record.id);
+        }
+      },
+    };
+  }, [movable, lifted, client, model, name, field, context]);
+
+  // the keyboard's target column comes into view (phones show one column at a time)
+  const keyboardOver = lifted?.by === "keyboard" ? lifted.over : null;
+  useEffect(() => {
+    if (keyboardOver === null) return;
+    const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    document
+      .querySelector(`[data-column="${keyboardOver}"]`)
+      ?.scrollIntoView({ block: "nearest", inline: "nearest", behavior: reduce ? "auto" : "smooth" });
+  }, [keyboardOver]);
+
+  // the page does not select text while a card is dragged
+  useEffect(() => {
+    if (lifted?.by !== "pointer") return;
+    document.documentElement.classList.add("md-dragging");
+    return () => document.documentElement.classList.remove("md-dragging");
+  }, [lifted?.by]);
+
+  const help = (
+    <>
+      <p id="md-kanban-help" className="md-visually-hidden">
+        Press Space to move the card to another column; Enter opens it.
+      </p>
+      <p className="md-visually-hidden" aria-live="assertive">
+        {said}
+      </p>
+    </>
+  );
+
   if (!groupBy) {
     return (
       <div className="md-kanban">
@@ -115,46 +482,37 @@ export function KanbanView(props: KanbanViewProps) {
       </div>
     );
   }
-  const name = groupBy.split(":")[0];
-  const field = fields[name];
-  const movable = !groupBy.includes(":") && (field?.type === "many2one" || field?.type === "selection");
   return (
-    <div className="md-kanban md-kanban-grouped">
-      {(groups.data?.groups ?? []).map((group, index) => {
-        const value = group[groupBy];
-        const label =
-          value === null || value === false
-            ? "None"
-            : field?.type === "many2one"
-              ? value.display_name
-              : formatValue(field, value) || String(value);
-        return (
+    <BoardContext.Provider value={board}>
+      <div className={cx("md-kanban md-kanban-grouped", lifted && "md-kanban-moving")}>
+        {columns.map(({ group, label }, index) => (
           <section
             key={index}
-            className={`md-column${over === index ? " md-drop" : ""}`}
+            className={cx("md-column", lifted && lifted.over === index && lifted.over !== lifted.from && "md-drop")}
             aria-label={label}
-            onDragOver={(event) => {
-              if (!movable) return;
-              event.preventDefault();
-              setOver(index);
-            }}
-            onDragLeave={() => setOver(null)}
-            onDrop={async (event) => {
-              setOver(null);
-              const id = Number(event.dataTransfer.getData("text/plain"));
-              if (!movable || !id) return;
-              const target = field.type === "many2one" ? (value?.id ?? false) : (value ?? false);
-              await call(model, "write", { ids: [id], args: [{ [name]: target }], context });
-              client.invalidateQueries({ queryKey: ["records", model] });
-            }}
+            data-column={index}
           >
             <h3 className="md-column-title">
-              {label} <span className="md-count">{group.__count}</span>
+              <span>{label}</span> <span className="md-group-count">{group.__count}</span>
             </h3>
-            <Cards props={props} domain={group.__domain} groupValue={value} />
+            <Cards props={props} domain={group.__domain} column={index} />
           </section>
-        );
-      })}
-    </div>
+        ))}
+        {help}
+      </div>
+      {lifted?.by === "pointer" ? (
+        <div
+          className="md-card md-card-floating"
+          aria-hidden="true"
+          style={{ left: lifted.x - lifted.dx, top: lifted.y - lifted.dy, width: lifted.width }}
+        >
+          <Card record={lifted.record} props={props} scope={lifted.scope} />
+        </div>
+      ) : null}
+    </BoardContext.Provider>
   );
+}
+
+function focusCard(id: number) {
+  requestAnimationFrame(() => document.querySelector<HTMLElement>(`.md-card[data-id="${id}"]`)?.focus());
 }

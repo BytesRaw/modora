@@ -3,7 +3,7 @@
 
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, timedelta
 from typing import Any
 
 from modora import ui, view
@@ -98,6 +98,57 @@ class MailActivity(models.Model):
         return [
             self.env[a.res_model].browse(a.res_id) for a in self.sudo() if a.res_model in self.env
         ]
+
+    @api.model
+    @api.readonly
+    def load_mine(self, limit: int = 30) -> list[dict[str, Any]]:
+        """The current user's activities, soonest first (the Activities tab of the bell), each
+        with its record's name and web client address. Names come only from records the user
+        may read (one search per model)."""
+        activities = self.search([("user_id", "=", self.env.uid)], order="date_deadline, id",
+                                 limit=limit)  # fmt: skip
+        by_model: dict[str, set[int]] = {}
+        for activity in activities:
+            by_model.setdefault(activity.res_model, set()).add(activity.res_id)
+        names: dict[tuple[str, int], str] = {}
+        paths: dict[tuple[str, int], str] = {}
+        actions = self.env["sys.action"]
+        for model, ids in by_model.items():
+            if model not in self.env:
+                continue
+            readable = self.env[model].search([("id", "in", sorted(ids))])
+            for record in readable:
+                names[(model, record.id)] = record.display_name or ""
+            for res_id, path in actions._record_paths(model, readable.ids).items():
+                paths[(model, res_id)] = path
+        labels = {model: self.env[model]._description or model for model in by_model
+                  if model in self.env}  # fmt: skip
+        today = date.today()
+        rows = []
+        for a in activities:
+            key = (a.res_model, a.res_id)
+            deadline = a.date_deadline
+            state = "planned" if not deadline or deadline > today else (
+                "today" if deadline == today else "overdue")  # fmt: skip
+            rows.append({
+                "id": a.id,
+                "summary": a.summary,
+                "date_deadline": deadline.isoformat() if deadline else None,
+                "state": state,
+                "kind": a.kind_id.name or None,
+                "icon": a.kind_id.icon or None,
+                "res_model": a.res_model,
+                "model_label": labels.get(a.res_model, a.res_model),
+                "res_id": a.res_id,
+                "record_name": names.get(key, ""),
+                "url": paths.get(key),
+            })  # fmt: skip
+        return rows
+
+    def action_tomorrow(self) -> bool:
+        """Move the activities to tomorrow."""
+        self.write({"date_deadline": date.today() + timedelta(days=1)})
+        return True
 
     def action_done(self, feedback: str | None = None) -> bool:
         """Mark the activities done: a note is logged on each record, the activity goes, and a

@@ -52,6 +52,23 @@ public APIs and a patch version (0.x.y) only fixes bugs.
   puts them on the order form. An action's `domain` and `context` may be expressions of
   `active_id`, the record it is opened from, kept in the address so a reload shows the same
   records. The shop order form drops its separate Print button (the Print menu prints).
+- **The chatter on the library** (P16.8): message, note and activity are icon buttons that
+  open up to icon and text, with a pill under the active one (the words always show below
+  the sheet and on touch screens). Team notes are violet with a lock and "Team only". The
+  activity composer picks the kind with icon buttons, the due date with the date picker and
+  the user with the Many2one widget, and activities can be edited. New component
+  `ToggleBar`.
+- **Notifications on the library** (P16.9): the bell opens a glass panel with two tabs,
+  Inbox and Activities (your activities per model as late, today and planned, then the due
+  ones with Done and Tomorrow; Tomorrow's toast can undo it). A new inbox item arrives as a
+  banner at the top right with Open and Mark as read: it leaves by itself, waits while the
+  pointer is on it, is announced to screen readers and moves to the bottom rather than cover
+  the field you are typing in. New components `BannerProvider`/`useBanner`; new methods
+  `mail.activity.load_mine` and `action_tomorrow`.
+- **Kanban on the library** (P16.10): columns and cards on the new look; a card moves to
+  another column by mouse, by touch (press and hold, then drag) and by keyboard (Space, the
+  arrow keys, Space; Escape cancels), with the lifted card following the pointer and the
+  target column marked. Moves are announced to screen readers.
 - **Faster requests:** a verified session or API key is cached per process and checked
   against a session stamp read with the registry sequence (authentication drops from several
   milliseconds to about 0.2 ms per request); pooled PostgreSQL connections are pinged only

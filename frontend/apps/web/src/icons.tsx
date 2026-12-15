@@ -106,13 +106,6 @@ export const Logo = ({ size = 28 }: { size?: number }) => (
   </svg>
 );
 
-export const BellIcon = () => (
-  <Icon>
-    <path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15z" />
-    <path d="M10 20.5a2 2 0 0 0 4 0" />
-  </Icon>
-);
-
 export const SparkleIcon = () => (
   <Icon>
     <path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z" />

@@ -4,7 +4,7 @@ import { installErrorReporting, reportClientError } from "@modora/core";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import { Wallpaper } from "@modora/ui";
+import { BannerProvider, ToastProvider, Wallpaper } from "@modora/ui";
 import { App } from "./app";
 import "@modora/ui/src/styles/index.css";
 import "./styles.css";
@@ -29,8 +29,12 @@ if (root) {
   createRoot(root, { onUncaughtError: onRenderError, onCaughtError: onRenderError }).render(
     <StrictMode>
       <QueryClientProvider client={client}>
-        <Wallpaper />
-        <App />
+        <ToastProvider>
+          <BannerProvider>
+            <Wallpaper />
+            <App />
+          </BannerProvider>
+        </ToastProvider>
       </QueryClientProvider>
     </StrictMode>,
   );

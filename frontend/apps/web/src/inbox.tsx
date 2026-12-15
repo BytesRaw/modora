@@ -1,13 +1,26 @@
 // SPDX-License-Identifier: Apache-2.0
-/** The inbox in the top bar (PLAN P11.3): the user's mentions, assignments, messages on records
- * they follow and activities due, with an unread badge kept live by the bus (`user:<uid>`). */
+/** The bell in the top bar (PLAN P11.3, P16.9): a panel with two tabs, Inbox (mentions,
+ * assignments, messages on followed records, activities due) and Activities (the user's own,
+ * per model as late, today and planned, then each with Done and Tomorrow). The unread count
+ * is kept live by the bus (`user:<uid>`); a new item also arrives as a banner. */
 
 import { bus, call, useSession } from "@modora/core";
-import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
+import {
+  Avatar,
+  BellIcon,
+  Button,
+  CheckIcon,
+  ChevronRightIcon,
+  cx,
+  iconFor,
+  Popover,
+  Tabs,
+  useBanner,
+  useToast,
+} from "@modora/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { useEffect } from "react";
-import { BellIcon } from "./icons";
+import { useEffect, useRef, useState } from "react";
 
 interface InboxItem {
   id: number;
@@ -27,7 +40,22 @@ interface InboxData {
   items: InboxItem[];
 }
 
+interface MyActivity {
+  id: number;
+  summary: string;
+  date_deadline: string | null;
+  state: "overdue" | "today" | "planned";
+  kind: string | null;
+  icon: string | null;
+  res_model: string;
+  model_label: string;
+  res_id: number;
+  record_name: string;
+  url: string | null;
+}
+
 const KEY = ["inbox"];
+const ACTIVITIES = ["my-activities"];
 
 function ago(date: string | null): string {
   if (!date) return "";
@@ -40,76 +68,281 @@ function ago(date: string | null): string {
   return moment.toLocaleDateString();
 }
 
+/** The text of server-sanitized HTML, for a banner. */
+function textOf(html: string): string {
+  return new DOMParser().parseFromString(html, "text/html").body.textContent?.trim() ?? "";
+}
+
+function day(value: string | null): string {
+  if (!value) return "";
+  const date = new Date(`${value}T00:00:00`);
+  return Number.isNaN(date.getTime()) ? value : date.toLocaleDateString(undefined, { day: "numeric", month: "short" });
+}
+
 export function Inbox() {
   const session = useSession();
   const client = useQueryClient();
   const navigate = useNavigate();
+  const banner = useBanner();
+  const [open, setOpen] = useState(false);
+  const [tab, setTab] = useState<"inbox" | "activities">("inbox");
   const query = useQuery({
     queryKey: KEY,
     queryFn: () => call<InboxData>("mail.inbox", "load", { kwargs: { limit: 30 } }),
   });
+  const activities = useQuery({
+    queryKey: ACTIVITIES,
+    queryFn: () => call<MyActivity[]>("mail.activity", "load_mine", { kwargs: { limit: 40 } }),
+  });
   useEffect(
-    () => bus.subscribe(`user:${session.uid}`, (message) => {
-      if (message.type === "mail.inbox/changed") client.invalidateQueries({ queryKey: KEY });
-    }),
+    () =>
+      bus.subscribe(`user:${session.uid}`, (message) => {
+        if (message.type === "mail.inbox/changed") {
+          client.invalidateQueries({ queryKey: KEY });
+          client.invalidateQueries({ queryKey: ACTIVITIES });
+        }
+      }),
     [client, session.uid],
   );
-  const unread = query.data?.unread ?? 0;
-  const open = async (item: InboxItem) => {
+
+  const go = (url: string | null) => {
+    if (url?.startsWith("/web/")) navigate({ to: "/web/$", params: { _splat: url.slice(5) } });
+  };
+  const openItem = async (item: InboxItem) => {
+    setOpen(false);
     if (!item.is_read) await call("mail.inbox", "mark_read", { ids: [item.id] });
     client.invalidateQueries({ queryKey: KEY });
-    if (item.url?.startsWith("/web/")) navigate({ to: "/web/$", params: { _splat: item.url.slice(5) } });
+    go(item.url);
   };
+
+  // a new unread item, after the first load, arrives as a banner (not while the panel shows it)
+  const seen = useRef<Set<number> | null>(null);
+  const openRef = useRef(open);
+  openRef.current = open;
+  const openItemRef = useRef(openItem);
+  openItemRef.current = openItem;
+  useEffect(() => {
+    const items = query.data?.items;
+    if (!items) return;
+    if (seen.current === null) {
+      seen.current = new Set(items.map((item) => item.id));
+      return;
+    }
+    const known = seen.current;
+    const fresh = items.filter((item) => !known.has(item.id) && !item.is_read);
+    for (const item of items) known.add(item.id);
+    if (openRef.current) return;
+    for (const item of fresh.slice(0, 3).reverse()) {
+      banner.show({
+        title: item.summary,
+        body: [item.record_name, textOf(item.body)].filter(Boolean).join(" · "),
+        leading: item.author ? <Avatar name={item.author} size={36} /> : <BellIcon />,
+        actions: [
+          { label: "Open", onClick: () => openItemRef.current(item) },
+          {
+            label: "Mark as read",
+            onClick: async () => {
+              await call("mail.inbox", "mark_read", { ids: [item.id] });
+              client.invalidateQueries({ queryKey: KEY });
+            },
+          },
+        ],
+      });
+    }
+  }, [query.data, banner, client]);
+
+  const unread = query.data?.unread ?? 0;
+  const due = (activities.data ?? []).filter((activity) => activity.state !== "planned").length;
   return (
-    <DropdownMenu.Root modal={false}>
-      <DropdownMenu.Trigger className="md-icon-button md-inbox-button" aria-label={unread ? `Inbox, ${unread} unread` : "Inbox"}>
-        <BellIcon />
-        {unread ? (
-          <span className="md-inbox-badge" data-testid="inbox-unread">
-            {unread > 99 ? "99+" : unread}
-          </span>
-        ) : null}
-      </DropdownMenu.Trigger>
-      <DropdownMenu.Portal>
-        <DropdownMenu.Content className="md-popover md-inbox-popover" align="end" sideOffset={6} aria-label="Inbox">
-          <div className="md-inbox-head">
-            <strong>Inbox</strong>
-            {unread ? (
-              <button
-                type="button"
-                className="md-link"
-                onClick={async () => {
-                  await call("mail.inbox", "mark_all_read");
-                  client.invalidateQueries({ queryKey: KEY });
-                }}
-              >
-                Mark all read
-              </button>
-            ) : null}
-          </div>
-          {query.data?.items.length ? (
-            query.data.items.map((item) => (
-              <DropdownMenu.Item
-                key={item.id}
-                className={`md-menu-item md-inbox-item md-inbox-${item.kind}${item.is_read ? "" : " md-unread"}`}
-                onSelect={() => open(item)}
-              >
-                <div>
-                  <div className="md-inbox-summary">
-                    <strong>{item.summary}</strong>
-                    <time>{ago(item.date)}</time>
-                  </div>
-                  {item.record_name ? <div className="md-inbox-record">{item.record_name}</div> : null}
-                  {/* sanitized by the server (modora.tools.html) */}
-                  {item.body ? <div className="md-inbox-body" dangerouslySetInnerHTML={{ __html: item.body }} /> : null}
-                </div>
-              </DropdownMenu.Item>
-            ))
-          ) : (
-            <div className="md-inbox-empty">{query.isLoading ? "Loading…" : "Nothing new"}</div>
-          )}
-        </DropdownMenu.Content>
-      </DropdownMenu.Portal>
-    </DropdownMenu.Root>
+    <Popover
+      open={open}
+      onOpenChange={setOpen}
+      align="end"
+      label="Notifications"
+      className="md-notify-panel"
+      trigger={
+        <button type="button" className="md-icon-button md-inbox-button" aria-label={unread ? `Inbox, ${unread} unread` : "Inbox"}>
+          <BellIcon />
+          {unread ? (
+            <span className="md-inbox-badge" data-testid="inbox-unread">
+              {unread > 99 ? "99+" : unread}
+            </span>
+          ) : null}
+        </button>
+      }
+    >
+      <Tabs
+        label="Notifications"
+        value={tab}
+        onChange={setTab}
+        fill
+        tabs={[
+          { value: "inbox", label: "Inbox", count: unread || undefined },
+          { value: "activities", label: "Activities", count: due || undefined },
+        ]}
+      >
+        {tab === "inbox" ? (
+          <InboxList data={query.data} loading={query.isLoading} onOpen={openItem} />
+        ) : (
+          <ActivityList
+            rows={activities.data}
+            loading={activities.isLoading}
+            onOpen={(url) => {
+              setOpen(false);
+              go(url);
+            }}
+          />
+        )}
+      </Tabs>
+    </Popover>
+  );
+}
+
+function InboxList({ data, loading, onOpen }: { data?: InboxData; loading: boolean; onOpen: (item: InboxItem) => void }) {
+  const client = useQueryClient();
+  if (!data?.items.length) return <p className="md-notify-empty">{loading ? "Loading…" : "Nothing new"}</p>;
+  return (
+    <>
+      {data.unread ? (
+        <div className="md-notify-head">
+          <Button
+            variant="link"
+            size="sm"
+            onClick={async () => {
+              await call("mail.inbox", "mark_all_read");
+              client.invalidateQueries({ queryKey: KEY });
+            }}
+          >
+            Mark all read
+          </Button>
+        </div>
+      ) : null}
+      <ul className="md-notify-list">
+        {data.items.map((item) => (
+          <li key={item.id}>
+            <button
+              type="button"
+              className={cx("md-notify-item md-inbox-item", `md-inbox-${item.kind}`, !item.is_read && "md-unread")}
+              onClick={() => onOpen(item)}
+            >
+              {item.author ? <Avatar name={item.author} size={32} /> : <span className="md-notify-icon"><BellIcon size={18} /></span>}
+              <span className="md-notify-text">
+                <span className="md-notify-summary">
+                  <strong>{item.summary}</strong>
+                  <time>{ago(item.date)}</time>
+                </span>
+                {item.record_name ? <span className="md-notify-record">{item.record_name}</span> : null}
+                {/* sanitized by the server (modora.tools.html) */}
+                {item.body ? <span className="md-notify-body" dangerouslySetInnerHTML={{ __html: item.body }} /> : null}
+              </span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
+
+const STATES = [
+  { value: "overdue", label: "Late" },
+  { value: "today", label: "Today" },
+  { value: "planned", label: "Planned" },
+] as const;
+
+function ActivityList({ rows, loading, onOpen }: { rows?: MyActivity[]; loading: boolean; onOpen: (url: string | null) => void }) {
+  const client = useQueryClient();
+  const toast = useToast();
+  if (!rows?.length) return <p className="md-notify-empty">{loading ? "Loading…" : "No activities"}</p>;
+  // per model: how many are late, today and planned; a row opens the model's list
+  const models = new Map<string, { label: string; list: string | null; counts: Record<string, number> }>();
+  for (const row of rows) {
+    const entry = models.get(row.res_model) ?? {
+      label: row.model_label,
+      list: row.url ? row.url.replace(/\/\d+$/, "") : null,
+      counts: { overdue: 0, today: 0, planned: 0 },
+    };
+    entry.counts[row.state] += 1;
+    models.set(row.res_model, entry);
+  }
+  const refresh = () => {
+    client.invalidateQueries({ queryKey: ACTIVITIES });
+    client.invalidateQueries({ queryKey: KEY });
+  };
+  const done = async (activity: MyActivity) => {
+    await call("mail.activity", "action_done", { ids: [activity.id] });
+    refresh();
+    toast.show({ message: `Done: ${activity.summary}`, tone: "success" });
+  };
+  const tomorrow = async (activity: MyActivity) => {
+    await call("mail.activity", "action_tomorrow", { ids: [activity.id] });
+    refresh();
+    toast.show({
+      message: `Moved to tomorrow: ${activity.summary}`,
+      action: {
+        label: "Undo",
+        onClick: async () => {
+          await call("mail.activity", "write", { ids: [activity.id], args: [{ date_deadline: activity.date_deadline }] });
+          refresh();
+        },
+      },
+    });
+  };
+  const open = rows.filter((row) => row.state !== "planned");
+  return (
+    <>
+      <ul className="md-notify-models" aria-label="Activities by model">
+        {[...models.entries()].map(([model, entry]) => (
+          <li key={model}>
+            <button type="button" className="md-notify-model" disabled={!entry.list} onClick={() => onOpen(entry.list)}>
+              <strong>{entry.label}</strong>
+              <span className="md-notify-counts">
+                {STATES.map((state) =>
+                  entry.counts[state.value] ? (
+                    <span key={state.value} className={`md-notify-count md-notify-${state.value}`}>
+                      {entry.counts[state.value]} {state.label.toLowerCase()}
+                    </span>
+                  ) : null,
+                )}
+              </span>
+              <ChevronRightIcon size={18} />
+            </button>
+          </li>
+        ))}
+      </ul>
+      {open.length ? (
+        <>
+          <h3 className="md-notify-section">Due</h3>
+          <ul className="md-notify-list">
+            {open.map((activity) => {
+              const Icon = iconFor(activity.icon, "clock");
+              return (
+                <li key={activity.id} className={cx("md-notify-activity", `md-notify-activity-${activity.state}`)}>
+                  <button type="button" className="md-notify-item" onClick={() => onOpen(activity.url)}>
+                    <span className="md-notify-icon">
+                      <Icon size={18} />
+                    </span>
+                    <span className="md-notify-text">
+                      <span className="md-notify-summary">
+                        <strong>{activity.summary}</strong>
+                        <time>{activity.state === "today" ? "Today" : day(activity.date_deadline)}</time>
+                      </span>
+                      <span className="md-notify-record">{activity.record_name || activity.model_label}</span>
+                    </span>
+                  </button>
+                  <span className="md-notify-actions">
+                    <Button size="sm" icon={CheckIcon} onClick={() => done(activity)} aria-label={`Done: ${activity.summary}`}>
+                      Done
+                    </Button>
+                    <Button size="sm" variant="quiet" onClick={() => tomorrow(activity)} aria-label={`Tomorrow: ${activity.summary}`}>
+                      Tomorrow
+                    </Button>
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        </>
+      ) : null}
+    </>
   );
 }

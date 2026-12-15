@@ -1,0 +1,277 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/* The chatter: the message, note and activity buttons (icons that open up to icon and text,
+ * with the pill under the active one), the composers, activities and messages. Team notes
+ * are violet with a lock and "Team only", so colour is never the only sign. */
+
+.md-chatter {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+.md-chatter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+}
+.md-chatter-people {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  min-width: 0;
+}
+.md-chatter-followers {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  color: var(--md-muted);
+  font-size: var(--md-text-sm);
+}
+.md-following {
+  color: var(--md-primary-strong);
+}
+.md-chatter-follow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.md-chatter-modes {
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.md-chatter-modes::-webkit-scrollbar {
+  display: none;
+}
+@media (max-width: 600px) {
+  .md-chatter-modes .md-icon-btn {
+    padding: 0 7px;
+    font-size: var(--md-text-xs);
+  }
+  .md-chatter-modes .md-icon-btn-label > span {
+    padding-left: 5px;
+  }
+}
+
+/* Below the sheet (narrower screens), or without hover: the words always show, 44 px high */
+@media (max-width: 1359px) {
+  .md-chatter-modes .md-icon-btn-label {
+    width: var(--md-label-w, auto);
+    opacity: 1;
+  }
+}
+
+/* ---------------------------------------------------------------- composers */
+.md-composer {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border-radius: var(--md-radius-xl);
+  background: var(--md-fill);
+  animation: md-panel-in var(--md-duration) var(--md-ease-out);
+}
+.md-composer-note {
+  background: var(--md-note-bg);
+  box-shadow: inset 0 0 0 1.5px var(--md-note-rim);
+}
+.md-team-only {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--md-note-text);
+  font-size: var(--md-text-xs);
+  font-weight: 700;
+}
+.md-composer-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.md-composer-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr));
+  gap: 8px;
+}
+.md-composer-user {
+  min-width: 0;
+}
+.md-activity-kinds {
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.md-mention-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.md-mention {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 12px 0 6px;
+  border: 0;
+  border-radius: var(--md-radius-full);
+  background: var(--md-surface);
+  box-shadow: var(--md-raised);
+  color: var(--md-text);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* ---------------------------------------------------------------- activities */
+.md-activities,
+.md-messages {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.md-activity {
+  display: grid;
+  grid-template-columns: 38px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0 12px;
+  padding: 8px;
+  border-radius: 18px;
+}
+.md-activity:hover {
+  background: var(--md-hover);
+}
+.md-activity-icon {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: var(--md-radius-full);
+  background: var(--md-fill);
+  color: var(--md-primary-strong);
+}
+.md-activity-overdue .md-activity-icon {
+  background: var(--md-danger-bg);
+  color: var(--md-danger-text);
+}
+.md-activity-today .md-activity-icon {
+  background: var(--md-warning-bg);
+  color: var(--md-warning);
+}
+.md-activity-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.md-activity-summary {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.md-activity-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 8px;
+  color: var(--md-muted);
+  font-size: var(--md-text-sm);
+}
+.md-activity-kind {
+  color: var(--md-primary-strong);
+  font-weight: 650;
+}
+.md-activity-overdue .md-activity-meta time {
+  color: var(--md-danger-text);
+  font-weight: 650;
+}
+.md-activity-buttons {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+/* ---------------------------------------------------------------- messages */
+.md-message {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr);
+  gap: 0 12px;
+  padding: 10px 8px;
+  border-radius: 18px;
+}
+.md-message-note {
+  background: var(--md-note-bg);
+  box-shadow: inset 0 0 0 1.5px var(--md-note-rim);
+}
+.md-message-notification {
+  color: var(--md-muted);
+}
+.md-message-main {
+  min-width: 0;
+}
+.md-message-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+}
+.md-message-head time,
+.md-message-to {
+  color: var(--md-muted);
+  font-size: var(--md-text-sm);
+}
+.md-email-state {
+  padding: 1px 8px;
+  border-radius: var(--md-radius-full);
+  background: var(--md-fill);
+  color: var(--md-muted);
+  font-size: var(--md-text-xs);
+  font-weight: 700;
+}
+.md-email-sent {
+  background: var(--md-success-bg);
+  color: var(--md-success-text);
+}
+.md-email-failed {
+  background: var(--md-danger-bg);
+  color: var(--md-danger-text);
+}
+.md-message-subject {
+  margin-top: 2px;
+  font-weight: 650;
+}
+.md-message-body {
+  overflow-wrap: anywhere;
+}
+.md-message-body p {
+  margin: 4px 0;
+}
+.md-message-changes {
+  margin: 4px 0 0;
+  padding: 0;
+  font-size: var(--md-text-sm);
+  list-style: none;
+}
+.md-change-old,
+.md-change-label {
+  color: var(--md-muted);
+}
+.md-change-new {
+  font-weight: 650;
+}
+.md-message-files {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 4px;
+  font-size: var(--md-text-sm);
+}
+.md-message-files a {
+  color: var(--md-primary-strong);
+  font-weight: 600;
+}

@@ -12,6 +12,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { IconButton } from "./button";
 import { cx } from "./cx";
 import type { IconProps } from "./icons";
 
@@ -204,6 +205,63 @@ export function Tabs<T extends string>({ label, value, tabs, onChange, children,
           {children}
         </div>
       ) : null}
+    </div>
+  );
+}
+
+export interface ToggleBarProps<T extends string> {
+  /** The accessible name of the bar (a toolbar). */
+  label: string;
+  items: { value: T; label: string; icon: ComponentType<IconProps>; disabled?: boolean }[];
+  /** The pressed item, or null. */
+  value: T | null;
+  /** Pressing the pressed item again gives null. */
+  onChange: (value: T | null) => void;
+  /** `hover`: each label opens up on hover or focus, and stays open while pressed (the
+   * text always shows on screens without hover); `always`: labels always show. */
+  expand?: "hover" | "always";
+  className?: string;
+}
+
+/** Icon toggles in a row, at most one pressed, with the pill that follows the pressed one
+ * (the chatter's message, note and activity buttons). Arrow keys move between them. */
+export function ToggleBar<T extends string>({ label, items, value, onChange, expand = "hover", className }: ToggleBarProps<T>) {
+  const track = useRef<HTMLDivElement>(null);
+  const ready = usePill(track, '[aria-pressed="true"]', `${value}|${items.length}`);
+  const onKeyDown = (event: KeyboardEvent) => {
+    const buttons = Array.from(track.current?.querySelectorAll<HTMLButtonElement>("button.md-icon-btn") ?? []);
+    const index = buttons.indexOf(document.activeElement as HTMLButtonElement);
+    if (index < 0) return;
+    const next = moveIndex(event.key, index, items);
+    if (next === null) return;
+    event.preventDefault();
+    buttons[next]?.focus();
+  };
+  return (
+    <div
+      ref={track}
+      role="toolbar"
+      aria-label={label}
+      className={cx("md-toggle-bar", ready && "md-pill-ready", value === null && "md-toggle-none", className)}
+      onKeyDown={onKeyDown}
+    >
+      <span className="md-pill" aria-hidden="true" />
+      {items.map((item, i) => {
+        const pressed = item.value === value;
+        const focusable = value === null ? i === 0 : pressed;
+        return (
+          <IconButton
+            key={item.value}
+            icon={item.icon}
+            label={item.label}
+            expand={expand}
+            pressed={pressed}
+            disabled={item.disabled}
+            tabIndex={focusable ? 0 : -1}
+            onClick={() => onChange(pressed ? null : item.value)}
+          />
+        );
+      })}
     </div>
   );
 }

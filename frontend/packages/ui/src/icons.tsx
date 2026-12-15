@@ -284,6 +284,8 @@ export const ICONS = {
   external: ExternalIcon,
   meeting: UsersIcon,
   call: PhoneIcon,
+  refresh: RefreshIcon,
+  repeat: RefreshIcon,
 } as const;
 
 export type IconName = keyof typeof ICONS;

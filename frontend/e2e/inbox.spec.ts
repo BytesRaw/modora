@@ -57,9 +57,19 @@ test("a mention reaches the user's inbox live", async ({ browser }) => {
   await admin.getByRole("button", { name: "Send", exact: true }).click();
   await expect(admin.locator(".md-message-body", { hasText: "Please check this" })).toBeVisible();
 
-  // the demo user's badge counts it without a reload, and the item opens the order
+  // the demo user's badge counts it without a reload; a banner brings it, in a live region
+  // screen readers announce
   await expect(demo.getByTestId("inbox-unread")).toHaveText("1");
+  const news = demo.getByRole("region", { name: "News" });
+  await expect(news).toHaveAttribute("aria-live", "polite");
+  const banner = news.getByRole("article", { name: "Administrator mentioned you" });
+  await expect(banner).toContainText("Please check this");
+  await expect(banner.getByRole("button", { name: "Open" })).toBeVisible();
+  await banner.getByRole("button", { name: "Dismiss" }).click();
+  await expect(banner).toBeHidden();
+  // and the panel lists it; the item opens the order
   await bell.click();
+  await expect(demo.getByRole("tab", { name: /Inbox/ })).toHaveAttribute("aria-selected", "true");
   const item = demo.locator(".md-inbox-item", { hasText: "Administrator mentioned you" });
   await expect(item).toContainText("Please check this");
   await item.click();

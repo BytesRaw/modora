@@ -76,7 +76,7 @@ test("order → confirm → PDF → email", async ({ page }) => {
 
   // an activity for later, then done: it is logged in the chatter
   await page.getByRole("button", { name: "Activity" }).click();
-  await page.getByLabel("Activity kind").selectOption({ label: "Call" });
+  await page.getByRole("toolbar", { name: "Activity kind" }).getByRole("button", { name: "Call" }).click();
   await page.getByLabel("Activity summary").fill("Call the customer");
   await page.getByRole("button", { name: "Schedule" }).click();
   const activity = page.locator(".md-activity", { hasText: "Call the customer" });
