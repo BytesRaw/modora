@@ -194,3 +194,11 @@ def test_the_system_prompt_says_who_and_when(env):
     assert admin.name in prompt and env.company.name in prompt
     assert env["ai.chat"]._today("UTC") in prompt or env["ai.chat"]._today(admin.tz) in prompt
     assert env["ai.chat"]._today("Not/AZone") == env["ai.chat"]._today("UTC")
+
+
+def test_the_system_prompt_sends_other_users_to_an_administrator(env):
+    admin = env.ref("base.user_admin")
+    plain = env(user=env.ref("base.user_demo").id, su=False)
+    assert "administrator" not in env["ai.chat"].with_user(admin).create({})._system_prompt()
+    prompt = plain["ai.chat"].create({})._system_prompt()
+    assert "an administrator can make it" in prompt

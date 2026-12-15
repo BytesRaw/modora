@@ -39,9 +39,10 @@ public APIs and a patch version (0.x.y) only fixes bugs.
   and audited; a step-by-step guide for addon authors and coding agents
   (`docs/guide/addon-authors.md`); and an eval suite (`tools/ai_evals.py`, run nightly) that
   scores each model provider on 23 business tasks.
-- **Ora** knows today's date, the user and their company; the tools that write records say how
-  links and lines are given; the shop's confirm, deliver and cancel actions are Ora tools, so
-  confirming an order through Ora also sends its email.
+- **Ora** knows today's date, the user and their company, and tells users who aren't
+  administrators that an administrator makes custom fields and rules; the tools that write
+  records say how links and lines are given; the shop's confirm, deliver and cancel actions are
+  Ora tools, so confirming an order through Ora also sends its email.
 - **`/mcp`, Ora's tools for external agents** (P12.8): a Model Context Protocol server
   (Streamable HTTP, stateless JSON answers) signed in with an API key whose user may use the
   assistant; read-only keys get the read-only tools only and cannot write, keys limited to some

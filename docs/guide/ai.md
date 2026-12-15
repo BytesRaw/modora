@@ -173,7 +173,8 @@ gold or silver, to contacts") or an automation rule ("when a company is created,
 silver"). Both are data, never code: Ora proposes them in words, they are made once approved,
 work at once for every user, and are in the audit log. A rule made this way can set values,
 call methods marked `@api.automatable`, post a message, plan an activity or ask Ora; it cannot
-send data out of the database. Anything more is an [addon](addon-authors.md).
+send data out of the database. Anything more is an [addon](addon-authors.md). Other users'
+Ora has none of these tools; it is told that an administrator can make them and says so.
 
 Good `help` texts on fields make Ora better: `describe_model` shows them to the model.
 
@@ -305,6 +306,10 @@ The report has one row per provider (score, score per category, tokens, cost, ti
 each failed task failed; `--json` keeps every answer and tool call. Calls to a vendor's API are
 billed. The `Evals` workflow runs the suite every night, outside the main CI, for the providers
 whose key is a secret of the repository.
+
+A local model works through any OpenAI-compatible server. On a machine without a GPU, turn
+the model's thinking off (llama.cpp: `llama-server --jinja --reasoning off`): a 4B model then
+takes minutes per task instead of a quarter of an hour.
 
 To add a task, add a `Task` to `tools/ai_eval_tasks.py` with its checks and its reference
 solution; `addons/tests/test_ai_evals.py` then proves that the tools can do it, that the checks

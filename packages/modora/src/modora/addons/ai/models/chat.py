@@ -30,6 +30,12 @@ SYSTEM = (
     "Questions may start with what the user has on screen, in brackets. "
     "Today is {today}. The user is {user} ({company})."
 )
+#: Added for users who are not administrators, whose tools don't include the building ones.
+NOT_ADMIN = (
+    " Custom fields, automation rules and searches shared with everyone are made by an "
+    "administrator: when the user asks for one, say that an administrator can make it, and "
+    "don't try another way."
+)
 ORA_MENTION = r"(?:^|\s)@{name}\b"
 
 
@@ -232,8 +238,9 @@ class AiChat(models.Model):
         """The instructions sent first (the same all day, so providers can cache them)."""
         self.ensure_one()
         user = self.user_id
-        return SYSTEM.format(name=self._ora_name(), today=self._today(user.tz),
-                             user=user.name, company=self.env.company.name)  # fmt: skip
+        prompt = SYSTEM.format(name=self._ora_name(), today=self._today(user.tz),
+                               user=user.name, company=self.env.company.name)  # fmt: skip
+        return prompt if user.has_group("base.group_admin") else prompt + NOT_ADMIN
 
     @api.model
     @api.private
