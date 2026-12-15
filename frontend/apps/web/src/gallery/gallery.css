@@ -127,6 +127,12 @@
 .gallery-fields-row .gallery-label {
   padding-top: 12px;
 }
+.gallery-fields-row[data-wide] {
+  grid-template-columns: 150px repeat(2, minmax(0, 1fr));
+}
+.gallery-fields-row[data-wide] .gallery-label {
+  grid-row: span 2;
+}
 .gallery-fields-cell {
   min-width: 0;
 }

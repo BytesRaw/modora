@@ -8,7 +8,8 @@
   "types": "src/index.ts",
   "dependencies": {
     "@modora/core": "workspace:*",
-    "@modora/expr": "workspace:*"
+    "@modora/expr": "workspace:*",
+    "@modora/ui": "workspace:*"
   },
   "peerDependencies": {
     "react": "^19.2.0"

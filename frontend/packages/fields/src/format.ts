@@ -57,10 +57,10 @@ export function formatValue(field: FieldInfo, value: unknown): string {
       return formatNumber(Number(value), field.digits?.[1] ?? 2);
     case "boolean":
       return value ? "✓" : "";
-    case "date":
-      return new Date(`${value}T00:00:00`).toLocaleDateString(locale());
+    case "date": // as the date picker shows it: "Dec 15, 2026"
+      return new Date(`${value}T00:00:00`).toLocaleDateString(locale(), { dateStyle: "medium" });
     case "datetime":
-      return parseDatetime(String(value)).toLocaleString(locale());
+      return parseDatetime(String(value)).toLocaleString(locale(), { dateStyle: "medium", timeStyle: "short" });
     case "selection":
       return selectionLabel(field, value);
     case "many2one":

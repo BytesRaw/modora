@@ -5,7 +5,8 @@ import type { ArchNode, Fields } from "@modora/core";
 import { isTree, type Tree, variables } from "@modora/expr";
 import type { Row } from "@modora/fields";
 
-export type Spec = Record<string, { fields?: Spec; limit?: number; order?: string }>;
+/** What `read_spec` reads: related fields of relations, or only the size of a file field. */
+export type Spec = Record<string, { fields?: Spec; limit?: number; order?: string; size?: boolean }>;
 
 const RESERVED = new Set(["id", "uid", "today", "self"]);
 /** Attributes that may hold an expression tree (ARCHITECTURE §6.5). */
@@ -79,8 +80,9 @@ export function readSpec(arch: ArchNode, fields: Fields, models: Record<string, 
     const name = node.attrs.name as string;
     const type = fields[name]?.type;
     files ||= type === "binary";
-    if (!type || type === "binary") continue; // binary content is fetched from /web/content
-    spec[name] = entry(name, fields, node, models);
+    if (!type) continue;
+    // binary content is fetched from /web/content; the read gives its size in bytes
+    spec[name] = type === "binary" ? { size: true } : entry(name, fields, node, models);
   }
   // the version of file contents: their addresses change with it, so a changed picture shows
   if (files && fields.write_date && !("write_date" in spec)) spec.write_date = {};
@@ -95,6 +97,8 @@ export function readSpec(arch: ArchNode, fields: Fields, models: Record<string, 
 
 /** A client value → the value `write()`/`create()` take (commands for x2many fields). */
 export function toWrite(value: unknown, type: string, comodel: Fields | undefined, models: Record<string, Fields>): unknown {
+  // a binary is sent only when replaced (base64 text) or removed (false); a size is not a value
+  if (type === "binary") return typeof value === "string" || value === false ? value : undefined;
   if (type === "many2one") {
     return value && typeof value === "object" ? (value as { id: number }).id : false;
   }

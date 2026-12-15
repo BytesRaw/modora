@@ -321,10 +321,11 @@ export interface DatePickerProps {
   label: string;
   /** `YYYY-MM-DD`, or null. */
   value: string | null;
-  onChange: (day: string | null) => void;
+  /** The day, and with `withTime` the time of day too (`HH:MM`), in one call: a typed
+   * "Dec 15, 2026, 10:30 AM" changes both at once. */
+  onChange: (day: string | null, time?: string | null) => void;
   /** With a time of day: `HH:MM` (null without one). */
   time?: string | null;
-  onTimeChange?: (time: string | null) => void;
   withTime?: boolean;
   locale?: string;
   disabled?: boolean;
@@ -342,7 +343,6 @@ export function DatePicker({
   value,
   onChange,
   time = null,
-  onTimeChange,
   withTime = false,
   locale,
   disabled = false,
@@ -364,7 +364,7 @@ export function DatePicker({
     if (raw === shown) return;
     if (!raw) {
       setBad(false);
-      onChange(null);
+      onChange(null, withTime ? null : undefined);
       return;
     }
     // "<day>, <time>" or "<day> <time>"
@@ -383,8 +383,7 @@ export function DatePicker({
       return;
     }
     setBad(false);
-    onChange(day);
-    if (withTime && timePart) onTimeChange?.(timePart);
+    onChange(day, withTime ? (timePart ?? time) : undefined);
   };
 
   const editable = !disabled && !readOnly;
@@ -436,7 +435,7 @@ export function DatePicker({
             autoFocus
             label={label}
             onPick={(day) => {
-              onChange(day);
+              onChange(day, withTime ? time : undefined);
               if (!withTime) setOpen(false);
             }}
           />
@@ -446,8 +445,7 @@ export function DatePicker({
               locale={locale}
               label={`Time of ${label}`}
               onPick={(picked) => {
-                if (!value) onChange(today ?? toDay(new Date()));
-                onTimeChange?.(picked);
+                onChange(value ?? today ?? toDay(new Date()), picked);
                 setOpen(false);
               }}
             />

@@ -119,7 +119,7 @@ test("Ora's proposed image shows as a picture, and the form shows it once approv
 
   // the open form shows the new picture without a reload: its address carries the record's
   // version, so the empty answer fetched before is not reused
-  const formImage = page.locator(".md-form .md-image img");
+  const formImage = page.locator(".md-form .md-image-field img");
   await expect(formImage).toHaveAttribute("src", new RegExp(`^/web/content/contact\\.contact/${contactId}/image\\?v=`));
   await expect.poll(() => formImage.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(24);
   await rpc(request, "contact.contact", "unlink", [], [contactId]);

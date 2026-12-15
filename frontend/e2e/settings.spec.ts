@@ -19,9 +19,9 @@ test("the settings page shows each app's section and applies changes", async ({ 
   const sections = page.getByRole("navigation", { name: "Sections" });
   await expect(sections.getByRole("link")).toHaveText(["General", "Localization", "Email", "AI"]);
   // installed apps are ticked; the multi-currency group is not granted yet
-  await expect(page.getByRole("checkbox", { name: "Contacts" })).toBeChecked();
+  await expect(page.getByRole("switch", { name: "Contacts" })).toBeChecked();
   await expect(sidebar.getByRole("link", { name: "Currencies" })).toHaveCount(0);
-  const multi = page.getByRole("checkbox", { name: "Multiple currencies" });
+  const multi = page.getByRole("switch", { name: "Multiple currencies" });
   await expect(multi).not.toBeChecked();
 
   await multi.check();
@@ -33,7 +33,7 @@ test("the settings page shows each app's section and applies changes", async ({ 
   // a fresh form shows what was saved
   await expect(page.getByRole("textbox", { name: "Default sender" })).toHaveValue("hello@example.com");
   await page.reload();
-  await expect(page.getByRole("checkbox", { name: "Multiple currencies" })).toBeChecked();
+  await expect(page.getByRole("switch", { name: "Multiple currencies" })).toBeChecked();
   await expect(page.getByRole("textbox", { name: "Default sender" })).toHaveValue("hello@example.com");
   // internal users now have the group: the Currencies menu shows
   await sidebar.getByRole("link", { name: "Currencies" }).click();

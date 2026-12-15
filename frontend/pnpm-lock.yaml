@@ -278,6 +278,9 @@ importers:
       '@modora/expr':
         specifier: workspace:*
         version: link:../expr
+      '@modora/ui':
+        specifier: workspace:*
+        version: link:../ui
       react:
         specifier: ^19.2.0
         version: 19.2.9

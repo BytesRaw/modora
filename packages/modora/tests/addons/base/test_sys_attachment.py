@@ -131,3 +131,40 @@ def test_attachment_field_needs_base(database):
             image = fields.Binary(attachment=True, compute="_x")
 
         Registry(database, [*BASE_MODELS, Broken])
+
+
+class Document(models.Model):
+    _name = "test.document"
+    _description = "Document"
+
+    name = fields.Char()
+    raw = fields.Binary()
+    scan = fields.Binary(attachment=True)
+
+
+def test_read_spec_reads_binary_sizes_without_content(database):
+    from modora.orm import Registry
+    from modora.tests import assert_query_count
+
+    registry = Registry(database, [*BASE_MODELS, Document])
+    registry.sync_schema()
+    with registry.cursor() as cr:
+        env = Environment(cr, 1, {}, su=True)
+        env["auth.user"].create({"name": "Root", "login": "__root__"})
+        docs = env["test.document"].create(
+            [{"name": "full", "raw": b"12345", "scan": b"abc"}, {"name": "empty"}]
+        )
+        docs.browse(docs.ids[0]).raw = b"1234567"  # pending write: flushed before the sizes
+        env.invalidate_all()
+        spec = {"name": {}, "raw": {"size": True}, "scan": {"size": True}}
+        with assert_query_count(cr, 3):  # the names, the column's lengths, the attachments' sizes
+            rows = docs.read_spec(spec)
+        assert rows == [
+            {"id": docs.ids[0], "name": "full", "raw": 7, "scan": 3},
+            {"id": docs.ids[1], "name": "empty", "raw": None, "scan": None},
+        ]
+        assert docs.env.transaction.cache.get(docs._fields["raw"], {}).get(docs.ids[0]) is None
+        page = docs.search_read_spec(spec, [("name", "=", "full")])
+        assert page["records"][0]["raw"] == 7
+        # without "size" the content reads as before
+        assert docs.browse(docs.ids[0]).read_spec({"raw": {}})[0]["raw"] == b"1234567"

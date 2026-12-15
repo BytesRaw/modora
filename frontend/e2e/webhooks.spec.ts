@@ -21,7 +21,7 @@ test("a webhook logs its deliveries and retries a failing endpoint", async ({ pa
   await page.getByRole("textbox", { name: "Name" }).fill("CRM sync");
   await page.getByRole("textbox", { name: "URL" }).fill("http://127.0.0.1:9/hook");
   await page.getByLabel("Model").selectOption({ label: "Contact" });
-  await page.getByRole("checkbox", { name: "Created" }).check();
+  await page.getByRole("switch", { name: "Created" }).check();
   await page.getByRole("textbox", { name: "Values sent" }).fill("name, email");
   await page.getByRole("button", { name: "Save" }).click();
   await expect(page.getByRole("button", { name: "Save" })).toBeHidden();

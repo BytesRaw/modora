@@ -1,16 +1,39 @@
 // SPDX-License-Identifier: Apache-2.0
-/** Widgets of scalar fields. */
+/** Widgets of scalar fields, on the component library (`@modora/ui`). */
 
+import {
+  Checkbox,
+  DatePicker,
+  DurationInput,
+  formatDuration,
+  NumberInput,
+  RichText,
+  RichTextEditor,
+  Select,
+  Stars,
+  StatusPill,
+  Switch,
+  TextArea,
+  TextInput,
+  toneForState,
+} from "@modora/ui";
 import { useEffect, useState } from "react";
 import { formatNumber, formatValue, selectionLabel, toLocalInput, toServerDatetime } from "./format";
 import type { FieldProps } from "./types";
 
-function Text({ text }: { text: string }) {
-  return <span className="md-value">{text}</span>;
+/** The name a widget is read with: the node's `string`, else the field's. */
+export function labelOf({ attrs, field, name }: Pick<FieldProps, "attrs" | "field" | "name">): string {
+  return attrs.string ?? field.string ?? name;
+}
+
+/** A value shown read-only; in a form it lines up with the inputs of other fields. */
+function Text({ text, className, form = false }: { text: string; className?: string; form?: boolean }) {
+  const classes = ["md-readout", form && "md-readout-field", !text && "md-readout-empty", className].filter(Boolean).join(" ");
+  return <span className={classes}>{text}</span>;
 }
 
 /** Commits on blur or Enter, so typing does not call onchange per key. */
-function useDraft(value: string, commit: (text: string) => void) {
+function useDraft(value: string, commit: (text: string) => void, multiline = false) {
   const [draft, setDraft] = useState(value);
   useEffect(() => setDraft(value), [value]);
   return {
@@ -19,77 +42,81 @@ function useDraft(value: string, commit: (text: string) => void) {
     onBlur: () => {
       if (draft !== value) commit(draft);
     },
-    onKeyDown: (event: { key: string }) => {
-      if (event.key === "Enter" && draft !== value) commit(draft);
+    onKeyDown: (event: { key: string; ctrlKey?: boolean; metaKey?: boolean }) => {
+      const enter = event.key === "Enter" && (!multiline || event.ctrlKey || event.metaKey);
+      if (enter && draft !== value) commit(draft);
     },
   };
 }
 
 export function CharField(props: FieldProps) {
-  const { value, readonly, onChange, attrs, field, required, name } = props;
+  const { value, readonly, onChange, attrs, field, required, name, invalid } = props;
   const draft = useDraft(value || "", (text) => onChange(text || false));
-  if (readonly) return <Text text={formatValue(field, value)} />;
+  const email = attrs.widget === "email" || field.type === "email";
+  if (readonly) {
+    if (email && value) {
+      return (
+        <a className={`md-readout md-readout-link${props.mode === "form" ? " md-readout-field" : ""}`} href={`mailto:${value}`}>
+          {value}
+        </a>
+      );
+    }
+    // a password never shows, only that there is one
+    const text = attrs.options?.password && value ? "••••••••" : formatValue(field, value);
+    return <Text form={props.mode === "form"} text={text} />;
+  }
   return (
-    <input
-      className="md-input"
+    <TextInput
       name={name}
-      aria-label={attrs.string ?? field.string}
+      aria-label={labelOf(props)}
+      aria-required={required || undefined}
       placeholder={attrs.placeholder}
       maxLength={field.size}
       required={required}
-      type={attrs.options?.password ? "password" : "text"}
+      invalid={invalid}
+      type={attrs.options?.password ? "password" : email ? "email" : "text"}
+      inputMode={email ? "email" : undefined}
+      autoComplete={attrs.options?.password ? "new-password" : undefined}
       {...draft}
     />
   );
 }
 
 export function TextField(props: FieldProps) {
-  const { value, readonly, onChange, attrs, field, name } = props;
-  const draft = useDraft(value || "", (text) => onChange(text || false));
-  if (readonly) return <span className="md-value md-pre">{value || ""}</span>;
+  const { value, readonly, onChange, attrs, name, required, invalid } = props;
+  const draft = useDraft(value || "", (text) => onChange(text || false), true);
+  if (readonly) return <Text form={props.mode === "form"} text={value || ""} className="md-readout-pre" />;
   return (
-    <textarea
-      className="md-input md-textarea"
+    <TextArea
       name={name}
-      aria-label={attrs.string ?? field.string}
+      aria-label={labelOf(props)}
+      aria-required={required || undefined}
       placeholder={attrs.placeholder}
       rows={3}
-      value={draft.value}
-      onChange={draft.onChange}
-      onBlur={draft.onBlur}
+      invalid={invalid}
+      {...draft}
     />
   );
 }
 
-function parseNumber(text: string, integer: boolean): number | null {
-  const cleaned = text.replace(/[\s,]/g, "");
-  if (!cleaned) return 0;
-  const number = Number(cleaned);
-  if (Number.isNaN(number)) return null;
-  return integer ? Math.trunc(number) : number;
-}
-
 export function NumberField(props: FieldProps) {
-  const { value, readonly, onChange, field, attrs, name } = props;
+  const { value, readonly, onChange, field, attrs, name, required, invalid } = props;
   const integer = field.type === "integer";
   const digits = integer ? 0 : (field.digits?.[1] ?? 2);
-  const shown = value === false || value === null || value === undefined ? "" : String(value);
-  const [invalid, setInvalid] = useState(false);
-  const draft = useDraft(shown, (text) => {
-    const number = parseNumber(text, integer);
-    setInvalid(number === null);
-    if (number !== null) onChange(number);
-  });
-  if (readonly) {
-    return <Text text={typeof value === "number" ? formatNumber(value, digits) : ""} />;
-  }
+  const number = typeof value === "number" ? value : null;
+  if (readonly) return <Text form={props.mode === "form"} text={number === null ? "" : formatNumber(number, digits)} className="md-num" />;
   return (
-    <input
-      className={`md-input md-number${invalid ? " md-invalid" : ""}`}
+    <NumberInput
       name={name}
-      inputMode={integer ? "numeric" : "decimal"}
-      aria-label={attrs.string ?? field.string}
-      {...draft}
+      aria-label={labelOf(props)}
+      aria-required={required || undefined}
+      placeholder={attrs.placeholder}
+      value={number}
+      integer={integer}
+      digits={digits}
+      invalid={invalid}
+      // an emptied number is 0, as the server stores it
+      onChange={(next) => onChange(next ?? 0)}
     />
   );
 }
@@ -102,131 +129,112 @@ export function formatFloatTime(value: unknown): string {
   return value < 0 ? `-${text}` : text;
 }
 
-function parseFloatTime(text: string): number | null {
-  const cleaned = text.trim();
-  if (!cleaned) return 0;
-  const clock = /^(-?)(\d{1,3}):(\d{1,2})$/.exec(cleaned);
-  if (clock) {
-    const hours = Number(clock[2]) + Number(clock[3]) / 60;
-    return clock[1] ? -hours : hours;
-  }
-  const number = Number(cleaned.replace(",", "."));
-  return Number.isNaN(number) ? null : number;
-}
-
 export function FloatTimeField(props: FieldProps) {
-  const { value, readonly, onChange, field, attrs, name } = props;
-  const [invalid, setInvalid] = useState(false);
-  const draft = useDraft(formatFloatTime(value), (text) => {
-    const number = parseFloatTime(text);
-    setInvalid(number === null);
-    if (number !== null) onChange(number);
-  });
-  if (readonly) return <Text text={formatFloatTime(value)} />;
+  const { value, readonly, onChange, name, required, invalid } = props;
+  const hours = typeof value === "number" ? value : null;
+  if (readonly) return <Text form={props.mode === "form"} text={formatDuration(hours, true)} className="md-num" />;
   return (
-    <input
-      className={`md-input md-number${invalid ? " md-invalid" : ""}`}
+    <DurationInput
+      clock
       name={name}
-      inputMode="decimal"
-      placeholder="hh:mm"
-      aria-label={attrs.string ?? field.string}
-      {...draft}
+      aria-label={labelOf(props)}
+      aria-required={required || undefined}
+      value={hours}
+      invalid={invalid}
+      onChange={(next) => onChange(next ?? 0)}
     />
   );
 }
 
-export function BooleanField({ value, readonly, onChange, name, field, attrs }: FieldProps) {
+/** A switch in forms; a check box in lists (`widget="checkbox"` asks for the box anywhere). */
+export function BooleanField(props: FieldProps) {
+  const { value, readonly, onChange, name, mode, attrs } = props;
+  const label = labelOf(props);
+  if (mode === "list" || attrs.widget === "checkbox") {
+    return <Checkbox name={name} aria-label={label} checked={Boolean(value)} disabled={readonly} onChange={onChange} />;
+  }
+  return <Switch name={name} aria-label={label} checked={Boolean(value)} disabled={readonly} onChange={onChange} />;
+}
+
+export function DateField(props: FieldProps) {
+  const { value, readonly, onChange, field, name, attrs, invalid } = props;
+  if (readonly) return <Text form={props.mode === "form"} text={formatValue(field, value)} />;
   return (
-    <input
-      type="checkbox"
-      className="md-checkbox"
+    <DatePicker
       name={name}
-      aria-label={attrs.string ?? field.string}
-      checked={Boolean(value)}
-      disabled={readonly}
-      onChange={(event) => onChange(event.target.checked)}
+      label={labelOf(props)}
+      placeholder={attrs.placeholder}
+      value={value || null}
+      invalid={invalid}
+      onChange={(day) => onChange(day ?? false)}
     />
   );
 }
 
-export function DateField({ value, readonly, onChange, field, name, attrs }: FieldProps) {
-  if (readonly) return <Text text={formatValue(field, value)} />;
+export function DatetimeField(props: FieldProps) {
+  const { value, readonly, onChange, field, name, attrs, invalid } = props;
+  if (readonly) return <Text form={props.mode === "form"} text={formatValue(field, value)} />;
+  const local = value ? toLocalInput(String(value)) : ""; // YYYY-MM-DDTHH:MM, the user's time
+  const day = local ? local.slice(0, 10) : null;
+  const time = local ? local.slice(11, 16) : null;
+  const commit = (nextDay: string | null, nextTime: string | null) =>
+    onChange(nextDay ? toServerDatetime(`${nextDay}T${nextTime ?? "00:00"}`) : false);
   return (
-    <input
-      type="date"
-      className="md-input"
+    <DatePicker
       name={name}
-      aria-label={attrs.string ?? field.string}
-      value={value || ""}
-      onChange={(event) => onChange(event.target.value || false)}
+      label={labelOf(props)}
+      placeholder={attrs.placeholder}
+      withTime
+      value={day}
+      time={time}
+      invalid={invalid}
+      onChange={(nextDay, nextTime) => commit(nextDay, nextTime ?? null)}
     />
   );
 }
 
-export function DatetimeField({ value, readonly, onChange, field, name, attrs }: FieldProps) {
-  if (readonly) return <Text text={formatValue(field, value)} />;
+export function SelectionField(props: FieldProps) {
+  const { value, readonly, onChange, field, required, name, attrs, invalid } = props;
+  if (readonly) return <Text form={props.mode === "form"} text={selectionLabel(field, value)} />;
   return (
-    <input
-      type="datetime-local"
-      className="md-input"
+    <Select
       name={name}
-      aria-label={attrs.string ?? field.string}
-      value={value ? toLocalInput(String(value)) : ""}
-      onChange={(event) => onChange(event.target.value ? toServerDatetime(event.target.value) : false)}
+      aria-label={labelOf(props)}
+      aria-required={required || undefined}
+      value={value || null}
+      invalid={invalid}
+      // an empty choice unless the field is required and set
+      placeholder={required && value ? undefined : (attrs.placeholder ?? "")}
+      options={(field.selection ?? []).map(([key, label]) => ({ value: key, label }))}
+      onChange={(next) => onChange(next ?? false)}
     />
-  );
-}
-
-export function SelectionField({ value, readonly, onChange, field, required, name, attrs }: FieldProps) {
-  if (readonly) return <Text text={selectionLabel(field, value)} />;
-  return (
-    <select
-      className="md-input"
-      name={name}
-      aria-label={attrs.string ?? field.string}
-      value={value || ""}
-      onChange={(event) => onChange(event.target.value || false)}
-    >
-      {!required || !value ? <option value="" /> : null}
-      {(field.selection ?? []).map(([key, label]) => (
-        <option key={key} value={key}>
-          {label}
-        </option>
-      ))}
-    </select>
   );
 }
 
 export function BadgeField({ value, field }: FieldProps) {
   const text = field.type === "selection" ? selectionLabel(field, value) : formatValue(field, value);
   if (!text) return null;
-  return <span className={`md-badge md-badge-${String(value)}`}>{text}</span>;
+  return <StatusPill label={text} tone={toneForState(String(value))} />;
 }
 
 /** Stars for a selection (its keys in order) or an integer from 0 to `options.max` (3). */
-export function PriorityField({ value, readonly, onChange, field, attrs }: FieldProps) {
+export function PriorityField(props: FieldProps) {
+  const { value, readonly, onChange, field, attrs } = props;
   const keys: unknown[] =
     field.type === "selection"
       ? (field.selection ?? []).map(([key]) => key)
       : Array.from({ length: (attrs.options?.max ?? 3) + 1 }, (_, i) => i);
   const index = Math.max(0, keys.indexOf(value ?? keys[0]));
   return (
-    <span className="md-priority" role="radiogroup" aria-label={attrs.string ?? field.string}>
-      {keys.slice(1).map((key, i) => (
-        <button
-          key={String(key)}
-          type="button"
-          className={`md-star${i < index ? " md-star-on" : ""}`}
-          disabled={readonly}
-          aria-label={`${i + 1}`}
-          onClick={(event) => {
-            event.stopPropagation();
-            onChange(index === i + 1 ? keys[0] : key);
-          }}
-        >
-          ★
-        </button>
-      ))}
+    // a click on a star of a list row or card does not open the record
+    <span className="md-readout-inline" onClick={(event) => event.stopPropagation()}>
+      <Stars
+        label={labelOf(props)}
+        value={index}
+        max={keys.length - 1}
+        disabled={readonly}
+        onChange={readonly ? undefined : (n) => onChange(keys[n])}
+      />
     </span>
   );
 }
@@ -240,47 +248,49 @@ export function HandleField() {
   );
 }
 
-/** HTML shown in a sandboxed frame (scripts never run); edited as source. */
-export function HtmlField({ value, readonly, onChange, name, field, attrs }: FieldProps) {
-  const draft = useDraft(value || "", (text) => onChange(text || false));
-  if (readonly) {
-    if (!value) return null;
-    return <iframe className="md-html" title={field.string} sandbox="" srcDoc={String(value)} />;
-  }
+/** Formatted text: shown sanitized, edited with the small toolbar (the editor sanitizes too). */
+export function HtmlField(props: FieldProps) {
+  const { value, readonly, onChange, attrs, invalid } = props;
+  if (readonly) return value ? <RichText html={String(value)} /> : <Text form={props.mode === "form"} text="" />;
   return (
-    <textarea
-      className="md-input md-textarea"
-      name={name}
-      aria-label={attrs.string ?? field.string}
-      rows={6}
-      value={draft.value}
-      onChange={draft.onChange}
-      onBlur={draft.onBlur}
+    <RichTextEditor
+      label={labelOf(props)}
+      value={value || ""}
+      placeholder={attrs.placeholder}
+      invalid={invalid}
+      onChange={(html) => {
+        if (html !== (value || "")) onChange(html || false);
+      }}
     />
   );
 }
 
-export function JsonField({ value, readonly, onChange, name, field }: FieldProps) {
+export function JsonField(props: FieldProps) {
+  const { value, readonly, onChange, name, invalid } = props;
   const text = value === null || value === undefined || value === false ? "" : JSON.stringify(value, null, 2);
-  const [invalid, setInvalid] = useState(false);
-  const draft = useDraft(text, (source) => {
-    try {
-      onChange(source ? JSON.parse(source) : null);
-      setInvalid(false);
-    } catch {
-      setInvalid(true);
-    }
-  });
-  if (readonly) return <span className="md-value md-pre">{text}</span>;
+  const [bad, setBad] = useState(false);
+  const draft = useDraft(
+    text,
+    (source) => {
+      try {
+        onChange(source ? JSON.parse(source) : null);
+        setBad(false);
+      } catch {
+        setBad(true);
+      }
+    },
+    true,
+  );
+  if (readonly) return <Text form={props.mode === "form"} text={text} className="md-readout-pre md-readout-code" />;
   return (
-    <textarea
-      className={`md-input md-textarea md-mono${invalid ? " md-invalid" : ""}`}
+    <TextArea
+      mono
       name={name}
-      aria-label={field.string}
+      aria-label={labelOf(props)}
       rows={4}
-      value={draft.value}
-      onChange={draft.onChange}
-      onBlur={draft.onBlur}
+      invalid={invalid}
+      error={bad ? "This is not valid JSON." : undefined}
+      {...draft}
     />
   );
 }

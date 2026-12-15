@@ -28,6 +28,8 @@ export interface FieldProps {
   attrs: Record<string, any>;
   readonly: boolean;
   required: boolean;
+  /** The value was refused (a save failed on it): the widget shows it as invalid. */
+  invalid?: boolean;
   mode: "form" | "list" | "kanban";
   record: RecordData;
   onChange: (value: any) => void;

@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
-/** Binary and image fields: content is read from `/web/content`, uploads are base64. */
+/** Binary and image fields. A form reads a file field as the size of its content in bytes;
+ * the content itself is read from `/web/content`, and a new file is sent as base64. */
 
-import { useState } from "react";
+import { FileField, ImageField as ImageInput, initialsOf } from "@modora/ui";
+import { labelOf } from "./basic";
 import type { FieldProps } from "./types";
 
 function readBase64(file: File): Promise<string> {
@@ -24,62 +26,55 @@ function contentUrl({ record, name }: FieldProps, download = false): string | nu
   return `/web/content/${record.model}/${record.id}/${name}${search ? `?${search}` : ""}`;
 }
 
+/** What a file field's value says: a new file (base64 text), a stored one (its size, or
+ * `true` where the size was not read) or none. */
+function fileState(value: unknown): { pending: boolean; stored: boolean; size: number | null } {
+  if (typeof value === "string" && value.length > 0) return { pending: true, stored: false, size: Math.floor((value.length * 3) / 4) };
+  if (typeof value === "number") return { pending: false, stored: value > 0, size: value };
+  return { pending: false, stored: value === true, size: null };
+}
+
 export function BinaryField(props: FieldProps) {
-  const { readonly, onChange, value, name, field } = props;
-  const url = contentUrl(props, true);
-  const pending = typeof value === "string" && value.length > 0;
+  const { readonly, onChange, value, attrs, record, invalid } = props;
+  const label = labelOf(props);
+  const { pending, stored, size } = fileState(value);
+  // `filename="<field>"` names the field holding the file's name
+  const named = attrs.filename ? record.values[attrs.filename] : null;
+  const fileName = pending || stored ? (typeof named === "string" && named ? named : label) : null;
   return (
-    <span className="md-binary">
-      {url && !pending ? (
-        <a href={url} className="md-link">
-          Download
-        </a>
-      ) : null}
-      {pending ? <span className="md-value">File ready to save</span> : null}
-      {readonly ? null : (
-        <input
-          type="file"
-          name={name}
-          aria-label={field.string}
-          onChange={async (event) => {
-            const file = event.target.files?.[0];
-            if (file) onChange(await readBase64(file));
-          }}
-        />
-      )}
-    </span>
+    <FileField
+      label={label}
+      fileName={fileName}
+      size={size}
+      href={stored ? contentUrl(props, true) : null}
+      note={pending ? "Ready to save" : undefined}
+      readOnly={readonly}
+      invalid={invalid}
+      accept={attrs.options?.accept}
+      onFile={async (file) => onChange(await readBase64(file))}
+      onRemove={() => onChange(false)}
+    />
   );
 }
 
 export function ImageField(props: FieldProps) {
-  const { readonly, onChange, value, name, field, attrs } = props;
-  const url = contentUrl(props);
-  const pending = typeof value === "string" && value.length > 0;
-  const size = attrs.options?.size ?? 96;
-  const src = pending ? `data:image/*;base64,${value}` : url;
-  const [failed, setFailed] = useState<string | null>(null);
-  const initial = String(props.record.values.name || props.record.values.display_name || "?").slice(0, 1);
+  const { readonly, onChange, value, attrs, record } = props;
+  const label = labelOf(props);
+  const { pending, stored } = fileState(value);
+  // not read (undefined): try the address; read or set empty: no picture to ask for
+  const src = pending ? `data:image/*;base64,${value}` : stored || value === undefined ? contentUrl(props) : null;
+  const name = String(record.values.name || record.values.display_name || "");
+  const size = Number(attrs.options?.size ?? 96);
   return (
-    <span className="md-image">
-      {src && failed !== src ? (
-        <img src={src} alt={field.string} width={size} height={size} onError={() => setFailed(src)} />
-      ) : (
-        <span className="md-avatar" style={{ width: size, height: size, fontSize: size / 2 }} aria-hidden="true">
-          {initial.toUpperCase()}
-        </span>
-      )}
-      {readonly ? null : (
-        <input
-          type="file"
-          accept="image/*"
-          name={name}
-          aria-label={field.string}
-          onChange={async (event) => {
-            const file = event.target.files?.[0];
-            if (file) onChange(await readBase64(file));
-          }}
-        />
-      )}
-    </span>
+    <ImageInput
+      label={label}
+      src={src}
+      size={size}
+      round={Boolean(attrs.options?.round)}
+      fallback={name ? <span className="md-image-initials" style={{ fontSize: size / 2.6 }}>{initialsOf(name)}</span> : undefined}
+      readOnly={readonly}
+      onFile={async (file) => onChange(await readBase64(file))}
+      onRemove={() => onChange(false)}
+    />
   );
 }

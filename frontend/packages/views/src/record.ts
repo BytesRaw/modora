@@ -24,6 +24,12 @@ export interface FormRecord {
   remove: () => Promise<void>;
 }
 
+/** The fields `onchange` computes and returns: those of the spec but the display name and
+ * file contents (which the form never holds, only their size). */
+function onchangeNames(spec: Spec, fields: Fields): string[] {
+  return Object.keys(spec).filter((name) => name !== "display_name" && fields[name]?.type !== "binary");
+}
+
 /** Many2one values that onchange returned as ids → `{id, display_name}`. */
 async function withNames(values: Values, fields: Fields, current: Values): Promise<Values> {
   const result: Values = {};
@@ -108,7 +114,7 @@ export function useFormRecord(options: {
         setValues(pending.size ? keepEdits(row, pending) : row);
         setSaved(row);
       } else {
-        const names = Object.keys(spec).filter((name) => name !== "display_name");
+        const names = onchangeNames(spec, fields);
         const result = await call<{ value: Values }>(model, "onchange", {
           args: [{}, [], names],
           context,
@@ -174,7 +180,7 @@ export function useFormRecord(options: {
       dirtyRef.current = new Set(dirtyRef.current).add(name);
       setDirty(dirtyRef.current);
       if (!fields[name]?.on_change) return;
-      const names = Object.keys(spec).filter((n) => n !== "display_name");
+      const names = onchangeNames(spec, fields);
       const change = call<{ value: Values; warnings?: string[] }>(model, "onchange", {
         ids: recordId ? [recordId] : [],
         args: [writeValues(next, names.filter((n) => fields[n]?.type !== "one2many")), [name], names],

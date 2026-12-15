@@ -19,6 +19,12 @@ public APIs and a patch version (0.x.y) only fixes bugs.
   fields, avatars, status pills and steps, menus, dialogs, sheets and toasts), each usable by
   keyboard and screen reader. Addon widgets import them from `@modora/web`. `pnpm dev` serves a
   gallery of every component in each state, checked by screenshot tests in light and dark.
+- **Field widgets on the library** (P16.3): text, number, duration, choice, date, rich-text,
+  file and image fields use the new components. Numbers show in the user's format, dates and
+  times are typed in the user's format or picked, Booleans are switches in forms, file fields
+  show the file's name and size (read without its content: `read_spec` takes
+  `{"size": true}` for a binary field), and an image field without a picture shows initials.
+  Forms save the same values as before. A password field no longer shows its value read-only.
 - **Faster requests:** a verified session or API key is cached per process and checked
   against a session stamp read with the registry sequence (authentication drops from several
   milliseconds to about 0.2 ms per request); pooled PostgreSQL connections are pinged only

@@ -1,0 +1,219 @@
+// SPDX-License-Identifier: Apache-2.0
+/** The field widgets on the component library send the same values as the widgets before
+ * them (PLAN P16.3): what a form saves does not change with the look. */
+import type { FieldInfo } from "@modora/core";
+import type { Scope } from "@modora/expr";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import type { ComponentType } from "react";
+import { afterEach, describe, expect, test, vi } from "vitest";
+import { type FieldProps, toServerDatetime, widgetFor } from "../src";
+import { formatFloatTime } from "../src/basic";
+
+afterEach(cleanup);
+
+function field(type: string, extra: Partial<FieldInfo> = {}): FieldInfo {
+  return { type, string: "Value", help: null, required: false, readonly: false, store: true, sortable: true, groupable: false, ...extra };
+}
+
+/** Renders the widget of `type` (or `widget`) and returns the spy of its onChange. */
+function show(info: FieldInfo, value: unknown, options: { widget?: string; attrs?: Record<string, unknown>; mode?: FieldProps["mode"]; readonly?: boolean; values?: Record<string, unknown>; id?: number | null } = {}) {
+  const onChange = vi.fn();
+  const Widget = widgetFor(options.widget, info.type) as ComponentType<FieldProps>;
+  const values = { ...options.values, value };
+  render(
+    <Widget
+      name="value"
+      value={value}
+      field={info}
+      attrs={{ widget: options.widget, ...options.attrs }}
+      readonly={options.readonly ?? false}
+      required={false}
+      mode={options.mode ?? "form"}
+      record={{ model: "test.model", id: options.id ?? null, values, scope: values as Scope }}
+      onChange={onChange}
+      domain={[]}
+      context={{}}
+      models={{}}
+      subviews={{}}
+    />,
+  );
+  return onChange;
+}
+
+/** Types into the input named "Value" and commits the text as a user does: blur. */
+function type(text: string, role: "textbox" | "combobox" = "textbox") {
+  const input = screen.getByRole(role, { name: "Value" });
+  fireEvent.change(input, { target: { value: text } });
+  fireEvent.blur(input);
+}
+
+describe("text", () => {
+  test("char sends the text, and false when emptied", () => {
+    let onChange = show(field("char"), false);
+    type("Acme");
+    expect(onChange).toHaveBeenLastCalledWith("Acme");
+    cleanup();
+    onChange = show(field("char"), "Acme");
+    type("");
+    expect(onChange).toHaveBeenLastCalledWith(false);
+  });
+
+  test("char commits on Enter, once", () => {
+    const onChange = show(field("char"), "a");
+    const input = screen.getByRole("textbox", { name: "Value" });
+    fireEvent.change(input, { target: { value: "b" } });
+    fireEvent.keyDown(input, { key: "Enter" });
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(onChange).toHaveBeenLastCalledWith("b");
+  });
+
+  test("text keeps line breaks; Enter is a new line, Ctrl+Enter commits", () => {
+    const onChange = show(field("text"), false);
+    const input = screen.getByRole("textbox", { name: "Value" });
+    fireEvent.change(input, { target: { value: "one\ntwo" } });
+    fireEvent.keyDown(input, { key: "Enter" });
+    expect(onChange).not.toHaveBeenCalled();
+    fireEvent.keyDown(input, { key: "Enter", ctrlKey: true });
+    expect(onChange).toHaveBeenLastCalledWith("one\ntwo");
+  });
+
+  test("json sends the parsed value and refuses what does not parse", () => {
+    const onChange = show(field("json"), { a: 1 });
+    type('{"rush": true}');
+    expect(onChange).toHaveBeenLastCalledWith({ rush: true });
+    type("{nope");
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(screen.getByText("This is not valid JSON.")).toBeTruthy();
+  });
+
+  test("a password never shows read-only", () => {
+    show(field("char"), "s3cret", { attrs: { options: { password: true } }, readonly: true });
+    expect(screen.queryByText("s3cret")).toBeNull();
+  });
+});
+
+describe("numbers", () => {
+  test("integer, float and monetary send numbers; empty is 0", () => {
+    let onChange = show(field("integer"), 3);
+    type("12");
+    expect(onChange).toHaveBeenLastCalledWith(12);
+    type("");
+    expect(onChange).toHaveBeenLastCalledWith(0);
+    cleanup();
+    onChange = show(field("float", { digits: [16, 2] }), 1);
+    type("1,234.5");
+    expect(onChange).toHaveBeenLastCalledWith(1234.5);
+    cleanup();
+    onChange = show(field("monetary"), 0);
+    type("98250.75");
+    expect(onChange).toHaveBeenLastCalledWith(98250.75);
+  });
+
+  test("text that is no number is refused, not sent", () => {
+    const onChange = show(field("integer"), 3);
+    type("abc");
+    expect(onChange).not.toHaveBeenCalled();
+    expect(screen.getByRole("textbox", { name: "Value" }).getAttribute("aria-invalid")).toBe("true");
+  });
+
+  test("float_time reads hours and minutes as hours", () => {
+    const onChange = show(field("float"), 1, { widget: "float_time" });
+    type("8:30");
+    expect(onChange).toHaveBeenLastCalledWith(8.5);
+    type("1.25");
+    expect(onChange).toHaveBeenLastCalledWith(1.25);
+    expect(formatFloatTime(8.5)).toBe("08:30");
+  });
+});
+
+describe("choices", () => {
+  test("boolean is a switch in forms and a check box in lists", () => {
+    const onChange = show(field("boolean"), false);
+    fireEvent.click(screen.getByRole("switch", { name: "Value" }));
+    expect(onChange).toHaveBeenLastCalledWith(true);
+    cleanup();
+    show(field("boolean"), true, { mode: "list", readonly: true });
+    expect(screen.getByRole("checkbox", { name: "Value" })).toBeTruthy();
+  });
+
+  test("selection sends the key, and false for the empty choice", () => {
+    const info = field("selection", { selection: [["draft", "Draft"], ["done", "Done"]] });
+    const onChange = show(info, "draft");
+    const select = screen.getByRole("combobox", { name: "Value" });
+    fireEvent.change(select, { target: { value: "done" } });
+    expect(onChange).toHaveBeenLastCalledWith("done");
+    fireEvent.change(select, { target: { value: "" } });
+    expect(onChange).toHaveBeenLastCalledWith(false);
+  });
+
+  test("priority sends the key of the star", () => {
+    const info = field("selection", { selection: [["0", "Normal"], ["1", "Good"], ["2", "Very good"]] });
+    const onChange = show(info, "0", { widget: "priority" });
+    fireEvent.click(screen.getAllByRole("radio")[1]);
+    expect(onChange).toHaveBeenLastCalledWith("2");
+  });
+
+  test("statusbar sends the clicked step's key when clickable", () => {
+    const info = field("selection", { selection: [["draft", "Draft"], ["sent", "Sent"]] });
+    const onChange = show(info, "draft", { widget: "statusbar", attrs: { options: { clickable: true } } });
+    fireEvent.click(screen.getByRole("button", { name: /Sent/ }));
+    expect(onChange).toHaveBeenLastCalledWith("sent");
+  });
+});
+
+describe("dates", () => {
+  test("date sends YYYY-MM-DD, typed in the user's format or as ISO", () => {
+    let onChange = show(field("date"), false);
+    type("2026-12-15");
+    expect(onChange).toHaveBeenLastCalledWith("2026-12-15");
+    cleanup();
+    onChange = show(field("date"), "2026-12-15");
+    type("12/24/2026");
+    expect(onChange).toHaveBeenLastCalledWith("2026-12-24");
+    type("");
+    expect(onChange).toHaveBeenLastCalledWith(false);
+  });
+
+  test("datetime sends the server's UTC text, day and time from one typed value", () => {
+    const onChange = show(field("datetime"), false);
+    type("2026-12-15, 10:30");
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(onChange).toHaveBeenLastCalledWith(toServerDatetime("2026-12-15T10:30"));
+  });
+
+  test("a new day keeps the time of day", () => {
+    const stored = toServerDatetime("2026-12-15T09:45");
+    const onChange = show(field("datetime"), stored);
+    type("2026-12-20");
+    expect(onChange).toHaveBeenLastCalledWith(toServerDatetime("2026-12-20T09:45"));
+  });
+});
+
+describe("files", () => {
+  const png = new File([new Uint8Array([137, 80, 78, 71])], "logo.png", { type: "image/png" });
+
+  test("binary shows the stored file's name and size, sends base64, false when removed", async () => {
+    const onChange = show(field("binary"), 2048, { attrs: { filename: "file_name" }, values: { file_name: "contract.pdf" }, id: 7 });
+    expect(screen.getByText("contract.pdf")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Download contract.pdf" }).getAttribute("href")).toBe("/web/content/test.model/7/value?download=1");
+    const input = document.querySelector<HTMLInputElement>('input[type="file"]');
+    await act(async () => {
+      fireEvent.change(input as HTMLInputElement, { target: { files: [png] } });
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+    expect(onChange).toHaveBeenLastCalledWith("iVBORw==");
+    fireEvent.click(screen.getByRole("button", { name: "Remove Value" }));
+    expect(onChange).toHaveBeenLastCalledWith(false);
+  });
+
+  test("an empty binary offers the drop area", () => {
+    show(field("binary"), null, { id: 7 });
+    expect(screen.getByRole("button", { name: "Upload Value" })).toBeTruthy();
+  });
+
+  test("an image without content shows initials, not a broken picture", () => {
+    show(field("binary"), null, { widget: "image", values: { name: "Bluefin Logistics" }, id: 7 });
+    expect(document.querySelector("img")).toBeNull();
+    expect(screen.getByText("BL")).toBeTruthy();
+  });
+});

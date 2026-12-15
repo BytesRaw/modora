@@ -3,7 +3,8 @@
  * the gallery at phone width without sideways scrolling. */
 import { expect, type Page, test } from "@playwright/test";
 
-const SECTIONS = ["material", "buttons", "choices", "inputs", "status", "dates", "relations", "files", "layers", "feedback"];
+const SECTIONS = ["material", "buttons", "choices", "inputs", "status", "dates", "relations", "files", "layers", "feedback",
+  "fields-text", "fields-numbers", "fields-choices", "fields-dates", "fields-files"];
 
 async function open(page: Page, theme: string, width = 1280) {
   await page.setViewportSize({ width, height: 900 });

@@ -16,7 +16,9 @@
       # [{"id": 7, "name": "SO7", "customer_id": {"id": 3, "display_name": "Alice"},
       #   "line_ids": [{"id": 12, "product": "Pen", "subtotal": 7.5}, …]}]
 
-  A relational field without ``"fields"`` reads as in ``read()`` (an id, a list of ids);
+  A relational field without ``"fields"`` reads as in ``read()`` (an id, a list of ids); a
+  binary field with ``{"size": true}`` reads as the size of its content in bytes (``None``
+  when empty), without loading the content;
 * :meth:`~ClientMethods.save`: create or write a form's values and read them back;
 * :meth:`~ClientMethods.name_search`: ``[id, display_name]`` pairs for autocompletion;
 * :meth:`~ClientMethods.read_group_spec`: groups with labels and the domain of each group.
@@ -26,10 +28,14 @@
 
 from __future__ import annotations
 
+import itertools
 from collections.abc import Mapping, Sequence
 from datetime import date, timedelta
 from typing import TYPE_CHECKING, Any, ClassVar
 
+import sqlalchemy as sa
+
+from modora.db.functions import in_ids
 from modora.orm import api
 
 if TYPE_CHECKING:
@@ -58,6 +64,37 @@ def _spec_names(model: Any, spec: Mapping[str, Any]) -> list[str]:
         if sub is not None and not isinstance(sub, Mapping):
             raise ValueError(f"the specification of {model._name}.{name} must be an object")
     return list(spec)
+
+
+def _binary_sizes(records: Any, field: Any) -> dict[int, int]:
+    """Sizes in bytes of a binary field's content per record id (empty ones left out), read
+    without the content: from the attachments, or as the column's length in SQL."""
+    ids = [i for i in records._ids if type(i) is int]
+    if not ids:
+        return {}
+    if field.attachment:
+        attachments = records.env(su=True)["sys.attachment"].search_read(
+            [("res_model", "=", field.model_name), ("res_field", "=", field.name),
+             ("res_id", "in", ids)],
+            ["res_id", "size"],
+        )  # fmt: skip
+        return {row["res_id"]: row["size"] or 0 for row in attachments}
+    if not field.column:  # computed: the value itself
+        return {
+            record.id: len(value)
+            for record in records.browse(ids)
+            if (value := field.__get__(record))
+        }
+    records.flush_model([field.name])
+    table = records._sa_table
+    column = table.c[field.name]
+    sizes: dict[int, int] = {}
+    for chunk in itertools.batched(ids, 10_000, strict=False):
+        query = sa.select(table.c.id, sa.func.length(column)).where(
+            in_ids(table.c.id, chunk), column.is_not(None)
+        )
+        sizes.update(records.env.cr.execute(query).fetchall())
+    return sizes
 
 
 def _period_end(start: date, granularity: str) -> date:
@@ -263,7 +300,16 @@ class ClientMethods:
     def read_spec(self, spec: Mapping[str, Any]) -> list[dict[str, Any]]:
         """The records' values for a read specification (see the module docstring)."""
         names = _spec_names(self, spec)
-        rows = self.read([n for n in names if n != "id"] or ["id"])  # always has the id
+        sizes = [
+            n for n in names if self._fields[n].type == "binary" and (spec[n] or {}).get("size")
+        ]
+        rows = self.read([n for n in names if n != "id" and n not in sizes] or ["id"])
+        if sizes:
+            self._check_field_access(sizes, "read")
+            for name in sizes:
+                by_id = _binary_sizes(self, self._fields[name])
+                for row in rows:
+                    row[name] = by_id.get(row["id"])
         for name in names:
             sub = spec[name] or {}
             field = self._fields[name]
@@ -306,7 +352,10 @@ class ClientMethods:
         """``{"length": total, "records": [...]}``: a search and :meth:`read_spec` of a page.
         ``count_limit`` caps the count (large tables)."""
         names = _spec_names(self, spec)
-        columns = [n for n in names if n != "id" and self._fields[n].column]
+        columns = [
+            n for n in names
+            if n != "id" and self._fields[n].column and self._fields[n].type != "binary"
+        ]  # fmt: skip
         # the page's columns come with the search (one query), read_spec finds them cached
         records = self.search_fetch(domain or [], columns, offset=offset, limit=limit, order=order)
         rows = records.read_spec(spec)

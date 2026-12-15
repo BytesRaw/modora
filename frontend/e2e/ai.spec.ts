@@ -26,7 +26,7 @@ test("an administrator configures a provider and tests it", async ({ page }) => 
   await page.getByLabel("API key").fill("sk-test-secret");
   await page.getByRole("button", { name: "Save" }).click();
   await expect(page.locator(".md-form-title")).toHaveText("Vendor API");
-  await expect(page.getByRole("checkbox", { name: "Key set" })).toBeChecked();
+  await expect(page.getByRole("switch", { name: "Key set" })).toBeChecked();
   await expect(page.getByLabel("API key")).toHaveValue("");
   await expect(page.getByText("sk-test-secret")).toHaveCount(0);
 

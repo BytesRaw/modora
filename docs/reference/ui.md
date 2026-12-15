@@ -240,15 +240,17 @@ A field is shown by the widget named in `widget=`, else by the one for its type.
 
 | Widget | For | Options |
 |---|---|---|
-| `char`, `email` | Char | `password: true` hides the text |
-| `text`, `html` | Text, Html | |
-| `integer`, `float`, `monetary` | numbers | |
-| `boolean` | Boolean | |
-| `date`, `datetime` | dates | shown in the user's language and time zone |
+| `char`, `email` | Char: one line; `email` links to the address when read-only | `password: true` hides the text, also read-only |
+| `text`, `html` | Text (several lines; Ctrl+Enter commits), Html (formatted, with a small toolbar; shown sanitized) | |
+| `integer`, `float`, `monetary` | numbers in the user's format; arrow keys step, Shift steps by ten | |
+| `float_time` | Float as hours and minutes (`8:30`; `1h 30m` and `90m` are understood) | |
+| `boolean` | Boolean: a switch in forms, a check box in lists | |
+| `checkbox` | Boolean as a check box in forms too | |
+| `date`, `datetime` | dates, typed in the user's format or picked from a calendar (and a list of times) | shown in the user's language and time zone |
 | `selection` | Selection | |
 | `json` | Json | |
-| `binary` | Binary: download and upload | |
-| `image` | Binary holding an image | `size` in pixels (default 96) |
+| `binary` | Binary: name and size, download, replace, remove, drop a file | `filename="<field>"` names the Char field holding the file's name; `accept` limits the file types |
+| `image` | Binary holding an image, with a preview; initials of the record's name without one | `size` in pixels (default 96), `round: true` |
 | `many2one` | Many2one: search and pick | |
 | `many2many_tags` (default for Many2many) | Many2many as tags | |
 | `one2many`, `many2many_list` | x2many as an inline list (its `ui.list` subview) | |

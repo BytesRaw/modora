@@ -429,7 +429,7 @@ function Dates() {
         <DatePicker label="Order date" value={day} onChange={setDay} locale="en-US" today="2026-12-15" />
       </State>
       <State label="Date and time">
-        <DatePicker label="Meeting" value={day} time={time} onChange={setDay} onTimeChange={setTime} withTime locale="en-US" today="2026-12-15" />
+        <DatePicker label="Meeting" value={day} time={time} onChange={(d, t) => { setDay(d); setTime(t ?? null); }} withTime locale="en-US" today="2026-12-15" />
       </State>
       <State label="Empty">
         <DatePicker label="Due date" value={null} onChange={() => {}} locale="en-US" />

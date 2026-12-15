@@ -222,11 +222,12 @@ export const NumberInput = forwardRef<HTMLInputElement, NumberInputProps>(functi
   );
 });
 
-/** Hours as a number shown as `h:mm` (8.5 is `8:30`). */
-export function formatDuration(hours: number | null | undefined): string {
+/** Hours as a number shown as `h:mm` (8.5 is `8:30`), or as a clock (`08:30`). */
+export function formatDuration(hours: number | null | undefined, clock = false): string {
   if (typeof hours !== "number" || Number.isNaN(hours)) return "";
   const minutes = Math.round(Math.abs(hours) * 60);
-  const text = `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, "0")}`;
+  const whole = String(Math.floor(minutes / 60));
+  const text = `${clock ? whole.padStart(2, "0") : whole}:${String(minutes % 60).padStart(2, "0")}`;
   return hours < 0 ? `-${text}` : text;
 }
 
@@ -254,13 +255,15 @@ export interface DurationInputProps
   onChange: (hours: number | null) => void;
   /** Minutes of the arrow keys (default 15). */
   stepMinutes?: number;
+  /** Two-digit hours (`08:30`), for a time of day. */
+  clock?: boolean;
 }
 
 export const DurationInput = forwardRef<HTMLInputElement, DurationInputProps>(function DurationInput(
-  { value, onChange, stepMinutes = 15, onBlur, onKeyDown, invalid, ...rest },
+  { value, onChange, stepMinutes = 15, clock = false, onBlur, onKeyDown, invalid, ...rest },
   ref,
 ) {
-  const shown = formatDuration(value);
+  const shown = formatDuration(value, clock);
   const [text, setText] = useState(shown);
   const [bad, setBad] = useState(false);
   useEffect(() => setText(shown), [shown]);
@@ -278,7 +281,7 @@ export const DurationInput = forwardRef<HTMLInputElement, DurationInputProps>(fu
     <TextInput
       ref={ref}
       inputMode="decimal"
-      placeholder="h:mm"
+      placeholder={clock ? "hh:mm" : "h:mm"}
       className="md-numfield"
       value={text}
       invalid={invalid || bad}
