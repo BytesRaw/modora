@@ -15,7 +15,7 @@
 | P0–P10 | Framework 0.1 (decisions → release) | M1–M5 | ☑ done, see *Completed* below (P8.4 dropped) |
 | P11 | Platform foundations | **M6: platform services an app needs** | ☑ (16/16) |
 | P12 | AI foundations: the assistant Ora | **M7: Ora on any provider, with the user's rights only** | ☑ (9/9) |
-| P16 | Client: the glass look (comes before P13) | **M11: every screen on one component library, light and dark** | ☐ (11/12) |
+| P16 | Client: the glass look (comes before P13) | **M11: every screen on one component library, light and dark** | ☑ (12/12) |
 | P13 | Client: analysis views and productivity | **M8: pivot, graph, calendar, dashboards, command palette** | ☐ (0/10) |
 | P14 | CRM, the first full app | **M9: capture → qualify → win, with forecast** | ☐ (0/12) |
 | P15 | Release 0.2 | **M10: `modora` 0.2.0 with CRM on PyPI** | ☐ (0/3) |
@@ -101,7 +101,7 @@ A new look for the whole web client, built as one component library and then app
 - [x] **P16.9 Notifications.** The bell opens a panel with two tabs, Activities (per model: late, today, planned, each opening the filtered list; then the activities due, with Done and Tomorrow) and Inbox (P11.3); new items arrive as a banner with actions that leaves by itself, waits while the pointer is on it and never covers a field being edited; short confirmations stay toasts, with Undo where the action can be undone. Builds the components and moves the inbox onto them; P13.4 adds the activity data. *Done when:* a mention shows as a banner and in the panel live, and is announced to screen readers.
 - [x] **P16.10 Kanban.** Columns, cards, the lifted card while dragging and the marked target column, on the current kanban view; quick create, totals and folding come with P13.7. *Done when:* a card is moved by mouse, by touch and by keyboard.
 - [x] **P16.11 Ora.** The orb, the panel (a column on wide screens, a sheet on phones), streamed answers, confirm cards and the context line, on the panel of P12.6. *Done when:* `ora.spec.ts` passes and the panel never covers the field a confirm card talks about on screens of 1240 px and wider.
-- [ ] **P16.12 The rest, and the switch.** Sign-in pages, profile, settings, import, export and merge dialogs; the old styles are removed; the docs' screenshots are renewed. Screenshot tests of every screen in light and dark; checked in Chromium, Firefox and Safari (WebKit). *Done when:* no component outside `packages/ui` sets colours, the stylesheet and script of the first page grow by at most 40 kB compressed, an automated accessibility check finds no serious issue on any screen, and all end-to-end tests pass on both databases. **→ M11**
+- [x] **P16.12 The rest, and the switch.** Sign-in pages, profile, settings, import, export and merge dialogs; the old styles are removed; the docs' screenshots are renewed. Screenshot tests of every screen in light and dark; checked in Chromium, Firefox and Safari (WebKit). *Done when:* no component outside `packages/ui` sets colours, the stylesheet and script of the first page grow by at most 40 kB compressed, an automated accessibility check finds no serious issue on any screen, and all end-to-end tests pass on both databases. **→ M11**
 
 **Components to build** (`packages/ui`; the names in the last column are the widgets and screens that use them)
 

@@ -14,6 +14,7 @@ import {
   type ComboOption,
   Dialog,
   DragHandle,
+  Field,
   DurationInput,
   FileField,
   IconButton,
@@ -368,6 +369,32 @@ describe("Layers", () => {
     const item = await screen.findByRole("menuitem", { name: "Quotation" });
     fireEvent.click(item);
     expect(choose).toHaveBeenCalled();
+  });
+  test("a menu's check item toggles and keeps the menu open", async () => {
+    const change = vi.fn();
+    render(
+      <Menu
+        label="Companies"
+        trigger={<button type="button">Companies</button>}
+        entries={[{ type: "check", label: "Second company", checked: false, onChange: change }]}
+      />,
+    );
+    const trigger = screen.getByRole("button", { name: "Companies" });
+    act(() => trigger.focus());
+    fireEvent.keyDown(trigger, { key: "Enter" });
+    const item = await screen.findByRole("menuitemcheckbox", { name: "Second company" });
+    expect(item.getAttribute("aria-checked")).toBe("false");
+    fireEvent.click(item);
+    expect(change).toHaveBeenCalledWith(true);
+    expect(screen.getByRole("menuitemcheckbox", { name: "Second company" })).toBeTruthy();
+  });
+  test("a field's label and hint name its control", () => {
+    render(
+      <Field label="Login" hint="Your email or user name">
+        <input />
+      </Field>,
+    );
+    expect(screen.getByRole("textbox", { name: "Login Your email or user name" }).closest("label")).toBeTruthy();
   });
   test("a dialog has its title as name and closes with Escape", async () => {
     const change = vi.fn();

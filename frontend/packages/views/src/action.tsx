@@ -130,7 +130,7 @@ export function ActionView({ action, breadcrumbs = [], view, recordId, onNavigat
         <nav className="md-breadcrumbs" aria-label="Breadcrumbs">
           {breadcrumbs.map((crumb, i) => (
             <Fragment key={i}>
-              <button type="button" className="md-link" onClick={crumb.onClick}>
+              <button type="button" className="md-crumb" onClick={crumb.onClick}>
                 {crumb.label}
               </button>
               <span aria-hidden="true"> / </span>
@@ -140,7 +140,7 @@ export function ActionView({ action, breadcrumbs = [], view, recordId, onNavigat
             <h1>{action.name}</h1>
           ) : current === "form" ? (
             <>
-              <button type="button" className="md-link" onClick={back}>
+              <button type="button" className="md-crumb" onClick={back}>
                 {action.name}
               </button>
               <span aria-hidden="true"> / </span>

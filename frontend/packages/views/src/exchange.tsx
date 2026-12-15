@@ -9,34 +9,14 @@
  */
 
 import { call, downloadFile, type Fields } from "@modora/core";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { Button, Checkbox, Dialog as GlassDialog, Field, Select, TextInput } from "@modora/ui";
+import { type ReactNode, useEffect, useState } from "react";
 
-function Dialog({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
-  const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    const dialog = ref.current;
-    if (dialog && !dialog.open && typeof dialog.showModal === "function") dialog.showModal();
-  }, []);
+function Dialog({ title, onClose, children, actions }: { title: string; onClose: () => void; children: ReactNode; actions?: ReactNode }) {
   return (
-    <dialog
-      ref={ref}
-      className="md-dialog md-dialog-wide"
-      aria-label={title}
-      onCancel={(event) => {
-        event.preventDefault();
-        onClose();
-      }}
-    >
-      <div className="md-dialog-head">
-        <div>
-          <h2>{title}</h2>
-        </div>
-        <button type="button" className="md-button" aria-label="Close" onClick={onClose}>
-          ×
-        </button>
-      </div>
-      <div className="md-dialog-body">{children}</div>
-    </dialog>
+    <GlassDialog open onOpenChange={(open) => !open && onClose()} title={title} size="xl" actions={actions}>
+      {children}
+    </GlassDialog>
   );
 }
 
@@ -107,52 +87,50 @@ export function ExportDialog({ model, title, fields, initial, domain, onClose }:
   };
 
   return (
-    <Dialog title={`Export ${title}`} onClose={onClose}>
+    <Dialog
+      title={`Export ${title}`}
+      onClose={onClose}
+      actions={
+        <>
+          <Select
+            aria-label="Format"
+            block={false}
+            value={format}
+            options={[
+              { value: "xlsx", label: "Excel (XLSX)" },
+              { value: "csv", label: "CSV" },
+            ]}
+            onChange={(next) => next && setFormat(next as "xlsx" | "csv")}
+          />
+          <Button variant="primary" loading={busy} disabled={!chosen.length} onClick={run}>
+            Export
+          </Button>
+        </>
+      }
+    >
       <div className="md-export-lists">
         {lists.length ? (
-          <select
+          <Select
             aria-label="Saved field lists"
-            value=""
-            onChange={(event) => {
-              const list = lists.find((l) => String(l.id) === event.target.value);
+            block={false}
+            value={null}
+            placeholder="Saved lists…"
+            options={lists.map((list) => ({ value: String(list.id), label: list.name }))}
+            onChange={(id) => {
+              const list = lists.find((l) => String(l.id) === id);
               if (list) setChosen((list.field_names ?? []).filter((name) => fields[name]));
             }}
-          >
-            <option value="">Saved lists…</option>
-            {lists.map((list) => (
-              <option key={list.id} value={list.id}>
-                {list.name}
-              </option>
-            ))}
-          </select>
+          />
         ) : null}
-        <input
-          className="md-input"
-          aria-label="List name"
-          placeholder="Name of this list"
-          value={listName}
-          onChange={(event) => setListName(event.target.value)}
-        />
-        <button type="button" className="md-button" disabled={!listName.trim() || !chosen.length} onClick={saveList}>
+        <TextInput aria-label="List name" placeholder="Name of this list" value={listName} onChange={(event) => setListName(event.target.value)} />
+        <Button disabled={!listName.trim() || !chosen.length} onClick={saveList}>
           Save list
-        </button>
+        </Button>
       </div>
       <div className="md-export-fields" role="group" aria-label="Fields to export">
         {choices.map(([name, field]) => (
-          <label key={name} className="md-check">
-            <input type="checkbox" checked={chosen.includes(name)} onChange={() => toggle(name)} />
-            {field.string ?? name}
-          </label>
+          <Checkbox key={name} label={field.string ?? name} checked={chosen.includes(name)} onChange={() => toggle(name)} />
         ))}
-      </div>
-      <div className="md-dialog-actions">
-        <select aria-label="Format" value={format} onChange={(e) => setFormat(e.target.value as "xlsx" | "csv")}>
-          <option value="xlsx">Excel (XLSX)</option>
-          <option value="csv">CSV</option>
-        </select>
-        <button type="button" className="md-button md-primary" disabled={busy || !chosen.length} onClick={run}>
-          Export
-        </button>
       </div>
       {error ? <div className="md-error" role="alert">{error}</div> : null}
     </Dialog>
@@ -250,11 +228,31 @@ export function ImportDialog({ model, title, context, onClose, onDone }: ImportD
   const errors = result?.messages.filter((m) => m.type === "error") ?? [];
 
   return (
-    <Dialog title={`Import ${title}`} onClose={onClose}>
-      <label className="md-field">
-        <span>CSV or spreadsheet file</span>
-        <input type="file" accept=".csv,.txt,.xlsx,.xls,.ods" aria-label="File to import" onChange={(e) => e.target.files?.[0] && load(e.target.files[0])} />
-      </label>
+    <Dialog
+      title={`Import ${title}`}
+      onClose={onClose}
+      actions={
+        preview ? (
+          <>
+            <Button loading={busy} onClick={() => execute(true)}>
+              Test
+            </Button>
+            <Button variant="primary" loading={busy} onClick={() => execute(false)}>
+              Import
+            </Button>
+          </>
+        ) : undefined
+      }
+    >
+      <Field label="CSV or spreadsheet file">
+        <input
+          type="file"
+          className="md-file-input"
+          accept=".csv,.txt,.xlsx,.xls,.ods"
+          aria-label="File to import"
+          onChange={(e) => e.target.files?.[0] && load(e.target.files[0])}
+        />
+      </Field>
       {preview ? (
         <>
           <p className="md-muted">{preview.count} row(s) to import. Check which field each column fills.</p>
@@ -265,18 +263,13 @@ export function ImportDialog({ model, title, context, onClose, onDone }: ImportD
                   {preview.headers.map((header, i) => (
                     <th key={i}>
                       <div>{header}</div>
-                      <select
+                      <Select
                         aria-label={`Field for ${header}`}
-                        value={mapping[i] ?? ""}
-                        onChange={(e) => setMapping((m) => m.map((v, j) => (j === i ? e.target.value || null : v)))}
-                      >
-                        <option value="">— skip —</option>
-                        {options.map((option) => (
-                          <option key={option.value} value={option.value}>
-                            {option.label}
-                          </option>
-                        ))}
-                      </select>
+                        value={mapping[i] ?? null}
+                        placeholder="— skip —"
+                        options={options}
+                        onChange={(next) => setMapping((m) => m.map((v, j) => (j === i ? next : v)))}
+                      />
                     </th>
                   ))}
                 </tr>
@@ -291,14 +284,6 @@ export function ImportDialog({ model, title, context, onClose, onDone }: ImportD
                 ))}
               </tbody>
             </table>
-          </div>
-          <div className="md-dialog-actions">
-            <button type="button" className="md-button" disabled={busy} onClick={() => execute(true)}>
-              Test
-            </button>
-            <button type="button" className="md-button md-primary" disabled={busy} onClick={() => execute(false)}>
-              Import
-            </button>
           </div>
         </>
       ) : null}

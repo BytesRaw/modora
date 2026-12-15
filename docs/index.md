@@ -62,7 +62,7 @@ modora scaffold library && modora run -d demo --addons-path addons -i library
 * Writing an addon: the [step-by-step guide](guide/addon-authors.md), for developers and coding
   agents.
 * Building modules: the [ORM](guide/orm.md), [module](guide/modules.md) and
-  [view](reference/ui.md) guides.
+  [view](reference/ui.md) guides, and [what users see](guide/client.md) in the web client.
 * Running it: [deployment](deployment.md), or [Docker](docker.md).
 
 ```{toctree}
@@ -80,6 +80,7 @@ guide/addon-authors
 guide/orm
 guide/modules
 reference/ui
+guide/client
 guide/services
 guide/ai
 guide/testing

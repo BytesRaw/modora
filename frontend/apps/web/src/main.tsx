@@ -7,7 +7,6 @@ import { createRoot } from "react-dom/client";
 import { BannerProvider, ToastProvider, Wallpaper } from "@modora/ui";
 import { App } from "./app";
 import "@modora/ui/src/styles/index.css";
-import "./styles.css";
 import { applyGlass, applyTheme, storedGlass, storedTheme } from "./theme";
 
 // before the first paint, so a dark theme does not flash light

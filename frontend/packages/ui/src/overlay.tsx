@@ -61,6 +61,7 @@ export type MenuEntry =
     }
   | { type: "separator" }
   | { type: "label"; label: string }
+  | { type: "check"; label: string; checked: boolean; onChange: (checked: boolean) => void; disabled?: boolean }
   | {
       type: "radio";
       label?: string;
@@ -119,6 +120,23 @@ export function Menu({ trigger, entries, align = "end", header, label, className
                     ))}
                   </RadixMenu.RadioGroup>
                 </RadixMenu.Group>
+              );
+            }
+            if (entry.type === "check") {
+              return (
+                <RadixMenu.CheckboxItem
+                  key={key}
+                  className="md-dropmenu-item"
+                  checked={entry.checked}
+                  disabled={entry.disabled}
+                  onCheckedChange={(checked) => entry.onChange(checked === true)}
+                  onSelect={(event) => event.preventDefault()}
+                >
+                  <span className="md-dropmenu-text">{entry.label}</span>
+                  <RadixMenu.ItemIndicator className="md-dropmenu-check">
+                    <CheckIcon size={16} />
+                  </RadixMenu.ItemIndicator>
+                </RadixMenu.CheckboxItem>
               );
             }
             const Icon = entry.icon;

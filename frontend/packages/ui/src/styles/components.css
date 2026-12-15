@@ -576,6 +576,10 @@ textarea.md-input-control {
   width: 100%;
   min-width: 0;
 }
+.md-select.md-input-inline {
+  display: inline-flex;
+  width: auto;
+}
 .md-select select {
   appearance: none;
   width: 100%;

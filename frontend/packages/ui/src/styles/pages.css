@@ -1,0 +1,285 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/* Messages, labelled fields, and the pages outside views: sign-in, profile and settings,
+   import and export. */
+
+/* ------------------------------------------------------------------ messages */
+.md-muted {
+  color: var(--md-muted);
+}
+.md-loading,
+.md-empty {
+  padding: 32px 24px;
+  color: var(--md-muted);
+  text-align: center;
+}
+.md-error,
+.md-notice,
+.md-success {
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: var(--md-radius-sm);
+  font-size: var(--md-text-sm);
+}
+.md-error {
+  background: var(--md-danger-bg);
+  color: var(--md-danger-text);
+}
+.md-notice,
+.md-success {
+  background: var(--md-success-bg);
+  color: var(--md-success-text);
+}
+.md-handle {
+  cursor: grab;
+  color: var(--md-subtle);
+}
+.md-link {
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  color: var(--md-primary);
+  font-weight: var(--md-weight-medium);
+  cursor: pointer;
+}
+.md-link:hover {
+  text-decoration: underline;
+}
+
+/* ------------------------------------------------------------------ labelled fields */
+.md-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex: 1;
+  min-width: 0;
+}
+.md-field-label {
+  font-size: var(--md-text-sm);
+  font-weight: var(--md-weight-medium);
+  color: var(--md-muted);
+}
+.md-field-hint {
+  font-size: var(--md-text-xs);
+  color: var(--md-subtle);
+}
+.md-field-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.md-field-row > .md-field {
+  min-width: 180px;
+}
+.md-file-input {
+  font-size: var(--md-text-sm);
+}
+.md-file-input::file-selector-button {
+  min-height: 36px;
+  margin-right: 10px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: var(--md-radius-full);
+  background: var(--md-shade);
+  color: var(--md-text);
+  font: inherit;
+  font-weight: var(--md-weight-medium);
+  cursor: pointer;
+}
+
+/* ------------------------------------------------------------------ sign-in */
+.md-login {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 20px;
+  min-height: 100dvh;
+  padding: 16px;
+}
+.md-login-form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: 100%;
+  max-width: 400px;
+  padding: 32px;
+  border-radius: var(--md-radius-xl);
+}
+.md-login-brand {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 4px;
+}
+.md-login-brand h1 {
+  margin: 0;
+  font-size: var(--md-text-2xl);
+  letter-spacing: -0.015em;
+}
+.md-login-brand p {
+  margin: 2px 0 0;
+  color: var(--md-muted);
+}
+.md-login-alt {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+}
+.md-login-alt > .md-btn-link {
+  align-self: center;
+}
+a.md-btn {
+  text-decoration: none;
+}
+.md-login-foot {
+  position: relative;
+  margin: 0;
+  padding: 4px 12px;
+  border-radius: var(--md-radius-full);
+  background: color-mix(in srgb, var(--md-surface) 70%, transparent);
+  color: var(--md-muted);
+  font-size: var(--md-text-xs);
+}
+@media (max-width: 600px) {
+  .md-login-form {
+    padding: 24px 20px;
+  }
+}
+
+/* ------------------------------------------------------------------ profile and settings */
+.md-profile-who {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+.md-prefs {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.md-prefs + .md-prefs {
+  margin-top: 18px;
+  padding-top: 18px;
+  border-top: 1px solid var(--md-line);
+}
+.md-prefs-group {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.md-prefs h3 {
+  margin: 0;
+  font-size: var(--md-text-xs);
+  font-weight: var(--md-weight-strong);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--md-subtle);
+}
+.md-prefs-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.md-security-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.md-security-row p {
+  margin: 2px 0 0;
+}
+.md-totp-setup {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px;
+  border-radius: var(--md-radius);
+  background: var(--md-shade);
+}
+.md-totp-setup > .md-field {
+  align-self: stretch;
+}
+.md-totp-secret {
+  font-size: var(--md-text-md);
+  letter-spacing: 0.05em;
+  user-select: all;
+}
+.md-passkeys {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.md-passkeys li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.md-passkeys li > span:first-child {
+  flex: 1;
+}
+
+/* ------------------------------------------------------------------ import and export */
+.md-export-lists {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+.md-export-lists > .md-input-wrap {
+  flex: 1;
+  min-width: 160px;
+}
+.md-export-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 6px 14px;
+  max-height: 50vh;
+  overflow: auto;
+}
+.md-import-preview {
+  max-height: 50vh;
+  margin: 12px 0;
+  overflow: auto;
+  border-radius: var(--md-radius);
+  background: var(--md-surface);
+  box-shadow: var(--md-raised);
+}
+.md-import-preview table {
+  min-width: 100%;
+  border-collapse: collapse;
+  font-size: var(--md-text-sm);
+}
+.md-import-preview th,
+.md-import-preview td {
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--md-line);
+  text-align: left;
+  white-space: nowrap;
+}
+.md-import-preview th .md-select {
+  margin-top: 6px;
+  max-width: 240px;
+}
+.md-import-errors {
+  margin: 0;
+  padding-left: 28px;
+}
+.md-modal-body > .md-error,
+.md-modal-body > .md-success,
+.md-modal-body > .md-import-errors {
+  margin-top: 12px;
+}
+.md-prefs .md-field > .md-segmented {
+  align-self: flex-start;
+  max-width: 100%;
+}

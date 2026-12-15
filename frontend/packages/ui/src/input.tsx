@@ -306,3 +306,23 @@ export const DurationInput = forwardRef<HTMLInputElement, DurationInputProps>(fu
     />
   );
 });
+
+export interface FieldProps {
+  label: ReactNode;
+  /** A line under the control. */
+  hint?: ReactNode;
+  children: ReactNode;
+  className?: string;
+}
+
+/** A labelled control for forms outside views (sign-in, profile, dialogs): the label wraps the
+ * control, so clicking it focuses the control and it names the control for screen readers. */
+export function Field({ label, hint, children, className }: FieldProps) {
+  return (
+    <label className={cx("md-field", className)}>
+      <span className="md-field-label">{label}</span>
+      {children}
+      {hint ? <span className="md-field-hint">{hint}</span> : null}
+    </label>
+  );
+}

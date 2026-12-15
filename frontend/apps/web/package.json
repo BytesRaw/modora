@@ -14,7 +14,6 @@
     "@modora/fields": "workspace:*",
     "@modora/ui": "workspace:*",
     "@modora/views": "workspace:*",
-    "@radix-ui/react-dropdown-menu": "2.2.1",
     "@tanstack/react-query": "5.108.4",
     "@tanstack/react-router": "1.170.46",
     "react": "19.2.9",

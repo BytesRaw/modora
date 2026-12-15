@@ -27,6 +27,23 @@
   line-height: var(--md-leading-tight);
   letter-spacing: -0.015em;
 }
+.md-crumb {
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--md-primary);
+  font: inherit;
+  cursor: pointer;
+}
+.md-crumb:hover {
+  text-decoration: underline;
+}
+.md-crumb:focus-visible {
+  outline: 2px solid var(--md-focus);
+  outline-offset: 2px;
+  border-radius: var(--md-radius-xs);
+}
 .md-breadcrumbs > span[aria-hidden] {
   color: var(--md-subtle);
 }

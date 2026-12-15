@@ -15,7 +15,7 @@ import {
   tokenInfo,
 } from "@modora/core";
 import { type FormEvent, type ReactNode, useEffect, useState } from "react";
-import { Logo } from "./icons";
+import { Button, Field, GlassPanel, Logo, Select, TextInput } from "@modora/ui";
 
 type Mode = "login" | "code" | "forgot" | "sent" | "token";
 
@@ -112,39 +112,22 @@ export function Login({ onLogin }: { onLogin: (session: SessionInfo) => void }) 
     fields = (
       <>
         {databases.length > 1 ? (
-          <label>
-            Database
-            <select className="md-input" value={database} onChange={(e) => setDatabase(e.target.value)}>
-              {databases.map((name) => (
-                <option key={name}>{name}</option>
-              ))}
-            </select>
-          </label>
+          <Field label="Database">
+            <Select value={database} options={databases.map((name) => ({ value: name, label: name }))} onChange={(next) => setDatabase(next ?? "")} />
+          </Field>
         ) : null}
-        <label>
-          Login
-          <input className="md-input" name="login" autoComplete="username webauthn" value={user} onChange={(e) => setUser(e.target.value)} required />
-        </label>
-        <label>
-          Password
-          <input
-            className="md-input"
-            name="password"
-            type="password"
-            autoComplete="current-password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            required
-          />
-        </label>
+        <Field label="Login">
+          <TextInput name="login" autoComplete="username webauthn" value={user} onChange={(e) => setUser(e.target.value)} required />
+        </Field>
+        <Field label="Password">
+          <TextInput name="password" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
+        </Field>
       </>
     );
   } else if (mode === "code") {
     fields = (
-      <label>
-        Authentication code
-        <input
-          className="md-input"
+      <Field label="Authentication code">
+        <TextInput
           name="code"
           inputMode="numeric"
           autoComplete="one-time-code"
@@ -154,29 +137,27 @@ export function Login({ onLogin }: { onLogin: (session: SessionInfo) => void }) 
           onChange={(e) => setCode(e.target.value)}
           required
         />
-      </label>
+      </Field>
     );
   } else if (mode === "forgot") {
     fields = (
-      <label>
-        Login or email
-        <input className="md-input" name="login" autoComplete="username" value={user} onChange={(e) => setUser(e.target.value)} required />
-      </label>
+      <Field label="Login or email">
+        <TextInput name="login" autoComplete="username" value={user} onChange={(e) => setUser(e.target.value)} required />
+      </Field>
     );
   } else if (mode === "token" && link) {
     fields = (
       <>
-        <label>
-          New password
-          <input className="md-input" type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
-        </label>
-        <label>
-          Confirm password
-          <input className="md-input" type="password" autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} required />
-        </label>
+        <Field label="New password">
+          <TextInput type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
+        </Field>
+        <Field label="Confirm password">
+          <TextInput type="password" autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} required />
+        </Field>
       </>
     );
   }
+
   const submitLabel: Record<Mode, string | null> = {
     login: "Log in",
     code: "Verify",
@@ -188,9 +169,9 @@ export function Login({ onLogin }: { onLogin: (session: SessionInfo) => void }) 
 
   return (
     <main className="md-login">
-      <form className="md-login-form" aria-label={mode === "login" ? "Log in" : title} onSubmit={submit}>
+      <GlassPanel as="form" className="md-login-form" aria-label={mode === "login" ? "Log in" : title} onSubmit={submit}>
         <div className="md-login-brand">
-          <Logo size={40} />
+          <Logo size={44} />
           <div>
             <h1>{title}</h1>
             <p>{subtitle}</p>
@@ -203,30 +184,29 @@ export function Login({ onLogin }: { onLogin: (session: SessionInfo) => void }) 
           </p>
         ) : null}
         {label ? (
-          <button type="submit" className="md-button md-primary md-block" disabled={busy}>
+          <Button type="submit" variant="primary" block loading={busy}>
             {label}
-          </button>
+          </Button>
         ) : null}
         {mode === "login" ? (
           <div className="md-login-alt">
             {passkeysSupported() ? (
-              <button type="button" className="md-button md-block" disabled={busy} onClick={() => run(async () => onLogin(await passkeyLogin()))}>
+              <Button block disabled={busy} onClick={() => run(async () => onLogin(await passkeyLogin()))}>
                 Sign in with a passkey
-              </button>
+              </Button>
             ) : null}
             {providers.map((provider) => (
-              <a key={provider.id} className="md-button md-block" href={`/auth/oidc/${provider.id}/start`}>
+              <a key={provider.id} className="md-btn md-btn-plain md-btn-block" href={`/auth/oidc/${provider.id}/start`}>
                 Sign in with {provider.name}
               </a>
             ))}
-            <button type="button" className="md-link" onClick={() => setMode("forgot")}>
+            <Button variant="link" onClick={() => setMode("forgot")}>
               Forgot your password?
-            </button>
+            </Button>
           </div>
         ) : (
-          <button
-            type="button"
-            className="md-link"
+          <Button
+            variant="link"
             onClick={() => {
               window.history.replaceState(null, "", "/web");
               setError(null);
@@ -234,9 +214,9 @@ export function Login({ onLogin }: { onLogin: (session: SessionInfo) => void }) 
             }}
           >
             Back to sign in
-          </button>
+          </Button>
         )}
-      </form>
+      </GlassPanel>
       <p className="md-login-foot">Modora · open-source business applications</p>
     </main>
   );

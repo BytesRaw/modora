@@ -29,8 +29,7 @@ import {
   registry,
   reportUrl,
 } from "@modora/core";
-import { ActionView, type Breadcrumb } from "@modora/views";
-import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
+import type { Breadcrumb } from "@modora/views";
 import { useQueries, useQuery } from "@tanstack/react-query";
 import {
   createRootRoute,
@@ -45,8 +44,9 @@ import {
 } from "@tanstack/react-router";
 import {
   type ComponentType,
-  type ReactElement,
+  lazy,
   type ReactNode,
+  Suspense,
   useCallback,
   useEffect,
   useMemo,
@@ -55,29 +55,34 @@ import {
 } from "react";
 import {
   AppsIcon,
-  ChevronIcon,
-  LogoutIcon,
+  ChevronRightIcon,
   Logo,
+  LogoutIcon,
+  Menu as DropMenu,
   MonitorIcon,
   MoonIcon,
+  MoreIcon,
   SearchIcon,
   SidebarIcon,
   SunIcon,
   UserIcon,
-} from "./icons";
-import { MoreIcon } from "@modora/ui";
+} from "@modora/ui";
 import { AppIcon, Avatar } from "./avatar";
 import { CompanySwitcher } from "./companies";
 import { Inbox } from "./inbox";
 import { OraButton, OraPanel, useOraOpen } from "./ora";
 import { Login } from "./login";
-import { ProfileDialog } from "./profile";
 import { applyGlass, applyTheme, readFlag, switchTheme, writeFlag } from "./theme";
 
 interface ActionSearch {
   /** The view type of the last action, when not its first one. */
   view?: string;
 }
+
+// Not part of the first page: the views (list, form, kanban…) load with the first record page,
+// the profile when it opens.
+const ActionView = lazy(() => import("@modora/views").then((views) => ({ default: views.ActionView })));
+const ProfileDialog = lazy(() => import("./profile").then((profile) => ({ default: profile.ProfileDialog })));
 
 const rootRoute = createRootRoute({ component: () => <Outlet /> });
 const homeRoute = createRoute({ getParentRoute: () => rootRoute, path: "/web", component: HomePage });
@@ -195,7 +200,7 @@ function SideSection({ menu, active, onPick }: { menu: Menu; active?: number; on
         onClick={() => setOpen(!open)}
       >
         <span className="md-chevron" data-open={open}>
-          <ChevronIcon />
+          <ChevronRightIcon size={14} />
         </span>
         {menu.name}
       </button>
@@ -256,7 +261,7 @@ function BottomBar({ app, active, onMenu }: { app: Menu; active?: number; onMenu
 
 // ------------------------------------------------------------------ top bar
 
-const THEMES: { value: Theme; label: string; icon: () => ReactElement }[] = [
+const THEMES: { value: Theme; label: string; icon: typeof SunIcon }[] = [
   { value: "system", label: "System", icon: MonitorIcon },
   { value: "light", label: "Light", icon: SunIcon },
   { value: "dark", label: "Dark", icon: MoonIcon },
@@ -298,57 +303,48 @@ function UserMenu() {
   };
   return (
     <>
-      <DropdownMenu.Root modal={false}>
-        <DropdownMenu.Trigger className="md-user" aria-label="User menu">
-          <Avatar name={session.name} />
-          <span className="md-user-name">{session.name}</span>
-        </DropdownMenu.Trigger>
-        <DropdownMenu.Portal>
-          <DropdownMenu.Content className="md-popover md-user-popover" align="end" sideOffset={6}>
-            <div className="md-user-card">
-              <Avatar name={session.name} size="lg" />
-              <div>
-                <strong>{session.name}</strong>
-                <span>{session.email || session.login}</span>
-              </div>
+      <DropMenu
+        label="User menu"
+        className="md-user-menu"
+        trigger={
+          <button type="button" className="md-user">
+            <Avatar name={session.name} />
+            {/* the name says what the button is for and keeps the visible name (WCAG 2.5.3) */}
+            <span className="md-visually-hidden">User menu: </span>
+            <span className="md-user-name">{session.name}</span>
+          </button>
+        }
+        header={
+          <div className="md-user-card">
+            <Avatar name={session.name} size="lg" />
+            <div>
+              <strong>{session.name}</strong>
+              <span>{session.email || session.login}</span>
             </div>
-            <DropdownMenu.Separator className="md-menu-separator" />
-            <DropdownMenu.Item className="md-menu-item" onSelect={() => setProfile(true)}>
-              <UserIcon /> My profile
-            </DropdownMenu.Item>
-            <DropdownMenu.Separator className="md-menu-separator" />
-            <DropdownMenu.Label className="md-menu-label">Theme</DropdownMenu.Label>
-            <DropdownMenu.RadioGroup value={session.theme ?? "system"} onValueChange={setTheme}>
-              {THEMES.map(({ value, label, icon: ThemeIcon }) => (
-                <DropdownMenu.RadioItem key={value} value={value} className="md-menu-item">
-                  <ThemeIcon /> {label}
-                  <DropdownMenu.ItemIndicator className="md-menu-check">✓</DropdownMenu.ItemIndicator>
-                </DropdownMenu.RadioItem>
-              ))}
-            </DropdownMenu.RadioGroup>
-            <DropdownMenu.Label className="md-menu-label">Glass</DropdownMenu.Label>
-            <DropdownMenu.RadioGroup value={session.glass ?? "clear"} onValueChange={setGlass}>
-              {GLASSES.map(({ value, label }) => (
-                <DropdownMenu.RadioItem key={value} value={value} className="md-menu-item">
-                  {label}
-                  <DropdownMenu.ItemIndicator className="md-menu-check">✓</DropdownMenu.ItemIndicator>
-                </DropdownMenu.RadioItem>
-              ))}
-            </DropdownMenu.RadioGroup>
-            <DropdownMenu.Separator className="md-menu-separator" />
-            <DropdownMenu.Item
-              className="md-menu-item"
-              onSelect={async () => {
-                await logout();
-                window.location.assign("/web");
-              }}
-            >
-              <LogoutIcon /> Log out
-            </DropdownMenu.Item>
-          </DropdownMenu.Content>
-        </DropdownMenu.Portal>
-      </DropdownMenu.Root>
-      {profile ? <ProfileDialog onClose={() => setProfile(false)} /> : null}
+          </div>
+        }
+        entries={[
+          { type: "separator" },
+          { label: "My profile", icon: UserIcon, onSelect: () => setProfile(true) },
+          { type: "separator" },
+          { type: "radio", label: "Theme", value: session.theme ?? "system", options: THEMES, onChange: (value: string) => setTheme(value) },
+          { type: "radio", label: "Glass", value: session.glass ?? "clear", options: GLASSES, onChange: (value: string) => setGlass(value) },
+          { type: "separator" },
+          {
+            label: "Log out",
+            icon: LogoutIcon,
+            onSelect: async () => {
+              await logout();
+              window.location.assign("/web");
+            },
+          },
+        ]}
+      />
+      {profile ? (
+        <Suspense fallback={null}>
+          <ProfileDialog onClose={() => setProfile(false)} />
+        </Suspense>
+      ) : null}
     </>
   );
 }
@@ -622,6 +618,7 @@ function ActionPage() {
       ) : !action ? (
         <div className="md-loading">Loading…</div>
       ) : action.type === "window" ? (
+        <Suspense fallback={<div className="md-loading">Loading…</div>}>
         <ActionView
           key={`${last}-${step.ref}`}
           action={action}
@@ -635,6 +632,7 @@ function ActionPage() {
             go([...steps.slice(0, -1), { ref: step.ref, id: form ? (id ?? "new") : null }], form || view === first ? undefined : view);
           }}
         />
+        </Suspense>
       ) : (
         <div className="md-empty">This action type opens nothing here.</div>
       )}

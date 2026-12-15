@@ -294,3 +294,13 @@ export type IconName = keyof typeof ICONS;
 export function iconFor(name: string | null | undefined, fallback: IconName = "doc") {
   return ICONS[(name ?? "") as IconName] ?? ICONS[fallback];
 }
+
+/** The Modora mark: a rounded square with an M. */
+export function Logo({ size = 28 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden="true" focusable="false" className="md-logo">
+      <rect width="32" height="32" rx="9" fill="var(--md-primary)" />
+      <path d="M9 22V10.5l7 7.5 7-7.5V22" fill="none" stroke="var(--md-on-primary)" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}

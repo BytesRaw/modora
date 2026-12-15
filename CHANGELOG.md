@@ -75,6 +75,15 @@ public APIs and a patch version (0.x.y) only fixes bugs.
   sheet from the bottom on phones. A first look with a large orb, answers that stream in
   with a caret, confirm cards with Approve and Decline, and the context line ("Sees: …")
   inside the question box. New component `Orb`.
+- **The whole client on the library** (P16.12, M11): the sign-in pages, the profile, the
+  user and company menus and the import and export dialogs moved too, and the client's old
+  stylesheet is gone: every colour now comes from `@modora/ui`, and a test fails on a colour
+  set anywhere else. The views, the profile and Ora's panel load when first shown, so the
+  first page is smaller than before the glass look (about 186 kB compressed, was 194 kB).
+  New components `Field` and `Logo`, check items in `Menu`; `Select` with `block={false}`
+  now fits its content. `pnpm screens` compares every screen in light and dark with its
+  picture and runs axe on it (no serious issue), and opens the same screens in Firefox and
+  WebKit. New docs page: the web client, with screenshots.
 - **Faster requests:** a verified session or API key is cached per process and checked
   against a session stamp read with the registry sequence (authentication drops from several
   milliseconds to about 0.2 ms per request); pooled PostgreSQL connections are pinged only

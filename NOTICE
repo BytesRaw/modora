@@ -42,3 +42,7 @@ BSD-3-Clause), the maintained successor of httpx.
 
 The assistant reads the text of PDF attachments with pypdf (https://pypi.org/project/pypdf/,
 BSD-3-Clause).
+
+The web client's tests (not shipped) check accessibility with axe-core and @axe-core/playwright
+(https://github.com/dequelabs/axe-core, Mozilla Public License 2.0), used unmodified as a
+development dependency.

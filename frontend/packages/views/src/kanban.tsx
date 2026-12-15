@@ -7,7 +7,7 @@
 import { type ArchNode, call, type Fields, today, useSession } from "@modora/core";
 import { evalFlag, type Scope } from "@modora/expr";
 import { formatValue, normalize } from "@modora/fields";
-import { cx } from "@modora/ui";
+import { Button, cx } from "@modora/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   createContext,
@@ -49,10 +49,11 @@ function Card({ record, props, scope }: { record: Values; props: KanbanViewProps
     }
     if (node.tag === "button") {
       return (
-        <button
+        <Button
           key={key}
-          type="button"
-          className={`md-button ${node.attrs.class ?? ""}`}
+          size="sm"
+          variant={/\bbtn-primary\b|\bmd-primary\b/.test(node.attrs.class ?? "") ? "primary" : "plain"}
+          className={node.attrs.class}
           onPointerDown={(event) => event.stopPropagation()}
           onClick={async (event) => {
             event.stopPropagation();
@@ -62,7 +63,7 @@ function Card({ record, props, scope }: { record: Values; props: KanbanViewProps
           }}
         >
           {node.attrs.string ?? node.attrs.name}
-        </button>
+        </Button>
       );
     }
     if (node.tag === "separator") return <hr key={key} />;

@@ -3,9 +3,8 @@
  * companies whose records are shown too. The choice is kept with the session; the page
  * reloads so every view reads again under the new companies. */
 
-import { BuildingIcon } from "@modora/ui";
+import { BuildingIcon, Menu } from "@modora/ui";
 import { switchCompanies, useSession } from "@modora/core";
-import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { useState } from "react";
 
 export function CompanySwitcher() {
@@ -32,42 +31,37 @@ export function CompanySwitcher() {
   const toggle = (id: number, checked: boolean) =>
     apply(checked ? [...chosen, id] : chosen.filter((other) => other !== id));
   return (
-    <DropdownMenu.Root modal={false}>
-      <DropdownMenu.Trigger className="md-company" aria-label="Companies" disabled={busy}>
-        <span className="md-company-icon" aria-hidden="true">
-          <BuildingIcon />
-        </span>
-        <span className="md-company-name">{current?.name ?? "Company"}</span>
-        {chosen.length > 1 ? <span className="md-company-more">+{chosen.length - 1}</span> : null}
-      </DropdownMenu.Trigger>
-      <DropdownMenu.Portal>
-        <DropdownMenu.Content className="md-popover" align="end" sideOffset={6}>
-          <DropdownMenu.Label className="md-menu-label">Current company</DropdownMenu.Label>
-          <DropdownMenu.RadioGroup value={String(chosen[0] ?? "")} onValueChange={makeCurrent}>
-            {companies.map((company) => (
-              <DropdownMenu.RadioItem key={company.id} value={String(company.id)} className="md-menu-item">
-                {company.name}
-                <DropdownMenu.ItemIndicator className="md-menu-check">✓</DropdownMenu.ItemIndicator>
-              </DropdownMenu.RadioItem>
-            ))}
-          </DropdownMenu.RadioGroup>
-          <DropdownMenu.Separator className="md-menu-separator" />
-          <DropdownMenu.Label className="md-menu-label">Also show</DropdownMenu.Label>
-          {companies
-            .filter((company) => company.id !== chosen[0])
-            .map((company) => (
-              <DropdownMenu.CheckboxItem
-                key={company.id}
-                className="md-menu-item"
-                checked={chosen.includes(company.id)}
-                onCheckedChange={(checked) => toggle(company.id, checked === true)}
-              >
-                {company.name}
-                <DropdownMenu.ItemIndicator className="md-menu-check">✓</DropdownMenu.ItemIndicator>
-              </DropdownMenu.CheckboxItem>
-            ))}
-        </DropdownMenu.Content>
-      </DropdownMenu.Portal>
-    </DropdownMenu.Root>
+    <Menu
+      label="Companies"
+      trigger={
+        <button type="button" className="md-company" disabled={busy}>
+          <span className="md-company-icon" aria-hidden="true">
+            <BuildingIcon size={16} />
+          </span>
+          <span className="md-visually-hidden">Companies: </span>
+          <span className="md-company-name">{current?.name ?? "Company"}</span>
+          {chosen.length > 1 ? <span className="md-company-more">+{chosen.length - 1}</span> : null}
+        </button>
+      }
+      entries={[
+        {
+          type: "radio",
+          label: "Current company",
+          value: String(chosen[0] ?? ""),
+          options: companies.map((company) => ({ value: String(company.id), label: company.name })),
+          onChange: makeCurrent,
+        },
+        { type: "separator" },
+        { type: "label", label: "Also show" },
+        ...companies
+          .filter((company) => company.id !== chosen[0])
+          .map((company) => ({
+            type: "check" as const,
+            label: company.name,
+            checked: chosen.includes(company.id),
+            onChange: (checked: boolean) => toggle(company.id, checked),
+          })),
+      ]}
+    />
   );
 }

@@ -36,26 +36,26 @@ test("the company switcher keeps its choice with the session", async ({ browser 
   await login(demo, "demo", "demo");
   const switcher = demo.getByRole("button", { name: "Companies" });
   await expect(switcher).toBeVisible();
-  const main = (await switcher.textContent()) ?? "";
+  const main = (await switcher.locator(".md-company-name").textContent()) ?? "";
   expect(main).not.toContain(name);
 
   // make the branch the current company: the page reloads under it
   await switcher.click();
   await demo.getByRole("menuitemradio", { name }).click();
-  await expect(switcher).toHaveText(name);
+  await expect(switcher).toHaveText(`Companies: ${name}`); // the hidden prefix names the button
   let info = await (await demo.request.get("/web/session/info")).json();
   expect(info.company_ids).toEqual([branchId]);
 
   // show the main company's records too
   await switcher.click();
   await demo.getByRole("menuitemcheckbox", { name: main }).click();
-  await expect(switcher).toHaveText(`${name}+1`);
+  await expect(switcher).toHaveText(`Companies: ${name}+1`);
   info = await (await demo.request.get("/web/session/info")).json();
   expect(info.company_ids[0]).toBe(branchId);
   expect(info.company_ids).toHaveLength(2);
 
   // the choice outlives a new page load
   await demo.goto("/web");
-  await expect(demo.getByRole("button", { name: "Companies" })).toHaveText(`${name}+1`);
+  await expect(demo.getByRole("button", { name: "Companies" })).toHaveText(`Companies: ${name}+1`);
   await rpc(admin.request, "auth.user", "write", [{ company_ids: [["unlink", branchId]] }], [demoId]);
 });

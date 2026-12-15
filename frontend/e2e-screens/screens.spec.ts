@@ -1,0 +1,211 @@
+// SPDX-License-Identifier: Apache-2.0
+/**
+ * Every screen of the client in its glass look (PLAN P16.12). Chromium compares a picture of
+ * each screen in light and dark with the one kept next to this file, and runs axe on it: no
+ * serious or critical accessibility issue. Firefox and WebKit open the same screens and check
+ * that nothing fails and nothing scrolls sideways. Times and dates that change from run to run
+ * are masked.
+ */
+import AxeBuilder from "@axe-core/playwright";
+import { type APIRequestContext, expect, type Locator, type Page, test } from "@playwright/test";
+
+async function login(page: Page) {
+  await page.goto("/web");
+  await page.getByLabel("Login").fill("admin");
+  await page.getByLabel("Password").fill("admin");
+  await page.getByRole("button", { name: "Log in" }).click();
+  await expect(page.locator(".md-navbar")).toBeVisible();
+}
+
+async function rpc(request: APIRequestContext, model: string, method: string, args: unknown[] = []) {
+  const info = await (await request.get("/web/session/info")).json();
+  const response = await request.post(`/rpc/${model}/${method}`, {
+    headers: { "X-CSRF-Token": info.csrf_token },
+    data: { ids: [], args, kwargs: {}, context: {} },
+  });
+  expect(response.ok(), await response.text()).toBeTruthy();
+  return response.json();
+}
+
+async function idOf(page: Page, model: string, domain: unknown[]): Promise<number> {
+  const [id] = await rpc(page.request, model, "search", [domain, 0, 1]);
+  return id;
+}
+
+interface Screen {
+  name: string;
+  /** Signed out (the sign-in page). */
+  anonymous?: boolean;
+  open: (page: Page) => Promise<void>;
+  /** What changes from run to run. */
+  mask?: (page: Page) => Locator[];
+  phone?: boolean;
+}
+
+const contactForm = async (page: Page) => {
+  const id = await idOf(page, "contact.contact", [["name", "=", "Bluefin Logistics"]]);
+  await page.goto(`/web/contacts/${id}`);
+  await expect(page.locator(".md-form-title")).toContainText("Bluefin Logistics");
+};
+const contactList = async (page: Page) => {
+  await page.goto("/web/contacts?view=list");
+  await expect(page.locator("tr.md-record").first()).toBeVisible();
+};
+const dates = (page: Page) => [page.locator("time"), page.locator(".md-message-date, .md-date, [data-name*='date']")];
+
+const SCREENS: Screen[] = [
+  {
+    name: "sign-in",
+    anonymous: true,
+    open: async (page) => {
+      await page.goto("/web/login");
+      await expect(page.getByRole("button", { name: "Log in" })).toBeVisible();
+    },
+  },
+  {
+    name: "home",
+    open: async (page) => {
+      await page.goto("/web");
+      await expect(page.locator(".md-app-tile").first()).toBeVisible();
+    },
+  },
+  {
+    name: "contacts-kanban",
+    open: async (page) => {
+      await page.goto("/web/contacts?view=kanban");
+      await expect(page.locator(".md-card").first()).toBeVisible();
+    },
+  },
+  { name: "contacts-list", open: contactList },
+  { name: "contact-form", open: contactForm, mask: dates },
+  {
+    name: "order-form",
+    open: async (page) => {
+      // one order for every run of the screen, so its number and the customer's count stay put
+      let id = await idOf(page, "shop.order", [["note", "=", "Screens"]]);
+      if (!id) {
+        // not Bluefin: its form is a screen too, and would count the order
+        const customer = await idOf(page, "contact.contact", [["name", "=", "Dune Analytics"]]);
+        const created = await rpc(page.request, "shop.order", "create", [
+          {
+            customer_id: customer,
+            note: "Screens",
+            line_ids: [
+              ["create", 0, { product: "Glass panel", quantity: 3, price: 120 }],
+              ["create", 0, { product: "Mounting kit", quantity: 1, price: 45.5 }],
+            ],
+          },
+        ]);
+        id = Array.isArray(created) ? created[0] : created;
+      }
+      await page.goto(`/web/orders/${id}`);
+      await expect(page.getByRole("toolbar", { name: "Write" })).toBeVisible();
+    },
+    mask: (page) => [...dates(page), page.getByLabel("Order date", { exact: true })],
+  },
+  {
+    name: "orders-grouped",
+    open: async (page) => {
+      await page.goto("/web/orders?view=kanban");
+      await expect(page.locator("section[data-column]").first()).toBeVisible();
+    },
+    mask: (page) => [...dates(page), page.locator(".md-card")],
+  },
+  {
+    name: "settings",
+    open: async (page) => {
+      await page.goto("/web");
+      await page.locator(".md-app-tile", { hasText: "Settings" }).click();
+      await expect(page.locator(".md-breadcrumbs h1")).toHaveText("Settings");
+    },
+  },
+  {
+    name: "profile",
+    open: async (page) => {
+      await page.goto("/web");
+      await page.getByRole("button", { name: "User menu" }).click();
+      await page.getByRole("menuitem", { name: "My profile" }).click();
+      await expect(page.getByRole("dialog", { name: "My profile" })).toBeVisible();
+    },
+  },
+  {
+    name: "user-menu",
+    open: async (page) => {
+      await page.goto("/web");
+      await page.getByRole("button", { name: "User menu" }).click();
+      await expect(page.getByRole("menuitem", { name: "My profile" })).toBeVisible();
+    },
+  },
+  {
+    name: "notifications",
+    open: async (page) => {
+      await page.goto("/web");
+      await page.getByRole("button", { name: /^Inbox/ }).click();
+      await expect(page.getByRole("dialog", { name: "Notifications" })).toBeVisible();
+    },
+    mask: (page) => [...dates(page), page.locator(".md-notify-item")],
+  },
+  {
+    name: "ora",
+    open: async (page) => {
+      await contactForm(page);
+      await page.getByRole("button", { name: "Ask Ora" }).click();
+      await expect(page.getByText("What can I do for you?")).toBeVisible();
+    },
+    mask: dates,
+  },
+  {
+    name: "export",
+    open: async (page) => {
+      await contactList(page);
+      await page.getByRole("button", { name: "Export", exact: true }).click();
+      await expect(page.getByRole("dialog", { name: "Export Contacts" })).toBeVisible();
+    },
+  },
+  {
+    name: "import",
+    open: async (page) => {
+      await contactList(page);
+      await page.getByRole("button", { name: "Import", exact: true }).click();
+      const dialog = page.getByRole("dialog", { name: "Import Contacts" });
+      await dialog.getByLabel("File to import").setInputFiles({
+        name: "contacts.csv",
+        mimeType: "text/csv",
+        buffer: Buffer.from("Name,Email,Notes\nAda Lane,ada@example.com,first\nBo Stone,bo@example.com,second\n"),
+      });
+      await expect(dialog.getByLabel("Field for Name")).toHaveValue("name");
+    },
+  },
+  { name: "phone-list", phone: true, open: contactList },
+  { name: "phone-form", phone: true, open: contactForm, mask: dates },
+];
+
+for (const theme of ["light", "dark"] as const) {
+  test.describe(theme, () => {
+    // a fixed day and hour for the home screen's date and greeting, and one timezone
+    test.use({ colorScheme: theme, timezoneId: "UTC", locale: "en-US" });
+    for (const screen of SCREENS) {
+      test(screen.name, async ({ page, browserName }) => {
+        const errors: string[] = [];
+        page.on("pageerror", (error) => errors.push(String(error)));
+        await page.clock.setFixedTime(new Date("2026-06-15T10:00:00Z"));
+        await page.setViewportSize(screen.phone ? { width: 390, height: 844 } : { width: 1440, height: 900 });
+        if (!screen.anonymous) await login(page);
+        await screen.open(page);
+        await page.evaluate(() => document.fonts.ready);
+        await page.waitForTimeout(400); // the last glass refraction and pop-in
+        const sideways = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+        expect(sideways, "scrolls sideways").toBeLessThanOrEqual(0);
+        if (browserName === "chromium") {
+          await expect(page).toHaveScreenshot(`${screen.name}-${theme}.png`, { mask: screen.mask?.(page) ?? [] });
+          const axe = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+          const serious = axe.violations
+            .filter((v) => v.impact === "serious" || v.impact === "critical")
+            .map((v) => `${v.id}: ${v.help} (${v.nodes.map((n) => n.target.join(" ")).slice(0, 4).join(", ")})`);
+          expect(serious).toEqual([]);
+        }
+        expect(errors).toEqual([]);
+      });
+    }
+  });
+}

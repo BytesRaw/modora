@@ -162,13 +162,17 @@ jobs:
       - run: uv sync --frozen
       - run: pnpm install --frozen-lockfile
         working-directory: frontend
-      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm exec playwright install --with-deps chromium ${{ matrix.db == 'sqlite' && 'firefox webkit' || '' }}
         working-directory: frontend
       - run: pnpm e2e
         working-directory: frontend
       - name: component gallery (screenshots, keyboard, narrow screens)
         if: matrix.db == 'sqlite'
         run: pnpm gallery-test
+        working-directory: frontend
+      - name: every screen (pictures and axe in Chromium; Firefox and WebKit)
+        if: matrix.db == 'sqlite'
+        run: pnpm screens
         working-directory: frontend
       - uses: actions/upload-artifact@v7
         if: failure()

@@ -343,4 +343,7 @@
     overflow-x: auto;
     scrollbar-width: none;
   }
+  .md-form-commands > * {
+    flex-shrink: 0; /* the bar scrolls; its buttons keep their labels */
+  }
 }
