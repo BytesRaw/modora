@@ -46,7 +46,7 @@ test("addresses name the actions opened in turn and survive a reload", async ({ 
   await login(page, "admin", "admin");
   await page.locator(".md-app-tile", { hasText: "Contacts" }).click();
   await expect(page).toHaveURL(/\/web\/contacts$/);
-  await page.locator(".md-switcher").getByRole("radio", { name: "List" }).click();
+  await page.locator(".md-switcher").getByText("List", { exact: true }).click();
   await expect(page).toHaveURL(/\/web\/contacts\?view=list$/);
   await page.locator("tr.md-record", { hasText: "Jonas Weber" }).click();
   await expect(page).toHaveURL(/\/web\/contacts\/\d+$/);
