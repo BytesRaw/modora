@@ -13,6 +13,14 @@ RECORDS = [
     # its own action: the address and the sidebar of an action belong to one app
     action("action_customers", "Customers", "contact.contact", views=("list", "kanban", "form"),
            path="shop-customers"),
+    # opened from a form's related-record button, with that record as active_id
+    action("action_customer_orders", "Orders of the customer", "shop.order",
+           views=("list", "kanban", "form"), path="customer-orders",
+           domain="[('customer_id', '=', active_id)]",
+           context="{'default_customer_id': active_id}"),
+    action("action_customer_orders_of_order", "Orders of the customer", "shop.order",
+           views=("list", "kanban", "form"), path="same-customer-orders",
+           domain="[('customer_id.order_ids', '=', active_id)]"),
     menu("menu_root", "Shop", sequence=15, groups=USERS, icon="shop/icons/app.svg"),
     menu("menu_orders", "Orders", parent="menu_root", action="action_orders", sequence=10),
     menu("menu_to_deliver", "To deliver", parent="menu_root", action="action_orders_to_deliver",

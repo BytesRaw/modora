@@ -280,6 +280,11 @@ class Contact(models.Model):
                                   "This cannot be undone."),
             ),
             ui.sheet(
+                ui.stat_buttons(
+                    ui.stat_button("contact.action_company_contacts", type="action",
+                                   string="Contacts", icon="users", count="contact_count",
+                                   invisible="not is_company"),
+                ),
                 ui.group(
                     ui.group(
                         ui.field("is_company"),

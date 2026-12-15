@@ -132,3 +132,34 @@ class TestOrder(TransactionCase):
         )
         self.assertEqual(self.env["sys.action"].load_reports("shop.order")[0]["report"],
                          "shop.report_order")  # fmt: skip
+
+    def test_related_record_buttons(self):
+        """The order counts of the contact form's Orders button (added by this module through
+        view inheritance) and the actions it opens, with the record as active_id."""
+        first, second = self._order(), self._order()
+        bob = self.env["contact.contact"].create({"name": "Bob Builder"})
+        contacts = self.alice | bob
+        contacts.invalidate_recordset()
+        with self.assertQueryCount(1):  # one grouped count for the batch
+            self.assertEqual(contacts.mapped("order_count"),
+                             [self.alice.order_count, 0])  # fmt: skip
+        self.assertGreaterEqual(self.alice.order_count, 2)
+        self.assertEqual(first.customer_order_count, self.alice.order_count)
+
+        # the button sits in the contact form's row of related-record buttons
+        form = self.env["contact.contact"].get_views([[None, "form"]])["views"]["form"]["arch"]
+        sheet = next(child for child in form["children"] if child["tag"] == "sheet")
+        row = sheet["children"][0]
+        self.assertEqual(row["tag"], "stat_buttons")
+        self.assertIn("shop.action_customer_orders",
+                      [button["attrs"]["name"] for button in row["children"]])  # fmt: skip
+
+        actions = self.env["sys.action"]
+        orders = self.env["shop.order"].search([("customer_id", "=", self.alice.id)])
+        action = actions.load_action("shop.action_customer_orders", self.alice.id)
+        self.assertEqual(self.env["shop.order"].search(action["domain"]), orders)
+        self.assertEqual(action["context"], {"default_customer_id": self.alice.id})
+        # from an order: the orders of its customer
+        action = actions.load_action("shop.action_customer_orders_of_order", second.id)
+        self.assertEqual(self.env["shop.order"].search(action["domain"]), orders)
+        self.assertEqual(first.action_view_customer()["res_id"], self.alice.id)

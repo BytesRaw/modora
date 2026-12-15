@@ -8,18 +8,19 @@ import type { IconProps } from "./icons";
 
 export interface StatButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, "children" | "value"> {
   icon?: ComponentType<IconProps>;
-  /** The number or value shown large; null while it loads. */
-  value: ReactNode;
+  /** The number or value shown large; null while it loads; left out, the button shows its
+   * label alone. */
+  value?: ReactNode;
   label: string;
 }
 
 export function StatButton({ icon: Icon, value, label, className, type = "button", ...rest }: StatButtonProps) {
-  const loading = value === null || value === undefined;
+  const loading = value === null;
   return (
-    <button type={type} className={cx("md-stat", className)} aria-busy={loading || undefined} {...rest}>
+    <button type={type} className={cx("md-stat", value === undefined && "md-stat-plain", className)} aria-busy={loading || undefined} {...rest}>
       {Icon ? <Icon size={22} /> : null}
       <span className="md-stat-text">
-        <span className="md-stat-value">{loading ? "–" : value}</span>
+        {value !== undefined ? <span className="md-stat-value">{loading ? "–" : value}</span> : null}
         <span className="md-stat-label">{label}</span>
       </span>
     </button>

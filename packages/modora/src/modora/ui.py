@@ -209,6 +209,26 @@ def sheet(*children: Node, **attrs: Any) -> Node:
     return Node("sheet", attrs, children)
 
 
+def stat_buttons(*children: Node, **attrs: Any) -> Node:
+    """The row of related-record buttons at the top of a form's sheet: ``stat_button`` nodes.
+    A form has at most one; other modules add theirs with
+    ``ui.inside(ui.stat_buttons(), ui.stat_button(...))``."""
+    return Node("stat_buttons", attrs, children)
+
+
+def stat_button(name: str, **attrs: Any) -> Node:
+    """A related-record button: an icon, a count and a label, inside ``stat_buttons``. Like
+    ``button``, ``name`` is a public method (``type="object"``, the default) or the external id
+    of an action (``type="action"``); an action opened from a form gets the record's id as
+    ``active_id`` in its domain and context.
+
+    Attributes: ``string`` (the label), ``count`` (a field of the model shown as the number),
+    ``icon`` (an icon name: ``users``, ``cart``, ``doc``…), ``type``, ``invisible``,
+    ``context``, ``help``.
+    """
+    return Node("stat_button", {"name": name, **attrs})
+
+
 def chatter(**attrs: Any) -> Node:
     """The discussion of a form's record (messages, followers, activities): a direct child of
     ``form``, after the sheet, on models with the ``mail.thread`` mixin."""

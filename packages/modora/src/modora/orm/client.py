@@ -265,6 +265,8 @@ class ClientMethods:
                 continue
             if child["tag"] == "label" and attrs.get("for") not in readable:
                 continue
+            if child["tag"] == "stat_button" and attrs.get("count", "id") not in readable:
+                continue
             if child["tag"] == "field" and child["children"]:
                 comodel = self.env[self._fields[attrs["name"]].comodel_name]  # type: ignore[attr-defined]
                 if comodel._name not in models:

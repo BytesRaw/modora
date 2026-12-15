@@ -8,6 +8,7 @@ from typing import Any
 
 from modora.exceptions import MissingError, ValidationError
 from modora.orm import api, fields, models
+from modora.tools.expr import ExpressionError, safe_eval
 
 ACTION_TYPES = [("window", "Window"), ("url", "URL"), ("server", "Server"), ("report", "Report")]
 REPORT_FORMATS = {"pdf": "application/pdf", "html": "text/html; charset=utf-8"}
@@ -28,8 +29,13 @@ class SysAction(models.Model):
     type = fields.Selection(ACTION_TYPES, default="window", required=True)
     res_model = fields.Char(string="Model", help="Model a window action opens.")
     view_mode = fields.Char(default="list,form", help="View types, comma-separated.")
-    domain = fields.Json(help="Domain applied to the records shown.")
-    context = fields.Json(help="Context given to the views.")
+    domain = fields.Json(
+        help="Domain applied to the records shown: a list, or an expression text that may use "
+        "active_id (the record the action was opened from) and uid."
+    )
+    context = fields.Json(
+        help="Context given to the views: an object, or an expression text like the domain's."
+    )
     target = fields.Selection(
         [("current", "Main area"), ("main", "Main area, new trail"), ("new", "Dialog")],
         default="current",
@@ -76,10 +82,29 @@ class SysAction(models.Model):
             if action.type == "report" and not action.report:
                 raise ValidationError(f"Action {action.name}: a report action needs a report.")
 
+    @api.constrains("domain", "context")
+    def _check_expressions(self) -> None:
+        for action in self:
+            for name, kind in (("domain", list), ("context", dict)):
+                value = action[name]
+                if isinstance(value, str):
+                    try:
+                        value = safe_eval(value, {"active_id": 0, "uid": 0})
+                    except ExpressionError as error:
+                        raise ValidationError(
+                            f"Action {action.name}: its {name} is not a valid expression: {error}"
+                        ) from None
+                if value not in (None, False) and not isinstance(value, kind):
+                    raise ValidationError(
+                        f"Action {action.name}: its {name} must be a "
+                        f"{'list' if kind is list else 'mapping'}."
+                    )
+
     @api.readonly
-    def load_action(self, ref: int | str) -> dict[str, Any]:
+    def load_action(self, ref: int | str, active_id: int | None = None) -> dict[str, Any]:
         """The action ``ref`` as the web client opens it: an id, ``action-<id>``, an external id
-        (``module.name``) or a path."""
+        (``module.name``) or a path. A domain or context written as an expression is evaluated
+        with ``active_id`` (the record the action is opened from, or ``None``) and ``uid``."""
         action = self.browse()
         if isinstance(ref, int) or (isinstance(ref, str) and ref.isdigit()):
             action = self.browse(int(ref)).exists()
@@ -95,7 +120,13 @@ class SysAction(models.Model):
             raise MissingError(f"Action {ref} not found.")
         fields_ = ["name", "type", "res_model", "view_mode", "domain", "context", "target",
                    "url", "method", "help", "path", "report"]  # fmt: skip
-        return action.read(fields_)[0]
+        values = action.read(fields_)[0]
+        names = {"active_id": active_id if isinstance(active_id, int) else None,
+                 "uid": self.env.uid}  # fmt: skip
+        for name in ("domain", "context"):
+            if isinstance(values[name], str):
+                values[name] = safe_eval(values[name], names)
+        return values
 
     @api.private
     def _record_paths(self, model: str, res_ids: list[int]) -> dict[int, str]:

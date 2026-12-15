@@ -547,11 +547,16 @@ function ActionPage() {
   const steps = useMemo(() => parseSteps(_splat ?? ""), [_splat]);
   const menus = useMenus();
   const actions = useQueries({
-    queries: steps.map((step) => ({
-      queryKey: ["action", step.ref],
-      queryFn: () => loadAction(step.ref),
-      staleTime: Number.POSITIVE_INFINITY,
-    })),
+    queries: steps.map((step, i) => {
+      // the record open before this action: its `active_id`
+      const before = i > 0 ? steps[i - 1].id : null;
+      const activeId = typeof before === "number" ? before : null;
+      return {
+        queryKey: ["action", step.ref, activeId],
+        queryFn: () => loadAction(step.ref, activeId),
+        staleTime: Number.POSITIVE_INFINITY,
+      };
+    }),
   });
   // display names of the records open in earlier steps, for their breadcrumbs
   const names = useQueries({

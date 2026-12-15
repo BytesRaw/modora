@@ -30,12 +30,13 @@ class ViewError(ValueError):
 # Tags each view type may contain (subviews of x2many fields are checked as views of their own).
 _CONTENT = {
     "form": {"header", "sheet", "group", "notebook", "page", "field", "button", "separator",
-             "label", "div", "chatter", "custom_fields"},
+             "label", "div", "chatter", "custom_fields", "stat_buttons", "stat_button"},
     "list": {"field", "button", "custom_fields"},
     "search": {"field", "filter", "group_by", "separator", "custom_fields"},
     "kanban": {"field", "button", "div", "separator"},
 }  # fmt: skip
-_LEAVES = {"button", "separator", "label", "filter", "group_by", "chatter", "custom_fields"}
+_LEAVES = {"button", "separator", "label", "filter", "group_by", "chatter", "custom_fields",
+           "stat_button"}  # fmt: skip
 _NAMED = {"field", "group", "notebook", "page", "separator", "div", "filter", "group_by"}
 
 _ATTRS: dict[str, set[str]] = {
@@ -46,6 +47,8 @@ _ATTRS: dict[str, set[str]] = {
                "class"},
     "button": {"name", "string", "type", "class", "icon", "invisible", "context", "confirm",
                "help"},
+    "stat_button": {"name", "string", "type", "icon", "count", "invisible", "context", "help"},
+    "stat_buttons": {"invisible"},
     "header": {"invisible"},
     "chatter": {"invisible"},
     "custom_fields": set(),
@@ -200,6 +203,14 @@ class _Validator:
             if (tag, "") in names:
                 raise self.fail(path, f"a form has one <{tag}>")
             names[(tag, "")] = path
+        if tag == "stat_buttons":
+            if parent.tag != "sheet":
+                raise self.fail(path, "<stat_buttons> must be a direct child of <sheet>")
+            if (tag, "") in names:
+                raise self.fail(path, "a form has one <stat_buttons>")
+            names[(tag, "")] = path
+        if (tag == "stat_button") != (parent.tag == "stat_buttons"):
+            raise self.fail(path, "<stat_buttons> holds <stat_button> nodes, and only those")
         if (tag == "page") != (parent.tag == "notebook"):
             raise self.fail(path, "<notebook> holds <page> nodes, and only those")
         self.attributes(node, view_type, model, path)
@@ -214,8 +225,10 @@ class _Validator:
         if tag == "field":
             self.field_node(node, model, view_type, path)
             return
-        if tag == "button":
+        if tag in ("button", "stat_button"):
             self.button(node, model, path)
+            if tag == "stat_button" and "count" in node.attrs:
+                self.field(model, node.attrs["count"], path)
         elif tag == "label":
             self.field(model, node.attrs.get("for"), path)
         elif tag == "group_by":

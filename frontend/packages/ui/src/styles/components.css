@@ -1562,6 +1562,11 @@ textarea.md-input-control {
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
+.md-stat-plain .md-stat-label {
+  color: var(--md-text);
+  font-size: var(--md-text-sm);
+  font-weight: 600;
+}
 
 /* ================================================================ rich text */
 .md-richtext {

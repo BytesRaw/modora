@@ -46,6 +46,8 @@ class ShopOrder(models.Model):
     currency_id = fields.Many2one("locale.currency", string="Currency", default=_default_currency,
                                   ondelete="restrict")  # fmt: skip
     line_ids = fields.One2many("shop.order.line", "order_id", string="Lines", copy=True)
+    customer_order_count = fields.Integer(related="customer_id.order_count",
+                                          string="Orders of the customer")  # fmt: skip
     state = fields.Selection(STATES, string="Status", default="draft", required=True, index=True,
                              tracking=True)  # fmt: skip
     note = fields.Text(string="Notes")
@@ -126,6 +128,12 @@ class ShopOrder(models.Model):
         self.write({"state": "draft"})
         return True
 
+    def action_view_customer(self) -> dict[str, Any]:
+        """Open the order's customer."""
+        self.ensure_one()
+        action = self.env["sys.action"].load_action("shop.action_customers")
+        return {**action, "res_id": self.customer_id.id}
+
     def action_print(self) -> dict[str, Any]:
         """The client action printing the orders."""
         return {"type": "report", "report": "shop.report_order", "res_ids": self.ids}
@@ -171,7 +179,6 @@ class ShopOrder(models.Model):
                 ui.button("action_confirm", string="Confirm", class_="md-primary",
                           invisible="state != 'draft'"),
                 ui.button("action_done", string="Mark done", invisible="state != 'confirmed'"),
-                ui.button("action_print", string="Print", invisible="state == 'draft'"),
                 ui.button("action_cancel", string="Cancel", confirm="Cancel this order?",
                           invisible="state in ('done', 'cancelled')"),
                 ui.button("action_draft", string="Reset to draft",
@@ -179,6 +186,13 @@ class ShopOrder(models.Model):
                 ui.field("state", widget="statusbar"),
             ),
             ui.sheet(
+                ui.stat_buttons(
+                    ui.stat_button("shop.action_customer_orders_of_order", type="action",
+                                   string="Customer's orders", icon="cart",
+                                   count="customer_order_count", invisible="not customer_id"),
+                    ui.stat_button("action_view_customer", string="Customer", icon="user",
+                                   invisible="not customer_id"),
+                ),
                 ui.group(
                     ui.group(ui.field("name", readonly=True),
                              ui.field("customer_id", readonly="state != 'draft'"),

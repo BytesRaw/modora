@@ -2,8 +2,20 @@
 /** The form view interpreter. */
 
 import { type Action, type ArchNode, call, type Fields, type ReportAction, reportUrl, useSession } from "@modora/core";
-import * as Popover from "@radix-ui/react-popover";
 import { evalAttr, evalFlag } from "@modora/expr";
+import {
+  Button,
+  type ButtonVariant,
+  iconFor,
+  Menu,
+  MoreIcon,
+  Popover,
+  PrintIcon,
+  StatBar,
+  StatButton,
+  Tabs,
+  TrashIcon,
+} from "@modora/ui";
 import { type ReactNode, useEffect, useState } from "react";
 import { Chatter } from "./chatter";
 import { toWrite } from "./arch";
@@ -35,6 +47,61 @@ interface Ctx {
   props: FormViewProps;
   record: FormRecord;
   runButton: (node: ArchNode) => void;
+  /** The head of the sheet: the record's title and its related-record buttons. */
+  head?: ReactNode;
+}
+
+/** The look of a view button from its `class` (`md-primary`, `md-danger`, `md-link`). */
+function variantOf(node: ArchNode, fallback: ButtonVariant = "plain"): ButtonVariant {
+  const names = String(node.attrs.class ?? "").split(/\s+/);
+  if (names.includes("md-primary") || names.includes("btn-primary")) return "primary";
+  if (names.includes("md-danger")) return "danger";
+  if (names.includes("md-link")) return "link";
+  return fallback;
+}
+
+function ViewButton({ node, ctx, fallback }: { node: ArchNode; ctx: Ctx; fallback?: ButtonVariant }) {
+  const icon = typeof node.attrs.icon === "string" ? node.attrs.icon : "";
+  // an icon name of the library, or a short text (a symbol) shown before the label
+  const Icon = /^[a-z][a-z-]*$/.test(icon) ? iconFor(icon, "doc") : undefined;
+  return (
+    <Button variant={variantOf(node, fallback)} icon={Icon} title={node.attrs.help} onClick={() => ctx.runButton(node)}>
+      {icon && !Icon ? <span aria-hidden="true">{icon} </span> : null}
+      {node.attrs.string ?? node.attrs.name}
+    </Button>
+  );
+}
+
+/** The related-record buttons of a form (`stat_buttons`): an icon, a count and a label. */
+function StatButtons({ node, ctx }: { node: ArchNode; ctx: Ctx }) {
+  const { record } = ctx;
+  if (evalFlag(node.attrs.invisible, record.scope)) return null;
+  const shown = node.children.filter((child) => child.tag === "stat_button" && !evalFlag(child.attrs.invisible, record.scope));
+  if (!shown.length) return null;
+  return (
+    <StatBar>
+      {shown.map((child, i) => {
+        const count = child.attrs.count as string | undefined;
+        const value = count ? record.values[count] : undefined;
+        return (
+          <StatButton
+            key={child.attrs.name ?? i}
+            icon={iconFor(child.attrs.icon as string | undefined, "doc")}
+            value={count ? (typeof value === "number" ? value.toLocaleString() : value === undefined ? null : String(value ?? 0)) : undefined}
+            label={child.attrs.string ?? child.attrs.name}
+            title={child.attrs.help}
+            onClick={() => ctx.runButton(child)}
+          />
+        );
+      })}
+    </StatBar>
+  );
+}
+
+/** The `stat_buttons` node of a form's sheet, if any. */
+function statButtonsOf(arch: ArchNode): ArchNode | undefined {
+  const sheet = arch.children.find((node) => node.tag === "sheet");
+  return sheet?.children.find((node) => node.tag === "stat_buttons");
 }
 
 function Label({ node, fields }: { node: ArchNode; fields: Fields }) {
@@ -69,30 +136,29 @@ function FieldMenu({ node, ctx }: { node: ArchNode; ctx: Ctx }) {
       setDone(err instanceof Error ? err.message : String(err));
     }
   };
+  const item = (text: string, onClick: () => void) => (
+    <button type="button" role="menuitem" className="md-dropmenu-item" onClick={onClick}>
+      <span className="md-dropmenu-text">{text}</span>
+    </button>
+  );
   return (
-    <Popover.Root onOpenChange={() => setDone(null)}>
-      <Popover.Trigger className="md-field-menu" aria-label="Field options" title={`Options of ${label}`}>
-        ⋮
-      </Popover.Trigger>
-      <Popover.Portal>
-        <Popover.Content className="md-popover" align="start" sideOffset={4}>
-          <div className="md-panel" role="menu" aria-label={`${label} menu`}>
-            <button type="button" role="menuitem" className="md-menu-item" onClick={() => run("set_default", "user")}>
-              Use this value as my default
-            </button>
-            {session.is_admin ? (
-              <button type="button" role="menuitem" className="md-menu-item" onClick={() => run("set_default", "all")}>
-                Use this value as everyone's default
-              </button>
-            ) : null}
-            <button type="button" role="menuitem" className="md-menu-item" onClick={() => run("clear_default", "user")}>
-              Clear my default
-            </button>
-            {done ? <p className="md-subtle" role="status">{done}</p> : null}
-          </div>
-        </Popover.Content>
-      </Popover.Portal>
-    </Popover.Root>
+    <Popover
+      label={`${label} menu`}
+      className="md-dropmenu md-field-options"
+      onOpenChange={() => setDone(null)}
+      trigger={
+        <button type="button" className="md-field-menu" aria-label="Field options" title={`Options of ${label}`}>
+          <MoreIcon size={16} />
+        </button>
+      }
+    >
+      <div role="menu" aria-label={`${label} menu`}>
+        {item("Use this value as my default", () => run("set_default", "user"))}
+        {session.is_admin ? item("Use this value as everyone's default", () => run("set_default", "all")) : null}
+        {item("Clear my default", () => run("clear_default", "user"))}
+      </div>
+      {done ? <p className="md-field-options-done" role="status">{done}</p> : null}
+    </Popover>
   );
 }
 
@@ -163,30 +229,20 @@ function renderGroup(node: ArchNode, ctx: Ctx): ReactNode {
 
 function Notebook({ node, ctx }: { node: ArchNode; ctx: Ctx }) {
   const pages = node.children.filter((page) => !evalFlag(page.attrs.invisible, ctx.record.scope));
-  const [active, setActive] = useState(0);
-  const current = pages[Math.min(active, pages.length - 1)];
+  const [active, setActive] = useState("0");
+  const index = Math.min(Number(active), pages.length - 1);
+  const current = pages[index];
+  if (!current) return null;
   return (
-    <div className="md-notebook">
-      <div role="tablist" className="md-tabs">
-        {pages.map((page, i) => (
-          <button
-            key={page.attrs.name ?? i}
-            type="button"
-            role="tab"
-            aria-selected={page === current}
-            className={page === current ? "md-active" : undefined}
-            onClick={() => setActive(i)}
-          >
-            {page.attrs.string}
-          </button>
-        ))}
-      </div>
-      {current ? (
-        <div role="tabpanel" className="md-page">
-          {current.children.map((child, i) => renderNode(child, ctx, i))}
-        </div>
-      ) : null}
-    </div>
+    <Tabs
+      className="md-notebook"
+      label={node.attrs.string ?? "Pages"}
+      value={String(index)}
+      tabs={pages.map((page, i) => ({ value: String(i), label: page.attrs.string ?? page.attrs.name ?? `${i + 1}` }))}
+      onChange={setActive}
+    >
+      <div className="md-page">{current.children.map((child, i) => renderNode(child, ctx, i))}</div>
+    </Tabs>
   );
 }
 
@@ -212,24 +268,16 @@ function renderNode(node: ArchNode, ctx: Ctx, key: number): ReactNode {
     case "label":
       return <Label key={key} node={node} fields={ctx.props.fields} />;
     case "button":
-      return (
-        <button
-          key={key}
-          type="button"
-          className={`md-button ${node.attrs.class ?? ""}`}
-          title={node.attrs.help}
-          onClick={() => ctx.runButton(node)}
-        >
-          {node.attrs.icon ? <span aria-hidden="true">{node.attrs.icon} </span> : null}
-          {node.attrs.string ?? node.attrs.name}
-        </button>
-      );
+      return <ViewButton key={key} node={node} ctx={ctx} />;
     case "header":
-      return (
+      // a page form shows its header in the floating bars; a dialog's form, here
+      return ctx.props.embedded ? (
         <div key={key} className="md-form-header">
           {node.children.map((child, i) => renderNode(child, ctx, i))}
         </div>
-      );
+      ) : null;
+    case "stat_buttons":
+      return null; // in the head of the sheet
     case "chatter":
       return ctx.record.id && !ctx.props.embedded ? (
         <Chatter key={key} model={ctx.props.model} id={ctx.record.id as number} context={ctx.props.context} />
@@ -237,6 +285,7 @@ function renderNode(node: ArchNode, ctx: Ctx, key: number): ReactNode {
     case "sheet":
       return (
         <div key={key} className={`md-sheet ${node.attrs.class ?? ""}`}>
+          {ctx.head}
           {node.children.map((child, i) => renderNode(child, ctx, i))}
         </div>
       );
@@ -300,15 +349,15 @@ function SettingsForm(props: FormViewProps) {
         apply();
       }}
     >
-      <div className="md-form-bar">
+      <div className="md-form-bar md-glass md-capsule">
         <SettingsSections arch={props.arch} />
         <div className="md-form-buttons">
-          <button type="submit" className="md-button md-primary" disabled={busy}>
+          <Button type="submit" variant="primary" loading={busy}>
             Save
-          </button>
-          <button type="button" className="md-button" disabled={busy} onClick={() => record.discard()}>
+          </Button>
+          <Button variant="quiet" disabled={busy} onClick={() => record.discard()}>
             Discard
-          </button>
+          </Button>
         </div>
       </div>
       {record.error || notice ? (
@@ -372,68 +421,102 @@ function RecordForm(props: FormViewProps) {
   };
 
   if (record.loading && !Object.keys(record.values).length) return <div className="md-loading">Loading…</div>;
-  const ctx: Ctx = { props, record, runButton };
+  const { embedded } = props;
+  const stats = statButtonsOf(props.arch);
+  const head = (
+    <div className="md-sheet-head">
+      {embedded ? null : <h2 className="md-form-title">{title}</h2>}
+      {stats ? <StatButtons node={stats} ctx={{ props, record, runButton }} /> : null}
+    </div>
+  );
+  const hasSheet = props.arch.children.some((node) => node.tag === "sheet");
+  const ctx: Ctx = { props, record, runButton, head: hasSheet ? head : undefined };
+  const unsaved = record.dirty || !record.id;
+  const discard = () => (record.id ? record.discard() : props.onBack?.());
+  const remove = async () => {
+    if (!window.confirm("Delete this record?")) return;
+    await record.remove();
+    props.onSaved?.(null);
+  };
+  const header = props.arch.children.find((node) => node.tag === "header" && !evalFlag(node.attrs.invisible, record.scope));
+  const visible = (header?.children ?? []).filter((child) => !evalFlag(child.attrs.invisible, record.scope));
+  const commands = visible.filter((child) => child.tag !== "field");
+  const statuses = visible.filter((child) => child.tag === "field");
+  const reports = record.id && !record.dirty ? (props.reports ?? []) : [];
+  const deletable = Boolean(record.id) && props.arch.attrs.delete !== false;
   return (
     <form
-      className="md-form"
+      className={`md-form${embedded ? " md-form-embedded" : ""}${unsaved && !embedded ? " md-form-unsaved" : ""}`}
       aria-label={props.arch.attrs.string ?? "Form"}
       onSubmit={(event) => {
         event.preventDefault();
         save();
       }}
     >
-      <div className="md-form-bar">
-        {props.embedded ? <span /> : <h2 className="md-form-title">{title}</h2>}
-        <div className="md-form-buttons">
-          {record.dirty || !record.id ? (
-            <>
-              <button type="submit" className="md-button md-primary" disabled={busy}>
+      {embedded ? (
+        <div className="md-form-bar">
+          <span />
+          {unsaved ? (
+            <div className="md-form-buttons">
+              <Button type="submit" variant="primary" loading={busy}>
                 Save
-              </button>
-              <button type="button" className="md-button" onClick={() => (record.id ? record.discard() : props.onBack?.())}>
+              </Button>
+              <Button variant="quiet" onClick={discard}>
                 Discard
-              </button>
-            </>
-          ) : null}
-          {record.id && !record.dirty && !props.embedded && props.reports?.length ? (
-            <details className="md-print">
-              <summary className="md-button">Print</summary>
-              <div className="md-print-menu" role="menu">
-                {props.reports.map((report) => (
-                  <a
-                    key={report.id}
-                    role="menuitem"
-                    href={reportUrl(report.report, [record.id as number])}
-                    target="_blank"
-                    rel="noopener"
-                  >
-                    {report.name}
-                  </a>
-                ))}
-              </div>
-            </details>
-          ) : null}
-          {record.id && !props.embedded && props.arch.attrs.delete !== false ? (
-            <button
-              type="button"
-              className="md-button md-danger"
-              onClick={async () => {
-                if (!window.confirm("Delete this record?")) return;
-                await record.remove();
-                props.onSaved?.(null);
-              }}
-            >
-              Delete
-            </button>
+              </Button>
+            </div>
           ) : null}
         </div>
-      </div>
+      ) : commands.length || statuses.length || reports.length || deletable ? (
+        <div className="md-form-actions">
+          <div className="md-form-commands md-glass md-capsule" role="toolbar" aria-label="Actions">
+            {commands.map((child, i) => (child.tag === "button" ? <ViewButton key={i} node={child} ctx={ctx} fallback="quiet" /> : renderNode(child, ctx, i)))}
+            {reports.length ? (
+              <Menu
+                label="Print"
+                align="start"
+                trigger={
+                  <Button variant="quiet" icon={PrintIcon} className="md-print" aria-haspopup="menu">
+                    Print
+                  </Button>
+                }
+                entries={reports.map((report) => ({
+                  label: report.name,
+                  onSelect: () => window.open(reportUrl(report.report, [record.id as number]), "_blank", "noopener"),
+                }))}
+              />
+            ) : null}
+            {deletable ? (
+              <Button variant="quiet" icon={TrashIcon} className="md-form-delete" onClick={remove}>
+                Delete
+              </Button>
+            ) : null}
+          </div>
+          {statuses.length ? (
+            <div className="md-form-status md-glass md-capsule">{statuses.map((child, i) => renderNode(child, ctx, i))}</div>
+          ) : null}
+        </div>
+      ) : null}
       {record.error || notice ? (
         <div className="md-error" role="alert">
           {record.error ?? notice}
         </div>
       ) : null}
-      {props.arch.children.map((child, i) => renderNode(child, ctx, i))}
+      <div className="md-form-body">
+        {hasSheet ? null : head}
+        {props.arch.children.map((child, i) => renderNode(child, ctx, i))}
+      </div>
+      {unsaved && !embedded ? (
+        <div className="md-save-bar md-glass md-capsule" role="region" aria-label="Unsaved changes">
+          <span className="md-save-text">{record.id ? "Unsaved changes" : "New record"}</span>
+          <Button variant="quiet" onClick={discard}>
+            Discard
+          </Button>
+          <Button type="submit" variant="primary" loading={busy}>
+            Save
+          </Button>
+        </div>
+      ) : null}
     </form>
   );
 }

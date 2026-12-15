@@ -162,6 +162,42 @@ def test_buttons(registry: Registry) -> None:
     fails(registry, ui.form(ui.button("x", type="url")), "type must be 'object' or 'action'")
 
 
+def test_stat_buttons(registry: Registry) -> None:
+    check(
+        registry,
+        ui.form(
+            ui.sheet(
+                ui.stat_buttons(
+                    ui.stat_button("action_confirm", string="Lines", icon="list", count="name",
+                                   invisible="state == 'draft'"),
+                    ui.stat_button("shop.action_report", type="action", string="Report"),
+                ),
+                ui.group(ui.field("name")),
+            )
+        ),
+    )  # fmt: skip
+    fails(registry, ui.form(ui.stat_buttons()), "must be a direct child of <sheet>")
+    fails(registry, ui.form(ui.sheet(ui.stat_buttons(), ui.stat_buttons())), "one <stat_buttons>")
+    fails(registry, ui.form(ui.sheet(ui.stat_button("action_confirm"))), "holds <stat_button>")
+    fails(
+        registry, ui.form(ui.sheet(ui.stat_buttons(ui.button("action_confirm")))),
+        "holds <stat_button>",
+    )  # fmt: skip
+    fails(
+        registry, ui.form(ui.sheet(ui.stat_buttons(ui.stat_button("action_confirm", count="x")))),
+        "has no field 'x'",
+    )  # fmt: skip
+    fails(
+        registry, ui.form(ui.sheet(ui.stat_buttons(ui.stat_button("action_nope")))),
+        "no public method 'action_nope'",
+    )  # fmt: skip
+    fails(
+        registry, ui.form(ui.sheet(ui.stat_buttons(ui.stat_button("x", class_="md-primary")))),
+        "unknown attribute 'class'",
+    )  # fmt: skip
+    fails(registry, ui.list(ui.stat_button("action_confirm")), "not allowed in a list view")
+
+
 def test_search_and_grouping(registry: Registry) -> None:
     fails(
         registry,

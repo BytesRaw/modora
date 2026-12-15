@@ -89,6 +89,32 @@ def test_views_and_menus(env):
     ]  # fmt: skip
 
 
+def test_related_contacts_action(env):
+    """An action opened from a form's related-record button: its domain and context are
+    expressions of active_id, the record it is opened from."""
+    company = env["contact.contact"].create({"name": "Stat Co", "is_company": True})
+    people = env["contact.contact"].create(
+        [{"name": "Ann", "parent_id": company.id}, {"name": "Ben", "parent_id": company.id}]
+    )
+    assert company.contact_count == 2
+    actions = env["sys.action"]
+    action = actions.load_action("contact.action_company_contacts", company.id)
+    assert env["contact.contact"].search(action["domain"]) == people
+    assert action["context"] == {"default_parent_id": company.id}
+    # without the record (the address typed by hand), active_id is None
+    assert actions.load_action("company-contacts")["domain"] == [("parent_id", "=", None)]
+    # the form's button shows for companies only
+    form = env["contact.contact"].get_views([[None, "form"]])["views"]["form"]["arch"]
+    row = form["children"][1]["children"][0]
+    assert row["tag"] == "stat_buttons"
+    assert row["children"][0]["attrs"]["count"] == "contact_count"
+    # expressions are checked when the action is saved
+    for domain, message in (("[('a', '=', active_id", "not a valid expression"),
+                            ("{'a': 1}", "must be a list")):  # fmt: skip
+        with pytest.raises(ValidationError, match=message):
+            actions.create({"name": "Bad", "res_model": "contact.contact", "domain": domain})
+
+
 def test_settings_menus_are_for_administrators(env):
     demo = env["auth.user"].create(
         {"name": "Clerk", "login": "clerk", "group_ids": [env.ref("base.group_user").id]}

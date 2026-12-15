@@ -86,6 +86,10 @@ def _view_form(self):
             ui.field("state", widget="statusbar"),
         ),
         ui.sheet(
+            ui.stat_buttons(
+                ui.stat_button("library.action_book_loans", type="action", string="Loans",
+                               icon="history", count="loan_count"),
+            ),
             ui.group(
                 ui.group(ui.field("title"), ui.field("author_id"), name="main"),
                 ui.group(ui.field("pages"), ui.field("price"), name="details"),
@@ -166,6 +170,8 @@ def _view_kanban(self):
 | `ui.field(name, *subviews, **attrs)` | all | `string`, `widget`, `options`, `invisible`, `readonly`, `required`, `domain`, `context`, `help`, `placeholder`, plus the per-view ones above |
 | `ui.button(name, **attrs)` | form, list, kanban | `string`, `type`, `class_`, `icon`, `invisible`, `context`, `confirm`, `help` |
 | `ui.header(*children)` | form | `invisible` |
+| `ui.stat_buttons(*buttons)` | form, first in the sheet | `invisible` |
+| `ui.stat_button(name, **attrs)` | inside `stat_buttons` | `string`, `count`, `icon`, `type`, `invisible`, `context`, `help` |
 | `ui.sheet(*children)` | form | `class_` |
 | `ui.group(*children)` | form | `name`, `string`, `col`, `invisible`, `class_` |
 | `ui.notebook(*pages)` | form | `name`, `invisible`, `class_` |
@@ -179,6 +185,12 @@ def _view_kanban(self):
 | `ui.custom_fields()` | form, list, search | none: replaced by the model's custom fields (models with `_custom_fields = True`; form fields, optional list columns, or search fields and group-bys) |
 
 `header` and `sheet` appear once, directly in the form; pages only inside notebooks.
+`stat_buttons` appears once, in the sheet.
+
+In the web client the header's buttons float in a bar above the form, with the Print menu
+(the model's reports) and Delete, and its status field in a second bar beside it; the sheet
+starts with the record's title and its related-record buttons; a bar with Save and Discard
+floats at the bottom while there are unsaved changes.
 
 ### Fields
 
@@ -199,9 +211,54 @@ action for the client to open, or `True`.
 |---|---|
 | `type` | `"object"` (default): `name` is a method of the model. `"action"`: `name` is the external id of an action to open. |
 | `class_` | `md-primary` for the main action of a form; `md-danger`, `md-success`, `md-link`. |
-| `icon` | A short text, such as a symbol, shown before the label. |
+| `icon` | An icon name of the client (`print`, `check`, `mail`…), or a short text, such as a symbol, shown before the label. |
 | `confirm` | A question the user must accept first. |
 | `context` | Context keys for the call. |
+
+### Related-record buttons
+
+`ui.stat_button` shows an icon, a number and a label at the top of the sheet: the orders of a
+customer, the people of a company. `count` names a field of the model (usually a computed
+`Integer` counted for the whole batch with one `read_group`) whose value is the number; without
+it the button shows its label alone. Clicking it works like a `button`: it saves the record,
+then calls the method or opens the action.
+
+```python
+@view(id="book_form", type="form")
+def _view_form(self):
+    return ui.form(
+        ui.sheet(
+            ui.stat_buttons(
+                ui.stat_button("library.action_book_loans", type="action", string="Loans",
+                               icon="history", count="loan_count"),
+                ui.stat_button("action_open_author", string="Author", icon="user",
+                               invisible="not author_id"),
+            ),
+            ...
+        ),
+    )
+```
+
+An action opened from a form knows the record: its `domain` and `context`, written as
+expression texts in the data file, use `active_id`. The record stays in the address
+(`/web/books/7/book-loans`), so a reload shows the same records:
+
+```python
+action("action_book_loans", "Loans of the book", "library.loan", path="book-loans",
+       domain="[('book_id', '=', active_id)]", context="{'default_book_id': active_id}")
+```
+
+Another module adds its button with view inheritance:
+
+```python
+@view(id="book_form_fines", inherit_id="library.book_form")
+def _view_form_fines(self):
+    return ui.inherit(
+        ui.inside(ui.stat_buttons(),
+                  ui.stat_button("library_fines.action_book_fines", type="action",
+                                 string="Fines", icon="doc", count="fine_count")),
+    )
+```
 
 ## Expressions
 

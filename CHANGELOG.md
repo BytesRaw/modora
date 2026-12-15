@@ -43,6 +43,15 @@ public APIs and a patch version (0.x.y) only fixes bugs.
   choosing records) and a button to clear it. The pager's range can be typed (`1-500`).
   Groups show their count as a pill. On phones, rows become cards. A browser test scrolls
   10,000 rows and compares the dropped frames with the previous look in the same run.
+- **The form on the library** (P16.7): the header's buttons float in a glass bar with the
+  Print menu and Delete, the status beside them; a save bar floats while there are unsaved
+  changes; the notebook's tabs slide and follow the arrow keys; the chatter sits beside the
+  sheet on wide screens. New view nodes `ui.stat_buttons` and `ui.stat_button`:
+  related-record buttons with an icon, a count and a label. Contacts show the people of a
+  company; the shop adds the customer's orders to the contact form by view inheritance and
+  puts them on the order form. An action's `domain` and `context` may be expressions of
+  `active_id`, the record it is opened from, kept in the address so a reload shows the same
+  records. The shop order form drops its separate Print button (the Print menu prints).
 - **Faster requests:** a verified session or API key is cached per process and checked
   against a session stamp read with the registry sequence (authentication drops from several
   milliseconds to about 0.2 ms per request); pooled PostgreSQL connections are pinged only

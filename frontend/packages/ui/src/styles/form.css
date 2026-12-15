@@ -1,0 +1,333 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/* The form: the floating bars (the record's actions and its status), the sheet with its
+ * title and related-record buttons, groups of fields, the notebook, and the save bar that
+ * floats while there are unsaved changes. The chatter sits beside the sheet on wide screens. */
+
+.md-form {
+  max-width: 1440px;
+  margin: 0 auto;
+}
+.md-form-unsaved {
+  padding-bottom: 88px;
+}
+
+/* ---------------------------------------------------------------- the floating bars */
+.md-form-actions {
+  position: sticky;
+  z-index: 6;
+  top: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 0 0 16px;
+  pointer-events: none;
+}
+.md-form-actions > * {
+  pointer-events: auto;
+}
+.md-form-commands {
+  flex-wrap: wrap;
+  gap: 2px;
+  max-width: 100%;
+  padding: 4px;
+}
+.md-form-commands .md-form-delete:hover {
+  color: var(--md-danger-text);
+}
+.md-form-status {
+  max-width: 100%;
+  padding: 4px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.md-form-status .md-steps {
+  margin: 0;
+}
+
+/* a dialog's form: its buttons in a row of their own */
+.md-form-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.md-form-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-left: auto;
+}
+.md-form-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+/* ---------------------------------------------------------------- the sheet */
+.md-form-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 26px;
+  align-items: start;
+}
+@media (min-width: 1360px) {
+  .md-form:not(.md-form-embedded) .md-form-body:has(> .md-chatter) {
+    grid-template-columns: minmax(0, 1fr) 380px;
+  }
+  .md-form:not(.md-form-embedded) .md-form-body > .md-chatter {
+    position: sticky;
+    top: 68px;
+    max-height: calc(100dvh - var(--md-topbar-h) - 120px);
+    overflow: auto;
+  }
+}
+.md-sheet {
+  min-width: 0;
+  padding: 0 4px;
+}
+.md-sheet-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 20px;
+  margin-bottom: 18px;
+}
+.md-sheet-head:empty {
+  display: none;
+}
+.md-form-title {
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  font-size: var(--md-text-2xl);
+  line-height: var(--md-leading-tight);
+  letter-spacing: -0.02em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* groups of fields: a label and its value per row, in columns on wide screens */
+.md-columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(340px, 100%), 1fr));
+  gap: 0 32px;
+}
+.md-grid {
+  display: flex;
+  flex-direction: column;
+  margin-bottom: 18px;
+}
+.md-row {
+  display: grid;
+  grid-template-columns: 148px minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
+  padding: 4px 0;
+}
+.md-label-cell {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+}
+.md-label {
+  color: var(--md-muted);
+  font-weight: 550;
+  line-height: 1.3;
+}
+.md-required::after {
+  content: " *";
+  color: var(--md-danger-text);
+}
+.md-subtle {
+  color: var(--md-subtle);
+  font-weight: 400;
+}
+.md-cell {
+  min-width: 0;
+}
+.md-cell.md-wide {
+  padding: 6px 0;
+}
+.md-cell.md-wide > .md-label {
+  display: block;
+  margin-bottom: 8px;
+}
+.md-group-title {
+  margin: 8px 0 6px;
+  color: var(--md-muted);
+  font-size: var(--md-text-xs);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.md-separator h3 {
+  margin: 20px 0 8px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--md-line);
+  font-size: var(--md-text-md);
+}
+.md-separator hr {
+  margin: 16px 0;
+  border: 0;
+  border-top: 1px solid var(--md-line);
+}
+
+/* the menu of a field: the value as a default */
+.md-field-menu {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--md-radius-full);
+  background: none;
+  color: var(--md-subtle);
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity var(--md-duration-fast) var(--md-ease);
+}
+.md-row:hover .md-field-menu,
+.md-field-menu:focus-visible,
+.md-field-menu[data-state="open"] {
+  opacity: 1;
+}
+@media (hover: none) {
+  .md-field-menu {
+    opacity: 0.6;
+  }
+}
+.md-field-menu:hover {
+  background: var(--md-fill);
+  color: var(--md-text);
+}
+.md-field-options [role="menu"] {
+  display: flex;
+  flex-direction: column;
+}
+.md-field-options button.md-dropmenu-item {
+  width: 100%;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.md-field-options button.md-dropmenu-item:hover,
+.md-field-options button.md-dropmenu-item:focus-visible {
+  background: var(--md-fill);
+  outline: 0;
+}
+.md-field-options-done {
+  margin: 6px 10px 4px;
+  color: var(--md-muted);
+  font-size: var(--md-text-sm);
+}
+
+/* the notebook */
+.md-notebook {
+  margin-top: 10px;
+}
+.md-notebook > .md-tablist {
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.md-page {
+  padding: 14px 0 0;
+}
+
+/* ---------------------------------------------------------------- the save bar */
+.md-save-bar {
+  position: fixed;
+  z-index: 26;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  gap: 6px;
+  max-width: calc(100% - 24px);
+  padding: 4px 4px 4px 18px;
+  animation: md-bar-in var(--md-duration) var(--md-ease-spring);
+}
+.md-save-text {
+  margin-right: 6px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+@media (min-width: 1240px) {
+  .md-app[data-ora] .md-save-bar {
+    left: calc(50% - (var(--md-ora-w) + 24px) / 2);
+  }
+}
+
+/* ---------------------------------------------------------------- settings pages */
+.md-settings-nav {
+  display: flex;
+  flex-wrap: wrap;
+  flex: 1;
+  gap: 4px 16px;
+  min-width: 0;
+}
+.md-settings-nav a {
+  color: var(--md-muted);
+  font-weight: 600;
+  text-decoration: none;
+}
+.md-settings-nav a:hover {
+  color: var(--md-text);
+}
+.md-settings .md-form-bar {
+  position: sticky;
+  z-index: 6;
+  top: 0;
+  padding: 4px 4px 4px 18px;
+}
+.md-settings .md-sheet > div + div {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--md-line);
+}
+.md-settings .md-sheet > div > .md-group-columns > .md-group-title {
+  color: var(--md-text);
+  font-size: var(--md-text-md);
+  letter-spacing: 0;
+  text-transform: none;
+  scroll-margin-top: 72px;
+}
+
+@media (max-width: 860px) {
+  .md-save-bar {
+    bottom: 80px;
+  }
+  .md-form-unsaved {
+    padding-bottom: 150px;
+  }
+}
+@media (max-width: 600px) {
+  .md-form-status {
+    display: none;
+  }
+  .md-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+    min-height: 0;
+    padding: 6px 0;
+  }
+  .md-field-menu {
+    width: 24px;
+    height: 24px;
+  }
+  .md-form-commands {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+}

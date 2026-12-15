@@ -57,9 +57,11 @@ test("order → confirm → PDF → email", async ({ page }) => {
   await expect(email.locator(".md-email-sent")).toHaveText("Sent", { timeout: 20_000 });
 
   // print: the Print menu opens the PDF
-  await page.locator(".md-print > summary").click();
-  const link = page.getByRole("menuitem", { name: "Order" });
-  const href = (await link.getAttribute("href")) ?? "";
+  await page.getByRole("button", { name: "Print" }).click();
+  // a new tab asks for the PDF (headless browsers download it instead of showing it)
+  const asked = page.context().waitForEvent("request", (request) => request.url().includes("/report/pdf/"));
+  await page.getByRole("menuitem", { name: "Order" }).click();
+  const href = new URL((await asked).url()).pathname + new URL((await asked).url()).search;
   expect(href).toMatch(/^\/report\/pdf\/shop\.report_order\/\d+/);
   const pdf = await page.request.get(href);
   expect(pdf.status()).toBe(200);

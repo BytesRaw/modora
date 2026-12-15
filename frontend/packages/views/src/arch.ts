@@ -93,6 +93,15 @@ export function readSpec(arch: ArchNode, fields: Fields, models: Record<string, 
       spec[name] = entry(name, fields, null, models);
     }
   }
+  // the counts of related-record buttons
+  const counts = (node: ArchNode) => {
+    for (const child of node.children) {
+      const count = child.attrs.count;
+      if (child.tag === "stat_button" && typeof count === "string" && fields[count] && !(count in spec)) spec[count] = {};
+      else if (child.tag !== "field") counts(child);
+    }
+  };
+  counts(arch);
   if (fields.display_name && !("display_name" in spec)) spec.display_name = {};
   return spec;
 }

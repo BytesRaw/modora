@@ -129,13 +129,15 @@ def action(
     model: str,
     *,
     views: Iterable[str] = ("list", "form"),
-    domain: list[Any] | None = None,
-    context: Mapping[str, Any] | None = None,
+    domain: list[Any] | str | None = None,
+    context: Mapping[str, Any] | str | None = None,
     target: str = "current",
     path: str | None = None,
 ) -> Record:
     """A window action (``sys.action``) opening ``model`` in ``views``; ``path`` names it in
-    web client addresses (``/web/<path>``)."""
+    web client addresses (``/web/<path>``). ``domain`` and ``context`` may be expression texts
+    using ``active_id``, the record the action is opened from (a form's related-record
+    button): ``domain="[('customer_id', '=', active_id)]"``."""
     values: dict[str, Any] = {
         "name": name,
         "type": "window",
@@ -144,9 +146,9 @@ def action(
         "target": target,
     }
     if domain is not None:
-        values["domain"] = list(domain)
+        values["domain"] = domain if isinstance(domain, str) else list(domain)
     if context is not None:
-        values["context"] = dict(context)
+        values["context"] = context if isinstance(context, str) else dict(context)
     if path is not None:
         values["path"] = path
     return Record(xml_id, "sys.action", values)

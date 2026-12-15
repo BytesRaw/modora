@@ -59,9 +59,11 @@ export function loadMenus(): Promise<Menu[]> {
   return call<Menu[]>("sys.menu", "load_menus");
 }
 
-/** An action by id, `action-<id>`, external id (`module.name`) or path. */
-export function loadAction(ref: number | string): Promise<Action> {
-  return call<Action>("sys.action", "load_action", { args: [ref] });
+/** An action by id, `action-<id>`, external id (`module.name`) or path. `activeId` is the
+ * record it is opened from (the form before it in the address): a domain or context written
+ * as an expression uses it as `active_id`. */
+export function loadAction(ref: number | string, activeId: number | null = null): Promise<Action> {
+  return call<Action>("sys.action", "load_action", { args: activeId === null ? [ref] : [ref, activeId] });
 }
 
 /** The view types of an action, in order (`list,form` → `["list", "form"]`). */
