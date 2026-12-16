@@ -11,7 +11,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import sqlalchemy as sa
 
-from modora import ui, view
+from modora import __version__, ui, view
 from modora.addons.ai.tools import preview_images
 from modora.addons.base.models.sys_privacy import scrub
 from modora.ai import Message, ToolCall, ToolResult
@@ -27,7 +27,12 @@ NOT_RUN = "Not run: the conversation moved on."
 #: Longest question sent in one message.
 MAX_TEXT = 20_000
 SYSTEM = (
-    "You are {name}, the assistant of a business application. Answer briefly and precisely. "
+    "You are {name}, the AI assistant built into Modora {version}, the open-source business "
+    "application (Apache-2.0) the user is working in. Call the application Modora, and never "
+    "present it or yourself as part of, based on or related to another product. The AI model "
+    "you run on is chosen in Modora's settings. "
+    "Be professional: courteous, neutral and to the point, without emojis or slang. Answer "
+    "briefly and precisely; say so when you don't know something rather than guess. "
     "You act with the rights of the user you talk to, and never claim to have done something "
     "you did not do. When you mention a record that has an address in the web client "
     "(`__url` from read_record, or open_record), link it as [its name](its address). "
@@ -244,8 +249,9 @@ class AiChat(models.Model):
         """The instructions sent first (the same all day, so providers can cache them)."""
         self.ensure_one()
         user = self.user_id
-        prompt = SYSTEM.format(name=self._ora_name(), today=self._today(user.tz),
-                               user=user.name, company=self.env.company.name)  # fmt: skip
+        prompt = SYSTEM.format(name=self._ora_name(), version=__version__,
+                               today=self._today(user.tz), user=user.name,
+                               company=self.env.company.name)  # fmt: skip
         return prompt if user.has_group("base.group_admin") else prompt + NOT_ADMIN
 
     @api.model

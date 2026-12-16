@@ -305,6 +305,48 @@ def test_the_provider_test_lists_the_models_when_there_are_none(env, monkeypatch
     assert provider.last_test == "Failed: gemini: HTTP 400: API key not valid."
 
 
+def test_checks_try_once_and_briefly(env):
+    provider = env["ai.provider"].create({"name": "Slow", "kind": "openai",
+                                          "new_api_key": "sk-test", "timeout": 600})  # fmt: skip
+    kept = provider._client()
+    assert kept.max_retries == 4 and kept._client.timeout.read == 600
+    check = provider._client(check=True)
+    assert check is not kept and provider._client() is kept  # a check's client is not kept
+    assert check.max_retries == 0 and check._client.timeout.read == 30
+    check.close()
+
+
+def test_a_busy_provider_is_not_checked(registry):
+    with registry.cursor() as cr:
+        if cr.dialect != "postgresql":
+            pytest.skip("row locks: PostgreSQL only")
+        provider_id = (
+            Environment(cr, 1, {}, su=True)["ai.provider"]
+            .create({"name": "Busy", "kind": "fake", "fake_script": ["OK"]})
+            .id
+        )
+    saving, checking = registry.cursor(), registry.cursor()
+    try:
+        env = Environment(saving, 1, {}, su=True)
+        env["ai.provider"].browse(provider_id).write({"name": "Saving"})
+        env.flush_all()  # a save of the form holds the row
+        provider = Environment(checking, 1, {}, su=True)["ai.provider"].browse(provider_id)
+        with pytest.raises(UserError, match="This provider is busy"):
+            provider.action_test()
+        with pytest.raises(UserError, match="This provider is busy"):
+            provider.action_load_models()
+        saving.rollback()
+        checking.rollback()
+        provider.action_test()  # free again
+        assert provider.last_test.startswith("OK,") or provider.last_test.startswith("Connected")
+    finally:
+        saving.close()
+        checking.rollback()
+        checking.close()
+        with registry.cursor() as cr:
+            Environment(cr, 1, {}, su=True)["ai.provider"].browse(provider_id).unlink()
+
+
 def test_the_provider_test_names_the_model_that_failed(env, monkeypatch):
     import httpx2 as httpx
 
@@ -325,7 +367,7 @@ def _serving(monkeypatch, env, answer):
 
     from modora.ai import make_provider
 
-    def client(provider):
+    def client(provider, check=False):
         transport = httpx.MockTransport(answer)
         return make_provider(provider.kind, api_key="sk-test", base_url=provider.base_url,
                              client=httpx.Client(transport=transport))  # fmt: skip

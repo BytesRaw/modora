@@ -129,13 +129,16 @@ class AiLlm(models.Model):
 
     # ------------------------------------------------------------ calling
     @api.private
-    def _complete(self, request: Request, purpose: str = "agent", chat: Any = None) -> Response:
+    def _complete(
+        self, request: Request, purpose: str = "agent", chat: Any = None, client: Any = None
+    ) -> Response:
         """Call the model once as the current user: budgets are checked first and the call is
         recorded as an ``ai.run`` (tokens, cost, duration, outcome). Raises
-        :class:`UserError` over budget and :class:`ProviderError` when the call fails."""
+        :class:`UserError` over budget and :class:`ProviderError` when the call fails.
+        ``client``: the :class:`modora.ai.Provider` to call (default: the model's provider's)."""
         self.ensure_one()
         self._check_allowed()
-        client = self._provider()._client()
+        client = client or self._provider()._client()
         run = self.env["ai.run"]._begin(self, purpose, chat=chat)
         started = time.monotonic()
         try:

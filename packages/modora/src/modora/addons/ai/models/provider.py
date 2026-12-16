@@ -9,8 +9,11 @@ import time
 from datetime import UTC, datetime
 from typing import Any
 
+import sqlalchemy as sa
+
 from modora import ui, view
 from modora.ai import PROTOCOLS, Message, Provider, ProviderError, Request, make_provider
+from modora.db.errors import LockNotAvailable
 from modora.exceptions import UserError
 from modora.orm import api, fields, models
 
@@ -24,6 +27,8 @@ KINDS = [
 KEY_ENV_PREFIX = "MODORA_AI_"
 #: How long a built provider (and its HTTP connection pool) is kept per process.
 CLIENT_SECONDS = 600
+#: The longest wait of a check (Test, Load models): one try, so the form answers in time.
+CHECK_SECONDS = 30
 
 
 class AiProvider(models.Model):
@@ -97,9 +102,11 @@ class AiProvider(models.Model):
 
     # ------------------------------------------------------------ the client
     @api.private
-    def _client(self) -> Provider:
+    def _client(self, check: bool = False) -> Provider:
         """The :class:`modora.ai.Provider` of this record, kept per process while its configuration
-        stays the same (it holds the HTTP connection pool)."""
+        stays the same (it holds the HTTP connection pool). ``check``: a new one for a check
+        made while the user waits, which tries once and waits at most :data:`CHECK_SECONDS`
+        (close it after use)."""
         self.ensure_one()
         provider = self.sudo()
         if provider.kind not in PROTOCOLS:
@@ -115,7 +122,7 @@ class AiProvider(models.Model):
         cache = self.env.registry.cache
         key = f"ai.provider:{provider.id}"
         found = cache.get(key)
-        if found and found[0] == stamp and found[1] > time.monotonic():
+        if found and found[0] == stamp and found[1] > time.monotonic() and not check:
             return found[2]
         if provider.kind == "fake":
             client = make_provider("fake", script=list(provider.fake_script or []),
@@ -123,28 +130,54 @@ class AiProvider(models.Model):
         else:
             if not key_value and not provider.base_url:
                 raise UserError(f"The AI provider {provider.name} has no API key.")
+            timeout = float(provider.timeout or 300)
             client = make_provider(
                 provider.kind,
                 api_key=key_value,
                 base_url=provider.base_url or None,
                 capabilities=capabilities or None,
-                timeout=float(provider.timeout or 300),
+                timeout=min(timeout, CHECK_SECONDS) if check else timeout,
+                **({"max_retries": 0} if check else {}),
             )
-        cache[key] = (stamp, time.monotonic() + CLIENT_SECONDS, client)
+        if not check:
+            cache[key] = (stamp, time.monotonic() + CLIENT_SECONDS, client)
         return client
+
+    @api.private
+    def _lock_for_check(self) -> None:
+        """Lock the providers' rows until the transaction ends, so that writing the outcome of
+        a check after the wait for the provider cannot clash with another write (which would
+        run the whole request, and the provider call, again). Raises a :class:`UserError` when
+        another check or a save holds them."""
+        if self.env.cr.dialect != "postgresql":
+            return  # SQLite has one writer at a time anyway
+        table = self._sa_table
+        stmt = sa.select(table.c.id).where(table.c.id.in_(self.ids)).with_for_update(nowait=True)
+        try:
+            with self.env.cr.savepoint(flush=False):
+                self.env.cr.execute(stmt)
+        except LockNotAvailable:
+            raise UserError(
+                "This provider is busy: a check or a save of it is still running. Try again "
+                "in a moment."
+            ) from None
 
     def action_test(self) -> bool:
         """Send a short request to the provider's first model and note the answer. A provider
         without models yet is checked by listing its models (no tokens spent)."""
         self.check_access("write")
+        self._lock_for_check()
         for provider in self:
             llm = provider.llm_ids.filtered("active")[:1]
+            client = provider._client(check=True)
             if not llm:
                 try:
-                    listed = provider._client().models()
+                    listed = client.models()
                 except ProviderError as error:
                     provider.sudo().last_test = f"Failed: {error}"
                     continue
+                finally:
+                    client.close()
                 chat = len({info.id for info in listed if info.chat})
                 provider.sudo().last_test = (
                     f"Connected: {provider.name} lists {chat} chat models. Load models to add "
@@ -154,10 +187,12 @@ class AiProvider(models.Model):
             request = Request(llm.model_id, [Message.user("Reply with the word OK.")],
                               max_tokens=16, cache=False)  # fmt: skip
             try:
-                response = llm._complete(request, purpose="test")
+                response = llm._complete(request, purpose="test", client=client)
             except ProviderError as error:
                 provider.sudo().last_test = f"Failed: {llm.name}: {error}"
                 continue
+            finally:
+                client.close()
             provider.sudo().last_test = (
                 f"OK, {llm.name} answered {response.message.text.strip()[:80]!r} "
                 f"({response.usage.total} tokens)."
@@ -169,13 +204,17 @@ class AiProvider(models.Model):
         of the same protocol and id that no provider runs is linked instead), and note what
         was done. Listing costs no tokens and checks the key and the address too."""
         self.check_access("write")
+        self._lock_for_check()
         llms = self.env["ai.llm"].with_context(active_test=False)
         for provider in self:
+            client = provider._client(check=True)
             try:
-                listed = provider._client().models()
+                listed = client.models()
             except ProviderError as error:
                 provider.sudo().last_test = f"Loading the models failed: {error}"
                 continue
+            finally:
+                client.close()
             chat, seen = [], set()  # once each, as first listed
             for info in listed:
                 if info.chat and info.id not in seen:

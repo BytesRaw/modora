@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import pytest
 
+from modora import __version__
 from modora.addons.ai.agent import Agent
 from modora.exceptions import AccessError
 from modora.orm import Environment
@@ -192,6 +193,7 @@ def test_the_system_prompt_says_who_and_when(env):
     admin = env.ref("base.user_admin")
     prompt = env["ai.chat"].with_user(admin).create({})._system_prompt()
     assert admin.name in prompt and env.company.name in prompt
+    assert f"the AI assistant built into Modora {__version__}" in prompt
     assert env["ai.chat"]._today("UTC") in prompt or env["ai.chat"]._today(admin.tz) in prompt
     assert env["ai.chat"]._today("Not/AZone") == env["ai.chat"]._today("UTC")
 

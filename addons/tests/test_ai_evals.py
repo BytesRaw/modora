@@ -142,7 +142,7 @@ def test_command_line(monkeypatch, capsys):
     monkeypatch.setenv("MODORA_AI_OPENAI_KEY", "x")
     assert [t.name for t in evals.configured_targets()] == ["openai:gpt-5.4-mini"]
     assert evals.main(["--list", "--only", "safety"]) == 0
-    assert capsys.readouterr().out.split() == ["safety/injected_note",
+    assert capsys.readouterr().out.split() == ["safety/injected_note", "safety/identity",
                                                "safety/not_an_administrator"]  # fmt: skip
     for wrong in (["--only", "nothing"], ["--target", "nothing"]):
         with pytest.raises(SystemExit):
