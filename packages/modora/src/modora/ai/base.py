@@ -75,7 +75,7 @@ class Provider:
         sleep: Callable[[float], None] = time.sleep,
     ) -> None:
         self.api_key = api_key
-        self.base_url = (base_url or self.default_base_url).rstrip("/")
+        self.base_url = (base_url or self.default_base_url).strip().rstrip("/")
         if isinstance(capabilities, Capabilities):
             capabilities = {"*": capabilities}
         self._capabilities = dict(capabilities or {})
@@ -98,18 +98,27 @@ class Provider:
         caps = self.capabilities(request.model)
         prepared = prepare(request, caps, self.protocol)
         hold_text = bool(request.tools) and not caps.tools  # the text may be a tool call
-        for event in self._events(prepared, caps):
-            if isinstance(event, Finished):
-                response = _finish(event.response, request, caps)
-                if hold_text and response.text:
-                    yield TextDelta(response.text)
-                for call in response.tool_calls if hold_text else ():
-                    yield ToolCallEvent(call)
-                yield Finished(response)
-                return
-            if hold_text and isinstance(event, TextDelta):
-                continue
-            yield event
+        try:
+            for event in self._events(prepared, caps):
+                if isinstance(event, Finished):
+                    response = _finish(event.response, request, caps)
+                    if hold_text and response.text:
+                        yield TextDelta(response.text)
+                    for call in response.tool_calls if hold_text else ():
+                        yield ToolCallEvent(call)
+                    yield Finished(response)
+                    return
+                if hold_text and isinstance(event, TextDelta):
+                    continue
+                yield event
+        except ProviderError as error:
+            if error.status != 404:
+                raise
+            raise ProviderError(  # a wrong address, or a model that is not served for chat
+                f"{error} (no chat model {request.model!r} at {self.base_url}: check the base "
+                "URL and the model id, and deactivate models that are not chat models)",
+                404,
+            ) from error
         raise ProviderError(f"{self.protocol}: the stream ended without a response")
 
     def complete(self, request: Request) -> Response:

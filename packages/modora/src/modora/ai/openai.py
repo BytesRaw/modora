@@ -42,7 +42,7 @@ OPENAI_URL = "https://api.openai.com/v1"
 #: Model ids of OpenAI-compatible lists that are not chat models (the lists don't say).
 NOT_CHAT = re.compile(
     r"embed|rerank|moderation|whisper|tts|transcri|speech|audio|dall-e|image|video|clip"
-    r"|guard|safety|detect"
+    r"|guard|safety|detect|starcoder|gliner"
 )
 STOP_REASONS: dict[str, StopReason] = {
     "stop": "end", "tool_calls": "tool_calls", "function_call": "tool_calls",
@@ -68,7 +68,7 @@ class OpenAIProvider(Provider):
             if isinstance(model, str) and model:
                 window = count(row.get("context_window")) or count(row.get("context_length"))
                 found.append(ModelInfo(model, model, context_window=window,
-                                       chat=not NOT_CHAT.search(model.lower())))  # fmt: skip
+                                       chat=_is_chat(model, row)))  # fmt: skip
         return found
 
     def payload(self, request: Request) -> dict[str, Any]:
@@ -139,6 +139,18 @@ class OpenAIProvider(Provider):
         output = parse_json_object(message.text) if request.output_schema is not None else None
         reason = "tool_calls" if calls else STOP_REASONS.get(stop, "end")
         yield Finished(Response(message, reason, usage, model, output))
+
+
+def _is_chat(model: str, row: dict[str, Any]) -> bool:
+    """Whether a listed model answers chat completions: by the endpoints or type the list
+    gives (some compatible servers do), else by its id."""
+    endpoints = row.get("supported_endpoints")
+    if isinstance(endpoints, list) and endpoints:
+        return any(isinstance(e, str) and e.endswith("chat/completions") for e in endpoints)
+    kind = row.get("model_type")
+    if isinstance(kind, str) and NOT_CHAT.search(kind.lower()):
+        return False
+    return not NOT_CHAT.search(model.lower())
 
 
 def _arguments(text: str) -> dict[str, Any]:

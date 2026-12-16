@@ -83,19 +83,17 @@ class AiProvider(models.Model):
 
     def _inverse_new_api_key(self) -> None:
         for provider in self:
-            if provider.new_api_key:
-                provider.sudo().api_key = provider.new_api_key
+            if provider.new_api_key and provider.new_api_key.strip():
+                provider.sudo().api_key = _clean_key(provider.new_api_key)
         self.invalidate_recordset(["new_api_key"])  # never echoed back, even to its writer
 
     @api.private
     def _key(self) -> str | None:
         self.ensure_one()
-        stored = self.sudo().api_key
-        if stored:
-            return stored
-        if self.key_env and self.key_env.startswith(KEY_ENV_PREFIX):
-            return os.environ.get(self.key_env) or None
-        return None
+        found = self.sudo().api_key
+        if not found and self.key_env and self.key_env.startswith(KEY_ENV_PREFIX):
+            found = os.environ.get(self.key_env)
+        return _clean_key(found, self.name) if found and found.strip() else None
 
     # ------------------------------------------------------------ the client
     @api.private
@@ -158,7 +156,7 @@ class AiProvider(models.Model):
             try:
                 response = llm._complete(request, purpose="test")
             except ProviderError as error:
-                provider.sudo().last_test = f"Failed: {error}"
+                provider.sudo().last_test = f"Failed: {llm.name}: {error}"
                 continue
             provider.sudo().last_test = (
                 f"OK, {llm.name} answered {response.message.text.strip()[:80]!r} "
@@ -246,3 +244,19 @@ class AiProvider(models.Model):
                 ui.field("llm_ids"),
             ),
         )  # fmt: skip
+
+
+def _clean_key(value: str, provider: str | None = None) -> str:
+    """``value`` without the blanks around it; raises a :class:`UserError` when what is left
+    cannot be a key: a space or a character outside printable ASCII (HTTP headers carry ASCII
+    only), as when more than the key was pasted."""
+    key = value.strip()
+    for position, char in enumerate(key, 1):
+        if not ("!" <= char <= "~"):
+            of = f" of {provider}" if provider else ""
+            kind = "a space" if char.isspace() else "a character that is not plain ASCII"
+            raise UserError(
+                f"The API key{of} has {kind} at character {position}: it looks like more than "
+                "the key was pasted. Paste only the key again."
+            )
+    return key

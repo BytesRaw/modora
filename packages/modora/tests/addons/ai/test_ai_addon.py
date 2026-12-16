@@ -121,6 +121,27 @@ def test_key_from_the_server_environment(env, monkeypatch):
     assert provider._client() is not client  # rebuilt once the record changes
 
 
+def test_a_pasted_key_is_cleaned_or_refused(env, monkeypatch):
+    provider = env["ai.provider"].create(
+        {"name": "Pasted", "kind": "openai", "new_api_key": "  xai-abc123\n"}
+    )
+    assert provider.sudo().api_key == "xai-abc123"  # blanks around it dropped
+    with pytest.raises(UserError, match="a space at character 11: it looks like more than"):
+        provider.write({"new_api_key": "xai-abc123 Team:\xa0default"})
+    with pytest.raises(UserError, match="not plain ASCII at character 5"):
+        provider.write({"new_api_key": "xai-\u00e9abc"})
+    assert provider.sudo().api_key == "xai-abc123"
+    # a key stored before this check, or taken from the environment, is refused when used
+    provider.sudo().api_key = "xai-abc123 Team:\xa0default"
+    with pytest.raises(UserError, match="The API key of Pasted has a space at character 11"):
+        provider.action_test()
+    provider.sudo().api_key = False
+    provider.key_env = "MODORA_AI_TEST_KEY"
+    monkeypatch.setenv("MODORA_AI_TEST_KEY", "sk-\u00e9x")
+    with pytest.raises(UserError, match="not plain ASCII at character 4"):
+        provider._client()
+
+
 def test_a_chat_records_its_run(env, users, fake):
     _admin, demo, _plain = users
     provider, llm = fake
@@ -282,6 +303,20 @@ def test_the_provider_test_lists_the_models_when_there_are_none(env, monkeypatch
                                           "base_url": "https://gemini.example/v1beta"})  # fmt: skip
     provider.action_test()
     assert provider.last_test == "Failed: gemini: HTTP 400: API key not valid."
+
+
+def test_the_provider_test_names_the_model_that_failed(env, monkeypatch):
+    import httpx2 as httpx
+
+    _serving(monkeypatch, env, lambda request: httpx.Response(404, text="404 page not found"))
+    provider = env["ai.provider"].create({"name": "Hosted", "kind": "openai",
+                                          "base_url": "https://llm.example/v1"})  # fmt: skip
+    env["ai.llm"].create({"name": "Coder", "model_id": "acme/coder-15b", "kind": "openai",
+                          "provider_id": provider.id})  # fmt: skip
+    provider.action_test()
+    assert provider.last_test.startswith(
+        "Failed: Coder: openai: HTTP 404: 404 page not found (no chat model 'acme/coder-15b'"
+    )
 
 
 def _serving(monkeypatch, env, answer):

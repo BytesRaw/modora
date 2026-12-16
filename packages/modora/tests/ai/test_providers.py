@@ -196,6 +196,20 @@ def test_errors_that_retrying_cannot_fix():
     assert caught.value.retryable and len(waits) == 2
 
 
+def test_a_missing_model_is_named():
+    provider, _waits = _scripted("openai", [httpx.Response(404, text="404 page not found")],
+                                 base_url="https://llm.example/v1 ")  # fmt: skip
+    assert provider.base_url == "https://llm.example/v1"
+    with pytest.raises(ProviderError) as caught:
+        provider.complete(Request("acme/coder-15b", [Message.user("hi")]))
+    assert str(caught.value) == (
+        "openai: HTTP 404: 404 page not found (no chat model 'acme/coder-15b' at "
+        "https://llm.example/v1: check the base URL and the model id, and deactivate models "
+        "that are not chat models)"
+    )
+    assert caught.value.status == 404 and not caught.value.retryable
+
+
 def test_error_inside_an_anthropic_stream():
     body = ('event: error\ndata: {"type": "error", "error": {"type": "overloaded_error", '
             '"message": "Overloaded"}}\n\n')  # fmt: skip
@@ -304,11 +318,16 @@ def test_openai_lists_its_models_and_tells_chat_models_apart():
         {"id": "acme/vision-guard-2b", "object": "model"},
         {"id": "acme/chat-70b", "context_length": 131072},
         {"object": "model"},  # no id: left out
+        {"id": "acme/router-1", "supported_endpoints": ["/v1/decisions"]},
+        {"id": "acme/omni-2", "supported_endpoints": ["/v1/chat/completions", "/v1/responses"]},
+        {"id": "acme/qa-1b", "model_type": "embedding"},
+        {"id": "bigcode/starcoder2-15b"},
     ]}], seen)  # fmt: skip
     found = provider.models()
     assert [(m.id, m.chat) for m in found] == [
         ("gpt-5.4-mini", True), ("text-embedding-4", False), ("acme/vision-guard-2b", False),
-        ("acme/chat-70b", True),
+        ("acme/chat-70b", True), ("acme/router-1", False), ("acme/omni-2", True),
+        ("acme/qa-1b", False), ("bigcode/starcoder2-15b", False),
     ]  # fmt: skip
     assert found[3].context_window == 131072 and found[0].context_window is None
     assert str(seen[0].url) == "https://api.openai.com/v1/models"
