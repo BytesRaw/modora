@@ -124,7 +124,7 @@ const SCREENS: Screen[] = [
     open: async (page) => {
       await page.goto("/web");
       await page.getByRole("button", { name: "User menu" }).click();
-      await page.getByRole("menuitem", { name: "My profile" }).click();
+      await page.getByRole("button", { name: "My profile" }).click();
       await expect(page.getByRole("dialog", { name: "My profile" })).toBeVisible();
     },
   },
@@ -133,7 +133,7 @@ const SCREENS: Screen[] = [
     open: async (page) => {
       await page.goto("/web");
       await page.getByRole("button", { name: "User menu" }).click();
-      await expect(page.getByRole("menuitem", { name: "My profile" })).toBeVisible();
+      await expect(page.getByRole("button", { name: "My profile" })).toBeVisible();
     },
   },
   {

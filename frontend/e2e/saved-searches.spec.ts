@@ -12,7 +12,7 @@ async function login(page: Page, user: string) {
 
 async function logOut(page: Page) {
   await page.getByRole("button", { name: "User menu" }).click();
-  await page.getByRole("menuitem", { name: "Log out" }).click();
+  await page.getByRole("button", { name: "Log out" }).click();
   await expect(page.getByRole("form", { name: "Log in" })).toBeVisible();
 }
 

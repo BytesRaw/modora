@@ -24,48 +24,79 @@
 }
 
 /* ---------------------------------------------------------------- top bar */
+/* three columns: where the user is, the search of the page (centred), the tools; without a
+ * search (a form, a page without one) the trail takes the room */
 .md-navbar {
   grid-column: 1 / -1;
   position: relative;
   z-index: 20;
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(240px, 560px) minmax(max-content, 1fr);
   align-items: center;
-  justify-content: space-between;
   gap: var(--md-shell-pad);
   min-width: 0;
+}
+.md-navbar:has(.md-navbar-search:empty) {
+  grid-template-columns: minmax(0, 1fr) max-content;
+}
+.md-navbar-search:empty {
+  display: none;
 }
 .md-navbar > .md-capsule {
   min-height: var(--md-topbar-h);
 }
 .md-where {
+  justify-self: start;
+  max-width: 100%;
   min-width: 0;
-  flex: 0 1 auto;
 }
 .md-navbar-tools {
-  flex: none;
+  justify-self: end;
 }
-.md-crumb {
+.md-navbar-search {
+  min-width: 0;
+}
+.md-navbar-search > .md-search {
+  max-width: none;
+}
+
+/* the trail: the app, then the breadcrumbs of the page (which fill `.md-trail-slot`) */
+.md-trail {
   display: flex;
   align-items: center;
   gap: 6px;
   min-width: 0;
-  padding: 0 16px 0 4px;
+  padding: 0 18px 0 4px;
   font-weight: var(--md-weight-strong);
   white-space: nowrap;
 }
-.md-crumb > span {
+.md-trail-app {
+  flex: 0 1 auto;
   overflow: hidden;
   text-overflow: ellipsis;
+  color: var(--md-primary);
+  text-decoration: none;
 }
-.md-crumb-section {
-  color: var(--md-muted);
-  font-weight: var(--md-weight-medium);
+a.md-trail-app:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
-.md-crumb-sep {
+.md-trail-slot {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.md-trail-slot:empty {
+  display: none;
+}
+.md-trail-app + .md-trail-slot::before {
+  content: "/";
   flex: none;
   color: var(--md-subtle);
+  font-weight: var(--md-weight-medium);
 }
-.md-crumb-brand {
+.md-trail-brand {
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -107,50 +138,123 @@
   height: 22px;
 }
 
-/* the user button: the face, and the name on wide screens */
+/* the theme button: the sun turns into the moon */
+.md-theme-glyph {
+  display: inline-grid;
+  animation: md-theme-turn 600ms var(--md-ease-spring);
+}
+@keyframes md-theme-turn {
+  from {
+    transform: rotate(-90deg) scale(0.4);
+    opacity: 0;
+  }
+}
+
+/* the user button: the face; its menu, a popover of the user's name, the theme and the
+ * glass as segmented controls, the profile and logging out */
 .md-user {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
+  display: inline-grid;
+  place-items: center;
+  min-width: 44px;
   min-height: 44px;
-  padding: 0 12px 0 4px;
+  padding: 0 4px;
   border: 0;
   border-radius: var(--md-radius-full);
   background: none;
   color: inherit;
   cursor: pointer;
   font: inherit;
+  transition: transform var(--md-duration) var(--md-ease-spring);
 }
 .md-user:hover,
 .md-user[data-state="open"] {
   background: var(--md-fill);
 }
+.md-user:active {
+  transform: scale(0.94);
+}
 .md-user:focus-visible {
   outline: 2px solid var(--md-focus);
 }
-.md-user-name {
-  max-width: 180px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-weight: var(--md-weight-medium);
+.md-user-pop {
+  width: 290px;
+  padding: 16px;
+  border-radius: var(--md-radius-2xl);
 }
 .md-user-card {
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 10px 10px 8px;
+  padding: 0 0 4px;
 }
 .md-user-card > div {
   display: flex;
   flex-direction: column;
   min-width: 0;
 }
+.md-user-card strong {
+  font-size: var(--md-text-lg);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .md-user-card > div > span {
   color: var(--md-muted);
   font-size: var(--md-text-sm);
   overflow: hidden;
   text-overflow: ellipsis;
+}
+.md-user-choice {
+  margin-top: 14px;
+}
+.md-user-choice > span {
+  display: block;
+  padding: 0 0 6px;
+  color: var(--md-muted);
+  font-size: var(--md-text-sm);
+  font-weight: 600;
+}
+.md-user-choice .md-segmented {
+  display: flex;
+  width: 100%;
+}
+.md-user-choice .md-segment {
+  flex: 1;
+  justify-content: center;
+}
+.md-user-links {
+  display: grid;
+  gap: 2px;
+  margin-top: 14px;
+  padding-top: 10px;
+  border-top: 1px solid var(--md-line);
+}
+.md-user-link {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--md-radius-lg);
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+.md-user-link:hover {
+  background: var(--md-fill);
+}
+.md-user-link:focus-visible {
+  outline: 2px solid var(--md-focus);
+  outline-offset: -2px;
+}
+.md-user-link svg {
+  width: 20px;
+  height: 20px;
+  color: var(--md-muted);
 }
 
 /* the company switcher */
@@ -414,30 +518,6 @@
   margin: 0 0 6px;
   font-weight: var(--md-weight-medium);
 }
-.md-home-search {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  max-width: 420px;
-  min-height: 48px;
-  margin-top: 18px;
-  padding: 0 6px 0 16px;
-  color: var(--md-muted);
-}
-.md-home-search:focus-within {
-  outline: 3px solid var(--md-focus);
-}
-.md-home-search input {
-  flex: 1;
-  min-width: 0;
-  height: 44px;
-  border: 0;
-  outline: 0;
-  background: none;
-  color: var(--md-text);
-  font: inherit;
-  font-size: 16px;
-}
 /* the tiles, and the panels addons put beside them; an empty panel column takes no room */
 .md-home-deck {
   display: grid;
@@ -542,6 +622,14 @@
   .md-app.md-collapsed {
     grid-template-columns: minmax(0, 1fr);
   }
+  .md-navbar,
+  .md-navbar:has(.md-navbar-search:empty) {
+    grid-template-columns: minmax(0, 1fr) max-content;
+  }
+  .md-navbar-search {
+    grid-row: 2;
+    grid-column: 1 / -1;
+  }
   .md-sidebar-toggle {
     display: none;
   }
@@ -616,13 +704,16 @@
   .md-icon-button {
     min-width: 40px;
   }
-  .md-crumb {
-    padding: 0 10px 0 2px;
+  .md-trail {
+    padding: 0 12px 0 2px;
   }
-  .md-user {
-    padding: 0 4px;
+  /* phones: the app's name gives way to the page's own trail */
+  .md-trail-app:has(+ .md-trail-slot:not(:empty)) {
+    display: none;
   }
-  .md-user-name,
+  .md-trail-app + .md-trail-slot::before {
+    content: none;
+  }
   .md-company-name,
   .md-company-more {
     display: none;

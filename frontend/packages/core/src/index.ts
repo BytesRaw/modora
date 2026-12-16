@@ -6,5 +6,6 @@ export * from "./errors";
 export * from "./registry";
 export * from "./rpc";
 export * from "./screen";
+export * from "./shell";
 export * from "./session";
 export * from "./views";

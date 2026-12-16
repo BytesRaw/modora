@@ -48,13 +48,13 @@ async function invite(context: BrowserContext, login_: string, name: string): Pr
 
 async function openProfile(page: Page) {
   await page.getByRole("button", { name: "User menu" }).click();
-  await page.getByRole("menuitem", { name: "My profile" }).click();
+  await page.getByRole("button", { name: "My profile" }).click();
   return page.getByRole("dialog", { name: "My profile" });
 }
 
 async function logOut(page: Page) {
   await page.getByRole("button", { name: "User menu" }).click();
-  await page.getByRole("menuitem", { name: "Log out" }).click();
+  await page.getByRole("button", { name: "Log out" }).click();
   await expect(page.getByRole("form", { name: "Log in" })).toBeVisible();
 }
 

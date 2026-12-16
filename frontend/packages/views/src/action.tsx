@@ -1,11 +1,24 @@
 // SPDX-License-Identifier: Apache-2.0
-/** A window action: search, view switcher, and the view of the current type. */
+/** A window action: search, view switcher, and the view of the current type. In the shell,
+ * the breadcrumbs and the search go to the top bar (`useShellSlots`). */
 
-import { type Action, call, loadReports, loadViews, onRecordsChanged, screen, useSession, today, viewTypes } from "@modora/core";
+import {
+  type Action,
+  call,
+  loadReports,
+  loadViews,
+  onRecordsChanged,
+  screen,
+  today,
+  useSession,
+  useShellSlots,
+  viewTypes,
+} from "@modora/core";
 import { evalAttr, type Scope } from "@modora/expr";
 import { Button, DownloadIcon, KanbanIcon, ListIcon, PlusIcon, SegmentedControl, UploadIcon } from "@modora/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { andDomains } from "./arch";
 import { ExportDialog, ImportDialog } from "./exchange";
 import { FormView } from "./form";
@@ -43,6 +56,10 @@ function searchDefaults(context: Record<string, unknown> | null): string[] {
 export function ActionView({ action, breadcrumbs = [], view, recordId, onNavigate, onAction }: ActionViewProps) {
   const session = useSession();
   const client = useQueryClient();
+  const slots = useShellSlots();
+  const [pagerSlot, setPagerSlot] = useState<HTMLElement | null>(null);
+  // the records of the list or board page the form was opened from, for the form's pager
+  const [browse, setBrowse] = useState<number[]>([]);
   const model = action.res_model ?? "";
   const types = viewTypes(action);
   const multi = types.filter((t) => t !== "form");
@@ -120,83 +137,102 @@ export function ActionView({ action, breadcrumbs = [], view, recordId, onNavigat
   const settings = current === "form" && views.form?.arch.attrs.settings === true;
   const context = { ...(action.context ?? {}), ...search.context };
   const domain = andDomains(actionDomain, search.domain);
-  const open = (id: number) => onNavigate({ view: "form", id });
+  const open = (id: number, ids?: number[]) => {
+    if (ids) setBrowse(ids);
+    onNavigate({ view: "form", id });
+  };
+  const at = recordId !== null ? browse.indexOf(recordId) : -1;
+  const pager = at >= 0 && browse.length > 1 ? { index: at, count: browse.length, onMove: (delta: number) => {
+    const next = browse[at + delta];
+    if (next !== undefined) onNavigate({ view: "form", id: next });
+  } } : undefined;
   const back = () => onNavigate({ view: last.current, id: null });
+
+  const crumbs: ReactNode = (
+    <nav className="md-breadcrumbs" aria-label="Breadcrumbs">
+      {breadcrumbs.map((crumb, i) => (
+        <Fragment key={i}>
+          <button type="button" className="md-crumb" onClick={crumb.onClick}>
+            {crumb.label}
+          </button>
+          <span className="md-crumb-sep" aria-hidden="true">/</span>
+        </Fragment>
+      ))}
+      {current === "form" && !settings ? (
+        <>
+          <button type="button" className="md-crumb" onClick={back}>
+            {action.name}
+          </button>
+          <span className="md-crumb-sep" aria-hidden="true">/</span>
+          <span className="md-crumb-here" aria-current="page">{recordId ? title : "New"}</span>
+        </>
+      ) : (
+        <h1 className="md-crumb-here">{action.name}</h1>
+      )}
+    </nav>
+  );
+  const searchBox: ReactNode =
+    current !== "form" ? (
+      <SearchView
+        key={model}
+        arch={views.search.arch}
+        fields={fields}
+        scope={scope}
+        defaults={searchDefaults(action.context)}
+        onChange={setSearch}
+        favorites={{
+          model,
+          actionId: action.id,
+          items: favorites.data ?? [],
+          canShare: session.is_admin,
+          onSaved: () => client.invalidateQueries({ queryKey: ["favorites", model, action.id] }),
+        }}
+      />
+    ) : null;
 
   return (
     <RecordServicesProvider>
     <div className="md-action">
-      <div className="md-control-panel">
-        <nav className="md-breadcrumbs" aria-label="Breadcrumbs">
-          {breadcrumbs.map((crumb, i) => (
-            <Fragment key={i}>
-              <button type="button" className="md-crumb" onClick={crumb.onClick}>
-                {crumb.label}
-              </button>
-              <span aria-hidden="true"> / </span>
-            </Fragment>
-          ))}
-          {settings ? (
-            <h1>{action.name}</h1>
-          ) : current === "form" ? (
-            <>
-              <button type="button" className="md-crumb" onClick={back}>
-                {action.name}
-              </button>
-              <span aria-hidden="true"> / </span>
-              <span>{recordId ? title : "New"}</span>
-            </>
-          ) : (
-            <h1>{action.name}</h1>
-          )}
-        </nav>
-        {current !== "form" ? (
-          <div className="md-control-actions">
-            {views[current]?.arch.attrs.create !== false ? (
-              <Button variant="primary" icon={PlusIcon} onClick={() => onNavigate({ view: "form", id: null })}>
-                New
-              </Button>
-            ) : null}
-            {current === "list" ? (
-              <div className="md-exchange" role="group" aria-label="Import and export">
-                {views.list?.arch.attrs.create !== false ? (
-                  <Button variant="quiet" icon={UploadIcon} onClick={() => setExchange("import")}>
-                    Import
-                  </Button>
-                ) : null}
-                <Button variant="quiet" icon={DownloadIcon} onClick={() => setExchange("export")}>
-                  Export
+      {slots.crumbs ? createPortal(crumbs, slots.crumbs) : null}
+      {searchBox && slots.search ? createPortal(searchBox, slots.search) : null}
+      {current !== "form" || !slots.crumbs ? (
+        <div className="md-control-panel">
+          {slots.crumbs ? null : crumbs}
+          {searchBox && !slots.search ? searchBox : null}
+          {current !== "form" ? (
+            <div className="md-control-actions">
+              {views[current]?.arch.attrs.create !== false ? (
+                <Button variant="primary" icon={PlusIcon} onClick={() => onNavigate({ view: "form", id: null })}>
+                  New
                 </Button>
-              </div>
-            ) : null}
-          </div>
-        ) : null}
-      </div>
-      {current !== "form" ? (
-        <div className="md-control-bar">
-          <SearchView
-            key={model}
-            arch={views.search.arch}
-            fields={fields}
-            scope={scope}
-            defaults={searchDefaults(action.context)}
-            onChange={setSearch}
-            favorites={{
-              model,
-              actionId: action.id,
-              items: favorites.data ?? [],
-              canShare: session.is_admin,
-              onSaved: () => client.invalidateQueries({ queryKey: ["favorites", model, action.id] }),
-            }}
-          />
-          {multi.length > 1 ? (
-            <SegmentedControl
-              className="md-switcher"
-              label="Views"
-              value={current}
-              options={multi.map((type) => ({ value: type, label: LABELS[type] ?? type, icon: ICONS[type] }))}
-              onChange={(type) => onNavigate({ view: type, id: null })}
-            />
+              ) : null}
+              {current === "list" ? (
+                <div className="md-exchange" role="group" aria-label="Import and export">
+                  {views.list?.arch.attrs.create !== false ? (
+                    <Button variant="quiet" icon={UploadIcon} onClick={() => setExchange("import")}>
+                      Import
+                    </Button>
+                  ) : null}
+                  <Button variant="quiet" icon={DownloadIcon} onClick={() => setExchange("export")}>
+                    Export
+                  </Button>
+                </div>
+              ) : null}
+            </div>
+          ) : null}
+          {current !== "form" ? (
+            <div className="md-control-end">
+              <div className="md-control-pager" ref={setPagerSlot} />
+              {multi.length > 1 ? (
+                <SegmentedControl
+                  className="md-switcher"
+                  label="Views"
+                  value={current}
+                  options={multi.map((type) => ({ value: type, label: LABELS[type] ?? type, icon: ICONS[type], iconOnly: Boolean(ICONS[type]) }))}
+                  onChange={(type) => onNavigate({ view: type, id: null })}
+                />
+              ) : null}
+            </div>
           ) : null}
         </div>
       ) : null}
@@ -242,6 +278,7 @@ export function ActionView({ action, breadcrumbs = [], view, recordId, onNavigat
           context={context}
           onBack={back}
           onTitle={setTitle}
+          pager={pager}
           onAction={onAction}
           reports={reports.data}
           onSaved={(id) => {
@@ -276,6 +313,7 @@ export function ActionView({ action, breadcrumbs = [], view, recordId, onNavigat
           context={context}
           groupBy={search.groupBy}
           onOpen={open}
+          pagerTarget={pagerSlot}
         />
       )}
     </div>

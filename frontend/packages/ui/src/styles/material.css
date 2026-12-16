@@ -156,6 +156,35 @@ textarea {
 ::view-transition {
   pointer-events: none;
 }
+@property --md-wave-r {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+:root.md-turning::view-transition-image-pair(root) {
+  isolation: auto;
+}
+:root.md-turning::view-transition-new(root) {
+  animation: md-wave 1.25s cubic-bezier(0.45, 0.05, 0.35, 1) both;
+  -webkit-mask: radial-gradient(
+    circle at var(--md-wave-x) var(--md-wave-y),
+    #000 calc(var(--md-wave-r) - 130px),
+    transparent var(--md-wave-r)
+  );
+  mask: radial-gradient(
+    circle at var(--md-wave-x) var(--md-wave-y),
+    #000 calc(var(--md-wave-r) - 130px),
+    transparent var(--md-wave-r)
+  );
+}
+@keyframes md-wave {
+  from {
+    --md-wave-r: 0px;
+  }
+  to {
+    --md-wave-r: var(--md-wave-end);
+  }
+}
 @keyframes md-rise {
   from {
     transform: translateY(340px);

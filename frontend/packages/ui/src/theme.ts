@@ -7,8 +7,8 @@
  * was chosen, for the wallpaper. Both are remembered on this device, so the login page and the
  * first paint after a reload use them before the session is read.
  *
- * `switchTheme` animates the change: the sun sinks, the new theme spreads from the horizon as
- * a circle and the moon rises (or the other way round). The animation is skipped when the
+ * `switchTheme` animates the change: the sun sinks, the new theme spreads from below it as a
+ * circle with a soft edge and the moon rises (or the other way round). The animation is skipped when the
  * user asks for reduced motion, when the browser has no view transitions, and when the
  * graphics are slow (fewer than 24 frames per second while the sun sinks).
  */
@@ -96,12 +96,15 @@ function measureFrames(ms: number): Promise<number> {
   });
 }
 
-/** The point the new theme spreads from: the sun or moon of the wallpaper, if shown. */
+/** The point the new theme spreads from: just below the sun or moon of the wallpaper (its
+ * centre is at 1180, 260 and its radius 112 in the picture's own units), wherever the
+ * picture's scaling puts it; without a wallpaper, the upper right. */
 function origin(): { x: number; y: number } {
-  const orbit = document.querySelector(".md-wallpaper-orbit");
-  const box = orbit?.getBoundingClientRect();
-  if (box && box.width) {
-    return { x: Math.min(window.innerWidth, Math.max(0, box.left + box.width / 2)), y: box.top + box.height };
+  const wallpaper = document.querySelector<SVGSVGElement>("svg.md-wallpaper");
+  const matrix = wallpaper?.getScreenCTM?.();
+  if (matrix && typeof DOMPoint === "function") {
+    const point = new DOMPoint(1180, 410).matrixTransform(matrix);
+    return { x: Math.min(window.innerWidth, Math.max(0, point.x)), y: Math.max(0, point.y) };
   }
   return { x: window.innerWidth * 0.75, y: window.innerHeight * 0.4 };
 }
@@ -140,25 +143,30 @@ export async function switchTheme(theme: Theme): Promise<void> {
     rise();
     return;
   }
+  // the new theme spreads as a circle with a soft edge (`md-wave` in material.css)
   const { x, y } = origin();
-  const radius = Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y)) + 40;
+  const radius = Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y)) + 140;
+  root.style.setProperty("--md-wave-x", `${x}px`);
+  root.style.setProperty("--md-wave-y", `${y}px`);
+  root.style.setProperty("--md-wave-end", `${radius}px`);
+  root.classList.add("md-turning");
   const transition = start.call(document, () => {
     applyTheme(theme);
     rise();
   });
+  const stop = window.setTimeout(() => transition.skipTransition?.(), 2500);
   try {
-    await transition.ready;
-    root.animate(
-      { clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${radius}px at ${x}px ${y}px)`] },
-      { duration: 1100, easing: "cubic-bezier(.45,.05,.35,1)", pseudoElement: "::view-transition-new(root)" },
-    );
     await transition.finished;
   } catch {
     // the transition was skipped (the page was hidden, or another one started)
+  } finally {
+    window.clearTimeout(stop);
+    if (turn === turning) root.classList.remove("md-turning");
   }
 }
 
 interface ViewTransitionLike {
   ready: Promise<void>;
   finished: Promise<void>;
+  skipTransition?: () => void;
 }

@@ -20,6 +20,8 @@ import {
   type SessionInfo,
   type Step,
   SessionProvider,
+  ShellSlotsContext,
+  useShellSlots,
   type Glass,
   type Theme,
   updatePreferences,
@@ -49,20 +51,24 @@ import {
   Suspense,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
+  useRef,
   useState,
   useSyncExternalStore,
 } from "react";
+import { createPortal } from "react-dom";
 import {
   AppsIcon,
   ChevronRightIcon,
   Logo,
   LogoutIcon,
-  Menu as DropMenu,
-  MonitorIcon,
   MoonIcon,
   MoreIcon,
+  Popover,
+  prefersReducedMotion,
   SearchIcon,
+  SegmentedControl,
   SidebarIcon,
   SunIcon,
   UserIcon,
@@ -261,23 +267,23 @@ function BottomBar({ app, active, onMenu }: { app: Menu; active?: number; onMenu
 
 // ------------------------------------------------------------------ top bar
 
-const THEMES: { value: Theme; label: string; icon: typeof SunIcon }[] = [
-  { value: "system", label: "System", icon: MonitorIcon },
-  { value: "light", label: "Light", icon: SunIcon },
-  { value: "dark", label: "Dark", icon: MoonIcon },
+const THEMES: { value: Theme; label: string }[] = [
+  { value: "system", label: "System" },
+  { value: "light", label: "Light" },
+  { value: "dark", label: "Dark" },
 ];
 
 const GLASSES: { value: Glass; label: string }[] = [
-  { value: "clear", label: "Clear glass" },
-  { value: "tinted", label: "Tinted glass" },
+  { value: "clear", label: "Clear" },
+  { value: "tinted", label: "Tinted" },
 ];
 
-function UserMenu() {
+/** Change and save the theme and the glass; the change shows at once and is undone when
+ * saving fails. */
+function usePreferences() {
   const session = useSession();
   const refresh = useRefreshSession();
-  const [profile, setProfile] = useState(false);
-  const setTheme = async (value: string) => {
-    const theme = value as Theme;
+  const setTheme = async (theme: Theme) => {
     const previous = session.theme ?? "system";
     const shown = switchTheme(theme);
     try {
@@ -289,8 +295,7 @@ function UserMenu() {
       console.error("could not save the theme", error);
     }
   };
-  const setGlass = async (value: string) => {
-    const glass = value as Glass;
+  const setGlass = async (glass: Glass) => {
     const previous = session.glass ?? "clear";
     applyGlass(glass);
     try {
@@ -301,45 +306,114 @@ function UserMenu() {
       console.error("could not save the glass", error);
     }
   };
+  return { setTheme, setGlass };
+}
+
+/** Whether the dark theme shows now (`data-night` on <html>, whichever way it was chosen). */
+function useNight(): boolean {
+  return useSyncExternalStore(
+    (notify) => {
+      const observer = new MutationObserver(notify);
+      observer.observe(document.documentElement, { attributes: true, attributeFilter: ["data-night"] });
+      return () => observer.disconnect();
+    },
+    () => document.documentElement.hasAttribute("data-night"),
+  );
+}
+
+/** The sun by day, the moon by night: one click turns to the other. */
+function ThemeButton() {
+  const night = useNight();
+  const { setTheme } = usePreferences();
+  const label = night ? "Switch to light" : "Switch to dark";
+  return (
+    <button
+      type="button"
+      className="md-icon-button md-theme-button"
+      aria-label={label}
+      title={label}
+      onClick={() => setTheme(night ? "light" : "dark")}
+    >
+      <span className="md-theme-glyph" key={night ? "moon" : "sun"}>
+        {night ? <MoonIcon /> : <SunIcon />}
+      </span>
+    </button>
+  );
+}
+
+function UserMenu() {
+  const session = useSession();
+  const { setTheme, setGlass } = usePreferences();
+  const [open, setOpen] = useState(false);
+  const [profile, setProfile] = useState(false);
   return (
     <>
-      <DropMenu
+      <Popover
         label="User menu"
-        className="md-user-menu"
+        align="end"
+        className="md-user-pop"
+        open={open}
+        onOpenChange={setOpen}
         trigger={
-          <button type="button" className="md-user">
+          <button type="button" className="md-user" aria-expanded={open}>
             <Avatar name={session.name} />
-            {/* the name says what the button is for and keeps the visible name (WCAG 2.5.3) */}
-            <span className="md-visually-hidden">User menu: </span>
-            <span className="md-user-name">{session.name}</span>
+            {/* the name says what the button is for (WCAG 2.5.3) */}
+            <span className="md-visually-hidden">
+              User menu: <span className="md-user-name">{session.name}</span>
+            </span>
           </button>
         }
-        header={
-          <div className="md-user-card">
-            <Avatar name={session.name} size="lg" />
-            <div>
-              <strong>{session.name}</strong>
-              <span>{session.email || session.login}</span>
-            </div>
+      >
+        <div className="md-user-card">
+          <Avatar name={session.name} size="lg" />
+          <div>
+            <strong>{session.name}</strong>
+            <span>{session.email || session.login}</span>
           </div>
-        }
-        entries={[
-          { type: "separator" },
-          { label: "My profile", icon: UserIcon, onSelect: () => setProfile(true) },
-          { type: "separator" },
-          { type: "radio", label: "Theme", value: session.theme ?? "system", options: THEMES, onChange: (value: string) => setTheme(value) },
-          { type: "radio", label: "Glass", value: session.glass ?? "clear", options: GLASSES, onChange: (value: string) => setGlass(value) },
-          { type: "separator" },
-          {
-            label: "Log out",
-            icon: LogoutIcon,
-            onSelect: async () => {
+        </div>
+        <div className="md-user-choice">
+          <span aria-hidden="true">Theme</span>
+          <SegmentedControl
+            size="sm"
+            label="Theme"
+            value={session.theme ?? "system"}
+            options={THEMES}
+            onChange={(value) => setTheme(value)}
+          />
+        </div>
+        <div className="md-user-choice">
+          <span aria-hidden="true">Glass</span>
+          <SegmentedControl
+            size="sm"
+            label="Glass"
+            value={session.glass ?? "clear"}
+            options={GLASSES}
+            onChange={(value) => setGlass(value)}
+          />
+        </div>
+        <div className="md-user-links">
+          <button
+            type="button"
+            className="md-user-link"
+            onClick={() => {
+              setOpen(false);
+              setProfile(true);
+            }}
+          >
+            <UserIcon /> My profile
+          </button>
+          <button
+            type="button"
+            className="md-user-link"
+            onClick={async () => {
               await logout();
               window.location.assign("/web");
-            },
-          },
-        ]}
-      />
+            }}
+          >
+            <LogoutIcon /> Log out
+          </button>
+        </div>
+      </Popover>
       {profile ? (
         <Suspense fallback={null}>
           <ProfileDialog onClose={() => setProfile(false)} />
@@ -349,10 +423,29 @@ function UserMenu() {
   );
 }
 
-function Topbar({ path, onToggleSidebar }: { path: Menu[]; onToggleSidebar?: () => void }) {
+/** The top bar: where the user is (the app, then the breadcrumbs of the page below, which
+ * fills `slots.crumbs`), the search of the page in the middle (`slots.search`), and the
+ * tools. */
+function Topbar({
+  path,
+  named = false,
+  onToggleSidebar,
+  crumbsRef,
+  searchRef,
+}: {
+  path: Menu[];
+  /** The page's trail starts with the app's name already. */
+  named?: boolean;
+  onToggleSidebar?: () => void;
+  crumbsRef: (element: HTMLElement | null) => void;
+  searchRef: (element: HTMLElement | null) => void;
+}) {
   const app = path[0];
-  const leaf = path.length > 1 ? path[path.length - 1] : undefined;
-  const section = leaf && leaf.name !== app?.name ? leaf : undefined;
+  const target = app ? menuTarget(app) : undefined;
+  // an app whose menu or first action has the app's own name ("Contacts" in Contacts): the
+  // page's trail starts with that name already
+  const leaf = path[path.length - 1];
+  const showApp = app && !named && !(path.length > 1 && leaf.name === app.name);
   const hasMail = useSession().modules.includes("mail");
   return (
     <header className="md-navbar">
@@ -371,29 +464,28 @@ function Topbar({ path, onToggleSidebar }: { path: Menu[]; onToggleSidebar?: () 
         <Link to="/web" className="md-icon-button" aria-label="Apps" title="All apps">
           <AppsIcon />
         </Link>
-        <div className="md-crumb">
+        <div className="md-trail">
           {app ? (
-            <>
-              <span>{app.name}</span>
-              {section ? (
-                <>
-                  <span className="md-crumb-sep" aria-hidden="true">
-                    /
-                  </span>
-                  <span className="md-crumb-section">{section.name}</span>
-                </>
-              ) : null}
-            </>
+            !showApp ? null : target ? (
+              <Link to="/web/$" params={{ _splat: target }} className="md-trail-app">
+                {app.name}
+              </Link>
+            ) : (
+              <span className="md-trail-app">{app.name}</span>
+            )
           ) : (
-            <span className="md-crumb-brand">
+            <span className="md-trail-brand">
               <Logo size={22} /> Modora
             </span>
           )}
+          <span className="md-trail-slot" ref={crumbsRef} />
         </div>
       </div>
+      <div className="md-navbar-search" ref={searchRef} />
       <div className="md-navbar-tools md-glass md-capsule">
         <CompanySwitcher />
         <OraButton />
+        <ThemeButton />
         {hasMail ? <Inbox /> : null}
         <UserMenu />
       </div>
@@ -439,29 +531,32 @@ function Home({ menus, loading }: { menus: Menu[]; loading: boolean }) {
     day: "numeric",
     timeZone: session.tz ?? undefined,
   }).format(now);
+  const { search } = useShellSlots();
+  const box = (
+    <label className="md-searchbox md-glass md-capsule">
+      <SearchIcon />
+      <input
+        className="md-search-input"
+        type="search"
+        placeholder="Search apps"
+        aria-label="Search apps"
+        value={query}
+        onChange={(event) => setQuery(event.target.value)}
+        onKeyDown={(event) => {
+          const target = shown[0] && menuTarget(shown[0]);
+          if (event.key === "Enter" && target) navigate({ to: "/web/$", params: { _splat: target } });
+        }}
+      />
+    </label>
+  );
   return (
     <div className="md-home">
+      {search ? createPortal(box, search) : null}
       <div className="md-home-head">
         <p className="md-home-date">{date}</p>
         <h1>
           {greeting(now.getHours())}, {session.name.split(" ")[0]}
         </h1>
-        {menus.length > 6 || query ? (
-          <label className="md-home-search md-glass md-capsule">
-            <SearchIcon />
-            <input
-              type="search"
-              placeholder="Find an app…"
-              aria-label="Find an app"
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              onKeyDown={(event) => {
-                const target = shown[0] && menuTarget(shown[0]);
-                if (event.key === "Enter" && target) navigate({ to: "/web/$", params: { _splat: target } });
-              }}
-            />
-          </label>
-        ) : null}
       </div>
       <div className="md-home-deck">
         <nav className="md-app-grid md-glass" aria-label="Apps">
@@ -485,13 +580,34 @@ function Home({ menus, loading }: { menus: Menu[]; loading: boolean }) {
 const SIDEBAR_KEY = "modora.sidebar.collapsed";
 const narrow = () => window.matchMedia("(max-width: 860px)").matches;
 
+/** Set once the first page has shown: later pages come in with the route transition. */
+let entered = false;
+
 /** The frame of every page: the top bar, the sidebar of the current app (if any), the
- * stage, the bottom bar on phones, and the room Ora's panel takes when open. */
-function Shell({ path, home = false, children }: { path: Menu[]; home?: boolean; children: ReactNode }) {
+ * stage, the bottom bar on phones, and the room Ora's panel takes when open. A new screen
+ * (`screen`: another action, or a form after a list) rises into place, as in the sample. */
+function Shell({
+  path,
+  home = false,
+  named = false,
+  screen,
+  children,
+}: {
+  path: Menu[];
+  home?: boolean;
+  /** The page's breadcrumbs start with the app's name. */
+  named?: boolean;
+  screen: string;
+  children: ReactNode;
+}) {
   const app = path[0];
   const hasSidebar = Boolean(app?.children.length);
   const [collapsed, setCollapsed] = useState(() => readFlag(SIDEBAR_KEY));
   const [drawer, setDrawer] = useState(false);
+  const [crumbs, setCrumbs] = useState<HTMLElement | null>(null);
+  const [search, setSearch] = useState<HTMLElement | null>(null);
+  const slots = useMemo(() => ({ crumbs, search }), [crumbs, search]);
+  const main = useRef<HTMLElement>(null);
   const ora = useOraOpen();
   const toggleSidebar = () => {
     if (narrow()) setDrawer(!drawer);
@@ -506,27 +622,51 @@ function Shell({ path, home = false, children }: { path: Menu[]; home?: boolean;
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [drawer]);
+  useLayoutEffect(() => {
+    if (!entered) {
+      entered = true;
+      return;
+    }
+    if (prefersReducedMotion() || typeof main.current?.animate !== "function") return;
+    main.current.animate(
+      [
+        { transform: "scale(.97) translateY(10px)", opacity: 0.4 },
+        { transform: "none", opacity: 1 },
+      ],
+      { duration: 450, easing: "cubic-bezier(.2,1.1,.4,1)" },
+    );
+  }, [screen]);
   const classes = ["md-app"];
   if (!hasSidebar) classes.push("md-no-sidebar");
   else if (collapsed) classes.push("md-collapsed");
   if (drawer) classes.push("md-drawer-open");
   const active = path[path.length - 1]?.id;
   return (
-    <div className={classes.join(" ")} data-ora={ora ? "" : undefined}>
-      <Topbar path={path} onToggleSidebar={hasSidebar ? toggleSidebar : undefined} />
-      {app && hasSidebar ? <Sidebar app={app} active={active} onPick={() => setDrawer(false)} /> : null}
-      {drawer ? <div className="md-shell-scrim" aria-hidden="true" onClick={() => setDrawer(false)} /> : null}
-      <main className={home ? "md-main md-home-main" : "md-main"}>{children}</main>
-      {app && hasSidebar ? <BottomBar app={app} active={active} onMenu={() => setDrawer(true)} /> : null}
-      <OraPanel />
-    </div>
+    <ShellSlotsContext.Provider value={slots}>
+      <div className={classes.join(" ")} data-ora={ora ? "" : undefined}>
+        <Topbar
+          path={path}
+          named={named}
+          onToggleSidebar={hasSidebar ? toggleSidebar : undefined}
+          crumbsRef={setCrumbs}
+          searchRef={setSearch}
+        />
+        {app && hasSidebar ? <Sidebar app={app} active={active} onPick={() => setDrawer(false)} /> : null}
+        {drawer ? <div className="md-shell-scrim" aria-hidden="true" onClick={() => setDrawer(false)} /> : null}
+        <main ref={main} className={home ? "md-main md-home-main" : "md-main"}>
+          {children}
+        </main>
+        {app && hasSidebar ? <BottomBar app={app} active={active} onMenu={() => setDrawer(true)} /> : null}
+        <OraPanel />
+      </div>
+    </ShellSlotsContext.Provider>
   );
 }
 
 function HomePage() {
   const menus = useMenus();
   return (
-    <Shell path={[]} home>
+    <Shell path={[]} home screen="home">
       {menus.error ? <div className="md-error">{(menus.error as Error).message}</div> : null}
       <Home menus={menus.data ?? []} loading={menus.isPending} />
     </Shell>
@@ -608,8 +748,10 @@ function ActionPage() {
   };
 
   const action = current?.data;
+  // a new screen: another action, or the form after the list (not the next record)
+  const screen = `${steps.map((s) => s.ref).join("/")}:${step.id !== null ? "form" : (search.view ?? "")}`;
   return (
-    <Shell path={menuPath}>
+    <Shell path={menuPath} screen={screen} named={actions[0]?.data?.name === menuPath[0]?.name}>
       {menus.error ? <div className="md-error">{errorText(menus.error)}</div> : null}
       {current?.error ? (
         <div className="md-error" role="alert">

@@ -5,6 +5,8 @@ import { type Action, type ArchNode, call, type Fields, type ReportAction, repor
 import { evalAttr, evalFlag } from "@modora/expr";
 import {
   Button,
+  ChevronLeftIcon,
+  ChevronRightIcon,
   type ButtonVariant,
   iconFor,
   Menu,
@@ -36,6 +38,9 @@ export interface FormViewProps {
   onBack?: () => void;
   /** The record's name changed (for breadcrumbs). */
   onTitle?: (title: string) => void;
+  /** The record's place among the records the form was opened from: the pager moves to the
+   * one before or after (`delta` -1 or 1), saving unsaved changes first. */
+  pager?: { index: number; count: number; onMove: (delta: number) => void };
   /** Reports of the model, offered in the Print menu of saved records. */
   reports?: ReportAction[];
   /** Shown in a dialog (a relation's record): no chatter, no Print or Delete, and the
@@ -444,6 +449,39 @@ function RecordForm(props: FormViewProps) {
   const statuses = visible.filter((child) => child.tag === "field");
   const reports = record.id && !record.dirty ? (props.reports ?? []) : [];
   const deletable = Boolean(record.id) && props.arch.attrs.delete !== false;
+  const { pager } = props;
+  const move = async (delta: number) => {
+    if (record.dirty && !(await save())) return; // the record stays open with its error
+    pager?.onMove(delta);
+  };
+  const pagerBar =
+    pager && !embedded ? (
+      <div className="md-form-pager md-glass md-capsule" role="group" aria-label="Pager">
+        <span className="md-form-pager-count">
+          {pager.index + 1} / {pager.count}
+        </span>
+        <button
+          type="button"
+          className="md-icon-button"
+          aria-label="Previous record"
+          title="Previous record"
+          disabled={pager.index === 0 || busy}
+          onClick={() => move(-1)}
+        >
+          <ChevronLeftIcon />
+        </button>
+        <button
+          type="button"
+          className="md-icon-button"
+          aria-label="Next record"
+          title="Next record"
+          disabled={pager.index >= pager.count - 1 || busy}
+          onClick={() => move(1)}
+        >
+          <ChevronRightIcon />
+        </button>
+      </div>
+    ) : null;
   return (
     <form
       className={`md-form${embedded ? " md-form-embedded" : ""}${unsaved && !embedded ? " md-form-unsaved" : ""}`}
@@ -467,8 +505,9 @@ function RecordForm(props: FormViewProps) {
             </div>
           ) : null}
         </div>
-      ) : commands.length || statuses.length || reports.length || deletable ? (
+      ) : commands.length || statuses.length || reports.length || deletable || pagerBar ? (
         <div className="md-form-actions">
+          {commands.length || reports.length || deletable ? (
           <div className="md-form-commands md-glass md-capsule" role="toolbar" aria-label="Actions">
             {commands.map((child, i) => (child.tag === "button" ? <ViewButton key={i} node={child} ctx={ctx} fallback="quiet" /> : renderNode(child, ctx, i)))}
             {reports.length ? (
@@ -492,9 +531,11 @@ function RecordForm(props: FormViewProps) {
               </Button>
             ) : null}
           </div>
+          ) : null}
           {statuses.length ? (
             <div className="md-form-status md-glass md-capsule">{statuses.map((child, i) => renderNode(child, ctx, i))}</div>
           ) : null}
+          {pagerBar}
         </div>
       ) : null}
       {record.error || notice ? (

@@ -9,6 +9,7 @@ import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-quer
 import { type ColumnDef, flexRender, getCoreRowModel, useReactTable } from "@tanstack/react-table";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { fieldNodes, readSpec } from "./arch";
 import { Field } from "./field";
 
@@ -25,6 +26,9 @@ export interface ListViewProps {
   domain: unknown[];
   context: Record<string, unknown>;
   groupBy: string[];
+  /** Where the pager goes (the action's toolbar); in a bar of its own above the table when
+   * not given. */
+  pagerTarget?: HTMLElement | null;
   /** Open a record; `ids` are the records of the page, in order. */
   onOpen: (id: number, ids: number[]) => void;
   /** Choosing records (a search in a dialog): the selection is picked, not deleted. */
@@ -101,13 +105,15 @@ function Records(props: ListViewProps & { columns: ArchNode[]; domain: unknown[]
       {
         id: "__select",
         header: () => (
-          <Checkbox
-            round
-            aria-label="Select all"
-            checked={records.length > 0 && selected.size === records.length}
-            indeterminate={selected.size > 0 && selected.size < records.length}
-            onChange={(checked) => setSelected(checked ? new Set(records.map((r) => r.id)) : new Set())}
-          />
+          <span className="md-select-cell">
+            <Checkbox
+              round
+              aria-label="Select all"
+              checked={records.length > 0 && selected.size === records.length}
+              indeterminate={selected.size > 0 && selected.size < records.length}
+              onChange={(checked) => setSelected(checked ? new Set(records.map((r) => r.id)) : new Set())}
+            />
+          </span>
         ),
         cell: ({ row }) => (
           <span className="md-select-cell" onClick={(e) => e.stopPropagation()}>
@@ -208,21 +214,24 @@ function Records(props: ListViewProps & { columns: ArchNode[]; domain: unknown[]
   };
 
   if (query.error) return <div className="md-error" role="alert">{String((query.error as Error).message)}</div>;
+  const pager = (
+    <Pager
+      offset={offset}
+      limit={limit}
+      length={length}
+      onChange={(nextOffset, nextLimit) => {
+        setOffset(nextOffset);
+        setLimit(nextLimit);
+      }}
+    />
+  );
   return (
     <div className="md-list">
-      {!props.nested ? (
-        <div className="md-list-bar">
-          <Pager
-            offset={offset}
-            limit={limit}
-            length={length}
-            onChange={(nextOffset, nextLimit) => {
-              setOffset(nextOffset);
-              setLimit(nextLimit);
-            }}
-          />
-        </div>
-      ) : null}
+      {props.nested ? null : props.pagerTarget ? (
+        createPortal(pager, props.pagerTarget)
+      ) : (
+        <div className="md-list-bar">{pager}</div>
+      )}
       {selected.size > 0 ? (
         <div className="md-selection-bar md-glass md-capsule" role="toolbar" aria-label="Selection">
           <span className="md-selection-count">{selected.size} selected</span>
@@ -272,7 +281,10 @@ function Records(props: ListViewProps & { columns: ArchNode[]; domain: unknown[]
                   onClick={() => onOpen(row.original.id, records.map((r) => r.id))}
                 >
                   {row.getVisibleCells().map((cell) => (
-                    <td key={cell.id} data-empty={isEmpty(row.original[cell.column.id]) || undefined}>
+                    <td
+                      key={cell.id}
+                      data-empty={(cell.column.id !== "__select" && isEmpty(row.original[cell.column.id])) || undefined}
+                    >
                       {flexRender(cell.column.columnDef.cell, cell.getContext())}
                     </td>
                   ))}

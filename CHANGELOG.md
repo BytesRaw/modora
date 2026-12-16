@@ -85,6 +85,16 @@ public APIs and a patch version (0.x.y) only fixes bugs.
   picture and runs axe on it (no serious issue), and opens the same screens in Firefox and
   WebKit. New docs page: the web client, with screenshots.
 - The web client has a tab icon (the Modora mark); browsers no longer ask for `/favicon.ico`.
+- **The top bar, closer to the glass sample:** one trail of where the user is (the app, then
+  the breadcrumbs of the open actions and record) instead of a second one on the stage; the
+  search sits in the middle of the top bar (its tint without the blur; on its own row on
+  phones); the stage's toolbar holds the view's buttons, the list's pager and an icon-only view
+  switcher; a form has a pager through the records of the list or board it was opened from
+  (unsaved changes are saved first); a sun or moon button turns the theme, and the user menu
+  is a popover with the theme and the glass as segmented controls, the profile and logging
+  out. New screens rise into the stage; the light or dark theme spreads from just below the
+  wallpaper's sun or moon with a soft edge (it started near the bottom of the screen).
+  Views fill the top bar through `ShellSlotsContext` of `@modora/core`.
 - **Faster requests:** a verified session or API key is cached per process and checked
   against a session stamp read with the registry sequence (authentication drops from several
   milliseconds to about 0.2 ms per request); pooled PostgreSQL connections are pinged only
@@ -112,6 +122,9 @@ public APIs and a patch version (0.x.y) only fixes bugs.
 - A form saved right after an edit that recomputes other fields (Save clicked while the
   `onchange` call was still running) stayed in edit mode with those fields unsaved; the save
   now waits for the call and sends its result.
+- On phones, list rows shown as cards lost their check box (the selection cell counted as an
+  empty column), and the record's name was squeezed into its place.
+- The list's "select all" check box sat a few pixels left of the rows' check boxes.
 
 ### Added
 - **Loading a provider's models:** *Load models* on an AI provider asks the provider for its

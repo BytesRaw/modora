@@ -46,7 +46,7 @@ test("addresses name the actions opened in turn and survive a reload", async ({ 
   await login(page, "admin", "admin");
   await page.locator(".md-app-tile", { hasText: "Contacts" }).click();
   await expect(page).toHaveURL(/\/web\/contacts$/);
-  await page.locator(".md-switcher").getByText("List", { exact: true }).click();
+  await page.locator(".md-switcher").getByRole("radio", { name: "List" }).click();
   await expect(page).toHaveURL(/\/web\/contacts\?view=list$/);
   await page.locator("tr.md-record", { hasText: "Jonas Weber" }).click();
   await expect(page).toHaveURL(/\/web\/contacts\/\d+$/);
@@ -78,13 +78,71 @@ test("addresses name the actions opened in turn and survive a reload", async ({ 
   await expect(page.getByRole("alert")).toContainText("not found");
 });
 
+test("the trail and the search sit in the top bar; the form's pager walks the list", async ({ page }) => {
+  await login(page, "admin", "admin");
+  await page.goto("/web/contacts?view=list");
+  const navbar = page.locator(".md-navbar");
+  await expect(navbar.locator(".md-breadcrumbs h1")).toHaveText("Contacts");
+  await expect(navbar.getByRole("search")).toBeVisible();
+  await expect(page.locator(".md-main .md-breadcrumbs")).toHaveCount(0); // one trail only
+  // the view switcher shows icons, named for screen readers
+  await expect(page.locator(".md-switcher").getByRole("radio", { name: "Kanban" })).toHaveText("");
+
+  // "select all" lines up with the rows' checkboxes
+  const rows = page.locator("tr.md-record");
+  await expect(rows.first()).toBeVisible();
+  const head = await page.locator("thead .md-select-cell").boundingBox();
+  const cell = await rows.first().locator(".md-select-cell").boundingBox();
+  expect(Math.abs((head?.x ?? 0) - (cell?.x ?? 99))).toBeLessThan(1);
+
+  const names = await rows.locator("td:nth-child(2)").allTextContents();
+  await rows.first().click();
+  await expect(page.locator(".md-form-title")).toHaveText(names[0]);
+  await expect(navbar.locator(".md-breadcrumbs")).toContainText(`Contacts/${names[0]}`);
+  await expect(navbar.getByRole("search")).toHaveCount(0);
+  const pager = page.getByRole("group", { name: "Pager" });
+  await expect(pager).toContainText(`1 / ${names.length}`);
+  await expect(pager.getByRole("button", { name: "Previous record" })).toBeDisabled();
+
+  // unsaved changes are saved before the pager moves on
+  await page.getByLabel("Job position").fill("Pager check");
+  await pager.getByRole("button", { name: "Next record" }).click();
+  await expect(page.locator(".md-form-title")).toHaveText(names[1]);
+  await expect(pager).toContainText(`2 / ${names.length}`);
+  await pager.getByRole("button", { name: "Previous record" }).click();
+  await expect(page.locator(".md-form-title")).toHaveText(names[0]);
+  await expect(page.getByLabel("Job position")).toHaveValue("Pager check");
+  await page.getByLabel("Job position").fill("Operations Manager");
+  await page.getByLabel("Job position").press("Tab");
+  await page.locator(".md-save-bar").getByRole("button", { name: "Save" }).click();
+  await expect(page.locator(".md-save-bar")).toHaveCount(0);
+
+  // the trail's step back returns to the list; opened by its address, a form has no pager
+  await navbar.locator(".md-breadcrumbs").getByRole("button", { name: "Contacts" }).click();
+  await rows.first().click();
+  await expect(page.locator(".md-form-title")).toHaveText(names[0]);
+  await page.reload();
+  await expect(page.locator(".md-form-title")).toHaveText(names[0]);
+  await expect(page.getByRole("group", { name: "Pager" })).toHaveCount(0);
+});
+
+test("the sun and moon button turns the theme", async ({ page }) => {
+  await login(page, "demo", "demo");
+  const html = page.locator("html");
+  const night = await html.evaluate((root) => root.hasAttribute("data-night"));
+  await page.getByRole("button", { name: night ? "Switch to light" : "Switch to dark" }).click();
+  await expect(html).toHaveAttribute("data-theme", night ? "light" : "dark");
+  await page.getByRole("button", { name: night ? "Switch to dark" : "Switch to light" }).click();
+  await expect(html).toHaveAttribute("data-theme", night ? "dark" : "light");
+});
+
 test("the profile changes the user's preferences, theme and password", async ({ page }) => {
   await login(page, "demo", "demo");
   const html = page.locator("html");
 
   // the theme from the user menu applies at once and is kept across reloads
   await page.getByRole("button", { name: "User menu" }).click();
-  await page.getByRole("menuitemradio", { name: "Dark" }).click();
+  await page.getByRole("radio", { name: "Dark" }).click();
   await expect(html).toHaveAttribute("data-theme", "dark");
   await page.reload();
   await expect(html).toHaveAttribute("data-theme", "dark");
@@ -93,14 +151,14 @@ test("the profile changes the user's preferences, theme and password", async ({ 
   // clear or tinted glass, next to the theme
   await expect(html).toHaveAttribute("data-glass", "clear");
   await page.getByRole("button", { name: "User menu" }).click();
-  await page.getByRole("menuitemradio", { name: "Tinted glass" }).click();
+  await page.getByRole("radio", { name: "Tinted", exact: true }).click();
   await expect(html).toHaveAttribute("data-glass", "tinted");
   await page.reload();
   await expect(html).toHaveAttribute("data-glass", "tinted");
 
   // the profile dialog
   await page.getByRole("button", { name: "User menu" }).click();
-  await page.getByRole("menuitem", { name: "My profile" }).click();
+  await page.getByRole("button", { name: "My profile" }).click();
   const dialog = page.getByRole("dialog", { name: "My profile" });
   await expect(dialog).toBeVisible();
   await dialog.getByLabel("Name", { exact: true }).fill("Demo Person");
@@ -121,7 +179,7 @@ test("the profile changes the user's preferences, theme and password", async ({ 
 
   // a theme previewed and cancelled is dropped
   await page.getByRole("button", { name: "User menu" }).click();
-  await page.getByRole("menuitem", { name: "My profile" }).click();
+  await page.getByRole("button", { name: "My profile" }).click();
   await expect(dialog.getByLabel("Notifications")).toHaveValue("digest");
   await dialog.getByText("Dark", { exact: true }).click();
   await expect(html).toHaveAttribute("data-theme", "dark");
@@ -130,7 +188,7 @@ test("the profile changes the user's preferences, theme and password", async ({ 
 
   // password: a mismatch is refused, then changed and changed back
   await page.getByRole("button", { name: "User menu" }).click();
-  await page.getByRole("menuitem", { name: "My profile" }).click();
+  await page.getByRole("button", { name: "My profile" }).click();
   const password = dialog.getByRole("form", { name: "Change password" });
   await password.getByLabel("Current password").fill("demo");
   await password.getByLabel("New password", { exact: true }).fill("demo-2");

@@ -42,6 +42,26 @@
   overflow-x: auto;
   scrollbar-width: none;
 }
+/* the pager: the record's place among those the form was opened from */
+.md-form-pager {
+  flex: none;
+  margin-left: auto;
+  padding: 4px;
+}
+.md-form-status + .md-form-pager {
+  margin-left: 0;
+}
+.md-form-pager-count {
+  padding: 0 8px 0 12px;
+  color: var(--md-muted);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.md-form-pager .md-icon-button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
 .md-form-status .md-steps {
   margin: 0;
 }

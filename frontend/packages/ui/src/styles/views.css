@@ -4,6 +4,8 @@
  * floating bar of the selection; rows become cards on phones). */
 
 /* ---------------------------------------------------------------- control panel */
+/* one row at the top of the stage: the view's buttons, then the pager and the view switcher
+ * (icons); the breadcrumbs and the search sit in the top bar, or here without a shell */
 .md-control-panel {
   display: flex;
   flex-wrap: wrap;
@@ -11,6 +13,10 @@
   justify-content: space-between;
   gap: 10px 16px;
   margin-bottom: 14px;
+}
+.md-control-panel > .md-search {
+  flex-basis: 100%;
+  order: 3;
 }
 .md-breadcrumbs {
   display: flex;
@@ -28,6 +34,7 @@
   letter-spacing: -0.015em;
 }
 .md-crumb {
+  flex: none;
   min-height: 44px;
   padding: 0;
   border: 0;
@@ -38,17 +45,44 @@
 }
 .md-crumb:hover {
   text-decoration: underline;
+  text-underline-offset: 3px;
 }
 .md-crumb:focus-visible {
   outline: 2px solid var(--md-focus);
   outline-offset: 2px;
   border-radius: var(--md-radius-xs);
 }
-.md-breadcrumbs > span[aria-hidden] {
+.md-crumb-sep {
+  flex: none;
   color: var(--md-subtle);
+  font-weight: var(--md-weight-medium);
 }
-.md-breadcrumbs > span:last-child {
+.md-crumb-here {
   font-weight: var(--md-weight-strong);
+}
+/* in the top bar: one line, the earlier crumbs shrink first */
+.md-trail .md-breadcrumbs {
+  flex-wrap: nowrap;
+  font-size: inherit;
+  font-weight: inherit;
+}
+.md-trail .md-breadcrumbs h1 {
+  font-size: inherit;
+  line-height: inherit;
+  letter-spacing: inherit;
+}
+.md-trail .md-crumb {
+  flex: none;
+  max-width: 12em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.md-trail .md-crumb-here {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .md-control-actions {
   display: flex;
@@ -60,13 +94,14 @@
   display: flex;
   gap: 4px;
 }
-.md-control-bar {
-  position: relative;
-  z-index: 3;
+.md-control-end {
   display: flex;
   align-items: center;
-  gap: 10px;
-  margin-bottom: 14px;
+  gap: 8px;
+  margin-left: auto;
+}
+.md-control-pager:empty {
+  display: none;
 }
 .md-switcher {
   flex: none;
@@ -84,6 +119,18 @@
   min-height: 52px;
   padding: 0 4px 0 16px;
   color: var(--md-muted);
+}
+/* in the top bar the capsule sits on the wallpaper, never over content: its tint without
+ * the blur */
+.md-navbar-search .md-searchbox {
+  --md-glass-tint: var(--md-glass-float);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+.md-searchbox > svg {
+  flex: none;
+  width: 20px;
+  height: 20px;
 }
 .md-searchbox:focus-within {
   outline: 3px solid var(--md-focus);
@@ -495,16 +542,8 @@
 }
 
 @media (max-width: 860px) {
-  .md-control-bar {
-    flex-wrap: wrap;
-  }
   .md-search {
-    flex-basis: 100%;
     max-width: none;
-    order: 2;
-  }
-  .md-switcher {
-    margin-left: auto;
   }
   .md-selection-bar {
     bottom: 80px;
@@ -513,6 +552,13 @@
 
 /* phones: rows as cards (the first column bold, the others below it) */
 @media (max-width: 600px) {
+  /* the top bar's trail keeps the last step back and where the user is */
+  .md-trail .md-breadcrumbs > :nth-last-child(n + 4) {
+    display: none;
+  }
+  .md-trail .md-crumb {
+    max-width: 7em;
+  }
   .md-control-panel {
     margin-bottom: 8px;
   }
