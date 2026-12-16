@@ -28,7 +28,7 @@ for (const theme of ["light", "dark"]) {
       });
     }
 
-    test("menu and dialog", async ({ page }) => {
+    test("menu, dialog and confirm", async ({ page }) => {
       await open(page, theme);
       await page.locator('[data-gallery="layers"]').getByRole("button", { name: "Print" }).click();
       const menu = page.getByRole("menu", { name: "Print" });
@@ -39,6 +39,11 @@ for (const theme of ["light", "dark"]) {
       const dialog = page.getByRole("dialog", { name: "Discard changes?" });
       await expect(dialog).toBeVisible();
       await expect(dialog).toHaveScreenshot(`dialog-${theme}.png`);
+      await page.keyboard.press("Escape");
+      await page.getByRole("button", { name: "Delete 3" }).click();
+      const confirm = page.getByRole("alertdialog", { name: "Delete 3 orders?" });
+      await expect(confirm.getByRole("button", { name: "Cancel" })).toBeFocused();
+      await expect(confirm).toHaveScreenshot(`confirm-${theme}.png`);
     });
 
     test("combobox list", async ({ page }) => {

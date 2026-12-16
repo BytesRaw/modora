@@ -7,7 +7,7 @@
 import { type ArchNode, call, type Fields, today, useSession } from "@modora/core";
 import { evalFlag, type Scope } from "@modora/expr";
 import { formatValue, normalize } from "@modora/fields";
-import { Button, cx } from "@modora/ui";
+import { Button, cx, SkeletonCards } from "@modora/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   createContext,
@@ -348,6 +348,7 @@ function Cards({ props, domain, column }: { props: KanbanViewProps; domain: unkn
           onOpen={() => onOpen(record.id, records.map((r) => r.id))}
         />
       ))}
+      {query.isLoading ? <SkeletonCards count={column === undefined ? 8 : 3} /> : null}
       {!query.isLoading && records.length === 0 ? <p className="md-empty">No records</p> : null}
       {query.data && query.data.length > records.length ? (
         <p className="md-more">+{query.data.length - records.length} more</p>

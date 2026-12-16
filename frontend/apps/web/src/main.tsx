@@ -4,7 +4,7 @@ import { installErrorReporting, reportClientError } from "@modora/core";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import { BannerProvider, ToastProvider, Wallpaper } from "@modora/ui";
+import { BannerProvider, ConfirmProvider, ToastProvider, Wallpaper } from "@modora/ui";
 import { App } from "./app";
 import "@modora/ui/src/styles/index.css";
 import { applyGlass, applyTheme, storedGlass, storedTheme } from "./theme";
@@ -30,8 +30,10 @@ if (root) {
       <QueryClientProvider client={client}>
         <ToastProvider>
           <BannerProvider>
-            <Wallpaper />
-            <App />
+            <ConfirmProvider>
+              <Wallpaper />
+              <App />
+            </ConfirmProvider>
           </BannerProvider>
         </ToastProvider>
       </QueryClientProvider>

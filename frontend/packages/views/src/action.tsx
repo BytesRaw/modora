@@ -15,7 +15,7 @@ import {
   viewTypes,
 } from "@modora/core";
 import { evalAttr, type Scope } from "@modora/expr";
-import { Button, DownloadIcon, KanbanIcon, ListIcon, PlusIcon, SegmentedControl, UploadIcon } from "@modora/ui";
+import { Button, DownloadIcon, KanbanIcon, ListIcon, PlusIcon, SegmentedControl, UploadIcon, ViewSkeleton } from "@modora/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Fragment, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -131,7 +131,7 @@ export function ActionView({ action, breadcrumbs = [], view, recordId, onNavigat
   if (descriptions.error) {
     return <div className="md-error" role="alert">{(descriptions.error as Error).message}</div>;
   }
-  if (!descriptions.data || (current !== "form" && favorites.isPending)) return <div className="md-loading">Loading…</div>;
+  if (!descriptions.data || (current !== "form" && favorites.isPending)) return <ViewSkeleton kind={current} />;
   const { views } = descriptions.data;
   const fields = fieldsOf[model] ?? {};
   const settings = current === "form" && views.form?.arch.attrs.settings === true;

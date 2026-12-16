@@ -6,7 +6,6 @@ test("duplicate contacts are found and merged", async ({ page }) => {
   page.on("pageerror", (error) => {
     throw error;
   });
-  page.on("dialog", (dialog) => dialog.accept());
   await page.goto("/web");
   await page.getByLabel("Login").fill("admin");
   await page.getByLabel("Password").fill("admin");
@@ -35,6 +34,9 @@ test("duplicate contacts are found and merged", async ({ page }) => {
   const form = page.getByRole("form", { name: "Merge contacts" });
   await expect(form).toContainText("Merle D.: same email");
   await page.getByRole("button", { name: "Merge", exact: true }).click();
+  const question = page.getByRole("alertdialog", { name: "Merge?" });
+  await expect(question).toContainText("The other contacts are deleted once merged.");
+  await question.getByRole("button", { name: "Merge" }).click();
 
   // back on the kept contact, with the city of the merged one
   await expect(page).toHaveURL(new RegExp(`/web/contacts/${ids[0]}$`));
@@ -45,5 +47,6 @@ test("duplicate contacts are found and merged", async ({ page }) => {
   // removed again (later tests count contacts)
   await page.goto(`/web/contacts/${ids[0]}`);
   await page.getByRole("button", { name: "Delete", exact: true }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();
   await expect(page).toHaveURL(/\/web\/contacts$/);
 });

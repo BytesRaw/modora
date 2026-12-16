@@ -7,6 +7,7 @@
 export * from "./button";
 export * from "./choice";
 export * from "./combobox";
+export * from "./confirm";
 export * from "./cx";
 export * from "./date";
 export * from "./file";

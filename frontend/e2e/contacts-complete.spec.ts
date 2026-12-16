@@ -7,7 +7,6 @@ test("a contact's details are edited, exported and erased", async ({ page }) => 
   page.on("pageerror", (error) => {
     throw error;
   });
-  page.on("dialog", (dialog) => dialog.accept());
   await page.goto("/web");
   await page.getByLabel("Login").fill("admin");
   await page.getByLabel("Password").fill("admin");
@@ -72,6 +71,9 @@ test("a contact's details are edited, exported and erased", async ({ page }) => 
 
   // erased: anonymous, without its addresses and accounts
   await page.getByRole("button", { name: "Erase personal data" }).click();
+  const question = page.getByRole("alertdialog", { name: "Erase this contact's personal data everywhere?" });
+  await expect(question).toContainText("This cannot be undone.");
+  await question.getByRole("button", { name: "Erase personal data" }).click();
   await expect(page.locator(".md-form-title")).toHaveText("Erased contact");
   await expect(page.getByLabel("Phone")).toHaveValue("");
   await page.getByRole("tab", { name: "Addresses" }).click();
@@ -80,5 +82,6 @@ test("a contact's details are edited, exported and erased", async ({ page }) => 
   // removed (later tests count contacts)
   await page.goto(url);
   await page.getByRole("button", { name: "Delete", exact: true }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();
   await expect(page).toHaveURL(/\/web\/contacts$/);
 });

@@ -6,7 +6,6 @@ test("a webhook logs its deliveries and retries a failing endpoint", async ({ pa
   page.on("pageerror", (error) => {
     throw error;
   });
-  page.on("dialog", (dialog) => dialog.accept());
   await page.goto("/web");
   await page.getByLabel("Login").fill("admin");
   await page.getByLabel("Password").fill("admin");
@@ -50,5 +49,6 @@ test("a webhook logs its deliveries and retries a failing endpoint", async ({ pa
   await page.goto("/web/webhooks");
   await page.locator("tr.md-record", { hasText: "CRM sync" }).click();
   await page.getByRole("button", { name: "Delete" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();
   await expect(page.locator("tr.md-record", { hasText: "CRM sync" })).toHaveCount(0);
 });

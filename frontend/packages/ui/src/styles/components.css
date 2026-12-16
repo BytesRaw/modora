@@ -899,6 +899,27 @@ textarea.md-input-control {
 .md-empty-action {
   margin-top: var(--md-space-2);
 }
+/* Skeletons: the shape of what loads, in soft bones with one sheen sweeping across. They fade
+ * in after a moment, so a quick load shows nothing; with reduced motion the sheen stands still. */
+.md-skeleton,
+.md-skeleton-view,
+.md-skeleton-row,
+.md-skeleton-card {
+  --md-bone: light-dark(#0f153012, #ffffff17);
+  --md-bone-shine: light-dark(#ffffffd9, #ffffff1f);
+  animation: md-skeleton-in 260ms var(--md-ease) 140ms both;
+}
+@keyframes md-skeleton-in {
+  from {
+    opacity: 0;
+  }
+}
+/* full width also where the parent sizes itself to its content (a flex row): the bones'
+ * widths are percentages of it */
+.md-skeleton,
+.md-skeleton-view {
+  width: 100%;
+}
 .md-skeleton {
   display: grid;
   gap: 10px;
@@ -908,13 +929,206 @@ textarea.md-input-control {
   display: block;
   height: 14px;
   border-radius: var(--md-radius-full);
-  background: linear-gradient(90deg, var(--md-fill) 0%, color-mix(in srgb, var(--md-fill) 40%, transparent) 50%, var(--md-fill) 100%);
-  background-size: 200% 100%;
-  animation: md-shimmer 1.4s linear infinite;
+  background:
+    linear-gradient(100deg, transparent 30%, var(--md-bone-shine) 50%, transparent 70%) 150% 0 / 200% 100% no-repeat,
+    var(--md-bone);
+  animation: md-shimmer 1.6s var(--md-ease) infinite;
 }
 @keyframes md-shimmer {
+  from {
+    background-position: 150% 0, 0 0;
+  }
   to {
-    background-position: -200% 0;
+    background-position: -50% 0, 0 0;
+  }
+}
+.md-skeleton-dot {
+  display: block;
+  width: 22px;
+  height: 22px;
+  margin: auto;
+  border-radius: 50%;
+  background: var(--md-bone);
+}
+.md-skeleton-row td.md-skeleton-cell {
+  height: 54px;
+}
+.md-skeleton-row .md-skeleton-line {
+  max-width: 260px;
+}
+/* a whole view */
+.md-skeleton-view {
+  min-width: 0;
+}
+.md-skeleton-bar {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 52px;
+  margin-bottom: 14px;
+}
+.md-skeleton-pill {
+  flex: none;
+  width: 116px;
+  height: 48px;
+}
+.md-skeleton-chip {
+  flex: none;
+  width: 84px;
+  height: 18px;
+}
+.md-skeleton-gap {
+  flex: 1;
+}
+.md-skeleton-table td:first-child {
+  border-top: 0;
+}
+.md-skeleton-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 12px;
+}
+.md-skeleton-card {
+  display: grid;
+  gap: 10px;
+  padding: 16px;
+  background: var(--md-surface);
+  border: 1px solid var(--md-line);
+  border-radius: var(--md-radius-lg);
+}
+.md-skeleton-small {
+  height: 10px;
+}
+.md-skeleton-sheet {
+  display: grid;
+  gap: 28px;
+  max-width: 1100px;
+  margin: 0 auto;
+  padding-top: 64px;
+}
+.md-skeleton-title {
+  width: min(340px, 70%);
+  height: 30px;
+  border-radius: var(--md-radius);
+}
+.md-skeleton-groups {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 20px 48px;
+}
+.md-skeleton-group {
+  display: grid;
+  gap: 18px;
+}
+.md-skeleton-pair {
+  display: grid;
+  grid-template-columns: minmax(80px, 34%) 1fr;
+  align-items: center;
+  gap: 16px;
+}
+.md-skeleton-label {
+  height: 12px;
+}
+.md-skeleton-value {
+  height: 16px;
+}
+@media (max-width: 600px) {
+  .md-skeleton-bar .md-skeleton-chip:not(:last-child) {
+    display: none;
+  }
+  .md-skeleton-sheet {
+    padding-top: 8px;
+  }
+  .md-skeleton-pair {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+}
+
+/* ================================================================ confirm dialog */
+.md-confirm {
+  --md-confirm-tone: var(--md-primary);
+  --md-confirm-bg: color-mix(in srgb, var(--md-primary) 14%, transparent);
+  padding: 24px 24px 0;
+}
+.md-confirm-danger {
+  --md-confirm-tone: var(--md-danger);
+  --md-confirm-bg: var(--md-danger-bg);
+}
+.md-confirm-warning {
+  --md-confirm-tone: var(--md-warning);
+  --md-confirm-bg: var(--md-warning-bg);
+}
+.md-confirm-body {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+}
+.md-confirm-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 16px;
+  background: var(--md-confirm-bg);
+  color: var(--md-confirm-tone);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--md-confirm-tone) 18%, transparent);
+  animation: md-confirm-icon 520ms var(--md-ease-spring) 80ms both;
+}
+@keyframes md-confirm-icon {
+  from {
+    transform: scale(0.6) rotate(-8deg);
+    opacity: 0;
+  }
+}
+.md-confirm-text {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  padding-top: 2px;
+}
+.md-confirm-title {
+  margin: 0;
+  font-size: var(--md-text-lg);
+  font-weight: 650;
+  line-height: var(--md-leading-tight);
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+.md-confirm-message {
+  margin: 0;
+  color: var(--md-muted);
+  overflow-wrap: anywhere;
+}
+.md-confirm-error {
+  margin: 4px 0 0;
+  padding: 8px 12px;
+  border-radius: var(--md-radius-sm);
+  background: var(--md-danger-bg);
+  color: var(--md-danger-text);
+  font-size: var(--md-text-sm);
+}
+.md-confirm-actions {
+  margin: 20px -8px 0;
+  padding: 0 0 16px;
+}
+@media (max-width: 600px) {
+  .md-confirm {
+    padding: 22px 18px 0;
+  }
+  .md-confirm-body {
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+  }
+  .md-confirm-actions {
+    flex-direction: column-reverse;
+    margin: 18px 0 0;
+  }
+  .md-confirm-actions .md-btn {
+    flex: none;
+    width: 100%;
   }
 }
 

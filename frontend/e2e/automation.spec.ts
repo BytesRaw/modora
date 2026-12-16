@@ -6,7 +6,6 @@ test("an automation rule acts on new contacts and logs its runs", async ({ page 
   page.on("pageerror", (error) => {
     throw error;
   });
-  page.on("dialog", (dialog) => dialog.accept());
   await page.goto("/web");
   await page.getByLabel("Login").fill("admin");
   await page.getByLabel("Password").fill("admin");
@@ -48,9 +47,11 @@ test("an automation rule acts on new contacts and logs its runs", async ({ page 
   // removed again, with the contact (later tests count contacts)
   await page.goto(contactUrl);
   await page.getByRole("button", { name: "Delete", exact: true }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();
   await expect(page).toHaveURL(/\/web\/contacts$/);
   await page.goto("/web/automation-rules");
   await page.locator("tr.md-record", { hasText: "Tag new people" }).click();
   await page.getByRole("button", { name: "Delete", exact: true }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();
   await expect(page.locator("tr.md-record", { hasText: "Tag new people" })).toHaveCount(0);
 });

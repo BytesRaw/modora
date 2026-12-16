@@ -385,6 +385,31 @@
   overflow: auto;
   overscroll-behavior: contain;
 }
+/* a list on the stage fills it to the bottom: the action and the list become columns, and
+ * the rows' own box takes the height that is left, so only the rows scroll (lists inside
+ * groups and dialogs keep their own height) */
+@media (min-width: 601px) {
+  .md-main:has(> .md-action > .md-list) {
+    display: flex;
+    flex-direction: column;
+  }
+  .md-main > .md-action:has(> .md-list) {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
+  }
+  .md-action > .md-list {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
+  }
+  .md-action > .md-list > .md-scroll {
+    flex: 1;
+    max-height: none;
+  }
+}
 .md-table {
   width: 100%;
   border-collapse: separate;

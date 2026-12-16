@@ -6,7 +6,6 @@ test("a custom field is added, filled, searched and grouped without a restart", 
   page.on("pageerror", (error) => {
     throw error;
   });
-  page.on("dialog", (dialog) => dialog.accept());
   await page.goto("/web");
   await page.getByLabel("Login").fill("admin");
   await page.getByLabel("Password").fill("admin");
@@ -58,6 +57,7 @@ test("a custom field is added, filled, searched and grouped without a restart", 
   await page.goto("/web/custom-fields");
   await page.locator("tr.md-record", { hasText: "Loyalty tier" }).click();
   await page.getByRole("button", { name: "Delete" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();
   await expect(page.locator("tr.md-record", { hasText: "Loyalty tier" })).toHaveCount(0);
   await page.goto("/web/contacts");
   await page.locator(".md-switcher").getByRole("radio", { name: "List" }).click();

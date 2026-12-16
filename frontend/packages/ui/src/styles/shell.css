@@ -785,6 +785,9 @@ a.md-trail-app:hover {
   display: flex;
   justify-content: flex-end;
 }
+.md-notify-loading {
+  padding: 18px 14px;
+}
 .md-notify-empty {
   margin: 0;
   padding: 28px 10px;

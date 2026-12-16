@@ -4,7 +4,7 @@
 import { type ArchNode, call, type Fields, screen, useSession, today } from "@modora/core";
 import { evalFlag, type Scope } from "@modora/expr";
 import { formatNumber, formatValue, normalize } from "@modora/fields";
-import { Button, Checkbox, ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, ChevronUpIcon, CloseIcon, TrashIcon } from "@modora/ui";
+import { Button, Checkbox, ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, ChevronUpIcon, CloseIcon, Skeleton, SkeletonRows, TrashIcon, useConfirm, useToast } from "@modora/ui";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type ColumnDef, flexRender, getCoreRowModel, useReactTable } from "@tanstack/react-table";
 import { useVirtualizer } from "@tanstack/react-virtual";
@@ -85,6 +85,8 @@ function Records(props: ListViewProps & { columns: ArchNode[]; domain: unknown[]
   }, [selected, model, props.nested, props.pick]);
   const [dragging, setDragging] = useState<number | null>(null);
   const client = useQueryClient();
+  const confirm = useConfirm();
+  const toast = useToast();
   const key = ["records", model, "list", domain, order, offset, limit, spec, context];
   const query = useQuery({
     queryKey: key,
@@ -207,10 +209,19 @@ function Records(props: ListViewProps & { columns: ArchNode[]; domain: unknown[]
   };
 
   const removeSelected = async () => {
-    if (!window.confirm(`Delete ${selected.size} record(s)?`)) return;
-    await call(model, "unlink", { ids: [...selected], context });
+    const ids = [...selected];
+    const what = ids.length === 1 ? "this record" : `${ids.length} records`;
+    const deleted = await confirm({
+      title: `Delete ${what}?`,
+      message: "This cannot be undone.",
+      confirmLabel: "Delete",
+      tone: "danger",
+      action: () => call(model, "unlink", { ids, context }),
+    });
+    if (!deleted) return;
     setSelected(new Set());
     client.invalidateQueries({ queryKey: ["records", model] });
+    toast.show({ message: ids.length === 1 ? "Record deleted" : `${ids.length} records deleted`, tone: "success" });
   };
 
   if (query.error) return <div className="md-error" role="alert">{String((query.error as Error).message)}</div>;
@@ -292,6 +303,7 @@ function Records(props: ListViewProps & { columns: ArchNode[]; domain: unknown[]
               );
             })}
             {bottom > 0 ? <tr style={{ height: bottom }} aria-hidden="true" /> : null}
+            {query.isLoading ? <SkeletonRows columns={columns.length} rows={props.nested ? 3 : 10} /> : null}
             {!query.isLoading && records.length === 0 ? (
               <tr>
                 <td colSpan={columns.length + 1} className="md-empty">
@@ -394,6 +406,7 @@ function Groups(props: ListViewProps & { columns: ArchNode[]; level: number; dom
   });
   const [open, setOpen] = useState<Set<number>>(new Set());
   if (query.error) return <div className="md-error" role="alert">{String((query.error as Error).message)}</div>;
+  if (query.isLoading) return <Skeleton lines={level ? 2 : 5} label="Loading groups" className="md-groups-loading" />;
   return (
     <div className="md-groups">
       {(query.data?.groups ?? []).map((group, index) => {

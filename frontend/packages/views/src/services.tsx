@@ -4,7 +4,7 @@
 
 import { call, loadViews, useSession, today } from "@modora/core";
 import { type NamedRecord, type RecordServices, RecordServicesContext } from "@modora/fields";
-import { Button, Dialog } from "@modora/ui";
+import { Button, Dialog, Skeleton } from "@modora/ui";
 import { useQuery } from "@tanstack/react-query";
 import { type ReactNode, useMemo, useState } from "react";
 import { andDomains } from "./arch";
@@ -131,7 +131,7 @@ function EditDialog({ pending, onClose, onSaved }: { pending: Extract<Pending, {
           />
         </RecordServicesProvider>
       ) : (
-        <p className="md-readout">Loading…</p>
+        <Skeleton lines={5} />
       )}
     </Dialog>
   );
@@ -177,7 +177,7 @@ function SearchDialog({ pending, onClose, onPick }: { pending: Extract<Pending, 
           />
         </>
       ) : (
-        <p className="md-readout">Loading…</p>
+        <Skeleton lines={5} />
       )}
     </Dialog>
   );

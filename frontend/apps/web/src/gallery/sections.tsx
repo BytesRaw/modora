@@ -30,6 +30,8 @@ import {
   Select,
   Sheet,
   Skeleton,
+  useConfirm,
+  ViewSkeleton,
   StatBar,
   StatButton,
   StatusPill,
@@ -588,8 +590,10 @@ function Files() {
 function Layers() {
   const [dialog, setDialog] = useState(false);
   const [sheet, setSheet] = useState(false);
+  const confirm = useConfirm();
+  const toast = useToast();
   return (
-    <Section id="layers" title="Popover, Menu, Dialog, Sheet">
+    <Section id="layers" title="Popover, Menu, Dialog, ConfirmDialog, Sheet">
       <State label="Popover">
         <Popover trigger={<Button variant="plain">Open popover</Button>} label="Details">
           <p className="gallery-note">A popover on glass, with any content.</p>
@@ -631,6 +635,36 @@ function Layers() {
           }
         />
       </State>
+      <State label="Confirm (danger, plain, failing action)">
+        <div className="gallery-row">
+          <Button
+            variant="danger"
+            icon={TrashIcon}
+            onClick={async () => {
+              const ok = await confirm({ title: "Delete 3 orders?", message: "This cannot be undone.", confirmLabel: "Delete", tone: "danger" });
+              toast.show(ok ? "Deleted" : "Kept");
+            }}
+          >
+            Delete 3
+          </Button>
+          <Button variant="plain" onClick={() => confirm({ title: "Send the quotation to Bluefin Logistics?", message: "They get it by email with the PDF attached.", confirmLabel: "Send" })}>
+            Send
+          </Button>
+          <Button
+            variant="plain"
+            onClick={() =>
+              confirm({
+                title: "Archive this order?",
+                tone: "warning",
+                confirmLabel: "Archive",
+                action: () => new Promise((_, reject) => setTimeout(() => reject(new Error("The order has open deliveries.")), 900)),
+              })
+            }
+          >
+            Archive (fails)
+          </Button>
+        </div>
+      </State>
       <State label="Sheet">
         <Button variant="plain" onClick={() => setSheet(true)}>
           Open sheet
@@ -646,7 +680,7 @@ function Layers() {
 function Feedback() {
   const toast = useToast();
   return (
-    <Section id="feedback" title="Toast, CountBadge, EmptyState, Skeleton">
+    <Section id="feedback" title="Toast, CountBadge, EmptyState, Skeleton, ViewSkeleton">
       <State label="Toasts">
         <div className="gallery-row">
           <Button variant="plain" onClick={() => toast.show({ message: "Order saved", tone: "success" })}>
@@ -679,6 +713,15 @@ function Feedback() {
       </State>
       <State label="Loading" wide>
         <Skeleton lines={4} />
+      </State>
+      <State label="Loading a list" wide>
+        <ViewSkeleton kind="list" />
+      </State>
+      <State label="Loading a form" wide>
+        <ViewSkeleton kind="form" />
+      </State>
+      <State label="Loading a kanban" wide>
+        <ViewSkeleton kind="kanban" />
       </State>
     </Section>
   );

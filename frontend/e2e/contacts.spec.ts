@@ -132,3 +132,24 @@ test("the selection's floating bar and a typed pager range", async ({ page }) =>
   await page.getByRole("button", { name: "Next page" }).click();
   await expect(page.locator(".md-pager-range")).toHaveText("4-6");
 });
+
+test("the list fills the stage; deleting asks in the client's own dialog", async ({ page }) => {
+  await openContacts(page);
+  const rows = page.locator("tr.md-record");
+  await expect(rows.first()).toBeVisible();
+  const total = await rows.count();
+  // the rows' box reaches the bottom of the stage, less the stage's own padding
+  const stage = await page.locator(".md-main").boundingBox();
+  const box = await page.locator(".md-action > .md-list > .md-scroll").boundingBox();
+  expect(stage && box && stage.y + stage.height - (box.y + box.height)).toBeLessThanOrEqual(40);
+
+  await rows.nth(0).getByRole("checkbox").check();
+  await page.getByRole("toolbar", { name: "Selection" }).getByRole("button", { name: "Delete" }).click();
+  const dialog = page.getByRole("alertdialog", { name: "Delete this record?" });
+  await expect(dialog).toContainText("This cannot be undone.");
+  // a destructive question starts on Cancel: Enter never deletes by accident
+  await expect(dialog.getByRole("button", { name: "Cancel" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(rows).toHaveCount(total);
+});

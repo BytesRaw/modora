@@ -72,6 +72,7 @@ import {
   SidebarIcon,
   SunIcon,
   UserIcon,
+  ViewSkeleton,
 } from "@modora/ui";
 import { AppIcon, Avatar } from "./avatar";
 import { CompanySwitcher } from "./companies";
@@ -758,9 +759,9 @@ function ActionPage() {
           {errorText(current.error)}
         </div>
       ) : !action ? (
-        <div className="md-loading">Loading…</div>
+        <ViewSkeleton kind={step.id !== null ? "form" : (search.view ?? "list")} />
       ) : action.type === "window" ? (
-        <Suspense fallback={<div className="md-loading">Loading…</div>}>
+        <Suspense fallback={<ViewSkeleton kind={step.id !== null ? "form" : (search.view ?? "list")} />}>
         <ActionView
           key={`${last}-${step.ref}`}
           action={action}

@@ -16,6 +16,7 @@ import {
   Popover,
   Tabs,
   useBanner,
+  Skeleton,
   useToast,
 } from "@modora/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -200,7 +201,7 @@ export function Inbox() {
 
 function InboxList({ data, loading, onOpen }: { data?: InboxData; loading: boolean; onOpen: (item: InboxItem) => void }) {
   const client = useQueryClient();
-  if (!data?.items.length) return <p className="md-notify-empty">{loading ? "Loading…" : "Nothing new"}</p>;
+  if (!data?.items.length) return loading ? <Skeleton lines={3} className="md-notify-loading" /> : <p className="md-notify-empty">Nothing new</p>;
   return (
     <>
       {data.unread ? (
@@ -252,7 +253,7 @@ const STATES = [
 function ActivityList({ rows, loading, onOpen }: { rows?: MyActivity[]; loading: boolean; onOpen: (url: string | null) => void }) {
   const client = useQueryClient();
   const toast = useToast();
-  if (!rows?.length) return <p className="md-notify-empty">{loading ? "Loading…" : "No activities"}</p>;
+  if (!rows?.length) return loading ? <Skeleton lines={3} className="md-notify-loading" /> : <p className="md-notify-empty">No activities</p>;
   // per model: how many are late, today and planned; a row opens the model's list
   const models = new Map<string, { label: string; list: string | null; counts: Record<string, number> }>();
   for (const row of rows) {

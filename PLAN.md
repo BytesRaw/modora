@@ -123,13 +123,13 @@ A new look for the whole web client, built as one component library and then app
 | `FileField`, `ImageField` | Name, size, replace, remove, drop area; picture with preview | `binary`, `image` |
 | `Avatar` | Picture or initials, with a presence dot | users, contacts, chatter |
 | `StatButton` | Icon, count and label that open related records | form |
-| `Popover`, `Menu`, `Dialog`, `Sheet` | Floating layers; a dialog becomes a sheet on phones | Print, filters, user menu, dialogs |
+| `Popover`, `Menu`, `Dialog`, `Sheet`, `ConfirmDialog` | Floating layers; a dialog becomes a sheet on phones; the question before an action | Print, filters, user menu, dialogs, delete |
 | `Toast`, `Banner`, `CountBadge`, `NotificationPanel` | Short confirmations, arriving notifications, counters, the bell's panel | notifications |
 | `Composer`, `MessageBubble`, `NoteBubble`, `ActivityCard` | Writing and reading in the chatter | chatter, Ora |
 | `AppTile`, `TopBar`, `SideNav`, `BottomBar` | The frame of the client | shell |
 | `KanbanColumn`, `KanbanCard`, `CalendarGrid` | Boards and the calendar (the calendar view itself is P13.3) | kanban, calendar |
 | `Orb`, `ConfirmCard` | The assistant's mark and its proposed changes | Ora |
-| `EmptyState`, `Skeleton` | Nothing here yet, and loading | every view |
+| `EmptyState`, `Skeleton`, `ViewSkeleton` | Nothing here yet, and the shape of what loads | every view |
 
 ## P13: Client: analysis views and productivity (Milestone M8)
 The view types ARCHITECTURE §6.4 lists as phase 2, plus what makes daily work fast. Every new view is a metadata interpreter like the others, reads with a constant number of calls, and works with view inheritance. They are built from the components of P16, with `design/glass/index.html` as the sample for their look.

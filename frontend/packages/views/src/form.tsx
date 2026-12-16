@@ -17,6 +17,10 @@ import {
   StatButton,
   Tabs,
   TrashIcon,
+  type ConfirmOptions,
+  useConfirm,
+  useToast,
+  ViewSkeleton,
 } from "@modora/ui";
 import { type ReactNode, useEffect, useState } from "react";
 import { Chatter } from "./chatter";
@@ -343,7 +347,7 @@ function SettingsForm(props: FormViewProps) {
       setBusy(false);
     }
   };
-  if (record.loading && !Object.keys(record.values).length) return <div className="md-loading">Loading…</div>;
+  if (record.loading && !Object.keys(record.values).length) return <ViewSkeleton kind="form" />;
   const ctx: Ctx = { props, record, runButton: () => undefined };
   return (
     <form
@@ -375,6 +379,18 @@ function SettingsForm(props: FormViewProps) {
   );
 }
 
+/** The question a button's `confirm` text asks: "Question? What follows." is split into the
+ * title and the message; a plain statement becomes the message under "<Label>?". Words of
+ * destruction (deleted, erased, cannot be undone) make it a danger question. */
+function buttonQuestion(node: ArchNode): ConfirmOptions {
+  const text = String(node.attrs.confirm).trim();
+  const label = String(node.attrs.string ?? "Confirm");
+  const ask = text.indexOf("?");
+  const [title, message] = ask >= 0 ? [text.slice(0, ask + 1), text.slice(ask + 1).trim()] : [`${label}?`, text];
+  const danger = /undone|delet|eras|remov/i.test(text);
+  return { title, message: message || undefined, confirmLabel: label, tone: danger ? "danger" : "primary" };
+}
+
 export function FormView(props: FormViewProps) {
   if (props.arch.attrs.settings === true) return <SettingsForm {...props} />;
   return <RecordForm {...props} />;
@@ -382,6 +398,8 @@ export function FormView(props: FormViewProps) {
 
 function RecordForm(props: FormViewProps) {
   const record = useFormRecord(props);
+  const confirm = useConfirm();
+  const toast = useToast();
   const [busy, setBusy] = useState(false);
   const title = record.values.display_name || (record.id ? "" : "New");
   const { onTitle } = props;
@@ -399,7 +417,7 @@ function RecordForm(props: FormViewProps) {
   };
 
   const runButton = async (node: ArchNode) => {
-    if (node.attrs.confirm && !window.confirm(node.attrs.confirm)) return;
+    if (node.attrs.confirm && !(await confirm(buttonQuestion(node)))) return;
     setNotice(null);
     const id = await save();
     if (!id) return;
@@ -425,7 +443,7 @@ function RecordForm(props: FormViewProps) {
     setNotice(failure); // after the reload, which clears the record's own error
   };
 
-  if (record.loading && !Object.keys(record.values).length) return <div className="md-loading">Loading…</div>;
+  if (record.loading && !Object.keys(record.values).length) return <ViewSkeleton kind="form" />;
   const { embedded } = props;
   const stats = statButtonsOf(props.arch);
   const head = (
@@ -439,8 +457,16 @@ function RecordForm(props: FormViewProps) {
   const unsaved = record.dirty || !record.id;
   const discard = () => (record.id ? record.discard() : props.onBack?.());
   const remove = async () => {
-    if (!window.confirm("Delete this record?")) return;
-    await record.remove();
+    const name = record.values.display_name;
+    const deleted = await confirm({
+      title: name ? `Delete “${name}”?` : "Delete this record?",
+      message: "This cannot be undone.",
+      confirmLabel: "Delete",
+      tone: "danger",
+      action: () => record.remove(),
+    });
+    if (!deleted) return;
+    toast.show({ message: name ? `“${name}” deleted` : "Record deleted", tone: "success" });
     props.onSaved?.(null);
   };
   const header = props.arch.children.find((node) => node.tag === "header" && !evalFlag(node.attrs.invisible, record.scope));

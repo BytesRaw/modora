@@ -8,7 +8,7 @@
 
 import "@modora/fields";
 import "@modora/ui/src/styles/index.css";
-import { applyGlass, applyTheme, type Glass, type Theme, ToastProvider, Wallpaper } from "@modora/ui";
+import { applyGlass, applyTheme, ConfirmProvider, type Glass, type Theme, ToastProvider, Wallpaper } from "@modora/ui";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import "./gallery.css";
@@ -23,8 +23,10 @@ if (root) {
   createRoot(root).render(
     <StrictMode>
       <ToastProvider>
-        <Wallpaper />
-        <Gallery />
+        <ConfirmProvider>
+          <Wallpaper />
+          <Gallery />
+        </ConfirmProvider>
       </ToastProvider>
     </StrictMode>,
   );
