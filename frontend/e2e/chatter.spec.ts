@@ -104,6 +104,11 @@ test("the chatter by keyboard alone", async ({ page }) => {
     await page.keyboard.press("Enter");
     await expect(page.locator(".md-message-note", { hasText: "Typed note" })).toBeVisible();
 
+    // the kinds answer late (as on a busy server): the composer still opens with them
+    await page.route("**/rpc/mail.activity.kind/search_read", async (route) => {
+      await new Promise((done) => setTimeout(done, 800));
+      await route.continue();
+    });
     await modes.getByRole("button", { name: "Log note" }).focus();
     await page.keyboard.press("ArrowRight");
     await expect(modes.getByRole("button", { name: "Activity" })).toBeFocused();

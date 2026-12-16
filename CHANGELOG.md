@@ -125,6 +125,8 @@ public APIs and a patch version (0.x.y) only fixes bugs.
 - On phones, list rows shown as cards lost their check box (the selection cell counted as an
   empty column), and the record's name was squeezed into its place.
 - The list's "select all" check box sat a few pixels left of the rows' check boxes.
+- The activity composer opened before its kinds had loaded: the row of kinds popped in above
+  the focused summary, and Shift+Tab pressed meanwhile skipped it. It now opens with them.
 
 ### Added
 - **Loading a provider's models:** *Load models* on an AI provider asks the provider for its

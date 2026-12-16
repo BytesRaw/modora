@@ -348,7 +348,9 @@ export function Chatter({ model, id, context }: ChatterProps) {
           </div>
         </div>
       ) : null}
-      {planning ? (
+      {/* shown with its kinds (loaded when it opens): the row of kinds does not pop in above
+          the focused summary, and Shift+Tab from the summary reaches them */}
+      {planning && !kinds.isPending ? (
         <div className="md-composer md-composer-activity" role="group" aria-label={editing ? "Edit the activity" : "New activity"}>
           {kindChoices.length ? (
             <ToggleBar
