@@ -147,6 +147,8 @@ public APIs and a patch version (0.x.y) only fixes bugs.
 - The choices of the search panel were announced as menu items without a menu; they are check
   boxes now.
 - The view attributes `edit=False` (forms) and `delete=False` (lists) had no effect in the client.
+- A card moved by keyboard could lose the focus when the board was slow to draw it in its new
+  column.
 - A card dragged to a column that the server refuses went back without a word; the reason shows.
 - Closing the search panel and typing a search at once lost the focus to the panel's button,
   so that Enter opened the panel again.

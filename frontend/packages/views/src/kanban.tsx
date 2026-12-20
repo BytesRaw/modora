@@ -526,6 +526,14 @@ export function KanbanView(props: KanbanViewProps) {
   );
 }
 
-function focusCard(id: number) {
-  requestAnimationFrame(() => document.querySelector<HTMLElement>(`.md-card[data-id="${id}"]`)?.focus());
+/** Focus the card for a while: the board may draw it again in its new column a few frames
+ * later, and the copy focused first goes away with the focus. Stops when the user moves on. */
+function focusCard(id: number, frames = 30) {
+  requestAnimationFrame(() => {
+    const card = document.querySelector<HTMLElement>(`.md-card[data-id="${id}"]`);
+    const active = document.activeElement;
+    if (active && active !== document.body && active !== card && !(active as HTMLElement).matches?.(`.md-card[data-id="${id}"]`)) return;
+    if (card && active !== card) card.focus();
+    if (frames > 1) focusCard(id, frames - 1);
+  });
 }
