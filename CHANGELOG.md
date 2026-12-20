@@ -95,6 +95,18 @@ public APIs and a patch version (0.x.y) only fixes bugs.
   out. New screens rise into the stage; the light or dark theme spreads from just below the
   wallpaper's sun or moon with a soft edge (it started near the bottom of the screen).
   Views fill the top bar through `ShellSlotsContext` of `@modora/core`.
+- **Search menus with Ctrl+K** (P13.8, first part): `Ctrl+K` (`⌘K`) or the magnifier in the
+  top bar finds any menu the user may open, in every app, by its name or the names above it.
+  New component `CommandPalette`.
+- **Lists keep what you set** (P13.11): going back with the browser's button or a breadcrumb,
+  or reloading, finds a list or board with its filters, groupings, sorting, page, open groups
+  and scrolled place; opening a menu starts afresh. Another search now starts at its first
+  page. Addon views can keep values the same way with `useKept` of `@modora/core`.
+- **Custom filters and groups** (P13.11): the search panel builds filters from rules (field,
+  condition, value; all or any) and groups by any stored field, dates by year, quarter, month,
+  week or day. Both combine with the view's own filters and are saved with favourites. Groups
+  of dates show as "December 2026" or "Q4 2026", groups of yes/no fields as Yes and No.
+  `fields_get` describes whether a field is `searchable`.
 - **Faster requests:** a verified session or API key is cached per process and checked
   against a session stamp read with the registry sequence (authentication drops from several
   milliseconds to about 0.2 ms per request); pooled PostgreSQL connections are pinged only
@@ -125,6 +137,14 @@ public APIs and a patch version (0.x.y) only fixes bugs.
 - On phones, list rows shown as cards lost their check box (the selection cell counted as an
   empty column), and the record's name was squeezed into its place.
 - The list's "select all" check box sat a few pixels left of the rows' check boxes.
+- Suggestion lists, date pickers and menus opened inside a dialog showed beneath it; they are
+  now above it.
+- The choices of the search panel were announced as menu items without a menu; they are check
+  boxes now.
+- Closing the search panel and typing a search at once lost the focus to the panel's button,
+  so that Enter opened the panel again.
+- The fields every record has are labelled Created by, Created, Changed by and Changed
+  (they read "Create uid", "Create date" and so on in exports and filters).
 - The activity composer opened before its kinds had loaded: the row of kinds popped in above
   the focused summary, and Shift+Tab pressed meanwhile skipped it. It now opens with them.
 

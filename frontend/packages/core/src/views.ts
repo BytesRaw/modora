@@ -16,6 +16,8 @@ export interface FieldInfo {
   required: boolean;
   readonly: boolean;
   store: boolean;
+  /** Usable in a domain: stored, or computed with a search method. */
+  searchable?: boolean;
   sortable: boolean;
   groupable: boolean;
   /** Changing it in a form may change other fields (the form calls `onchange`). */

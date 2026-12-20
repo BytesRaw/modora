@@ -2,6 +2,7 @@
 /** The logged-in user: session info, login and logout (`/web/session/*`). */
 
 import { createContext, type ReactNode, useContext } from "react";
+import { forgetScreens } from "./memory";
 import { call, connection, jsonRequest, RpcError } from "./rpc";
 
 /** The colour scheme of the web client; `system` follows the device. */
@@ -190,6 +191,7 @@ export async function registerPasskey(name: string): Promise<{ id: number; name:
 export async function logout(): Promise<void> {
   await jsonRequest("/web/session/logout", {});
   connection.csrfToken = "";
+  forgetScreens();
 }
 
 export async function listDatabases(): Promise<string[]> {

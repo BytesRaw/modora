@@ -192,6 +192,19 @@
 .md-facet button:hover {
   color: var(--md-text);
 }
+.md-facet .md-facet-edit {
+  display: block;
+  width: auto;
+  max-width: 260px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: inherit;
+  font: inherit;
+}
+.md-facet .md-facet-edit:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
 .md-search-input {
   flex: 1;
   min-width: 80px;
@@ -311,6 +324,24 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+/* a period that does not fit beside its field's name goes below it */
+.md-own-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0 4px;
+}
+.md-own-group .md-search-choice {
+  flex: 1 1 auto;
+  width: auto;
+  max-width: 100%;
+  padding-right: 0;
+}
+.md-custom-group {
+  margin-top: 8px;
+  padding: 0 4px;
+}
 .md-favorite {
   display: flex;
   align-items: center;
@@ -325,6 +356,48 @@
   gap: 8px;
   margin-top: 8px;
   padding: 0 4px;
+}
+
+/* the custom filter's rules: field, condition, value, remove */
+.md-filter-form {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+}
+.md-filter-rule {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 0.8fr) minmax(0, 1.4fr) auto;
+  align-items: start;
+  gap: 8px;
+  width: 100%;
+}
+.md-filter-value {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.md-filter-value > * {
+  flex: 1;
+  min-width: 0;
+}
+/* tags have no frame of their own: here they look like the other inputs */
+.md-filter-value > .md-chip-input {
+  padding: 4px 6px;
+  border-radius: var(--md-radius-sm);
+  background: var(--md-fill);
+}
+.md-filter-value > .md-chip-input .md-chip-combobox,
+.md-filter-value > .md-chip-input .md-chip-combobox:focus-within {
+  background: none;
+}
+.md-filter-value > .md-chip-input:focus-within {
+  background: var(--md-surface);
+  box-shadow: inset 0 0 0 2px var(--md-primary);
+}
+.md-filter-value > span[aria-hidden] {
+  flex: none;
 }
 
 /* ---------------------------------------------------------------- the list */
@@ -775,5 +848,18 @@
   .md-card-floating,
   .md-card-lifted {
     transform: none;
+  }
+}
+
+@media (max-width: 720px) {
+  .md-filter-rule {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  }
+  .md-filter-rule > .md-filter-value {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+  .md-filter-value:empty {
+    display: none;
   }
 }

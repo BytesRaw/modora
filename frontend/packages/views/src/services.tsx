@@ -2,7 +2,7 @@
 /** The record services relation widgets use (`@modora/fields`' `useRecordServices`): a
  * record's form in a dialog, and a search for records in a dialog. */
 
-import { call, loadViews, useSession, today } from "@modora/core";
+import { call, loadViews, ScreenMemoryContext, useSession, today } from "@modora/core";
 import { type NamedRecord, type RecordServices, RecordServicesContext } from "@modora/fields";
 import { Button, Dialog, Skeleton } from "@modora/ui";
 import { useQuery } from "@tanstack/react-query";
@@ -67,6 +67,8 @@ export function RecordServicesProvider({ children, onOpenRecord }: { children: R
   return (
     <RecordServicesContext.Provider value={services}>
       {children}
+      {/* a dialog is a screen of its own: it neither uses nor changes what the page keeps */}
+      <ScreenMemoryContext.Provider value={null}>
       {pending?.kind === "edit" ? (
         <EditDialog
           pending={pending}
@@ -87,6 +89,7 @@ export function RecordServicesProvider({ children, onOpenRecord }: { children: R
           }}
         />
       ) : null}
+      </ScreenMemoryContext.Provider>
     </RecordServicesContext.Provider>
   );
 }

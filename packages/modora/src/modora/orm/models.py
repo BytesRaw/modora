@@ -55,6 +55,13 @@ __all__ = [
 
 PREFETCH_MAX = f.PREFETCH_MAX
 MAGIC_FIELDS = ("create_uid", "create_date", "write_uid", "write_date")
+#: What they are called where users pick fields (custom filters and groups, exports).
+MAGIC_LABELS = {
+    "create_uid": "Created by",
+    "create_date": "Created",
+    "write_uid": "Changed by",
+    "write_date": "Changed",
+}
 _definition_counter = itertools.count()  # orders model definitions by creation
 _AGGREGATES = {"sum", "avg", "min", "max", "count", "count_distinct", "bool_and", "bool_or"}
 

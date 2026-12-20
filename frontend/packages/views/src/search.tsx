@@ -1,12 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
 /** The search view interpreter: a search box with facets, filters and group-bys. */
 
-import { type ArchNode, call, type Fields } from "@modora/core";
+import { type ArchNode, call, type Fields, useKept } from "@modora/core";
 import { evalAttr, evalFlag, type Scope } from "@modora/expr";
-import { Button, Checkbox, CheckIcon, CloseIcon, FilterIcon, SearchIcon, StarIcon, TextInput } from "@modora/ui";
+import { Button, Checkbox, CheckIcon, CloseIcon, FilterIcon, PlusIcon, SearchIcon, Select, StarIcon, TextInput } from "@modora/ui";
 import * as Popover from "@radix-ui/react-popover";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { andDomains, orDomains } from "./arch";
+import { type CustomFilter, CustomFilterDialog, filterableFields, filterDomain, filterLabel, labelled } from "./custom-filter";
+import { defaultSpec, isDate, PERIODS, specLabel } from "./groups";
 
 export interface SearchState {
   domain: unknown[];
@@ -29,6 +31,7 @@ type Facet =
   | { kind: "field"; name: string; label: string; values: string[] }
   | { kind: "filter"; group: number; names: string[]; labels: string[] }
   | { kind: "groupby"; specs: string[]; labels: string[] }
+  | { kind: "custom"; filter: CustomFilter }
   | { kind: "favorite"; favorite: Favorite };
 
 export interface SearchViewProps {
@@ -67,7 +70,10 @@ export function SearchView({ arch, fields, scope, defaults = [], onChange, favor
   const [text, setText] = useState("");
   const [active, setActive] = useState(0);
   const current = useRef<SearchState>({ domain: [], groupBy: [], context: {} });
-  const [facets, setFacets] = useState<Facet[]>(() => {
+  const [panel, setPanel] = useState(false);
+  // the custom filter being written: a new one, or that of a facet
+  const [editing, setEditing] = useState<{ facet: Facet | null } | null>(null);
+  const [facets, setFacets] = useKept<Facet[]>("facets", () => {
     const preferred = favorites?.items.find((item) => item.is_default);
     if (preferred) return [{ kind: "favorite", favorite: preferred }];
     const initial: Facet[] = [];
@@ -87,7 +93,8 @@ export function SearchView({ arch, fields, scope, defaults = [], onChange, favor
 
   const visibleFields = fieldNodes.filter((node) => fields[node.attrs.name] && !evalFlag(node.attrs.invisible, scope));
 
-  useEffect(() => {
+  // before the browser paints, so the records never load without the search
+  useLayoutEffect(() => {
     const domains: unknown[][] = [];
     const groupBy: string[] = [];
     let context: Record<string, unknown> = {};
@@ -113,6 +120,8 @@ export function SearchView({ arch, fields, scope, defaults = [], onChange, favor
           if (ctx && typeof ctx === "object") context = { ...context, ...(ctx as object) };
         }
         domains.push(orDomains(parts));
+      } else if (facet.kind === "custom") {
+        domains.push(filterDomain(facet.filter, fields));
       } else if (facet.kind === "favorite") {
         const saved = facet.favorite;
         if (Array.isArray(saved.domain) && saved.domain.length) domains.push(saved.domain);
@@ -155,28 +164,28 @@ export function SearchView({ arch, fields, scope, defaults = [], onChange, favor
     });
   };
 
-  const toggleGroupBy = (node: ArchNode) => {
-    const spec = node.attrs.field as string;
-    const label = node.attrs.string ?? fields[spec]?.string ?? spec;
+  const groupName = (spec: string): string => groupBys.find((g) => g.attrs.field === spec)?.attrs.string ?? specLabel(fields, spec);
+  /** Change the groupings (the first one is the outermost). */
+  const changeGroups = (change: (specs: string[]) => string[]) =>
     setFacets((current) => {
       const facet = current.find((f) => f.kind === "groupby");
-      if (!facet || facet.kind !== "groupby") return [...current, { kind: "groupby", specs: [spec], labels: [label] }];
-      const has = facet.specs.includes(spec);
-      const specs = has ? facet.specs.filter((s) => s !== spec) : [...facet.specs, spec];
-      const labels = specs.map((s) => {
-        const n = groupBys.find((g) => g.attrs.field === s);
-        return n?.attrs.string ?? fields[s]?.string ?? s;
-      });
-      if (!specs.length) return current.filter((f) => f !== facet);
-      return current.map((f) => (f === facet ? { ...facet, specs, labels } : f));
+      const specs = [...new Set(change(facet?.kind === "groupby" ? facet.specs : []))];
+      const next: Facet = { kind: "groupby", specs, labels: specs.map(groupName) };
+      if (!facet) return specs.length ? [...current, next] : current;
+      return specs.length ? current.map((f) => (f === facet ? next : f)) : current.filter((f) => f !== facet);
     });
-  };
+  const toggleGroup = (spec: string) =>
+    changeGroups((specs) => (specs.includes(spec) ? specs.filter((s) => s !== spec) : [...specs, spec]));
 
   const activeFavorite = facets.reduce<number | null>((id, f) => (f.kind === "favorite" ? f.favorite.id : id), null);
   const isActiveFilter = (name: string) => facets.some((f) => f.kind === "filter" && f.names.includes(name));
-  const isActiveGroup = (spec: string) => facets.some((f) => f.kind === "groupby" && f.specs.includes(spec));
+  const activeGroups = facets.flatMap((f) => (f.kind === "groupby" ? f.specs : []));
+  // groupings the view does not offer itself: fields the user picked
+  const ownGroups = activeGroups.filter((spec) => !groupBys.some((node) => node.attrs.field === spec));
+  const groupable = useMemo(() => labelled(fields, (name, field) => field.groupable && name !== "id"), [fields]);
+  const filterable = useMemo(() => filterableFields(fields).length > 0, [fields]);
 
-  const hasPanel = Boolean(filters.length || groupBys.length || favorites);
+  const hasPanel = Boolean(filters.length || groupBys.length || filterable || groupable.length || favorites);
   return (
     <div className="md-search" role="search">
       <div className="md-searchbox md-glass md-capsule">
@@ -189,7 +198,7 @@ export function SearchView({ arch, fields, scope, defaults = [], onChange, favor
               <span className="md-facet-kind">
                 {facet.kind === "field" ? (
                   facet.label
-                ) : facet.kind === "filter" ? (
+                ) : facet.kind === "filter" || facet.kind === "custom" ? (
                   <FilterIcon size={14} />
                 ) : facet.kind === "favorite" ? (
                   <StarIcon size={14} />
@@ -197,13 +206,24 @@ export function SearchView({ arch, fields, scope, defaults = [], onChange, favor
                   "Group by"
                 )}
               </span>
-              <span className="md-facet-text">
-                {facet.kind === "field"
-                  ? facet.values.join(" or ")
-                  : facet.kind === "favorite"
-                    ? facet.favorite.name
-                    : facet.labels.join(facet.kind === "filter" ? " or " : " > ")}
-              </span>
+              {facet.kind === "custom" ? (
+                <button
+                  type="button"
+                  className="md-facet-edit"
+                  title={`${filterLabel(facet.filter, fields)} (change)`}
+                  onClick={() => setEditing({ facet })}
+                >
+                  {filterLabel(facet.filter, fields)}
+                </button>
+              ) : (
+                <span className="md-facet-text">
+                  {facet.kind === "field"
+                    ? facet.values.join(" or ")
+                    : facet.kind === "favorite"
+                      ? facet.favorite.name
+                      : facet.labels.join(facet.kind === "filter" ? " or " : " > ")}
+                </span>
+              )}
               <button type="button" aria-label="Remove facet" onClick={() => setFacets(facets.filter((f) => f !== facet))}>
                 <CloseIcon size={14} />
               </button>
@@ -230,7 +250,7 @@ export function SearchView({ arch, fields, scope, defaults = [], onChange, favor
           }}
         />
         {hasPanel ? (
-          <Popover.Root>
+          <Popover.Root open={panel} onOpenChange={setPanel}>
             <Popover.Trigger className="md-icon-button" aria-label="Filters and grouping" title="Filters and grouping">
               <FilterIcon />
             </Popover.Trigger>
@@ -241,8 +261,12 @@ export function SearchView({ arch, fields, scope, defaults = [], onChange, favor
                 sideOffset={10}
                 collisionPadding={8}
                 aria-label="Filters and grouping"
+                onCloseAutoFocus={(event) => {
+                  // it comes a moment after closing: leave a user who is typing a search already
+                  if (document.activeElement && document.activeElement !== document.body) event.preventDefault();
+                }}
               >
-                {filters.length ? (
+                {filters.length || filterable ? (
                   <div className="md-search-column">
                     <h4>
                       <FilterIcon size={16} /> Filters
@@ -255,16 +279,64 @@ export function SearchView({ arch, fields, scope, defaults = [], onChange, favor
                         </Choice>
                       </div>
                     ))}
+                    {filterable ? (
+                      <>
+                        {filters.length ? <hr /> : null}
+                        <button
+                          type="button"
+                          className="md-search-choice"
+                          onClick={() => {
+                            setPanel(false);
+                            setEditing({ facet: null });
+                          }}
+                        >
+                          <span className="md-search-check" aria-hidden="true">
+                            <PlusIcon size={16} />
+                          </span>
+                          <span className="md-search-choice-label">Custom filter…</span>
+                        </button>
+                      </>
+                    ) : null}
                   </div>
                 ) : null}
-                {groupBys.length ? (
+                {groupBys.length || groupable.length ? (
                   <div className="md-search-column">
                     <h4>Group by</h4>
                     {groupBys.map((node) => (
-                      <Choice key={node.attrs.name} checked={isActiveGroup(node.attrs.field)} onClick={() => toggleGroupBy(node)}>
-                        {node.attrs.string ?? fields[node.attrs.field]?.string ?? node.attrs.field}
+                      <Choice key={node.attrs.name} checked={activeGroups.includes(node.attrs.field)} onClick={() => toggleGroup(node.attrs.field)}>
+                        {groupName(node.attrs.field)}
                       </Choice>
                     ))}
+                    {ownGroups.map((spec) => {
+                      const [name, period] = spec.split(":");
+                      return (
+                        <div key={name} className="md-own-group">
+                          <Choice checked onClick={() => toggleGroup(spec)}>
+                            {fields[name]?.string ?? name}
+                          </Choice>
+                          {isDate(fields[name]) ? (
+                            <Select
+                              block={false}
+                              aria-label={`Period of ${fields[name]?.string ?? name}`}
+                              value={period ?? "day"}
+                              options={PERIODS}
+                              onChange={(next) => next && changeGroups((specs) => specs.map((s) => (s === spec ? `${name}:${next}` : s)))}
+                            />
+                          ) : null}
+                        </div>
+                      );
+                    })}
+                    {groupable.length ? (
+                      <div className="md-custom-group">
+                        <Select
+                          aria-label="Custom group"
+                          value={null}
+                          placeholder="Custom group…"
+                          options={groupable.filter(({ value }) => !activeGroups.some((spec) => spec.split(":")[0] === value))}
+                          onChange={(name) => name && changeGroups((specs) => [...specs, defaultSpec(fields, name)])}
+                        />
+                      </div>
+                    ) : null}
                   </div>
                 ) : null}
                 {favorites ? (
@@ -277,6 +349,7 @@ export function SearchView({ arch, fields, scope, defaults = [], onChange, favor
                       )
                     }
                     current={() => current.current}
+                    onSave={(favorite) => setFacets([{ kind: "favorite", favorite }])}
                   />
                 ) : null}
               </Popover.Content>
@@ -284,6 +357,19 @@ export function SearchView({ arch, fields, scope, defaults = [], onChange, favor
           </Popover.Root>
         ) : null}
       </div>
+      {editing ? (
+        <CustomFilterDialog
+          fields={fields}
+          first={visibleFields[0]?.attrs.name}
+          filter={editing.facet?.kind === "custom" ? editing.facet.filter : undefined}
+          onClose={() => setEditing(null)}
+          onApply={(filter) => {
+            const facet: Facet = { kind: "custom", filter };
+            setFacets((all) => (editing.facet ? all.map((f) => (f === editing.facet ? facet : f)) : [...all, facet]));
+            setEditing(null);
+          }}
+        />
+      ) : null}
       {text ? (
         <ul className="md-search-suggestions md-glass md-glass-float" role="listbox" aria-label="Search in">
           {visibleFields.map((node, i) => (
@@ -312,7 +398,7 @@ export function SearchView({ arch, fields, scope, defaults = [], onChange, favor
 /** A filter, group-by or favourite of the panel: a check mark when active. */
 function Choice({ checked, onClick, children }: { checked: boolean; onClick: () => void; children: React.ReactNode }) {
   return (
-    <button type="button" role="menuitemcheckbox" aria-checked={checked} className="md-search-choice" onClick={onClick}>
+    <button type="button" role="checkbox" aria-checked={checked} className="md-search-choice" onClick={onClick}>
       <span className="md-search-check" aria-hidden="true">
         {checked ? <CheckIcon size={16} /> : null}
       </span>
@@ -328,11 +414,14 @@ function FavoritesPanel({
   active,
   onApply,
   current,
+  onSave,
 }: {
   favorites: NonNullable<SearchViewProps["favorites"]>;
   active: number | null;
   onApply: (favorite: Favorite) => void;
   current: () => SearchState;
+  /** The search was saved: it is the favourite now. */
+  onSave: (favorite: Favorite) => void;
 }) {
   const [name, setName] = useState("");
   const [isDefault, setIsDefault] = useState(false);
@@ -342,7 +431,7 @@ function FavoritesPanel({
     const state = current();
     setError(null);
     try {
-      await call("sys.saved_search", "create", {
+      const created = await call<number | number[]>("sys.saved_search", "create", {
         args: [
           {
             name: name.trim(),
@@ -355,6 +444,15 @@ function FavoritesPanel({
             ...(shared ? { user_id: false } : {}),
           },
         ],
+      });
+      onSave({
+        id: Array.isArray(created) ? created[0] : created,
+        name: name.trim(),
+        domain: state.domain,
+        group_by: state.groupBy,
+        context: state.context,
+        shared,
+        is_default: isDefault,
       });
       setName("");
       setIsDefault(false);

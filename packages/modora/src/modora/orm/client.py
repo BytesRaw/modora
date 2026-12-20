@@ -48,7 +48,8 @@ __all__ = ["VIEW_TYPES", "ClientMethods"]
 VIEW_TYPES = ("list", "form", "search", "kanban")
 _MAGIC = ("create_uid", "create_date", "write_uid", "write_date")
 _FIELD_ATTRIBUTES = (
-    "type", "string", "help", "required", "readonly", "store", "sortable", "groupable", "on_change",
+    "type", "string", "help", "required", "readonly", "store", "searchable", "sortable",
+    "groupable", "on_change",
     "relation", "relation_field", "selection", "digits", "size", "related", "groups",
 )  # fmt: skip
 _NOT_GROUPABLE = frozenset({"text", "html", "binary", "json", "one2many", "many2many"})
@@ -149,6 +150,8 @@ class ClientMethods:
                 "required": bool(field.required),
                 "readonly": bool(field.readonly),
                 "store": bool(field.store or field.custom),
+                # usable in a domain (the client's custom filters offer these)
+                "searchable": bool(field.store or field.custom or field.search),
                 "sortable": bool(field.column or field.custom) or name == "id",
                 "groupable": bool(field.column or field.custom)
                 and field.type not in _NOT_GROUPABLE,

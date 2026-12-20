@@ -51,6 +51,16 @@ const contactList = async (page: Page) => {
   await page.goto("/web/contacts?view=list");
   await expect(page.locator("tr.md-record").first()).toBeVisible();
 };
+const customFilter = async (page: Page) => {
+  await contactList(page);
+  await page.getByRole("button", { name: "Filters and grouping" }).click();
+  await page.getByRole("button", { name: "Custom filter…" }).click();
+  const dialog = page.getByRole("dialog", { name: "Custom filter" });
+  await dialog.getByLabel("Value").fill("log");
+  await dialog.getByRole("button", { name: "Add a rule" }).click();
+  await dialog.getByLabel("Field").nth(1).selectOption({ label: "Country" });
+  await expect(dialog.getByRole("radio", { name: "Any of these" })).toBeVisible();
+};
 const dates = (page: Page) => [page.locator("time"), page.locator(".md-message-date, .md-date, [data-name*='date']")];
 
 const SCREENS: Screen[] = [
@@ -176,7 +186,33 @@ const SCREENS: Screen[] = [
       await expect(dialog.getByLabel("Field for Name")).toHaveValue("name");
     },
   },
+  {
+    name: "palette",
+    open: async (page) => {
+      await contactList(page);
+      await page.keyboard.press("Control+k");
+      await page.getByRole("combobox", { name: "Search menus" }).fill("con");
+      await expect(page.getByRole("option").first()).toBeVisible();
+    },
+  },
+  {
+    name: "search-panel",
+    open: async (page) => {
+      await contactList(page);
+      await page.getByRole("button", { name: "Filters and grouping" }).click();
+      await page.getByRole("checkbox", { name: "Country" }).click();
+      await page.getByLabel("Custom group").selectOption({ label: "Created" });
+      await expect(page.getByLabel("Period of Created")).toHaveValue("month");
+      // the groups are named after the month the database was made; a mask would cover the panel
+      await page.addStyleTag({ content: ".md-groups { visibility: hidden; }" });
+    },
+  },
+  {
+    name: "custom-filter",
+    open: customFilter,
+  },
   { name: "phone-list", phone: true, open: contactList },
+  { name: "phone-custom-filter", phone: true, open: customFilter },
   { name: "phone-form", phone: true, open: contactForm, mask: dates },
 ];
 

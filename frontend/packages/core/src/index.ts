@@ -3,6 +3,8 @@ export * from "./actions";
 export * from "./address";
 export * from "./bus";
 export * from "./errors";
+export * from "./memory";
+export * from "./menus";
 export * from "./registry";
 export * from "./rpc";
 export * from "./screen";

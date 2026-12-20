@@ -16,6 +16,7 @@ export * from "./icons";
 export * from "./input";
 export * from "./misc";
 export * from "./overlay";
+export * from "./palette";
 export * from "./refraction";
 export * from "./richtext";
 export * from "./segmented";

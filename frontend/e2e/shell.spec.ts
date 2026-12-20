@@ -122,8 +122,12 @@ test("the trail and the search sit in the top bar; the form's pager walks the li
   await rows.first().click();
   await expect(page.locator(".md-form-title")).toHaveText(names[0]);
   await page.reload();
-  await expect(page.locator(".md-form-title")).toHaveText(names[0]);
-  await expect(page.getByRole("group", { name: "Pager" })).toHaveCount(0);
+  await expect(pager).toContainText(`1 / ${names.length}`); // a reload keeps it
+  const other = await page.context().newPage();
+  await other.goto(page.url());
+  await expect(other.locator(".md-form-title")).toHaveText(names[0]);
+  await expect(other.getByRole("group", { name: "Pager" })).toHaveCount(0);
+  await other.close();
 });
 
 test("the sun and moon button turns the theme", async ({ page }) => {

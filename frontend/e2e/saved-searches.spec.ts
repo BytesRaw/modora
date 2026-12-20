@@ -35,11 +35,11 @@ test("favourites and defaults are personal and survive a reload", async ({ page 
 
   // filter on companies and save it as the default favourite
   await page.getByRole("button", { name: "Filters and grouping" }).click();
-  await page.getByRole("menuitemcheckbox", { name: "Companies" }).click();
+  await page.getByRole("checkbox", { name: "Companies" }).click();
   await page.getByLabel("Name of the search").fill("Only companies");
   await page.getByRole("checkbox", { name: "Default" }).check();
   await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(page.getByRole("menuitemcheckbox", { name: /Only companies/ })).toBeVisible();
+  await expect(page.getByRole("checkbox", { name: /Only companies/ })).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(rows).not.toHaveCount(all);
   const companies = await rows.count();
@@ -70,7 +70,7 @@ test("favourites and defaults are personal and survive a reload", async ({ page 
   await expect(page.locator(".md-facet")).toHaveCount(0);
   await expect(rows).toHaveCount(all);
   await page.getByRole("button", { name: "Filters and grouping" }).click();
-  await expect(page.getByRole("menuitemcheckbox", { name: /Only companies/ })).toHaveCount(0);
+  await expect(page.getByRole("checkbox", { name: /Only companies/ })).toHaveCount(0);
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "New" }).click();
   await expect(page.getByRole("textbox", { name: "Job position" })).toHaveValue("");
@@ -81,7 +81,7 @@ test("favourites and defaults are personal and survive a reload", async ({ page 
   await openContactList(page);
   await page.getByRole("button", { name: "Filters and grouping" }).click();
   await page.getByRole("button", { name: "Delete Only companies" }).click();
-  await expect(page.getByRole("menuitemcheckbox", { name: /Only companies/ })).toHaveCount(0);
+  await expect(page.getByRole("checkbox", { name: /Only companies/ })).toHaveCount(0);
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "New" }).click();
   await page.locator(".md-row", { hasText: "Job position" }).hover();

@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 /** The list view interpreter: TanStack Table columns, virtualized rows, groups. */
 
-import { type ArchNode, call, type Fields, screen, useSession, today } from "@modora/core";
+import { type ArchNode, call, type Fields, screen, useKept, useKeptScroll, useSession, today } from "@modora/core";
 import { evalFlag, type Scope } from "@modora/expr";
-import { formatNumber, formatValue, normalize } from "@modora/fields";
+import { formatNumber, normalize } from "@modora/fields";
 import { Button, Checkbox, ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, ChevronUpIcon, CloseIcon, Skeleton, SkeletonRows, TrashIcon, useConfirm, useToast } from "@modora/ui";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type ColumnDef, flexRender, getCoreRowModel, useReactTable } from "@tanstack/react-table";
@@ -12,6 +12,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { fieldNodes, readSpec } from "./arch";
 import { Field } from "./field";
+import { groupLabel } from "./groups";
 
 type Values = Record<string, any>;
 
@@ -41,13 +42,9 @@ interface Group {
   [key: string]: unknown;
 }
 
-function groupLabel(fields: Fields, spec: string, value: unknown): string {
-  const [name] = spec.split(":");
-  const field = fields[name];
-  if (value === null || value === undefined || value === false) return "None";
-  if (field?.type === "many2one") return String((value as { display_name?: string }).display_name ?? "");
-  if (spec.includes(":") || field?.type === "date" || field?.type === "datetime") return String(value);
-  return field ? formatValue(field, value) || String(value) : String(value);
+/** A group's value as a key that stays the same when the groups load again. */
+function groupKey(value: unknown): string {
+  return JSON.stringify(value && typeof value === "object" ? ((value as { id?: number }).id ?? value) : (value ?? null));
 }
 
 /** No value: such cells leave no blank line in the cards of phones. */
@@ -71,13 +68,16 @@ function useScope(context: Record<string, unknown>) {
   });
 }
 
-function Records(props: ListViewProps & { columns: ArchNode[]; domain: unknown[]; nested?: boolean }) {
-  const { model, arch, fields, models, columns, domain, context, onOpen } = props;
+function Records(props: ListViewProps & { columns: ArchNode[]; domain: unknown[]; nested?: boolean; path?: string }) {
+  const { model, arch, fields, models, columns, domain, context, onOpen, path = "" } = props;
   const spec = useMemo(() => readSpec(arch, fields, models), [arch, fields, models]);
   const scopeOf = useScope(context);
-  const [limit, setLimit] = useState(() => Number(arch.attrs.limit ?? 80));
-  const [offset, setOffset] = useState(0);
-  const [order, setOrder] = useState<string | null>(arch.attrs.default_order ?? null);
+  // the page belongs to the records searched: another search starts at its first page
+  const searched = JSON.stringify(domain);
+  const [page, setPage] = useKept("page" + path, () => ({ limit: Number(arch.attrs.limit ?? 80), offset: 0, searched }));
+  const limit = page.limit;
+  const offset = page.searched === searched ? page.offset : 0;
+  const [order, setOrder] = useKept<string | null>("order" + path, arch.attrs.default_order ?? null);
   const [selected, setSelected] = useState<Set<number>>(new Set());
   // the selection is what Ora is asked about
   useEffect(() => {
@@ -187,6 +187,7 @@ function Records(props: ListViewProps & { columns: ArchNode[]; domain: unknown[]
     overscan: 12,
     initialRect: { width: 1000, height: 800 },
   });
+  useKeptScroll("scroll", !props.nested && rows.length > 0, () => scroller.current, `${searched}|${order}|${offset}|${limit}`);
   const items = virtual.getVirtualItems();
   const top = items[0]?.start ?? 0;
   const bottom = virtual.getTotalSize() - (items.at(-1)?.end ?? 0);
@@ -230,10 +231,7 @@ function Records(props: ListViewProps & { columns: ArchNode[]; domain: unknown[]
       offset={offset}
       limit={limit}
       length={length}
-      onChange={(nextOffset, nextLimit) => {
-        setOffset(nextOffset);
-        setLimit(nextLimit);
-      }}
+      onChange={(nextOffset, nextLimit) => setPage({ offset: nextOffset, limit: nextLimit, searched })}
     />
   );
   return (
@@ -392,8 +390,8 @@ function Pager({ offset, limit, length, onChange }: { offset: number; limit: num
   );
 }
 
-function Groups(props: ListViewProps & { columns: ArchNode[]; level: number; domain: unknown[] }) {
-  const { model, fields, groupBy, level, domain, context, columns } = props;
+function Groups(props: ListViewProps & { columns: ArchNode[]; level: number; domain: unknown[]; path?: string }) {
+  const { model, fields, groupBy, level, domain, context, columns, path = "" } = props;
   const spec = groupBy[level];
   const aggregates = ["__count", ...totals(columns)];
   const query = useQuery({
@@ -404,25 +402,24 @@ function Groups(props: ListViewProps & { columns: ArchNode[]; level: number; dom
         context,
       }),
   });
-  const [open, setOpen] = useState<Set<number>>(new Set());
+  const [open, setOpen] = useKept<string[]>(`open${path}/${spec}`, []);
+  const frame = useRef<HTMLDivElement>(null);
+  useKeptScroll("group-scroll", level === 0 && Boolean(query.data), () => frame.current?.closest<HTMLElement>(".md-main") ?? null, JSON.stringify([domain, groupBy]));
   if (query.error) return <div className="md-error" role="alert">{String((query.error as Error).message)}</div>;
   if (query.isLoading) return <Skeleton lines={level ? 2 : 5} label="Loading groups" className="md-groups-loading" />;
   return (
-    <div className="md-groups">
+    <div className="md-groups" ref={frame}>
       {(query.data?.groups ?? []).map((group, index) => {
-        const expanded = open.has(index);
+        const key = groupKey(group[spec]);
+        const expanded = open.includes(key);
+        const inside = `${path}/${spec}=${key}`;
         return (
-          <section key={index} className="md-group-section" style={{ "--md-group-level": level } as React.CSSProperties}>
+          <section key={`${key}:${index}`} className="md-group-section" style={{ "--md-group-level": level } as React.CSSProperties}>
             <button
               type="button"
               className="md-group-header"
               aria-expanded={expanded}
-              onClick={() => {
-                const next = new Set(open);
-                if (expanded) next.delete(index);
-                else next.add(index);
-                setOpen(next);
-              }}
+              onClick={() => setOpen(expanded ? open.filter((one) => one !== key) : [...open, key])}
             >
               <span className="md-chevron" data-open={expanded} aria-hidden="true">
                 <ChevronRightIcon size={16} />
@@ -439,9 +436,9 @@ function Groups(props: ListViewProps & { columns: ArchNode[]; level: number; dom
             </button>
             {expanded ? (
               level + 1 < groupBy.length ? (
-                <Groups {...props} level={level + 1} domain={group.__domain} />
+                <Groups {...props} level={level + 1} domain={group.__domain} path={inside} />
               ) : (
-                <Records {...props} domain={group.__domain} nested />
+                <Records {...props} domain={group.__domain} path={inside} nested />
               )
             ) : null}
           </section>
@@ -460,6 +457,7 @@ export function ListView(props: ListViewProps) {
       node.attrs.optional !== "hide" &&
       !evalFlag(node.attrs.column_invisible, baseScope),
   );
-  if (props.groupBy.length) return <Groups {...props} columns={columns} level={0} domain={props.domain} />;
+  // the groupings are part of the key: the groups of another one are other groups
+  if (props.groupBy.length) return <Groups key={props.groupBy.join()} {...props} columns={columns} level={0} domain={props.domain} />;
   return <Records {...props} columns={columns} domain={props.domain} />;
 }

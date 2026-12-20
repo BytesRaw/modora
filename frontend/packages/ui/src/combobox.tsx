@@ -68,7 +68,7 @@ export interface ComboboxProps {
 }
 
 /** Mark the part of `label` that matches `text`. */
-function highlight(label: string, text: string): ReactNode {
+export function highlight(label: string, text: string): ReactNode {
   const needle = text.trim().toLowerCase();
   if (!needle) return label;
   const at = label.toLowerCase().indexOf(needle);

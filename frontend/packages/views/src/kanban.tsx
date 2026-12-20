@@ -4,9 +4,9 @@
  * keyboard (Space lifts it, the arrow keys choose the column, Space drops, Escape cancels);
  * the lifted card follows the pointer and the target column is marked. */
 
-import { type ArchNode, call, type Fields, today, useSession } from "@modora/core";
+import { type ArchNode, call, type Fields, today, useKeptScroll, useSession } from "@modora/core";
 import { evalFlag, type Scope } from "@modora/expr";
-import { formatValue, normalize } from "@modora/fields";
+import { normalize } from "@modora/fields";
 import { Button, cx, SkeletonCards } from "@modora/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -23,6 +23,7 @@ import {
 } from "react";
 import { readSpec } from "./arch";
 import { Field } from "./field";
+import { groupLabel } from "./groups";
 
 type Values = Record<string, any>;
 
@@ -378,15 +379,9 @@ export function KanbanView(props: KanbanViewProps) {
     () =>
       (groups.data?.groups ?? []).map((group) => {
         const value = group[groupBy ?? ""];
-        const label =
-          value === null || value === false
-            ? "None"
-            : field?.type === "many2one"
-              ? value.display_name
-              : formatValue(field, value) || String(value);
-        return { group, value, label };
+        return { group, value, label: groupLabel(fields, groupBy ?? "", value) };
       }),
-    [groups.data, groupBy, field],
+    [groups.data, groupBy, fields],
   );
   const columnsRef = useRef(columns);
   columnsRef.current = columns;
@@ -466,6 +461,13 @@ export function KanbanView(props: KanbanViewProps) {
     return () => document.documentElement.classList.remove("md-dragging");
   }, [lifted?.by]);
 
+  // the place on the board: the stage scrolls down, the columns sideways
+  const frame = useRef<HTMLDivElement>(null);
+  const searched = JSON.stringify([domain, groupBy ?? null]);
+  const ready = !groupBy || Boolean(groups.data);
+  useKeptScroll("board-down", ready, () => frame.current?.closest<HTMLElement>(".md-main") ?? null, searched);
+  useKeptScroll("board-across", ready, () => frame.current, searched);
+
   const help = (
     <>
       <p id="md-kanban-help" className="md-visually-hidden">
@@ -479,14 +481,14 @@ export function KanbanView(props: KanbanViewProps) {
 
   if (!groupBy) {
     return (
-      <div className="md-kanban">
+      <div className="md-kanban" ref={frame}>
         <Cards props={props} domain={domain} />
       </div>
     );
   }
   return (
     <BoardContext.Provider value={board}>
-      <div className={cx("md-kanban md-kanban-grouped", lifted && "md-kanban-moving")}>
+      <div ref={frame} className={cx("md-kanban md-kanban-grouped", lifted && "md-kanban-moving")}>
         {columns.map(({ group, label }, index) => (
           <section
             key={index}

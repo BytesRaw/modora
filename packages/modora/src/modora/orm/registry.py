@@ -29,6 +29,7 @@ from modora.orm import fields as f
 from modora.orm.environment import SUPERUSER_ID, Environment
 from modora.orm.models import (
     MAGIC_FIELDS,
+    MAGIC_LABELS,
     AbstractModel,
     BaseModel,
     Constraint,
@@ -296,6 +297,7 @@ class Registry(Mapping[str, type[BaseModel]]):
                 else:
                     template = f.Datetime(readonly=True)
                 template._args["copy"] = False
+                template._args["string"] = MAGIC_LABELS[name]
                 templates[name] = [template]
         if getattr(cls, "_custom_fields", False) and "custom" not in templates:
             templates["custom"] = [

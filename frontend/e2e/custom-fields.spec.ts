@@ -49,7 +49,7 @@ test("a custom field is added, filled, searched and grouped without a restart", 
 
   // grouped by the field
   await page.getByRole("button", { name: "Filters and grouping" }).click();
-  await page.getByRole("menuitemcheckbox", { name: "Loyalty tier" }).click();
+  await page.getByRole("checkbox", { name: "Loyalty tier" }).click();
   await page.keyboard.press("Escape");
   await expect(page.locator(".md-group-header", { hasText: "Gold" }).locator(".md-group-count")).toHaveText("2");
 

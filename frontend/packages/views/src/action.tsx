@@ -10,6 +10,7 @@ import {
   onRecordsChanged,
   screen,
   today,
+  useKept,
   useSession,
   useShellSlots,
   viewTypes,
@@ -59,7 +60,7 @@ export function ActionView({ action, breadcrumbs = [], view, recordId, onNavigat
   const slots = useShellSlots();
   const [pagerSlot, setPagerSlot] = useState<HTMLElement | null>(null);
   // the records of the list or board page the form was opened from, for the form's pager
-  const [browse, setBrowse] = useState<number[]>([]);
+  const [browse, setBrowse] = useKept<number[]>("browse", []);
   const model = action.res_model ?? "";
   const types = viewTypes(action);
   const multi = types.filter((t) => t !== "form");
@@ -90,7 +91,8 @@ export function ActionView({ action, breadcrumbs = [], view, recordId, onNavigat
     const domain = evalAttr(action.domain, scope);
     return Array.isArray(domain) ? domain : [];
   }, [action.domain, scope]);
-  const [search, setSearch] = useState<SearchState>({ domain: [], groupBy: [], context: {} });
+  // `null` until the search view has said what is searched at first: the records wait for it
+  const [search, setSearch] = useKept<SearchState | null>("search", null);
   const [title, setTitle] = useState("");
   // what Ora sees: this action, and its open record
   const openId = current === "form" ? (recordId ?? action.res_id ?? null) : null;
@@ -107,8 +109,10 @@ export function ActionView({ action, breadcrumbs = [], view, recordId, onNavigat
   );
   const [exchange, setExchange] = useState<"import" | "export" | null>(null);
   const [applied, setApplied] = useState(0); // settings pages: a fresh form after each save
-  const last = useRef(multi[0] ?? "list"); // the list or kanban view a form returns to
-  if (current !== "form") last.current = current;
+  const [last, setLast] = useKept("view", multi[0] ?? "list"); // the view a form returns to
+  useEffect(() => {
+    if (current !== "form") setLast(current);
+  }, [current, setLast]);
   // Field descriptions by model, built once per loaded description: views key their record
   // loads on them, so a new object on every render would reload the form (and lose edits).
   const fieldsOf = useMemo(
@@ -135,8 +139,9 @@ export function ActionView({ action, breadcrumbs = [], view, recordId, onNavigat
   const { views } = descriptions.data;
   const fields = fieldsOf[model] ?? {};
   const settings = current === "form" && views.form?.arch.attrs.settings === true;
-  const context = { ...(action.context ?? {}), ...search.context };
-  const domain = andDomains(actionDomain, search.domain);
+  const context = { ...(action.context ?? {}), ...search?.context };
+  const domain = andDomains(actionDomain, search?.domain);
+  const groupBy = search?.groupBy ?? [];
   const open = (id: number, ids?: number[]) => {
     if (ids) setBrowse(ids);
     onNavigate({ view: "form", id });
@@ -146,7 +151,7 @@ export function ActionView({ action, breadcrumbs = [], view, recordId, onNavigat
     const next = browse[at + delta];
     if (next !== undefined) onNavigate({ view: "form", id: next });
   } } : undefined;
-  const back = () => onNavigate({ view: last.current, id: null });
+  const back = () => onNavigate({ view: last, id: null });
 
   const crumbs: ReactNode = (
     <nav className="md-breadcrumbs" aria-label="Breadcrumbs">
@@ -292,6 +297,8 @@ export function ActionView({ action, breadcrumbs = [], view, recordId, onNavigat
             }
           }}
         />
+      ) : !search ? (
+        <ViewSkeleton kind={current} />
       ) : current === "kanban" ? (
         <KanbanView
           model={model}
@@ -300,7 +307,7 @@ export function ActionView({ action, breadcrumbs = [], view, recordId, onNavigat
           models={fieldsOf}
           domain={domain}
           context={context}
-          groupBy={search.groupBy}
+          groupBy={groupBy}
           onOpen={open}
         />
       ) : (
@@ -311,7 +318,7 @@ export function ActionView({ action, breadcrumbs = [], view, recordId, onNavigat
           models={fieldsOf}
           domain={domain}
           context={context}
-          groupBy={search.groupBy}
+          groupBy={groupBy}
           onOpen={open}
           pagerTarget={pagerSlot}
         />

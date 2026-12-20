@@ -50,6 +50,15 @@ export const SearchIcon = make(
     <path d="m16 16 4 4" />
   </>,
 );
+/** A magnifier over a list: searching the menus, next to the search of the records. */
+export const MenuSearchIcon = make(
+  "menu-search",
+  <>
+    <path d="M4 6.5h14M4 11.5h5M4 16.5h4.5" />
+    <circle cx="14.5" cy="14" r="3.6" />
+    <path d="m17.2 16.7 2.8 2.8" />
+  </>,
+);
 export const FilterIcon = make("filter", <path d="M4 7h16M7 12h10M10 17h4" />);
 export const PlusIcon = make("plus", <path d="M12 5v14M5 12h14" />);
 export const MinusIcon = make("minus", <path d="M5 12h14" />);
@@ -244,6 +253,7 @@ export const HistoryIcon = make("history", <path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.
 export const ICONS = {
   apps: AppsIcon,
   search: SearchIcon,
+  "menu-search": MenuSearchIcon,
   filter: FilterIcon,
   plus: PlusIcon,
   close: CloseIcon,

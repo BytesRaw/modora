@@ -7,6 +7,7 @@ import {
   type Action,
   actionRef,
   call,
+  connection,
   findMenuPath,
   firstActionMenu,
   formatSteps,
@@ -17,6 +18,9 @@ import {
   type Menu,
   menuRef,
   parseSteps,
+  rememberScreensOf,
+  screenMemory,
+  ScreenMemoryContext,
   type SessionInfo,
   type Step,
   SessionProvider,
@@ -40,9 +44,8 @@ import {
   Link,
   Outlet,
   RouterProvider,
+  useLocation,
   useNavigate,
-  useParams,
-  useSearch,
 } from "@tanstack/react-router";
 import {
   type ComponentType,
@@ -79,6 +82,8 @@ import { CompanySwitcher } from "./companies";
 import { Inbox } from "./inbox";
 import { OraButton, OraPanel, useOraOpen } from "./ora";
 import { Login } from "./login";
+import { MenuPalette } from "./palette";
+import { freshTrail, MenuLink, newScreenId, screenIds } from "./trail";
 import { applyGlass, applyTheme, readFlag, switchTheme, writeFlag } from "./theme";
 
 interface ActionSearch {
@@ -122,6 +127,7 @@ export function App() {
   const [session, setSession] = useState<SessionInfo | null | undefined>(undefined);
   const start = useCallback(async (info: SessionInfo | null) => {
     if (info) {
+      rememberScreensOf(`${connection.database ?? ""}:${info.uid}`);
       applyTheme(info.theme ?? "system");
       applyGlass(info.glass ?? "clear");
       await loadAssets(info);
@@ -166,6 +172,8 @@ function menuTarget(menu: Menu): string | undefined {
   return target ? (menuRef(target) ?? undefined) : undefined;
 }
 
+const NO_MENUS: Menu[] = [];
+
 function useMenus() {
   return useQuery({ queryKey: ["menus"], queryFn: loadMenus, staleTime: Number.POSITIVE_INFINITY });
 }
@@ -180,15 +188,14 @@ function SideItems({ menus, active, onPick }: { menus: Menu[]; active?: number; 
           <SideSection key={menu.id} menu={menu} active={active} onPick={onPick} />
         ) : (
           <li key={menu.id}>
-            <Link
-              to="/web/$"
-              params={{ _splat: menuTarget(menu) }}
+            <MenuLink
+              target={menuTarget(menu)}
               className="md-sidenav-link"
               aria-current={menu.id === active ? "page" : undefined}
               onClick={onPick}
             >
               {menu.name}
-            </Link>
+            </MenuLink>
           </li>
         ),
       )}
@@ -219,10 +226,10 @@ function SideSection({ menu, active, onPick }: { menu: Menu; active?: number; on
 function Sidebar({ app, active, onPick }: { app: Menu; active?: number; onPick: () => void }) {
   return (
     <aside className="md-sidebar md-glass" aria-label={`${app.name} menu`}>
-      <Link to="/web/$" params={{ _splat: menuTarget(app) }} className="md-sidebar-head" onClick={onPick}>
+      <MenuLink target={menuTarget(app)} className="md-sidebar-head" onClick={onPick}>
         <AppIcon menu={app} size="sm" />
         <span className="md-sidebar-title">{app.name}</span>
-      </Link>
+      </MenuLink>
       <nav className="md-sidenav" aria-label="Menu">
         <SideItems menus={app.children} active={active} onPick={onPick} />
       </nav>
@@ -247,15 +254,14 @@ function BottomBar({ app, active, onMenu }: { app: Menu; active?: number; onMenu
   return (
     <nav className="md-bottombar md-glass md-capsule" aria-label="Sections">
       {shown.map((menu) => (
-        <Link
+        <MenuLink
           key={menu.id}
-          to="/web/$"
-          params={{ _splat: menuTarget(menu) }}
+          target={menuTarget(menu)}
           className="md-bottombar-link"
           aria-current={holds(menu, active) ? "page" : undefined}
         >
           {menu.name}
-        </Link>
+        </MenuLink>
       ))}
       {many ? (
         <button type="button" className="md-bottombar-link" onClick={onMenu}>
@@ -448,6 +454,7 @@ function Topbar({
   const leaf = path[path.length - 1];
   const showApp = app && !named && !(path.length > 1 && leaf.name === app.name);
   const hasMail = useSession().modules.includes("mail");
+  const menus = useMenus();
   return (
     <header className="md-navbar">
       <div className="md-where md-glass md-capsule">
@@ -468,9 +475,9 @@ function Topbar({
         <div className="md-trail">
           {app ? (
             !showApp ? null : target ? (
-              <Link to="/web/$" params={{ _splat: target }} className="md-trail-app">
+              <MenuLink target={target} className="md-trail-app">
                 {app.name}
-              </Link>
+              </MenuLink>
             ) : (
               <span className="md-trail-app">{app.name}</span>
             )
@@ -485,6 +492,7 @@ function Topbar({
       <div className="md-navbar-search" ref={searchRef} />
       <div className="md-navbar-tools md-glass md-capsule">
         <CompanySwitcher />
+        <MenuPalette menus={menus.data ?? NO_MENUS} />
         <OraButton />
         <ThemeButton />
         {hasMail ? <Inbox /> : null}
@@ -545,7 +553,7 @@ function Home({ menus, loading }: { menus: Menu[]; loading: boolean }) {
         onChange={(event) => setQuery(event.target.value)}
         onKeyDown={(event) => {
           const target = shown[0] && menuTarget(shown[0]);
-          if (event.key === "Enter" && target) navigate({ to: "/web/$", params: { _splat: target } });
+          if (event.key === "Enter" && target) navigate({ to: "/web/$", params: { _splat: target }, state: freshTrail });
         }}
       />
     </label>
@@ -562,10 +570,10 @@ function Home({ menus, loading }: { menus: Menu[]; loading: boolean }) {
       <div className="md-home-deck">
         <nav className="md-app-grid md-glass" aria-label="Apps">
           {shown.map((menu) => (
-            <Link key={menu.id} to="/web/$" params={{ _splat: menuTarget(menu) }} className="md-app-tile">
+            <MenuLink key={menu.id} target={menuTarget(menu)} className="md-app-tile">
               <AppIcon menu={menu} />
               <span className="md-app-name">{menu.name}</span>
-            </Link>
+            </MenuLink>
           ))}
         </nav>
         <HomePanels />
@@ -678,10 +686,11 @@ const errorText = (error: unknown) => (error instanceof Error ? error.message : 
 
 /** The actions of the address, the last one shown, the others as breadcrumbs. */
 function ActionPage() {
-  const { _splat } = useParams({ from: "/web/$" });
-  const search = useSearch({ from: "/web/$" });
+  // the address and the history entry's ids, read together: they belong to each other
+  const { pathname, search, state } = useLocation();
   const navigate = useNavigate();
-  const steps = useMemo(() => parseSteps(_splat ?? ""), [_splat]);
+  const steps = useMemo(() => parseSteps(pathname.replace(/^\/web\/?/, "")), [pathname]);
+  const ids = screenIds(steps, state);
   const menus = useMenus();
   const actions = useQueries({
     queries: steps.map((step, i) => {
@@ -712,10 +721,24 @@ function ActionPage() {
       };
     }),
   });
+  const screenId = ids[ids.length - 1] ?? "";
+  const memory = useMemo(() => screenMemory(screenId), [screenId]);
   if (!steps.length) return <HomePage />; // `/web/` (an empty splat also matches `/web`)
 
-  const go = (next: Step[], view?: string) =>
-    navigate({ to: "/web/$", params: { _splat: formatSteps(next) }, search: view ? { view } : {} });
+  // the actions that stay keep their screens (`kept`, by default by their place in the trail)
+  const go = (next: Step[], view?: string, kept = ids) =>
+    navigate({
+      to: "/web/$",
+      params: { _splat: formatSteps(next) },
+      search: view ? { view } : {},
+      state: () => ({ trail: next.map((_, i) => kept[i] ?? newScreenId()) }),
+    });
+  /** The view the action of step `i` was left in, when not its first. */
+  const leftIn = (i: number): string | undefined => {
+    const view = screenMemory(ids[i]).get<string>("view");
+    const opened = actions[i]?.data;
+    return view && opened && viewTypes(opened).filter((type) => type !== "form")[0] !== view ? view : undefined;
+  };
   const last = steps.length - 1;
   const step = steps[last];
   const current = actions[last];
@@ -723,7 +746,7 @@ function ActionPage() {
 
   const breadcrumbs: Breadcrumb[] = steps.slice(0, -1).flatMap((earlier, i) => {
     const crumbs: Breadcrumb[] = [
-      { label: actions[i]?.data?.name ?? "…", onClick: () => go([...steps.slice(0, i), { ref: earlier.ref, id: null }]) },
+      { label: actions[i]?.data?.name ?? "…", onClick: () => go([...steps.slice(0, i), { ref: earlier.ref, id: null }], leftIn(i)) },
     ];
     if (earlier.id !== null) {
       const label = earlier.id === "new" ? "New" : (names[i]?.data ?? "…");
@@ -745,7 +768,8 @@ function ActionPage() {
       return;
     }
     const opened = { ref: actionRef(resolved), id: resolved.res_id ?? null };
-    go(resolved.target === "main" ? [opened] : [...steps, opened]);
+    if (resolved.target === "main") go([opened], undefined, []);
+    else go([...steps, opened]);
   };
 
   const action = current?.data;
@@ -762,8 +786,9 @@ function ActionPage() {
         <ViewSkeleton kind={step.id !== null ? "form" : (search.view ?? "list")} />
       ) : action.type === "window" ? (
         <Suspense fallback={<ViewSkeleton kind={step.id !== null ? "form" : (search.view ?? "list")} />}>
+        <ScreenMemoryContext.Provider value={memory}>
         <ActionView
-          key={`${last}-${step.ref}`}
+          key={`${ids[last]}:${step.ref}`}
           action={action}
           breadcrumbs={breadcrumbs}
           view={step.id !== null ? "form" : (search.view ?? null)}
@@ -775,6 +800,7 @@ function ActionPage() {
             go([...steps.slice(0, -1), { ref: step.ref, id: form ? (id ?? "new") : null }], form || view === first ? undefined : view);
           }}
         />
+        </ScreenMemoryContext.Provider>
         </Suspense>
       ) : (
         <div className="md-empty">This action type opens nothing here.</div>

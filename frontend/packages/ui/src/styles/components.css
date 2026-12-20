@@ -1134,7 +1134,7 @@ textarea.md-input-control {
 
 /* ================================================================ floating layers */
 .md-floating {
-  z-index: 50;
+  z-index: 70; /* over a dialog it was opened from (61) */
   min-width: 220px;
   max-width: min(420px, calc(100vw - 16px));
   max-height: var(--radix-popover-content-available-height, 70vh);
@@ -1151,7 +1151,7 @@ textarea.md-input-control {
   }
 }
 .md-dropmenu {
-  z-index: 50;
+  z-index: 70;
   min-width: 220px;
   max-width: min(340px, calc(100vw - 16px));
   max-height: var(--radix-dropdown-menu-content-available-height, 70vh);
@@ -1339,12 +1339,118 @@ textarea.md-input-control {
   }
 }
 
+/* ================================================================ the command palette */
+.md-palette {
+  position: fixed;
+  z-index: 61;
+  top: min(14vh, 140px);
+  left: 50%;
+  display: flex;
+  flex-direction: column;
+  width: min(620px, calc(100vw - 24px));
+  max-height: min(560px, calc(100dvh - 28vh));
+  border-radius: var(--md-radius-2xl);
+  color: var(--md-text);
+  transform: translateX(-50%);
+  animation: md-palette-in 260ms var(--md-ease-settle);
+}
+.md-palette:focus {
+  outline: none;
+}
+@keyframes md-palette-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -10px) scale(0.98);
+  }
+}
+.md-palette-search {
+  display: flex;
+  align-items: center;
+  flex: none;
+  gap: 12px;
+  min-height: 60px;
+  padding: 0 18px 0 20px;
+  border-bottom: 1px solid var(--md-line);
+  color: var(--md-muted);
+}
+.md-palette-search > svg {
+  flex: none;
+  width: 22px;
+  height: 22px;
+}
+.md-kbd {
+  flex: none;
+  padding: 3px 8px;
+  border: 1px solid var(--md-line-strong);
+  border-radius: var(--md-radius-sm);
+  color: var(--md-muted);
+  font: inherit;
+  font-size: var(--md-text-xs);
+}
+.md-palette-list {
+  min-height: 0;
+  padding: 8px;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.md-palette-list:empty {
+  display: none;
+}
+.md-palette-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  padding: 0 12px;
+  border-radius: var(--md-radius-lg);
+  cursor: pointer;
+}
+.md-palette-item[aria-selected="true"] {
+  background: var(--md-accent);
+}
+.md-palette-label {
+  flex: 0 1 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+.md-palette-label mark {
+  background: none;
+  color: var(--md-primary-strong);
+}
+.md-palette-detail {
+  flex: 0 1 auto;
+  min-width: 0;
+  margin-left: auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--md-muted);
+  font-size: var(--md-text-sm);
+}
+.md-palette-empty {
+  margin: 0;
+  padding: 24px 20px;
+  color: var(--md-muted);
+  text-align: center;
+}
+@media (max-width: 600px) {
+  .md-palette {
+    top: 10px;
+    max-height: calc(100dvh - 20px);
+  }
+  .md-palette .md-kbd {
+    display: none;
+  }
+}
+
 /* ================================================================ combobox and list box */
 .md-combobox {
   min-width: 0;
 }
 .md-listbox-layer {
-  z-index: 55;
+  z-index: 71; /* over a dialog it was opened from (61) */
   width: max(var(--radix-popover-trigger-width, 240px), 260px);
   max-width: min(460px, calc(100vw - 16px));
   max-height: min(380px, var(--radix-popover-content-available-height, 380px));

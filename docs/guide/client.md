@@ -17,6 +17,12 @@ contrast) in their profile or the user menu.
 :alt: The home screen: the apps as tiles over the landscape, the top bar with Ora, notifications and the user menu.
 ```
 
+## Finding your way
+
+The home screen shows the apps, and an app's menus are in the sidebar. `Ctrl+K` (`⌘K` on a
+Mac), or the magnifier in the top bar, finds any menu of any app: type a part of its name, or
+of the menus above it ("contact tags"), and press Enter. `Ctrl+Enter` opens it in a new tab.
+
 ## Lists, boards and forms
 
 A list shows records in rows. Rows can be selected, edited in place and grouped, and the
@@ -31,6 +37,16 @@ keyboard (Space lifts a card, the arrow keys move it, Space drops it).
 ```{image} ../_static/screens/contacts-kanban-dark.png
 :alt: The contacts as cards, in the dark theme.
 ```
+
+The button in the search bar opens the panel of filters, groupings and favourites. Besides
+those the view offers, **Custom filter…** builds one from rules: a field, a condition and a
+value, with all or any of the rules to hold. Click the filter in the search bar to change it.
+**Custom group…** groups by any stored field; dates group by year, quarter, month, week or
+day. A search you use often can be saved as a favourite, and made the one the list opens with.
+
+Lists and boards keep what you set. Open a record, follow a link or go to another app, and the
+back button or the breadcrumbs bring you back to the same filters, groups, sorting and page.
+Choosing the menu again opens the list afresh.
 
 A form shows one record on a sheet: its title, fields in groups, notebook pages, and the
 buttons of the view. Records with a chatter show it beside the sheet on wide screens and

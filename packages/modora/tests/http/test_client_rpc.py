@@ -39,6 +39,12 @@ def test_fields_get(env):
     assert described["total"]["readonly"] is True and described["total"]["store"] is True
     assert described["label"]["sortable"] is False and described["notes"]["groupable"] is False
     assert described["state"]["groupable"] is True
+    # stored fields and computed ones with a search method can be used in a domain
+    assert described["state"]["searchable"] and described["line_ids"]["searchable"]
+    assert described["display_name"]["searchable"] is True
+    assert described["label"]["searchable"] is False
+    assert described["create_date"]["string"] == "Created"
+    assert described["write_uid"]["string"] == "Changed by"
     demo = env["web.order"].with_user(env.ref("base.user_demo"))
     assert "secret" not in demo.fields_get()  # groups="base.group_admin"
     assert "password_hash" not in env["auth.user"].fields_get()  # private

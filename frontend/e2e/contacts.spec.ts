@@ -38,14 +38,14 @@ test("search, filter and group contacts", async ({ page }) => {
 
   // a predefined filter
   await page.getByRole("button", { name: "Filters and grouping" }).click();
-  await page.getByRole("menuitemcheckbox", { name: "Companies" }).click();
+  await page.getByRole("checkbox", { name: "Companies" }).click();
   await page.keyboard.press("Escape");
   await expect(rows).toHaveCount(3);
   await page.getByRole("button", { name: "Remove facet" }).click();
 
   // group by country: groups with counts, expanded on click
   await page.getByRole("button", { name: "Filters and grouping" }).click();
-  await page.getByRole("menuitemcheckbox", { name: "Country" }).click();
+  await page.getByRole("checkbox", { name: "Country" }).click();
   await page.keyboard.press("Escape");
   const france = page.locator(".md-group-header", { hasText: "France" });
   await expect(france.locator(".md-group-count")).toHaveText("2");
