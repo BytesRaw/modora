@@ -123,6 +123,7 @@ function EditDialog({ pending, onClose, onSaved }: { pending: Extract<Pending, {
             fields={models[pending.model] ?? {}}
             models={models}
             context={pending.context}
+            access={views.data.models[pending.model]?.access}
             embedded
             onTitle={(text) => setTitle(text)}
             onBack={onClose}

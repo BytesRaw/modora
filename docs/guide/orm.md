@@ -520,6 +520,9 @@ access_loan_own,Own loans,library.loan,base.group_user,cr,"[('create_uid', '=', 
 * An operation is allowed when one of the user's rows grants it, on the union of those rows'
   `domain`s (an empty domain: every record). Domains can use `user`, `uid` and `company_ids`.
 * `sudo()` skips the checks in trusted server code.
+* The web client follows the rules: a user who may not write a record gets its form to read, and
+  *New*, *Import* and *Delete* show only where they are allowed. The `create=False`,
+  `edit=False` and `delete=False` attributes of a view take them away from everyone.
 * `groups=` on a field restricts it to some groups; `private=True` to superuser code. Such a
   field cannot be read, exported, searched on, sorted by or grouped by by other users, through
   a relation or not. Give `groups=` to sensitive values and `private=True` to secrets.

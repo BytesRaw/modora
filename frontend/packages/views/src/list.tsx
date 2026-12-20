@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 /** The list view interpreter: TanStack Table columns, virtualized rows, groups. */
 
-import { type ArchNode, call, type Fields, screen, useKept, useKeptScroll, useSession, today } from "@modora/core";
+import { type Access, type ArchNode, call, type Fields, screen, useKept, useKeptScroll, useSession, today } from "@modora/core";
 import { evalFlag, type Scope } from "@modora/expr";
 import { formatNumber, normalize } from "@modora/fields";
 import { Button, Checkbox, ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, ChevronUpIcon, CloseIcon, Skeleton, SkeletonRows, TrashIcon, useConfirm, useToast } from "@modora/ui";
@@ -26,6 +26,8 @@ export interface ListViewProps {
   models: Record<string, Fields>;
   domain: unknown[];
   context: Record<string, unknown>;
+  /** What the user may do with the model's records: without it, everything. */
+  access?: Access;
   groupBy: string[];
   /** Where the pager goes (the action's toolbar); in a bar of its own above the table when
    * not given. */
@@ -100,6 +102,7 @@ function Records(props: ListViewProps & { columns: ArchNode[]; domain: unknown[]
   });
   const records = query.data?.records ?? NO_RECORDS;
   const length = query.data?.length ?? 0;
+  const deletable = props.access?.unlink !== false && arch.attrs.delete !== false;
   const handle = columns.find((c) => c.attrs.widget === "handle")?.attrs.name as string | undefined;
 
   const tableColumns = useMemo<ColumnDef<Values>[]>(
@@ -248,11 +251,11 @@ function Records(props: ListViewProps & { columns: ArchNode[]; domain: unknown[]
             <Button variant="primary" onClick={() => props.pick?.onPick([...selected])}>
               Select {selected.size}
             </Button>
-          ) : (
+          ) : deletable ? (
             <Button variant="danger" icon={TrashIcon} onClick={removeSelected}>
               Delete
             </Button>
-          )}
+          ) : null}
           <button type="button" className="md-icon-button" aria-label="Clear the selection" title="Clear the selection" onClick={() => setSelected(new Set())}>
             <CloseIcon />
           </button>
@@ -455,6 +458,8 @@ export function ListView(props: ListViewProps) {
     (node) =>
       props.fields[node.attrs.name] &&
       node.attrs.optional !== "hide" &&
+      // rows are moved by writing their sequence
+      (node.attrs.widget !== "handle" || props.access?.write !== false) &&
       !evalFlag(node.attrs.column_invisible, baseScope),
   );
   // the groupings are part of the key: the groups of another one are other groups

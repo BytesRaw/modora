@@ -107,6 +107,11 @@ public APIs and a patch version (0.x.y) only fixes bugs.
   week or day. Both combine with the view's own filters and are saved with favourites. Groups
   of dates show as "December 2026" or "Q4 2026", groups of yes/no fields as Yes and No.
   `fields_get` describes whether a field is `searchable`.
+- **Read-only for those who may not edit:** `get_views` says what the user may do with each
+  model's records (`access`), and the new `record_access` what they may do with a record where
+  record rules decide. Forms the user may not change are shown to read, and *New*, *Import*,
+  *Delete* and dragging are offered only to those who may use them. The server refused these
+  before too, but only when saving.
 - **Faster requests:** a verified session or API key is cached per process and checked
   against a session stamp read with the registry sequence (authentication drops from several
   milliseconds to about 0.2 ms per request); pooled PostgreSQL connections are pinged only
@@ -141,6 +146,8 @@ public APIs and a patch version (0.x.y) only fixes bugs.
   now above it.
 - The choices of the search panel were announced as menu items without a menu; they are check
   boxes now.
+- The view attributes `edit=False` (forms) and `delete=False` (lists) had no effect in the client.
+- A card dragged to a column that the server refuses went back without a word; the reason shows.
 - Closing the search panel and typing a search at once lost the focus to the panel's button,
   so that Enter opened the panel again.
 - The fields every record has are labelled Created by, Created, Changed by and Changed

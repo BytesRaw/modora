@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 /** The form view interpreter. */
 
-import { type Action, type ArchNode, call, type Fields, type ReportAction, reportUrl, useSession } from "@modora/core";
+import { type Access, type Action, type ArchNode, call, type Fields, type ReportAction, reportUrl, useSession } from "@modora/core";
 import { evalAttr, evalFlag } from "@modora/expr";
 import {
   Button,
@@ -35,6 +35,8 @@ export interface FormViewProps {
   fields: Fields;
   models: Record<string, Fields>;
   context: Record<string, unknown>;
+  /** What the user may do with the model's records: without it, everything. */
+  access?: Access;
   /** After every save (with the record's id) and after a delete (id `null`). */
   onSaved?: (id: number | null) => void;
   /** A button's method returned an action, or an action button was clicked. */
@@ -55,6 +57,8 @@ export interface FormViewProps {
 interface Ctx {
   props: FormViewProps;
   record: FormRecord;
+  /** The user may not change this record, or the view does not let anyone. */
+  readonly?: boolean;
   runButton: (node: ArchNode) => void;
   /** The head of the sheet: the record's title and its related-record buttons. */
   head?: ReactNode;
@@ -133,7 +137,7 @@ function FieldMenu({ node, ctx }: { node: ArchNode; ctx: Ctx }) {
   const [done, setDone] = useState<string | null>(null);
   const name = node.attrs.name as string;
   const field = ctx.props.fields[name];
-  if (!field || !DEFAULTABLE.has(field.type) || field.readonly || ctx.props.arch.attrs.settings) return null;
+  if (!field || !DEFAULTABLE.has(field.type) || field.readonly || ctx.readonly || ctx.props.arch.attrs.settings) return null;
   const label = node.attrs.string ?? field.string ?? name;
   const run = async (method: "set_default" | "clear_default", scope: "user" | "all") => {
     const value = toWrite(ctx.record.values[name], field.type, undefined, ctx.props.models);
@@ -183,6 +187,7 @@ function renderField(node: ArchNode, ctx: Ctx) {
       models={props.models}
       scope={record.scope}
       mode="form"
+      readonly={ctx.readonly}
       onChange={record.update}
     />
   );
@@ -452,9 +457,11 @@ function RecordForm(props: FormViewProps) {
       {stats ? <StatButtons node={stats} ctx={{ props, record, runButton }} /> : null}
     </div>
   );
+  // `edit=False` is about saved records: such a view may still be the one that creates them
+  const readonly = !record.rights.write || (Boolean(record.id) && props.arch.attrs.edit === false);
   const hasSheet = props.arch.children.some((node) => node.tag === "sheet");
-  const ctx: Ctx = { props, record, runButton, head: hasSheet ? head : undefined };
-  const unsaved = record.dirty || !record.id;
+  const ctx: Ctx = { props, record, readonly, runButton, head: hasSheet ? head : undefined };
+  const unsaved = !readonly && (record.dirty || !record.id);
   const discard = () => (record.id ? record.discard() : props.onBack?.());
   const remove = async () => {
     const name = record.values.display_name;
@@ -474,10 +481,10 @@ function RecordForm(props: FormViewProps) {
   const commands = visible.filter((child) => child.tag !== "field");
   const statuses = visible.filter((child) => child.tag === "field");
   const reports = record.id && !record.dirty ? (props.reports ?? []) : [];
-  const deletable = Boolean(record.id) && props.arch.attrs.delete !== false;
+  const deletable = record.rights.unlink && props.arch.attrs.delete !== false;
   const { pager } = props;
   const move = async (delta: number) => {
-    if (record.dirty && !(await save())) return; // the record stays open with its error
+    if (unsaved && !(await save())) return; // the record stays open with its error
     pager?.onMove(delta);
   };
   const pagerBar =
@@ -567,6 +574,10 @@ function RecordForm(props: FormViewProps) {
       {record.error || notice ? (
         <div className="md-error" role="alert">
           {record.error ?? notice}
+        </div>
+      ) : !record.id && readonly ? (
+        <div className="md-error" role="alert">
+          You are not allowed to create these records.
         </div>
       ) : null}
       <div className="md-form-body">

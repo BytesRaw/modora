@@ -5,6 +5,7 @@
 import {
   type Action,
   call,
+  FULL_ACCESS,
   loadReports,
   loadViews,
   onRecordsChanged,
@@ -138,6 +139,7 @@ export function ActionView({ action, breadcrumbs = [], view, recordId, onNavigat
   if (!descriptions.data || (current !== "form" && favorites.isPending)) return <ViewSkeleton kind={current} />;
   const { views } = descriptions.data;
   const fields = fieldsOf[model] ?? {};
+  const access = descriptions.data.models[model]?.access ?? FULL_ACCESS;
   const settings = current === "form" && views.form?.arch.attrs.settings === true;
   const context = { ...(action.context ?? {}), ...search?.context };
   const domain = andDomains(actionDomain, search?.domain);
@@ -206,14 +208,14 @@ export function ActionView({ action, breadcrumbs = [], view, recordId, onNavigat
           {searchBox && !slots.search ? searchBox : null}
           {current !== "form" ? (
             <div className="md-control-actions">
-              {views[current]?.arch.attrs.create !== false ? (
+              {access.create && views[current]?.arch.attrs.create !== false ? (
                 <Button variant="primary" icon={PlusIcon} onClick={() => onNavigate({ view: "form", id: null })}>
                   New
                 </Button>
               ) : null}
               {current === "list" ? (
                 <div className="md-exchange" role="group" aria-label="Import and export">
-                  {views.list?.arch.attrs.create !== false ? (
+                  {access.create && views.list?.arch.attrs.create !== false ? (
                     <Button variant="quiet" icon={UploadIcon} onClick={() => setExchange("import")}>
                       Import
                     </Button>
@@ -281,6 +283,7 @@ export function ActionView({ action, breadcrumbs = [], view, recordId, onNavigat
           fields={fields}
           models={fieldsOf}
           context={context}
+          access={access}
           onBack={back}
           onTitle={setTitle}
           pager={pager}
@@ -307,6 +310,7 @@ export function ActionView({ action, breadcrumbs = [], view, recordId, onNavigat
           models={fieldsOf}
           domain={domain}
           context={context}
+          access={access}
           groupBy={groupBy}
           onOpen={open}
         />
@@ -318,6 +322,7 @@ export function ActionView({ action, breadcrumbs = [], view, recordId, onNavigat
           models={fieldsOf}
           domain={domain}
           context={context}
+          access={access}
           groupBy={groupBy}
           onOpen={open}
           pagerTarget={pagerSlot}

@@ -50,7 +50,8 @@ Choosing the menu again opens the list afresh.
 
 A form shows one record on a sheet: its title, fields in groups, notebook pages, and the
 buttons of the view. Records with a chatter show it beside the sheet on wide screens and
-below it on narrow ones: messages, team notes and activities.
+below it on narrow ones: messages, team notes and activities. If you may see a record but not
+change it, its form is there to read: the fields cannot be edited and there is nothing to save.
 
 ```{image} ../_static/screens/contact-form-light.png
 :alt: A contact's form: the title, the action bar, the smart buttons and the fields in two columns.

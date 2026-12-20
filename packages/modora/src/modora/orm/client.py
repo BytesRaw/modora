@@ -3,7 +3,9 @@
 
 * :meth:`~ClientMethods.fields_get`: field descriptions;
 * :meth:`~ClientMethods.get_views`: view architectures with the fields they use (generated
-  defaults until stored views arrive, PLAN P6.3);
+  defaults until stored views arrive, PLAN P6.3) and the user's rights on their models;
+* :meth:`~ClientMethods.record_access`: the user's rights on given records, where record
+  rules decide;
 * :meth:`~ClientMethods.read_spec` / :meth:`~ClientMethods.search_read_spec`: reads driven by
   a *specification* that says which related records to read with which fields, in one batch
   per relation::
@@ -37,6 +39,7 @@ from typing import TYPE_CHECKING, Any, ClassVar
 import sqlalchemy as sa
 
 from modora.db.functions import in_ids
+from modora.exceptions import AccessError
 from modora.orm import api
 
 if TYPE_CHECKING:
@@ -211,7 +214,8 @@ class ClientMethods:
     ) -> dict[str, Any]:
         """Architectures for ``views`` (``[[view_id, view_type], …]``; ``view_id`` is a
         ``sys.view`` id, an external id or ``None`` for the model's first primary view of the
-        type) and the fields of the models they show. An architecture is a JSON tree of
+        type), the fields of the models they show and what the user may do with their
+        records (``access``, see :meth:`_client_access`). An architecture is a JSON tree of
         ``{"tag", "attrs", "children"}`` nodes with compiled expressions (ARCHITECTURE §6.5),
         without the fields the user may not read.
 
@@ -219,7 +223,7 @@ class ClientMethods:
         """
         registry = self.env.registry
         stored = self.env["sys.view"] if "sys.view" in registry else None
-        models: dict[str, Any] = {self._name: {"fields": self.fields_get()}}
+        models: dict[str, Any] = {self._name: self._client_model()}
         result: dict[str, Any] = {}
         for item in views:
             if not isinstance(item, list | tuple) or len(item) != 2:
@@ -242,6 +246,35 @@ class ClientMethods:
                 arch = self._client_arch(found["arch"], models)
                 result[view_type] = {"id": found["id"], "model": self._name, "arch": arch}
         return {"views": result, "models": models}
+
+    def _client_model(self) -> dict[str, Any]:
+        return {"fields": self.fields_get(), "access": self._client_access()}
+
+    def _client_access(self) -> dict[str, Any]:
+        """Whether the user may ``create``, ``write`` and ``unlink`` records of the model:
+        true, false, or ``"some"`` when a record rule narrower than the one for reading
+        decides for each record (:meth:`record_access` tells)."""
+        readable = self._access_info("read")[1]
+        access: dict[str, Any] = {"create": self._access_info("create")[0]}
+        for operation in ("write", "unlink"):
+            allowed, rule = self._access_info(operation)
+            whole = not allowed or rule is None or rule == readable
+            access[operation] = allowed if whole else "some"
+        return access
+
+    @api.readonly
+    def record_access(self) -> dict[str, bool]:
+        """Whether the user may ``write`` and ``unlink`` these records (all of them), record
+        rules included."""
+        result = {}
+        for operation in ("write", "unlink"):
+            try:
+                self.check_access(operation)
+            except AccessError:
+                result[operation] = False
+            else:
+                result[operation] = True
+        return result
 
     def _default_arch(self, view_type: str) -> dict[str, Any]:
         children = [
@@ -273,7 +306,7 @@ class ClientMethods:
             if child["tag"] == "field" and child["children"]:
                 comodel = self.env[self._fields[attrs["name"]].comodel_name]  # type: ignore[attr-defined]
                 if comodel._name not in models:
-                    models[comodel._name] = {"fields": comodel.fields_get()}
+                    models[comodel._name] = comodel._client_model()
                 subviews = [comodel._client_arch(sub, models) for sub in child["children"]]
                 children.append({**child, "children": subviews})
             else:

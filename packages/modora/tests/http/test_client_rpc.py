@@ -66,6 +66,43 @@ def test_get_views(env):
         env["web.order"].get_views([[None, "gantt"]])
 
 
+def test_access_for_the_client(env, shop):
+    """``get_views`` says what the user may do with each model's records, and
+    ``record_access`` where a record rule decides."""
+
+    def access(user, model):
+        return env[model].with_user(user).get_views([[None, "form"]])["models"][model]["access"]
+
+    admin, demo = env.ref("base.user_admin"), env.ref("base.user_demo")
+    assert access(admin, "auth.user") == {"create": True, "write": True, "unlink": True}
+    assert access(demo, "auth.user") == {"create": False, "write": False, "unlink": False}
+    assert demo.with_user(demo).record_access() == {"write": False, "unlink": False}
+    # the same rule for reading and the rest: every record the user sees is theirs to change
+    assert access(demo, "sys.api_key") == {"create": True, "write": True, "unlink": True}
+
+    # orders are read by all and changed by their partner
+    try:
+        env["sys.access"].search([("model", "=", "web.order")]).unlink()
+        group = env.ref("base.group_user").id
+        own = "[('partner_id', '=', uid)]"
+        env["sys.access"].create(
+            [
+                {"name": "Read", "model": "web.order", "group_id": group, "operations": "r"},
+                {"name": "Own", "model": "web.order", "group_id": group, "operations": "cu",
+                 "domain": own},
+            ]
+        )  # fmt: skip
+        assert access(demo, "web.order") == {"create": True, "write": "some", "unlink": False}
+        others, own_order, _ = (order.with_user(demo) for order in shop)
+        assert own_order.record_access() == {"write": True, "unlink": False}
+        with assert_query_count(env.cr, 1):
+            assert others.record_access() == {"write": False, "unlink": False}
+        assert (others + own_order).record_access()["write"] is False
+    finally:
+        env.cr.rollback()  # the other tests use the usual rules
+        env.invalidate_all()
+
+
 def test_read_spec(env, shop):
     spec = {
         "name": {},

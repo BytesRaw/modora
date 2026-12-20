@@ -16,7 +16,7 @@
 | P11 | Platform foundations | **M6: platform services an app needs** | ☑ (16/16) |
 | P12 | AI foundations: the assistant Ora | **M7: Ora on any provider, with the user's rights only** | ☑ (9/9) |
 | P16 | Client: the glass look (comes before P13) | **M11: every screen on one component library, light and dark** | ☑ (12/12) |
-| P13 | Client: analysis views and productivity | **M8: pivot, graph, calendar, dashboards, command palette** | ☐ (1/11) |
+| P13 | Client: analysis views and productivity | **M8: pivot, graph, calendar, dashboards, command palette** | ☐ (2/12) |
 | P17 | Discuss: team chat (comes before P14) | **M12: rooms, direct messages and chats about records, live** | ☐ (0/8) |
 | P14 | CRM, the first full app | **M9: capture → qualify → win, with forecast** | ☐ (0/12) |
 | P15 | Release 0.2 | **M10: `modora` 0.2.0 with CRM on PyPI** | ☐ (0/3) |
@@ -145,6 +145,7 @@ The view types ARCHITECTURE §6.4 lists as phase 2, plus what makes daily work f
 - [ ] **P13.9 Live collaboration.** Open lists and forms refresh when others change the records shown (bus), a form shows who else has it open, and saving over a newer version is refused with the other user's changes shown (optimistic check on `write_date`). *Done when:* two browsers editing one record see each other, and the second save is refused.
 - [ ] **P13.10 Agenda.** The built-in `agenda` addon: `agenda.event` linked to any record, attendees with replies, recurrence (RFC 5545 rules), ICS invitations by email (replies read through P11.4), a personal ICS feed, free/busy, and meeting activities that create events. *Done when:* an invitation sent from a contact is accepted from a mail client and the reply shows on the event.
 - [x] **P13.11 Screens remember, searches are the user's own.** Going back (the browser's button or a breadcrumb) finds a list or board as it was left: filters, groupings, sorting, page, open groups, place scrolled to; a menu opens it afresh. The search panel builds custom filters (rules of field, condition and value, all or any) and groups by any stored field, dates by year, quarter, month, week or day. *Done when:* a filtered, grouped and paged list is unchanged after a record, a reload and another app, and a custom filter and grouping save as a favourite, on both databases.
+- [x] **P13.12 Forms follow the rights.** `get_views` says what the user may do with each model's records and `record_access` with one record where a rule decides; forms the user may not change are read-only, and *New*, *Import*, *Delete* and dragging show only where allowed (the views' `create`, `edit` and `delete` too). *Done when:* a user who may only read a model opens its list and form without any button or field the server would refuse.
 
 ## P17: Discuss, team chat (Milestone M12)
 Conversations between users inside Modora, before CRM is built: sales teams talk about deals where the deals are. A built-in `discuss` addon on the services that exist: the bus (§9.6) for live delivery, `mail.inbox` for mentions, attachments, the HTML sanitizer and Ora. It is not a second chatter: the chatter stays the record's history (followers, emails, tracking), while Discuss is quick talk between people, in a message table of its own made for long streams.

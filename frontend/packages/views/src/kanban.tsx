@@ -4,10 +4,10 @@
  * keyboard (Space lifts it, the arrow keys choose the column, Space drops, Escape cancels);
  * the lifted card follows the pointer and the target column is marked. */
 
-import { type ArchNode, call, type Fields, today, useKeptScroll, useSession } from "@modora/core";
+import { type Access, type ArchNode, call, type Fields, today, useKeptScroll, useSession } from "@modora/core";
 import { evalFlag, type Scope } from "@modora/expr";
 import { normalize } from "@modora/fields";
-import { Button, cx, SkeletonCards } from "@modora/ui";
+import { Button, cx, SkeletonCards, useToast } from "@modora/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   createContext,
@@ -34,6 +34,8 @@ export interface KanbanViewProps {
   models: Record<string, Fields>;
   domain: unknown[];
   context: Record<string, unknown>;
+  /** What the user may do with the model's records: without it, everything. */
+  access?: Access;
   groupBy: string[];
   onOpen: (id: number, ids: number[]) => void;
 }
@@ -362,6 +364,7 @@ export function KanbanView(props: KanbanViewProps) {
   const { model, fields, domain, context } = props;
   const groupBy = props.groupBy[0] ?? (props.arch.attrs.default_group_by as string | undefined);
   const client = useQueryClient();
+  const toast = useToast();
   const [lifted, setLifted] = useState<Lifted | null>(null);
   const [said, setSaid] = useState("");
   const liftedRef = useRef(lifted);
@@ -374,7 +377,9 @@ export function KanbanView(props: KanbanViewProps) {
   });
   const name = groupBy?.split(":")[0] ?? "";
   const field = fields[name];
-  const movable = Boolean(groupBy) && !groupBy?.includes(":") && (field?.type === "many2one" || field?.type === "selection");
+  const movable =
+    props.access?.write !== false &&
+    Boolean(groupBy) && !groupBy?.includes(":") && (field?.type === "many2one" || field?.type === "selection");
   const columns = useMemo(
     () =>
       (groups.data?.groups ?? []).map((group) => {
@@ -436,13 +441,17 @@ export function KanbanView(props: KanbanViewProps) {
         try {
           await call(model, "write", { ids: [current.record.id], args: [{ [name]: written }], context });
           setSaid(`Moved ${nameOf(current.record)} to ${labelOf(target)}.`);
+        } catch (err) {
+          // a record rule, or the model, refuses this card: it goes back and says why
+          toast.show({ message: err instanceof Error ? err.message : String(err), tone: "danger" });
+          setSaid(`${nameOf(current.record)} stays in ${labelOf(current.from)}.`);
         } finally {
           await client.invalidateQueries({ queryKey: ["records", model] });
           if (current.by === "keyboard") focusCard(current.record.id);
         }
       },
     };
-  }, [movable, lifted, client, model, name, field, context]);
+  }, [movable, lifted, client, toast, model, name, field, context]);
 
   // the keyboard's target column comes into view (phones show one column at a time)
   const keyboardOver = lifted?.by === "keyboard" ? lifted.over : null;

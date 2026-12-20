@@ -1,13 +1,18 @@
 // SPDX-License-Identifier: Apache-2.0
 /** The record of a form: loading, edits with `onchange`, saving (ARCHITECTURE §8). */
 
-import { type ArchNode, call, type Fields, onRecordsChanged, useSession, today } from "@modora/core";
+import { type Access, type ArchNode, call, type Fields, FULL_ACCESS, onRecordsChanged, useSession, today } from "@modora/core";
 import type { Scope } from "@modora/expr";
 import { normalize } from "@modora/fields";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { readSpec, type Spec, toWrite } from "./arch";
 
 type Values = Record<string, any>;
+
+export interface Rights {
+  write: boolean;
+  unlink: boolean;
+}
 
 export interface FormRecord {
   id: number | null;
@@ -17,6 +22,8 @@ export interface FormRecord {
   error: string | null;
   scope: Scope;
   spec: Spec;
+  /** What the user may do with this record (a new one: `write` is creating it). */
+  rights: Rights;
   update: (name: string, value: unknown) => void;
   save: () => Promise<number | null>;
   discard: () => void;
@@ -68,8 +75,9 @@ export function useFormRecord(options: {
   fields: Fields;
   models: Record<string, Fields>;
   context: Record<string, unknown>;
+  access?: Access;
 }): FormRecord {
-  const { model, id, arch, fields, models, context } = options;
+  const { model, id, arch, fields, models, context, access = FULL_ACCESS } = options;
   const session = useSession();
   const spec = useMemo(() => readSpec(arch, fields, models), [arch, fields, models]);
   const [values, setValues] = useState<Values>({});
@@ -89,6 +97,9 @@ export function useFormRecord(options: {
   const loads = useRef(0); // only the latest load applies
   const changes = useRef(new Set<Promise<unknown>>()); // onchange calls in flight: save waits
   const justSaved = useRef<number | null>(null); // a new record saved here: no reload needed
+  // the rights on this record, asked only when record rules decide them
+  const perRecord = access.write === "some" || access.unlink === "some";
+  const [own, setOwn] = useState<Rights>({ write: false, unlink: false });
   const contextKey = JSON.stringify(context);
   // the spec by value: a parent that rebuilds equal field descriptions must not reload
   const specKey = JSON.stringify(spec);
@@ -100,15 +111,25 @@ export function useFormRecord(options: {
     return merged;
   };
 
+  const loadRights = useCallback(
+    async (of: number): Promise<Rights | null> => (perRecord ? call<Rights>(model, "record_access", { ids: [of], context }) : null),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [model, perRecord, contextKey],
+  );
+
   const load = useCallback(async () => {
     const seq = ++loads.current;
     setLoading(true);
     setError(null);
     try {
       if (id) {
-        const [row] = await call<Values[]>(model, "read_spec", { ids: [id], args: [spec], context });
+        const [[row], rights] = await Promise.all([
+          call<Values[]>(model, "read_spec", { ids: [id], args: [spec], context }),
+          loadRights(id),
+        ]);
         if (seq !== loads.current) return;
         if (!row) throw new Error("This record no longer exists.");
+        if (rights) setOwn(rights);
         // edits not saved yet survive a reload (the form stays dirty)
         const pending = dirtyRef.current;
         setValues(pending.size ? keepEdits(row, pending) : row);
@@ -139,7 +160,7 @@ export function useFormRecord(options: {
       if (seq === loads.current) setLoading(false);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [model, id, specKey, contextKey]);
+  }, [model, id, specKey, contextKey, loadRights]);
 
   // changed elsewhere (Ora applied a change): reload, keeping the user's edits
   useEffect(
@@ -218,6 +239,9 @@ export function useFormRecord(options: {
         args: [payload, spec],
         context,
       });
+      // the values saved may change what the rules allow
+      const rights = await loadRights(row.id).catch(() => null);
+      if (rights) setOwn(rights);
       // fields edited while the save was in flight stay edited (and dirty)
       const later = [...editedAt.current].filter(([, at]) => at > started).map(([name]) => name);
       setValues(keepEdits(row, later));
@@ -232,7 +256,7 @@ export function useFormRecord(options: {
       return null;
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [model, recordId, spec, writeValues, contextKey]);
+  }, [model, recordId, spec, writeValues, contextKey, loadRights]);
 
   const discard = useCallback(() => {
     if (!recordId) {
@@ -269,6 +293,10 @@ export function useFormRecord(options: {
     error,
     scope,
     spec,
+    rights: {
+      write: recordId === null ? access.create : access.write === "some" ? own.write : access.write,
+      unlink: recordId !== null && (access.unlink === "some" ? own.unlink : access.unlink),
+    },
     update,
     save,
     discard,

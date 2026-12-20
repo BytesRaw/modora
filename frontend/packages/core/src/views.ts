@@ -34,9 +34,19 @@ export interface FieldInfo {
 
 export type Fields = Record<string, FieldInfo>;
 
+/** What the user may do with a model's records; `"some"`: a record rule decides for each
+ * record (`record_access` tells). The server checks every call; this is what to offer. */
+export interface Access {
+  create: boolean;
+  write: boolean | "some";
+  unlink: boolean | "some";
+}
+
+export const FULL_ACCESS: Access = { create: true, write: true, unlink: true };
+
 export interface ViewDescription {
   views: Record<string, { id: number | null; model: string; arch: ArchNode }>;
-  models: Record<string, { fields: Fields }>;
+  models: Record<string, { fields: Fields; access?: Access }>;
 }
 
 export function loadViews(model: string, types: string[]): Promise<ViewDescription> {
