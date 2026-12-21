@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 /** The command palette: a search over the page with the matches below it. Focus stays in the
  * input; the arrow keys move the active row, Enter picks it (with Ctrl or ⌘: in a new tab),
- * Escape closes. What it finds is up to the caller, which follows the text. */
+ * Escape or the close button closes. What it finds is up to the caller, which follows the text. */
 
 import * as RadixDialog from "@radix-ui/react-dialog";
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { highlight } from "./combobox";
-import { SearchIcon } from "./icons";
+import { CloseIcon, SearchIcon } from "./icons";
 
 export interface PaletteItem {
   key: string | number;
@@ -37,14 +37,14 @@ export function CommandPalette({ open, onOpenChange, label, placeholder, text, o
         <RadixDialog.Overlay className="md-veil" />
         <RadixDialog.Content className="md-glass md-glass-float md-palette" aria-describedby={undefined}>
           <RadixDialog.Title className="md-visually-hidden">{label}</RadixDialog.Title>
-          <Search label={label} placeholder={placeholder} text={text} onTextChange={onTextChange} items={items} onSelect={onSelect} empty={empty} />
+          <Search onClose={() => onOpenChange(false)} label={label} placeholder={placeholder} text={text} onTextChange={onTextChange} items={items} onSelect={onSelect} empty={empty} />
         </RadixDialog.Content>
       </RadixDialog.Portal>
     </RadixDialog.Root>
   );
 }
 
-function Search({ label, placeholder, text, onTextChange, items, onSelect, empty }: Omit<CommandPaletteProps, "open" | "onOpenChange">) {
+function Search({ label, placeholder, text, onTextChange, items, onSelect, empty, onClose }: Omit<CommandPaletteProps, "open" | "onOpenChange"> & { onClose: () => void }) {
   const id = useId();
   const [active, setActive] = useState(0);
   const list = useRef<HTMLDivElement>(null);
@@ -87,9 +87,13 @@ function Search({ label, placeholder, text, onTextChange, items, onSelect, empty
             }
           }}
         />
+        {/* the Escape key on keyboards; a cross to tap on touch screens */}
         <kbd className="md-kbd" aria-hidden="true">
           Esc
         </kbd>
+        <button type="button" className="md-palette-close" aria-label="Close" title="Close" onClick={onClose}>
+          <CloseIcon />
+        </button>
       </div>
       <div className="md-palette-list" role="listbox" id={id} aria-label={label} ref={list}>
         {items.map((item, i) => (

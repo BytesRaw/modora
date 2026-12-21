@@ -96,7 +96,8 @@ public APIs and a patch version (0.x.y) only fixes bugs.
   wallpaper's sun or moon with a soft edge (it started near the bottom of the screen).
   Views fill the top bar through `ShellSlotsContext` of `@modora/core`.
 - **Search menus with Ctrl+K** (P13.8, first part): `Ctrl+K` (`⌘K`) or the magnifier in the
-  top bar finds any menu the user may open, in every app, by its name or the names above it.
+  top bar finds any menu the user may open, in every app, by its name or the names above it;
+  it replaces the search of apps on the home screen. On touch screens a cross closes it.
   New component `CommandPalette`.
 - **Lists keep what you set** (P13.11): going back with the browser's button or a breadcrumb,
   or reloading, finds a list or board with its filters, groupings, sorting, page, open groups

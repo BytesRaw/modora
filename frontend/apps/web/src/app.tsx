@@ -25,7 +25,6 @@ import {
   type Step,
   SessionProvider,
   ShellSlotsContext,
-  useShellSlots,
   type Glass,
   type Theme,
   updatePreferences,
@@ -60,7 +59,6 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import { createPortal } from "react-dom";
 import {
   AppsIcon,
   ChevronRightIcon,
@@ -70,7 +68,6 @@ import {
   MoreIcon,
   Popover,
   prefersReducedMotion,
-  SearchIcon,
   SegmentedControl,
   SidebarIcon,
   SunIcon,
@@ -83,7 +80,7 @@ import { Inbox } from "./inbox";
 import { OraButton, OraPanel, useOraOpen } from "./ora";
 import { Login } from "./login";
 import { MenuPalette } from "./palette";
-import { freshTrail, MenuLink, newScreenId, screenIds } from "./trail";
+import { MenuLink, newScreenId, screenIds } from "./trail";
 import { applyGlass, applyTheme, readFlag, switchTheme, writeFlag } from "./theme";
 
 interface ActionSearch {
@@ -527,12 +524,6 @@ function HomePanels() {
 
 function Home({ menus, loading }: { menus: Menu[]; loading: boolean }) {
   const session = useSession();
-  const navigate = useNavigate();
-  const [query, setQuery] = useState("");
-  const shown = useMemo(() => {
-    const needle = query.trim().toLowerCase();
-    return needle ? menus.filter((menu) => menu.name.toLowerCase().includes(needle)) : menus;
-  }, [menus, query]);
   const now = new Date();
   const date = new Intl.DateTimeFormat(undefined, {
     weekday: "long",
@@ -540,27 +531,9 @@ function Home({ menus, loading }: { menus: Menu[]; loading: boolean }) {
     day: "numeric",
     timeZone: session.tz ?? undefined,
   }).format(now);
-  const { search } = useShellSlots();
-  const box = (
-    <label className="md-searchbox md-glass md-capsule">
-      <SearchIcon />
-      <input
-        className="md-search-input"
-        type="search"
-        placeholder="Search apps"
-        aria-label="Search apps"
-        value={query}
-        onChange={(event) => setQuery(event.target.value)}
-        onKeyDown={(event) => {
-          const target = shown[0] && menuTarget(shown[0]);
-          if (event.key === "Enter" && target) navigate({ to: "/web/$", params: { _splat: target }, state: freshTrail });
-        }}
-      />
-    </label>
-  );
+  // apps and menus are found with the menu search of the top bar (Ctrl+K)
   return (
     <div className="md-home">
-      {search ? createPortal(box, search) : null}
       <div className="md-home-head">
         <p className="md-home-date">{date}</p>
         <h1>
@@ -569,7 +542,7 @@ function Home({ menus, loading }: { menus: Menu[]; loading: boolean }) {
       </div>
       <div className="md-home-deck">
         <nav className="md-app-grid md-glass" aria-label="Apps">
-          {shown.map((menu) => (
+          {menus.map((menu) => (
             <MenuLink key={menu.id} target={menuTarget(menu)} className="md-app-tile">
               <AppIcon menu={menu} />
               <span className="md-app-name">{menu.name}</span>
@@ -579,7 +552,6 @@ function Home({ menus, loading }: { menus: Menu[]; loading: boolean }) {
         <HomePanels />
       </div>
       {!loading && menus.length === 0 ? <p className="md-empty">No apps installed yet.</p> : null}
-      {menus.length > 0 && shown.length === 0 ? <p className="md-empty">No app matches “{query}”.</p> : null}
     </div>
   );
 }

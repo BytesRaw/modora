@@ -52,4 +52,10 @@ describe("CommandPalette", () => {
     fireEvent.keyDown(input, { key: "Escape" });
     expect(screen.queryByRole("combobox")).toBeNull();
   });
+
+  it("closes with its button too (touch screens have no Escape key)", () => {
+    render(<Sample onSelect={vi.fn()} />);
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    expect(screen.queryByRole("combobox")).toBeNull();
+  });
 });

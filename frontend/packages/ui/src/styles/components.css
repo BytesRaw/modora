@@ -1435,13 +1435,46 @@ textarea.md-input-control {
   color: var(--md-muted);
   text-align: center;
 }
+.md-palette-close {
+  display: none;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  margin-right: -8px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--md-radius-sm);
+  background: none;
+  color: var(--md-muted);
+  cursor: pointer;
+}
+.md-palette-close:hover {
+  background: var(--md-fill);
+  color: var(--md-text);
+}
+.md-palette-close:focus-visible {
+  outline: 2px solid var(--md-focus);
+  outline-offset: -2px;
+}
+.md-palette-close > svg {
+  width: 20px;
+  height: 20px;
+}
 @media (max-width: 600px) {
   .md-palette {
     top: 10px;
     max-height: calc(100dvh - 20px);
   }
+}
+/* no keyboard to press Escape on: a cross to tap */
+@media (max-width: 600px), (pointer: coarse) {
   .md-palette .md-kbd {
     display: none;
+  }
+  .md-palette-close {
+    display: inline-flex;
   }
 }
 

@@ -51,6 +51,25 @@ test("Ctrl+K opens any menu by its name", async ({ page }) => {
   await expect(input).toHaveCount(0);
 });
 
+test.describe("on a phone", () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+  test("the home screen has no search of its own; the palette closes with a tap", async ({ page }) => {
+    await login(page, "admin");
+    await expect(page.getByRole("searchbox")).toHaveCount(0);
+    await page.getByRole("button", { name: "Search menus" }).tap();
+    const input = page.getByRole("combobox", { name: "Search menus" });
+    await expect(input).toBeVisible();
+    const close = page.getByRole("dialog", { name: "Search menus" }).getByRole("button", { name: "Close" });
+    await expect(close).toBeVisible(); // a cross, not "Esc"
+    await expect(page.locator(".md-palette kbd")).toBeHidden();
+    const box = await close.boundingBox();
+    expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+    await close.tap();
+    await expect(input).toHaveCount(0);
+  });
+});
+
 test("the palette shows a user only the menus they have", async ({ page }) => {
   await login(page, "demo");
   await page.keyboard.press("Control+k");
