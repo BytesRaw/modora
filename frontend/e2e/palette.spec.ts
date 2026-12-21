@@ -63,8 +63,8 @@ test.describe("on a phone", () => {
     const close = page.getByRole("dialog", { name: "Search menus" }).getByRole("button", { name: "Close" });
     await expect(close).toBeVisible(); // a cross, not "Esc"
     await expect(page.locator(".md-palette kbd")).toBeHidden();
-    const box = await close.boundingBox();
-    expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+    // its layout size: the palette's opening animation scales what is drawn
+    expect(await close.evaluate((el) => (el as HTMLElement).offsetHeight)).toBeGreaterThanOrEqual(44);
     await close.tap();
     await expect(input).toHaveCount(0);
   });
