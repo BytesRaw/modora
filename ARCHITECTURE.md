@@ -519,7 +519,7 @@ Framework services in `base`:
 `locale` (built in, installed per database with `-i locale`) adds `locale.country` (ISO 3166-1, `locale.country_<alpha-2>`), `locale.country.state` (first-level ISO 3166-2 subdivisions, `locale.state_<country>_<code>`), `locale.currency` (ISO 4217, `locale.currency_<code>`; USD and EUR active) and `locale.currency.rate`, plus `country_id` and `currency_id` (default USD) on `org.company`. Codes and names are read at install time from pycountry, and symbols, decimal places and each country's currency from Unicode CLDR through Babel (NOTICE). A rate is the number of currency units one unit of a reference currency buys on a date; `currency.convert(amount, to, company, date)` uses the latest rate on or before the date (a company's rates win over shared ones, a currency without rate counts as 1) and `currency.round()` rounds half away from zero to the currency's `rounding` or decimal places.
 
 
-### 5.7 Planned addons and models (P11–P14, P17)
+### 5.7 Planned addons and models (P11–P14, P17, P18)
 Names are fixed here so that tasks, data and external ids agree from the start; each task adds its detailed design to the section of its feature when it lands.
 
 | Addon (built in) | New models and options | Task |
@@ -531,6 +531,7 @@ Names are fixed here so that tasks, data and external ids agree from the start; 
 | `ai` | `ai.provider`, `ai.llm`, `ai.chat`, `ai.chat.message`, `ai.run`; bot user `ai.user_ora`; groups `ai.group_user`, `ai.group_manager`; `@api.tool`, field option `ai=False`; `/mcp` (framework layer: `modora.ai`) | P12 |
 | `agenda` | `agenda.event`, `agenda.attendee`, `agenda.series`, `agenda.feed` | P13.10 |
 | `discuss` | `discuss.room`, `discuss.member`, `discuss.message`: team chat, before `crm` (§9.9 with P17.1) | P17 |
+| `base`, `studio` | menus for `sys.model` and `sys.model.field`, actions on records as data, `sys.script` (off unless the server's configuration allows it), and the `studio` addon: changes to views made in the client, stored as `sys.view` extensions | P18 |
 | `attribution` | `attribution.campaign`, `attribution.source`, `attribution.channel` and a mixin | P14.1 |
 | `crm` | `crm.pipeline`, `crm.pipeline.stage`, `crm.deal`, `crm.deal.label`, `crm.deal.stage_change`, `crm.close_reason`, `crm.capture_form`, `crm.assignment_rule`, `crm.score_rule`, `crm.target`, `crm.forecast_snapshot` | P14 |
 | `crm_shop` (separate, `addons/`) | links `crm.deal` and `shop.order` | P14.11 |
