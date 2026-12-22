@@ -3,6 +3,8 @@
 
 from modora.data import Command, record, ref
 
+NOUPDATE = True  # an upgrade would add the lines again
+
 RECORDS = [
     record("demo_order_1", "shop.order", customer_id=ref("contact.person_alice"),
            line_ids=[Command.create({"product": "Pen", "quantity": 3, "price": 2.5}),

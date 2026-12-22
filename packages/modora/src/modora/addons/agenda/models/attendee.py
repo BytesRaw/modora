@@ -5,6 +5,9 @@ from __future__ import annotations
 
 from typing import Any
 
+import sqlalchemy as sa
+
+from modora.db.functions import in_ids
 from modora.orm import api, events, fields, models
 
 REPLIES = [
@@ -35,6 +38,35 @@ class AgendaAttendee(models.Model):
     sent_sequence = fields.Integer(default=-1, readonly=True, copy=False,
                                    help="The version of the event they were last told by email "
                                    "(-1: they were not invited yet).")  # fmt: skip
+
+    _contact_unique = models.UniqueIndex(
+        "event_id", "contact_id", message="This contact already takes part in the event."
+    )
+
+    @api.private
+    def _merge_prepare(
+        self, model_name: str, field_name: str, target_id: int, source_ids: list[int]
+    ) -> None:
+        """Contacts merged that take part in the same event: the organizer stays, else the one
+        who answered, else the contact kept."""
+        if field_name != "contact_id":
+            return
+        table = self._sa_table
+        rows = self.env.cr.execute(
+            sa.select(table.c.id, table.c.event_id, table.c.contact_id, table.c.is_organizer,
+                      table.c.reply)
+            .where(in_ids(table.c.contact_id, [target_id, *source_ids]))
+        ).all()  # fmt: skip
+        rows = sorted(rows, key=lambda r: (not r.is_organizer, r.reply == "needs_action",
+                                           r.contact_id != target_id, r.id))  # fmt: skip
+        kept: set[int] = set()
+        double = []
+        for row in rows:
+            if row.event_id in kept:
+                double.append(row.id)
+            kept.add(row.event_id)
+        if double:
+            self.env.cr.execute(sa.delete(table).where(in_ids(table.c.id, double)))
 
     def create(self, vals_list: Any) -> Any:
         rows = [vals_list] if isinstance(vals_list, dict) else list(vals_list)

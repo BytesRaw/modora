@@ -12,15 +12,16 @@ from email.message import EmailMessage
 from pathlib import Path
 
 import pytest
+import sqlalchemy as sa
 from starlette.testclient import TestClient
 
 from modora.config import Config
 from modora.exceptions import AccessError, UserError, ValidationError
 from modora.http import Server, StaticDatabases
-from modora.modules import Registries
+from modora.modules import Loader, Registries
 from modora.orm import Command, Environment
 from modora.tests import assert_query_count, run_jobs
-from modora.tools import ics
+from modora.tools import ics, sql
 
 DOMAIN = "in.example.com"
 NEXT = datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
@@ -543,12 +544,40 @@ def test_the_contact_form_counts_meetings_while_it_is_edited(env, events, alice)
 
 def test_merging_contacts_keeps_one_attendee_each(env, events, alice):
     double = env["contact.contact"].create({"name": "A. Ngo", "email": "a@client.example"})
+    both = [Command.create({"contact_id": double.id}), Command.create({"contact_id": alice.id})]
     event = events.create({"name": "Both", "start": at(0, 9), "stop": at(0, 10),
-                           "attendee_ids": [Command.create({"contact_id": double.id})]})  # fmt: skip
+                           "attendee_ids": both})  # fmt: skip
+    event.attendee_ids.filtered(lambda a: a.contact_id == double).sudo()._answer("accepted")
     from modora.addons.base.models.sys_merge import merge_records
 
     merge_records(alice, double)
-    assert alice in event.attendee_ids.mapped("contact_id")
+    (guest,) = event.attendee_ids.filtered(lambda a: not a.is_organizer)
+    assert (guest.contact_id, guest.reply) == (alice, "accepted")
+    with pytest.raises(ValidationError, match="already takes part"), env.cr.savepoint():
+        event.write({"attendee_ids": [Command.create({"contact_id": alice.id})]})
+        env.flush_all()
+
+
+def test_an_upgrade_leaves_the_demo_meetings_alone(install_modules):
+    """Upgrades used to add their attendees again; the migration takes those off."""
+    with install_modules("agenda", with_demo=True) as registry:
+
+        def attendees():
+            with registry.cursor() as cr:
+                return cr.execute(sql("SELECT event_id, contact_id, id FROM agenda_attendee ORDER BY id")).all()  # fmt: skip
+
+        first = attendees()
+        with registry.cursor() as cr:
+            (index,) = [i["name"] for i in sa.inspect(cr.connection).get_indexes("agenda_attendee") if i["unique"]]  # fmt: skip
+            cr.execute(sql(f'DROP INDEX "{index}"'))
+            cr.execute(sql("INSERT INTO agenda_attendee (event_id, contact_id, reply, sent_sequence, is_organizer)"
+                           " SELECT event_id, contact_id, reply, -1, is_organizer FROM agenda_attendee"))  # fmt: skip
+            cr.execute(sql("UPDATE sys_module SET version = '0.1.0' WHERE name = 'agenda'"))
+            cr.commit()
+        assert len(attendees()) == 2 * len(first)
+        for _ in range(2):
+            Loader(registry.database, data_dir=registry.data_dir).upgrade(["agenda"])
+            assert attendees() == first
 
 
 def test_dates(env, events):

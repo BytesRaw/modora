@@ -6,6 +6,8 @@ from datetime import timedelta
 from modora.data import Command, record, ref
 from modora.orm import fields
 
+NOUPDATE = True  # an upgrade would add the attendees again and move the meetings to its week
+
 _monday = fields.Datetime.now().replace(hour=0, minute=0, second=0)
 _monday -= timedelta(days=_monday.weekday())
 

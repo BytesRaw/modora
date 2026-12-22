@@ -135,6 +135,8 @@ public APIs and a patch version (0.x.y) only fixes bugs.
   boundary reviewed.
 
 ### Fixed
+- Upgrading modules added the attendees of the agenda's demo meetings and the lines of the
+  shop's demo orders again. A contact now takes part in an event once.
 - PostgreSQL's `pg_trgm` extension is installed in the `public` schema when possible. Where
   several databases of Modora share one PostgreSQL database in schemas of their own, dropping one
   took the search indexes of the others with it. Similar names are now also found when the
