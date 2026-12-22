@@ -135,6 +135,10 @@ public APIs and a patch version (0.x.y) only fixes bugs.
   boundary reviewed.
 
 ### Fixed
+- On SQLite, a request that read before another one wrote failed with "database is locked"
+  instead of running again.
+- Reading the children of a record left out a change of parent made in the same transaction
+  and not written yet.
 - The web client dropped the bus messages it had missed when it reconnected, and those that
   arrived while it began to follow another channel; it now gets each of them once.
 - Another user's change no longer replaces the text being typed in a form.

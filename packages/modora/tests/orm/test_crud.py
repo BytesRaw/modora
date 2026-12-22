@@ -142,6 +142,17 @@ def test_inverse_one2many_cache_follows_many2one(env, data):
     assert o2.amount_total == sum(o2.line_ids.mapped("subtotal"))
 
 
+def test_one2many_read_after_its_children_moved(env, data):
+    """The parent's list was not in the cache when the child moved, nor is it written yet."""
+    o1, o2 = data["orders"][:2]
+    line = o1.line_ids[0]
+    env.flush_all()
+    env.invalidate_all()
+    line.order_id = o2
+    assert line not in o1.line_ids
+    assert line in o2.line_ids
+
+
 def test_unlink(env, data):
     order = data["orders"][0]
     lines = order.line_ids

@@ -715,6 +715,11 @@ class BaseModel(ClientMethods):
         domain: list[Any] = [(inverse, "in", real)]
         if field.domain:
             domain += list(field.domain)
+        # a child given to another parent, not written yet, would still be found here
+        dirty, columns = self.env.transaction.dirty, comodel._fields
+        asked = {term[0] for term in domain if not isinstance(term, str)}
+        if any(name in columns and dirty.get(columns[name]) for name in asked):
+            self.env.transaction.root_env[field.comodel_name]._flush()
         node = comodel._search_node(domain, "read")
         table = query.table
         prefetch = [

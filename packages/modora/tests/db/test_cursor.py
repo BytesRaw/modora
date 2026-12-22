@@ -317,3 +317,21 @@ def test_lost_connections_are_replaced(pg_url: str, monkeypatch: pytest.MonkeyPa
     finally:
         database.dispose()
         admin.dispose()
+
+
+@pytest.mark.sqlite_only
+def test_write_after_others_wrote_is_retryable(database: Database, items: Table) -> None:
+    """A transaction that read before another one committed cannot write (SQLite reports
+    ``SQLITE_BUSY_SNAPSHOT``); run again, it can."""
+    with database.cursor() as cr:
+        cr.execute(select(items.c.id)).all()
+        with database.cursor() as other:
+            other.execute(insert(items), {"name": "a", "qty": 1})
+            other.commit()
+        with pytest.raises(errors.LockNotAvailable) as info:
+            cr.execute(insert(items), {"name": "b", "qty": 2})
+        assert errors.is_retryable(info.value)
+        cr.rollback()
+        cr.execute(insert(items), {"name": "b", "qty": 2})
+        cr.commit()
+    assert count(database) == 2

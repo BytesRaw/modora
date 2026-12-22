@@ -748,6 +748,10 @@
   .md-control-pager {
     white-space: nowrap;
   }
+  /* one page: nothing to step through */
+  .md-control-pager:not(:has(.md-pager-step:enabled)) .md-pager-step {
+    display: none;
+  }
   .md-facets {
     max-width: 55%;
   }

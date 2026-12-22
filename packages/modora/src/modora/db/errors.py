@@ -140,6 +140,8 @@ def translate(exc: sa_exc.DBAPIError) -> DatabaseError:
         name = getattr(orig, "sqlite_errorname", None)  # stdlib sqlite3
         if name:
             cls = _SQLITE_NAMES.get(name)
+            if cls is None and name.startswith(("SQLITE_BUSY_", "SQLITE_LOCKED_")):
+                cls = LockNotAvailable  # e.g. SQLITE_BUSY_SNAPSHOT: others wrote since we read
             if cls is CheckViolation and (match := _SQLITE_CHECK_NAME.search(message)):
                 constraint = match.group(1)
             elif "FOREIGN KEY constraint failed" in message:  # RESTRICT reports a trigger error

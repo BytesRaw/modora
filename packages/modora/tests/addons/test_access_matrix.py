@@ -186,8 +186,8 @@ REVIEWED: dict[str, str] = {
     "addons/base/models/sys_access.py:SysAccess.unlink": "audit log only; unlink is checked",
     "addons/base/models/sys_automation.py:SysAutomationRule.action_check_now": "check_access"
     "('write') first",
-    "addons/base/models/sys_bus.py:SysBus.poll": "channels are filtered by _check_channels "
-    "before reading",
+    "addons/base/models/sys_bus.py:SysBus.announce": "only about a record the user may read; sudo "
+    "reads their own name",
     "addons/base/models/sys_config.py:SysConfig.write": "audit log only; write is checked",
     "addons/base/models/sys_config.py:SysConfig.unlink": "audit log only; unlink is checked",
     "addons/base/models/sys_cron.py:SysCron.run_now": "check_access('write') first",

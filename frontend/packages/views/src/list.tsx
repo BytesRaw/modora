@@ -531,10 +531,10 @@ export function Pager({ offset, limit, length, onChange }: { offset: number; lim
         </button>
       )}
       {length > 0 ? <span className="md-pager-total">/ {length}</span> : null}
-      <button type="button" className="md-icon-button" aria-label="Previous page" disabled={offset === 0} onClick={() => onChange(Math.max(0, offset - limit), limit)}>
+      <button type="button" className="md-icon-button md-pager-step" aria-label="Previous page" disabled={offset === 0} onClick={() => onChange(Math.max(0, offset - limit), limit)}>
         <ChevronLeftIcon />
       </button>
-      <button type="button" className="md-icon-button" aria-label="Next page" disabled={offset + limit >= length} onClick={() => onChange(offset + limit, limit)}>
+      <button type="button" className="md-icon-button md-pager-step" aria-label="Next page" disabled={offset + limit >= length} onClick={() => onChange(offset + limit, limit)}>
         <ChevronRightIcon />
       </button>
     </div>
