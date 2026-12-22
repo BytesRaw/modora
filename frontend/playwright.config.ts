@@ -38,9 +38,13 @@ if (pgUrl) {
   db = `sqlite:///${join(mkdtempSync(join(tmpdir(), "modora-e2e-")), "e2e.db")}`;
 }
 const modora = "uv run --project .. modora";
-// the shop's confirmation emails go to files in a temporary data folder (P8.3)
-const dataDir = mkdtempSync(join(tmpdir(), "modora-e2e-data-"));
-const fileTransport = `env["sys.config"].set_param("mail.transport", "file"); env.cr.commit()`;
+// emails go to files in a temporary data folder, which the tests may read, and answers to them
+// are taken at /mail/inbound (e2e/mail.ts)
+const dataDir = (process.env.MODORA_E2E_DATA ??= mkdtempSync(join(tmpdir(), "modora-e2e-data-")));
+const mailSetup =
+  `config = env["sys.config"]; config.set_param("mail.transport", "file"); ` +
+  `config.set_param("mail.inbound_domain", "in.e2e.example"); ` +
+  `config.set_param("mail.inbound_secret", "e2e-secret"); env.cr.commit()`;
 
 export default defineConfig({
   testDir: "e2e",
@@ -55,8 +59,8 @@ export default defineConfig({
     env: { MODORA_DBFILTER: pgUrl ? `^${new URL(pgUrl).pathname.slice(1)}$` : ".*", MODORA_DATA_DIR: dataDir },
     // --no-build: the client under test is the one `pnpm build` (or CI) produced
     command:
-      `${modora} db init -d '${db}' -i contact -i widget_example -i shop -i ai --with-demo --admin-password admin && ` +
-      `echo '${fileTransport}' | ${modora} shell -d '${db}' && ` +
+      `${modora} db init -d '${db}' -i contact -i widget_example -i shop -i ai -i agenda --with-demo --admin-password admin && ` +
+      `echo '${mailSetup}' | ${modora} shell -d '${db}' && ` +
       `${modora} run -d '${db}' --no-build --job-workers 1 --host 127.0.0.1 --port ${port}`,
     url: `http://127.0.0.1:${port}/web/health`,
     timeout: 120_000,

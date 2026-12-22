@@ -162,8 +162,9 @@ def list(*children: Node, **attrs: Any) -> Node:
 def form(*children: Node, **attrs: Any) -> Node:
     """A form view: an optional ``header``, then a ``sheet`` (or fields and layout nodes).
 
-    Attributes: ``string``, ``create``, ``edit``, ``delete``, ``settings`` (a settings page:
-    always a new record of a transient model, applied by its ``execute`` method on save, with
+    Attributes: ``string`` (the title of a new record, by default "New"), ``create`` (``False``:
+    a new record has no save bar, only the form's own buttons), ``edit``, ``delete``,
+    ``settings`` (a settings page: always a new record of a transient model, applied by its ``execute`` method on save, with
     the sheet's titled groups as sections).
     """
     return Node("form", attrs, children)

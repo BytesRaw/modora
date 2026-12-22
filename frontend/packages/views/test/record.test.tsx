@@ -48,6 +48,35 @@ beforeEach(() => {
 });
 
 describe("useFormRecord", () => {
+  it("shows and saves the rows and tags a default puts in a new form", async () => {
+    const lines: Fields = {
+      contact_id: info("many2one", { relation: "contact.contact" }),
+      reply: info("char", { required: true }),
+      note: info("char"),
+    };
+    const tags: Fields = { display_name: info("char", { readonly: true }) };
+    const fields: Fields = {
+      ...makeFields(),
+      line_ids: info("one2many", { relation: "x.line" }),
+      tag_ids: info("many2many", { relation: "x.tag" }),
+    };
+    const list = node("list", {}, ["contact_id", "reply", "note"].map((name) => node("field", { name })));
+    const form = node("form", {}, [node("field", { name: "line_ids" }, [list]), node("field", { name: "tag_ids" })]);
+    const models = { "contact.contact": fields, "x.line": lines, "x.tag": tags };
+    const { result } = renderHook(() => useFormRecord({ model: "contact.contact", id: null, arch: form, fields, models, context: {} }));
+    await answer("onchange", { value: { line_ids: [{ contact_id: 5 }], tag_ids: [3] } });
+    await answer("read", [{ id: 5, display_name: "Alice" }]);
+    await answer("read_spec", [{ id: 3, display_name: "VIP" }]);
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(result.current.values.line_ids).toMatchObject([{ __state: "new", contact_id: { id: 5, display_name: "Alice" }, note: null }]);
+    expect(result.current.values.tag_ids).toEqual([{ id: 3, display_name: "VIP" }]);
+    act(() => void result.current.save());
+    const [save] = calls.filter((c) => c.method === "save");
+    // a required column left empty takes the server's default
+    expect(save.options.args?.[0]).toMatchObject({ line_ids: [["create", 0, { contact_id: 5, note: null }]], tag_ids: [["set", 0, [3]]] });
+    expect(JSON.stringify(save.options.args?.[0])).not.toContain("reply");
+  });
+
   it("does not reload when the parent passes equal field descriptions again", async () => {
     const { result, rerender } = mount();
     await answer("read_spec", [row()]);

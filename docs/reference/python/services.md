@@ -44,6 +44,16 @@
 .. automodule:: modora.tools.formatting
 ```
 
+## Calendars: `modora.tools.rrule`, `modora.tools.ics`
+
+```{eval-rst}
+.. automodule:: modora.tools.rrule
+   :members: Rule
+
+.. automodule:: modora.tools.ics
+   :members: Component, Property, calendar, parse, timezone
+```
+
 ## Exceptions: `modora.exceptions`
 
 ```{eval-rst}

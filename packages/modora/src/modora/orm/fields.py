@@ -1195,6 +1195,28 @@ class _X2many(_Relational):
     def convert_to_read(self, value: Any, record: BaseModel) -> Any:
         return list(value.ids)
 
+    def convert_to_onchange(self, value: Any, record: BaseModel) -> list[Any]:
+        """The records as a form gets them: ids, and the values of those that do not exist yet
+        (rows a default or an ``@api.onchange`` method adds)."""
+        rows: list[Any] = []
+        inverse = getattr(self, "inverse_name", None)
+        for child in value:
+            if type(child.id) is int:
+                rows.append(child.id)
+            elif origin := getattr(child.id, "origin", None):
+                rows.append(origin)
+            else:
+                found = {
+                    name: field.convert_to_read(child[name], child)
+                    for name, field in child._fields.items()
+                    if name not in (inverse, "id", "create_uid", "create_date", "write_uid",
+                                    "write_date") and not field.groups
+                    and field.type not in ("one2many", "binary")
+                    and (field.column or field.related)
+                }  # fmt: skip
+                rows.append({k: v for k, v in found.items() if v not in (None, False, "", [])})
+        return rows
+
     def convert_to_write(self, value: Any, record: BaseModel) -> Any:
         return [("set", 0, list(value.ids))]
 

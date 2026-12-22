@@ -228,6 +228,7 @@ class MailThread(models.AbstractModel):
                 })  # fmt: skip
             return result
 
+        addresses = activities._addresses()
         own_contact = self.env.user.sudo().contact_id
         return {
             "channel": thread_channel(self._name, self.id),
@@ -267,6 +268,7 @@ class MailThread(models.AbstractModel):
                     "cadence": a.cadence_id.name or None,
                     "note": a.note or "",
                     "date_deadline": a.date_deadline.isoformat() if a.date_deadline else None,
+                    "url": addresses.get(a.id),
                     "user": a.user_id.name or "",
                     "user_id": a.user_id.id or None,
                     "kind_id": a.kind_id.id or None,

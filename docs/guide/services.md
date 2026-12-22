@@ -724,6 +724,42 @@ email over HTTP. Each email is handled once (by its `Message-ID`):
 answers `{"action": "reply" | "new" | "bounce" | "duplicate" | "dropped"}`. Tests read email
 from `modora.tests.imap.ImapMailbox`, a small IMAP server.
 
+## Agenda
+
+The `agenda` addon keeps events and meetings. `agenda.event` can be about any record
+(`res_model`, `res_id`), and contacts have a **Meetings** button. Make events from code like any
+record; times are in UTC, `tz` is the time zone the hours are meant in:
+
+```python
+event = self.env["agenda.event"].create({
+    "name": "Site visit",
+    "start": "2027-03-01 09:00:00", "stop": "2027-03-01 10:30:00", "tz": "Europe/Paris",
+    "res_model": self._name, "res_id": self.id,
+    "attendee_ids": [Command.create({"contact_id": self.customer_id.id})],
+})
+event.action_invite()       # emails those who were not invited yet
+```
+
+- **Invitations** are calendar emails that mail programs answer with one click. The answers come
+  back through [incoming email](#mail): set `mail.inbound_domain` and one of its two sources,
+  otherwise invitations are sent but answers go to the organizer's own mailbox. A new time or
+  place needs *Send invitations* again; after a new time everybody is asked anew. Cancelled
+  events, and attendees taken off, are told by email.
+- **Repeating**: `repeat` (`daily`, `weekly`, `monthly`, `monthly_weekday`, `yearly`, or `custom`
+  with an RFC 5545 rule in `repeat_rule`), `repeat_every`, and an end (`repeat_end`, with
+  `repeat_count` or `repeat_until`). Every occurrence is an event of its own, made a year ahead.
+  Changes are of one event unless the values hold `"apply_to": "following"` or `"all"`.
+- **Free or busy**: `env["agenda.event"].free_busy(contact_ids, start, stop)` returns the busy
+  times of each contact, without titles. The form warns of attendees who are busy.
+- **Private** events show only to their organizer and attendees.
+- **Meeting activities** (kinds of the category *Meeting*) make an event at the first free hour of
+  the day, and move with it.
+- **Calendar feed**: Agenda › Calendar feed creates a secret address that other calendar
+  programs subscribe to. A new address ends the one before.
+
+`modora.tools.rrule` (recurrence rules) and `modora.tools.ics` (calendar files) work without the
+addon too.
+
 ## Notifications to browsers
 
 The **bus** pushes messages to connected clients when the transaction that sends them

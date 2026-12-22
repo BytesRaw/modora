@@ -117,6 +117,12 @@ class MailActivity(models.Model):
             activity.state = activity_state(activity.date_deadline, today)
 
     @api.private
+    def _addresses(self) -> dict[int, str]:
+        """Where in the web client activities take place, for those of which a module knows it
+        (a meeting in the agenda)."""
+        return {}
+
+    @api.private
     def _records(self) -> list[models.BaseModel]:
         return [
             self.env[a.res_model].browse(a.res_id) for a in self.sudo() if a.res_model in self.env

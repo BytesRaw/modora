@@ -407,7 +407,7 @@ function RecordForm(props: FormViewProps) {
   const confirm = useConfirm();
   const toast = useToast();
   const [busy, setBusy] = useState(false);
-  const title = record.values.display_name || (record.id ? "" : "New");
+  const title = record.values.display_name || (record.id ? "" : ((props.arch.attrs.string as string | undefined) ?? "New"));
   const { onTitle } = props;
   useEffect(() => onTitle?.(title), [title, onTitle]);
 
@@ -462,7 +462,8 @@ function RecordForm(props: FormViewProps) {
   const readonly = !record.rights.write || (Boolean(record.id) && props.arch.attrs.edit === false);
   const hasSheet = props.arch.children.some((node) => node.tag === "sheet");
   const ctx: Ctx = { props, record, readonly, runButton, head: hasSheet ? head : undefined };
-  const unsaved = !readonly && (record.dirty || !record.id);
+  // `create: false`: a page of buttons, nothing to save on its own
+  const unsaved = !readonly && (record.id ? record.dirty : props.arch.attrs.create !== false);
   const discard = () => (record.id ? record.discard() : props.onBack?.());
   const remove = async () => {
     const name = record.values.display_name;

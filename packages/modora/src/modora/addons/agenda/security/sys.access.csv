@@ -1,0 +1,12 @@
+id,name,model,group_id,operations,domain
+access_event_read,Events: not private or taking part,agenda.event,base.group_user,r,"['|', ('private', '=', False), ('attendee_ids.user_id', '=', uid)]"
+access_event_own,Events: own,agenda.event,base.group_user,crud,"[('user_id', '=', uid)]"
+access_event_admin,Events: manage,agenda.event,base.group_admin,crud,
+access_attendee_read,Attendees: of the events seen,agenda.attendee,base.group_user,r,"['|', ('event_id.private', '=', False), ('event_id.attendee_ids.user_id', '=', uid)]"
+access_attendee_own,Attendees: of own events,agenda.attendee,base.group_user,crud,"[('event_id.user_id', '=', uid)]"
+access_attendee_admin,Attendees: manage,agenda.attendee,base.group_admin,crud,
+access_series_user,Repeated events: read,agenda.series,base.group_user,r,"['|', ('event_ids.private', '=', False), ('event_ids.attendee_ids.user_id', '=', uid)]"
+access_series_admin,Repeated events: manage,agenda.series,base.group_admin,crud,
+access_feed_user,Calendar feeds: own,agenda.feed,base.group_user,rd,"[('user_id', '=', uid)]"
+access_feed_admin,Calendar feeds: manage,agenda.feed,base.group_admin,rd,
+access_feed_link,Calendar feed address,agenda.feed.link,base.group_user,crud,"[('create_uid', '=', uid)]"

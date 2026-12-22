@@ -137,6 +137,8 @@ function rowValues(row: Row, fields: Fields | undefined, models: Record<string, 
     if (name === "id" || name.startsWith("__") || name === "display_name") continue;
     const info = fields?.[name];
     if (!info || info.readonly) continue;
+    // a column left empty on a new row: the server's default, if it has one
+    if (row.__state === "new" && value === null && info.required) continue;
     values[name] = toWrite(value, info.type, models[info.relation ?? ""], models);
   }
   return values;

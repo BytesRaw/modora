@@ -405,6 +405,9 @@ def _onchange_book(self):
         return {"warning": {"title": "Lost book", "message": "This book is marked lost."}}
 ```
 
+A new form begins with the fields' defaults. Defaults of One2many fields are commands and show as
+new rows: `{"line_ids": [Command.create({"book_id": 7})]}`.
+
 ## Methods and actions
 
 A model method receives a recordset as `self` and should work on all of it:

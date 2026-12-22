@@ -26,7 +26,7 @@ test.beforeEach(async ({ page }) => {
 test("search, filter and group contacts", async ({ page }) => {
   await openContacts(page);
   const rows = page.locator("tr.md-record");
-  await expect(rows).toHaveCount(7);
+  await expect(rows).toHaveCount(9); // the demo's seven, and the two users who hold its meetings
 
   // search a field: the facet narrows the list
   await page.getByLabel("Search", { exact: true }).fill("dune");
@@ -34,7 +34,7 @@ test("search, filter and group contacts", async ({ page }) => {
   await expect(page.locator(".md-facet")).toContainText("dune");
   await expect(rows).toHaveCount(2);
   await page.getByRole("button", { name: "Remove facet" }).click();
-  await expect(rows).toHaveCount(7);
+  await expect(rows).toHaveCount(9);
 
   // a predefined filter
   await page.getByRole("button", { name: "Filters and grouping" }).click();

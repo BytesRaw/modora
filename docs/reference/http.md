@@ -220,6 +220,7 @@ that reconnects misses nothing. Close codes: `4401` not authenticated, `4403` fo
 | `GET /web/health` | `{"status": "ok", "version": "…"}`, without touching a database: for load balancers. |
 | `GET /web/database/list` | The databases a client may choose (`list_db` option). |
 | `GET /web` | The web client. `/` redirects to it. |
+| `GET /agenda/feed/<secret>.ics` | A user's events as a calendar file (`agenda` module); the address is the only key. |
 | `GET /web/static/<module>/<path>` | Files of an installed module's `static/` folder. |
 
 Modules add their own routes with [controllers](../guide/modules.md#controllers).

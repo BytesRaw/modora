@@ -155,6 +155,25 @@ def test_matrix_follows_the_real_checks(registry):
 
 # ---------------------------------------------------------------- reviewed elevation
 REVIEWED: dict[str, str] = {
+    "addons/agenda/models/activity.py:MailActivityAgenda.create": "plans the event of an activity "
+    "the user may create; users cannot name the event themselves",
+    "addons/agenda/models/activity.py:MailActivityAgenda.write": "write is checked first; moves "
+    "only the event made for the activity",
+    "addons/agenda/models/activity.py:MailActivityAgenda.unlink": "unlink is checked; deletes only "
+    "the event made for the activity",
+    "addons/agenda/models/attendee.py:AgendaAttendee.create": "create is checked; sudo finds the "
+    "users of contacts and tells them",
+    "addons/agenda/models/attendee.py:AgendaAttendee.write": "write is checked; sudo finds the "
+    "user of a contact",
+    "addons/agenda/models/attendee.py:AgendaAttendee.unlink": "unlink is checked in the same "
+    "transaction as the emails it queues",
+    "addons/agenda/models/event.py:AgendaEvent.action_cancel": "check_access('write') first",
+    "addons/agenda/models/event.py:AgendaEvent.action_cancel_series": "check_access('write') on "
+    "every event of the series first",
+    "addons/agenda/models/event.py:AgendaEvent.action_end_series": "check_access('write') on every "
+    "event it deletes first",
+    "addons/agenda/models/event.py:AgendaEvent.unlink": "unlink is checked; sudo notes the times "
+    "left out of the series",
     # framework
     "orm/models.py:BaseModel.write": "reads attachments and translations of records it was "
     "allowed to write, after the access check",

@@ -342,6 +342,10 @@
   padding-block: 0;
   line-height: 1.1;
 }
+/* one line in a narrow column: its place already says when */
+.md-cal-in-week .md-cal-lane .md-cal-event[data-short] .md-cal-time {
+  display: none;
+}
 .md-cal-lane .md-cal-end {
   position: absolute;
   inset: auto 0 0;

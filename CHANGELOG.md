@@ -135,6 +135,9 @@ public APIs and a patch version (0.x.y) only fixes bugs.
   boundary reviewed.
 
 ### Fixed
+- Defaults of One2many and Many2many fields were lost in new forms (or failed them); they now
+  show and are saved. A required column left empty on a new row takes the field's default.
+- Events of less than 45 minutes hid their title behind the time in the week.
 - On SQLite, a request that read before another one wrote failed with "database is locked"
   instead of running again.
 - Reading the children of a record left out a change of parent made in the same transaction
@@ -169,6 +172,13 @@ public APIs and a patch version (0.x.y) only fixes bugs.
   the focused summary, and Shift+Tab pressed meanwhile skipped it. It now opens with them.
 
 ### Added
+- **Agenda** (P13.10), a new built-in app: events about any record, with attendees; invitations
+  by email that mail programs answer, the answers showing on the event; repeated events (RFC 5545
+  rules), changed one by one, from one on or all; who is free or busy; private events; meeting
+  activities that make events; a personal feed for other calendar programs. Contacts have a
+  Meetings button. `modora.tools.rrule` and `modora.tools.ics` read and write recurrence rules
+  and calendar files.
+- `ui.form(string=…)` titles a new record's form, and `create=False` leaves out its save bar.
 - **Working together** (P13.9): open lists, boards and forms follow what others change, a form
   shows who else has the record open, and a save over a newer version is refused with the other
   user's changes shown. `save` takes the `version` a record was read with (`__version` of

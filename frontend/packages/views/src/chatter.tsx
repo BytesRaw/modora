@@ -65,6 +65,8 @@ interface ChatterData {
     icon: string | null;
     category: string | null;
     cadence: string | null;
+    /** Where it takes place, e.g. its event in the agenda. */
+    url: string | null;
     user_id: number | null;
   }[];
 }
@@ -336,6 +338,11 @@ export function Chatter({ model, id, context }: ChatterProps) {
                   </span>
                 </div>
                 <div className="md-activity-buttons">
+                  {activity.url ? (
+                    <a className="md-btn md-btn-quiet md-btn-sm" href={activity.url} aria-label={`Open ${activity.summary}`}>
+                      Open
+                    </a>
+                  ) : null}
                   <IconButton icon={PencilIcon} label={`Edit ${activity.summary}`} onClick={() => edit(activity)} />
                   <Button variant="quiet" size="sm" icon={CheckIcon} onClick={() => run(() => call("mail.activity", "action_done", { ids: [activity.id] }))}>
                     Done

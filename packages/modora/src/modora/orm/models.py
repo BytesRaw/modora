@@ -2031,7 +2031,8 @@ class BaseModel(ClientMethods):
 
         ``values`` are the form's current values, ``field_names`` the fields the user just
         changed (empty for a new form, which then gets defaults). Returns
-        ``{"value": {changed fields}, "warnings": [...]}`` for the fields in ``fields_spec``.
+        ``{"value": {changed fields}, "warnings": [...]}`` for the fields in ``fields_spec``;
+        rows of a One2many that do not exist yet are given by their values, others by id.
         """
         if isinstance(field_names, str):
             field_names = [field_names] if field_names else []
@@ -2046,11 +2047,13 @@ class BaseModel(ClientMethods):
         record = self.new({k: v for k, v in start.items() if k not in field_names}, origin=origin)
 
         def snapshot() -> dict[str, Any]:
-            return {
-                name: self._fields[name].convert_to_read(record[name], record)
-                for name in names
-                if name != "id"
-            }
+            result = {}
+            for name in names:
+                field = self._fields[name]
+                convert = getattr(field, "convert_to_onchange", field.convert_to_read)
+                if name != "id":
+                    result[name] = convert(record[name], record)
+            return result
 
         before = snapshot() if field_names else {}
         changes = {name: start[name] for name in field_names if name in start}

@@ -164,6 +164,18 @@ def test_onchange_on_lines(cenv):
     assert line["value"] == {"price": 3, "amount": 6}
 
 
+def test_onchange_gives_the_rows_of_defaults(cenv):
+    """A default may put lines in a new form: those not saved yet come as their values."""
+    pen = cenv["cat.product"].create({"name": "Pen", "price": 3})
+    lines = [Command.create({"product_id": pen.id, "quantity": 2, "price": 3})]
+    basket = cenv["cat.basket"].with_context(default_line_ids=lines)
+    value = basket.onchange({}, [], ["line_ids", "total"])["value"]
+    assert value == {
+        "line_ids": [{"product_id": pen.id, "quantity": 2, "price": 3, "amount": 6}],
+        "total": 6,
+    }
+
+
 def test_onchange_existing_record(cenv):
     product = cenv["cat.product"].create(
         {"name": "Desk", "price": 100, "cost": 50, "category": "goods"}

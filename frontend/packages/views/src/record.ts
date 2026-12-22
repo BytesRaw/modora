@@ -3,7 +3,7 @@
 
 import { type Access, type ArchNode, call, type Fields, FULL_ACCESS, onRecordsChanged, RpcError, useSession, today } from "@modora/core";
 import type { Scope } from "@modora/expr";
-import { normalize } from "@modora/fields";
+import { normalize, type Row } from "@modora/fields";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { readSpec, type Spec, toWrite } from "./arch";
 
@@ -57,8 +57,32 @@ function onchangeNames(spec: Spec, fields: Fields): string[] {
   return Object.keys(spec).filter((name) => name !== "display_name" && fields[name]?.type !== "binary");
 }
 
+type Related = { spec: Spec; models: Record<string, Fields> };
+
+/** The rows a default puts in a new form: those that exist (ids) are read, the others (their
+ * values) are new rows. */
+async function defaultRows(value: unknown[], info: Fields[string], name: string, { spec, models }: Related): Promise<Row[]> {
+  const columns = spec[name]?.fields ?? { display_name: {} };
+  const relation = info.relation ?? "";
+  const ids = value.filter((row) => typeof row === "number");
+  const read = ids.length ? await call<Row[]>(relation, "read_spec", { ids, args: [columns] }) : [];
+  const made = value.filter((row): row is Values => typeof row === "object" && row !== null);
+  const fields = models[relation] ?? {};
+  const rows = await Promise.all(
+    made.map(async (given, index): Promise<Row> => {
+      const row: Row = { id: 0, __key: `default_${name}_${index}`, __state: "new" };
+      for (const column of Object.keys(columns)) {
+        const type = fields[column]?.type;
+        if (type) row[column] = type.endsWith("2many") ? [] : type === "boolean" ? false : null;
+      }
+      return { ...row, ...(await withNames(given, fields, {}, { spec: columns, models })) };
+    }),
+  );
+  return [...read, ...rows];
+}
+
 /** Many2one values that onchange returned as ids → `{id, display_name}`. */
-async function withNames(values: Values, fields: Fields, current: Values): Promise<Values> {
+async function withNames(values: Values, fields: Fields, current: Values, related: Related): Promise<Values> {
   const result: Values = {};
   const pending: Promise<void>[] = [];
   for (const [name, value] of Object.entries(values)) {
@@ -78,8 +102,16 @@ async function withNames(values: Values, fields: Fields, current: Values): Promi
         );
       }
     } else if (info.type === "one2many" || info.type === "many2many") {
-      // x2many results of onchange are ids; the rows being edited stay as they are
-      if (current[name] === undefined) result[name] = [];
+      // the rows being edited stay as they are
+      if (current[name] !== undefined) continue;
+      if (!Array.isArray(value) || value.length === 0) result[name] = [];
+      else {
+        pending.push(
+          defaultRows(value, info, name, related).then((rows) => {
+            result[name] = rows;
+          }),
+        );
+      }
     } else {
       result[name] = value;
     }
@@ -187,7 +219,7 @@ export function useFormRecord(options: {
           args: [{}, [], names],
           context,
         });
-        const defaults = await withNames(result.value, fields, {});
+        const defaults = await withNames(result.value, fields, {}, { spec, models });
         if (seq !== loads.current) return;
         for (const name of names) {
           if (!(name in defaults)) {
@@ -259,7 +291,7 @@ export function useFormRecord(options: {
         context,
       })
         .then(async (result) => {
-          const changed = await withNames(result.value, fields, valuesRef.current);
+          const changed = await withNames(result.value, fields, valuesRef.current, { spec, models });
           delete changed[name];
           if (Object.keys(changed).length === 0) return;
           // the refs too: a save waiting for this call sends what it changed
