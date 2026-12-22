@@ -24,6 +24,7 @@ import sqlalchemy as sa
 from sqlalchemy.dialects.postgresql import aggregate_order_by
 
 from modora.db.functions import in_ids
+from modora.orm import search_index
 
 if TYPE_CHECKING:
     from modora.orm.fields import Field
@@ -35,6 +36,7 @@ __all__ = [
     "TRUE",
     "And",
     "Cond",
+    "Matches",
     "Node",
     "Not",
     "Or",
@@ -104,6 +106,14 @@ class Not(Node):
     child: Node
 
 
+@dataclass(frozen=True, slots=True)
+class Matches(Node):
+    """The model's ``_search_fields`` hold every word of a text (server code only: the client
+    has no way to send it)."""
+
+    words: tuple[str, ...]
+
+
 TRUE = And(())
 FALSE = Or(())
 
@@ -112,10 +122,13 @@ FALSE = Or(())
 class RecordsOf:
     """The value of an ``in``/``not in`` condition on an integer column: the ids of the
     records of ``model`` that match ``node``, compiled as a subquery (record rules use it to
-    follow a ``res_model``/``res_id`` reference, see ``sys.attachment``)."""
+    follow a ``res_model``/``res_id`` reference, see ``sys.attachment``). ``column`` names an
+    integer field of ``model`` to take instead of the id: the other way round, the records
+    some activities are about (``("id", "in", RecordsOf("mail.activity", node, "res_id"))``)."""
 
     model: str
     node: Node
+    column: str = "id"
 
 
 def parse(domain: Any) -> Node:
@@ -160,7 +173,7 @@ def parse(domain: Any) -> Node:
 
 def normalize(node: Node) -> Node:
     """Flatten AND/OR, push negations down, drop neutral elements."""
-    if isinstance(node, Cond):
+    if isinstance(node, Cond | Matches):
         return node
     if isinstance(node, Not):
         child = node.child
@@ -358,6 +371,9 @@ class Query:
             return sa.or_(*(self._compile(c, model, alias) for c in node.children))
         if isinstance(node, Not):
             return sa.not_(sa.func.coalesce(self._compile(node.child, model, alias), sa.false()))
+        if isinstance(node, Matches):
+            table = model._sa_table
+            return search_index.matches(alias, table, node.words, model.env.cr.dialect)
         assert isinstance(node, Cond)
         return self._condition(model, alias, node.path, node.operator, node.value)
 
@@ -413,10 +429,7 @@ class Query:
                 return column == converted
             return sa.or_(column != converted, column.is_(None))
         if op in ("in", "not in") and isinstance(value, RecordsOf):
-            target = model.env[value.model]
-            sub = Query(target, self._unique_alias(target._table), self)
-            subquery = sub.select([sub.table.c.id], value.node, order=False)
-            return column.in_(subquery) if op == "in" else column.not_in(subquery)
+            return self._records_of(model, column, op, value)
         if op in ("in", "not in"):
             values = (
                 list(value)
@@ -451,9 +464,17 @@ class Query:
             return expr if positive else sa.or_(sa.not_(expr), column.is_(None))
         raise ValueError(f"operator {op!r} is not supported on {field}")
 
+    def _records_of(self, model: BaseModel, column: Any, op: str, value: RecordsOf) -> Any:
+        target = model.env[value.model]
+        sub = Query(target, self._unique_alias(target._table), self)
+        subquery = sub.select([sub.table.c[value.column]], value.node, order=False)
+        return column.in_(subquery) if op == "in" else column.not_in(subquery)
+
     def _id_condition(
         self, model: BaseModel, alias: sa.FromClause, column: Any, op: str, value: Any
     ) -> Any:
+        if op in ("in", "not in") and isinstance(value, RecordsOf):
+            return self._records_of(model, column, op, value)
         if op in ("child_of", "parent_of"):
             return column.in_(self._hierarchy(model, _ids_of(value), op))
         if op in ("any", "not any"):

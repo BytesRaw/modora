@@ -27,6 +27,7 @@ from sqlalchemy.schema import AddConstraint, CreateColumn, CreateIndex, DropCons
 
 from modora.db import Cursor
 from modora.db import errors as db_errors
+from modora.orm.search_index import drop_search, sync_search
 
 if TYPE_CHECKING:
     from modora.orm.registry import Registry
@@ -113,6 +114,7 @@ def sync_schema(registry: Registry, cr: Cursor) -> list[str]:
             for column in table.columns:
                 if column.info.get("per_company"):  # converts only values still plain
                     _company_column(cr, table, column, dialect.name)
+        sync_search(cr, tables)
     if recorder.statements:
         _logger.info("schema sync ran %d DDL statements", len(recorder.statements))
     return recorder.statements
@@ -429,6 +431,7 @@ def drop_tables(cr: Cursor, table_names: Iterable[str]) -> list[str]:
         names = ordered
     statements = []
     for name in names:
+        drop_search(cr, name)
         suffix = " CASCADE" if connection.dialect.name == "postgresql" else ""
         statement = f"DROP TABLE {_quote(connection, name)}{suffix}"
         cr.execute(sa.text(statement))
@@ -458,6 +461,8 @@ def drop_columns(cr: Cursor, table_name: str, columns: Iterable[str]) -> list[st
             cr.execute(sa.text(statement))
             statements.append(statement)
         return statements
+    # its triggers may name the columns; the next `sync_search` makes it again
+    drop_search(cr, table_name)
     referenced = {fk["constrained_columns"][0] for fk in inspector.get_foreign_keys(table_name)}
     # SQLite cannot drop a column a CHECK constraint uses either
     for check in inspector.get_check_constraints(table_name):

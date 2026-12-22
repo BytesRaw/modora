@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 /** The record of a form: loading, edits with `onchange`, saving (ARCHITECTURE §8). */
 
-import { type Access, type ArchNode, call, type Fields, FULL_ACCESS, onRecordsChanged, useSession, today } from "@modora/core";
+import { type Access, type ArchNode, call, type Fields, FULL_ACCESS, onRecordsChanged, RpcError, useSession, today } from "@modora/core";
 import type { Scope } from "@modora/expr";
 import { normalize } from "@modora/fields";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -12,6 +12,15 @@ type Values = Record<string, any>;
 export interface Rights {
   write: boolean;
   unlink: boolean;
+}
+
+/** A save refused because somebody else changed the record since it was read. */
+export interface Conflict {
+  /** Who changed it last, if known. */
+  user: string | null;
+  /** The fields that differ from what the form was opened with: the value the record has now,
+   * and whether the user edited the field too. */
+  changes: { name: string; value: unknown; edited: boolean }[];
 }
 
 export interface FormRecord {
@@ -29,7 +38,18 @@ export interface FormRecord {
   discard: () => void;
   reload: () => Promise<void>;
   remove: () => Promise<void>;
+  /** Others changed the record while the user is editing it: saving will show what. */
+  stale: boolean;
+  /** Text is being typed that no field has committed yet (fields do when they lose the focus). */
+  typing: (on: boolean) => void;
+  conflict: Conflict | null;
+  /** Answer a conflict: save the user's fields over the newer version (`mine`: the record's
+   * id once saved), take the newer version instead (`theirs`), or go on editing (`null`). */
+  resolve: (choice: "mine" | "theirs" | null) => Promise<number | null>;
 }
+
+/** The version of the records, asked with the fields; the server checks it when saving. */
+const VERSION = "__version";
 
 /** The fields `onchange` computes and returns: those of the spec but the display name and
  * file contents (which the form never holds, only their size). */
@@ -76,18 +96,23 @@ export function useFormRecord(options: {
   models: Record<string, Fields>;
   context: Record<string, unknown>;
   access?: Access;
+  /** The values the caller has already read: the first load asks for nothing. */
+  initial?: Values;
 }): FormRecord {
   const { model, id, arch, fields, models, context, access = FULL_ACCESS } = options;
   const session = useSession();
   const spec = useMemo(() => readSpec(arch, fields, models), [arch, fields, models]);
-  const [values, setValues] = useState<Values>({});
-  const [saved, setSaved] = useState<Values>({});
+  const [values, setValues] = useState<Values>(options.initial ?? {});
+  const [saved, setSaved] = useState<Values>(options.initial ?? {});
+  const given = useRef(options.initial);
   const [dirty, setDirty] = useState<Set<string>>(new Set());
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!options.initial);
   const [error, setError] = useState<string | null>(null);
   const [recordId, setRecordId] = useState<number | null>(id);
   const valuesRef = useRef(values);
   valuesRef.current = values;
+  const savedRef = useRef(saved);
+  savedRef.current = saved;
   const dirtyRef = useRef(dirty);
   dirtyRef.current = dirty;
   // Edits race with loads and saves in flight: `edits` counts them and `editedAt` keeps the
@@ -96,6 +121,12 @@ export function useFormRecord(options: {
   const editedAt = useRef(new Map<string, number>());
   const loads = useRef(0); // only the latest load applies
   const changes = useRef(new Set<Promise<unknown>>()); // onchange calls in flight: save waits
+  const version = useRef<string | null>(null); // of the record as the form knows it
+  const [stale, setStale] = useState(false);
+  const staleRef = useRef(stale);
+  staleRef.current = stale;
+  const typingRef = useRef(false);
+  const [conflict, setConflict] = useState<(Conflict & { values: Values }) | null>(null);
   const justSaved = useRef<number | null>(null); // a new record saved here: no reload needed
   // the rights on this record, asked only when record rules decide them
   const perRecord = access.write === "some" || access.unlink === "some";
@@ -111,6 +142,14 @@ export function useFormRecord(options: {
     return merged;
   };
 
+  /** The fields of a row read from the server, its version kept aside. */
+  const take = ({ [VERSION]: found, ...row }: Values): Values => {
+    version.current = typeof found === "string" ? found : null;
+    setStale(false);
+    setConflict(null);
+    return row;
+  };
+
   const loadRights = useCallback(
     async (of: number): Promise<Rights | null> => (perRecord ? call<Rights>(model, "record_access", { ids: [of], context }) : null),
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -119,16 +158,24 @@ export function useFormRecord(options: {
 
   const load = useCallback(async () => {
     const seq = ++loads.current;
+    if (id && given.current) {
+      given.current = undefined;
+      setRecordId(id);
+      const rights = await loadRights(id).catch(() => null);
+      if (rights && seq === loads.current) setOwn(rights);
+      return;
+    }
     setLoading(true);
     setError(null);
     try {
       if (id) {
-        const [[row], rights] = await Promise.all([
-          call<Values[]>(model, "read_spec", { ids: [id], args: [spec], context }),
+        const [[found], rights] = await Promise.all([
+          call<Values[]>(model, "read_spec", { ids: [id], args: [{ ...spec, [VERSION]: {} }], context }),
           loadRights(id),
         ]);
         if (seq !== loads.current) return;
-        if (!row) throw new Error("This record no longer exists.");
+        if (!found) throw new Error("This record no longer exists.");
+        const row = take(found);
         if (rights) setOwn(rights);
         // edits not saved yet survive a reload (the form stays dirty)
         const pending = dirtyRef.current;
@@ -148,7 +195,8 @@ export function useFormRecord(options: {
             defaults[name] = type === "one2many" || type === "many2many" ? [] : false;
           }
         }
-        setValues(defaults);
+        // what was typed before the defaults arrived stays
+        setValues(keepEdits(defaults, editedAt.current.keys()));
         setSaved({});
         dirtyRef.current = new Set(Object.keys(defaults));
         setDirty(dirtyRef.current);
@@ -162,10 +210,13 @@ export function useFormRecord(options: {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [model, id, specKey, contextKey, loadRights]);
 
-  // changed elsewhere (Ora applied a change): reload, keeping the user's edits
+  // changed elsewhere: reload, keeping the user's edits when Ora did it for them. What others
+  // changed waits for the save while the user is editing, so nothing is overwritten unseen.
   useEffect(
-    () => onRecordsChanged((models) => {
-      if (id && models.includes(model)) load();
+    () => onRecordsChanged((models, ids) => {
+      if (!id || !models.includes(model) || (ids && !ids.includes(id))) return;
+      if (ids !== undefined && (dirtyRef.current.size || typingRef.current)) setStale(true);
+      else load();
     }),
     [id, model, load],
   );
@@ -225,7 +276,7 @@ export function useFormRecord(options: {
     [fields, model, recordId, spec, writeValues, contextKey],
   );
 
-  const save = useCallback(async () => {
+  const save = useCallback(async (): Promise<number | null> => {
     setError(null);
     // a change still being computed (Save clicked right after an edit) is saved with it
     while (changes.current.size) await Promise.allSettled([...changes.current]);
@@ -234,11 +285,12 @@ export function useFormRecord(options: {
     try {
       const started = edits.current;
       const payload = writeValues(valuesRef.current, names);
-      const [row] = await call<Values[]>(model, "save", {
+      const [found] = await call<Values[]>(model, "save", {
         ids: recordId ? [recordId] : [],
-        args: [payload, spec],
+        args: [payload, { ...spec, [VERSION]: {} }, ...(recordId && version.current ? [version.current] : [])],
         context,
       });
+      const row = take(found);
       // the values saved may change what the rules allow
       const rights = await loadRights(row.id).catch(() => null);
       if (rights) setOwn(rights);
@@ -252,14 +304,55 @@ export function useFormRecord(options: {
       setRecordId(row.id);
       return row.id as number;
     } catch (err) {
+      if (err instanceof RpcError && err.type === "ConflictError") {
+        const { user, values: theirs } = err.data as { user: string | null; values: Values };
+        const changes = Object.keys(spec)
+          .filter((name) => name !== "display_name" && fields[name] && JSON.stringify(theirs[name] || null) !== JSON.stringify(savedRef.current[name] || null))
+          .map((name) => ({ name, value: theirs[name], edited: dirtyRef.current.has(name) }));
+        if (changes.length) {
+          setConflict({ user, changes, values: theirs });
+          return null;
+        }
+        version.current = theirs[VERSION]; // nothing the form shows: save over it
+        return save();
+      }
       setError(err instanceof Error ? err.message : String(err));
       return null;
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [model, recordId, spec, writeValues, contextKey, loadRights]);
 
+  const resolve = useCallback(
+    async (choice: "mine" | "theirs" | null) => {
+      setConflict(null);
+      if (!conflict || !choice) return null;
+      const row = take(conflict.values);
+      const kept = choice === "mine" ? keepEdits(row, dirtyRef.current) : row;
+      if (choice === "theirs") {
+        dirtyRef.current = new Set();
+        setDirty(dirtyRef.current);
+      }
+      valuesRef.current = kept;
+      savedRef.current = row;
+      setValues(kept);
+      setSaved(row);
+      return choice === "mine" ? save() : null;
+    },
+    [conflict, save],
+  );
+
+  const typing = useCallback(
+    (on: boolean) => {
+      typingRef.current = on;
+      if (!on && staleRef.current && !dirtyRef.current.size) load(); // nothing was typed after all
+    },
+    [load],
+  );
+
   const discard = useCallback(() => {
-    if (!recordId) {
+    if (!recordId || stale) {
+      dirtyRef.current = new Set();
+      setDirty(dirtyRef.current);
       load();
       return;
     }
@@ -267,7 +360,7 @@ export function useFormRecord(options: {
     dirtyRef.current = new Set();
     setDirty(dirtyRef.current);
     setError(null);
-  }, [recordId, saved, load]);
+  }, [recordId, saved, stale, load]);
 
   const remove = useCallback(async () => {
     if (recordId) await call(model, "unlink", { ids: [recordId], context });
@@ -302,5 +395,9 @@ export function useFormRecord(options: {
     discard,
     reload: load,
     remove,
+    stale,
+    typing,
+    conflict,
+    resolve,
   };
 }

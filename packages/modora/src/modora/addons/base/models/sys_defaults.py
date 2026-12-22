@@ -10,6 +10,8 @@
 * ``sys.saved_search``: favourites of an action, personal (``user_id`` set) or shared with
   everyone (``user_id`` empty), with at most one default per user and action (a personal
   default wins over a shared one); ``kind="export"`` rows are saved lists of fields to export.
+* ``sys.user_setting``: how a user arranged the client (the columns of a list, the folded
+  columns of a board), by name, so it follows them to every browser.
 """
 
 from __future__ import annotations
@@ -24,6 +26,7 @@ import sqlalchemy as sa
 from modora import ui, view
 from modora.exceptions import AccessError, ValidationError
 from modora.orm import api, fields, models
+from modora.tools import json
 
 _STAMP_ID = 4  # row of sys_registry_signal counting changes of field defaults
 _SIGNAL = sa.table(
@@ -38,6 +41,9 @@ DEFAULT_TYPES = frozenset(
     {"char", "text", "html", "selection", "integer", "float", "monetary", "boolean", "date",
      "datetime", "many2one"}
 )  # fmt: skip
+
+#: Longest ``sys.user_setting`` value, as JSON text.
+MAX_SETTING = 20_000
 
 
 @dataclass
@@ -368,3 +374,42 @@ class SysSavedSearch(models.Model):
                          ui.field("field_names"), name="content"),
             )
         )  # fmt: skip
+
+
+class SysUserSetting(models.Model):
+    _name = "sys.user_setting"
+    _description = "User Setting"
+    _order = "name, id"
+
+    name = fields.Char(required=True, help="What it is about, e.g. `columns:shop.order:12`.")
+    user_id = fields.Many2one(
+        "auth.user", ondelete="cascade", required=True, default=lambda self: self.env.uid
+    )
+    value = fields.Json()
+
+    _user_name_unique = models.UniqueIndex("user_id", "name")
+
+    @api.model
+    @api.readonly
+    def get_mine(self) -> dict[str, Any]:
+        """The current user's settings, by name."""
+        rows = self.sudo().search([("user_id", "=", self.env.uid)])
+        return {row.name: row.value for row in rows}
+
+    @api.model
+    def set_mine(self, name: str, value: Any) -> bool:
+        """Keep ``value`` (JSON) as the current user's setting ``name``; ``None`` forgets it."""
+        if not isinstance(name, str) or not name or len(name) > 200:
+            raise ValidationError("A setting's name has 1 to 200 characters.")
+        if len(json.dumps(value)) > MAX_SETTING:
+            raise ValidationError("This setting is too large.")
+        # its own rows only, whatever the user's rights on the model
+        own = self.sudo()
+        row = own.search([("user_id", "=", self.env.uid), ("name", "=", name)], limit=1)
+        if value is None:
+            row.unlink()
+        elif row:
+            row.write({"value": value})
+        else:
+            own.create({"name": name, "user_id": self.env.uid, "value": value})
+        return True

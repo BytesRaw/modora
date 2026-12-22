@@ -553,6 +553,14 @@ sys.settings
   base.group_public                -
   base.group_user                  -
   locale.group_multi_currency      -
+sys.user_setting
+  (no group)                       -
+  ai.group_manager                 -
+  ai.group_user                    -
+  base.group_admin                 crud: [('user_id', '=', uid)]
+  base.group_public                -
+  base.group_user                  crud: [('user_id', '=', uid)]
+  locale.group_multi_currency      -
 sys.view
   (no group)                       -
   ai.group_manager                 -

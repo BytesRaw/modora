@@ -33,6 +33,7 @@ def _default_company(model: Any) -> Any:
 
 class ShopOrder(models.Model):
     _name = "shop.order"
+    _search_fields = ("name",)
     _inherit = "mail.thread"  # with _name: a new model using the mixin
     _description = "Shop order"
     _order = "date desc, id desc"
@@ -56,6 +57,8 @@ class ShopOrder(models.Model):
     line_count = fields.Integer(string="Lines", compute="_compute_amount_total", store=True)
 
     _date_id_idx = models.Index("date", "id")  # the list order (_order): read, never sorted
+    # the dashboard's sums and counts of a period are read from this index alone
+    _date_state_total_idx = models.Index("date", "state", "amount_total")
 
     @api.depends("line_ids.subtotal")
     def _compute_amount_total(self) -> None:
@@ -83,6 +86,7 @@ class ShopOrder(models.Model):
 
     # ------------------------------------------------------------ workflow
     @api.tool(confirm=True)
+    @api.batch_action("Confirm", icon="check", sequence=1)
     def action_confirm(self) -> bool:
         """Confirm draft orders and email their customers the confirmation (by a job)."""
         for order in self:
@@ -104,6 +108,7 @@ class ShopOrder(models.Model):
         return True
 
     @api.tool(confirm=True)
+    @api.batch_action("Mark as done", icon="box", sequence=2)
     def action_done(self) -> bool:
         """Mark confirmed orders as delivered."""
         if any(order.state != "confirmed" for order in self):
@@ -113,6 +118,7 @@ class ShopOrder(models.Model):
         return True
 
     @api.tool(confirm=True)
+    @api.batch_action("Cancel orders", icon="close", confirm="Cancel these orders?", sequence=3)
     def action_cancel(self) -> bool:
         """Cancel orders that are not done yet."""
         if any(order.state == "done" for order in self):
@@ -134,6 +140,7 @@ class ShopOrder(models.Model):
         action = self.env["sys.action"].load_action("shop.action_customers")
         return {**action, "res_id": self.customer_id.id}
 
+    @api.batch_action("Print", icon="print", access="read", sequence=4)
     def action_print(self) -> dict[str, Any]:
         """The client action printing the orders."""
         return {"type": "report", "report": "shop.report_order", "res_ids": self.ids}
@@ -170,6 +177,9 @@ class ShopOrder(models.Model):
             ui.div(ui.field("name"), class_="md-card-title"),
             ui.div(ui.field("customer_id"), ui.field("amount_total"), class_="md-card-meta"),
             default_group_by="state",
+            sum="amount_total",
+            progress="state",
+            quick_create=False,
         )
 
     @view(id="order_pivot", type="pivot")
@@ -250,9 +260,41 @@ class ShopOrder(models.Model):
             ui.filter("confirmed", "Confirmed", domain=[("state", "=", "confirmed")]),
             ui.separator(),
             ui.filter("done", "Done", domain=[("state", "=", "done")]),
+            ui.filter("my_activities", "My activities",
+                      domain="[('activity_user_ids', 'in', [uid])]"),
             ui.group_by("customer_id"),
             ui.group_by("state"),
         )  # fmt: skip
+
+    @view(id="order_dashboard", type="dashboard")
+    def _view_dashboard(self) -> Any:
+        sold = [("state", "!=", "draft")]
+        return ui.dashboard(
+            ui.kpi("Revenue this month", measure="amount_total", date="date", domain=sold),
+            ui.kpi("Orders this month", date="date", domain=sold),
+            ui.kpi("Average order", measure="amount_total", aggregate="avg", date="date",
+                   domain=sold),
+            ui.kpi("Drafts this week", date="date", period="week", good="down",
+                   domain=[("state", "=", "draft")]),
+            ui.tile("Revenue by month",
+                    ui.graph(ui.field("date"), ui.field("amount_total", role="measure")),
+                    domain=sold, date="date", last="6 months", width=2),
+            ui.tile("Orders by status",
+                    ui.graph(ui.field("date", interval="week"), ui.field("state")),
+                    date="date", last="8 weeks", width=2),
+            ui.tile("Status by month",
+                    ui.pivot(ui.field("state", role="row"), ui.field("date", role="column"),
+                             ui.field("amount_total", role="measure")),
+                    date="date", last="3 months", width=2),
+            ui.tile("Latest orders",
+                    ui.list(ui.field("name"), ui.field("customer_id"), ui.field("amount_total"),
+                            limit=5, default_order="date desc, id desc"),
+                    width=2),
+        )  # fmt: skip
+
+    @view(id="order_activity", type="activity")
+    def _view_activity(self) -> Any:
+        return ui.activity(ui.field("customer_id"))
 
     @report(id="report_order", name="Order",
             filename=lambda orders: f"Order-{orders.name}.pdf")  # fmt: skip

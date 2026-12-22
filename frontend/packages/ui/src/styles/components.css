@@ -1408,6 +1408,21 @@ textarea.md-input-control {
 .md-palette-item[aria-selected="true"] {
   background: var(--md-accent);
 }
+.md-palette-item > svg {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  color: var(--md-muted);
+}
+.md-palette-group {
+  padding: 12px 12px 4px;
+  color: var(--md-muted);
+  font-size: var(--md-text-xs);
+  font-weight: 600;
+}
+.md-palette-group:first-child {
+  padding-top: 4px;
+}
 .md-palette-label {
   flex: 0 1 auto;
   overflow: hidden;
@@ -1415,7 +1430,8 @@ textarea.md-input-control {
   white-space: nowrap;
   font-weight: 600;
 }
-.md-palette-label mark {
+.md-palette-label mark,
+.md-palette-detail mark {
   background: none;
   color: var(--md-primary-strong);
 }

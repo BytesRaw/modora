@@ -199,6 +199,8 @@ REVIEWED: dict[str, str] = {
     "first (AI managers); models are created with the caller's rights, sudo stores the result",
     "addons/base/models/sys_defaults.py:SysFieldDefault.set_default": "user scope for everyone, "
     "other scopes administrators only; create access on the model is checked",
+    "addons/base/models/sys_defaults.py:SysUserSetting.get_mine": "the caller's own rows only",
+    "addons/base/models/sys_defaults.py:SysUserSetting.set_mine": "the caller's own rows only",
     "addons/base/models/sys_event.py:SysWebhookDelivery.action_retry": "check_access('write') "
     "first",
     "addons/base/models/sys_session.py:SysApiKey.unlink": "audit log only; unlink is checked",
@@ -223,6 +225,8 @@ REVIEWED: dict[str, str] = {
     "addons/mail/models/thread.py:MailThread.message_unfollow": "the caller's own contact; "
     "message_unsubscribe checks read access",
     "addons/mail/models/thread.py:MailThread.message_unsubscribe": "check_access('read') first",
+    "addons/mail/models/thread.py:MailThread.activity_board": "check_access('read') first; only "
+    "activities of the records the caller finds with their own rules",
     "addons/mail/models/thread.py:MailThread.activity_schedule": "check_access('read') first",
     "addons/mail/models/thread.py:MailThread.cadence_start": "check_access('read') first",
     "addons/mail/models/thread.py:MailThread.cadence_stop": "check_access('read') first",

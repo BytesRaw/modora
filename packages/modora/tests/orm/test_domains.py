@@ -18,6 +18,7 @@ from modora.orm.domains import (
     or_domains,
     parse,
 )
+from modora.tests import assert_query_count
 
 
 # ---------------------------------------------------------------- parsing (no database)
@@ -262,3 +263,35 @@ def test_read_group(env, data):
         orders.read_group([], ["line_ids"])
     with pytest.raises(ValueError, match="invalid aggregate"):
         orders.read_group([], ["state"], ["amount_total:median"])
+
+
+def test_aggregate_of_periods(env, data):
+    """P13.5: one number of a dashboard, and that of the period before, in one query."""
+    orders = env["shop.order"]
+    total = {"aggregate": "amount_total:sum"}
+    everything = sum(order.amount_total for order in data["orders"])
+    assert orders.aggregate_spec(**total)["value"] == everything
+    assert orders.aggregate_spec() == {"value": 5}
+    month = {"date": "date", "period": ["2026-02-01", "2026-03-01"]}
+    february = data["orders"].filtered(lambda o: o.date.month == 2)
+    january = data["orders"].filtered(lambda o: o.date.month == 1)
+    env.flush_all()
+    with assert_query_count(env, 1):
+        found = orders.aggregate_spec(
+            "amount_total:sum", [], **month, previous=["2026-01-01", "2026-02-01"]
+        )
+    assert found == {
+        "value": sum(order.amount_total for order in february),
+        "previous": sum(order.amount_total for order in january),
+    }
+    # the domain holds for both; nothing found is no value, and a count of nothing is 0
+    one = [("id", "=", january[:1].id)]
+    counted = orders.aggregate_spec("__count", one, **month, previous=["2026-01-01", "2026-02-01"])
+    assert counted == {"value": 0, "previous": 1}
+    assert orders.aggregate_spec("amount_total:avg", one, **month) == {"value": None}
+    with pytest.raises(ValueError, match="needs a period"):
+        orders.aggregate_spec(date="date")
+    with pytest.raises(ValueError, match="pair of dates"):
+        orders.aggregate_spec(date="date", period=["2026-01-01"])
+    with pytest.raises(ValueError, match="not a stored date field"):
+        orders.aggregate_spec(date="name", period=month["period"])

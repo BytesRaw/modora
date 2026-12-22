@@ -4,11 +4,11 @@
  * keyboard (Space lifts it, the arrow keys choose the column, Space drops, Escape cancels);
  * the lifted card follows the pointer and the target column is marked. */
 
-import { type Access, type ArchNode, call, type Fields, today, useKeptScroll, useSession } from "@modora/core";
+import { type Access, type ArchNode, call, type Fields, today, useKeptScroll, useSession, useUserSetting } from "@modora/core";
 import { evalFlag, type Scope } from "@modora/expr";
-import { normalize } from "@modora/fields";
-import { Button, cx, SkeletonCards, useToast } from "@modora/ui";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { formatNumber, normalize } from "@modora/fields";
+import { Button, ChevronLeftIcon, ChevronRightIcon, cx, PlusIcon, SkeletonCards, toneForState, useToast } from "@modora/ui";
+import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   createContext,
   type KeyboardEvent,
@@ -23,7 +23,8 @@ import {
 } from "react";
 import { readSpec } from "./arch";
 import { Field } from "./field";
-import { groupLabel } from "./groups";
+import { boardColumns, type BoardColumn } from "./kanban-data";
+import { QuickCreate } from "./quick-create";
 
 type Values = Record<string, any>;
 
@@ -37,7 +38,13 @@ export interface KanbanViewProps {
   /** What the user may do with the model's records: without it, everything. */
   access?: Access;
   groupBy: string[];
+  /** The view's id: the columns the user folded are kept for it. */
+  viewId?: number | null;
+  /** The field a typed name goes to: cards are made in place. */
+  recName?: string | null;
   onOpen: (id: number, ids: number[]) => void;
+  /** Opens the form of a new record with these values. */
+  onNew?: (values: Values) => void;
 }
 
 function Card({ record, props, scope }: { record: Values; props: KanbanViewProps; scope: Scope }) {
@@ -119,6 +126,11 @@ function columnAt(x: number, y: number): number | null {
 }
 
 const nameOf = (record: Values) => String(record.display_name ?? record.name ?? `#${record.id}`);
+
+/** How near the edge of the board a held card scrolls it, in pixels. */
+const EDGE = 56;
+/** The speed at the very edge, in pixels a second. */
+const SCROLL_SPEED = 1100;
 
 /** Long enough that a swipe still scrolls the board on a touch screen. */
 const HOLD_MS = 350;
@@ -320,7 +332,9 @@ function CardShell({
   );
 }
 
-function Cards({ props, domain, column }: { props: KanbanViewProps; domain: unknown[]; column?: number }) {
+/** The cards of a column (or of the whole board), a page at a time. `count`: how many there
+ * are, when the caller knows: no page asks again. */
+function Cards({ props, domain, column, count }: { props: KanbanViewProps; domain: unknown[]; column?: number; count?: number }) {
   const { model, arch, fields, models, context, onOpen } = props;
   const session = useSession();
   const spec = useMemo(() => {
@@ -329,16 +343,26 @@ function Cards({ props, domain, column }: { props: KanbanViewProps; domain: unkn
     return "display_name" in read || !fields.display_name ? read : { ...read, display_name: {} };
   }, [arch, fields, models]);
   const limit = Number(arch.attrs.limit ?? 40);
-  const query = useQuery({
+  const query = useInfiniteQuery({
     queryKey: ["records", model, "kanban", domain, spec, context, limit],
-    queryFn: () =>
+    initialPageParam: 0,
+    queryFn: ({ pageParam: offset }) =>
       call<{ length: number; records: Values[] }>(model, "search_read_spec", {
         args: [spec],
-        kwargs: { domain, limit, order: arch.attrs.default_order ?? null },
+        kwargs: { domain, limit, offset, order: arch.attrs.default_order ?? null, count_limit: count === undefined ? 10000 : 0 },
         context,
       }),
+    getNextPageParam: (_last, pages) => pages.length * limit,
   });
-  const records = query.data?.records ?? [];
+  // a card that moved between two pages while they loaded is shown once
+  const records = useMemo(() => {
+    const seen = new Map<number, Values>();
+    for (const page of query.data?.pages ?? []) for (const record of page.records) seen.set(record.id, record);
+    return [...seen.values()];
+  }, [query.data]);
+  const total = count ?? query.data?.pages[0]?.length ?? 0;
+  const full = (query.data?.pages.at(-1)?.records.length ?? 0) < limit;
+  const rest = full ? 0 : Math.max(0, total - records.length);
   return (
     <div className="md-cards">
       {records.map((record) => (
@@ -353,8 +377,10 @@ function Cards({ props, domain, column }: { props: KanbanViewProps; domain: unkn
       ))}
       {query.isLoading ? <SkeletonCards count={column === undefined ? 8 : 3} /> : null}
       {!query.isLoading && records.length === 0 ? <p className="md-empty">No records</p> : null}
-      {query.data && query.data.length > records.length ? (
-        <p className="md-more">+{query.data.length - records.length} more</p>
+      {rest > 0 ? (
+        <Button variant="quiet" className="md-more" loading={query.isFetchingNextPage} onClick={() => query.fetchNextPage()}>
+          Show {Math.min(rest, limit)} more of {rest.toLocaleString()}
+        </Button>
       ) : null}
     </div>
   );
@@ -369,25 +395,35 @@ export function KanbanView(props: KanbanViewProps) {
   const [said, setSaid] = useState("");
   const liftedRef = useRef(lifted);
   liftedRef.current = lifted;
-  const groups = useQuery({
-    enabled: Boolean(groupBy),
-    queryKey: ["records", model, "kanban-groups", domain, groupBy, context],
-    queryFn: () =>
-      call<{ groups: Values[] }>(model, "read_group_spec", { args: [domain, [groupBy], ["__count"]], context }),
-  });
   const name = groupBy?.split(":")[0] ?? "";
   const field = fields[name];
+  const progress = (props.arch.attrs.progress as string | undefined) === name ? undefined : (props.arch.attrs.progress as string | undefined);
+  const sum = props.arch.attrs.sum as string | undefined;
+  // the whole board's counts, totals and progress in one query
+  const levels = progress ? [groupBy, progress] : [groupBy];
+  const groups = useQuery({
+    enabled: Boolean(groupBy),
+    queryKey: ["records", model, "kanban-groups", domain, levels, sum, context],
+    queryFn: () =>
+      call<{ groups: Values[] }>(model, "read_group_spec", { args: [domain, levels, sum ? ["__count", `${sum}:sum`] : ["__count"]], context }),
+  });
   const movable =
     props.access?.write !== false &&
     Boolean(groupBy) && !groupBy?.includes(":") && (field?.type === "many2one" || field?.type === "selection");
   const columns = useMemo(
-    () =>
-      (groups.data?.groups ?? []).map((group) => {
-        const value = group[groupBy ?? ""];
-        return { group, value, label: groupLabel(fields, groupBy ?? "", value) };
-      }),
-    [groups.data, groupBy, fields],
+    () => (groups.data && groupBy ? boardColumns(groups.data.groups, { domain, groupBy, progress, sum, fields }) : []),
+    [groups.data, groupBy, fields, domain, progress, sum],
   );
+  const [folded, setFolded] = useUserSetting<string[]>(`folded:${model}:${props.viewId ?? 0}:${groupBy ?? ""}`, []);
+  // a card made in a column gets the column's value
+  const creatable = props.access?.create !== false && props.arch.attrs.create !== false && props.arch.attrs.quick_create !== false && !field?.readonly && !groupBy?.includes(":") && (field?.type === "many2one" || field?.type === "selection");
+  const [making, setMaking] = useState<string | null>(null);
+  const valueOf = (column: BoardColumn) => (field?.type === "many2one" ? ((column.value as { id: number } | null)?.id ?? false) : (column.value ?? false));
+  const create = async (column: BoardColumn, text: string) => {
+    await call(model, "name_create", { args: [text], context: { ...context, [`default_${name}`]: valueOf(column) } });
+    setSaid(`Created ${text} in ${column.label}.`);
+    await client.invalidateQueries({ queryKey: ["records", model] });
+  };
   const columnsRef = useRef(columns);
   columnsRef.current = columns;
 
@@ -437,7 +473,7 @@ export function KanbanView(props: KanbanViewProps) {
           return;
         }
         const value = columnsRef.current[target].value;
-        const written = field?.type === "many2one" ? (value?.id ?? false) : (value ?? false);
+        const written = field?.type === "many2one" ? ((value as { id: number } | null)?.id ?? false) : (value ?? false);
         try {
           await call(model, "write", { ids: [current.record.id], args: [{ [name]: written }], context });
           setSaid(`Moved ${nameOf(current.record)} to ${labelOf(target)}.`);
@@ -472,6 +508,34 @@ export function KanbanView(props: KanbanViewProps) {
 
   // the place on the board: the stage scrolls down, the columns sideways
   const frame = useRef<HTMLDivElement>(null);
+
+  // a card held near an edge of the board brings the columns beyond it into view
+  const dragging = lifted?.by === "pointer";
+  useEffect(() => {
+    if (!dragging) return;
+    let tick = 0;
+    let last = performance.now();
+    const scroll = (now: number) => {
+      // by the time passed, so slow frames do not scroll slowly
+      const passed = Math.min(200, Math.max(0, now - last)) / 1000;
+      last = now;
+      const board = frame.current;
+      const card = liftedRef.current;
+      if (board && card) {
+        const { left, right } = board.getBoundingClientRect();
+        const into = card.x > right - EDGE ? card.x - (right - EDGE) : card.x < left + EDGE ? card.x - (left + EDGE) : 0;
+        const before = board.scrollLeft;
+        if (into) board.scrollLeft += Math.max(-1, Math.min(1, into / EDGE)) * SCROLL_SPEED * passed;
+        if (board.scrollLeft !== before) {
+          const over = columnAt(card.x, card.y);
+          if (over !== card.over) setLifted((current) => current && { ...current, over });
+        }
+      }
+      tick = requestAnimationFrame(scroll);
+    };
+    tick = requestAnimationFrame(scroll);
+    return () => cancelAnimationFrame(tick);
+  }, [dragging]);
   const searched = JSON.stringify([domain, groupBy ?? null]);
   const ready = !groupBy || Boolean(groups.data);
   useKeptScroll("board-down", ready, () => frame.current?.closest<HTMLElement>(".md-main") ?? null, searched);
@@ -498,17 +562,67 @@ export function KanbanView(props: KanbanViewProps) {
   return (
     <BoardContext.Provider value={board}>
       <div ref={frame} className={cx("md-kanban md-kanban-grouped", lifted && "md-kanban-moving")}>
-        {columns.map(({ group, label }, index) => (
+        {columns.map((column, index) => folded.includes(column.key) ? (
           <section
-            key={index}
-            className={cx("md-column", lifted && lifted.over === index && lifted.over !== lifted.from && "md-drop")}
-            aria-label={label}
+            key={column.key}
+            className={cx("md-column md-column-folded", lifted && lifted.over === index && lifted.over !== lifted.from && "md-drop")}
+            aria-label={column.label}
             data-column={index}
           >
-            <h3 className="md-column-title">
-              <span>{label}</span> <span className="md-group-count">{group.__count}</span>
-            </h3>
-            <Cards props={props} domain={group.__domain} column={index} />
+            <button type="button" className="md-column-unfold" aria-expanded={false} title={`Unfold ${column.label}`} onClick={() => setFolded(folded.filter((key) => key !== column.key))}>
+              <ChevronRightIcon size={16} />
+              <span className="md-group-count">{column.count}</span>
+              <span className="md-column-side">{column.label}</span>
+            </button>
+          </section>
+        ) : (
+          <section
+            key={column.key}
+            className={cx("md-column", lifted && lifted.over === index && lifted.over !== lifted.from && "md-drop")}
+            aria-label={column.label}
+            data-column={index}
+          >
+            <header className="md-column-head">
+              <h3 className="md-column-title">
+                <span className="md-column-name">{column.label}</span> <span className="md-group-count">{column.count}</span>
+              </h3>
+              <button type="button" className="md-icon-button" aria-label={`Fold ${column.label}`} title="Fold" onClick={() => setFolded([...folded, column.key])}>
+                <ChevronLeftIcon size={16} />
+              </button>
+              {creatable && (props.recName || props.onNew) ? (
+                <button
+                  type="button"
+                  className="md-icon-button"
+                  aria-label={`New in ${column.label}`}
+                  title="New"
+                  onClick={() => (props.recName ? setMaking(making === column.key ? null : column.key) : props.onNew?.({ [name]: valueOf(column) }))}
+                >
+                  <PlusIcon size={18} />
+                </button>
+              ) : null}
+            </header>
+            {sum ? (
+              <p className="md-column-sum" title={`Total ${fields[sum]?.string ?? sum}`}>
+                {formatNumber(column.sum, fields[sum]?.type === "integer" ? 0 : (fields[sum]?.digits?.[1] ?? 2))}
+              </p>
+            ) : null}
+            {column.parts.length ? (
+              <div className="md-column-bar" role="img" aria-label={`${fields[progress ?? ""]?.string}: ${column.parts.map((part) => `${part.label} ${part.count}`).join(", ")}`}>
+                {column.parts.map((part) => (
+                  <span key={part.key} className={`md-tone-${toneForState(part.key)}`} style={{ flexGrow: part.count }} title={`${part.label}: ${part.count}`} />
+                ))}
+              </div>
+            ) : null}
+            {making === column.key ? (
+              <div className="md-card md-quick-card" onKeyDown={(event) => event.key === "Escape" && setMaking(null)}>
+                <QuickCreate
+                  label={fields[props.recName ?? ""]?.string ?? "Name"}
+                  onCreate={(text) => create(column, text)}
+                  onForm={(text) => props.onNew?.({ [name]: valueOf(column), ...(text && props.recName ? { [props.recName]: text } : {}) })}
+                />
+              </div>
+            ) : null}
+            <Cards props={props} domain={column.domain} column={index} count={column.count} />
           </section>
         ))}
         {help}

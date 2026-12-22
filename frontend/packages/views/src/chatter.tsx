@@ -5,15 +5,13 @@
  * followers) and internal notes, refreshed live through the bus channel of the thread.
  */
 
-import { bus, call, useSession } from "@modora/core";
-import { Many2oneField } from "@modora/fields";
+import { bus, call } from "@modora/core";
 import {
   Avatar,
   Button,
   ChatIcon,
   CheckIcon,
   ClockIcon,
-  DatePicker,
   IconButton,
   iconFor,
   LockIcon,
@@ -24,6 +22,7 @@ import {
 } from "@modora/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
+import { ActivityComposer, type ActivityValues } from "./activity-composer";
 
 interface ChatterMessage {
   id: number;
@@ -109,36 +108,14 @@ export function Chatter({ model, id, context }: ChatterProps) {
     return bus.subscribe(channel, () => client.invalidateQueries({ queryKey: ["chatter", model, id] }));
   }, [channel, client, model, id]);
 
-  const session = useSession();
   const [mode, setMode] = useState<"comment" | "note" | "activity" | null>(null);
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const planning = mode === "activity";
   // the activity being edited (null: a new one)
-  const [editing, setEditing] = useState<number | null>(null);
-  const [summary, setSummary] = useState("");
-  const [deadline, setDeadline] = useState<string | null>(null);
-  const [kind, setKind] = useState<number | null>(null);
-  const [assignee, setAssignee] = useState<{ id: number; display_name: string } | null>(null);
-  const kinds = useQuery({
-    queryKey: ["activity-kinds"],
-    queryFn: () =>
-      call<{ id: number; name: string; summary: string | null; icon: string | null }[]>("mail.activity.kind", "search_read", {
-        kwargs: { fields: ["name", "summary", "icon"] },
-      }),
-    enabled: planning,
-    staleTime: 60_000,
-  });
-  const resetActivity = () => {
-    setEditing(null);
-    setSummary("");
-    setDeadline(null);
-    setKind(null);
-    setAssignee(null);
-  };
+  const [editing, setEditing] = useState<ActivityValues | null>(null);
   const choose = (next: "comment" | "note" | "activity" | null) => {
-    if (next !== "activity") resetActivity();
+    if (next !== "activity") setEditing(null);
     setError(null);
     setMode(next);
   };
@@ -196,33 +173,8 @@ export function Chatter({ model, id, context }: ChatterProps) {
     };
   }, [mentionQuery]);
 
-  const schedule = async () => {
-    if (!summary.trim() && !kind) return;
-    let ok: boolean;
-    if (editing) {
-      const values: Record<string, unknown> = { kind_id: kind || false, user_id: assignee?.id ?? session.uid };
-      if (summary.trim()) values.summary = summary;
-      if (deadline) values.date_deadline = deadline;
-      ok = await run(() => call("mail.activity", "write", { ids: [editing], args: [values] }));
-    } else {
-      const kwargs: Record<string, unknown> = {};
-      if (summary.trim()) kwargs.summary = summary;
-      if (deadline) kwargs.date_deadline = deadline;
-      if (kind) kwargs.kind = kind;
-      if (assignee) kwargs.user_id = assignee.id;
-      ok = await run(() => call(model, "activity_schedule", { ids: [id], kwargs, context }));
-    }
-    if (ok) {
-      resetActivity();
-      setMode(null);
-    }
-  };
-  const edit = (activity: ChatterData["activities"][number]) => {
-    setEditing(activity.id);
-    setSummary(activity.summary);
-    setDeadline(activity.date_deadline);
-    setKind(activity.kind_id);
-    setAssignee(activity.user_id ? { id: activity.user_id, display_name: activity.user } : null);
+  const edit = (activity: ActivityValues) => {
+    setEditing(activity);
     setError(null);
     setMode("activity");
   };
@@ -242,8 +194,6 @@ export function Chatter({ model, id, context }: ChatterProps) {
   }, [search]);
 
   const data = query.data;
-  const kindChoices = (kinds.data ?? []).map((option) => ({ value: String(option.id), label: option.name, icon: iconFor(option.icon, "check") }));
-  const chosenKind = kinds.data?.find((option) => option.id === kind);
   const note = mode === "note";
   return (
     <section className="md-chatter" aria-label="Discussion">
@@ -348,62 +298,19 @@ export function Chatter({ model, id, context }: ChatterProps) {
           </div>
         </div>
       ) : null}
-      {/* shown with its kinds (loaded when it opens): the row of kinds does not pop in above
-          the focused summary, and Shift+Tab from the summary reaches them */}
-      {planning && !kinds.isPending ? (
-        <div className="md-composer md-composer-activity" role="group" aria-label={editing ? "Edit the activity" : "New activity"}>
-          {kindChoices.length ? (
-            <ToggleBar
-              label="Activity kind"
-              className="md-activity-kinds"
-              value={kind === null ? null : String(kind)}
-              onChange={(value) => setKind(value === null ? null : Number(value))}
-              items={kindChoices}
-            />
-          ) : null}
-          <TextInput
-            block
-            aria-label="Activity summary"
-            autoFocus
-            placeholder={chosenKind?.summary || chosenKind?.name || "What to do…"}
-            value={summary}
-            onChange={(e) => setSummary(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") {
-                e.preventDefault();
-                schedule();
-              }
-            }}
-          />
-          <div className="md-composer-row">
-            <DatePicker label="Due date" value={deadline} onChange={(day) => setDeadline(day)} placeholder="Due date" />
-            <div className="md-composer-user">
-              <Many2oneField
-                name="user_id"
-                value={assignee}
-                field={{ type: "many2one", string: "Assigned to", relation: "auth.user", help: null, required: false, readonly: false, store: true, sortable: true, groupable: true }}
-                attrs={{ placeholder: `Assigned to ${editing ? "" : "me"}`.trim(), options: { no_create: true, no_open: true } }}
-                readonly={false}
-                required={false}
-                mode="form"
-                record={{ model: "mail.activity", id: editing, values: {}, scope: { context: {}, uid: session.uid, today: "" } }}
-                onChange={setAssignee}
-                domain={[]}
-                context={{}}
-                models={{}}
-                subviews={{}}
-              />
-            </div>
-          </div>
-          <div className="md-composer-buttons">
-            <Button variant="quiet" onClick={() => choose(null)}>
-              Cancel
-            </Button>
-            <Button variant="primary" loading={busy} disabled={!summary.trim() && !kind} onClick={schedule}>
-              {editing ? "Save the activity" : "Schedule"}
-            </Button>
-          </div>
-        </div>
+      {mode === "activity" ? (
+        <ActivityComposer
+          key={editing?.id ?? "new"}
+          model={model}
+          id={id}
+          editing={editing}
+          context={context}
+          onCancel={() => choose(null)}
+          onDone={async () => {
+            await refresh();
+            choose(null);
+          }}
+        />
       ) : null}
       {error ? (
         <div className="md-error" role="alert">

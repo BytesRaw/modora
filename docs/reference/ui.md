@@ -29,7 +29,7 @@ class LibraryBook(models.Model):
 | Argument | Meaning |
 |---|---|
 | `id` | The view's external id within the module: `book_list` becomes `library.book_list`. |
-| `type` | `list`, `form`, `search`, `kanban`, `pivot`, `graph` or `calendar`. An inheriting view takes the type of its parent. |
+| `type` | `list`, `form`, `search`, `kanban`, `pivot`, `graph`, `calendar`, `activity` or `dashboard`. An inheriting view takes the type of its parent. |
 | `inherit_id` | The view to change: `"module.id"`, or `"id"` in the same module. |
 | `mode` | `"extension"` (default with `inherit_id`): change the parent wherever it is shown. `"primary"`: a separate view that starts from the parent's. |
 | `priority` | Among a model's primary views of one type, the lowest opens by default. |
@@ -62,7 +62,7 @@ library.book_form: form > sheet > group[main] > field[nope]: library.book has no
 | Attribute | Meaning |
 |---|---|
 | `string` | Title. |
-| `editable` | `"top"` or `"bottom"`: rows are edited in place, new rows added there. |
+| `editable` | `"top"` or `"bottom"`: a click edits the row in place and New adds one there (on phones and in groups they open in the form). |
 | `default_order` | Order of the rows: `"date desc, id desc"`. |
 | `create`, `delete` | `False` hides the buttons. |
 | `limit` | Records per page (default 80). |
@@ -161,7 +161,11 @@ def _view_kanban(self):
 | Attribute | Meaning |
 |---|---|
 | `default_group_by` | Columns by a Many2one or selection field; cards move between columns by drag and drop. |
-| `default_order`, `quick_create`, `create`, `limit`, `string` | As for lists. |
+| `sum` | A stored number field, totalled on each column. |
+| `progress` | A stored selection field: each column shows a bar of how its records are spread over the values. |
+| `quick_create` | `False`: no New button on the columns. |
+| `limit` | Cards a column loads at a time (default 40). |
+| `default_order`, `create`, `string` | As for lists. |
 
 ### `ui.pivot`
 
@@ -227,6 +231,54 @@ def _view_calendar(self):
 
 A `field` with `filter=True` (Many2one, Many2many, selection or Boolean) is offered above the
 calendar, to hide some of its values.
+
+### `ui.activity`
+
+`ui.activity(*fields, **attrs)`: what there is to do about the records of a model with the
+`mail.thread` mixin, a row per record and a column per kind of activity. The children are the
+`field`s shown under a record's name. Attributes: `string`, `limit` (records per page, 80).
+Without a declared view, naming `"activity"` in an action's `views` is enough.
+
+### `ui.dashboard`
+
+`ui.dashboard(*tiles, **attrs)`: numbers, charts and short lists on one page.
+
+```python
+@view(id="loan_dashboard", type="dashboard")
+def _view_dashboard(self):
+    return ui.dashboard(
+        ui.kpi("Loans this month", date="date"),
+        ui.kpi("Late", domain=[("state", "=", "late")], good="down"),
+        ui.tile("Loans by month", ui.graph(ui.field("date")), date="date", last="12 months",
+                width=2),
+        ui.tile("New members", ui.list(ui.field("name"), limit=5), model="library.member",
+                action="library.action_members"),
+    )
+```
+
+Open it with an action whose `views` are `("dashboard",)`. An app whose first menu opens that
+action has the dashboard as its home.
+
+`ui.kpi(title, **attrs)` is one number: how many records there are, or an `aggregate` of a
+`measure`.
+
+| Attribute | Meaning |
+|---|---|
+| `measure`, `aggregate` | A stored number field, and `"sum"` (default), `"avg"`, `"min"` or `"max"`. |
+| `date`, `period` | A date field: the number is that of the running `"day"`, `"week"`, `"month"` (default), `"quarter"` or `"year"`, compared with the same stretch of the one before. |
+| `good` | `"up"` (default) or `"down"`: which change is shown as a good one. |
+| `icon` | An icon name. |
+
+`ui.tile(title, view, **attrs)` holds one `ui.graph`, `ui.pivot` or `ui.list`.
+
+| Attribute | Meaning |
+|---|---|
+| `date`, `last` | Only the records of the `last` days, weeks, months, quarters or years (`"30 days"`, `"12 months"`), the running one included. |
+| `width` | 1 to 4 of the four columns. |
+
+Both take `name` (for inheriting views), `model` (default: the view's), `domain` (a list, or an
+expression with `uid` and `today`) and `action`: the external id of the action that lists the
+records. Without one, a click lists the records of the view's own model.
 
 ## Content nodes
 

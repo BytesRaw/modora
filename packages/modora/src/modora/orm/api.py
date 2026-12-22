@@ -8,6 +8,8 @@ from typing import Any
 
 __all__ = [
     "automatable",
+    "batch_action",
+    "batch_actions",
     "constrains",
     "depends",
     "is_automatable",
@@ -121,6 +123,48 @@ def tool_options(model_class: type, name: str) -> dict[str, Any] | None:
         if options is not None:
             return dict(options)
     return None
+
+
+def batch_action(
+    string: str,
+    *,
+    icon: str | None = None,
+    confirm: str | None = None,
+    groups: str | None = None,
+    access: str = "write",
+    sequence: int = 10,
+) -> Callable[[F], F]:
+    """Offer a public method in lists, for the records the user selected.
+
+    ``string`` is the button's label and ``icon`` its icon. ``confirm`` is a question asked
+    first. Only users of ``groups`` (external ids separated by commas) who have ``access``
+    (``"read"``, ``"write"``, ``"create"`` or ``"unlink"``) to the model see it; the method
+    checks access itself, as every method called over RPC. It gets all the records in one call
+    and may return an action to open. Lower ``sequence`` comes first.
+    """
+    if access not in ("read", "write", "create", "unlink"):
+        raise ValueError(f"@batch_action access is read, write, create or unlink: {access!r}")
+    options = {"string": string, "icon": icon, "confirm": confirm, "groups": groups,
+               "access": access, "sequence": sequence}  # fmt: skip
+
+    def decorate(method: F) -> F:
+        method._api_batch_action = options  # type: ignore[attr-defined]
+        return method
+
+    return decorate
+
+
+def batch_actions(model_class: type) -> dict[str, dict[str, Any]]:
+    """The :func:`batch_action` options of the model's public methods, by method name (the
+    closest class marking a method wins), in the order they are shown."""
+    found: dict[str, dict[str, Any]] = {}
+    for klass in model_class.__mro__:
+        for name, attr in klass.__dict__.items():
+            options = getattr(attr, "_api_batch_action", None)
+            if options is not None and name not in found:
+                found[name] = options
+    shown = [item for item in found.items() if is_public_method(model_class, item[0])]
+    return dict(sorted(shown, key=lambda item: (item[1]["sequence"], item[0])))
 
 
 def is_automatable(model_class: type, name: str) -> bool:

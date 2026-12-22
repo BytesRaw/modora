@@ -14,6 +14,7 @@ export * from "./file";
 export * from "./glass";
 export * from "./icons";
 export * from "./input";
+export * from "./media";
 export * from "./misc";
 export * from "./overlay";
 export * from "./palette";

@@ -21,13 +21,17 @@ from __future__ import annotations
 
 import email.utils
 from collections import defaultdict
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from datetime import date
 from typing import Any
 
+import sqlalchemy as sa
+
+from modora.addons.mail.models.activity import ACTIVITY_STATES, activity_state
 from modora.addons.mail.models.message_change import change_values
 from modora.exceptions import AccessError, UserError
 from modora.orm import api, fields, models
+from modora.orm.domains import And, Cond, Node, Not, Or, Query, RecordsOf
 from modora.tools.html import html_to_text, sanitize_html, text_to_html
 
 EXCERPT = 280
@@ -49,6 +53,145 @@ def thread_channel(model: str, res_id: int) -> str:
 class MailThread(models.AbstractModel):
     _name = "mail.thread"
     _description = "Discussion thread"
+
+    activity_state = fields.Selection(
+        ACTIVITY_STATES, string="Activity state", compute="_compute_next_activity",
+        search="_search_activity_state",
+        help="Of the next activity: late, for today or planned.",
+    )  # fmt: skip
+    activity_date = fields.Date(string="Next activity", compute="_compute_next_activity",
+                                search="_search_activity_date")  # fmt: skip
+    activity_user_ids = fields.Many2many(
+        "auth.user", string="Activities of", compute="_compute_next_activity",
+        search="_search_activity_users", help="Who has something to do about the record.",
+    )  # fmt: skip
+
+    # ------------------------------------------------------------ next activity
+    def _compute_next_activity(self) -> None:
+        """When the next activity of each record is due and who has activities on it (one
+        query). They are nobody's secret: whoever reads the record sees its activities."""
+        first: dict[int, date] = {}
+        users: dict[int, list[int]] = defaultdict(list)
+        for activity in self.env(su=True)["mail.activity"].search(
+            [("res_model", "=", self._name), ("res_id", "in", self.ids)], order="date_deadline, id"
+        ):
+            first.setdefault(activity.res_id, activity.date_deadline)
+            users[activity.res_id].append(activity.user_id.id)
+        today = date.today()
+        for record in self:
+            due = first.get(record.id)
+            record.activity_date = due or False
+            record.activity_state = activity_state(due, today) if due else False
+            record.activity_user_ids = [("set", 0, list(dict.fromkeys(users[record.id])))]
+
+    def _with_activities(self, *conditions: Cond) -> Cond:
+        """The records with an activity that meets ``conditions``."""
+        about = And((Cond("res_model", "=", self._name), *conditions))
+        return Cond("id", "in", RecordsOf("mail.activity", about, "res_id"))
+
+    def _search_activity_state(self, operator: str, value: Any) -> Node:
+        today = date.today()
+        late = self._with_activities(Cond("date_deadline", "<", today))
+        due = self._with_activities(Cond("date_deadline", "<=", today))
+        some = self._with_activities()
+        found: dict[Any, Node] = {
+            "overdue": late,
+            "today": And((due, Not(late))),
+            "planned": And((some, Not(due))),
+            False: Not(some),
+        }
+        if operator not in ("=", "!=", "in", "not in"):
+            raise ValueError(f"activity_state: operator {operator!r} is not supported")
+        values = value if operator in ("in", "not in") else [value]
+        node = Or(tuple(found[v or False] for v in values if (v or False) in found))
+        return Not(node) if operator in ("!=", "not in") else node
+
+    def _search_activity_date(self, operator: str, value: Any) -> Node:
+        some = self._with_activities()
+        if not value and operator in ("=", "!="):
+            return Not(some) if operator == "=" else some
+        before = self._with_activities(Cond("date_deadline", "<", value))
+        until = self._with_activities(Cond("date_deadline", "<=", value))
+        found: dict[str, Node] = {
+            "<": before,
+            "<=": until,
+            ">": And((some, Not(until))),
+            ">=": And((some, Not(before))),
+            "=": And((until, Not(before))),
+            "!=": Not(And((until, Not(before)))),
+        }
+        if operator not in found:
+            raise ValueError(f"activity_date: operator {operator!r} is not supported")
+        return found[operator]
+
+    def _search_activity_users(self, operator: str, value: Any) -> Node:
+        if value is False and operator in ("=", "!="):
+            some = self._with_activities()
+            return Not(some) if operator == "=" else some
+        negative = operator in ("!=", "not in", "not like", "not ilike")
+        plain = {"!=": "=", "not in": "in", "not like": "like", "not ilike": "ilike"}
+        node = self._with_activities(Cond("user_id", plain.get(operator, operator), value))
+        return Not(node) if negative else node
+
+    @api.model
+    @api.readonly
+    def activity_board(
+        self,
+        domain: Any = None,
+        limit: int = 80,
+        offset: int = 0,
+        user_id: int | None = None,
+        spec: Mapping[str, Any] | None = None,
+    ) -> dict[str, Any]:
+        """The activity view: ``{"length", "kinds", "records", "activities"}``, a page of the
+        records of ``domain`` that have activities (of ``user_id`` when given), those due
+        first on top, each with its name and the fields of the read specification ``spec``,
+        all their activities, and the kinds in use as columns. The number of queries does not
+        depend on the number of records."""
+        self.check_access("read")
+        su = self.env(su=True)
+        activities = su["mail.activity"]
+        self.env.flush_all()
+        about: list[Node] = [
+            Cond("res_model", "=", self._name),
+            Cond("res_id", "in", RecordsOf(self._name, self._search_node(domain))),
+        ]
+        if user_id:
+            about.append(Cond("user_id", "=", int(user_id)))
+        query = Query(activities)
+        res_id, due = query.table.c.res_id, sa.func.min(query.table.c.date_deadline)
+        rows = self.env.cr.execute(
+            query.select([res_id, sa.func.count().over().label("total")], And(tuple(about)), order=False)
+            .group_by(res_id).order_by(due, res_id).limit(int(limit)).offset(int(offset))
+        ).all()  # fmt: skip
+        ids = [int(row[0]) for row in rows]
+        found = activities.search(
+            [("res_model", "=", self._name), ("res_id", "in", ids),
+             *([("user_id", "=", int(user_id))] if user_id else [])],
+            order="date_deadline, id",
+        )  # fmt: skip
+        kinds = su["mail.activity.kind"].with_context(active_test=False).search([])
+        used = {a.kind_id.id for a in found}
+        today = date.today()
+        return {
+            "length": int(rows[0].total) if rows else 0,
+            "kinds": [{"id": k.id, "name": k.name, "icon": k.icon or None}
+                      for k in kinds if k.active or k.id in used],
+            "records": self.browse(ids).read_spec({"display_name": {}, **(spec or {})}),
+            "activities": [
+                {
+                    "id": a.id,
+                    "res_id": a.res_id,
+                    "kind_id": a.kind_id.id or None,
+                    "summary": a.summary,
+                    "date_deadline": a.date_deadline.isoformat() if a.date_deadline else None,
+                    "state": activity_state(a.date_deadline, today),
+                    "user": a.user_id.name or "",
+                    "user_id": a.user_id.id or None,
+                }
+                for a in found
+            ],
+        }  # fmt: skip
 
     # ------------------------------------------------------------ reading
     @api.readonly
@@ -127,7 +270,7 @@ class MailThread(models.AbstractModel):
                     "user": a.user_id.name or "",
                     "user_id": a.user_id.id or None,
                     "kind_id": a.kind_id.id or None,
-                    "state": _activity_state(a.date_deadline, today),
+                    "state": activity_state(a.date_deadline, today),
                 }
                 for a in activities
             ],
@@ -590,9 +733,3 @@ class MailThread(models.AbstractModel):
         for model in ("mail.message", "mail.follower", "mail.activity"):
             su[model].search(key).unlink()
         return result
-
-
-def _activity_state(deadline: date | None, today: date) -> str:
-    if not deadline or deadline > today:
-        return "planned"
-    return "today" if deadline == today else "overdue"

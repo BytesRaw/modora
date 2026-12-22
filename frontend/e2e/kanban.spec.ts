@@ -50,6 +50,21 @@ async function orders(page: Page) {
 const column = (page: Page, label: string) => page.getByRole("region", { name: label, exact: true });
 const cardIn = (page: Page, label: string, name: string) => column(page, label).locator(".md-card", { hasText: name });
 
+/** Holds the card at the right edge of the board until the column is in view: its middle. */
+async function scrollTo(page: Page, target: Locator, move: (x: number, y: number) => Promise<void>) {
+  const board = await page.locator(".md-kanban").boundingBox();
+  if (!board) throw new Error("no board");
+  const edge = board.x + board.width - 4;
+  await expect
+    .poll(async () => {
+      await move(edge, board.y + 120);
+      const box = await target.boundingBox();
+      return Boolean(box && box.x + box.width / 2 < edge - 60);
+    }, { timeout: 15_000 })
+    .toBe(true);
+  return centre(target);
+}
+
 async function centre(locator: Locator) {
   const box = await locator.boundingBox();
   if (!box) throw new Error("not visible");
@@ -69,11 +84,12 @@ test("a card moves to another column by mouse, the target marked", async ({ page
     await board(page);
     const card = cardIn(page, "Draft", data.name);
     const from = await centre(card);
-    const to = await centre(column(page, "Cancelled").locator(".md-column-title"));
     await page.mouse.move(from.x, from.y);
     await page.mouse.down();
     await page.mouse.move(from.x + 20, from.y + 10, { steps: 3 });
-    await page.mouse.move(to.x, to.y + 60, { steps: 8 });
+    // held at the edge, the board brings the last column into view
+    const to = await scrollTo(page, column(page, "Cancelled"), (x, y) => page.mouse.move(x, y));
+    await page.mouse.move(to.x, to.y + 40, { steps: 8 });
     // while dragged: the card follows the pointer, its place is held, the target is marked
     await expect(page.locator(".md-card-floating")).toBeVisible();
     await expect(card).toHaveClass(/md-card-placeholder/);
@@ -140,7 +156,6 @@ test("a card moves to another column by touch: press and hold, then drag", async
       cdp.send("Input.dispatchTouchEvent", { type, touchPoints: x === undefined ? [] : [{ x, y: y ?? 0 }] });
     const card = cardIn(page, "Draft", data.name);
     const from = await centre(card);
-    const to = await centre(column(page, "Cancelled").locator(".md-column-title"));
 
     // a quick swipe does not lift the card
     await touch("touchStart", from.x, from.y);
@@ -153,16 +168,95 @@ test("a card moves to another column by touch: press and hold, then drag", async
     await touch("touchStart", from.x, from.y);
     await page.waitForTimeout(600);
     await expect(page.locator(".md-card-floating")).toBeVisible();
-    for (let i = 1; i <= 8; i += 1) {
-      await touch("touchMove", from.x + ((to.x - from.x) * i) / 8, from.y + ((to.y + 60 - from.y) * i) / 8);
-    }
+    const to = await scrollTo(page, column(page, "Cancelled"), async (x, y) => void (await touch("touchMove", x, y)));
+    await touch("touchMove", to.x, to.y + 40);
     await expect(column(page, "Cancelled")).toHaveClass(/md-drop/);
-    expect(await page.locator(".md-kanban-grouped").evaluate((el) => el.scrollLeft)).toBe(0);
     await touch("touchEnd");
     await expect(cardIn(page, "Cancelled", data.name)).toBeVisible();
     await expect(page).toHaveURL(/view=kanban/); // moved, not opened
   } finally {
     await data.remove();
     await page.context().close();
+  }
+});
+
+test("a column pages, folds for good, and takes a new card by its name", async ({ page }) => {
+  await login(page);
+  const mark = `Board ${Date.now().toString(36)}`;
+  const industries: number[] = await rpc(page.request, "contact.industry", "create", [[{ name: `${mark} A` }, { name: `${mark} B` }]]);
+  await rpc(page.request, "contact.contact", "create", [Array.from({ length: 95 }, (_, i) => ({ name: `${mark} ${String(i).padStart(3, "0")}`, industry_id: industries[i < 90 ? 0 : 1] }))]);
+  const asked: string[] = [];
+  page.on("request", (request) => {
+    const method = /\/rpc\/contact\.contact\/(\w+)/.exec(request.url())?.[1];
+    if (method === "read_group_spec" || method === "search_read_spec") asked.push(method);
+  });
+  try {
+    await page.goto("/web/contacts?view=kanban");
+    await page.getByRole("searchbox").fill(mark);
+    await page.getByRole("listbox", { name: "Search in" }).getByRole("option").first().click();
+    await expect(page.locator(".md-card")).toHaveCount(40);
+    asked.length = 0;
+    await page.getByRole("button", { name: "Filters and grouping" }).click();
+    await page.getByRole("checkbox", { name: "Industry", exact: true }).click();
+    await page.keyboard.press("Escape");
+    const first = column(page, `${mark} A`);
+    await expect(first.locator(".md-group-count")).toHaveText("90");
+    await expect(first.locator(".md-card")).toHaveCount(40);
+    // one query for the columns, one page for each
+    expect(asked.sort()).toEqual(["read_group_spec", "search_read_spec", "search_read_spec"]);
+
+    await first.getByRole("button", { name: "Show 40 more of 50" }).click();
+    await expect(first.locator(".md-card")).toHaveCount(80);
+    await first.getByRole("button", { name: "Show 10 more of 10" }).click();
+    await expect(first.locator(".md-card")).toHaveCount(90);
+    await expect(first.getByRole("button", { name: /more of/ })).toHaveCount(0);
+
+    // a new card in the column, by its name alone
+    const second = column(page, `${mark} B`);
+    await second.getByRole("button", { name: `New in ${mark} B` }).click();
+    await second.getByRole("textbox", { name: "Name" }).fill(`${mark} new`);
+    await page.keyboard.press("Enter");
+    await expect(second.locator(".md-card", { hasText: `${mark} new` })).toBeVisible();
+    await expect(second.locator(".md-group-count")).toHaveText("6");
+
+    // folded: no cards, also after a reload; a card still lands on it
+    const kept = page.waitForResponse((response) => response.url().endsWith("/rpc/sys.user_setting/set_mine"));
+    await second.getByRole("button", { name: `Fold ${mark} B` }).click();
+    await kept;
+    await expect(second.locator(".md-card")).toHaveCount(0);
+    await page.reload();
+    await expect(first.locator(".md-card").first()).toBeVisible();
+    await expect(second.locator(".md-card")).toHaveCount(0);
+    const card = first.locator(".md-card").first();
+    const from = await centre(card);
+    const to = await centre(second);
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(from.x + 20, from.y + 10, { steps: 3 });
+    await page.mouse.move(to.x, to.y, { steps: 8 });
+    await page.mouse.up();
+    await expect(second.locator(".md-group-count")).toHaveText("7");
+    await second.getByRole("button", { name: `${mark} B` }).click();
+    await expect(second.locator(".md-card")).toHaveCount(7);
+  } finally {
+    await rpc(page.request, "contact.contact", "unlink", [], await rpc(page.request, "contact.contact", "search", [[["name", "=like", `${mark}%`]]]));
+    await rpc(page.request, "contact.industry", "unlink", [], industries);
+  }
+});
+
+test("columns show totals and how far their records are", async ({ page }) => {
+  await login(page);
+  const data = await orders(page);
+  try {
+    await board(page);
+    await expect(column(page, "Draft").locator(".md-column-sum")).toHaveText(/^[\d,.]+$/);
+    // every status has its column, in the order of the statuses
+    expect(await page.locator(".md-column").evaluateAll((all) => all.map((el) => el.getAttribute("aria-label")))).toEqual(["Draft", "Confirmed", "Done", "Cancelled"]);
+    await page.getByRole("button", { name: "Filters and grouping" }).click();
+    await page.getByRole("checkbox", { name: "Customer", exact: true }).click();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("img", { name: /^Status: Draft \d+, Cancelled 1$/ })).toBeVisible();
+  } finally {
+    await data.remove();
   }
 });

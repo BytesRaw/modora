@@ -34,7 +34,7 @@ import {
   registry,
   reportUrl,
 } from "@modora/core";
-import type { Breadcrumb } from "@modora/views";
+import type { Breadcrumb, Drill } from "@modora/views";
 import { useQueries, useQuery } from "@tanstack/react-query";
 import {
   createRootRoute,
@@ -79,7 +79,7 @@ import { CompanySwitcher } from "./companies";
 import { Inbox } from "./inbox";
 import { OraButton, OraPanel, useOraOpen } from "./ora";
 import { Login } from "./login";
-import { MenuPalette } from "./palette";
+import { Palette } from "./palette";
 import { MenuLink, newScreenId, screenIds } from "./trail";
 import { applyGlass, applyTheme, readFlag, switchTheme, writeFlag } from "./theme";
 
@@ -489,7 +489,7 @@ function Topbar({
       <div className="md-navbar-search" ref={searchRef} />
       <div className="md-navbar-tools md-glass md-capsule">
         <CompanySwitcher />
-        <MenuPalette menus={menus.data ?? NO_MENUS} />
+        <Palette menus={menus.data ?? NO_MENUS} />
         <OraButton />
         <ThemeButton />
         {hasMail ? <Inbox /> : null}
@@ -727,7 +727,7 @@ function ActionPage() {
     return crumbs;
   });
 
-  const openAction = async (next: Action | string) => {
+  const openAction = async (next: Action | string, drill?: Drill) => {
     const resolved = typeof next === "string" ? await loadAction(next) : next;
     if (resolved.type === "url" && resolved.url) {
       if (resolved.target === "self") window.location.assign(resolved.url);
@@ -739,7 +739,14 @@ function ActionPage() {
       if (ids.length) window.open(reportUrl(resolved.report, ids), "_blank", "noopener");
       return;
     }
-    const opened = { ref: actionRef(resolved), id: resolved.res_id ?? null };
+    const opened = { ref: actionRef(resolved), id: drill?.id ?? resolved.res_id ?? null };
+    if (drill && !drill.id) {
+      // its list, on the records behind a number
+      const id = newScreenId();
+      screenMemory(id).set("drill", { conditions: drill.conditions, label: drill.label });
+      go([...steps, opened], "list", [...ids, id]);
+      return;
+    }
     if (resolved.target === "main") go([opened], undefined, []);
     else go([...steps, opened]);
   };

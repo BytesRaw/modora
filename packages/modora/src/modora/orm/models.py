@@ -29,6 +29,7 @@ from modora.orm.domains import (
     TRUE,
     And,
     Cond,
+    Matches,
     Node,
     Not,
     Or,
@@ -141,6 +142,9 @@ class BaseModel(ClientMethods):
     _duplicate_keys: ClassVar[Mapping[str, str]] = {}
     """Fields identifying a record and how they compare: ``{"email": "email", "phone":
     "phone", "name": "name"}`` (:mod:`modora.orm.duplicates`, :meth:`find_duplicates`)."""
+    _search_fields: ClassVar[Sequence[str]] = ()
+    """Stored text columns the records are found by in the search over everything (Ctrl+K in
+    the web client), by any part of them, through a search index (:mod:`~modora.orm.search_index`)."""
     _parent_name: ClassVar[str] = "parent_id"
     _abstract: ClassVar[bool] = True
     _transient: ClassVar[bool] = False
@@ -570,6 +574,8 @@ class BaseModel(ClientMethods):
         elif isinstance(node, And | Or):
             for child in node.children:
                 self._check_domain_access(child)
+        elif isinstance(node, Matches):
+            self._check_field_access(self._search_fields, "search")
         elif isinstance(node, Cond):
             model: BaseModel = self
             parts = node.path.split(".")
@@ -1095,6 +1101,8 @@ class BaseModel(ClientMethods):
         records._validate_constraints(given | computed)
         if self._name in self.pool.event_interest:
             events.record_create(records)
+        if self._name in self.pool.followed:
+            events.record_change(records)
         return records
 
     def _insert_rows(self, rows: list[dict[str, Any]]) -> list[int]:
@@ -1347,6 +1355,8 @@ class BaseModel(ClientMethods):
         self._validate_constraints(set(vals))
         if self._name in self.pool.event_interest:
             events.record_write(self, vals)
+        if self._name in self.pool.followed:
+            events.record_change(self)
         return True
 
     def _track_capture(self, tracked: Sequence[f.Field[Any]]) -> None:
@@ -1520,6 +1530,8 @@ class BaseModel(ClientMethods):
             env["sys.audit"]._log_deletion(self)
         if self._name in self.pool.event_interest:
             events.record_unlink(self)
+        if self._name in self.pool.followed:
+            events.record_change(self)
         transaction = env.transaction
         fields = self._fields
         # dependents of these records must be recomputed; o2m caches of parents fixed
@@ -1675,9 +1687,10 @@ class BaseModel(ClientMethods):
         field_names: Sequence[str],
         offset: int = 0,
         limit: int | None = None,
-        order: str | None = None,
+        order: str | bool | None = None,
     ) -> Self:
-        """Like :meth:`search`, and load ``field_names`` into the cache in the same query."""
+        """Like :meth:`search`, and load ``field_names`` into the cache in the same query;
+        ``order=False`` leaves the order to the database."""
         self.check_access("read")
         self._check_field_access(field_names, "read")
         self.env.flush_all()
@@ -1763,29 +1776,10 @@ class BaseModel(ClientMethods):
             group_exprs.append(
                 (spec, column.label(f"g{len(group_exprs)}"), field, granularity or None)
             )
-        agg_exprs: list[tuple[str, Any]] = []
-        for spec in aggregates:
-            if spec == "__count":
-                agg_exprs.append((spec, sa.func.count().label(f"a{len(agg_exprs)}")))
-                continue
-            name, _, function = spec.partition(":")
-            field = self._fields.get(name)
-            if (
-                field is None
-                or (not (field.column or field.custom) and name != "id")
-                or function not in _AGGREGATES
-            ):
-                raise ValueError(f"invalid aggregate {spec!r}")
-            column = table.c[name] if name == "id" else _field_sql(self, field, table)
-            if function == "count_distinct":
-                expr = sa.func.count(sa.distinct(column))
-            elif function in ("bool_and", "bool_or"):
-                expr = (sa.func.min if function == "bool_and" else sa.func.max)(
-                    sa.cast(column, sa.Integer)
-                )
-            else:
-                expr = getattr(sa.func, function)(column)
-            agg_exprs.append((spec, expr.label(f"a{len(agg_exprs)}")))
+        agg_exprs = [
+            (spec, self._aggregate_expression(table, spec).label(f"a{i}"))
+            for i, spec in enumerate(aggregates)
+        ]
         stmt = sa.select(*(g[1] for g in group_exprs), *(a[1] for a in agg_exprs)).select_from(
             query.from_clause()
         )
@@ -1830,6 +1824,61 @@ class BaseModel(ClientMethods):
                 values[spec] = value
             result.append(values)
         return result
+
+    def _aggregate_expression(self, table: sa.FromClause, spec: str) -> Any:
+        """The SQL of an aggregate (``"__count"`` or ``"field:function"``) over ``table``."""
+        if spec == "__count":
+            return sa.func.count()
+        name, _, function = spec.partition(":")
+        field = self._fields.get(name)
+        if (
+            field is None
+            or (not (field.column or field.custom) and name != "id")
+            or function not in _AGGREGATES
+        ):
+            raise ValueError(f"invalid aggregate {spec!r}")
+        column = table.c[name] if name == "id" else _field_sql(self, field, table)
+        if function == "count_distinct":
+            return sa.func.count(sa.distinct(column))
+        if function in ("bool_and", "bool_or"):
+            return (sa.func.min if function == "bool_and" else sa.func.max)(
+                sa.cast(column, sa.Integer)
+            )
+        return getattr(sa.func, function)(column)
+
+    @api.private
+    def _aggregate_periods(
+        self, domain: Any, aggregate: str, date: str, periods: Mapping[str, Sequence[str]]
+    ) -> dict[str, Any]:
+        """``{name: value}``: an aggregate of the records of ``domain`` whose ``date`` falls
+        in each of the ``periods`` (``{name: (from, until)}``), read in one pass."""
+        field = self._fields.get(date)
+        if field is None or field.type not in ("date", "datetime") or not field.column:
+            raise ValueError(f"{date!r} is not a stored date field of {self._name}")
+        self.check_access("read")
+        names = [date, *([aggregate.partition(":")[0]] if aggregate != "__count" else [])]
+        self._check_field_access(names, "aggregate")
+        self.env.flush_all()
+        query = Query(self)
+        column = query.table.c[date]
+        value = self._aggregate_expression(query.table, aggregate)
+
+        def day(text: Any) -> Any:
+            return field.convert_to_column(field.convert_to_cache(text, self, validate=False))
+
+        bounds = {name: (day(start), day(end)) for name, (start, end) in periods.items()}
+        whole = And((
+            self._search_node(domain),
+            Cond(date, ">=", min(start for start, _end in periods.values())),
+            Cond(date, "<", max(end for _start, end in periods.values())),
+        ))  # fmt: skip
+        where = query.where(whole)
+        stmt = sa.select(*(
+            sa.funcfilter(value, sa.and_(column >= start, column < end)).label(f"p{i}")
+            for i, (start, end) in enumerate(bounds.values())
+        )).select_from(query.from_clause()).where(where)  # fmt: skip
+        row = self.env.cr.execute(stmt).one()
+        return dict(zip(periods, row, strict=True))
 
     # ================================================================ copy
     @api.readonly

@@ -1,20 +1,25 @@
 // SPDX-License-Identifier: Apache-2.0
 /** The list view interpreter: TanStack Table columns, virtualized rows, groups. */
 
-import { type Access, type ArchNode, call, type Fields, screen, useKept, useKeptScroll, useSession, today } from "@modora/core";
+import { type Access, type Action, type ArchNode, type BatchAction, call, type Fields, screen, useKept, useKeptScroll, useSession, today } from "@modora/core";
 import { evalFlag, type Scope } from "@modora/expr";
 import { formatNumber, normalize } from "@modora/fields";
-import { Button, Checkbox, ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, ChevronUpIcon, CloseIcon, Skeleton, SkeletonRows, TrashIcon, useConfirm, useToast } from "@modora/ui";
+import { ArchiveIcon, Button, Checkbox, ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, ChevronUpIcon, CloseIcon, ExternalIcon, iconFor, Menu, type MenuEntry, MoreIcon, PencilIcon, RefreshIcon, Skeleton, SkeletonRows, TrashIcon, useConfirm, useMedia, useToast } from "@modora/ui";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type ColumnDef, flexRender, getCoreRowModel, useReactTable } from "@tanstack/react-table";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { fieldNodes, readSpec } from "./arch";
+import { chosenColumns, ColumnChooser, useColumnChoice } from "./columns";
 import { Field } from "./field";
 import { groupLabel } from "./groups";
+import { BulkEdit, bulkFields, EditRow, type RowEditing } from "./list-edit";
 
 type Values = Record<string, any>;
+
+/** Records one selection may hold. */
+const MAX_SELECTED = 10_000;
 
 /** A stable empty page: TanStack Table resets its state whenever `data` changes identity. */
 const NO_RECORDS: Values[] = [];
@@ -34,6 +39,14 @@ export interface ListViewProps {
   pagerTarget?: HTMLElement | null;
   /** Open a record; `ids` are the records of the page, in order. */
   onOpen: (id: number, ids: number[]) => void;
+  /** The view's id: the user's choice of columns is kept for it. */
+  viewId?: number | null;
+  /** What the model offers for the selected records (`@api.batch_action`). */
+  batchActions?: BatchAction[];
+  /** Opens the action a batch action returned. */
+  onAction?: (action: Action) => void;
+  /** Counts the clicks on New: an editable list adds a row for each. */
+  adding?: number;
   /** Choosing records (a search in a dialog): the selection is picked, not deleted. */
   pick?: { onPick: (ids: number[]) => void };
 }
@@ -70,7 +83,7 @@ function useScope(context: Record<string, unknown>) {
   });
 }
 
-function Records(props: ListViewProps & { columns: ArchNode[]; domain: unknown[]; nested?: boolean; path?: string }) {
+function Records(props: ListViewProps & { columns: ArchNode[]; allColumns: ArchNode[]; domain: unknown[]; nested?: boolean; path?: string }) {
   const { model, arch, fields, models, columns, domain, context, onOpen, path = "" } = props;
   const spec = useMemo(() => readSpec(arch, fields, models), [arch, fields, models]);
   const scopeOf = useScope(context);
@@ -102,6 +115,25 @@ function Records(props: ListViewProps & { columns: ArchNode[]; domain: unknown[]
   });
   const records = query.data?.records ?? NO_RECORDS;
   const length = query.data?.length ?? 0;
+  // rows are edited in place; on phones, where a row is a card, in the form
+  const phone = useMedia("(max-width: 600px)");
+  const inPlace = Boolean(arch.attrs.editable) && !props.pick && !phone;
+  const [editing, setEditing] = useState<{ id: number | null; focus?: string; key: number } | null>(null);
+  const editor = useRef<RowEditing | null>(null);
+  /** Edits a row (null: a new one) once the one being edited is saved. */
+  const edit = async (id: number | null, focus?: string) => {
+    if (editor.current && !(await editor.current.leave())) return;
+    setEditing((current) => ({ id, focus, key: (current?.key ?? 0) + 1 }));
+  };
+  const added = useRef(props.adding ?? 0);
+  useEffect(() => {
+    if (!props.adding || props.adding === added.current) return;
+    added.current = props.adding;
+    if (inPlace) void edit(null);
+  });
+  const refresh = () => client.invalidateQueries({ queryKey: ["records", model] });
+  const [bulk, setBulk] = useState(false);
+  const [running, setRunning] = useState(false);
   const deletable = props.access?.unlink !== false && arch.attrs.delete !== false;
   const handle = columns.find((c) => c.attrs.widget === "handle")?.attrs.name as string | undefined;
 
@@ -212,6 +244,41 @@ function Records(props: ListViewProps & { columns: ArchNode[]; domain: unknown[]
     client.invalidateQueries({ queryKey: ["records", model] });
   };
 
+  /** Runs something on the selected records, says so and shows the new values. */
+  const onSelected = async (label: string, run: (ids: number[]) => Promise<unknown>) => {
+    const ids = [...selected];
+    setRunning(true);
+    try {
+      const result = await run(ids);
+      setSelected(new Set());
+      if (result && typeof result === "object" && "type" in result) props.onAction?.(result as Action);
+      else toast.show({ message: `${label}: ${ids.length === 1 ? "1 record" : `${ids.length.toLocaleString()} records`}`, tone: "success" });
+    } catch (err) {
+      toast.show({ message: err instanceof Error ? err.message : String(err), tone: "danger" });
+    } finally {
+      setRunning(false);
+      refresh();
+    }
+  };
+  const selectAll = async () => {
+    const ids = await call<number[]>(model, "search", { args: [domain], kwargs: { limit: MAX_SELECTED, order }, context }).catch(() => null);
+    if (ids) setSelected(new Set(ids));
+  };
+  const writable = props.access?.write !== false;
+  const batch: MenuEntry[] = (props.batchActions ?? []).map((action) => ({
+    label: action.string,
+    icon: action.icon ? iconFor(action.icon) : undefined,
+    onSelect: async () => {
+      if (action.confirm && !(await confirm({ title: action.confirm, confirmLabel: action.string, tone: "primary" }))) return;
+      await onSelected(action.string, (ids) => call(model, action.name, { ids, context }));
+    },
+  }));
+  if (writable && fields.active?.store && !fields.active.readonly) {
+    const archive = (active: boolean) => () => onSelected(active ? "Restored" : "Archived", (ids) => call(model, "write", { ids, args: [{ active }], context }));
+    if (batch.length) batch.push({ type: "separator" });
+    batch.push({ label: "Archive", icon: ArchiveIcon, onSelect: archive(false) }, { label: "Restore", icon: RefreshIcon, onSelect: archive(true) });
+  }
+
   const removeSelected = async () => {
     const ids = [...selected];
     const what = ids.length === 1 ? "this record" : `${ids.length} records`;
@@ -229,6 +296,30 @@ function Records(props: ListViewProps & { columns: ArchNode[]; domain: unknown[]
   };
 
   if (query.error) return <div className="md-error" role="alert">{String((query.error as Error).message)}</div>;
+  const editRow = (record: Values | null, index: number) => (
+    <EditRow
+      key={`edit:${editing?.key}`}
+      model={model}
+      arch={arch}
+      columns={columns}
+      fields={fields}
+      models={models}
+      context={context}
+      access={props.access}
+      record={record}
+      focus={editing?.focus}
+      above={virtual.getTotalSize()}
+      editing={editor}
+      onSaved={() => refresh()}
+      onDone={(next) => {
+        // Enter goes down the list; after a new row comes another
+        const following = record ? records[index + 1]?.id : null;
+        if (next && following !== undefined) setEditing((current) => ({ id: following, key: (current?.key ?? 0) + 1 }));
+        else setEditing(null);
+      }}
+    />
+  );
+  const newRow = editing && editing.id === null ? editRow(null, -1) : null;
   const pager = (
     <Pager
       offset={offset}
@@ -251,15 +342,57 @@ function Records(props: ListViewProps & { columns: ArchNode[]; domain: unknown[]
             <Button variant="primary" onClick={() => props.pick?.onPick([...selected])}>
               Select {selected.size}
             </Button>
-          ) : deletable ? (
-            <Button variant="danger" icon={TrashIcon} onClick={removeSelected}>
-              Delete
-            </Button>
-          ) : null}
+          ) : (
+            <>
+              {selected.size === records.length && length > records.length ? (
+                <Button variant="link" className="md-select-all" onClick={selectAll}>
+                  Select all {length >= MAX_SELECTED ? `${MAX_SELECTED.toLocaleString()}` : length.toLocaleString()}
+                </Button>
+              ) : null}
+              {writable && bulkFields(props.allColumns, fields).length ? (
+                <Button variant="quiet" icon={PencilIcon} disabled={running} onClick={() => setBulk(true)}>
+                  Edit
+                </Button>
+              ) : null}
+              {batch.length ? (
+                <Menu
+                  label="Actions"
+                  entries={batch}
+                  trigger={
+                    <Button variant="quiet" icon={MoreIcon} loading={running}>
+                      Actions
+                    </Button>
+                  }
+                />
+              ) : null}
+              {deletable ? (
+                <Button variant="danger" icon={TrashIcon} onClick={removeSelected}>
+                  Delete
+                </Button>
+              ) : null}
+            </>
+          )}
           <button type="button" className="md-icon-button" aria-label="Clear the selection" title="Clear the selection" onClick={() => setSelected(new Set())}>
             <CloseIcon />
           </button>
         </div>
+      ) : null}
+      {bulk ? (
+        <BulkEdit
+          model={model}
+          columns={props.allColumns}
+          fields={fields}
+          models={models}
+          context={context}
+          ids={[...selected]}
+          records={records.filter((record) => selected.has(record.id))}
+          onClose={() => setBulk(false)}
+          onDone={() => {
+            setBulk(false);
+            setSelected(new Set());
+            refresh();
+          }}
+        />
       ) : null}
       <div className="md-scroll" ref={scroller}>
         <table className="md-table" role="grid" aria-busy={query.isFetching}>
@@ -269,13 +402,16 @@ function Records(props: ListViewProps & { columns: ArchNode[]; domain: unknown[]
                 {group.headers.map((header) => (
                   <th key={header.id}>{flexRender(header.column.columnDef.header, header.getContext())}</th>
                 ))}
+                {inPlace ? <th className="md-row-open" /> : null}
               </tr>
             ))}
           </thead>
           <tbody>
+            {arch.attrs.editable === "top" ? newRow : null}
             {top > 0 ? <tr style={{ height: top }} aria-hidden="true" /> : null}
             {items.map((item) => {
               const row = rows[item.index];
+              if (editing && editing.id === row.original.id) return editRow(row.original, item.index);
               return (
                 <tr
                   key={row.id}
@@ -290,24 +426,36 @@ function Records(props: ListViewProps & { columns: ArchNode[]; domain: unknown[]
                     if (dragging !== null) reorder(dragging, item.index);
                     setDragging(null);
                   }}
-                  onClick={() => onOpen(row.original.id, records.map((r) => r.id))}
+                  onClick={(event) => {
+                    if (inPlace && writable) void edit(row.original.id, (event.target as HTMLElement).closest<HTMLElement>("td[data-column]")?.dataset.column);
+                    else onOpen(row.original.id, records.map((r) => r.id));
+                  }}
                 >
                   {row.getVisibleCells().map((cell) => (
                     <td
                       key={cell.id}
+                      data-column={cell.column.id === "__select" ? undefined : cell.column.id}
                       data-empty={(cell.column.id !== "__select" && isEmpty(row.original[cell.column.id])) || undefined}
                     >
                       {flexRender(cell.column.columnDef.cell, cell.getContext())}
                     </td>
                   ))}
+                  {inPlace ? (
+                    <td className="md-row-open" onClick={(event) => event.stopPropagation()}>
+                      <button type="button" className="md-icon-button" aria-label={`Open ${row.original.display_name ?? row.original.id}`} title="Open" onClick={() => onOpen(row.original.id, records.map((r) => r.id))}>
+                        <ExternalIcon size={18} />
+                      </button>
+                    </td>
+                  ) : null}
                 </tr>
               );
             })}
             {bottom > 0 ? <tr style={{ height: bottom }} aria-hidden="true" /> : null}
+            {arch.attrs.editable === "top" ? null : newRow}
             {query.isLoading ? <SkeletonRows columns={columns.length} rows={props.nested ? 3 : 10} /> : null}
-            {!query.isLoading && records.length === 0 ? (
+            {!query.isLoading && records.length === 0 && !newRow ? (
               <tr>
-                <td colSpan={columns.length + 1} className="md-empty">
+                <td colSpan={columns.length + (inPlace ? 2 : 1)} className="md-empty">
                   No records
                 </td>
               </tr>
@@ -340,7 +488,7 @@ function Records(props: ListViewProps & { columns: ArchNode[]; domain: unknown[]
 
 /** The range of records shown and the arrows to the next ones; the range can be typed
  * (`1-200` shows 200 records at once). */
-function Pager({ offset, limit, length, onChange }: { offset: number; limit: number; length: number; onChange: (offset: number, limit: number) => void }) {
+export function Pager({ offset, limit, length, onChange }: { offset: number; limit: number; length: number; onChange: (offset: number, limit: number) => void }) {
   const [editing, setEditing] = useState(false);
   const range = `${offset + 1}-${Math.min(offset + limit, length)}`;
   const [draft, setDraft] = useState(range);
@@ -393,7 +541,7 @@ function Pager({ offset, limit, length, onChange }: { offset: number; limit: num
   );
 }
 
-function Groups(props: ListViewProps & { columns: ArchNode[]; level: number; domain: unknown[]; path?: string }) {
+function Groups(props: ListViewProps & { columns: ArchNode[]; allColumns: ArchNode[]; level: number; domain: unknown[]; path?: string }) {
   const { model, fields, groupBy, level, domain, context, columns, path = "" } = props;
   const spec = groupBy[level];
   const aggregates = ["__count", ...totals(columns)];
@@ -454,15 +602,29 @@ function Groups(props: ListViewProps & { columns: ArchNode[]; level: number; dom
 export function ListView(props: ListViewProps) {
   const session = useSession();
   const baseScope: Scope = { context: props.context, uid: session.uid, today: today(session.tz) };
-  const columns = fieldNodes(props.arch).filter(
+  const [choice, choose] = useColumnChoice(props.model, props.viewId);
+  const allColumns = fieldNodes(props.arch).filter(
     (node) =>
       props.fields[node.attrs.name] &&
-      node.attrs.optional !== "hide" &&
       // rows are moved by writing their sequence
       (node.attrs.widget !== "handle" || props.access?.write !== false) &&
       !evalFlag(node.attrs.column_invisible, baseScope),
   );
+  const chosen = props.pick ? allColumns.filter((node) => node.attrs.optional !== "hide") : chosenColumns(allColumns, choice);
+  // the same columns stay the same object: new ones would mount every cell again
+  const kept = useRef(chosen);
+  if (kept.current.length !== chosen.length || kept.current.some((node, i) => node !== chosen[i])) kept.current = chosen;
+  const columns = kept.current;
+  const chooser = !props.pick && props.pagerTarget ? createPortal(<ColumnChooser columns={allColumns} fields={props.fields} choice={choice} onChange={choose} />, props.pagerTarget) : null;
   // the groupings are part of the key: the groups of another one are other groups
-  if (props.groupBy.length) return <Groups key={props.groupBy.join()} {...props} columns={columns} level={0} domain={props.domain} />;
-  return <Records {...props} columns={columns} domain={props.domain} />;
+  return (
+    <>
+      {props.groupBy.length ? (
+        <Groups key={props.groupBy.join()} {...props} columns={columns} allColumns={allColumns} level={0} domain={props.domain} />
+      ) : (
+        <Records {...props} columns={columns} allColumns={allColumns} domain={props.domain} />
+      )}
+      {chooser}
+    </>
+  );
 }

@@ -55,6 +55,7 @@ def _prepare(env: Environment) -> None:
     order.activity_schedule(summary="Call back", user_id=clerk.id)
     order.message_post(body="Internal note", message_type="comment")
     as_clerk["sys.field_default"].set_default("shop.order", "note", "clerk default")
+    as_clerk["sys.user_setting"].set_mine("columns:shop.order", {"hide": ["state"]})
     as_clerk["sys.saved_search"].create(
         {"name": "Mine", "model": "shop.order", "domain": "[]", "user_id": clerk.id}
     )
@@ -189,7 +190,7 @@ def test_settings_and_technical_models_are_admin_only(env):
     but administrators reads settings and technical configuration."""
     demo = _demo_env(env)
     own_records = {"sys.attachment", "sys.api_key", "sys.field_default", "sys.import",
-                   "sys.saved_search", "sys.session"}  # fmt: skip
+                   "sys.saved_search", "sys.session", "sys.user_setting"}  # fmt: skip
     for model in _concrete(env):
         if not model.startswith(("sys.", "auth.")):
             continue
@@ -209,7 +210,7 @@ def test_settings_and_technical_models_are_admin_only(env):
 
 # ---------------------------------------------------------------- other users' records
 OWN_ONLY = ["sys.session", "sys.api_key", "mail.inbox", "mail.activity", "sys.field_default",
-            "sys.saved_search", "sys.attachment"]  # fmt: skip
+            "sys.saved_search", "sys.user_setting", "sys.attachment"]  # fmt: skip
 
 
 def test_records_of_other_users_stay_hidden(demo, env):

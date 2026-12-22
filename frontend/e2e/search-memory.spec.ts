@@ -60,7 +60,7 @@ test("filters, sorting and page are there again after a record, a reload and ano
 
   // another app and back
   await page.keyboard.press("Control+k");
-  await page.getByRole("combobox", { name: "Search menus" }).fill("users");
+  await page.getByRole("combobox", { name: "Search everything" }).fill("users");
   await page.keyboard.press("Enter");
   await expect(crumbs(page).locator("h1")).toHaveText("Users");
   await expect(facets(page)).toHaveCount(0);

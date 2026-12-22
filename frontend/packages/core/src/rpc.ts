@@ -4,12 +4,15 @@
 export class RpcError extends Error {
   readonly type: string;
   readonly status: number;
+  /** More than the message, for some types (`ConflictError`: the values the record has now). */
+  readonly data: unknown;
 
-  constructor(message: string, type: string, status: number) {
+  constructor(message: string, type: string, status: number, data?: unknown) {
     super(message);
     this.name = "RpcError";
     this.type = type;
     this.status = status;
+    this.data = data;
   }
 }
 
@@ -19,6 +22,9 @@ interface Connection {
   context: Record<string, unknown>;
 }
 
+/** This page, as the server names it to the others when it changes records. */
+export const PAGE = Math.random().toString(36).slice(2) + Date.now().toString(36);
+
 /** Set by the session once the user is known; sent with every call. */
 export const connection: Connection = { csrfToken: "", database: null, context: {} };
 
@@ -26,8 +32,9 @@ export async function jsonRequest<T = unknown>(
   url: string,
   body?: unknown,
   method: "GET" | "POST" = "POST",
+  keepalive = false,
 ): Promise<T> {
-  const headers: Record<string, string> = { Accept: "application/json" };
+  const headers: Record<string, string> = { Accept: "application/json", "X-Modora-Client": PAGE };
   if (body !== undefined) headers["Content-Type"] = "application/json";
   if (connection.csrfToken) headers["X-CSRF-Token"] = connection.csrfToken;
   if (connection.database) headers["X-Modora-Database"] = connection.database;
@@ -35,6 +42,7 @@ export async function jsonRequest<T = unknown>(
     method,
     headers,
     credentials: "same-origin",
+    keepalive,
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   const text = await response.text();
@@ -45,11 +53,12 @@ export async function jsonRequest<T = unknown>(
     throw new RpcError(text || response.statusText, "ServerError", response.status);
   }
   if (!response.ok) {
-    const error = (data as { error?: { message?: string; type?: string } } | null)?.error;
+    const error = (data as { error?: { message?: string; type?: string; data?: unknown } } | null)?.error;
     throw new RpcError(
       error?.message ?? response.statusText,
       error?.type ?? "ServerError",
       response.status,
+      error?.data,
     );
   }
   return data as T;
@@ -60,6 +69,8 @@ export interface CallOptions {
   args?: unknown[];
   kwargs?: Record<string, unknown>;
   context?: Record<string, unknown>;
+  /** Sent even when the page goes away. */
+  keepalive?: boolean;
 }
 
 /** Call a public method of a model: `call("contact.contact", "search_read", {kwargs})`. */
@@ -70,7 +81,7 @@ export function call<T = unknown>(model: string, method: string, options: CallOp
     kwargs: options.kwargs ?? {},
     context: { ...connection.context, ...(options.context ?? {}) },
   };
-  return jsonRequest<T>(`/rpc/${encodeURIComponent(model)}/${encodeURIComponent(method)}`, body);
+  return jsonRequest<T>(`/rpc/${encodeURIComponent(model)}/${encodeURIComponent(method)}`, body, "POST", options.keepalive);
 }
 
 /** POST JSON and save the file the server answers with (exports). */

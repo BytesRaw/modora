@@ -7,7 +7,9 @@ them into readable error dialogs instead of internal-error responses.
 
 from __future__ import annotations
 
-__all__ = ["AccessError", "MissingError", "UserError", "ValidationError"]
+from typing import Any
+
+__all__ = ["AccessError", "ConflictError", "MissingError", "UserError", "ValidationError"]
 
 
 class UserError(Exception):
@@ -24,6 +26,15 @@ class ValidationError(UserError):
 
 class AccessError(UserError):
     """The current user may not perform the operation."""
+
+
+class ConflictError(UserError):
+    """Somebody else changed the record meanwhile. ``data`` goes to the client with the message
+    (the values the record has now)."""
+
+    def __init__(self, message: str, data: Any = None) -> None:
+        super().__init__(message)
+        self.data = data
 
 
 class MissingError(UserError):

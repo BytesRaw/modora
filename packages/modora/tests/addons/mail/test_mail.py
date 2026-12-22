@@ -289,4 +289,4 @@ def test_chatter_view(env):
     from modora.views.validation import validate
 
     with pytest.raises(ViewError, match=r"mail\.thread"):
-        validate(ui.form(ui.chatter()), env.registry["contact.contact"], view="x.y")
+        validate(ui.form(ui.chatter()), env.registry["contact.tag"], view="x.y")

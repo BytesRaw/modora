@@ -25,6 +25,7 @@ import {
 import { type ReactNode, useEffect, useState } from "react";
 import { Chatter } from "./chatter";
 import { toWrite } from "./arch";
+import { ConflictDialog } from "./conflict";
 import { Field } from "./field";
 import { type FormRecord, useFormRecord } from "./record";
 
@@ -523,6 +524,8 @@ function RecordForm(props: FormViewProps) {
         event.preventDefault();
         save();
       }}
+      onInput={() => record.typing(true)}
+      onBlur={() => record.typing(false)}
     >
       {embedded ? (
         <div className="md-form-bar">
@@ -569,6 +572,12 @@ function RecordForm(props: FormViewProps) {
             <div className="md-form-status md-glass md-capsule">{statuses.map((child, i) => renderNode(child, ctx, i))}</div>
           ) : null}
           {pagerBar}
+        </div>
+      ) : null}
+      <ConflictDialog record={record} fields={props.fields} arch={props.arch} onSaved={(id) => props.onSaved?.(id)} />
+      {record.stale && !record.conflict ? (
+        <div className="md-notice" role="status">
+          Someone changed this record while you were editing it. Saving will show you what changed.
         </div>
       ) : null}
       {record.error || notice ? (

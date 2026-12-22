@@ -220,7 +220,7 @@ const SCREENS: Screen[] = [
     open: async (page) => {
       await contactList(page);
       await page.keyboard.press("Control+k");
-      await page.getByRole("combobox", { name: "Search menus" }).fill("con");
+      await page.getByRole("combobox", { name: "Search everything" }).fill("con");
       await expect(page.getByRole("option").first()).toBeVisible();
     },
   },

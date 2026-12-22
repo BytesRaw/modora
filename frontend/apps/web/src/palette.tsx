@@ -1,20 +1,110 @@
 // SPDX-License-Identifier: Apache-2.0
-/** `Ctrl+K` (⌘K): the palette that finds any menu the user may open, in every app, by its
- * name or the names above it. The top bar's button opens it too. */
+/** `Ctrl+K` (⌘K): the palette that finds anything the user may open: menus by their name or the
+ * names above them, the records opened last, actions, and records by any part of their name,
+ * email, reference… (the search fields of their model). What it does not find, Ora may answer.
+ * The top bar's button opens it too. */
 
-import { type Menu, menuPlaces, searchMenus } from "@modora/core";
-import { CommandPalette, MenuSearchIcon } from "@modora/ui";
+import { call, type Menu, menuPlaces, searchMenus, useSession } from "@modora/core";
+import { ClockIcon, CommandPalette, MenuSearchIcon, Orb, type PaletteItem, FileIcon } from "@modora/ui";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { AppIcon } from "./avatar";
+import { setState, useOra } from "./ora";
+import { readRecents, useRecents } from "./recents";
 import { freshTrail } from "./trail";
 
-export function MenuPalette({ menus }: { menus: Menu[] }) {
+interface Found {
+  actions: { id: number; name: string; path: string }[];
+  records: { model: string; name: string; path: string; records: { id: number; name: string; detail: string | null }[] }[];
+}
+
+/** A row of the palette and what it opens: an address below `/web/`, or a question for Ora. */
+interface Row extends PaletteItem {
+  to?: string;
+  ask?: string;
+}
+
+/** Shorter words are not in the search index. */
+const MIN_WORD = 3;
+const MENUS = 6;
+const RECENTS = 5;
+
+export function Palette({ menus }: { menus: Menu[] }) {
   const navigate = useNavigate();
+  const session = useSession();
+  const ora = useOra();
   const [open, setOpen] = useState(false);
   const [text, setText] = useState("");
+  useRecents(session);
   const places = useMemo(() => menuPlaces(menus), [menus]);
-  const found = useMemo(() => searchMenus(places, text), [places, text]);
+  const question = text.trim();
+  const searched = useSettled(question, 150);
+  const long = question.split(/\s+/).some((word) => word.length >= MIN_WORD);
+  const found = useQuery({
+    queryKey: ["palette", searched],
+    queryFn: () => call<Found>("sys.search", "find", { args: [searched] }),
+    enabled: open && long && searched !== "",
+    placeholderData: keepPreviousData,
+  });
+  // read again each time the palette opens
+  const recents = useMemo(() => (open ? readRecents(session).slice(0, RECENTS * 2) : []), [open, session]);
+  const names = useQuery({
+    queryKey: ["palette-recents", recents],
+    queryFn: () => call<{ model: string; id: number; name: string }[]>("sys.search", "names", { args: [recents.map(({ model, id }) => ({ model, id }))] }),
+    enabled: recents.length > 0,
+    staleTime: 0, // renamed or deleted since the palette was last open
+  });
+
+  const rows = useMemo(() => {
+    const result: Row[] = [];
+    const matching = searchMenus(places, text);
+    const add = (group: string, rows: Row[]) => result.push(...rows.map((row) => ({ ...row, group })));
+    if (!question) {
+      const named = (names.data ?? []).slice(0, RECENTS);
+      add(
+        "Opened last",
+        named.map((row) => ({
+          key: `recent-${row.model}-${row.id}`,
+          label: row.name,
+          icon: <ClockIcon />,
+          to: `${recents.find((recent) => recent.model === row.model && recent.id === row.id)?.ref}/${row.id}`,
+        })),
+      );
+    }
+    add(
+      "Menus",
+      (question ? matching.slice(0, MENUS) : matching).map((place) => ({
+        key: `menu-${place.id}`,
+        label: place.name,
+        detail: place.path.join(" › "),
+        icon: <AppIcon menu={place.app} size="sm" />,
+        to: place.ref,
+      })),
+    );
+    if (question && long && found.data) {
+      const inMenus = new Set(places.map((place) => place.ref));
+      add(
+        "Actions",
+        found.data.actions.filter((action) => !inMenus.has(action.path)).map((action) => ({ key: `action-${action.id}`, label: action.name, icon: <MenuSearchIcon />, to: action.path })),
+      );
+      for (const group of found.data.records) {
+        add(
+          group.name,
+          group.records.map((record) => ({
+            key: `record-${group.model}-${record.id}`,
+            label: record.name,
+            detail: record.detail ?? undefined,
+            icon: <FileIcon />,
+            to: `${group.path}/${record.id}`,
+          })),
+        );
+      }
+    }
+    if (ora && question.length >= MIN_WORD) add(ora, [{ key: "ora", label: `Ask ${ora}: “${question}”`, icon: <Orb size={22} />, ask: question }]);
+    return result;
+  }, [places, text, question, long, names.data, recents, found.data, ora]);
+
   const show = (next: boolean) => {
     setText("");
     setOpen(next);
@@ -31,14 +121,15 @@ export function MenuPalette({ menus }: { menus: Menu[] }) {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, []);
+  const waiting = long && (found.isFetching || searched !== question);
   return (
     <>
       <button
         type="button"
         className="md-icon-button md-palette-button"
-        aria-label="Search menus"
+        aria-label="Search everything"
         aria-keyshortcuts="Control+K Meta+K"
-        title="Search menus (Ctrl+K)"
+        title="Search everything (Ctrl+K)"
         onClick={() => show(true)}
       >
         <MenuSearchIcon />
@@ -46,28 +137,35 @@ export function MenuPalette({ menus }: { menus: Menu[] }) {
       <CommandPalette
         open={open}
         onOpenChange={show}
-        label="Search menus"
-        placeholder="Search menus…"
+        label="Search everything"
+        placeholder="Search menus and records…"
         text={text}
         onTextChange={setText}
-        items={found.map((place) => ({
-          key: place.id,
-          label: place.name,
-          detail: place.path.join(" › "),
-          icon: <AppIcon menu={place.app} size="sm" />,
-        }))}
-        empty={`No menu matches “${text.trim()}”.`}
+        items={rows}
+        empty={waiting ? "Searching…" : `Nothing matches “${question}”.`}
         onSelect={(item, { newTab }) => {
-          const place = found.find((one) => one.id === item.key);
-          if (!place) return;
-          if (newTab) {
-            window.open(`/web/${place.ref}`, "_blank", "noopener");
-            return;
+          const row = rows.find((one) => one.key === item.key);
+          if (row?.ask) {
+            show(false);
+            setState({ open: true, chatId: null, ask: row.ask });
+          } else if (row?.to && newTab) {
+            window.open(`/web/${row.to}`, "_blank", "noopener");
+          } else if (row?.to) {
+            show(false);
+            navigate({ to: "/web/$", params: { _splat: row.to }, state: freshTrail });
           }
-          show(false);
-          navigate({ to: "/web/$", params: { _splat: place.ref }, state: freshTrail });
         }}
       />
     </>
   );
+}
+
+/** `value` once it has not changed for `ms`: a search per pause, not per key. */
+function useSettled<T>(value: T, ms: number): T {
+  const [settled, setSettled] = useState(value);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setSettled(value), ms);
+    return () => window.clearTimeout(timer);
+  }, [value, ms]);
+  return settled;
 }

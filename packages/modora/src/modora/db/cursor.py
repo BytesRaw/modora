@@ -193,6 +193,8 @@ class Cursor:
         self.database = database
         self.dialect: str = database.dialect
         self.query_count = 0
+        self.client: str | None = None
+        """The web client page the transaction serves, if any (``X-Modora-Client``)."""
         self._conn: Connection = database.engine.connect()
         if immediate:
             self._conn.info[IMMEDIATE_KEY] = True

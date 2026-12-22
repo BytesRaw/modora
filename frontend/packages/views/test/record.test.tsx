@@ -1,18 +1,19 @@
 // SPDX-License-Identifier: Apache-2.0
 /** The form record keeps what the user types while loads and saves are in flight. */
 import type { ArchNode, Fields } from "@modora/core";
-import { act, renderHook, waitFor } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const calls: { method: string; options: { args?: unknown[] }; resolve: (value: unknown) => void }[] = [];
+const calls: { method: string; options: { args?: unknown[] }; resolve: (value: unknown) => void; reject: (error: Error) => void }[] = [];
 vi.mock("@modora/core", async (original) => ({
   ...(await original<typeof import("@modora/core")>()),
   // every RPC waits until the test answers it
-  call: vi.fn((_model: string, method: string, options: { args?: unknown[] } = {}) => new Promise((resolve) => calls.push({ method, options, resolve }))),
+  call: vi.fn((_model: string, method: string, options: { args?: unknown[] } = {}) => new Promise((resolve, reject) => calls.push({ method, options, resolve, reject }))),
   useSession: () => ({ uid: 2, tz: null }),
 }));
 
 const { useFormRecord } = await import("../src/record");
+const { recordsChanged, RpcError } = await import("@modora/core");
 
 const info = (type: string, extra: Record<string, unknown> = {}) =>
   ({ type, string: type, help: null, required: false, readonly: false, store: true, sortable: true, groupable: true, ...extra }) as Fields[string];
@@ -29,12 +30,19 @@ async function answer(method: string, value: unknown) {
   await act(async () => pending.resolve(value));
 }
 
+/** Fail the oldest pending call of `method`. */
+async function refuse(method: string, error: Error) {
+  const [pending] = calls.splice(calls.findIndex((c) => c.method === method), 1);
+  await act(async () => pending.reject(error));
+}
+
 function mount(id: number | null = 8, fields: Fields = makeFields()) {
   return renderHook((props: { fields: Fields }) => useFormRecord({ model: "contact.contact", id, arch, fields: props.fields, models: { "contact.contact": props.fields }, context: {} }), {
     initialProps: { fields },
   });
 }
 
+afterEach(cleanup);
 beforeEach(() => {
   calls.length = 0;
 });
@@ -123,5 +131,80 @@ describe("useFormRecord", () => {
     await answer("save", [row({ name: "Nadia Rahman", phone: "+33 6 00 00 00 02" })]);
     expect(await saving).toBe(8);
     await waitFor(() => expect(result.current.dirty).toBe(false));
+  });
+
+  it("sends the version it read, and shows what others saved first", async () => {
+    const { result } = mount();
+    await answer("read_spec", [{ ...row(), __version: "v1" }]);
+    expect(result.current.values.__version).toBeUndefined();
+    act(() => result.current.update("phone", "1"));
+    // others changed it: the form keeps what it knows and says so
+    act(() => recordsChanged(["contact.contact"], [8]));
+    expect(calls).toHaveLength(0);
+    expect(result.current.stale).toBe(true);
+    let saved!: Promise<number | null>;
+    act(() => {
+      saved = result.current.save();
+    });
+    await waitFor(() => expect(calls).toHaveLength(1));
+    expect(calls[0].options.args?.[2]).toBe("v1");
+    const theirs = { ...row({ name: "Nadia R.", phone: "2" }), __version: "v2" };
+    await refuse("save", new RpcError("Demo changed it", "ConflictError", 409, { user: "Demo", values: theirs }));
+    expect(await saved).toBeNull();
+    expect(result.current.conflict?.changes).toEqual([
+      { name: "name", value: "Nadia R.", edited: false },
+      { name: "phone", value: "2", edited: true },
+    ]);
+
+    // saving the user's fields too: only those, over the version seen now
+    let resolved!: Promise<number | null>;
+    await act(async () => {
+      resolved = result.current.resolve("mine");
+    });
+    await waitFor(() => expect(calls).toHaveLength(1));
+    expect(calls[0].options.args?.[0]).toEqual({ phone: "1" });
+    expect(calls[0].options.args?.[2]).toBe("v2");
+    await answer("save", [{ ...row({ name: "Nadia R.", phone: "1" }), __version: "v3" }]);
+    expect(await resolved).toBe(8);
+    expect(result.current.conflict).toBeNull();
+    expect(result.current.values).toMatchObject({ name: "Nadia R.", phone: "1" });
+    expect(result.current.dirty).toBe(false);
+  });
+
+  it("saves again when the newer version changed nothing it shows", async () => {
+    const { result } = mount();
+    await answer("read_spec", [{ ...row(), __version: "v1" }]);
+    act(() => result.current.update("phone", "1"));
+    let saved!: Promise<number | null>;
+    act(() => {
+      saved = result.current.save();
+    });
+    await waitFor(() => expect(calls).toHaveLength(1));
+    await refuse("save", new RpcError("Demo changed it", "ConflictError", 409, { user: "Demo", values: { ...row(), __version: "v2" } }));
+    await waitFor(() => expect(calls).toHaveLength(1));
+    expect(calls[0].options.args?.[2]).toBe("v2");
+    await answer("save", [{ ...row({ phone: "1" }), __version: "v3" }]);
+    expect(await saved).toBe(8);
+  });
+
+  it("reloads for the changes of others when nothing is being edited", async () => {
+    mount();
+    await answer("read_spec", [row()]);
+    act(() => recordsChanged(["contact.contact"], [9])); // another record
+    expect(calls).toHaveLength(0);
+    act(() => recordsChanged(["contact.contact"], [8]));
+    expect(calls.map((c) => c.method)).toEqual(["read_spec"]);
+    calls.length = 0;
+  });
+
+  it("waits with the changes of others while text is being typed", async () => {
+    const { result } = mount();
+    await answer("read_spec", [row()]);
+    act(() => result.current.typing(true));
+    act(() => recordsChanged(["contact.contact"], [8]));
+    expect(calls).toHaveLength(0);
+    expect(result.current.stale).toBe(true);
+    act(() => result.current.typing(false)); // left as it was
+    expect(calls.map((c) => c.method)).toEqual(["read_spec"]);
   });
 });

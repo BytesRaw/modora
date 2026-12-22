@@ -121,6 +121,11 @@ class SysAction(models.Model):
         fields_ = ["name", "type", "res_model", "view_mode", "domain", "context", "target",
                    "url", "method", "help", "path", "report"]  # fmt: skip
         values = action.read(fields_)[0]
+        if "activity" in (values["view_mode"] or "") and not hasattr(
+            self.env.registry.models.get(values["res_model"]), "activity_board"
+        ):  # set by an addon since uninstalled
+            kept = [v for v in values["view_mode"].split(",") if v.strip() != "activity"]
+            values["view_mode"] = ",".join(kept)
         names = {"active_id": active_id if isinstance(active_id, int) else None,
                  "uid": self.env.uid}  # fmt: skip
         for name in ("domain", "context"):
@@ -129,12 +134,18 @@ class SysAction(models.Model):
         return values
 
     @api.private
+    def _main_action(self, model: str) -> Any:
+        """The window action that opens the model's records in the web client (as superuser):
+        the first with a form to open one in, so not a dashboard; empty when there is none."""
+        found = self.sudo().search([("type", "=", "window"), ("res_model", "=", model)], order="id")
+        opens = found.filtered(lambda action: "form" in (action.view_mode or "").split(","))
+        return (opens or found)[:1]
+
+    @api.private
     def _record_paths(self, model: str, res_ids: list[int]) -> dict[int, str]:
         """Web client addresses of records (``/web/<action>/<id>``), through the model's first
         window action; empty when the model has none."""
-        action = self.sudo().search(
-            [("type", "=", "window"), ("res_model", "=", model)], order="id", limit=1
-        )
+        action = self._main_action(model)
         if not action:
             return {}
         ref = action.path or f"action-{action.id}"

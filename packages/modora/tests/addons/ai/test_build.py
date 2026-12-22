@@ -136,10 +136,11 @@ def test_an_administrator_asks_for_a_field_and_a_rule_and_both_work(env):
 
 
 def test_a_rule_that_cannot_work_is_corrected(env):
-    """Contacts have no chatter: the approved rule fails, the model reads why and tries again."""
+    """Tags have no chatter: the approved rule fails, the model reads why and tries again."""
     admin = env.ref("base.user_admin")
-    arguments = {**RULE["arguments"], "actions": [{"kind": "message", "body": "Welcome"}]}
-    fixed = {**arguments, "actions": [{"kind": "set_values", "values": {"comment": "Welcome"}}]}
+    arguments = {**RULE["arguments"], "model": "contact.tag", "condition": [],
+                 "actions": [{"kind": "message", "body": "Welcome"}]}  # fmt: skip
+    fixed = {**arguments, "actions": [{"kind": "set_values", "values": {"color": 3}}]}
     provider = scripted(env, {**RULE, "arguments": arguments}, {**RULE, "arguments": fixed}, "ok")
     run_id = env["ai.chat"].with_user(admin).create({}).send("Welcome companies")["run_id"]
     assert turn(env, run_id) == "waiting"

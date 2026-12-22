@@ -4,7 +4,7 @@
  * per model as late, today and planned, then each with Done and Tomorrow). The unread count
  * is kept live by the bus (`user:<uid>`); a new item also arrives as a banner. */
 
-import { bus, call, useSession } from "@modora/core";
+import { bus, call, screenMemory, useSession } from "@modora/core";
 import {
   Avatar,
   BellIcon,
@@ -22,6 +22,7 @@ import {
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
+import { newScreenId } from "./trail";
 
 interface InboxItem {
   id: number;
@@ -38,6 +39,8 @@ interface InboxItem {
 
 interface InboxData {
   unread: number;
+  /** Of these, the notices of activities due. */
+  unread_due: number;
   items: InboxItem[];
 }
 
@@ -53,6 +56,8 @@ interface MyActivity {
   res_id: number;
   record_name: string;
   url: string | null;
+  /** The record's action has an activity view. */
+  board: boolean;
 }
 
 const KEY = ["inbox"];
@@ -93,13 +98,14 @@ export function Inbox() {
   });
   const activities = useQuery({
     queryKey: ACTIVITIES,
-    queryFn: () => call<MyActivity[]>("mail.activity", "load_mine", { kwargs: { limit: 40 } }),
+    queryFn: () => call<MyActivity[]>("mail.activity", "load_mine", { kwargs: { limit: 100 } }),
+    refetchInterval: 30 * 60_000, // what was planned for tomorrow is due after midnight
   });
   useEffect(
     () =>
       bus.subscribe(`user:${session.uid}`, (message) => {
-        if (message.type === "mail.inbox/changed") {
-          client.invalidateQueries({ queryKey: KEY });
+        if (message.type === "mail.inbox/changed") client.invalidateQueries({ queryKey: KEY });
+        if (message.type === "mail.inbox/changed" || message.type === "mail.activity/changed") {
           client.invalidateQueries({ queryKey: ACTIVITIES });
         }
       }),
@@ -108,6 +114,14 @@ export function Inbox() {
 
   const go = (url: string | null) => {
     if (url?.startsWith("/web/")) navigate({ to: "/web/$", params: { _splat: url.slice(5) } });
+  };
+  /** The user's activities on the records of a model: its activity view, or its list. */
+  const goModel = (list: string, board: boolean) => {
+    const id = newScreenId();
+    const memory = screenMemory(id);
+    if (board) memory.set("activities-mine", true);
+    else memory.set("drill", { conditions: [["activity_user_ids", "in", [session.uid]]], label: "My activities" });
+    navigate({ to: "/web/$", params: { _splat: list.slice(5) }, search: { view: board ? "activity" : "list" }, state: () => ({ trail: [id] }) });
   };
   const openItem = async (item: InboxItem) => {
     setOpen(false);
@@ -154,6 +168,9 @@ export function Inbox() {
 
   const unread = query.data?.unread ?? 0;
   const due = (activities.data ?? []).filter((activity) => activity.state !== "planned").length;
+  // an activity due counts once: its unread notice in the inbox is about the same thing
+  const count = Math.max(0, unread - (query.data?.unread_due ?? 0)) + due;
+  const label = ["Inbox", unread ? `${unread} unread` : "", due ? `${due} ${due === 1 ? "activity" : "activities"} due` : ""].filter(Boolean).join(", ");
   return (
     <Popover
       open={open}
@@ -162,11 +179,11 @@ export function Inbox() {
       label="Notifications"
       className="md-notify-panel"
       trigger={
-        <button type="button" className="md-icon-button md-inbox-button" aria-label={unread ? `Inbox, ${unread} unread` : "Inbox"}>
+        <button type="button" className="md-icon-button md-inbox-button" aria-label={label}>
           <BellIcon />
-          {unread ? (
+          {count ? (
             <span className="md-inbox-badge" data-testid="inbox-unread">
-              {unread > 99 ? "99+" : unread}
+              {count > 99 ? "99+" : count}
             </span>
           ) : null}
         </button>
@@ -191,6 +208,10 @@ export function Inbox() {
             onOpen={(url) => {
               setOpen(false);
               go(url);
+            }}
+            onOpenModel={(list, board) => {
+              setOpen(false);
+              goModel(list, board);
             }}
           />
         )}
@@ -250,16 +271,17 @@ const STATES = [
   { value: "planned", label: "Planned" },
 ] as const;
 
-function ActivityList({ rows, loading, onOpen }: { rows?: MyActivity[]; loading: boolean; onOpen: (url: string | null) => void }) {
+function ActivityList({ rows, loading, onOpen, onOpenModel }: { rows?: MyActivity[]; loading: boolean; onOpen: (url: string | null) => void; onOpenModel: (list: string, board: boolean) => void }) {
   const client = useQueryClient();
   const toast = useToast();
   if (!rows?.length) return loading ? <Skeleton lines={3} className="md-notify-loading" /> : <p className="md-notify-empty">No activities</p>;
   // per model: how many are late, today and planned; a row opens the model's list
-  const models = new Map<string, { label: string; list: string | null; counts: Record<string, number> }>();
+  const models = new Map<string, { label: string; list: string | null; board: boolean; counts: Record<string, number> }>();
   for (const row of rows) {
     const entry = models.get(row.res_model) ?? {
       label: row.model_label,
       list: row.url ? row.url.replace(/\/\d+$/, "") : null,
+      board: row.board,
       counts: { overdue: 0, today: 0, planned: 0 },
     };
     entry.counts[row.state] += 1;
@@ -294,7 +316,7 @@ function ActivityList({ rows, loading, onOpen }: { rows?: MyActivity[]; loading:
       <ul className="md-notify-models" aria-label="Activities by model">
         {[...models.entries()].map(([model, entry]) => (
           <li key={model}>
-            <button type="button" className="md-notify-model" disabled={!entry.list} onClick={() => onOpen(entry.list)}>
+            <button type="button" className="md-notify-model" disabled={!entry.list} onClick={() => entry.list && onOpenModel(entry.list, entry.board)}>
               <strong>{entry.label}</strong>
               <span className="md-notify-counts">
                 {STATES.map((state) =>

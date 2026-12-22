@@ -42,6 +42,7 @@ from modora.orm.environment import SUPERUSER_ID, Environment
 from modora.orm.fields import Datetime
 from modora.orm.registry import Registry, module_of
 from modora.orm.schema import drop_columns, drop_tables
+from modora.orm.search_index import sync_search
 from modora.views import view_records
 
 if TYPE_CHECKING:
@@ -538,6 +539,7 @@ class Loader:
         for table, names in columns.items():
             if table not in tables:
                 statements += drop_columns(env.cr, table, names)
+                sync_search(env.cr, [registry.metadata.tables[table]])
         if tables:
             if env.cr.dialect == "sqlite":  # dropped tables may reference each other
                 env.cr.execute(sa.text("PRAGMA defer_foreign_keys = ON"))

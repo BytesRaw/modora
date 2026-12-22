@@ -3,7 +3,7 @@
 
 Controllers raise :class:`HTTPError` subclasses (``raise NotFound()``) or ORM errors; the
 server turns both into responses with :func:`describe`: ``AccessError`` → 403,
-``MissingError`` → 404, ``ValidationError`` → 422, other ``UserError`` → 400, database
+``MissingError`` → 404, ``ConflictError`` → 409, ``ValidationError`` → 422, other ``UserError`` → 400, database
 integrity errors → 409, anything else → 500 (logged, details hidden).
 """
 
@@ -11,9 +11,10 @@ from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
+from typing import Any
 
 from modora.db import errors as db_errors
-from modora.exceptions import AccessError, MissingError, UserError, ValidationError
+from modora.exceptions import AccessError, ConflictError, MissingError, UserError, ValidationError
 
 __all__ = [
     "BadRequest",
@@ -114,6 +115,8 @@ class ErrorInfo:
     headers: Mapping[str, str]
     expected: bool
     """False for unexpected errors (500), which are logged with their traceback."""
+    data: Any = None
+    """More for the client than the message (:class:`~modora.exceptions.ConflictError`)."""
 
 
 def describe(exc: BaseException) -> ErrorInfo:
@@ -127,6 +130,8 @@ def describe(exc: BaseException) -> ErrorInfo:
         return ErrorInfo(404, "MissingError", exc.message, {}, True)
     if isinstance(exc, ValidationError):
         return ErrorInfo(422, "ValidationError", exc.message, {}, True)
+    if isinstance(exc, ConflictError):
+        return ErrorInfo(409, "ConflictError", exc.message, {}, True, exc.data)
     if isinstance(exc, UserError):
         return ErrorInfo(400, name, exc.message, {}, True)
     if isinstance(exc, db_errors.IntegrityError):

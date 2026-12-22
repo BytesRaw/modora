@@ -116,6 +116,51 @@ def record_unlink(records: BaseModel) -> None:
         _add(records, "unlink", ())
 
 
+CHANGES = "records.changed"
+"""Key of the cursor's pre-commit data: ``{model: {id: None}}`` of the records changed."""
+MAX_CHANGED = 200
+"""More changed records than this are told as "many" (no ids)."""
+
+
+def followed(models: Mapping[str, Any]) -> frozenset[str]:
+    """The models whose changes open lists and forms follow (P13.9): stored ones that are not
+    plumbing; none without the bus."""
+    if "sys.bus" not in models:
+        return frozenset()
+    return frozenset(
+        name for name, cls in models.items()
+        if not cls._abstract and not cls._transient
+        and name not in SILENT and not name.startswith("sys.")
+    )  # fmt: skip
+
+
+def record_change(records: BaseModel) -> None:
+    """Tell the clients that show records of this model that these changed: one bus message
+    per model on ``records:<model>`` when the transaction commits, with the ids, the user and
+    the page that made the change. Callers check ``registry.followed`` first."""
+    cr = records.env.cr
+    changes: dict[str, dict[int, None]] | None = cr.precommit.data.get(CHANGES)
+    if changes is None:
+        changes = cr.precommit.data[CHANGES] = {}
+        env = records.env
+
+        def send() -> None:
+            env["sys.bus"]._send_many(
+                (
+                    f"records:{model}",
+                    "records/changed",
+                    {"model": model, "ids": list(ids) if len(ids) <= MAX_CHANGED else None,
+                     "uid": env.uid, "client": cr.client},
+                )
+                for model, ids in changes.items()
+            )  # fmt: skip
+
+        cr.precommit.add(send)
+    found = changes.setdefault(records._name, {})
+    if len(found) <= MAX_CHANGED:
+        found.update((id_, None) for id_ in records._ids[: MAX_CHANGED + 1] if type(id_) is int)
+
+
 def emit(records: BaseModel, name: str, payload: Mapping[str, Any] | None = None) -> bool:
     """Record the custom event ``name`` for ``records`` (with an optional JSON ``payload``)
     when something subscribes to it; returns whether it was recorded."""

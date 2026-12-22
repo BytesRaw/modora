@@ -9,6 +9,8 @@ import {
   loadReports,
   loadViews,
   onRecordsChanged,
+  useFollowRecords,
+  usePresence,
   screen,
   today,
   useKept,
@@ -17,12 +19,15 @@ import {
   viewTypes,
 } from "@modora/core";
 import { evalAttr, type Scope } from "@modora/expr";
-import { BarChartIcon, Button, CalendarIcon, DownloadIcon, KanbanIcon, ListIcon, PivotIcon, PlusIcon, SegmentedControl, UploadIcon, ViewSkeleton } from "@modora/ui";
+import { BarChartIcon, Button, CalendarIcon, ClockIcon, DashboardIcon, DownloadIcon, KanbanIcon, ListIcon, PivotIcon, PlusIcon, SegmentedControl, UploadIcon, useMedia, ViewSkeleton } from "@modora/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Fragment, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { ActivityView } from "./activity";
 import { andDomains } from "./arch";
 import { CalendarView } from "./calendar";
+import { Presence } from "./conflict";
+import { DashboardView, type Drill } from "./dashboard";
 import { ExportDialog, ImportDialog } from "./exchange";
 import { FormView } from "./form";
 import { GraphView } from "./graph";
@@ -45,11 +50,12 @@ export interface ActionViewProps {
   view: string | null;
   recordId: number | null;
   onNavigate: (state: { view: string; id: number | null }) => void;
-  onAction: (action: Action | string) => void;
+  /** Open an action, on some of its records when `drill` names them. */
+  onAction: (action: Action | string, drill?: Drill) => void;
 }
 
-const LABELS: Record<string, string> = { list: "List", kanban: "Kanban", form: "Form", pivot: "Pivot", graph: "Graph", calendar: "Calendar" };
-const ICONS: Record<string, typeof ListIcon> = { list: ListIcon, kanban: KanbanIcon, pivot: PivotIcon, graph: BarChartIcon, calendar: CalendarIcon };
+const LABELS: Record<string, string> = { list: "List", kanban: "Kanban", form: "Form", pivot: "Pivot", graph: "Graph", calendar: "Calendar", activity: "Activities", dashboard: "Dashboard" };
+const ICONS: Record<string, typeof ListIcon> = { list: ListIcon, kanban: KanbanIcon, pivot: PivotIcon, graph: BarChartIcon, calendar: CalendarIcon, activity: ClockIcon, dashboard: DashboardIcon };
 /** Views that show records, where a new one can be made; the others show groups. */
 const OF_RECORDS = new Set(["list", "kanban", "calendar"]);
 
@@ -66,18 +72,20 @@ export function ActionView({ action, breadcrumbs = [], view, recordId, onNavigat
   const session = useSession();
   const client = useQueryClient();
   const slots = useShellSlots();
+  const phone = useMedia("(max-width: 600px)");
   const [pagerSlot, setPagerSlot] = useState<HTMLElement | null>(null);
   // the records of the list or board page the form was opened from, for the form's pager
   const [browse, setBrowse] = useKept<number[]>("browse", []);
   const model = action.res_model ?? "";
   const types = viewTypes(action);
   const multi = types.filter((t) => t !== "form");
-  // the records behind a number of a pivot or graph, in the list
   // what a new record starts with, from the place it was asked for (a day of a calendar)
   const [defaults, setDefaults] = useKept<Record<string, unknown> | null>("new", null);
+  // the records behind a number of a pivot or graph, in the list
   const [drill, setDrill] = useKept<{ conditions: unknown[]; label: string } | null>("drill", null);
-  const analysis = types.includes("pivot") || types.includes("graph");
-  const current = view && (types.includes(view) || (view === "list" && analysis)) ? view : action.res_id ? "form" : (types[0] ?? "list");
+  const analysis = ["pivot", "graph", "dashboard"].some((type) => types.includes(type));
+  // (a dashboard has no search: its tiles are of several models)
+  const current = view && (types.includes(view) || ((view === "list" || view === "form") && analysis)) ? view : action.res_id ? "form" : (types[0] ?? "list");
   const descriptions = useQuery({
     queryKey: ["views", model, types],
     queryFn: () => loadViews(model, [...new Set([...types, ...(analysis ? ["list"] : []), "form", "search"])]),
@@ -113,7 +121,9 @@ export function ActionView({ action, breadcrumbs = [], view, recordId, onNavigat
     screen.set({ action: action.name, model, id: openId, ids: [], label: openId ? title : undefined });
   }, [action.name, model, openId, title]);
   useEffect(() => () => screen.set({}), []);
-  // lists and kanbans reload when Ora changed records of the model
+  // lists and kanbans reload when others, or Ora, changed records of the model
+  useFollowRecords(model);
+  const others = usePresence(model, openId, session.uid);
   useEffect(
     () => onRecordsChanged((models) => {
       if (models.includes(model)) client.invalidateQueries({ queryKey: ["records", model] });
@@ -121,6 +131,7 @@ export function ActionView({ action, breadcrumbs = [], view, recordId, onNavigat
     [client, model],
   );
   const [exchange, setExchange] = useState<"import" | "export" | null>(null);
+  const [adding, setAdding] = useState(0); // rows added to an editable list
   const [applied, setApplied] = useState(0); // settings pages: a fresh form after each save
   const [last, setLast] = useKept("view", multi[0] ?? "list"); // the view a form returns to
   useEffect(() => {
@@ -177,6 +188,8 @@ export function ActionView({ action, breadcrumbs = [], view, recordId, onNavigat
     if (next !== undefined) onNavigate({ view: "form", id: next });
   } } : undefined;
   const back = () => onNavigate({ view: last, id: null });
+  // an editable list adds the record as a row (its groups, and phones, open the form)
+  const inList = current === "list" && Boolean(views.list?.arch.attrs.editable) && !groupBy.length && !phone;
   const Analysis = current === "pivot" ? PivotView : GraphView;
 
   const crumbs: ReactNode = (
@@ -196,6 +209,7 @@ export function ActionView({ action, breadcrumbs = [], view, recordId, onNavigat
           </button>
           <span className="md-crumb-sep" aria-hidden="true">/</span>
           <span className="md-crumb-here" aria-current="page">{recordId ? title : "New"}</span>
+          <Presence others={others} />
         </>
       ) : (
         <h1 className="md-crumb-here">{action.name}</h1>
@@ -203,7 +217,7 @@ export function ActionView({ action, breadcrumbs = [], view, recordId, onNavigat
     </nav>
   );
   const searchBox: ReactNode =
-    current !== "form" ? (
+    current !== "form" && current !== "dashboard" ? (
       <SearchView
         key={model}
         arch={views.search.arch}
@@ -234,7 +248,7 @@ export function ActionView({ action, breadcrumbs = [], view, recordId, onNavigat
           {current !== "form" ? (
             <div className="md-control-actions">
               {OF_RECORDS.has(current) && access.create && views[current]?.arch.attrs.create !== false ? (
-                <Button variant="primary" icon={PlusIcon} onClick={() => openNew()}>
+                <Button variant="primary" icon={PlusIcon} onClick={() => (inList ? setAdding((n) => n + 1) : openNew())}>
                   New
                 </Button>
               ) : null}
@@ -328,6 +342,8 @@ export function ActionView({ action, breadcrumbs = [], view, recordId, onNavigat
             }
           }}
         />
+      ) : current === "dashboard" ? (
+        <DashboardView model={model} arch={views.dashboard.arch} models={fieldsOf} domain={actionDomain} context={context} onDrill={openDrill} onOpen={open} onAction={onAction} />
       ) : !search ? (
         <ViewSkeleton kind={current} />
       ) : current === "kanban" ? (
@@ -340,7 +356,10 @@ export function ActionView({ action, breadcrumbs = [], view, recordId, onNavigat
           context={context}
           access={access}
           groupBy={groupBy}
+          viewId={views.kanban.id}
+          recName={descriptions.data.models[model]?.rec_name}
           onOpen={open}
+          onNew={openNew}
         />
       ) : current === "calendar" ? (
         <CalendarView
@@ -354,6 +373,17 @@ export function ActionView({ action, breadcrumbs = [], view, recordId, onNavigat
           recName={descriptions.data.models[model]?.rec_name}
           onOpen={open}
           onNew={openNew}
+        />
+      ) : current === "activity" ? (
+        <ActivityView
+          model={model}
+          arch={views.activity.arch}
+          fields={fields}
+          models={fieldsOf}
+          domain={domain}
+          context={context}
+          onOpen={open}
+          pagerTarget={pagerSlot}
         />
       ) : current === "pivot" || current === "graph" ? (
         <Analysis
@@ -376,6 +406,10 @@ export function ActionView({ action, breadcrumbs = [], view, recordId, onNavigat
           context={context}
           access={access}
           groupBy={groupBy}
+          viewId={views.list.id}
+          batchActions={descriptions.data.models[model]?.batch_actions}
+          adding={adding}
+          onAction={onAction}
           onOpen={open}
           pagerTarget={pagerSlot}
         />

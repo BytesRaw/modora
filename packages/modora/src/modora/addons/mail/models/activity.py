@@ -14,6 +14,13 @@ from modora.tools.html import text_to_html
 ACTIVITY_STATES = [("overdue", "Overdue"), ("today", "Today"), ("planned", "Planned")]
 
 
+def activity_state(deadline: date | None, today: date) -> str:
+    """``overdue``, ``today`` or ``planned``, of something due on ``deadline``."""
+    if not deadline or deadline > today:
+        return "planned"
+    return "today" if deadline == today else "overdue"
+
+
 def _default_user(model: models.BaseModel) -> int:
     return model.env.uid
 
@@ -46,14 +53,34 @@ class MailActivity(models.Model):
         activities = super().create(vals_list)
         author = self.env.user
         activities.sudo()._notify_assignees(author)
+        activities.sudo()._announce()
         return activities
 
     def write(self, vals: Any) -> bool:
         reassigned = "user_id" in vals and vals["user_id"] != self.env.uid
+        if not {"user_id", "date_deadline", "summary", "kind_id"}.isdisjoint(vals):
+            self.sudo()._announce()  # whose activity it was
         result = super().write(vals)
         if reassigned:
             self.sudo()._notify_assignees(self.env.user)
+            self.sudo()._announce()
         return result
+
+    @api.private
+    def _announce(self) -> None:
+        """Tell the users of these activities that what they have to do changed (the counter
+        of the top bar), and forget the next activity of the records."""
+        self.env["sys.bus"].sudo()._send_many(
+            [(f"user:{uid}", "mail.activity/changed", {}) for uid in self.mapped("user_id").ids]
+        )
+        by_model: dict[str, set[int]] = {}
+        for activity in self:
+            by_model.setdefault(activity.res_model, set()).add(activity.res_id)
+        for model, ids in by_model.items():
+            if model in self.env and "activity_state" in self.env[model]._fields:
+                self.env[model].browse(sorted(ids)).invalidate_recordset(
+                    ["activity_state", "activity_date", "activity_user_ids"], flush=False
+                )
 
     @api.private
     def _notify_assignees(self, author: Any) -> None:
@@ -87,11 +114,7 @@ class MailActivity(models.Model):
     def _compute_state(self) -> None:
         today = date.today()
         for activity in self:
-            deadline = activity.date_deadline
-            if not deadline or deadline > today:
-                activity.state = "planned"
-            else:
-                activity.state = "today" if deadline == today else "overdue"
+            activity.state = activity_state(activity.date_deadline, today)
 
     @api.private
     def _records(self) -> list[models.BaseModel]:
@@ -103,8 +126,9 @@ class MailActivity(models.Model):
     @api.readonly
     def load_mine(self, limit: int = 30) -> list[dict[str, Any]]:
         """The current user's activities, soonest first (the Activities tab of the bell), each
-        with its record's name and web client address. Names come only from records the user
-        may read (one search per model)."""
+        with its record's name and web client address, and whether that action has an activity
+        view (``board``). Names come only from records the user may read (one search per
+        model)."""
         activities = self.search([("user_id", "=", self.env.uid)], order="date_deadline, id",
                                  limit=limit)  # fmt: skip
         by_model: dict[str, set[int]] = {}
@@ -112,6 +136,7 @@ class MailActivity(models.Model):
             by_model.setdefault(activity.res_model, set()).add(activity.res_id)
         names: dict[tuple[str, int], str] = {}
         paths: dict[tuple[str, int], str] = {}
+        boards: set[str] = set()
         actions = self.env["sys.action"]
         for model, ids in by_model.items():
             if model not in self.env:
@@ -119,8 +144,13 @@ class MailActivity(models.Model):
             readable = self.env[model].search([("id", "in", sorted(ids))])
             for record in readable:
                 names[(model, record.id)] = record.display_name or ""
-            for res_id, path in actions._record_paths(model, readable.ids).items():
-                paths[(model, res_id)] = path
+            action = actions._main_action(model)
+            if not action:
+                continue
+            if "activity" in (action.view_mode or "").split(","):
+                boards.add(model)
+            ref = action.path or f"action-{action.id}"
+            paths.update({(model, i): f"/web/{ref}/{i}" for i in readable.ids})
         labels = {model: self.env[model]._description or model for model in by_model
                   if model in self.env}  # fmt: skip
         today = date.today()
@@ -128,13 +158,11 @@ class MailActivity(models.Model):
         for a in activities:
             key = (a.res_model, a.res_id)
             deadline = a.date_deadline
-            state = "planned" if not deadline or deadline > today else (
-                "today" if deadline == today else "overdue")  # fmt: skip
             rows.append({
                 "id": a.id,
                 "summary": a.summary,
                 "date_deadline": deadline.isoformat() if deadline else None,
-                "state": state,
+                "state": activity_state(deadline, today),
                 "kind": a.kind_id.name or None,
                 "icon": a.kind_id.icon or None,
                 "res_model": a.res_model,
@@ -142,6 +170,7 @@ class MailActivity(models.Model):
                 "res_id": a.res_id,
                 "record_name": names.get(key, ""),
                 "url": paths.get(key),
+                "board": a.res_model in boards,
             })  # fmt: skip
         return rows
 
@@ -194,6 +223,8 @@ class MailActivity(models.Model):
             for activity in self.sudo():
                 if activity.user_id.id != self.env.uid and activity.create_uid.id != self.env.uid:
                     raise AccessError("Only the assignee or the author may delete an activity.")
+        self.sudo()._announce()
+        self.env["mail.inbox"]._settle(self.ids)
         return super().unlink()
 
     @view(id="activity_list", type="list")
@@ -214,6 +245,14 @@ class MailActivity(models.Model):
                          name="record"),
             ), ui.group(ui.field("note"), name="note")),
             create=False,
+        )  # fmt: skip
+
+    @view(id="activity_calendar", type="calendar")
+    def _view_calendar(self) -> Any:
+        return ui.calendar(
+            ui.field("kind_id", filter=True), ui.field("user_id", filter=True),
+            ui.field("state", widget="badge"),
+            date_start="date_deadline", color="kind_id", create=False,
         )  # fmt: skip
 
     @view(id="activity_search", type="search")

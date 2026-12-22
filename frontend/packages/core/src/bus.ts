@@ -29,14 +29,22 @@ export function busUrl(location: { protocol: string; host: string }, database: s
   return `${scheme}//${location.host}/websocket${query}`;
 }
 
+/** How many delivered ids are remembered. */
+const SEEN = 1_000;
+
 export class Bus {
   private socket: WebSocket | null = null;
   private handlers = new Map<string, Set<BusHandler>>();
   /** The last message id seen (`null`: none yet, so the server starts from now). */
   private last: number | null = null;
+  /** Of each channel the server confirmed, the id it is followed from. */
+  private from = new Map<string, number>();
+  /** The ids delivered lately: the server may send one twice, or after a higher one. */
+  private seen = new Set<number>();
   private retries = 0;
   private timer: ReturnType<typeof setTimeout> | null = null;
   private closed = false;
+  private waiting = new Map<() => void, string>();
 
   constructor(private readonly makeSocket: (url: string) => WebSocket = (url) => new WebSocket(url)) {}
 
@@ -58,10 +66,18 @@ export class Bus {
       current.delete(handler);
       if (!current.size) {
         this.handlers.delete(channel);
+        this.from.delete(channel);
         if (!this.handlers.size) this.close();
         else this.sendChannels();
       }
     };
+  }
+
+  /** Run `action` once the server confirms that `channel` is followed; returns a function that
+   * gives it up. */
+  whenFollowing(channel: string, action: () => void): () => void {
+    this.waiting.set(action, channel);
+    return () => void this.waiting.delete(action);
   }
 
   /** Close the connection (subscribing again reopens it). */
@@ -78,12 +94,20 @@ export class Bus {
   receive(frame: Frame): void {
     if (frame.event === "subscribed") {
       this.last = Math.max(this.last ?? 0, frame.last);
+      // a channel followed before goes on where it was: what it missed comes after this frame
+      this.from = new Map(frame.channels.map((channel) => [channel, this.from.get(channel) ?? frame.last]));
       this.retries = 0;
+      for (const [action, channel] of [...this.waiting]) {
+        if (!frame.channels.includes(channel)) continue;
+        this.waiting.delete(action);
+        action();
+      }
       return;
     }
     for (const message of frame.messages) {
-      if (this.last !== null && message.id <= this.last) continue;
-      this.last = message.id;
+      if (this.seen.has(message.id) || message.id <= (this.from.get(message.channel) ?? Infinity)) continue;
+      this.seen.add(message.id);
+      this.last = Math.max(this.last ?? 0, message.id);
       for (const handler of this.handlers.get(message.channel) ?? []) {
         try {
           handler(message);
@@ -92,6 +116,7 @@ export class Bus {
         }
       }
     }
+    if (this.seen.size > 2 * SEEN) this.seen = new Set([...this.seen].slice(-SEEN));
   }
 
   private connect(): void {

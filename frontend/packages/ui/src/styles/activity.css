@@ -1,0 +1,164 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/* The activity view: records by kind of activity (PLAN P13.4). */
+.md-act {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+.md-act-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.md-act-scroll {
+  overflow-x: auto;
+}
+.md-act-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.md-act-table th,
+.md-act-table td {
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--md-border);
+  text-align: left;
+  vertical-align: middle;
+}
+.md-act-table thead th {
+  color: var(--md-muted);
+  font-size: var(--md-text-sm);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.md-act-table tbody th {
+  min-width: 180px;
+  font-weight: 400;
+}
+.md-act-kind {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.md-act-record {
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  color: var(--md-text);
+  font: inherit;
+  font-weight: 650;
+  text-align: left;
+  cursor: pointer;
+}
+.md-act-record:hover {
+  color: var(--md-primary-strong);
+}
+.md-act-field {
+  color: var(--md-muted);
+  font-size: var(--md-text-sm);
+}
+.md-act-field:empty {
+  display: none;
+}
+.md-act-cell {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  min-width: 84px;
+  min-height: 40px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--md-radius);
+  background: var(--md-fill);
+  color: var(--md-text);
+  font: inherit;
+  font-size: var(--md-text-sm);
+  font-weight: 650;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.md-act-overdue {
+  background: var(--md-danger-bg);
+  color: var(--md-danger-text);
+}
+.md-act-today {
+  background: var(--md-warning-bg);
+  color: var(--md-warning);
+}
+.md-act-count {
+  padding: 1px 7px;
+  border-radius: var(--md-radius-full);
+  background: var(--md-surface);
+  color: var(--md-text);
+  font-size: var(--md-text-xs);
+}
+.md-act-add {
+  background: none;
+  color: var(--md-muted);
+  opacity: 0;
+}
+.md-act-add:hover,
+.md-act-add:focus-visible,
+.md-act-add[data-state="open"] {
+  background: var(--md-hover);
+  opacity: 1;
+}
+.md-act-panel {
+  width: min(420px, calc(100vw - 24px));
+  padding: 12px;
+}
+.md-act-panel .md-composer {
+  margin: 0;
+  padding: 0;
+  background: none;
+  box-shadow: none;
+}
+.md-act-finish {
+  display: flex;
+  grid-column: 1 / -1;
+  align-items: center;
+  gap: 8px;
+  padding-top: 8px;
+}
+
+@media (hover: none) {
+  .md-act-add {
+    opacity: 1;
+  }
+}
+
+/* phones: a card per record, with only the kinds it has something of */
+@media (max-width: 700px) {
+  .md-act-table,
+  .md-act-table tbody {
+    display: block;
+  }
+  .md-act-table thead {
+    display: none;
+  }
+  .md-act-table tr {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--md-border);
+  }
+  .md-act-table tbody th {
+    flex: 1 0 100%;
+  }
+  .md-act-table th,
+  .md-act-table td {
+    padding: 0;
+    border: 0;
+  }
+  .md-act-table td:has(.md-act-add) {
+    display: none;
+  }
+  .md-act-cell::before {
+    content: attr(data-kind);
+  }
+}

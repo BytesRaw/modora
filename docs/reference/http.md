@@ -237,6 +237,7 @@ Errors are JSON objects with the error's type, message and status:
 | 400 | `UserError`, a malformed request, unknown fields or a malformed domain |
 | 401 | No valid session or API key |
 | 403 | `AccessError`, or a missing CSRF token |
+| 409 | `ConflictError`: somebody changed the record since the version given to `save`; `data` holds `user` and `values` |
 | 404 | `MissingError`, an unknown model or a method that is not public |
 | 409 | A database integrity error (a foreign key or unique constraint) |
 | 413 | A body larger than `max_request_size` |

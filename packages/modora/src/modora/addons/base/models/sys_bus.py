@@ -11,7 +11,8 @@ with it on rollback. On PostgreSQL the commit also sends ``NOTIFY sys_bus``, whi
 servers' bus threads at once; on SQLite they poll the table (:mod:`modora.bus`).
 
 Channels are plain strings. A user may subscribe to ``user:<own id>``, ``company:<id>`` of their
-companies and ``broadcast``; modules widen this by overriding :meth:`SysBus._check_channels`.
+companies, ``broadcast``, ``records:<model>`` (records changed) of the models they read and
+``record:<model>:<id>`` (who has it open) of the records they read; modules widen this by overriding :meth:`SysBus._check_channels`.
 """
 
 from __future__ import annotations
@@ -23,10 +24,13 @@ from typing import Any
 import sqlalchemy as sa
 
 from modora.db.listen import notify
+from modora.exceptions import AccessError, MissingError
 from modora.orm import api, fields, models
 
 NOTIFY_CHANNEL = "sys_bus"
 """PostgreSQL notification channel signalled when bus messages commit."""
+PRESENCE = ("open", "here", "closed")
+"""What a page says about a record in :meth:`SysBus.announce`."""
 MAX_AGE = timedelta(hours=1)
 """Messages older than this are deleted by :meth:`SysBus._gc` (clients catch up within it)."""
 
@@ -78,7 +82,45 @@ class SysBus(models.Model):
         user = self.env.user
         if "company_ids" in user._fields:
             allowed.update(f"company:{cid}" for cid in user.company_ids.ids)
-        return [channel for channel in dict.fromkeys(channels) if channel in allowed]
+        return [
+            channel for channel in dict.fromkeys(channels)
+            if channel in allowed or self._reads_channel(channel)
+        ]  # fmt: skip
+
+    @api.private
+    def _reads_channel(self, channel: str) -> bool:
+        """Whether the channel is about records the user may read: ``records:<model>`` tells
+        that records of a model changed, ``record:<model>:<id>`` who has one open."""
+        kind, _, rest = channel.partition(":")
+        if kind == "records":
+            return rest in self.env.registry.followed and self.env[rest]._access_info("read")[0]
+        if kind == "record":
+            model, _, res_id = rest.rpartition(":")
+            return res_id.isdigit() and self._reads_record(model, int(res_id))
+        return False
+
+    @api.private
+    def _reads_record(self, model: str, res_id: int) -> bool:
+        if model not in self.env.registry or self.env.registry[model]._abstract:
+            return False
+        record = self.env[model].browse(res_id)
+        try:
+            record.check_access("read")
+        except (AccessError, MissingError):
+            return False
+        return bool(record.exists())
+
+    def announce(self, model: str, res_id: int, state: str) -> bool:
+        """Tell who else has a record open what this page does with it: ``open`` (they answer
+        with ``here``), ``here`` or ``closed``. False when the user may not read the record."""
+        if state not in PRESENCE:
+            raise ValueError(f"unknown state {state!r} (use {', '.join(PRESENCE)})")
+        if type(res_id) is not int or not self._reads_record(str(model), res_id):
+            return False
+        payload = {"uid": self.env.uid, "name": self.env.user.sudo().display_name, "state": state,
+                   "client": self.env.cr.client}  # fmt: skip
+        self._send(f"record:{model}:{res_id}", "record/presence", payload)
+        return True
 
     @api.private
     def _fetch(self, channels: Sequence[str], last: int, limit: int = 1000) -> list[dict[str, Any]]:
@@ -99,12 +141,17 @@ class SysBus(models.Model):
         id to send back as ``last`` next time. Without ``last`` (``None``) polling starts from
         now: no messages, only the current id."""
         allowed = self._check_channels(list(channels))
+        messages, top = self._since(allowed, last)
+        return {"channels": allowed, "messages": messages, "last": top}
+
+    @api.private
+    def _since(self, channels: Sequence[str], last: int | None) -> tuple[list[dict[str, Any]], int]:
+        """The messages after ``last`` on ``channels`` and the last id (see :meth:`poll`)."""
         if last is None:
-            return {"channels": allowed, "messages": [], "last": self.sudo()._last_id()}
-        last = int(last)
-        messages = self.sudo()._fetch(allowed, last)
+            return [], self.sudo()._last_id()
+        messages = self.sudo()._fetch(channels, int(last))
         top = messages[-1]["id"] if messages else self.sudo()._last_id()
-        return {"channels": allowed, "messages": messages, "last": max(last, top)}
+        return messages, max(int(last), top)
 
     @api.private
     def _last_id(self) -> int:

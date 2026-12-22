@@ -261,3 +261,60 @@ def test_pivot_export(client, login, rpc):
     for wrong in ({"rows": [["x"]]}, {"header": [[["a", 0]]]}, {"model": "no.such"}):
         refused = client.post("/web/export/pivot", json={**body, **wrong}, headers=headers)
         assert refused.status_code == 400
+
+
+def test_dashboard_of_the_client(env):
+    """P13.5: tiles of models the user may not read, or of fields hidden from them, are left
+    out; a short list needs no query to count."""
+    arch = env["web.order"].get_views([[None, "dashboard"]])["views"]["dashboard"]["arch"]
+    assert arch["tag"] == "dashboard" and [c["tag"] for c in arch["children"]] == ["kpi"]
+    from modora import ui
+
+    board = ui.dashboard(
+        ui.kpi("Orders"),
+        ui.kpi("Users", model="auth.user"),
+        ui.tile("Parameters", ui.list(ui.field("key")), model="sys.config"),
+    ).to_json()
+    demo = env["web.order"].with_user(env.ref("base.user_demo"))
+    models = {"web.order": demo._client_model()}
+    shown = demo._client_arch(board, models)["children"]
+    names = [child["attrs"]["string"] for child in shown]
+    assert "Orders" in names and "Parameters" not in names
+    assert "sys.config" not in models
+    whole = env["web.order"]._client_arch(board, models)["children"]
+    assert [child["attrs"]["string"] for child in whole] == ["Orders", "Users", "Parameters"]
+    assert "key" in models["sys.config"]["fields"]
+    with assert_query_count(env, 1):
+        page = env["web.order"].search_read_spec({"name": {}}, limit=1, count_limit=0)
+    assert page["length"] == len(page["records"])
+
+
+def test_batch_actions(env):
+    """P13.6: lists offer the methods marked with ``@api.batch_action`` to who may use them."""
+
+    def offered(user):
+        views = env["web.order"].with_user(user).get_views([[None, "list"], [None, "form"]])
+        return [action["name"] for action in views["models"]["web.order"]["batch_actions"]]
+
+    admin, demo = env.ref("base.user_admin"), env.ref("base.user_demo")
+    assert offered(admin) == ["action_done", "action_audit"]
+    assert offered(demo) == ["action_done"]  # the other one is for administrators
+    listed = env["web.order"].get_views([[None, "list"]])["models"]["web.order"]
+    assert listed["batch_actions"][0] == {
+        "name": "action_done", "string": "Mark as done", "icon": "check", "confirm": "Done?",
+    }  # fmt: skip
+    form = env["web.order"].get_views([[None, "form"]])["models"]["web.order"]
+    assert "batch_actions" not in form
+
+
+def test_editing_many_records_is_one_write(env):
+    """P13.6: a field set on 1,000 records of a list is one ``write`` and one UPDATE."""
+    orders = env["web.order"].create([{"name": f"MANY-{i}"} for i in range(1000)])
+    env.flush_all()
+    env.invalidate_all()
+    with assert_query_count(env, 1):
+        orders.write({"notes": "checked"})
+        env.flush_all()
+    env.invalidate_all()
+    assert env["web.order"].search_count([("notes", "=", "checked")]) == 1000
+    env.cr.rollback()

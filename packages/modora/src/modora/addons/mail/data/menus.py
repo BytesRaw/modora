@@ -1,12 +1,15 @@
 # SPDX-License-Identifier: Apache-2.0
 """Email screens in Settings > Technical."""
 
-from modora.data import action, menu
+from modora.data import action, menu, record
 
 RECORDS = [
+    # contacts have a thread, so their app gets the activity view
+    record("contact.action_contacts", "sys.action", view_mode="kanban,list,activity,form"),
     action("action_messages", "Messages", "mail.message", path="messages"),
     action("action_templates", "Email templates", "mail.template", path="email-templates"),
-    action("action_activities", "Activities", "mail.activity", path="activities"),
+    action("action_activities", "Activities", "mail.activity",
+           views=("list", "calendar", "form"), path="activities"),
     action("action_activity_kinds", "Activity kinds", "mail.activity.kind",
            path="activity-kinds"),
     action("action_cadences", "Cadences", "mail.cadence", path="cadences"),

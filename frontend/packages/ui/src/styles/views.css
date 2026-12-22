@@ -60,6 +60,47 @@
 .md-crumb-here {
   font-weight: var(--md-weight-strong);
 }
+/* who else has the record open: overlapping faces after its name */
+.md-presence {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  margin-left: 4px;
+}
+.md-presence > * + * {
+  margin-left: -8px;
+}
+.md-presence .md-face {
+  box-shadow: 0 0 0 2px var(--md-success);
+}
+.md-presence-more {
+  margin-left: 6px;
+  color: var(--md-muted);
+  font-size: var(--md-text-xs);
+}
+/* what somebody else saved first */
+.md-conflict {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--md-text-sm);
+}
+.md-conflict th,
+.md-conflict td {
+  padding: 10px 12px 10px 0;
+  border-bottom: 1px solid var(--md-line);
+  text-align: left;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+.md-conflict thead th {
+  color: var(--md-muted);
+  font-weight: 600;
+}
+.md-conflict-note {
+  margin: 14px 0 0;
+  color: var(--md-muted);
+  font-size: var(--md-text-sm);
+}
 /* in the top bar: one line, the earlier crumbs shrink first */
 .md-trail .md-breadcrumbs {
   flex-wrap: nowrap;
@@ -99,6 +140,10 @@
   align-items: center;
   gap: 8px;
   margin-left: auto;
+}
+.md-control-pager {
+  display: flex;
+  align-items: center;
 }
 .md-control-pager:empty {
   display: none;
@@ -559,6 +604,41 @@
 .md-record td:last-child {
   border-radius: 0 16px 16px 0;
 }
+/* a row edited in place */
+.md-record.md-editing {
+  cursor: default;
+}
+.md-record.md-editing td {
+  background: var(--md-fill);
+}
+.md-record.md-editing td[data-column] {
+  padding: 4px;
+}
+.md-table .md-row-open {
+  width: 48px;
+  padding: 0 4px 0 0;
+  text-align: right;
+}
+.md-record .md-row-open .md-icon-button {
+  opacity: 0;
+}
+.md-record:hover .md-row-open .md-icon-button,
+.md-record.md-editing .md-row-open .md-icon-button,
+.md-record .md-row-open .md-icon-button:focus-visible {
+  opacity: 1;
+}
+@media (hover: none) {
+  .md-record .md-row-open .md-icon-button {
+    opacity: 1;
+  }
+}
+.md-bulk {
+  display: grid;
+  gap: 8px;
+}
+.md-control-pager .md-column-chooser {
+  order: 1;
+}
 .md-table tfoot td {
   height: 48px;
   border-top: 1px solid var(--md-line-strong);
@@ -660,6 +740,14 @@
   .md-control-panel {
     margin-bottom: 8px;
   }
+  /* the pager, the columns and four or more views do not fit in one line */
+  .md-control-end {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+  .md-control-pager {
+    white-space: nowrap;
+  }
   .md-facets {
     max-width: 55%;
   }
@@ -730,6 +818,7 @@
 }
 .md-column {
   flex: 0 0 300px;
+  min-width: 0;
   min-height: 160px;
   padding: 10px;
   border: 2px solid transparent;
@@ -740,17 +829,86 @@
     background var(--md-duration) var(--md-ease),
     border-color var(--md-duration) var(--md-ease);
 }
+/* the columns follow a card held at the edge, frame by frame */
+.md-kanban-grouped.md-kanban-moving {
+  scroll-snap-type: none;
+}
 /* the marked target column */
 .md-column.md-drop {
   border-color: var(--md-primary);
   background: color-mix(in oklab, var(--md-primary) 12%, var(--md-fill));
 }
-.md-column-title {
+.md-column-head {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  margin: -4px -4px 4px 4px;
+}
+.md-column-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.md-column-sum {
+  margin: -6px 4px 8px;
+  color: var(--md-muted);
+  font-size: var(--md-text-sm);
+  font-variant-numeric: tabular-nums;
+}
+.md-column-bar {
+  display: flex;
+  gap: 2px;
+  height: 6px;
+  margin: 0 4px 10px;
+}
+.md-column-bar > span {
+  min-width: 4px;
+  border-radius: 3px;
+  background: var(--md-tone);
+}
+/* a folded column: its name on its side */
+.md-column.md-column-folded {
+  flex-basis: 52px;
+  padding: 0;
+}
+.md-column-unfold {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 160px;
+  padding: 14px 0;
+  border: 0;
+  border-radius: inherit;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.md-column-unfold:focus-visible {
+  outline: 2px solid var(--md-focus);
+  outline-offset: -2px;
+}
+.md-column-side {
+  overflow: hidden;
+  max-height: 240px;
+  font-size: var(--md-text-sm);
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  writing-mode: vertical-rl;
+}
+.md-quick-card {
+  margin-bottom: 8px;
+  cursor: default;
+}
+.md-column-title {
+  display: flex;
+  flex: 1;
+  align-items: center;
   gap: 8px;
-  margin: 2px 4px 10px;
+  min-width: 0;
+  margin: 0;
   font-size: var(--md-text-sm);
   font-weight: 700;
 }
@@ -807,10 +965,9 @@
 .md-dragging * {
   cursor: grabbing !important;
 }
-.md-more {
-  margin: 4px;
+.md-btn.md-more {
   color: var(--md-muted);
-  font-size: var(--md-text-xs);
+  font-size: var(--md-text-sm);
 }
 .md-card-row {
   display: flex;

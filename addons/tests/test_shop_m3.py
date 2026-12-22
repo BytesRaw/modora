@@ -98,3 +98,15 @@ def test_order_confirm_pdf_email_over_rpc(stack, registry):
     [attachment] = list(received.message.iter_attachments())
     assert attachment.get_filename() == f"Order-{order['name']}.pdf"
     assert attachment.get_content().startswith(b"%PDF")
+
+
+def test_records_open_in_the_list_not_the_dashboard(registry):
+    """The Overview of the shop is an action on orders too, made before the list."""
+    with registry.environment() as env:
+        dashboard, orders = env.ref("shop.action_dashboard"), env.ref("shop.action_orders")
+        assert dashboard.id < orders.id
+        assert env["sys.action"]._main_action("shop.order") == orders
+        (group,) = [
+            g for g in env["sys.search"].find("SO0")["records"] if g["model"] == "shop.order"
+        ]
+        assert group["path"] == "orders"

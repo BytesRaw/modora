@@ -423,11 +423,16 @@ def action_return(self):
 * `@api.model` documents a method whose `self` is the model, not records.
 * `@api.automatable` lets administrators call the method without code: from inbound
   webhooks and automation rules (see the services guide), as the user they choose.
+* `@api.batch_action("Mark as done", icon="check")` offers a public method in the model's lists,
+  for the records the user selected: it gets all of them in one call. `confirm="Sure?"` asks
+  first, `groups="shop.group_manager"` limits who sees it, and `access="read"` offers it to users
+  who may not change the records. The method may return an action to open.
 * `@api.tool()` offers a public method to the assistant Ora as a tool; its type hints and
   docstring describe it to the model. Use `@api.tool(confirm=True)` when it changes data or
   sends something out: Ora proposes the call and the user approves it (see the AI guide).
 * Errors for users are exceptions from `modora.exceptions`: `UserError` (a message),
-  `ValidationError` (invalid values), `AccessError`, `MissingError`.
+  `ValidationError` (invalid values), `AccessError`, `MissingError`,
+  `ConflictError` (somebody else changed the record meanwhile).
 
 ## Inheritance
 

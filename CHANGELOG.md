@@ -95,10 +95,11 @@ public APIs and a patch version (0.x.y) only fixes bugs.
   out. New screens rise into the stage; the light or dark theme spreads from just below the
   wallpaper's sun or moon with a soft edge (it started near the bottom of the screen).
   Views fill the top bar through `ShellSlotsContext` of `@modora/core`.
-- **Search menus with Ctrl+K** (P13.8, first part): `Ctrl+K` (`⌘K`) or the magnifier in the
-  top bar finds any menu the user may open, in every app, by its name or the names above it;
-  it replaces the search of apps on the home screen. On touch screens a cross closes it.
-  New component `CommandPalette`.
+- **Search everything with Ctrl+K** (P13.8): `Ctrl+K` (`⌘K`) or the magnifier in the top bar
+  finds menus, actions and the records opened last, and any record by a part of its name, email,
+  phone or reference. Models opt in with `_search_fields`; a search index in the database
+  (PostgreSQL `pg_trgm`, SQLite FTS5) answers in some 30 ms among a million contacts, and access
+  rules apply. With the `ai` addon the palette also asks Ora.
 - **Lists keep what you set** (P13.11): going back with the browser's button or a breadcrumb,
   or reloading, finds a list or board with its filters, groupings, sorting, page, open groups
   and scrolled place; opening a menu starts afresh. Another search now starts at its first
@@ -134,6 +135,11 @@ public APIs and a patch version (0.x.y) only fixes bugs.
   boundary reviewed.
 
 ### Fixed
+- The web client dropped the bus messages it had missed when it reconnected, and those that
+  arrived while it began to follow another channel; it now gets each of them once.
+- Another user's change no longer replaces the text being typed in a form.
+- On narrow phones the pager, the columns and the view buttons no longer run off the screen.
+- Links to a record go to an action with a form, never to a dashboard of the same model.
 - On PostgreSQL, creating or writing several records at once with a JSON field holding a
   list failed or split the list (batched inserts and updates now keep it one value).
 - `modora test --help` failed with a markup error.
@@ -159,6 +165,24 @@ public APIs and a patch version (0.x.y) only fixes bugs.
   the focused summary, and Shift+Tab pressed meanwhile skipped it. It now opens with them.
 
 ### Added
+- **Working together** (P13.9): open lists, boards and forms follow what others change, a form
+  shows who else has the record open, and a save over a newer version is refused with the other
+  user's changes shown. `save` takes the `version` a record was read with (`__version` of
+  `read_spec`) and raises the new `ConflictError` (409).
+- **Boards** (P13.7): columns show totals (`sum=`) and a progress bar by a selection field
+  (`progress=`), load their cards page by page, fold (remembered per user) and take new cards by
+  name. Every value of a selection has its column, and a card held at the edge scrolls the board.
+- **Lists** (P13.6): rows of `editable` lists are edited in place; one field is set on all the
+  selected records with one `write`; `@api.batch_action` offers a method for the selection;
+  users choose their columns (kept in the new `sys.user_setting`) and can select every record
+  the search finds.
+- **Dashboards** (P13.5): `ui.dashboard` views with numbers (`ui.kpi`: a count, sum, average
+  or extreme, compared with the period before), graphs, pivots and short lists (`ui.tile`),
+  of one model or several, each read with one query. A click opens the records behind a number.
+- **Activity view** (P13.4): records by kind of activity, late, today or planned; a cell
+  finishes, changes or plans them. The bell counts the activities due besides the unread
+  notices, live. Models with a thread are searched by `activity_state`, `activity_date` and
+  `activity_user_ids`, and contacts now have a thread of their own.
 - **Calendar** (P13.3): `ui.calendar` views show records on a month, or on the hours of a week
   or a day. Records move by mouse, touch and keyboard, get longer or shorter at their end, take
   the colour of a field and can be hidden by person, kind or status; a click or a drag on free

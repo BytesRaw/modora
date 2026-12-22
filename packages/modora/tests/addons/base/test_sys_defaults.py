@@ -125,3 +125,23 @@ def test_saved_export_lists(env):
     rows = lists.get_saved("auth.user", kind="export")
     assert [(r["name"], r["field_names"]) for r in rows] == [("Logins", ["name", "login"])]
     assert env["sys.saved_search"].with_user(demo).get_saved("auth.user", kind="export") == []
+
+
+def test_user_settings(env):
+    """P13.6: how a user arranged the client is theirs alone."""
+    demo = env["sys.user_setting"].with_user(env.ref("base.user_demo"))
+    mine = env["sys.user_setting"].with_user(env.ref("base.user_admin"))
+    demo.set_mine("columns:shop.order", {"hide": ["date"]})
+    demo.set_mine("columns:shop.order", {"hide": ["date", "state"]})  # replaced, not added
+    demo.set_mine("folded:x", [1, 2])
+    assert demo.get_mine() == {
+        "columns:shop.order": {"hide": ["date", "state"]},
+        "folded:x": [1, 2],
+    }
+    assert mine.get_mine() == {} and not mine.search([("user_id", "!=", mine.env.uid)])
+    demo.set_mine("folded:x", None)
+    assert list(demo.get_mine()) == ["columns:shop.order"]
+    with pytest.raises(ValidationError, match="too large"):
+        demo.set_mine("big", "x" * 30_000)
+    with pytest.raises(ValidationError, match="1 to 200"):
+        demo.set_mine("", 1)

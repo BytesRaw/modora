@@ -31,6 +31,7 @@ from typing import Any
 __all__ = [
     "POSITIONS",
     "Node",
+    "activity",
     "after",
     "attributes",
     "before",
@@ -38,6 +39,7 @@ __all__ = [
     "calendar",
     "chatter",
     "custom_fields",
+    "dashboard",
     "div",
     "field",
     "filter",
@@ -49,6 +51,7 @@ __all__ = [
     "inherit",
     "inside",
     "kanban",
+    "kpi",
     "label",
     "list",
     "notebook",
@@ -58,6 +61,7 @@ __all__ = [
     "search",
     "separator",
     "sheet",
+    "tile",
     "xpath",
 ]
 
@@ -173,8 +177,10 @@ def search(*children: Node, **attrs: Any) -> Node:
 def kanban(*children: Node, **attrs: Any) -> Node:
     """A kanban view; its children are the layout of one card.
 
-    Attributes: ``string``, ``default_group_by``, ``default_order``, ``quick_create``,
-    ``create``, ``limit``.
+    Attributes: ``string``, ``default_group_by``, ``default_order``, ``create``, ``limit``
+    (cards per page of a column), ``sum`` (a number field totalled on each column),
+    ``progress`` (a selection field shown as a bar on each column) and ``quick_create=False``
+    (no new cards from the columns).
     """
     return Node("kanban", attrs, children)
 
@@ -230,6 +236,58 @@ def calendar(*children: Node, **attrs: Any) -> Node:
     opens the form), ``create``, ``edit``, ``delete``, ``limit``.
     """
     return Node("calendar", attrs, children)
+
+
+def activity(*children: Node, **attrs: Any) -> Node:
+    """What there is to do about the records of a model with a ``mail.thread``: a row per
+    record with activities, a column per kind of activity, the most urgent records first.
+    The children are the ``field`` nodes shown under a record's name. Attributes:
+    ``string``, ``limit`` (records per page)."""
+    return Node("activity", attrs, children)
+
+
+def dashboard(*children: Node, **attrs: Any) -> Node:
+    """Numbers, charts and short lists on one page, of this model and others: ``kpi`` and
+    ``tile`` nodes. Each reads its records with one query, all at the same time. An app
+    whose first menu opens a dashboard has it as its home::
+
+        ui.dashboard(
+            ui.kpi("Revenue", measure="amount_total", date="date", period="month"),
+            ui.kpi("To deliver", domain=[("state", "=", "confirmed")]),
+            ui.tile("Revenue by month",
+                    ui.graph(ui.field("date"), ui.field("amount_total", role="measure")),
+                    date="date", last="12 months", width=2),
+            ui.tile("Largest orders",
+                    ui.list(ui.field("name"), ui.field("amount_total"), limit=5,
+                            default_order="amount_total desc")),
+        )
+    """
+    return Node("dashboard", attrs, children)
+
+
+def kpi(string: str, **attrs: Any) -> Node:
+    """One number of a dashboard: an ``aggregate`` (``"sum"``, the default, ``"avg"``,
+    ``"min"`` or ``"max"``) of the field ``measure``, or without one the number of records.
+    With ``date`` (a date or datetime field) it is that of the running ``period`` (``"day"``,
+    ``"week"``, ``"month"``, the default, ``"quarter"`` or ``"year"``), compared with the same
+    stretch of the period before.
+
+    Attributes: ``name``, ``model`` (default: the view's), ``domain``, ``measure``,
+    ``aggregate``, ``date``, ``period``, ``good`` (``"up"``, the default, or ``"down"`` when
+    less is better), ``icon``, ``action`` (external id of the action that lists the records).
+    """
+    return Node("kpi", {"string": string, **attrs})
+
+
+def tile(string: str, *children: Node, **attrs: Any) -> Node:
+    """A view on a dashboard: one ``graph``, ``pivot`` or ``list`` under a title.
+
+    Attributes: ``name``, ``model`` (default: the view's), ``domain``, ``date`` and ``last``
+    (``"30 days"``, ``"12 months"``: the records of that field's last days, weeks, months,
+    quarters or years, the running one included), ``width`` (1 to 4 columns), ``action``
+    (external id of the action that shows more).
+    """
+    return Node("tile", {"string": string, **attrs}, children)
 
 
 # ---------------------------------------------------------------- content

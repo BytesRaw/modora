@@ -308,6 +308,23 @@ Another model that copies personal data implements `_erase_references(model, ids
 It is called on every model for each erasure, and `sys_privacy.scrub()` replaces texts in
 chosen columns with one statement.
 
+## Search index
+
+A model names the text columns its records are found by, and `Ctrl+K` in the web client finds
+them by any part of these:
+
+```python
+class Contact(models.Model):
+    _name = "contact.contact"
+    _search_fields = ("name", "email", "phone", "mobile", "ref", "tax_id")
+```
+
+The database keeps the index, so it is right after every flush: a trigram index on PostgreSQL
+(the `pg_trgm` extension, created when the database role may do so; without it the search reads
+the table) and an FTS5 table on SQLite. Any text column of the model can be named, except
+translated and per-company ones. The model needs a window action, which opens what is found, and
+users see only the records they may read.
+
 ## Duplicates and merge
 
 A model names the fields that identify its records and how to compare them:

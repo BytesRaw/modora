@@ -51,6 +51,8 @@ interface PanelState {
   chatId: number | null;
   /** The panel has been drawn since it opened: it grows out of the orb only the first time. */
   shown?: boolean;
+  /** A question from elsewhere (the palette), asked in a new chat once the panel is there. */
+  ask?: string;
 }
 
 const OPEN_KEY = "modora.ora.open";
@@ -169,6 +171,13 @@ export function useOraOpen(): boolean {
   return installed && panel.open && Boolean(info.data?.available);
 }
 
+/** The assistant's name when the user can ask it, else null. */
+export function useOra(): string | null {
+  const installed = useSession().modules.includes("ai");
+  const info = usePanelInfo(installed);
+  return installed && info.data?.available ? (info.data.name ?? "Ora") : null;
+}
+
 /** The side panel; renders nothing while closed. */
 export function OraPanel() {
   const session = useSession();
@@ -178,7 +187,7 @@ export function OraPanel() {
   if (!installed || !panel.open || !info.data?.available) return null;
   return (
     <Suspense fallback={null}>
-      <Panel info={info.data} chatId={panel.chatId} />
+      <Panel info={info.data} chatId={panel.chatId} ask={panel.ask} />
     </Suspense>
   );
 }

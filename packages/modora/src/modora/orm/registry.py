@@ -25,6 +25,7 @@ from typing import TYPE_CHECKING, Any
 import sqlalchemy as sa
 
 from modora.db import Cursor, Database
+from modora.orm import events
 from modora.orm import fields as f
 from modora.orm.environment import SUPERUSER_ID, Environment
 from modora.orm.models import (
@@ -37,6 +38,7 @@ from modora.orm.models import (
     Model,
     TransientModel,
 )
+from modora.orm.search_index import INFO
 
 if TYPE_CHECKING:
     from modora.views import ViewDefinition
@@ -101,6 +103,8 @@ class Registry(Mapping[str, type[BaseModel]]):
         """The custom fields installed on each model (:mod:`modora.orm.custom_fields`)."""
         self.custom_stamp: int | None = None
         """The custom field stamp the registry was last synced at (``None``: never)."""
+        self.followed: frozenset[str] = frozenset()
+        """Models whose changes are told to the clients showing them (events.record_change)."""
         self.event_interest: dict[str, Any] = {}
         """What each model records as events (:mod:`modora.orm.events`)."""
         self.events_stamp: int | None = None
@@ -116,6 +120,7 @@ class Registry(Mapping[str, type[BaseModel]]):
         immutable, and building an alias copies every column of its table."""
         self._compose(definitions)
         self._setup()
+        self.followed = events.followed(self.models)
 
     @classmethod
     def build(
@@ -412,6 +417,18 @@ class Registry(Mapping[str, type[BaseModel]]):
             if where:
                 kwargs = {"sqlite_where": sa.text(where), "postgresql_where": sa.text(where)}
             sa.Index(name, *(table.c[c] for c in column_names), unique=unique, **kwargs)
+        searched = tuple(cls._search_fields)
+        for name in searched:
+            field = cls._fields.get(name)
+            if field is None or not field.column or field.type not in ("char", "text") or (
+                field.translate or field.per_company
+            ):  # fmt: skip
+                raise TypeError(
+                    f"{cls._name}._search_fields: {name!r} is not a stored text column"
+                    " (translated and per-company fields cannot be searched)"
+                )
+        if searched:
+            table.info[INFO] = searched
         cls._sa_table = table
 
     def _setup_methods(self, cls: type[BaseModel]) -> None:

@@ -44,10 +44,18 @@ export interface Access {
 
 export const FULL_ACCESS: Access = { create: true, write: true, unlink: true };
 
+/** A method lists offer for the selected records (`@api.batch_action`). */
+export interface BatchAction {
+  name: string;
+  string: string;
+  icon: string | null;
+  confirm: string | null;
+}
+
 export interface ViewDescription {
   views: Record<string, { id: number | null; model: string; arch: ArchNode }>;
   /** `rec_name`: the field a name typed for a new record goes to, if the model has one. */
-  models: Record<string, { fields: Fields; access?: Access; rec_name?: string | null }>;
+  models: Record<string, { fields: Fields; access?: Access; rec_name?: string | null; batch_actions?: BatchAction[] }>;
 }
 
 export function loadViews(model: string, types: string[]): Promise<ViewDescription> {

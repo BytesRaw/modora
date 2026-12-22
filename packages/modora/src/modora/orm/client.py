@@ -39,8 +39,10 @@ from typing import TYPE_CHECKING, Any, ClassVar
 import sqlalchemy as sa
 
 from modora.db.functions import in_ids
-from modora.exceptions import AccessError
+from modora.exceptions import AccessError, ConflictError
 from modora.orm import api
+from modora.orm.domains import Matches
+from modora.orm.search_index import MIN_WORD
 
 if TYPE_CHECKING:
     from modora.orm.environment import Environment
@@ -48,7 +50,8 @@ if TYPE_CHECKING:
 
 __all__ = ["VIEW_TYPES", "ClientMethods"]
 
-VIEW_TYPES = ("list", "form", "search", "kanban", "pivot", "graph", "calendar")
+VIEW_TYPES = ("list", "form", "search", "kanban", "pivot", "graph", "calendar", "activity",
+              "dashboard")  # fmt: skip
 #: Views of groups, not of records: their default architecture groups by one field.
 _GROUPED_VIEWS = frozenset({"pivot", "graph"})
 _MAGIC = ("create_uid", "create_date", "write_uid", "write_date")
@@ -60,6 +63,11 @@ _FIELD_ATTRIBUTES = (
 _NOT_GROUPABLE = frozenset({"text", "html", "binary", "json", "one2many", "many2many"})
 _LIST_SKIP = frozenset({"text", "html", "binary", "json", "one2many", "many2many"})
 _LIST_MAX = 7
+
+
+WRITTEN = ("write_date", "write_uid")
+VERSION = "__version"
+"""Name in a read specification that asks for the version of the records (:meth:`save`)."""
 
 
 def _spec_names(model: Any, spec: Mapping[str, Any]) -> list[str]:
@@ -240,6 +248,8 @@ class ClientMethods:
             view_id, view_type = item
             if view_type not in VIEW_TYPES:
                 raise ValueError(f"unknown view type {view_type!r} (use {', '.join(VIEW_TYPES)})")
+            if view_type == "activity" and not hasattr(self, "activity_board"):
+                raise ValueError(f"{self._name} has no activities (it needs mail.thread)")
             if view_id is not None and not isinstance(view_id, int | str):
                 raise ValueError("a view id is an integer, an external id or null")
             found = (
@@ -254,7 +264,23 @@ class ClientMethods:
             else:
                 arch = self._client_arch(found["arch"], models)
                 result[view_type] = {"id": found["id"], "model": self._name, "arch": arch}
+        if "list" in result:
+            models[self._name]["batch_actions"] = self._client_batch_actions()
         return {"views": result, "models": models}
+
+    def _client_batch_actions(self) -> list[dict[str, Any]]:
+        """The methods marked with ``@api.batch_action`` that lists offer the user."""
+        user = self.env.user
+        return [
+            {"name": name, **{key: options[key] for key in ("string", "icon", "confirm")}}
+            for name, options in api.batch_actions(type(self)).items()
+            if self._access_info(options["access"])[0]
+            and (
+                not options["groups"]
+                or self.env.su
+                or any(user.has_group(group.strip()) for group in options["groups"].split(","))
+            )
+        ]
 
     def _client_model(self) -> dict[str, Any]:
         # the field a name typed for a new record goes to (quick create), when there is one
@@ -294,9 +320,13 @@ class ClientMethods:
         return result
 
     def _default_arch(self, view_type: str) -> dict[str, Any]:
+        if view_type == "dashboard":
+            count = {"string": self._description or self._name}
+            return {"tag": "dashboard", "attrs": {},
+                    "children": [{"tag": "kpi", "attrs": count, "children": []}]}  # fmt: skip
         children = [
             {"tag": "field", "attrs": {"name": name}, "children": []}
-            for name in self._default_view_fields(view_type)
+            for name in (self._default_view_fields(view_type) if view_type != "activity" else ())
         ]
         attrs: dict[str, Any] = {"string": self._description or self._name}
         if view_type == "calendar":
@@ -317,6 +347,9 @@ class ClientMethods:
         children = []
         for child in arch["children"]:
             attrs = child["attrs"]
+            if child["tag"] in ("kpi", "tile"):
+                children.extend(self._client_tile(child, models))
+                continue
             if child["tag"] == "custom_fields":
                 children.extend(self._custom_field_nodes(arch["tag"], readable))
                 continue
@@ -335,6 +368,21 @@ class ClientMethods:
             else:
                 children.append(self._client_arch(child, models))
         return {**arch, "children": children}
+
+    def _client_tile(self, tile: Mapping[str, Any], models: dict[str, Any]) -> list[dict[str, Any]]:
+        """A number or view of a dashboard, if the user may read what it shows; its model
+        is added to ``models``."""
+        attrs = tile["attrs"]
+        target = self.env[attrs.get("model") or self._name]
+        if not target._access_info("read")[0]:
+            return []
+        if target._name not in models:
+            models[target._name] = target._client_model()
+        readable = models[target._name]["fields"]
+        if any(attrs[name] not in readable for name in ("measure", "date") if name in attrs):
+            return []
+        views = [target._client_arch(view, models) for view in tile["children"]]
+        return [{**tile, "children": views}]
 
     def _custom_field_nodes(self, parent: str, readable: set[str]) -> list[dict[str, Any]]:
         """The nodes standing for ``ui.custom_fields()`` in a ``parent`` node: list columns,
@@ -360,12 +408,18 @@ class ClientMethods:
     # ------------------------------------------------------------ specification reads
     @api.readonly
     def read_spec(self, spec: Mapping[str, Any]) -> list[dict[str, Any]]:
-        """The records' values for a read specification (see the module docstring)."""
+        """The records' values for a read specification (see the module docstring). The name
+        ``__version`` asks for the version of each record, for :meth:`save`."""
+        versioned = isinstance(spec, Mapping) and VERSION in spec
+        if versioned:
+            spec = {name: sub for name, sub in spec.items() if name != VERSION}
         names = _spec_names(self, spec)
         sizes = [
             n for n in names if self._fields[n].type == "binary" and (spec[n] or {}).get("size")
         ]
-        rows = self.read([n for n in names if n != "id" and n not in sizes] or ["id"])
+        # the version comes with the columns, in the same query
+        extra = [n for n in WRITTEN if versioned and self._log_access and n not in names]
+        rows = self.read([n for n in names if n != "id" and n not in sizes] + extra or ["id"])
         if sizes:
             self._check_field_access(sizes, "read")
             for name in sizes:
@@ -399,6 +453,12 @@ class ClientMethods:
             by_id = {r["id"]: r for r in comodel.browse(every).read_spec(sub["fields"])}
             for row, ids in zip(rows, lists, strict=True):
                 row[name] = [by_id[i] for i in ids if i in by_id]
+        if versioned:
+            versions = self._versions()
+            for row in rows:
+                for name in extra:
+                    del row[name]
+                row[VERSION] = versions.get(row["id"])
         return rows
 
     @api.readonly
@@ -412,7 +472,8 @@ class ClientMethods:
         count_limit: int | None = None,
     ) -> dict[str, Any]:
         """``{"length": total, "records": [...]}``: a search and :meth:`read_spec` of a page.
-        ``count_limit`` caps the count (large tables)."""
+        ``count_limit`` caps the count (large tables); with 0 there is no count, and no query
+        for one: ``length`` is that of the page."""
         names = _spec_names(self, spec)
         columns = [
             n for n in names
@@ -421,19 +482,30 @@ class ClientMethods:
         # the page's columns come with the search (one query), read_spec finds them cached
         records = self.search_fetch(domain or [], columns, offset=offset, limit=limit, order=order)
         rows = records.read_spec(spec)
-        if limit is not None and (len(rows) == limit or (offset and not rows)):
+        if count_limit == 0:
+            length = len(rows)
+        elif limit is not None and (len(rows) == limit or (offset and not rows)):
             length = self.search_count(domain or [], limit=count_limit)
         else:
             length = offset + len(rows)
         return {"length": length, "records": rows}
 
     def save(
-        self, values: Mapping[str, Any], spec: Mapping[str, Any] | None = None
+        self,
+        values: Mapping[str, Any],
+        spec: Mapping[str, Any] | None = None,
+        version: str | None = None,
     ) -> list[dict[str, Any]]:
         """Write ``values`` to the records, or create a record when there are none, then
-        return :meth:`read_spec` of them (``spec`` default: just the ids)."""
+        return :meth:`read_spec` of them (``spec`` default: just the ids).
+
+        With the ``version`` a record was read with (``__version`` of :meth:`read_spec`), the
+        write is refused when somebody changed the record since: the :class:`ConflictError`
+        carries who did (``user``) and the ``values`` the record has now, as ``spec`` asks."""
         if not isinstance(values, Mapping):
             raise ValueError("values must be an object")
+        if self and version is not None:
+            self._check_version(version, spec)
         if self:
             self.write(values)
             records = self
@@ -441,7 +513,40 @@ class ClientMethods:
             records = self.create(dict(values))
         return records.read_spec(spec or {"id": {}})
 
-    @api.readonly
+    @api.private
+    def _versions(self, *, lock: bool = False) -> dict[int, str | None]:
+        """``{id: version}``: when and by whom each record was last written, as one text (None
+        for models that do not log it). ``lock=True`` keeps others from writing the records
+        until the transaction ends."""
+        model: Any = self
+        ids = [id_ for id_ in model._ids if type(id_) is int]
+        if not model._log_access or not ids:
+            return dict.fromkeys(ids)
+        if not lock:  # read with the record's other columns
+            return {rec.id: f"{rec.write_date}/{rec.write_uid.id or None}" for rec in model.sudo()}
+        model.flush_recordset()
+        table = model._sa_table
+        stmt = sa.select(table.c.id, table.c.write_date, table.c.write_uid)
+        stmt = stmt.where(in_ids(table.c.id, ids)).order_by(table.c.id).with_for_update()
+        rows = self.env.cr.execute(stmt).all()
+        return {row.id: f"{row.write_date}/{row.write_uid}" for row in rows}
+
+    @api.private
+    def _check_version(self, version: str, spec: Mapping[str, Any] | None) -> None:
+        model: Any = self
+        model.ensure_one()
+        model.check_access("write")
+        if model._versions(lock=True).get(model.id) == version:
+            return
+        model.invalidate_recordset()
+        [values] = self.read_spec(spec or {"id": {}})
+        user = model.sudo().write_uid
+        name = user.display_name if user else None
+        raise ConflictError(
+            f"{name or 'Someone'} changed this record while you were editing it.",
+            {"user": name, "values": values},
+        )
+
     @api.readonly
     def export_data(self, fields: Sequence[str]) -> list[list[Any]]:
         """Rows of these records' values for the field paths ``fields`` (``customer_id/name``,
@@ -493,6 +598,35 @@ class ClientMethods:
         records = self.search(conditions, limit=limit)
         return [[row["id"], row["display_name"]] for row in records.read(["display_name"])]
 
+    @api.private
+    def _find_text(self, text: str, limit: int = 5) -> list[dict[str, Any]]:
+        """The records whose ``_search_fields`` hold every word of ``text``, best first:
+        ``{"id", "name", "detail"}``, the detail being the value that matched when the name
+        does not show it. A word needs :data:`~modora.orm.search_index.MIN_WORD` letters for
+        the index to serve; without one that long nothing is searched."""
+        words = tuple(dict.fromkeys(text.lower().split()))[:8]
+        if not self._search_fields or max(map(len, words), default=0) < MIN_WORD:
+            return []
+        names = list(self._search_fields)
+        # enough to rank: with an order, the database would sort every match first
+        found = self.search_fetch(Matches(words), [*names, "display_name"], limit=100, order=False)
+        ranked: list[tuple[tuple[int, int, str], dict[str, Any]]] = []
+        for row in found.read([*names, "display_name"]):
+            name = row["display_name"] or ""
+            low = name.lower()
+            detail = next(
+                (value for key in names if (value := row[key]) and value not in name
+                 and any(word in value.lower() and word not in low for word in words)),
+                None,
+            )  # fmt: skip
+            starts = low.startswith(words[0]) or any(
+                (row[key] or "").lower().startswith(words[0]) for key in names
+            )
+            rank = (0 if starts else 1, 0 if detail is None else 1, low)
+            ranked.append((rank, {"id": row["id"], "name": name, "detail": detail}))
+        ranked.sort(key=lambda pair: pair[0])
+        return [row for _rank, row in ranked[:limit]]
+
     def name_create(self, name: str) -> list[Any]:
         """Create a record from just its name (the name field of ``_rec_name``), with the
         defaults for the rest: ``[id, display_name]``. A relation field's "Create" uses it."""
@@ -503,6 +637,30 @@ class ClientMethods:
             raise ValueError("a name is needed to create a record")
         record = self.create({rec_name: name.strip()})
         return [record.id, record.display_name]
+
+    @api.readonly
+    def aggregate_spec(
+        self,
+        aggregate: str = "__count",
+        domain: Any = None,
+        date: str | None = None,
+        period: Sequence[str] | None = None,
+        previous: Sequence[str] | None = None,
+    ) -> dict[str, Any]:
+        """``{"value": number}``: an ``aggregate`` (as :meth:`read_group` takes them) of the
+        records of ``domain``. With ``date`` (a date field) and ``period``, a ``[from,
+        until)`` pair, that of the records of the period, and with ``previous``, the pair of
+        an earlier period, also its number (``"previous"``), all in one query."""
+        if date is None:
+            row = self.read_group(domain, [], [aggregate])[0]
+            return {"value": row[aggregate]}
+        for pair in (period, previous):
+            if not isinstance(pair, list | tuple | None) or (pair is not None and len(pair) != 2):
+                raise ValueError("a period is a pair of dates: its start and the end after it")
+        if not period:
+            raise ValueError("a date field needs a period")
+        periods = {"value": period} | ({"previous": previous} if previous else {})
+        return self._aggregate_periods(domain, aggregate, date, periods)
 
     @api.readonly
     def read_group_spec(

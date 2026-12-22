@@ -6,5 +6,7 @@ export default defineConfig({
     include: ["packages/*/test/**/*.test.{ts,tsx}"],
     environment: "jsdom",
     setupFiles: ["./vitest.setup.ts"],
+    // rendering a whole view takes seconds on a busy machine
+    testTimeout: 20_000,
   },
 });

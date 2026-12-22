@@ -68,6 +68,7 @@ export const ChevronRightIcon = make("chevron-right", <path d="m9.5 6 6 6-6 6" /
 export const ChevronLeftIcon = make("chevron-left", <path d="m14.5 6-6 6 6 6" />);
 export const ChevronDownIcon = make("chevron-down", <path d="m6 9.5 6 6 6-6" />);
 export const ChevronUpIcon = make("chevron-up", <path d="m6 14.5 6-6 6 6" />);
+export const ArrowDownIcon = make("arrow-down", <path d="M12 5v14M6 13l6 6 6-6" />);
 export const ArrowUpIcon = make("arrow-up", <path d="M12 19V5M6 11l6-6 6 6" />);
 export const ArrowRightIcon = make("arrow-right", <path d="M5 12h14M13 6l6 6-6 6" />);
 export const ExternalIcon = make("external", <path d="M14 5h5v5M19 5l-8 8M10 6H6.5A1.5 1.5 0 0 0 5 7.5v10A1.5 1.5 0 0 0 6.5 19h10a1.5 1.5 0 0 0 1.5-1.5V14" />);
@@ -276,6 +277,20 @@ export const TableIcon = make(
     <path d="M4 10h16M4 14.500h16M10 10v9" />
   </>,
 );
+export const ColumnsIcon = make(
+  "columns",
+  <>
+    <rect x="4" y="5" width="16" height="14" rx="2.5" />
+    <path d="M9.4 5v14M14.7 5v14" />
+  </>,
+);
+export const ArchiveIcon = make(
+  "archive",
+  <>
+    <rect x="4" y="5" width="16" height="4.5" rx="1.5" />
+    <path d="M5.5 9.5v8A1.5 1.5 0 0 0 7 19h10a1.5 1.5 0 0 0 1.5-1.5v-8M10 13h4" />
+  </>,
+);
 export const FlipIcon = make("flip", <path d="M7.5 4.5 4 8l3.5 3.500M4 8h12M16.5 12.5 20 16l-3.5 3.500M20 16H8" />);
 export const ExpandIcon = make("expand", <path d="m7.5 9 4.5-4.500L16.5 9M7.5 15l4.5 4.5 4.5-4.5" />);
 export const ICONS = {
@@ -314,6 +329,8 @@ export const ICONS = {
   graph: BarChartIcon,
   dashboard: DashboardIcon,
   table: TableIcon,
+  columns: ColumnsIcon,
+  archive: ArchiveIcon,
   spark: SparkIcon,
   tag: TagIcon,
   box: BoxIcon,

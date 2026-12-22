@@ -16,14 +16,17 @@ and receives::
 ``subscribe`` replaces the channels followed; only those the user may follow are kept
 (``sys.bus._check_channels``), and the session is checked again each time. With ``last``,
 messages after that id still in the bus are sent first, so a client that reconnects misses
-nothing; without it (or ``null``) the connection starts from now. Errors close the connection with code 4401 (not authenticated), 4403 (forbidden),
-4404 (no database) or 4400 (malformed frame).
+nothing; without it (or ``null``) the connection starts from now. A message may come twice and
+after one with a higher id: clients skip the ids they have seen. Errors close the connection
+with code 4401 (not authenticated), 4403 (forbidden), 4404 (no database) or 4400 (malformed
+frame).
 """
 
 from __future__ import annotations
 
 import asyncio
 import logging
+from collections.abc import Callable
 from typing import TYPE_CHECKING, Any
 from urllib.parse import urlsplit
 
@@ -80,16 +83,25 @@ def _authenticate(server: Server, ws: WebSocket, registry: Registry) -> tuple[in
 
 
 def _subscribe(
-    server: Server, ws: WebSocket, registry: Registry, channels: list[str], last: int | None
+    server: Server,
+    ws: WebSocket,
+    registry: Registry,
+    channels: list[str],
+    last: int | None,
+    follow: Callable[[list[str]], None],
 ) -> tuple[list[str], list[dict[str, Any]], int]:
-    """Check the session and the channels; returns (allowed, backlog, last id)."""
+    """Check the session and the channels, and ``follow`` those allowed; returns (allowed,
+    backlog, last id). The backlog is read once they are followed, in a transaction of its own:
+    a message committed meanwhile comes twice rather than never."""
     from modora.orm import Environment
 
     uid, context = _authenticate(server, ws, registry)
     with registry.cursor() as cr:
-        bus = Environment(cr, uid, context)["sys.bus"]
-        result = bus.poll(channels, last)
-        return result["channels"], result["messages"], result["last"]
+        allowed = Environment(cr, uid, context)["sys.bus"]._check_channels(channels)
+    follow(allowed)
+    with registry.cursor() as cr:
+        messages, top = Environment(cr, uid, context)["sys.bus"]._since(allowed, last)
+    return allowed, messages, top
 
 
 async def serve_websocket(server: Server, ws: WebSocket) -> None:
@@ -145,11 +157,10 @@ async def serve_websocket(server: Server, ws: WebSocket) -> None:
                 raise _Closed(4400, 'Expected {"subscribe": [channels], "last": id}')
             try:
                 allowed, backlog, top = await run_in_threadpool(
-                    _subscribe, server, ws, registry, requested, last
+                    _subscribe, server, ws, registry, requested, last, subscription.update
                 )
             except HTTPError as exc:
                 raise _Closed(4401 if exc.status == 401 else 4403, str(exc)) from None
-            subscription.update(allowed)
             await ws.send_text(_dumps({"event": "subscribed", "channels": allowed, "last": top}))
             if backlog:
                 queue.put_nowait(backlog)

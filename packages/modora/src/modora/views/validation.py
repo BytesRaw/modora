@@ -8,6 +8,7 @@ method that is not public. The message names the view and the path to the faulty
 
 from __future__ import annotations
 
+import re
 from collections.abc import Mapping
 from typing import TYPE_CHECKING, Any
 
@@ -37,21 +38,39 @@ _CONTENT = {
     "pivot": {"field"},
     "graph": {"field"},
     "calendar": {"field"},
+    "activity": {"field"},
+    "dashboard": {"kpi", "tile"},
 }  # fmt: skip
 _LEAVES = {"button", "separator", "label", "filter", "group_by", "chatter", "custom_fields",
-           "stat_button"}  # fmt: skip
-_NAMED = {"field", "group", "notebook", "page", "separator", "div", "filter", "group_by"}
+           "stat_button", "kpi"}  # fmt: skip
+_NAMED = {
+    "kpi",
+    "tile",
+    "field",
+    "group",
+    "notebook",
+    "page",
+    "separator",
+    "div",
+    "filter",
+    "group_by",
+}
 
 _ATTRS: dict[str, set[str]] = {
     "list": {"string", "editable", "default_order", "create", "delete", "limit", "class"},
     "form": {"string", "create", "edit", "delete", "class", "settings"},
     "search": {"string"},
     "kanban": {"string", "default_group_by", "default_order", "quick_create", "create", "limit",
-               "class"},
+               "progress", "sum", "class"},
     "pivot": {"string", "default_order"},
     "graph": {"string", "type", "stacked", "cumulative"},
     "calendar": {"string", "date_start", "date_stop", "all_day", "color", "mode", "create",
                  "edit", "delete", "quick_create", "limit"},
+    "activity": {"string", "limit"},
+    "dashboard": {"string"},
+    "kpi": {"name", "string", "model", "domain", "measure", "aggregate", "date", "period",
+            "good", "icon", "action"},
+    "tile": {"name", "string", "model", "domain", "date", "last", "width", "action"},
     "button": {"name", "string", "type", "class", "icon", "invisible", "context", "confirm",
                "help"},
     "stat_button": {"name", "string", "type", "icon", "count", "invisible", "context", "help"},
@@ -77,6 +96,7 @@ _FIELD_EXTRA = {
     "search": {"operator", "filter_domain"},
     "kanban": {"class"},
     "calendar": {"filter"},
+    "activity": set(),
 }
 # the fields of pivot and graph views are groupings and measures, not shown values
 _GROUPED_FIELD_ATTRS = {"name", "string", "role", "interval", "aggregate"}
@@ -87,7 +107,7 @@ _EXPRESSIONS = {"invisible", "readonly", "required", "column_invisible"}
 _DOMAINS = {"domain", "filter_domain"}
 _BOOLEANS = {"create", "delete", "edit", "quick_create", "nolabel", "settings", "stacked",
              "cumulative", "filter"}  # fmt: skip
-_POSITIVE = {"limit", "col"}
+_POSITIVE = {"limit", "col", "width"}
 _CHOICES = {
     "editable": ("top", "bottom"),
     "optional": ("show", "hide"),
@@ -95,7 +115,10 @@ _CHOICES = {
     "interval": ("year", "quarter", "month", "week", "day"),
     "aggregate": ("sum", "avg", "min", "max"),
     "mode": ("month", "week", "day"),
+    "period": ("day", "week", "month", "quarter", "year"),
+    "good": ("up", "down"),
 }
+_LAST = re.compile(r"[1-9][0-9]{0,3} (day|week|month|quarter|year)s?")
 _CHART_TYPES = ("bar", "line", "pie")
 _ROLES = {"pivot": ("row", "column", "measure"), "graph": ("group", "measure")}
 _NUMERIC = {"integer", "float", "monetary"}
@@ -178,8 +201,18 @@ class _Validator:
                 self.expression(path, name, value, model, view_type)
         if node.tag == "kanban" and "default_group_by" in node.attrs:
             self.groupable(model, node.attrs["default_group_by"], path)
+        if node.tag == "kanban" and "progress" in node.attrs:
+            field = self.field(model, node.attrs["progress"], path)
+            if field.type != "selection" or not field.store:
+                raise self.fail(path, "progress is a stored selection field")
+        if node.tag == "kanban" and "sum" in node.attrs:
+            field = self.field(model, node.attrs["sum"], path)
+            if field.type not in _NUMERIC or not field.store:
+                raise self.fail(path, "sum is a stored number field")
         if node.tag == "calendar":
             self.calendar(node, model, path)
+        if node.tag == "activity" and not hasattr(model, "activity_board"):
+            raise self.fail(path, f"{model._name} has no activities (inherit mail.thread)")
         if node.tag == "pivot" and "default_order" in node.attrs:
             name, _, direction = node.attrs["default_order"].partition(" ")
             if name != "__count" and self.field(model, name, path).type not in _NUMERIC:
@@ -223,6 +256,8 @@ class _Validator:
                 self.field(self.parent_model, name[7:], path)
             elif name in ("uid", "today") or (name == "self" and view_type == "search"):
                 continue
+            elif view_type == "dashboard":
+                raise self.fail(path, f"{attr}: a dashboard has no record field {name!r}")
             elif view_type == "search":
                 raise self.fail(path, f"{attr}: a search view has no record field {name!r}")
             elif name not in model._fields:
@@ -265,6 +300,11 @@ class _Validator:
             raise self.fail(path, "<stat_buttons> holds <stat_button> nodes, and only those")
         if (tag == "page") != (parent.tag == "notebook"):
             raise self.fail(path, "<notebook> holds <page> nodes, and only those")
+        if tag in ("kpi", "tile") and "model" in node.attrs:
+            found = model.pool.models.get(node.attrs["model"])  # type: ignore[attr-defined]
+            if found is None:
+                raise self.fail(path, f"unknown model {node.attrs['model']!r}")
+            model = found
         self.attributes(node, view_type, model, path)
         name = node.attrs.get("name")
         if tag in _NAMED and isinstance(name, str):
@@ -285,10 +325,41 @@ class _Validator:
             self.field(model, node.attrs.get("for"), path)
         elif tag == "group_by":
             self.groupable(model, node.attrs.get("field"), path)
+        elif tag in ("kpi", "tile"):
+            self.tile(node, model, path)
+            return
         elif tag == "filter" and "string" not in node.attrs:
             raise self.fail(path, "a filter needs a string")
         for child in node.children:
             self.node(child, node, model, view_type, f"{path} > {_label(child)}", names)
+
+    def tile(self, node: Node, model: type[BaseModel], path: str) -> None:
+        """A number or a view of a dashboard, of the records of ``model``."""
+        attrs = node.attrs
+        if "date" in attrs:
+            field = self.field(model, attrs["date"], path)
+            if field.type not in ("date", "datetime") or not field.store:
+                raise self.fail(path, "date is a stored date or datetime field")
+        if node.tag == "kpi":
+            if "measure" in attrs:
+                field = self.field(model, attrs["measure"], path)
+                if field.type not in _NUMERIC or not field.column:
+                    raise self.fail(path, "measure is a stored number field")
+            elif "aggregate" in attrs:
+                raise self.fail(path, "aggregate needs a measure")
+            if "period" in attrs and "date" not in attrs:
+                raise self.fail(path, "period needs a date field")
+            return
+        if ("last" in attrs) != ("date" in attrs):
+            raise self.fail(path, "date and last go together (the records of the last months)")
+        if "last" in attrs and not _LAST.fullmatch(attrs["last"]):
+            raise self.fail(path, "last is a number of days, weeks, months, quarters or years")
+        if attrs.get("width", 1) > 4:
+            raise self.fail(path, "a tile is at most 4 columns wide")
+        if len(node.children) != 1 or node.children[0].tag not in ("graph", "pivot", "list"):
+            raise self.fail(path, "a tile holds one graph, pivot or list")
+        view = node.children[0]
+        self.check(view, model, view.tag, f"{path} > {view.tag}")
 
     def field_node(self, node: Node, model: type[BaseModel], view_type: str, path: str) -> None:
         field = self.field(model, node.attrs.get("name"), path)
@@ -304,7 +375,7 @@ class _Validator:
             raise self.fail(path, f"filter needs one of {', '.join(sorted(_FILTERS))}")
         if not node.children:
             return
-        if field.type not in _X2MANY or view_type in ("list", "search", "calendar"):
+        if field.type not in _X2MANY or view_type in ("list", "search", "calendar", "activity"):
             raise self.fail(
                 path, "only One2many and Many2many fields of forms and kanban views hold subviews"
             )

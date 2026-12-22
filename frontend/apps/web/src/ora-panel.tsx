@@ -8,7 +8,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { type ChatData, chatKey, PANEL_KEY, type PanelInfo, type Proposed, setBusy, setState, state, useScreen } from "./ora";
 
-export default function Panel({ info, chatId }: { info: PanelInfo; chatId: number | null }) {
+export default function Panel({ info, chatId, ask }: { info: PanelInfo; chatId: number | null; ask?: string }) {
   const session = useSession();
   const client = useQueryClient();
   const navigate = useNavigate();
@@ -71,8 +71,8 @@ export default function Panel({ info, chatId }: { info: PanelInfo; chatId: numbe
     inputRef.current?.focus();
   }, [chatId]);
 
-  const send = async () => {
-    const question = text.trim();
+  const send = async (asked = text) => {
+    const question = asked.trim();
     if (!question || running) return;
     setError(null);
     setSending(true);
@@ -100,6 +100,14 @@ export default function Panel({ info, chatId }: { info: PanelInfo; chatId: numbe
       setSending(false);
     }
   };
+
+  // a question from the palette is asked at once, in the new chat it opened
+  useEffect(() => {
+    if (!ask || chatId !== null) return;
+    setState({ ask: undefined });
+    void send(ask);
+    // `send` changes with every render, the question once
+  }, [ask, chatId]);
 
   const decide = async (action: Proposed, method: "approve" | "decline") => {
     setError(null);

@@ -462,6 +462,8 @@ class Server:
                 if live.stale(registry, signals):
                     live.sync(registry, cr)  # another process changed custom fields or hooks
                 req.cr = cr
+                # the page asking: it is not told of its own changes (modora.orm.events)
+                cr.client = (req.httprequest.headers.get("x-modora-client") or "")[:64] or None
                 self._authenticate(req, endpoint)
                 if req.api_read_only and req.method not in SAFE_METHODS:
                     handler = getattr(endpoint.controller, endpoint.name, None)
@@ -605,6 +607,8 @@ class Server:
                 "message": info.message,
                 "status": info.status,
             }
+            if info.data is not None:
+                error["data"] = info.data
             if self.debug and not info.expected:
                 error["debug"] = "".join(traceback.format_exception(exc))
             return json_response({"error": error}, status=info.status, headers=headers)

@@ -49,6 +49,7 @@ class Contact(models.Model):
     _order = "name, id"
     _custom_fields = True
     _personal_data = True
+    _search_fields = ("name", "email", "phone", "mobile", "ref", "tax_id")
     _duplicate_keys: ClassVar[dict[str, str]] = {
         "email": "email",
         "phone": "phone",

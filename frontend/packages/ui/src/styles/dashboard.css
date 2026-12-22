@@ -1,0 +1,182 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/* Dashboards: numbers in a row, then charts and lists on a grid (PLAN P13.5). */
+.md-dash {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  container-type: inline-size;
+}
+.md-dash-numbers {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr));
+  gap: 12px;
+}
+.md-dash-tiles {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+.md-dash-tile {
+  min-width: 0;
+  padding: 16px 18px;
+  border: 0;
+  border-radius: var(--md-radius-xl);
+  background: var(--md-surface);
+  box-shadow: var(--md-raised);
+  color: var(--md-text);
+  font: inherit;
+  text-align: left;
+}
+.md-dash-wide-1 {
+  grid-column: span 1;
+}
+.md-dash-wide-2 {
+  grid-column: span 2;
+}
+.md-dash-wide-3 {
+  grid-column: span 3;
+}
+.md-dash-wide-4 {
+  grid-column: span 4;
+}
+@container (max-width: 1000px) {
+  .md-dash-tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .md-dash-wide-3,
+  .md-dash-wide-4 {
+    grid-column: span 2;
+  }
+}
+@container (max-width: 620px) {
+  .md-dash-tiles {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .md-dash-tile {
+    grid-column: auto;
+  }
+}
+
+/* ---------------------------------------------------------------- numbers */
+.md-kpi {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  cursor: pointer;
+}
+.md-kpi:disabled {
+  cursor: default;
+}
+.md-kpi:hover:not(:disabled) {
+  background: var(--md-hover);
+}
+.md-kpi-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--md-muted);
+  font-size: var(--md-text-sm);
+  font-weight: 600;
+}
+.md-kpi-value {
+  overflow-wrap: anywhere;
+  font-size: 1.75rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+.md-kpi[aria-busy] .md-kpi-value {
+  color: var(--md-muted);
+}
+.md-kpi-error {
+  color: var(--md-danger-text);
+  font-size: var(--md-text-sm);
+}
+.md-kpi-change {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 8px;
+  color: var(--md-muted);
+  font-size: var(--md-text-sm);
+}
+.md-kpi-delta {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-weight: 650;
+}
+.md-kpi-good .md-kpi-delta {
+  color: var(--md-success-text);
+}
+.md-kpi-bad .md-kpi-delta {
+  color: var(--md-danger-text);
+}
+
+/* ---------------------------------------------------------------- views */
+.md-dash-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 12px;
+  margin: 0 0 12px;
+  font-size: var(--md-text-md, 1rem);
+  font-weight: 650;
+}
+.md-dash-title button,
+.md-dash-list td button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.md-dash-title button:hover,
+.md-dash-list td button:hover {
+  color: var(--md-primary-strong);
+}
+.md-dash-last {
+  color: var(--md-muted);
+  font-size: var(--md-text-sm);
+  font-weight: 500;
+}
+.md-dash-list {
+  overflow-x: auto;
+}
+.md-dash-list table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.md-dash-list th {
+  color: var(--md-muted);
+  font-size: var(--md-text-sm);
+  font-weight: 600;
+  text-align: left;
+}
+.md-dash-list th,
+.md-dash-list td {
+  padding: 8px 8px 8px 0;
+  border-bottom: 1px solid var(--md-border);
+}
+.md-dash-list tr:last-child td {
+  border-bottom: 0;
+}
+.md-dash-list td button {
+  font-weight: 600;
+}
+.md-dash-list .md-dash-number {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.md-dash-tile .md-pivot-scroll {
+  max-height: 320px;
+}
+/* a pivot in a tile: narrower, and one measure needs no name of its own on every column */
+.md-dash-tile .md-pivot .md-pivot-label,
+.md-dash-tile .md-pivot .md-pivot-toggle,
+.md-dash-tile .md-pivot .md-pivot-cell {
+  padding-inline: 4px;
+  font-size: var(--md-text-sm);
+}

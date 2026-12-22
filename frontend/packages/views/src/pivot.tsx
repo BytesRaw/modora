@@ -37,7 +37,7 @@ interface PivotState {
   from: string;
 }
 
-export function PivotView(props: AnalysisProps) {
+export function PivotView(props: AnalysisProps & { /** The table alone: a tile of a dashboard. */ compact?: boolean }) {
   const { model, arch, fields, domain, context, groupBy, title, onDrill } = props;
   const toast = useToast();
   const available = useMemo(() => availableMeasures(arch, fields), [arch, fields]);
@@ -49,7 +49,7 @@ export function PivotView(props: AnalysisProps) {
     const by = name ? available.find((one) => one.field === name || one.key === name) : undefined;
     return { rows, columns, measures, loads: [firstLoad(rows, columns)], closed: [], sort: by ? { measure: by.key, column: [], desc: direction === "desc" } : null, from: groupBy.join() };
   };
-  const [state, setState] = useKept<PivotState>("pivot", start);
+  const [state, setState] = useKept<PivotState>(props.compact ? `pivot:${title}` : "pivot", start);
   // another grouping in the search: the rows follow it
   useEffect(() => {
     if (state.from !== groupBy.join()) setState((before) => ({ ...start(), measures: before.measures }));
@@ -143,7 +143,7 @@ export function PivotView(props: AnalysisProps) {
 
   return (
     <div className="md-analysis">
-      <div className="md-analysis-bar">
+      {props.compact ? null : <div className="md-analysis-bar">
         <MeasureMenu available={available} chosen={state.measures} onChange={(keys) => setState((before) => ({ ...before, measures: keys, sort: before.sort && keys.includes(before.sort.measure) ? before.sort : null }))} />
         <GroupingChips
           label="Rows"
@@ -176,7 +176,7 @@ export function PivotView(props: AnalysisProps) {
             Download
           </Button>
         </span>
-      </div>
+      </div>}
       {empty ? (
         <EmptyState title="No records" />
       ) : (

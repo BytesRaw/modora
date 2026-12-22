@@ -260,6 +260,44 @@ def test_calendar(registry: Registry) -> None:
     fails(registry, ui.calendar(ui.div(), date_start="date"), "not allowed in a calendar view")
 
 
+def test_kanban_columns(registry: Registry) -> None:
+    card = ui.field("name")
+    check(registry, ui.kanban(card, default_group_by="customer_id", sum="amount_total",
+                              progress="state", quick_create=False))  # fmt: skip
+    fails(registry, ui.kanban(card, sum="name"), "sum is a stored number field")
+    fails(registry, ui.kanban(card, progress="amount_total"), "progress is a stored selection")
+
+
+def test_dashboard(registry: Registry) -> None:
+    graph = ui.graph(ui.field("date"), ui.field("amount_total", role="measure"))
+    check(
+        registry,
+        ui.dashboard(
+            ui.kpi("Orders"),
+            ui.kpi("Revenue", measure="amount_total", date="date", period="year", good="down",
+                   domain="[('customer_id', '!=', False), ('id', '!=', uid)]", action="shop.all"),
+            ui.kpi("Contacts", model="contact.contact"),
+            ui.tile("By month", graph, date="date", last="12 months", width=2),
+            ui.tile("Names", ui.list(ui.field("name"), limit=5), model="contact.contact"),
+        ),
+    )  # fmt: skip
+    # each is checked against its own model
+    wrong = ui.tile("X", ui.list(ui.field("amount_total")), model="contact.contact")
+    fails(registry, ui.dashboard(wrong), r"contact\.contact has no field 'amount_total'")
+    fails(registry, ui.dashboard(ui.kpi("X", model="no.model")), "unknown model 'no.model'")
+    fails(registry, ui.dashboard(ui.kpi("X", measure="name")), "measure is a stored number field")
+    fails(registry, ui.dashboard(ui.kpi("X", aggregate="avg")), "aggregate needs a measure")
+    fails(registry, ui.dashboard(ui.kpi("X", period="week")), "period needs a date field")
+    fails(registry, ui.dashboard(ui.kpi("X", date="name")), "date is a stored date or datetime")
+    fails(registry, ui.dashboard(ui.kpi("X", domain="[('id', '=', name)]")), "no record field")
+    fails(registry, ui.dashboard(ui.tile("X", graph, date="date")), "date and last go together")
+    fails(registry, ui.dashboard(ui.tile("X", graph, date="date", last="soon")), "last is a")
+    fails(registry, ui.dashboard(ui.tile("X", graph, width=5)), "at most 4 columns")
+    fails(registry, ui.dashboard(ui.tile("X")), "a tile holds one graph, pivot or list")
+    fails(registry, ui.dashboard(ui.tile("X", ui.form())), "a tile holds one graph, pivot or list")
+    fails(registry, ui.dashboard(ui.field("name")), "not allowed in a dashboard view")
+
+
 def test_pivot_and_graph(registry: Registry) -> None:
     check(
         registry,

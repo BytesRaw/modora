@@ -20,15 +20,28 @@ contrast) in their profile or the user menu.
 ## Finding your way
 
 The home screen shows the apps, and an app's menus are in the sidebar. `Ctrl+K` (`⌘K` on a
-Mac), or the magnifier in the top bar, finds any menu of any app: type a part of its name, or
-of the menus above it ("contact tags"), and press Enter. `Ctrl+Enter` opens it in a new tab.
+Mac), or the magnifier in the top bar, finds anything you may open:
+
+* a menu of any app, by a part of its name or of the menus above it ("contact tags");
+* a record, by a part of what it is known by: a contact by name, email, phone, reference or tax
+  ID. Type three letters or more; several words narrow the search;
+* before you type, the records you opened last;
+* with the assistant installed, the last row asks Ora what you typed.
+
+Enter opens the marked row, `Ctrl+Enter` opens it in a new tab.
 
 ## Lists, boards and forms
 
-A list shows records in rows. Rows can be selected, edited in place and grouped, and the
-search bar holds filters, groupings and saved searches. A board (kanban) shows records as
+A list shows records in rows. Rows can be selected and grouped, and the search bar holds
+filters, groupings and saved searches. Select some rows (or all the search finds) to change one
+field on all of them, run one of the model's actions, archive or delete them. The columns button
+chooses the columns, and your choice stays. In lists that allow it, a click edits the row: Enter
+saves it and goes to the next one, Escape gives the changes up, and New adds a row. A board (kanban) shows records as
 cards in columns; cards move between columns by mouse, by touch (hold, then drag) or by
-keyboard (Space lifts a card, the arrow keys move it, Space drops it).
+keyboard (Space lifts a card, the arrow keys move it, Space drops it). A column shows how many
+cards it has and, where the view asks for it, their total and a bar of their progress. It loads
+its cards a page at a time, folds to a strip that stays folded for you, and its New button adds a
+card with just a name.
 
 ```{image} ../_static/screens/contacts-list-light.png
 :alt: The contacts list with the search bar, the view switcher and the import and export buttons.
@@ -64,6 +77,11 @@ buttons of the view. Records with a chatter show it beside the sheet on wide scr
 below it on narrow ones: messages, team notes and activities. If you may see a record but not
 change it, its form is there to read: the fields cannot be edited and there is nothing to save.
 
+Others may work on the same records. What they change shows in your open lists and forms by
+itself. Beside the name of a record you see who else has it open. If somebody saves it while you
+are editing, your save waits: you see what they changed, and choose to save your fields too, to
+take their version, or to go on editing.
+
 ```{image} ../_static/screens/contact-form-light.png
 :alt: A contact's form: the title, the action bar, the smart buttons and the fields in two columns.
 ```
@@ -79,6 +97,14 @@ only when the user approves it. See [Ora](ai.md) for setting it up.
 ```
 
 ## Notifications, profile and settings
+
+A **dashboard** shows numbers, charts and short lists on one page. A number tells how it changed
+against the same days of the month (or week, or year) before. Click a number, a bar or a title to
+list the records behind it, and use the browser's Back button to return.
+
+The **activity view** (the clock among a screen's views) lists the records with something to
+do, the most urgent first, with a column per kind of activity. A cell says when the next one is
+due: open it to finish it with a word on how it went, change it, or plan another.
 
 The bell holds the inbox (mentions, messages on followed records) and the user's
 activities, grouped by app. New items arrive as short banners at the top right. The profile

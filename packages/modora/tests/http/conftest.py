@@ -78,9 +78,14 @@ WEBSHOP = {
                     self.notes = "bulk"
                     return {"warning": {"title": "Bulk", "message": "Large quantity"}}
 
+            @api.batch_action("Mark as done", icon="check", confirm="Done?", sequence=1)
             def action_done(self):
                 self.write({"state": "done"})
                 return True
+
+            @api.batch_action("Audit", groups="base.group_admin", access="read")
+            def action_audit(self):
+                return len(self)
 
             def find_drafts(self):
                 return self.search([("state", "=", "draft")])

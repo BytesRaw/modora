@@ -21,7 +21,6 @@ import {
   Menu,
   PlusIcon,
   SegmentedControl,
-  TextInput,
   useConfirm,
   useToast,
   ViewSkeleton,
@@ -57,6 +56,7 @@ import {
   weekBars,
 } from "./calendar-data";
 import { Field } from "./field";
+import { QuickCreate } from "./quick-create";
 
 export interface CalendarViewProps {
   model: string;
@@ -594,43 +594,6 @@ function Card({ anchor, onClose, title, when, children }: { anchor: DOMRect; onC
         </Popover.Content>
       </Popover.Portal>
     </Popover.Root>
-  );
-}
-
-function QuickCreate({ label, onCreate, onForm }: { label: string; onCreate: (name: string) => Promise<void>; onForm: (name: string) => void }) {
-  const [name, setName] = useState("");
-  const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
-  return (
-    <form
-      onSubmit={async (event) => {
-        event.preventDefault();
-        if (!name.trim() || busy) return;
-        setBusy(true);
-        try {
-          await onCreate(name.trim());
-        } catch (err) {
-          // a field the form has and a name does not fill
-          setError(err instanceof Error ? err.message : String(err));
-          setBusy(false);
-        }
-      }}
-    >
-      <TextInput aria-label={label} placeholder={label} value={name} onChange={(event) => setName(event.target.value)} autoFocus />
-      {error ? (
-        <p className="md-cal-error" role="alert">
-          {error}
-        </p>
-      ) : null}
-      <div className="md-cal-actions">
-        <Button type="submit" variant="primary" disabled={!name.trim() || busy}>
-          Create
-        </Button>
-        <Button variant="quiet" onClick={() => onForm(name.trim())}>
-          More options
-        </Button>
-      </div>
-    </form>
   );
 }
 

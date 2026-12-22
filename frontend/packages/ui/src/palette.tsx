@@ -4,7 +4,7 @@
  * Escape or the close button closes. What it finds is up to the caller, which follows the text. */
 
 import * as RadixDialog from "@radix-ui/react-dialog";
-import { type ReactNode, useEffect, useId, useRef, useState } from "react";
+import { Fragment, type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { highlight } from "./combobox";
 import { CloseIcon, SearchIcon } from "./icons";
 
@@ -14,6 +14,8 @@ export interface PaletteItem {
   /** Where it is, shown quietly after the label. */
   detail?: string;
   icon?: ReactNode;
+  /** A heading over the first item of each group; the items of a group follow each other. */
+  group?: string;
 }
 
 export interface CommandPaletteProps {
@@ -97,8 +99,9 @@ function Search({ label, placeholder, text, onTextChange, items, onSelect, empty
       </div>
       <div className="md-palette-list" role="listbox" id={id} aria-label={label} ref={list}>
         {items.map((item, i) => (
+          <Fragment key={item.key}>
+          {item.group && item.group !== items[i - 1]?.group ? <div className="md-palette-group" role="presentation">{item.group}</div> : null}
           <div
-            key={item.key}
             id={`${id}-${i}`}
             role="option"
             aria-selected={i === at}
@@ -108,8 +111,9 @@ function Search({ label, placeholder, text, onTextChange, items, onSelect, empty
           >
             {item.icon}
             <span className="md-palette-label">{highlight(item.label, text)}</span>
-            {item.detail ? <span className="md-palette-detail">{item.detail}</span> : null}
+            {item.detail ? <span className="md-palette-detail">{highlight(item.detail, text)}</span> : null}
           </div>
+          </Fragment>
         ))}
       </div>
       {items.length ? null : (

@@ -47,16 +47,21 @@ export const screen = {
 
 const CHANGED = "modora:records-changed";
 
-/** Tell the views that records of `models` changed (they reload). */
-export function recordsChanged(models: string[]): void {
+/** Tell the views that records of `models` changed (they reload). For changes of other users,
+ * `ids` are the records concerned, or `null` when there are too many to list. */
+export function recordsChanged(models: string[], ids?: number[] | null): void {
   if (typeof window === "undefined" || !models.length) return;
-  window.dispatchEvent(new CustomEvent(CHANGED, { detail: { models } }));
+  window.dispatchEvent(new CustomEvent(CHANGED, { detail: { models, ids } }));
 }
 
-/** Follow changes made outside the view; returns a function that stops following. */
-export function onRecordsChanged(handler: (models: string[]) => void): () => void {
+/** Follow changes made outside the view; returns a function that stops following. The handler
+ * gets the models, and `ids` when others made the change (see {@link recordsChanged}). */
+export function onRecordsChanged(handler: (models: string[], ids?: number[] | null) => void): () => void {
   if (typeof window === "undefined") return () => {};
-  const listener = (event: Event) => handler((event as CustomEvent<{ models: string[] }>).detail.models);
+  const listener = (event: Event) => {
+    const { models, ids } = (event as CustomEvent<{ models: string[]; ids?: number[] | null }>).detail;
+    handler(models, ids);
+  };
   window.addEventListener(CHANGED, listener);
   return () => window.removeEventListener(CHANGED, listener);
 }

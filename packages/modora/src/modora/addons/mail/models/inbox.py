@@ -140,14 +140,19 @@ class MailInbox(models.Model):
     @api.model
     @api.readonly
     def load(self, limit: int = 30, unread_only: bool = False) -> dict[str, Any]:
-        """The current user's latest items and unread count."""
+        """The current user's latest items and unread count (``unread_due``: how many of the
+        unread ones are notices of activities still to do)."""
         domain: list[Any] = [("user_id", "=", self.env.uid)]
         if unread_only:
             domain.append(("is_read", "=", False))
         su = self.sudo()
         items = su.search(domain, limit=max(1, min(int(limit), 200)))
+        unread = [("user_id", "=", self.env.uid), ("is_read", "=", False)]
         return {
-            "unread": su.search_count([("user_id", "=", self.env.uid), ("is_read", "=", False)]),
+            "unread": su.search_count(unread),
+            "unread_due": su.search_count(
+                [*unread, ("kind", "=", "activity"), ("activity_id", "!=", False)]
+            ),
             "items": [
                 {
                     "id": item.id,
@@ -171,6 +176,15 @@ class MailInbox(models.Model):
     def unread_count(self) -> int:
         """How many items of the current user are unread."""
         return self.sudo().search_count([("user_id", "=", self.env.uid), ("is_read", "=", False)])
+
+    @api.private
+    def _settle(self, activity_ids: list[int]) -> None:
+        """Mark the items about these activities read: they are done, or gone."""
+        items = self.sudo().search([("activity_id", "in", activity_ids), ("is_read", "=", False)])
+        if items:
+            users = items.mapped("user_id").ids
+            items.write({"is_read": True})
+            self._push_counts(users)
 
     def mark_read(self) -> bool:
         """Mark the current user's items read."""
