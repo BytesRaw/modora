@@ -11,6 +11,8 @@ import sqlalchemy as sa
 from starlette.websockets import WebSocketDisconnect
 
 from modora.bus import BusHub
+from modora.orm import fields
+from modora.presence import GRACE, beat
 from modora.tests import assert_query_count
 
 
@@ -165,3 +167,69 @@ def test_gc_deletes_old_messages(databases):
         assert _count(registry, "test:gc") == 1
         assert env["sys.bus"]._gc(timedelta(seconds=-60)) >= 1
     assert _count(registry, "test:gc") == 0
+
+
+# ---------------------------------------------------------------- presence and revocation
+def _states(registry) -> dict[str, str]:
+    with registry.environment() as env:
+        return env["sys.presence"].who()
+
+
+def test_presence_is_one_statement_per_state_and_expires(databases):
+    registry = databases["one"]
+    demo = _user_id(databases, "demo")
+    try:
+        # a deleted user who is still connected does not stop the others
+        assert beat(registry.database, {1, demo, 999_999}, {1}) == {1: "online", demo: "away"}
+        assert _states(registry) == {"1": "online", str(demo): "away"}
+        assert beat(registry.database, {1, demo}, {1}) == {}  # nothing changed, nothing told
+        assert beat(registry.database, {demo}, {demo}) == {demo: "online"}
+        with registry.environment() as env:  # as if 1 had not been heard of for a while
+            old = fields.Datetime.now() - GRACE - timedelta(seconds=5)
+            env["sys.presence"].search([("user_id", "=", 1)]).write({"seen": old, "used": old})
+        assert _states(registry) == {str(demo): "online"}
+        assert beat(registry.database, {demo}, {demo}) == {1: "offline"}
+        with registry.environment() as env:
+            told = [m.message for m in env["sys.bus"].search([("channel", "=", "presence")])]
+        assert [m["payload"] for m in told] == [
+            {"1": "online", str(demo): "away"}, {str(demo): "online"}, {"1": "offline"},
+        ]  # fmt: skip
+    finally:
+        with registry.environment() as env:
+            env["sys.presence"].search([]).unlink()
+            env["sys.bus"].search([("channel", "=", "presence")]).unlink()
+
+
+def test_websocket_tells_who_is_online(client, login, databases):
+    login(client, "demo", "demo")
+    uid = _user_id(databases, "demo")
+    with client.websocket_connect("/websocket") as ws:
+        ws.send_json({"subscribe": ["presence"]})
+        assert ws.receive_json()["channels"] == ["presence"]
+        ws.send_json({"presence": "online"})
+        [message] = ws.receive_json()["messages"]
+        assert message["type"] == "presence/changed"
+        assert message["payload"][str(uid)] == "online"
+    with databases["one"].environment() as env:
+        env["sys.presence"].search([]).unlink()
+
+
+def test_a_revoked_channel_is_heard_no_more(databases):
+    registry = databases["one"]
+    hub = BusHub(registry.database, interval=30)
+    got: dict[int, list[str]] = {1: [], 2: []}
+    for uid, received in got.items():
+        hub.subscribe(
+            ["test:room"], lambda found, r=received: r.extend(m["type"] for m in found), uid
+        )
+    try:
+        with registry.environment() as env:
+            bus = env["sys.bus"]
+            bus._send("test:room", "before")
+            bus._revoke([2], "test:room")
+            bus._send("test:room", "after")
+        hub.poll()
+        assert got == {1: ["before", "after"], 2: ["before"]}
+        assert hub.revocations == 1
+    finally:
+        hub.stop()

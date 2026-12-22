@@ -1,0 +1,6 @@
+id,name,model,group_id,operations,domain
+access_room,Rooms: own and open ones,discuss.room,base.group_user,r,"['|', ('member_ids.user_id', '=', uid), '&', ('kind', '=', 'open'), '&', '|', ('company_id', '=', False), ('company_id', 'in', company_ids), '|', ('group_ids', '=', False), ('group_ids', 'in', group_ids)]"
+access_member,Room members: of own rooms,discuss.member,base.group_user,r,"[('room_id.member_ids.user_id', '=', uid)]"
+access_message,Messages: of own rooms,discuss.message,base.group_user,r,"[('room_id.member_ids.user_id', '=', uid)]"
+access_reaction,Reactions: of own rooms,discuss.reaction,base.group_user,r,"[('message_id.room_id.member_ids.user_id', '=', uid)]"
+access_reference,Records in messages: of own rooms,discuss.reference,base.group_user,r,"[('message_id.room_id.member_ids.user_id', '=', uid)]"

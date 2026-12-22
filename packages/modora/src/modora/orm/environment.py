@@ -44,6 +44,17 @@ def _freeze(value: Any) -> Any:
     return value
 
 
+AUDIENCE = "access_audience"
+"""Context key: ids of the users an answer is for (:attr:`Environment.audience`)."""
+
+
+def _audience(value: Any) -> tuple[int, ...]:
+    """The audience in a context: it can only take rights away, so any client may send it."""
+    if not isinstance(value, list | tuple):
+        return ()
+    return tuple(sorted({uid for uid in value if type(uid) is int}))
+
+
 class NewId:
     """Id of an in-memory record (``model.new(...)``). Falsy, unique, hashable by identity.
 
@@ -140,6 +151,9 @@ class Environment(Mapping[str, "BaseModel"]):
     uid: int
     context: frozendict
     su: bool
+    audience: tuple[int, ...]
+    """Users who will see what is read here (the context's :data:`AUDIENCE`): records and
+    fields one of them may not read are out of reach, whatever the user's own rights are."""
     registry: Registry
     transaction: Transaction
 
@@ -161,6 +175,7 @@ class Environment(Mapping[str, "BaseModel"]):
             env.uid = uid
             env.context = ctx
             env.su = bool(su)
+            env.audience = _audience(ctx.get(AUDIENCE))
             env.registry = transaction.registry
             env.transaction = transaction
             transaction.envs[key] = env

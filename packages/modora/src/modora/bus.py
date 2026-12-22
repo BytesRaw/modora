@@ -7,6 +7,11 @@ short poll on SQLite), reads the messages committed since its last read, and cal
 callback of every subscriber following their channel. The WebSocket endpoint of the HTTP
 server (:mod:`modora.http.server`) subscribes one callback per connection.
 
+The hub also keeps ``sys_presence`` (who is online or away,
+:mod:`modora.addons.base.models.sys_presence`) from the connections that say so, and takes a
+channel away from the users of a ``sys.bus/revoke`` message, so someone removed from a
+conversation stops receiving it at once.
+
 Ids are taken when transactions insert their messages, just before they commit, so a message
 can become visible after one with a higher id. Each read therefore also looks again at the
 last few seconds of messages and skips the ids it already delivered.
@@ -27,6 +32,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from modora.db import Database
 from modora.db.listen import Listener
 from modora.orm.fields import Datetime
+from modora.presence import BEAT, beat
 
 __all__ = ["BusHub", "BusHubs", "Subscription"]
 
@@ -44,19 +50,36 @@ _TABLE = sa.table(
     sa.column("date", sa.DateTime()),
 )
 
+SILENT_AFTER = 180.0
+"""Seconds without a word from a connection after which its user no longer counts as present
+(a computer put to sleep closes nothing)."""
+
 Callback = Callable[[list[dict[str, Any]]], None]
 
 
 class Subscription:
     """The channels one subscriber follows; :meth:`update` changes them, :meth:`close` ends."""
 
-    def __init__(self, hub: BusHub, channels: Iterable[str], callback: Callback) -> None:
+    def __init__(
+        self, hub: BusHub, channels: Iterable[str], callback: Callback, uid: int | None = None
+    ) -> None:
         self.hub = hub
         self.channels = frozenset(channels)
         self.callback = callback
+        self.uid = uid
+        self.presence: str | None = None
+        self.heard = 0.0
 
     def update(self, channels: Iterable[str]) -> None:
         self.channels = frozenset(channels)
+
+    def tell(self, presence: str) -> None:
+        """What the user of this connection does: ``online`` or ``away`` (repeated now and
+        then: see :data:`SILENT_AFTER`)."""
+        changed = presence != self.presence
+        self.presence, self.heard = presence, time.monotonic()
+        if changed and self.uid is not None:
+            self.hub._presence_changed()
 
     def close(self) -> None:
         self.hub._unsubscribe(self)
@@ -77,11 +100,18 @@ class BusHub:
         self._stopping = False
         self._last = 0
         self._delivered: dict[int, float] = {}  # recently delivered ids → when
+        self.revocations = 0
+        """Counts the revocations seen: channels checked before one must be checked again."""
+        self._beat_at = 0.0
+        self._presence_told = False
 
     # ------------------------------------------------------------ subscribers
-    def subscribe(self, channels: Iterable[str], callback: Callback) -> Subscription:
-        """Call ``callback(messages)`` (in the hub thread) for messages on ``channels``."""
-        subscription = Subscription(self, channels, callback)
+    def subscribe(
+        self, channels: Iterable[str], callback: Callback, uid: int | None = None
+    ) -> Subscription:
+        """Call ``callback(messages)`` (in the hub thread) for messages on ``channels``;
+        ``uid`` is the user they are for."""
+        subscription = Subscription(self, channels, callback, uid)
         with self._lock:
             self._subscriptions.add(subscription)
             if self._thread is None or not self._thread.is_alive():
@@ -93,6 +123,13 @@ class BusHub:
             self._subscriptions.discard(subscription)
             if not self._subscriptions and self._listener is not None:
                 self._listener.wake()  # the thread notices it has nobody left and ends
+
+    def _presence_changed(self) -> None:
+        """Somebody arrived or went away: tell the others now, not at the next beat."""
+        with self._lock:
+            self._presence_told = True
+            if self._listener is not None:
+                self._listener.wake()
 
     def _start(self) -> None:
         self._stopping = False
@@ -129,9 +166,32 @@ class BusHub:
                 except Exception:
                     _logger.exception("reading the bus of %s failed", self.database.name)
                     time.sleep(min(self.interval, 1.0))
-                listener.wait()
+                self._keep_presence()
+                until_beat = self._beat_at + BEAT - time.monotonic()
+                listener.wait(max(0.05, min(self.interval, until_beat)))
         finally:
             listener.close()
+
+    def _keep_presence(self) -> None:
+        """Write who is connected here, every :data:`BEAT` seconds and when it changed (at
+        most once a second)."""
+        now = time.monotonic()
+        if now - self._beat_at < (1.0 if self._presence_told else BEAT):
+            return
+        with self._lock:
+            self._presence_told = False
+            heard = [
+                (s.uid, s.presence)
+                for s in self._subscriptions
+                if s.uid is not None and s.presence and now - s.heard < SILENT_AFTER
+            ]
+        self._beat_at = now
+        here = {uid for uid, _presence in heard if uid is not None}
+        active = {uid for uid, presence in heard if uid is not None and presence == "online"}
+        try:
+            beat(self.database, here, active)
+        except SQLAlchemyError:  # a busy SQLite file, or a database not upgraded yet
+            _logger.debug("presence of %s not written", self.database.name, exc_info=True)
 
     def poll(self) -> int:
         """Read new messages and dispatch them now; returns how many were dispatched."""
@@ -156,14 +216,32 @@ class BusHub:
             self._last = max(self._last, message["id"])
         with self._lock:
             subscriptions = list(self._subscriptions)
-        for subscription in subscriptions:
-            mine = [m for m in fresh if m["channel"] in subscription.channels]
+        from modora.addons.base.models.sys_bus import REVOKE
+
+        start = 0
+        for index, message in enumerate(fresh):
+            if message["channel"] == REVOKE:
+                self._dispatch(fresh[start:index], subscriptions)
+                self._revoke(message["payload"] or {}, subscriptions)
+                start = index + 1
+        self._dispatch(fresh[start:], subscriptions)
+        return len(fresh)
+
+    def _dispatch(self, messages: list[dict[str, Any]], subscriptions: list[Subscription]) -> None:
+        for subscription in subscriptions if messages else ():
+            mine = [m for m in messages if m["channel"] in subscription.channels]
             if mine:
                 try:
                     subscription.callback(mine)
                 except Exception:
                     _logger.exception("a bus subscriber failed")
-        return len(fresh)
+
+    def _revoke(self, payload: dict[str, Any], subscriptions: list[Subscription]) -> None:
+        self.revocations += 1
+        users, channel = set(payload.get("uids") or ()), payload.get("channel")
+        for subscription in subscriptions:
+            if subscription.uid in users and channel in subscription.channels:
+                subscription.channels -= {channel}
 
     def _max_id(self) -> int:
         try:

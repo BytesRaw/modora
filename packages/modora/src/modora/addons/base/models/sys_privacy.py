@@ -100,6 +100,9 @@ def personal_data(record: Any) -> dict[str, Any]:
                 "model": name, "description": cls._description, "field": "res_id",
                 "records": [[r.id, r.display_name] for r in found],
             })  # fmt: skip
+    for name, cls in registry.models.items():
+        if not cls._abstract:
+            references += root[name]._export_references(record._name, [record.id])
     data["references"] = references
     audit(record.env, {"event": "export", "model": record._name, "res_id": record.id,
                        "description": f"Exported the personal data of {record._name} #{record.id}"})  # fmt: skip

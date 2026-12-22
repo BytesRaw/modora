@@ -136,6 +136,9 @@ class BaseModel(ClientMethods):
     """Deleting records of the model is recorded in the audit log (``sys.audit``)."""
     _custom_fields: ClassVar[bool] = False
     """The model has a ``custom`` JSON column and takes custom fields (``sys.custom_field``)."""
+    _follow_changes: ClassVar[bool] = True
+    """Whether changes are told to the clients showing records of the model (``records:<model>``
+    on the bus). Models that announce their own changes, message by message, turn it off."""
     _personal_data: ClassVar[bool] = False
     """Records describe people: their data can be exported and erased
     (``modora.addons.base.models.sys_privacy``; implement :meth:`_erase_personal_data`)."""
@@ -484,14 +487,19 @@ class BaseModel(ClientMethods):
 
     # ================================================================ access control
     def _access_info(self, operation: str) -> tuple[bool, Node | None]:
-        """(allowed, record rule) for the current user; ``None`` rule means all records."""
+        """(allowed, record rule) for the current user; ``None`` rule means all records. With an
+        audience (:attr:`Environment.audience`), what the user and each of them may do."""
         env = self.env
         if env.su or "sys.access" not in self.pool:
             return True, None
-        key = ("access", self._name, env.uid, operation)
+        key = ("access", self._name, env.uid, operation, env.audience)
         cache = env.transaction.access_cache
         if key not in cache:
-            cache[key] = env(su=True)["sys.access"]._compute_access(self._name, env.uid, operation)
+            access = env(su=True)["sys.access"]
+            found = access._compute_access(self._name, env.uid, operation)
+            if env.audience:
+                found = access._narrow_access(found, self._name, env.audience, operation)
+            cache[key] = found
         return cache[key]
 
     @api.private
@@ -527,7 +535,7 @@ class BaseModel(ClientMethods):
         record rules once per record and user, in batches over the prefetch set.
         """
         env = self.env
-        key = ("readable", self._name, env.uid)
+        key = ("readable", self._name, env.uid, env.audience)
         verified = env.transaction.access_cache.get(key)
         if verified is None:
             verified = env.transaction.access_cache[key] = set()
@@ -595,16 +603,19 @@ class BaseModel(ClientMethods):
         env = self.env
         if env.su:
             return True
-        key = ("groups", env.uid, groups)
+        key = ("groups", env.uid, groups, env.audience)
         cache = env.transaction.access_cache
         if key not in cache:
-            group_ids = env(su=True)["sys.access"]._user_group_ids(env.uid)
+            access = env(su=True)["sys.access"]
+            group_ids = access._user_group_ids(env.uid)
             wanted: set[int] = set()
             for xml_id in groups.split(","):
                 group = env.ref(xml_id.strip(), raise_if_not_found=False)
                 if group:
                     wanted.add(group.id)
-            cache[key] = bool(wanted & group_ids)
+            cache[key] = bool(wanted & group_ids) and all(
+                wanted & access._user_group_ids(uid) for uid in env.audience
+            )
         return cache[key]
 
     def _raise_unreadable(self, field: f.Field[Any]) -> None:
@@ -1199,6 +1210,13 @@ class BaseModel(ClientMethods):
     def _erase_references(self, model_name: str, ids: list[int], texts: list[str]) -> None:
         """Called on every model when records ``ids`` of ``model_name`` are erased: remove
         this model's copies of ``texts`` and rows that only describe those records."""
+
+    @api.private
+    def _export_references(self, model_name: str, ids: list[int]) -> list[dict[str, Any]]:
+        """Called on every model when the personal data of records ``ids`` of ``model_name`` is
+        exported: rows about them that no reference points out, as ``{"model", "description",
+        "field", "records": [[id, text]]}``."""
+        return []
 
     @api.private
     def ai_extract(

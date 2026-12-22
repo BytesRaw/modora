@@ -88,7 +88,7 @@ class SysAttachment(models.Model):
         env = self.env
         if env.su or not allowed or "sys.access" not in self.pool:
             return allowed, rule
-        key = ("attachment.parents", env.uid)
+        key = ("attachment.parents", env.uid, env.audience)
         cache = env.transaction.access_cache
         parents = cache.get(key)
         if parents is None:

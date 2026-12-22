@@ -11,7 +11,7 @@ with it on rollback. On PostgreSQL the commit also sends ``NOTIFY sys_bus``, whi
 servers' bus threads at once; on SQLite they poll the table (:mod:`modora.bus`).
 
 Channels are plain strings. A user may subscribe to ``user:<own id>``, ``company:<id>`` of their
-companies, ``broadcast``, ``records:<model>`` (records changed) of the models they read and
+companies, ``broadcast``, ``presence`` (who is online, :mod:`.sys_presence`), ``records:<model>`` (records changed) of the models they read and
 ``record:<model>:<id>`` (who has it open) of the records they read; modules widen this by overriding :meth:`SysBus._check_channels`.
 """
 
@@ -26,9 +26,12 @@ import sqlalchemy as sa
 from modora.db.listen import notify
 from modora.exceptions import AccessError, MissingError
 from modora.orm import api, fields, models
+from modora.presence import CHANNEL as PRESENCE_CHANNEL
 
 NOTIFY_CHANNEL = "sys_bus"
 """PostgreSQL notification channel signalled when bus messages commit."""
+REVOKE = "sys.bus/revoke"
+"""Channel read by the servers only (:class:`modora.bus.BusHub`), see :meth:`SysBus._revoke`."""
 PRESENCE = ("open", "here", "closed")
 """What a page says about a record in :meth:`SysBus.announce`."""
 MAX_AGE = timedelta(hours=1)
@@ -73,12 +76,22 @@ class SysBus(models.Model):
 
             cr.precommit.add(flush)
 
+    @api.private
+    def _revoke(self, user_ids: Iterable[int], channel: str) -> None:
+        """Take ``channel`` away from the open connections of these users when the transaction
+        commits: what follows on it no longer reaches them (messages sent before do)."""
+        ids = sorted(set(user_ids))
+        if ids:
+            self._send(REVOKE, "revoke", {"uids": ids, "channel": channel})
+
     # ------------------------------------------------------------ receiving
     @api.private
     def _check_channels(self, channels: Sequence[str]) -> list[str]:
         """The ``channels`` the current user may subscribe to (override to allow more)."""
         uid = self.env.uid
         allowed = {f"user:{uid}", "broadcast"}
+        if self.env["sys.presence"]._access_info("read")[0]:
+            allowed.add(PRESENCE_CHANNEL)
         user = self.env.user
         if "company_ids" in user._fields:
             allowed.update(f"company:{cid}" for cid in user.company_ids.ids)

@@ -65,6 +65,7 @@ def session_info() -> dict[str, Any]:
         "registry_sequence": env.registry.sequence,
         "modules": list(env.registry.modules),
         "totp_enabled": bool(user.totp_enabled),
+        **user.sudo()._session_values(),
     }
 
 

@@ -130,7 +130,7 @@ def followed(models: Mapping[str, Any]) -> frozenset[str]:
     return frozenset(
         name for name, cls in models.items()
         if not cls._abstract and not cls._transient
-        and name not in SILENT and not name.startswith("sys.")
+        and name not in SILENT and not name.startswith("sys.") and cls._follow_changes
     )  # fmt: skip
 
 

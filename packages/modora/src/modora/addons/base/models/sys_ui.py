@@ -10,7 +10,13 @@ from modora.exceptions import MissingError, ValidationError
 from modora.orm import api, fields, models
 from modora.tools.expr import ExpressionError, safe_eval
 
-ACTION_TYPES = [("window", "Window"), ("url", "URL"), ("server", "Server"), ("report", "Report")]
+ACTION_TYPES = [
+    ("window", "Window"),
+    ("client", "Client screen"),
+    ("url", "URL"),
+    ("server", "Server"),
+    ("report", "Report"),
+]
 REPORT_FORMATS = {"pdf": "application/pdf", "html": "text/html; charset=utf-8"}
 
 #: First segments of ``/web/...`` addresses that are not client addresses (server routes, and
@@ -44,6 +50,8 @@ class SysAction(models.Model):
     )
     url = fields.Char(help="Address opened by a URL action.")
     method = fields.Char(help="Public model method called by a server action.")
+    tag = fields.Char(help="The screen of the web client a client action opens (an addon's own "
+                           "screen, registered as registry.screens).")  # fmt: skip
     help = fields.Html(help="Shown when the action has no records.")
     report = fields.Char(
         help="External id of the report a report action prints (modora.report definitions)."
@@ -68,7 +76,7 @@ class SysAction(models.Model):
                     f"action-<number> or one of {', '.join(sorted(RESERVED_PATHS))}."
                 )
 
-    @api.constrains("type", "res_model", "url", "method", "report")
+    @api.constrains("type", "res_model", "url", "method", "report", "tag")
     def _check_type(self) -> None:
         for action in self:
             if action.type in ("window", "server", "report") and not action.res_model:
@@ -77,6 +85,8 @@ class SysAction(models.Model):
                 )
             if action.type == "url" and not action.url:
                 raise ValidationError(f"Action {action.name}: a URL action needs a URL.")
+            if action.type == "client" and not action.tag:
+                raise ValidationError(f"Action {action.name}: a client action needs a tag.")
             if action.type == "server" and not action.method:
                 raise ValidationError(f"Action {action.name}: a server action needs a method.")
             if action.type == "report" and not action.report:
@@ -119,7 +129,7 @@ class SysAction(models.Model):
         if not action:
             raise MissingError(f"Action {ref} not found.")
         fields_ = ["name", "type", "res_model", "view_mode", "domain", "context", "target",
-                   "url", "method", "help", "path", "report"]  # fmt: skip
+                   "url", "method", "help", "path", "report", "tag"]  # fmt: skip
         values = action.read(fields_)[0]
         if "activity" in (values["view_mode"] or "") and not hasattr(
             self.env.registry.models.get(values["res_model"]), "activity_board"

@@ -13,13 +13,15 @@ For a user and an operation:
 * a model without any row is closed to everyone but the superuser.
 
 Domains are stored as text and evaluated safely with ``user`` (the ``auth.user`` record),
-``uid``, ``company_ids`` and ``company_id`` available. A user's groups include the groups
+``uid``, ``group_ids`` (the user's groups, implied ones too), ``company_ids`` and
+``company_id`` available. A user's groups include the groups
 they imply (``auth.group.implied_ids``).
 """
 
 from __future__ import annotations
 
 import threading
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -28,11 +30,13 @@ import sqlalchemy as sa
 from modora.addons.base.models.sys_audit import audit
 from modora.exceptions import ValidationError
 from modora.orm import api, fields, models
-from modora.orm.domains import Node, parse
+from modora.orm.domains import And, Node, parse
 from modora.orm.models import any_of
 from modora.tools.expr import ExpressionError, safe_eval
 
 OPERATION_LETTERS = {"create": "c", "read": "r", "write": "u", "unlink": "d"}
+MAX_AUDIENCE_RULES = 50
+"""Different record rules joined for an audience (:meth:`SysAccess._narrow_access`)."""
 _SNAPSHOT = "access.snapshot"
 _STAMP_ID = 2  # row of sys_registry_signal counting access changes (1: the registry sequence)
 _SIGNAL = sa.table(
@@ -223,22 +227,69 @@ class SysAccess(models.Model):
     @api.private
     def _user_group_ids(self, uid: int) -> set[int]:
         """The user's groups with the groups they imply (from the snapshot)."""
+        return set(self._groups_of_users([uid])[uid])
+
+    @api.private
+    def _groups_of_users(self, uids: Sequence[int]) -> dict[int, frozenset[int]]:
+        """:meth:`_user_group_ids` of several users, those not known yet in one read."""
         snapshot = self._snapshot()
-        found = snapshot.users.get(uid)
-        if found is None:
-            user = self.env["auth.user"].sudo().browse(uid).exists()
-            direct = user.group_ids.ids if user else []
-            found = frozenset().union(*(snapshot.implied.get(g, {g}) for g in direct))
-            found = found | frozenset(direct)
+        known = {uid: snapshot.users.get(uid) for uid in uids}
+        missing = [uid for uid, found in known.items() if found is None]
+        if missing:
+            found = dict.fromkeys(missing, frozenset[int]())
+            for user in self.env["auth.user"].sudo().browse(missing).exists():
+                direct = user.group_ids.ids
+                found[user.id] = frozenset(direct).union(
+                    *(snapshot.implied.get(g, {g}) for g in direct)
+                )
             with snapshot.lock:
-                snapshot.users[uid] = found
-        return set(found)
+                snapshot.users.update(found)
+            known.update(found)
+        return {uid: groups or frozenset() for uid, groups in known.items()}
+
+    @api.private
+    def _narrow_access(
+        self,
+        own: tuple[bool, Node | None],
+        model_name: str,
+        audience: Sequence[int],
+        operation: str,
+    ) -> tuple[bool, Node | None]:
+        """The access ``own`` cut down to what every user of ``audience`` has too. Rules that
+        are the same for several users count once; with more than :data:`MAX_AUDIENCE_RULES`
+        different ones (records each user has of their own), nothing is shared by all."""
+        allowed, rule = own
+        rules: dict[str, Node] = {} if rule is None else {repr(rule): rule}
+        snapshot = self._snapshot()
+        personal = any(domain for _group, _ops, domain in snapshot.rules.get(model_name, []))
+        same: dict[Any, tuple[bool, Node | None]] = {}
+        groups = self._groups_of_users(audience)
+        readers = self.env["auth.user"].sudo().browse(audience).exists()
+        if len(readers) < len(set(audience)):
+            return False, None
+        for reader in readers:
+            uid = reader.id
+            if not allowed:
+                break
+            key = uid if personal else groups[uid]
+            if key not in same:  # users of the same groups: the same answer
+                same[key] = self._compute_access(model_name, uid, operation, reader=reader)
+            allowed, other = same[key]
+            if other is not None:
+                rules[repr(other)] = other
+            if len(rules) > MAX_AUDIENCE_RULES:
+                allowed = False
+        if not allowed:
+            return False, None
+        return True, And(tuple(rules.values())) if rules else None
 
     @api.private
     def _compute_access(
-        self, model_name: str, uid: int, operation: str
+        self, model_name: str, uid: int, operation: str, *, reader: Any = None
     ) -> tuple[bool, Node | None]:
-        """(allowed, record rule) for ``uid`` doing ``operation`` on ``model_name``."""
+        """(allowed, record rule) for ``uid`` doing ``operation`` on ``model_name``
+        (``reader``: their user record; it counts in its own companies, not in those of this
+        context)."""
         letter = OPERATION_LETTERS[operation]
         rows = self._snapshot().rules.get(model_name, [])
         groups = self._user_group_ids(uid)
@@ -250,21 +301,24 @@ class SysAccess(models.Model):
             return False, None
         if any(not domain for _group, domain in granting):
             return True, None  # a rule without domain allows every record
-        names = self._eval_names(uid)
+        names = self._eval_names(uid, reader)
         nodes = [
             parse(safe_eval(domain, names)) if domain else parse([]) for _group, domain in granting
         ]
         return True, any_of(nodes)
 
-    def _eval_names(self, uid: int) -> dict[str, Any]:
-        user = self.env["auth.user"].sudo().browse(uid)
-        company_ids = list(self.env.context.get("allowed_company_ids") or [])
-        if not company_ids and "company_ids" in user._fields and user.exists():
+    def _eval_names(self, uid: int, reader: Any = None) -> dict[str, Any]:
+        user = self.env["auth.user"].sudo().browse(uid) if reader is None else reader
+        company_ids: list[int] = []
+        if reader is None:
+            company_ids = list(self.env.context.get("allowed_company_ids") or [])
+        if not company_ids and "company_ids" in user._fields and (reader or user.exists()):
             company_ids = [user.company_id.id] if user.company_id else []
             company_ids += [i for i in user.company_ids.ids if i not in company_ids]
         return {
             "user": user,
             "uid": uid,
+            "group_ids": sorted(self._user_group_ids(uid)),
             "company_ids": company_ids,
             "company_id": company_ids[0] if company_ids else None,
         }
@@ -278,4 +332,5 @@ class _Placeholder:
 
 
 def _placeholders() -> dict[str, Any]:
-    return {"user": _Placeholder(), "uid": 1, "company_ids": [1], "company_id": 1}
+    return {"user": _Placeholder(), "uid": 1, "group_ids": [1], "company_ids": [1],
+            "company_id": 1}  # fmt: skip

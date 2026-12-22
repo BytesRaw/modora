@@ -1,0 +1,5 @@
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M4 6.5A2.5 2.5 0 0 1 6.5 4h7A2.5 2.5 0 0 1 16 6.500v4a2.5 2.5 0 0 1-2.5 2.500H9l-3.5 3v-3.200A2.5 2.5 0 0 1 4 10.500z"/>
+  <path d="M19 9.500a2 2 0 0 1 1.5 2v4a2 2 0 0 1-1.5 2V20l-3-2.500h-3.500a2 2 0 0 1-1.8-1.2"/>
+</svg>

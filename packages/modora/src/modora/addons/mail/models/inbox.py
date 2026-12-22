@@ -186,6 +186,15 @@ class MailInbox(models.Model):
             items.write({"is_read": True})
             self._push_counts(users)
 
+    @api.private
+    def _settle_about(self, user_id: int, res_model: str, res_id: int) -> None:
+        """Mark a user's items about a record read: they are looking at it."""
+        items = self.sudo().search([("user_id", "=", user_id), ("is_read", "=", False),
+                                    ("res_model", "=", res_model), ("res_id", "=", res_id)])  # fmt: skip
+        if items:
+            items.write({"is_read": True})
+            self._push_counts([user_id])
+
     def mark_read(self) -> bool:
         """Mark the current user's items read."""
         own = self.sudo().browse(self.ids).filtered(lambda i: i.user_id.id == self.env.uid)

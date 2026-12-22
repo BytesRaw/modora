@@ -174,6 +174,28 @@ REVIEWED: dict[str, str] = {
     "event it deletes first",
     "addons/agenda/models/event.py:AgendaEvent.unlink": "unlink is checked; sudo notes the times "
     "left out of the series",
+    # discuss
+    "addons/discuss/models/room.py:DiscussRoom.browse_rooms": "sudo finds the rooms the user is in and counts members; the rooms "
+    "come from the user's own search",
+    "addons/discuss/models/room.py:DiscussRoom.open_direct": "the user is one of the people; only active internal users, the "
+    "room has no other content",
+    "addons/discuss/models/room.py:DiscussRoom.create_room": "the user becomes its owner; company and groups are checked to be "
+    "the user's own",
+    "addons/discuss/models/room.py:DiscussRoom.change_room": "_check_owner first; only the values of _settings",
+    "addons/discuss/models/room.py:DiscussRoom.room_settings": "_me first (members only)",
+    "addons/discuss/models/room.py:DiscussRoom.archive_room": "_check_owner first",
+    "addons/discuss/models/room.py:DiscussRoom.join": "check_access('read') first, then only open and active rooms",
+    "addons/discuss/models/room.py:DiscussRoom.leave": "_me first; removes the user's own membership only",
+    "addons/discuss/models/room.py:DiscussRoom.add_members": "_me first; adds active internal users",
+    "addons/discuss/models/room.py:DiscussRoom.remove_member": "_check_owner first; members of this room only",
+    "addons/discuss/models/room.py:DiscussRoom.set_role": "_check_owner first; members of this room only",
+    "addons/discuss/models/room.py:DiscussRoom.members": "_me first; names and roles of the room's members",
+    "addons/discuss/models/room.py:DiscussRoom.history": "_me first; messages of this room only",
+    "addons/discuss/models/room.py:DiscussRoom.pinned_messages": "_me first; messages of this room only",
+    "addons/discuss/models/room.py:DiscussRoom.find_messages": "searches only the rooms where the user has a membership",
+    "addons/discuss/models/room.py:DiscussRoom.mark_read": "_me first; the user's own membership and inbox items",
+    "addons/discuss/models/room.py:DiscussRoom.typing": "_me first; the user's own name",
+    "addons/discuss/models/message.py:DiscussMessage.unlink": "deletes the files of messages; nobody but code may unlink messages",
     # framework
     "orm/models.py:BaseModel.write": "reads attachments and translations of records it was "
     "allowed to write, after the access check",

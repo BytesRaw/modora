@@ -41,6 +41,7 @@ from modora.addons.base.models.sys_job import SysJob
 from modora.addons.base.models.sys_lang import SysLang
 from modora.addons.base.models.sys_model import SysModel, SysModelField
 from modora.addons.base.models.sys_module import SysModule, SysModuleDependency
+from modora.addons.base.models.sys_presence import SysPresence
 from modora.addons.base.models.sys_search import SysSearch
 from modora.addons.base.models.sys_sequence import SysSequence
 from modora.addons.base.models.sys_session import SysApiKey, SysSession
@@ -90,6 +91,7 @@ MODELS = [
     SysModelField,
     SysModule,
     SysModuleDependency,
+    SysPresence,
     SysSearch,
     SysSequence,
     SysSettings,
@@ -137,6 +139,7 @@ __all__ = [
     "SysModelField",
     "SysModule",
     "SysModuleDependency",
+    "SysPresence",
     "SysSavedSearch",
     "SysSearch",
     "SysSequence",

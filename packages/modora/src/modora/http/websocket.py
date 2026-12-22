@@ -13,6 +13,9 @@ and receives::
     {"event": "subscribed", "channels": ["user:7", "broadcast"], "last": 131}
     {"event": "messages", "messages": [{"id": 131, "channel": "user:7", "type": ..., "payload": ...}]}
 
+A page says ``{"presence": "online"}`` or ``"away"`` when that changes and every minute
+(``sys.presence``); such a frame has no answer.
+
 ``subscribe`` replaces the channels followed; only those the user may follow are kept
 (``sys.bus._check_channels``), and the session is checked again each time. With ``last``,
 messages after that id still in the bus are sent first, so a client that reconnects misses
@@ -46,7 +49,7 @@ __all__ = ["serve_websocket"]
 _logger = logging.getLogger(__name__)
 
 MAX_FRAME = 64 * 1024
-MAX_CHANNELS = 200
+MAX_CHANNELS = 1000
 
 
 class _Closed(Exception):
@@ -96,9 +99,14 @@ def _subscribe(
     from modora.orm import Environment
 
     uid, context = _authenticate(server, ws, registry)
-    with registry.cursor() as cr:
-        allowed = Environment(cr, uid, context)["sys.bus"]._check_channels(channels)
-    follow(allowed)
+    hub = server.bus.get(registry.database)
+    while True:
+        seen = hub.revocations
+        with registry.cursor() as cr:
+            allowed = Environment(cr, uid, context)["sys.bus"]._check_channels(channels)
+        follow(allowed)
+        if hub.revocations == seen:  # else a channel may have been taken away in between
+            break
     with registry.cursor() as cr:
         messages, top = Environment(cr, uid, context)["sys.bus"]._since(allowed, last)
     return allowed, messages, top
@@ -111,7 +119,7 @@ async def serve_websocket(server: Server, ws: WebSocket) -> None:
         if not db:
             raise _Closed(4404, "No database selected")
         registry = await run_in_threadpool(server.registry, db)
-        await run_in_threadpool(_authenticate, server, ws, registry)
+        uid, _context = await run_in_threadpool(_authenticate, server, ws, registry)
     except _Closed as exc:
         await ws.close(code=exc.code, reason=exc.reason)
         return
@@ -129,7 +137,7 @@ async def serve_websocket(server: Server, ws: WebSocket) -> None:
     def deliver(messages: list[dict[str, Any]]) -> None:  # in the hub thread
         loop.call_soon_threadsafe(queue.put_nowait, messages)
 
-    subscription = server.bus.get(registry.database).subscribe((), deliver)
+    subscription = server.bus.get(registry.database).subscribe((), deliver, uid)
 
     async def send_loop() -> None:
         while True:
@@ -146,6 +154,9 @@ async def serve_websocket(server: Server, ws: WebSocket) -> None:
                 frame = fast_json.loads(text)
             except fast_json.JSONDecodeError:
                 raise _Closed(4400, "Frames are JSON objects") from None
+            if isinstance(frame, dict) and frame.get("presence") in ("online", "away"):
+                subscription.tell(frame["presence"])
+                continue
             requested = frame.get("subscribe") if isinstance(frame, dict) else None
             last = frame.get("last") if isinstance(frame, dict) else None
             if (

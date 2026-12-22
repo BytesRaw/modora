@@ -359,6 +359,12 @@ class AuthUser(models.Model):
         their preferences by overriding this)."""
         return SELF_WRITEABLE
 
+    @api.private
+    def _session_values(self) -> dict[str, Any]:
+        """What modules add to the session info the client starts with (JSON values)."""
+        self.ensure_one()
+        return {}
+
     @api.model
     def update_preferences(self, values: Mapping[str, Any]) -> bool:
         """Change the current user's own preferences (only :data:`SELF_WRITEABLE` fields), also

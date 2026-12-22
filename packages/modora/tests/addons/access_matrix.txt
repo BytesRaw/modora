@@ -215,6 +215,46 @@ contact.tag
   base.group_public                -
   base.group_user                  r
   locale.group_multi_currency      -
+discuss.member
+  (no group)                       -
+  ai.group_manager                 -
+  ai.group_user                    -
+  base.group_admin                 r: [('room_id.member_ids.user_id', '=', uid)]
+  base.group_public                -
+  base.group_user                  r: [('room_id.member_ids.user_id', '=', uid)]
+  locale.group_multi_currency      -
+discuss.message
+  (no group)                       -
+  ai.group_manager                 -
+  ai.group_user                    -
+  base.group_admin                 r: [('room_id.member_ids.user_id', '=', uid)]
+  base.group_public                -
+  base.group_user                  r: [('room_id.member_ids.user_id', '=', uid)]
+  locale.group_multi_currency      -
+discuss.reaction
+  (no group)                       -
+  ai.group_manager                 -
+  ai.group_user                    -
+  base.group_admin                 r: [('message_id.room_id.member_ids.user_id', '=', uid)]
+  base.group_public                -
+  base.group_user                  r: [('message_id.room_id.member_ids.user_id', '=', uid)]
+  locale.group_multi_currency      -
+discuss.reference
+  (no group)                       -
+  ai.group_manager                 -
+  ai.group_user                    -
+  base.group_admin                 r: [('message_id.room_id.member_ids.user_id', '=', uid)]
+  base.group_public                -
+  base.group_user                  r: [('message_id.room_id.member_ids.user_id', '=', uid)]
+  locale.group_multi_currency      -
+discuss.room
+  (no group)                       -
+  ai.group_manager                 -
+  ai.group_user                    -
+  base.group_admin                 r: ['|', ('member_ids.user_id', '=', uid), '&', ('kind', '=', 'open'), '&', '|', ('company_id', '=', False), ('company_id', 'in', company_ids), '|', ('group_ids', '=', False), ('group_ids', 'in', group_ids)]
+  base.group_public                -
+  base.group_user                  r: ['|', ('member_ids.user_id', '=', uid), '&', ('kind', '=', 'open'), '&', '|', ('company_id', '=', False), ('company_id', 'in', company_ids), '|', ('group_ids', '=', False), ('group_ids', 'in', group_ids)]
+  locale.group_multi_currency      -
 locale.country
   (no group)                       r
   ai.group_manager                 r
@@ -560,6 +600,14 @@ sys.module.dependency
   base.group_admin                 crud
   base.group_public                -
   base.group_user                  -
+  locale.group_multi_currency      -
+sys.presence
+  (no group)                       -
+  ai.group_manager                 -
+  ai.group_user                    -
+  base.group_admin                 r
+  base.group_public                -
+  base.group_user                  r
   locale.group_multi_currency      -
 sys.saved_search
   (no group)                       -
