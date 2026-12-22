@@ -226,6 +226,29 @@ describe("useFormRecord", () => {
     calls.length = 0;
   });
 
+  it("does not take a newer value of an edited field from a reload that was on its way", async () => {
+    const { result } = mount();
+    await answer("read_spec", [{ ...row(), __version: "v1" }]);
+    act(() => recordsChanged(["contact.contact"], [8]));
+    act(() => result.current.update("phone", "1"));
+    await answer("read_spec", [{ ...row({ phone: "2" }), __version: "v2" }]);
+    expect(result.current.stale).toBe(true);
+    expect(result.current.loading).toBe(false);
+    act(() => void result.current.save());
+    await waitFor(() => expect(calls).toHaveLength(1));
+    expect(calls[0].options.args?.[2]).toBe("v1"); // refused by the server: the user sees "2" first
+  });
+
+  it("takes a reload that was on its way when it changes other fields only", async () => {
+    const { result } = mount();
+    await answer("read_spec", [{ ...row(), __version: "v1" }]);
+    act(() => recordsChanged(["contact.contact"], [8]));
+    act(() => result.current.update("phone", "1"));
+    await answer("read_spec", [{ ...row({ name: "Nadia R." }), __version: "v2" }]);
+    expect(result.current.stale).toBe(false);
+    expect(result.current.values).toMatchObject({ name: "Nadia R.", phone: "1" });
+  });
+
   it("waits with the changes of others while text is being typed", async () => {
     const { result } = mount();
     await answer("read_spec", [row()]);

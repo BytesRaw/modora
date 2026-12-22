@@ -90,6 +90,23 @@ def test_a_save_over_a_newer_version_is_refused(work):
     order.save({"notes": "over"})
 
 
+def test_two_saves_of_one_second_are_two_versions(env):
+    """The time of a change is kept to the microsecond: a user's second save within a second
+    used to have the version of the first, so an older form saved over it unseen."""
+    order = env["web.order"].create({"name": "LIVE-FAST"})
+    spec = {"notes": {}, "__version": {}}
+    seen = [order.read_spec(spec)[0]["__version"]]
+    for number in range(20):
+        [row] = order.save({"notes": f"n{number}"}, spec, seen[-1])
+        env.cr.commit()
+        env.invalidate_all()
+        assert order.read_spec(spec)[0]["__version"] == row["__version"]
+        with pytest.raises(ConflictError):
+            order.save({"notes": "older form"}, spec, seen[-1])
+        seen.append(row["__version"])
+    assert len(set(seen)) == 21
+
+
 def test_the_version_costs_no_query(work):
     order = work["web.order"].create({"name": "LIVE-1"})
     work.flush_all()

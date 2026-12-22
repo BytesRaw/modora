@@ -137,6 +137,10 @@ public APIs and a patch version (0.x.y) only fixes bugs.
   boundary reviewed.
 
 ### Fixed
+- When a user saved a record twice within one second, a form opened before could save over the
+  second change without showing it: `write_date`, the version of a record, now keeps
+  microseconds. A form also no longer takes a new value of a field being edited from a reload
+  that was already on its way.
 - Upgrading modules added the attendees of the agenda's demo meetings and the lines of the
   shop's demo orders again. A contact now takes part in an event once.
 - PostgreSQL's `pg_trgm` extension is installed in the `public` schema when possible. Where

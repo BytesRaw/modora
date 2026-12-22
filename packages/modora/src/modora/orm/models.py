@@ -13,7 +13,7 @@ from __future__ import annotations
 import itertools
 from collections import defaultdict
 from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
-from datetime import date, datetime
+from datetime import UTC, date, datetime
 from typing import TYPE_CHECKING, Any, ClassVar, Self, cast
 
 import sqlalchemy as sa
@@ -1291,7 +1291,8 @@ class BaseModel(ClientMethods):
             vals.pop(magic, None)
         if self._log_access:
             vals["write_uid"] = env.uid
-            vals["write_date"] = f.Datetime.now()
+            # to the microsecond: two changes within a second are two versions (see save())
+            vals["write_date"] = datetime.now(UTC).replace(tzinfo=None)
 
         tracked = [fields[name] for name in vals if fields[name].tracking]
         if tracked:

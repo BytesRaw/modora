@@ -207,8 +207,18 @@ export function useFormRecord(options: {
         ]);
         if (seq !== loads.current) return;
         if (!found) throw new Error("This record no longer exists.");
-        const row = take(found);
         if (rights) setOwn(rights);
+        // editing began while this was on its way, and it brings another value of a field being
+        // edited: keep the version the user saw, so the save shows what changed
+        const known = savedRef.current;
+        if (version.current !== null && known.id === id && found[VERSION] !== version.current) {
+          const differs = (name: string) => JSON.stringify(found[name] || null) !== JSON.stringify(known[name] || null);
+          if (typingRef.current || [...dirtyRef.current].some(differs)) {
+            setStale(true);
+            return;
+          }
+        }
+        const row = take(found);
         // edits not saved yet survive a reload (the form stays dirty)
         const pending = dirtyRef.current;
         setValues(pending.size ? keepEdits(row, pending) : row);
