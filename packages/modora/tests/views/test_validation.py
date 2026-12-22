@@ -235,3 +235,61 @@ def test_expressions(registry: Registry) -> None:
         ui.search(ui.filter("mine", "Mine", domain="[('state', '=', state)]")),
         "a search view has no record field 'state'",
     )
+
+
+def test_calendar(registry: Registry) -> None:
+    check(
+        registry,
+        ui.calendar(
+            ui.field("customer_id", filter=True),
+            ui.field("amount_total"),
+            date_start="date",
+            color="state",
+            mode="week",
+            quick_create=False,
+        ),
+    )
+    fails(registry, ui.calendar(), "a calendar needs date_start")
+    fails(registry, ui.calendar(date_start="nope"), r"shop\.order has no field 'nope'")
+    fails(registry, ui.calendar(date_start="name"), "a stored date or datetime field")
+    fails(registry, ui.calendar(date_start="date", all_day="name"), "all_day is a boolean")
+    fails(registry, ui.calendar(date_start="date", color="name"), "color is a many2one, sel")
+    fails(registry, ui.calendar(date_start="date", mode="year"), "mode must be 'month' or")
+    wrong = ui.calendar(ui.field("name", filter=True), date_start="date")
+    fails(registry, wrong, "filter needs one of")
+    fails(registry, ui.calendar(ui.div(), date_start="date"), "not allowed in a calendar view")
+
+
+def test_pivot_and_graph(registry: Registry) -> None:
+    check(
+        registry,
+        ui.pivot(
+            ui.field("customer_id"),
+            ui.field("state", role="row"),
+            ui.field("date", role="column", interval="month"),
+            ui.field("amount_total", role="measure", aggregate="avg"),
+            default_order="amount_total desc",
+        ),
+    )
+    check(
+        registry,
+        ui.graph(
+            ui.field("date", interval="week"),
+            ui.field("amount_total", role="measure"),
+            type="line",
+            stacked=False,
+            cumulative=True,
+        ),
+    )
+    fails(registry, ui.pivot(ui.field("note")), r"cannot group by shop\.order\.note")
+    fails(registry, ui.pivot(ui.field("state", role="x")), "role must be 'row' or 'column' or")
+    fails(registry, ui.graph(ui.field("state", role="row")), "role must be 'group' or 'measure'")
+    fails(registry, ui.pivot(ui.field("name", role="measure")), "a stored numeric field")
+    fails(registry, ui.pivot(ui.field("state", interval="month")), "interval needs a date field")
+    fails(registry, ui.pivot(ui.field("date", interval="hour")), "interval must be 'year' or")
+    fails(registry, ui.pivot(ui.field("state", aggregate="sum")), "only a measure has an agg")
+    fails(registry, ui.pivot(ui.field("state", widget="badge")), "unknown attribute 'widget'")
+    fails(registry, ui.pivot(default_order="state desc"), "state is not a measure")
+    fails(registry, ui.pivot(default_order="amount_total down"), "then asc or desc")
+    fails(registry, ui.graph(type="radar"), "type must be 'bar' or 'line' or 'pie'")
+    fails(registry, ui.graph(ui.button("action_confirm")), "not allowed in a graph view")

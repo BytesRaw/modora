@@ -19,6 +19,7 @@
       "@modora/core": ["./packages/core/src/index.ts"],
       "@modora/fields": ["./packages/fields/src/index.ts"],
       "@modora/views": ["./packages/views/src/index.ts"],
+      "@modora/charts": ["./packages/charts/src/index.tsx"],
       "@modora/ui": ["./packages/ui/src/index.ts"],
       "@modora/web": ["./apps/web/src/sdk.ts"]
     }

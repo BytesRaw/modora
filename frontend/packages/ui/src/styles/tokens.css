@@ -54,6 +54,20 @@
   --md-badge: light-dark(#d93a26, #d93a26);
   --md-presence: light-dark(#14a38f, #1fb5a0);
 
+  /* ---------------------------------------------------------------- charts */
+  /* the hues of series, always taken in this order: neighbours stay apart for every kind of
+   * colour vision, and each has its own step for the dark surface. The light ones are not all
+   * 3:1 on white, so a chart always offers its numbers as a table */
+  --md-chart-1: light-dark(#257de0, #338ced);
+  --md-chart-2: light-dark(#f47230, #e76624);
+  --md-chart-3: light-dark(#00b894, #00a888);
+  --md-chart-4: light-dark(#f2a600, #d28e05);
+  --md-chart-5: light-dark(#ee7fac, #e24d8b);
+  --md-chart-6: light-dark(#008a17, #0aac23);
+  --md-chart-7: light-dark(#6a4ce2, #9887ef);
+  --md-chart-8: light-dark(#ec4647, #eb6263);
+  --md-chart-other: light-dark(#8a90a8, #7d84a0);
+
   /* ---------------------------------------------------------------- the glass material */
   /* clear glass lets the wallpaper show; tinted (data-glass="tinted") is calmer */
   --md-glass-tint: light-dark(#ffffff9e, #0f142c99);

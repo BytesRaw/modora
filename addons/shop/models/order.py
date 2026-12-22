@@ -172,6 +172,33 @@ class ShopOrder(models.Model):
             default_group_by="state",
         )
 
+    @view(id="order_pivot", type="pivot")
+    def _view_pivot(self) -> Any:
+        return ui.pivot(
+            ui.field("customer_id"),
+            ui.field("date", role="column", interval="month"),
+            ui.field("amount_total", role="measure"),
+        )
+
+    @view(id="order_graph", type="graph")
+    def _view_graph(self) -> Any:
+        return ui.graph(
+            ui.field("date", interval="month"),
+            ui.field("state"),
+            ui.field("amount_total", role="measure"),
+        )
+
+    @view(id="order_calendar", type="calendar")
+    def _view_calendar(self) -> Any:
+        return ui.calendar(
+            ui.field("customer_id"),
+            ui.field("amount_total"),
+            ui.field("state", widget="badge", filter=True),
+            date_start="date",
+            color="state",
+            quick_create=False,  # an order needs its customer, not a name
+        )
+
     @view(id="order_form", type="form")
     def _view_form(self) -> Any:
         return ui.form(

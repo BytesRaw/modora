@@ -1,0 +1,320 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/* The views of groups: the pivot table, the charts and the bar of their controls. */
+
+/* ---------------------------------------------------------------- the colours of series */
+.md-tone-1 { --md-tone: var(--md-chart-1); }
+.md-tone-2 { --md-tone: var(--md-chart-2); }
+.md-tone-3 { --md-tone: var(--md-chart-3); }
+.md-tone-4 { --md-tone: var(--md-chart-4); }
+.md-tone-5 { --md-tone: var(--md-chart-5); }
+.md-tone-6 { --md-tone: var(--md-chart-6); }
+.md-tone-7 { --md-tone: var(--md-chart-7); }
+.md-tone-8 { --md-tone: var(--md-chart-8); }
+.md-tone-other { --md-tone: var(--md-chart-other); }
+
+/* ---------------------------------------------------------------- the controls */
+.md-analysis-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  margin-bottom: 14px;
+}
+.md-analysis-end {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  margin-left: auto;
+}
+.md-analysis-end .md-btn[aria-pressed="true"] {
+  background: var(--md-accent);
+  color: var(--md-primary-strong);
+}
+.md-axis {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.md-axis-label {
+  color: var(--md-muted);
+  font-size: var(--md-text-sm);
+  font-weight: var(--md-weight-medium);
+}
+.md-axis-chip,
+.md-axis-add {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 36px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--md-radius-full);
+  background: var(--md-fill);
+  color: var(--md-text);
+  font: inherit;
+  font-size: var(--md-text-sm);
+  font-weight: var(--md-weight-medium);
+  cursor: pointer;
+}
+.md-axis-add {
+  justify-content: center;
+  width: 36px;
+  padding: 0;
+  color: var(--md-muted);
+}
+.md-axis-chip:hover,
+.md-axis-add:hover {
+  background: var(--md-accent);
+}
+.md-axis-chip:focus-visible,
+.md-axis-add:focus-visible {
+  outline: 2px solid var(--md-focus);
+  outline-offset: 2px;
+}
+.md-axis-fields {
+  max-height: min(420px, 70vh);
+  overflow: auto;
+}
+@media (pointer: coarse) {
+  .md-axis-chip,
+  .md-axis-add {
+    min-height: var(--md-target);
+    min-width: var(--md-target);
+  }
+}
+
+/* ---------------------------------------------------------------- the pivot table */
+.md-pivot-scroll {
+  overflow: auto;
+}
+.md-table.md-pivot {
+  width: auto;
+  min-width: min(100%, 420px);
+  border-collapse: separate;
+  border-spacing: 0;
+  font-variant-numeric: tabular-nums;
+}
+.md-pivot th,
+.md-pivot td {
+  height: 44px;
+  padding: 0 4px;
+  border-top: 0;
+  border-bottom: 1px solid var(--md-line);
+  text-align: right;
+  white-space: nowrap;
+}
+.md-pivot thead th {
+  position: static;
+  font-size: var(--md-text-sm);
+  text-align: center;
+}
+.md-pivot thead th + th {
+  border-left: 1px solid var(--md-line);
+}
+.md-pivot thead .md-pivot-measure {
+  text-align: right;
+}
+.md-pivot .md-pivot-measure .md-th {
+  justify-content: flex-end;
+  width: 100%;
+  padding: 0 8px;
+}
+.md-pivot tbody th,
+.md-pivot thead .md-pivot-corner {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: var(--md-surface);
+  text-align: left;
+}
+.md-pivot thead .md-pivot-corner:first-child {
+  width: auto;
+  padding: 0 12px;
+  color: var(--md-muted);
+}
+.md-pivot tbody th:first-child {
+  width: auto;
+  max-width: min(420px, 50vw);
+  padding-left: calc(8px + var(--md-level, 0) * 20px);
+  font-weight: var(--md-weight-medium);
+}
+.md-pivot .md-pivot-total,
+.md-pivot .md-pivot-total th,
+.md-pivot .md-pivot-total td {
+  font-weight: var(--md-weight-strong);
+}
+.md-pivot-label {
+  display: inline-block;
+  max-width: 100%;
+  overflow: hidden;
+  padding: 0 10px;
+  text-overflow: ellipsis;
+  vertical-align: middle;
+}
+.md-pivot tbody .md-pivot-label {
+  padding-left: 26px;
+}
+.md-pivot-toggle,
+.md-pivot-cell button {
+  min-height: 40px;
+  border: 0;
+  border-radius: var(--md-radius-xs);
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.md-pivot-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  padding: 0 8px 0 4px;
+}
+.md-pivot-cell button {
+  width: 100%;
+  padding: 0 8px;
+  text-align: right;
+}
+.md-pivot-toggle:hover,
+.md-pivot-cell button:hover {
+  background: var(--md-hover);
+}
+.md-pivot-toggle:focus-visible,
+.md-pivot-cell button:focus-visible {
+  outline: 2px solid var(--md-focus);
+  outline-offset: -2px;
+}
+.md-pivot[aria-busy="true"] tbody {
+  opacity: 0.75;
+}
+
+/* ---------------------------------------------------------------- charts */
+.md-graph {
+  margin: 0;
+}
+.md-chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  margin: 0 0 10px;
+  padding: 0;
+  list-style: none;
+  color: var(--md-muted);
+  font-size: var(--md-text-sm);
+}
+.md-chart-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+.md-chart-key {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  background: var(--md-tone);
+}
+.md-chart-frame {
+  position: relative;
+  border-radius: var(--md-radius-sm);
+}
+.md-chart-frame:focus-visible {
+  outline: 2px solid var(--md-focus);
+  outline-offset: 4px;
+}
+.md-chart-svg {
+  display: block;
+  overflow: visible;
+}
+.md-chart-svg text {
+  fill: var(--md-muted);
+  font-family: var(--md-font);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.md-chart-svg .md-chart-whole {
+  fill: var(--md-text);
+  font-size: 26px;
+  font-weight: var(--md-weight-strong);
+  font-variant-numeric: proportional-nums;
+}
+.md-chart-axis line {
+  stroke: var(--md-line);
+}
+.md-chart-zero,
+.md-chart-cross {
+  stroke: var(--md-line-strong);
+}
+.md-chart-bar,
+.md-chart-piece {
+  fill: var(--md-tone);
+  cursor: pointer;
+  transition: opacity var(--md-duration-fast) var(--md-ease);
+}
+.md-chart-svg:has([data-hot]) :is(.md-chart-bar, .md-chart-piece):not([data-hot]) {
+  opacity: 0.55;
+}
+.md-chart-line {
+  fill: none;
+  stroke: var(--md-tone);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.md-chart-area {
+  fill: var(--md-tone);
+  opacity: 0.12;
+}
+.md-chart-dot {
+  fill: var(--md-tone);
+  stroke: var(--md-surface);
+  stroke-width: 2;
+}
+.md-chart-dot[data-quiet] {
+  opacity: 0;
+}
+.md-chart-hit {
+  fill: transparent;
+  cursor: pointer;
+}
+.md-chart-tip {
+  position: absolute;
+  z-index: 3;
+  display: grid;
+  gap: 3px;
+  min-width: 130px;
+  max-width: 300px;
+  padding: 9px 13px;
+  border-radius: var(--md-radius-sm);
+  font-size: var(--md-text-xs);
+  pointer-events: none;
+  transform: translate(-50%, calc(-100% - 12px));
+}
+.md-chart-tip-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.md-chart-tip-row > :last-child {
+  margin-left: auto;
+  padding-left: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.md-chart-tip-row[data-hot] {
+  font-weight: var(--md-weight-strong);
+}
+@media (prefers-reduced-motion: reduce) {
+  .md-chart-bar,
+  .md-chart-piece {
+    transition: none;
+  }
+}
+@media (forced-colors: active) {
+  .md-chart-bar,
+  .md-chart-piece {
+    stroke: CanvasText;
+  }
+}

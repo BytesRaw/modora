@@ -159,6 +159,16 @@ public APIs and a patch version (0.x.y) only fixes bugs.
   the focused summary, and Shift+Tab pressed meanwhile skipped it. It now opens with them.
 
 ### Added
+- **Calendar** (P13.3): `ui.calendar` views show records on a month, or on the hours of a week
+  or a day. Records move by mouse, touch and keyboard, get longer or shorter at their end, take
+  the colour of a field and can be hidden by person, kind or status; a click or a drag on free
+  room makes a new one.
+- **Pivot tables and graphs** (P13.1, P13.2): `ui.pivot` and `ui.graph` views. A pivot groups
+  on rows and columns with several levels (dates by day, week, month, quarter or year), shows
+  any stored number as a sum, average, lowest or highest, folds, flips, sorts by a measure and
+  downloads as XLSX; each header opened is one grouped query. A graph shows the same groups as
+  bars, lines or a ring, stacked or cumulative, or as a table. A click on any number or mark
+  opens the records behind it.
 - **Loading a provider's models:** *Load models* on an AI provider asks the provider for its
   list of models (no tokens spent; it also checks the key and the address) and adds the chat
   models it doesn't run yet, or links the catalogue's entry of the same id; embedding, image,

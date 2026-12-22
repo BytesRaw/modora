@@ -35,12 +35,14 @@ __all__ = [
     "attributes",
     "before",
     "button",
+    "calendar",
     "chatter",
     "custom_fields",
     "div",
     "field",
     "filter",
     "form",
+    "graph",
     "group",
     "group_by",
     "header",
@@ -51,6 +53,7 @@ __all__ = [
     "list",
     "notebook",
     "page",
+    "pivot",
     "replace",
     "search",
     "separator",
@@ -174,6 +177,59 @@ def kanban(*children: Node, **attrs: Any) -> Node:
     ``create``, ``limit``.
     """
     return Node("kanban", attrs, children)
+
+
+def pivot(*children: Node, **attrs: Any) -> Node:
+    """A pivot table: groupings on both axes, measures in the cells. Its children are
+    ``field`` nodes with a ``role``: ``"row"`` (the default) and ``"column"`` group (dates
+    by ``interval``: ``"year"``, ``"quarter"``, ``"month"``, the default, ``"week"`` or
+    ``"day"``), ``"measure"`` totals a stored number (``aggregate``: ``"sum"``, the default,
+    ``"avg"``, ``"min"`` or ``"max"``); without a measure the records are counted::
+
+        ui.pivot(
+            ui.field("customer_id"),
+            ui.field("date", role="column", interval="month"),
+            ui.field("amount_total", role="measure"),
+        )
+
+    Attributes: ``string``, ``default_order`` (a measure, ``"amount_total desc"``: how the
+    rows are sorted by their totals).
+    """
+    return Node("pivot", attrs, children)
+
+
+def graph(*children: Node, **attrs: Any) -> Node:
+    """A chart of groups: ``field`` nodes with ``role="group"`` (the default: the first is
+    the axis, a second one makes the series) and ``role="measure"``, with the ``interval``
+    and ``aggregate`` of :func:`pivot`.
+
+    Attributes: ``string``, ``type`` (``"bar"``, the default, ``"line"`` or ``"pie"``),
+    ``stacked`` (bars; true unless set to ``False``), ``cumulative`` (running totals).
+    """
+    return Node("graph", attrs, children)
+
+
+def calendar(*children: Node, **attrs: Any) -> Node:
+    """Records on the days (and hours) they happen. ``date_start`` names the date or datetime
+    field they begin with, ``date_stop`` (same type) the one they end with, which makes them
+    resizable; without it they are drawn an hour long, or on their day. ``all_day`` names a
+    Boolean field of records that take whole days: their datetimes are the first and last day
+    at midnight UTC, the same day in every time zone. The children are the ``field`` nodes
+    shown for a record; those with ``filter=True`` are offered as filters above the calendar
+    (people, kinds)::
+
+        ui.calendar(
+            ui.field("user_id", filter=True),
+            ui.field("place"),
+            date_start="start", date_stop="stop", all_day="all_day", color="user_id",
+        )
+
+    Attributes: ``string``, ``date_start`` (required), ``date_stop``, ``all_day``, ``color``
+    (a Many2one, selection, integer or Boolean field), ``mode`` (``"month"``, the default,
+    ``"week"`` or ``"day"``), ``quick_create`` (a name is enough for a new record; ``False``
+    opens the form), ``create``, ``edit``, ``delete``, ``limit``.
+    """
+    return Node("calendar", attrs, children)
 
 
 # ---------------------------------------------------------------- content

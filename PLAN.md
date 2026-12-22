@@ -16,7 +16,7 @@
 | P11 | Platform foundations | **M6: platform services an app needs** | ☑ (16/16) |
 | P12 | AI foundations: the assistant Ora | **M7: Ora on any provider, with the user's rights only** | ☑ (9/9) |
 | P16 | Client: the glass look (comes before P13) | **M11: every screen on one component library, light and dark** | ☑ (12/12) |
-| P13 | Client: analysis views and productivity | **M8: pivot, graph, calendar, dashboards, command palette** | ☐ (2/12) |
+| P13 | Client: analysis views and productivity | **M8: pivot, graph, calendar, dashboards, command palette** | ☐ (5/12) |
 | P17 | Discuss: team chat (comes before P14) | **M12: rooms, direct messages and chats about records, live** | ☐ (0/8) |
 | P14 | CRM, the first full app | **M9: capture → qualify → win, with forecast** | ☐ (0/12) |
 | P15 | Release 0.2 | **M10: `modora` 0.2.0 with CRM on PyPI** | ☐ (0/3) |
@@ -134,9 +134,9 @@ A new look for the whole web client, built as one component library and then app
 
 ## P13: Client: analysis views and productivity (Milestone M8)
 The view types ARCHITECTURE §6.4 lists as phase 2, plus what makes daily work fast. Every new view is a metadata interpreter like the others, reads with a constant number of calls, and works with view inheritance. They are built from the components of P16, with `design/glass/index.html` as the sample for their look.
-- [ ] **P13.1 Pivot view.** Row and column group-bys (several levels, dates by day/week/month/quarter/year), measures, expand and collapse, flip, totals, sort by a measure, XLSX download; each expansion is one `read_group`. *Done when:* a 2×2-level pivot over 1M rows answers each expansion in one query.
-- [ ] **P13.2 Graph view.** Bar, line and pie, stacked and cumulative, from the same `read_group` calls as the pivot; the chart library is loaded only with this view and recorded in `NOTICE`. *Done when:* the three chart types render and open the matching list on click.
-- [ ] **P13.3 Calendar view.** Day, week and month; drag to move and resize, quick create, colour by a field, filters by attendee or owner. *Done when:* events are created and moved in the browser.
+- [x] **P13.1 Pivot view.** Row and column group-bys (several levels, dates by day/week/month/quarter/year), measures, expand and collapse, flip, totals, sort by a measure, XLSX download; each expansion is one `read_group`. *Done when:* a 2×2-level pivot over 1M rows answers each expansion in one query.
+- [x] **P13.2 Graph view.** Bar, line and pie, stacked and cumulative, from the same `read_group` calls as the pivot; the chart library is loaded only with this view and recorded in `NOTICE`. *Done when:* the three chart types render and open the matching list on click.
+- [x] **P13.3 Calendar view.** Day, week and month; drag to move and resize, quick create, colour by a field, filters by attendee or owner. *Done when:* events are created and moved in the browser.
 - [ ] **P13.4 Activities and inbox in the client.** An activity view (records × activity kinds, overdue/today/planned), the top-bar activity counter and inbox (P11.3), toasts from the bus. *Done when:* an activity due today shows in the counter, and done from the view logs its message.
 - [ ] **P13.5 Dashboards.** `ui.dashboard` views of KPI tiles (an aggregate of a domain, with comparison to the previous period), graphs, pivots and short lists, each tile one query, run in parallel; an app can make one its home. *Done when:* a dashboard of eight tiles loads in under 100 ms of server time on 1M rows (PostgreSQL).
 - [ ] **P13.6 List productivity.** Editable lists (`editable="bottom"`), editing a field on many selected records at once, batch actions declared on methods (`@api.batch_action`), a column chooser remembered per user, and saved searches from P11.9 in the search panel. *Done when:* a multi-record edit of 1,000 rows is one `write`.

@@ -1,14 +1,17 @@
 // SPDX-License-Identifier: Apache-2.0
-/** View interpreters: list, form, search, kanban, and window actions (ARCHITECTURE §10). */
+/** View interpreters: list, form, search, kanban, pivot, graph, calendar, and window actions (ARCHITECTURE §10). */
 
 export * from "./action";
 export * from "./arch";
 export * from "./chatter";
 export * from "./exchange";
 export * from "./field";
+export * from "./calendar";
 export * from "./form";
+export * from "./graph";
 export * from "./kanban";
 export * from "./list";
+export * from "./pivot";
 export * from "./record";
 export * from "./search";
 export * from "./services";

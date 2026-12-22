@@ -3,7 +3,7 @@
 
 import { type ArchNode, call, type Fields, useKept } from "@modora/core";
 import { evalAttr, evalFlag, type Scope } from "@modora/expr";
-import { Button, Checkbox, CheckIcon, CloseIcon, FilterIcon, PlusIcon, SearchIcon, Select, StarIcon, TextInput } from "@modora/ui";
+import { Button, Checkbox, CheckIcon, CloseIcon, FilterIcon, PivotIcon, PlusIcon, SearchIcon, Select, StarIcon, TextInput } from "@modora/ui";
 import * as Popover from "@radix-ui/react-popover";
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { andDomains, orDomains } from "./arch";
@@ -44,6 +44,9 @@ export interface SearchViewProps {
   /** Saved searches: the model and action they belong to, and those the user sees (the
    * default one is applied when the view opens, instead of `defaults`). */
   favorites?: { model: string; actionId: number | null; items: Favorite[]; canShare: boolean; onSaved: () => void };
+  /** The records behind a number of a pivot or graph are shown: what they are, on top of the
+   * search, until the user takes it away. */
+  drill?: { label: string; onRemove: () => void };
 }
 
 interface FilterItem {
@@ -65,7 +68,7 @@ function analyse(arch: ArchNode) {
   return { fieldNodes, filters, groupBys };
 }
 
-export function SearchView({ arch, fields, scope, defaults = [], onChange, favorites }: SearchViewProps) {
+export function SearchView({ arch, fields, scope, defaults = [], onChange, favorites, drill }: SearchViewProps) {
   const { fieldNodes, filters, groupBys } = useMemo(() => analyse(arch), [arch]);
   const [text, setText] = useState("");
   const [active, setActive] = useState(0);
@@ -193,6 +196,17 @@ export function SearchView({ arch, fields, scope, defaults = [], onChange, favor
           <SearchIcon />
         </span>
         <div className="md-facets">
+          {drill ? (
+            <span className="md-facet" data-kind="drill">
+              <span className="md-facet-kind">
+                <PivotIcon size={14} />
+              </span>
+              <span className="md-facet-text">{drill.label}</span>
+              <button type="button" aria-label="Remove facet" onClick={drill.onRemove}>
+                <CloseIcon size={14} />
+              </button>
+            </span>
+          ) : null}
           {facets.map((facet, index) => (
             <span key={index} className="md-facet" data-kind={facet.kind}>
               <span className="md-facet-kind">
@@ -247,6 +261,7 @@ export function SearchView({ arch, fields, scope, defaults = [], onChange, favor
             else if (event.key === "ArrowUp") setActive((i) => Math.max(i - 1, 0));
             else if (event.key === "Escape") setText("");
             else if (event.key === "Backspace" && !text && facets.length) setFacets(facets.slice(0, -1));
+            else if (event.key === "Backspace" && !text) drill?.onRemove();
           }}
         />
         {hasPanel ? (

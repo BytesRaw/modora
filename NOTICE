@@ -37,6 +37,11 @@ The web client bundles the Inter typeface (https://rsms.me/inter/, by Rasmus And
 Inter project authors), SIL Open Font License 1.1, through the `@fontsource-variable/inter` npm
 package. The license text ships with the client in `THIRD-PARTY-LICENSES.txt`.
 
+The web client's charts (frontend/packages/charts) use d3-scale and d3-shape
+(https://github.com/d3, by Mike Bostock, ISC License) and the packages these need: d3-array,
+d3-color, d3-format, d3-interpolate, d3-path, d3-time, d3-time-format and internmap (all ISC).
+They are bundled in a chunk that loads with the first chart.
+
 The AI providers (modora.ai) send their requests with httpx2 (https://pypi.org/project/httpx2/,
 BSD-3-Clause), the maintained successor of httpx.
 

@@ -61,8 +61,9 @@ def view(
     """Declare a view method.
 
     :param id: the view's name in its module; the external id is ``<module>.<id>``.
-    :param type: ``list``, ``form``, ``search`` or ``kanban`` (required unless ``inherit_id``
-        is given: an inheriting view has the type of the view it inherits).
+    :param type: one of ``VIEW_TYPES`` (``list``, ``form``, ``kanban``, ``pivot`` …; required
+        unless ``inherit_id`` is given: an inheriting view has the type of the view it
+        inherits).
     :param inherit_id: external id (``module.name``, or ``name`` in the same module) of the
         view this one modifies (ARCHITECTURE §6.3).
     :param mode: ``extension`` (the default with ``inherit_id``): the changes apply to the

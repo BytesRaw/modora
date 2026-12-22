@@ -29,7 +29,7 @@ class LibraryBook(models.Model):
 | Argument | Meaning |
 |---|---|
 | `id` | The view's external id within the module: `book_list` becomes `library.book_list`. |
-| `type` | `list`, `form`, `search` or `kanban`. An inheriting view takes the type of its parent. |
+| `type` | `list`, `form`, `search`, `kanban`, `pivot`, `graph` or `calendar`. An inheriting view takes the type of its parent. |
 | `inherit_id` | The view to change: `"module.id"`, or `"id"` in the same module. |
 | `mode` | `"extension"` (default with `inherit_id`): change the parent wherever it is shown. `"primary"`: a separate view that starts from the parent's. |
 | `priority` | Among a model's primary views of one type, the lowest opens by default. |
@@ -163,11 +163,76 @@ def _view_kanban(self):
 | `default_group_by` | Columns by a Many2one or selection field; cards move between columns by drag and drop. |
 | `default_order`, `quick_create`, `create`, `limit`, `string` | As for lists. |
 
+### `ui.pivot`
+
+`ui.pivot(*fields, **attrs)`: a table of groups with totals. Only `field` nodes, each with a
+`role`:
+
+| `role` | Meaning |
+|---|---|
+| `"row"` (default), `"column"` | Groups by the field, the first one outermost. Dates take an `interval`: `"year"`, `"quarter"`, `"month"` (default), `"week"` or `"day"`. |
+| `"measure"` | Shows a stored number, by its `aggregate`: `"sum"` (default), `"avg"`, `"min"` or `"max"`. Without a measure the records are counted. |
+
+```python
+@view(id="book_pivot", type="pivot")
+def _view_pivot(self):
+    return ui.pivot(
+        ui.field("author_id"),
+        ui.field("published", role="column", interval="year"),
+        ui.field("pages", role="measure"),
+        default_order="pages desc",
+    )
+```
+
+`default_order` names a measure of the view: how the rows are sorted. Users may change the
+groupings and measures; the view says what they start with.
+
+### `ui.graph`
+
+`ui.graph(*fields, **attrs)`: the same groups as a chart. The first `field` is the axis, a
+second one makes the series (`role="group"`, the default), and `role="measure"` is what is
+drawn. `interval` and `aggregate` are those of `ui.pivot`.
+
+| Attribute | Meaning |
+|---|---|
+| `type` | `"bar"` (default), `"line"` or `"pie"`. |
+| `stacked` | `False` puts the series side by side. |
+| `cumulative` | `True` draws running totals. |
+
+### `ui.calendar`
+
+`ui.calendar(*fields, **attrs)`: records on the days and hours they happen. The children are
+the `field`s shown on a record's card.
+
+```python
+@view(id="visit_calendar", type="calendar")
+def _view_calendar(self):
+    return ui.calendar(
+        ui.field("user_id", filter=True),
+        ui.field("place"),
+        date_start="start", date_stop="stop", all_day="all_day", color="user_id",
+    )
+```
+
+| Attribute | Meaning |
+|---|---|
+| `date_start` | The stored date or datetime field a record begins with. Required. |
+| `date_stop` | The field of the same type it ends with: records can then be made longer and shorter. |
+| `all_day` | A Boolean field, beside datetimes: the record takes whole days, stored as its first and last day at midnight UTC. |
+| `color` | A Many2one, selection, integer or Boolean field that gives the colour. |
+| `mode` | `"month"` (default), `"week"` or `"day"`: what opens first. |
+| `quick_create` | `False`: a click on free room opens the form instead of asking for a name. |
+| `create`, `edit`, `delete` | `False` takes the action away. |
+| `limit` | Records shown at once (default 2,000). |
+
+A `field` with `filter=True` (Many2one, Many2many, selection or Boolean) is offered above the
+calendar, to hide some of its values.
+
 ## Content nodes
 
 | Function | Where | Attributes |
 |---|---|---|
-| `ui.field(name, *subviews, **attrs)` | all | `string`, `widget`, `options`, `invisible`, `readonly`, `required`, `domain`, `context`, `help`, `placeholder`, plus the per-view ones above |
+| `ui.field(name, *subviews, **attrs)` | all (pivots and graphs: only those above) | `string`, `widget`, `options`, `invisible`, `readonly`, `required`, `domain`, `context`, `help`, `placeholder`, plus the per-view ones above |
 | `ui.button(name, **attrs)` | form, list, kanban | `string`, `type`, `class_`, `icon`, `invisible`, `context`, `confirm`, `help` |
 | `ui.header(*children)` | form | `invisible` |
 | `ui.stat_buttons(*buttons)` | form, first in the sheet | `invisible` |

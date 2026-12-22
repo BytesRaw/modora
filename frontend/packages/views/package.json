@@ -7,6 +7,7 @@
   "main": "src/index.ts",
   "types": "src/index.ts",
   "dependencies": {
+    "@modora/charts": "workspace:*",
     "@modora/core": "workspace:*",
     "@modora/expr": "workspace:*",
     "@modora/fields": "workspace:*",

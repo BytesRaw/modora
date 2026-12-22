@@ -11,7 +11,7 @@ from datetime import date, datetime
 from typing import Any
 
 __all__ = ["SPREADSHEET_TYPES", "TabularError", "file_type", "read_table", "write_csv",
-           "write_xlsx"]  # fmt: skip
+           "write_pivot_xlsx", "write_xlsx"]  # fmt: skip
 
 SPREADSHEET_TYPES = ("xlsx", "xls", "xlsm", "xlsb", "ods")
 MAX_ROWS = 1_000_000
@@ -136,5 +136,50 @@ def write_xlsx(
     for c, width in enumerate(widths):
         worksheet.set_column(c, c, width + 2)
     worksheet.freeze_panes(1, 0)
+    workbook.close()
+    return buffer.getvalue()
+
+
+def write_pivot_xlsx(
+    header: Sequence[Sequence[tuple[str, int]]],
+    rows: Sequence[tuple[str, int, Sequence[float | None]]],
+    sheet: str = "Pivot",
+) -> bytes:
+    """An XLSX workbook of a pivot table: ``header`` rows of ``(text, columns it spans)``
+    above the numbers, then ``rows`` of ``(label, level, numbers)``, labels indented by level
+    and the rows of the first level in bold."""
+    import xlsxwriter
+
+    buffer = io.BytesIO()
+    workbook = xlsxwriter.Workbook(buffer, {"in_memory": True, "strings_to_formulas": False,
+                                            "strings_to_urls": False})  # fmt: skip
+    worksheet = workbook.add_worksheet(sheet[:31])
+    title = workbook.add_format({"bold": True, "align": "center", "bottom": 1})
+    formats: dict[int, tuple[Any, Any]] = {}
+    for r, cells in enumerate(header):
+        column = 1
+        for text, span in cells:
+            if span > 1:
+                worksheet.merge_range(r, column, r, column + span - 1, text, title)
+            else:
+                worksheet.write_string(r, column, text, title)
+            column += span
+    width = 12
+    for r, (label, level, numbers) in enumerate(rows, start=len(header)):
+        if level not in formats:
+            look = {"bold": level == 0}
+            formats[level] = (
+                workbook.add_format({**look, "indent": min(level, 15)}),
+                workbook.add_format({**look, "num_format": "#,##0.##"}),
+            )
+        text_format, number_format = formats[level]
+        worksheet.write_string(r, 0, label, text_format)
+        width = max(width, min(len(label) + 2 * level + 2, 60))
+        for c, number in enumerate(numbers, start=1):
+            if number is not None:
+                worksheet.write_number(r, c, number, number_format)
+    worksheet.set_column(0, 0, width)
+    worksheet.set_column(1, 1 + max((len(row[2]) for row in rows), default=0), 14)
+    worksheet.freeze_panes(len(header), 1)
     workbook.close()
     return buffer.getvalue()

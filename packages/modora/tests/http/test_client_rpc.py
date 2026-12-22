@@ -8,6 +8,7 @@ import pytest
 
 from modora.orm import Command
 from modora.tests import assert_query_count
+from modora.tools.tabular import read_table
 
 
 @pytest.fixture
@@ -212,3 +213,51 @@ def test_read_group_spec(env, shop):
     assert env["web.order"].search(january) == shop[0] | shop[1]
     paged = env["web.order"].read_group_spec(domain, ["state"], limit=1)
     assert len(paged["groups"]) == 1 and paged["length"] == 2
+
+
+def test_pivot_expansion_is_one_grouped_query(env, shop):
+    """Opening a row of a two by two pivot (PLAN P13.1): one grouping query, and the names of
+    its Many2one groups in one more."""
+    orders = env["web.order"]
+    orders.read_group_spec([], ["state"])  # access rules and the like are cached now
+    domain = [("name", "=like", "SPEC-%"), ("state", "=", "draft")]
+    levels = ["date:month", "quantity", "date:year"]
+    with assert_query_count(env, 1):
+        groups = orders.read_group_spec(domain, levels, ["__count", "amount:sum"])["groups"]
+    assert sum(g["__count"] for g in groups) == orders.search_count(domain)
+
+
+def test_default_grouped_views(env):
+    views = env["web.order"].get_views([[None, "pivot"], [None, "graph"]])["views"]
+    for kind in ("pivot", "graph"):
+        arch = views[kind]["arch"]
+        assert arch["tag"] == kind
+        assert [node["attrs"]["name"] for node in arch["children"]] == ["state"]
+
+
+def test_default_calendar_view(env):
+    described = env["web.order"].get_views([[None, "calendar"]])
+    arch = described["views"]["calendar"]["arch"]
+    assert arch["tag"] == "calendar"
+    field = described["models"]["web.order"]["fields"][arch["attrs"]["date_start"]]
+    assert field["type"] in ("date", "datetime")
+    # the field a typed name goes to, for quick create
+    assert described["models"]["web.order"]["rec_name"] == "name"
+
+
+def test_pivot_export(client, login, rpc):
+    info = login(client)
+    body = {
+        "model": "web.order", "title": "Orders",
+        "header": [[["2026", 2], ["", 1]], [["Jan", 1], ["Feb", 1], ["Total", 1]]],
+        "rows": [["Total", 0, [1, None, 1]], ["=Draft", 1, [1.5, None, 1.5]]],
+    }  # fmt: skip
+    headers = {"X-CSRF-Token": info["csrf_token"]}
+    response = client.post("/web/export/pivot", json=body, headers=headers)
+    assert response.status_code == 200, response.text
+    assert "Orders.xlsx" in response.headers["content-disposition"]
+    rows = read_table(response.content, filename="p.xlsx")
+    assert rows[1:] == [["", "Jan", "Feb", "Total"], ["Total", 1, "", 1], ["=Draft", 1.5, "", 1.5]]
+    for wrong in ({"rows": [["x"]]}, {"header": [[["a", 0]]]}, {"model": "no.such"}):
+        refused = client.post("/web/export/pivot", json={**body, **wrong}, headers=headers)
+        assert refused.status_code == 400

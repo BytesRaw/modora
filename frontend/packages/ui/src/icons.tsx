@@ -250,6 +250,34 @@ export const BuildingIcon = make("building", <path d="M5 20.5V5.5A1.5 1.5 0 0 1 
 export const HistoryIcon = make("history", <path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3L4.5 9M4.5 4.5V9H9M12 8v4l3 2" />);
 
 /** Icons by name, for data that names an icon (`mail.activity.kind`, stat buttons, menus). */
+export const PivotIcon = make(
+  "pivot",
+  <>
+    <rect x="4" y="4" width="16" height="16" rx="3" />
+    <path d="M4 9.5h16M9.5 4v16M13 13h3.5M13 16.500h3.5" />
+  </>,
+);
+export const BarChartIcon = make("bar-chart", <path d="M5 20v-7M12 20V5M19 20v-10M3.5 20.500h17" />);
+export const LineChartIcon = make("line-chart", <path d="m4 16.5 5-5.5 4 3.500L20 6.500M3.5 20.500h17" />);
+export const PieChartIcon = make("pie-chart", <path d="M11 4.500a8 8 0 1 0 8.5 8.500H11zM14.5 3.8a8 8 0 0 1 5.7 5.7h-5.7z" />);
+export const DashboardIcon = make(
+  "dashboard",
+  <>
+    <rect x="4" y="4" width="7" height="9" rx="2" />
+    <rect x="13.5" y="4" width="6.5" height="5" rx="2" />
+    <rect x="4" y="15.5" width="7" height="4.5" rx="1.8" />
+    <rect x="13.5" y="11.5" width="6.5" height="8.5" rx="2" />
+  </>,
+);
+export const TableIcon = make(
+  "table",
+  <>
+    <rect x="4" y="5" width="16" height="14" rx="2.5" />
+    <path d="M4 10h16M4 14.500h16M10 10v9" />
+  </>,
+);
+export const FlipIcon = make("flip", <path d="M7.5 4.5 4 8l3.5 3.500M4 8h12M16.5 12.5 20 16l-3.5 3.500M20 16H8" />);
+export const ExpandIcon = make("expand", <path d="m7.5 9 4.5-4.500L16.5 9M7.5 15l4.5 4.5 4.5-4.5" />);
 export const ICONS = {
   apps: AppsIcon,
   search: SearchIcon,
@@ -282,6 +310,10 @@ export const ICONS = {
   print: PrintIcon,
   list: ListIcon,
   kanban: KanbanIcon,
+  pivot: PivotIcon,
+  graph: BarChartIcon,
+  dashboard: DashboardIcon,
+  table: TableIcon,
   spark: SparkIcon,
   tag: TagIcon,
   box: BoxIcon,

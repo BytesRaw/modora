@@ -34,6 +34,9 @@ _CONTENT = {
     "list": {"field", "button", "custom_fields"},
     "search": {"field", "filter", "group_by", "separator", "custom_fields"},
     "kanban": {"field", "button", "div", "separator"},
+    "pivot": {"field"},
+    "graph": {"field"},
+    "calendar": {"field"},
 }  # fmt: skip
 _LEAVES = {"button", "separator", "label", "filter", "group_by", "chatter", "custom_fields",
            "stat_button"}  # fmt: skip
@@ -45,6 +48,10 @@ _ATTRS: dict[str, set[str]] = {
     "search": {"string"},
     "kanban": {"string", "default_group_by", "default_order", "quick_create", "create", "limit",
                "class"},
+    "pivot": {"string", "default_order"},
+    "graph": {"string", "type", "stacked", "cumulative"},
+    "calendar": {"string", "date_start", "date_stop", "all_day", "color", "mode", "create",
+                 "edit", "delete", "quick_create", "limit"},
     "button": {"name", "string", "type", "class", "icon", "invisible", "context", "confirm",
                "help"},
     "stat_button": {"name", "string", "type", "icon", "count", "invisible", "context", "help"},
@@ -69,21 +76,31 @@ _FIELD_EXTRA = {
     "list": {"sum", "avg", "optional", "column_invisible"},
     "search": {"operator", "filter_domain"},
     "kanban": {"class"},
+    "calendar": {"filter"},
 }
+# the fields of pivot and graph views are groupings and measures, not shown values
+_GROUPED_FIELD_ATTRS = {"name", "string", "role", "interval", "aggregate"}
 _SEARCH_FIELD_ATTRS = {"name", "string", "operator", "filter_domain", "context", "invisible",
                        "help"}  # fmt: skip
 
 _EXPRESSIONS = {"invisible", "readonly", "required", "column_invisible"}
 _DOMAINS = {"domain", "filter_domain"}
-_BOOLEANS = {"create", "delete", "edit", "quick_create", "nolabel", "settings"}
+_BOOLEANS = {"create", "delete", "edit", "quick_create", "nolabel", "settings", "stacked",
+             "cumulative", "filter"}  # fmt: skip
 _POSITIVE = {"limit", "col"}
 _CHOICES = {
     "editable": ("top", "bottom"),
     "optional": ("show", "hide"),
     "type": ("object", "action"),
+    "interval": ("year", "quarter", "month", "week", "day"),
+    "aggregate": ("sum", "avg", "min", "max"),
+    "mode": ("month", "week", "day"),
 }
+_CHART_TYPES = ("bar", "line", "pie")
+_ROLES = {"pivot": ("row", "column", "measure"), "graph": ("group", "measure")}
 _NUMERIC = {"integer", "float", "monetary"}
 _X2MANY = {"one2many", "many2many"}
+_FILTERS = {"many2one", "many2many", "selection", "boolean"}  # calendars filter by these
 
 
 def _label(node: Node) -> str:
@@ -137,11 +154,12 @@ class _Validator:
 
     def attributes(self, node: Node, view_type: str, model: type[BaseModel], path: str) -> None:
         if node.tag == "field":
-            allowed = (
-                _SEARCH_FIELD_ATTRS
-                if view_type == "search"
-                else _FIELD_ATTRS | _FIELD_EXTRA[view_type]
-            )
+            if view_type == "search":
+                allowed = _SEARCH_FIELD_ATTRS
+            elif view_type in _ROLES:
+                allowed = _GROUPED_FIELD_ATTRS
+            else:
+                allowed = _FIELD_ATTRS | _FIELD_EXTRA[view_type]
         else:
             allowed = _ATTRS[node.tag]
         for name, value in node.attrs.items():
@@ -151,11 +169,45 @@ class _Validator:
                     f"unknown attribute {name!r} on <{node.tag}> in a {view_type} view "
                     f"(use {', '.join(sorted(allowed))})",
                 )
+            if node.tag == "graph" and name == "type":
+                if value not in _CHART_TYPES:
+                    raise self.fail(path, f"type must be {' or '.join(map(repr, _CHART_TYPES))}")
+                continue
             _check_value(path, name, value)
             if isinstance(value, str) and name in EXPRESSION_ATTRS:
                 self.expression(path, name, value, model, view_type)
         if node.tag == "kanban" and "default_group_by" in node.attrs:
             self.groupable(model, node.attrs["default_group_by"], path)
+        if node.tag == "calendar":
+            self.calendar(node, model, path)
+        if node.tag == "pivot" and "default_order" in node.attrs:
+            name, _, direction = node.attrs["default_order"].partition(" ")
+            if name != "__count" and self.field(model, name, path).type not in _NUMERIC:
+                raise self.fail(path, f"default_order: {name} is not a measure")
+            if direction not in ("", "asc", "desc"):
+                raise self.fail(path, "default_order is a measure, then asc or desc")
+
+    def calendar(self, node: Node, model: type[BaseModel], path: str) -> None:
+        """The fields a calendar places its records by."""
+        if "date_start" not in node.attrs:
+            raise self.fail(path, "a calendar needs date_start, a date or datetime field")
+        start = self.field(model, node.attrs["date_start"], path)
+        for name in ("date_start", "date_stop"):
+            if name not in node.attrs:
+                continue
+            field = self.field(model, node.attrs[name], path)
+            if field.type not in ("date", "datetime") or not field.store:
+                raise self.fail(path, f"{name} is a stored date or datetime field")
+            if field.type != start.type:
+                raise self.fail(path, "date_start and date_stop are of the same type")
+        if "all_day" in node.attrs:
+            field = self.field(model, node.attrs["all_day"], path)
+            if field.type != "boolean" or start.type != "datetime":
+                raise self.fail(path, "all_day is a boolean field, beside a datetime date_start")
+        if "color" in node.attrs:
+            field = self.field(model, node.attrs["color"], path)
+            if field.type not in ("many2one", "selection", "integer", "boolean"):
+                raise self.fail(path, "color is a many2one, selection, integer or boolean field")
 
     def expression(
         self, path: str, attr: str, source: str, model: type[BaseModel], view_type: str
@@ -242,12 +294,17 @@ class _Validator:
         field = self.field(model, node.attrs.get("name"), path)
         if view_type == "search" and not (field.store or field.search):
             raise self.fail(path, f"{model._name}.{field.name} is not searchable")
+        if view_type in _ROLES:
+            self.grouped_field(node, model, view_type, path)
+            return
         for total in ("sum", "avg"):
             if total in node.attrs and field.type not in _NUMERIC:
                 raise self.fail(path, f"{total} needs a numeric field, not a {field.type} field")
+        if node.attrs.get("filter") and field.type not in _FILTERS:
+            raise self.fail(path, f"filter needs one of {', '.join(sorted(_FILTERS))}")
         if not node.children:
             return
-        if field.type not in _X2MANY or view_type in ("list", "search"):
+        if field.type not in _X2MANY or view_type in ("list", "search", "calendar"):
             raise self.fail(
                 path, "only One2many and Many2many fields of forms and kanban views hold subviews"
             )
@@ -265,6 +322,28 @@ class _Validator:
                 self.check(sub, comodel, sub.tag, sub_path)
             finally:
                 self.parent_model = outer
+
+    def grouped_field(self, node: Node, model: type[BaseModel], view_type: str, path: str) -> None:
+        """A field of a pivot or graph view: a grouping (``role`` ``row``, ``column`` or
+        ``group``, dates with an ``interval``) or a ``measure`` (with its ``aggregate``)."""
+        roles = _ROLES[view_type]
+        role = node.attrs.get("role", roles[0])
+        if role not in roles:
+            raise self.fail(path, f"role must be {' or '.join(map(repr, roles))}, not {role!r}")
+        if node.children:
+            raise self.fail(path, f"a field of a {view_type} view has no children")
+        field = self.field(model, node.attrs.get("name"), path)
+        if role == "measure":
+            if field.type not in _NUMERIC or not (field.column or field.custom):
+                raise self.fail(path, f"a measure is a stored numeric field, not {field.name}")
+            if "interval" in node.attrs:
+                raise self.fail(path, "a measure has no interval")
+            return
+        self.groupable(model, field.name, path)
+        if "aggregate" in node.attrs:
+            raise self.fail(path, "only a measure has an aggregate")
+        if "interval" in node.attrs and field.type not in ("date", "datetime"):
+            raise self.fail(path, f"interval needs a date field, not a {field.type} field")
 
     def button(self, node: Node, model: type[BaseModel], path: str) -> None:
         name = node.attrs.get("name")

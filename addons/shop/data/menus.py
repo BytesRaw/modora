@@ -6,8 +6,8 @@ from modora.data import action, menu
 USERS = ["group_shop_user"]
 
 RECORDS = [
-    action("action_orders", "Orders", "shop.order", views=("list", "kanban", "form"),
-           path="orders"),
+    action("action_orders", "Orders", "shop.order",
+           views=("list", "kanban", "pivot", "graph", "calendar", "form"), path="orders"),
     action("action_orders_to_deliver", "To deliver", "shop.order", views=("list", "form"),
            domain=[("state", "=", "confirmed")], path="orders-to-deliver"),
     # its own action: the address and the sidebar of an action belong to one app

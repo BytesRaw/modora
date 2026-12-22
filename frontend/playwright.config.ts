@@ -44,7 +44,8 @@ const fileTransport = `env["sys.config"].set_param("mail.transport", "file"); en
 
 export default defineConfig({
   testDir: "e2e",
-  timeout: 30_000,
+  // long flows on a loaded machine without a graphics card, where the glass is drawn slowly
+  timeout: 60_000,
   workers: 1,
   // on GitHub, failures are also annotations, readable without the job log
   reporter: process.env.GITHUB_ACTIONS ? [["list"], ["github"]] : [["list"]],

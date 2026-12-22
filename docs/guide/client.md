@@ -48,6 +48,17 @@ Lists and boards keep what you set. Open a record, follow a link or go to anothe
 back button or the breadcrumbs bring you back to the same filters, groups, sorting and page.
 Choosing the menu again opens the list afresh.
 
+Views of numbers sit beside them. A **pivot table** groups records on rows and columns: add or
+move groupings with the chips above it, click a header to open the level below, click a measure
+to sort by it, and flip or download the whole table. A **graph** draws the same groups as bars,
+lines or a ring, and shows them as a table when you prefer the figures. The filters of the search
+bar apply to both, and a click on a number, bar or point opens the records behind it.
+
+A **calendar** shows records on a month, or on the hours of a week or a day. Drag a record to
+another day or hour, drag its end to change how long it takes, and click a free place to make a
+new one; with the keyboard, Space lifts a record, the arrow keys move it (with Shift they change
+its length) and Space drops it. The buttons above it hide people, kinds or statuses.
+
 A form shows one record on a sheet: its title, fields in groups, notebook pages, and the
 buttons of the view. Records with a chatter show it beside the sheet on wide screens and
 below it on narrow ones: messages, team notes and activities. If you may see a record but not

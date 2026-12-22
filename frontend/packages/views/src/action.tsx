@@ -17,15 +17,18 @@ import {
   viewTypes,
 } from "@modora/core";
 import { evalAttr, type Scope } from "@modora/expr";
-import { Button, DownloadIcon, KanbanIcon, ListIcon, PlusIcon, SegmentedControl, UploadIcon, ViewSkeleton } from "@modora/ui";
+import { BarChartIcon, Button, CalendarIcon, DownloadIcon, KanbanIcon, ListIcon, PivotIcon, PlusIcon, SegmentedControl, UploadIcon, ViewSkeleton } from "@modora/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Fragment, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { andDomains } from "./arch";
+import { CalendarView } from "./calendar";
 import { ExportDialog, ImportDialog } from "./exchange";
 import { FormView } from "./form";
+import { GraphView } from "./graph";
 import { KanbanView } from "./kanban";
 import { ListView } from "./list";
+import { PivotView } from "./pivot";
 import { type Favorite, SearchView, type SearchState } from "./search";
 import { RecordServicesProvider } from "./services";
 
@@ -45,8 +48,12 @@ export interface ActionViewProps {
   onAction: (action: Action | string) => void;
 }
 
-const LABELS: Record<string, string> = { list: "List", kanban: "Kanban", form: "Form" };
-const ICONS: Record<string, typeof ListIcon> = { list: ListIcon, kanban: KanbanIcon };
+const LABELS: Record<string, string> = { list: "List", kanban: "Kanban", form: "Form", pivot: "Pivot", graph: "Graph", calendar: "Calendar" };
+const ICONS: Record<string, typeof ListIcon> = { list: ListIcon, kanban: KanbanIcon, pivot: PivotIcon, graph: BarChartIcon, calendar: CalendarIcon };
+/** Views that show records, where a new one can be made; the others show groups. */
+const OF_RECORDS = new Set(["list", "kanban", "calendar"]);
+
+const NO_GROUPS: string[] = [];
 
 /** The `search_defaults` of an action's context: names of the search view's filters and
  * group-bys active when the action opens. */
@@ -65,10 +72,15 @@ export function ActionView({ action, breadcrumbs = [], view, recordId, onNavigat
   const model = action.res_model ?? "";
   const types = viewTypes(action);
   const multi = types.filter((t) => t !== "form");
-  const current = view && types.includes(view) ? view : action.res_id ? "form" : (types[0] ?? "list");
+  // the records behind a number of a pivot or graph, in the list
+  // what a new record starts with, from the place it was asked for (a day of a calendar)
+  const [defaults, setDefaults] = useKept<Record<string, unknown> | null>("new", null);
+  const [drill, setDrill] = useKept<{ conditions: unknown[]; label: string } | null>("drill", null);
+  const analysis = types.includes("pivot") || types.includes("graph");
+  const current = view && (types.includes(view) || (view === "list" && analysis)) ? view : action.res_id ? "form" : (types[0] ?? "list");
   const descriptions = useQuery({
     queryKey: ["views", model, types],
-    queryFn: () => loadViews(model, [...new Set([...types, "form", "search"])]),
+    queryFn: () => loadViews(model, [...new Set([...types, ...(analysis ? ["list"] : []), "form", "search"])]),
     staleTime: Number.POSITIVE_INFINITY,
   });
   const favorites = useQuery({
@@ -142,9 +154,20 @@ export function ActionView({ action, breadcrumbs = [], view, recordId, onNavigat
   const access = descriptions.data.models[model]?.access ?? FULL_ACCESS;
   const settings = current === "form" && views.form?.arch.attrs.settings === true;
   const context = { ...(action.context ?? {}), ...search?.context };
-  const domain = andDomains(actionDomain, search?.domain);
-  const groupBy = search?.groupBy ?? [];
+  const drilled = current === "list" ? drill : null;
+  const domain = andDomains(actionDomain, search?.domain, drilled?.conditions);
+  const groupBy = drilled ? NO_GROUPS : (search?.groupBy ?? NO_GROUPS);
+  const formContext = defaults ? { ...context, ...Object.fromEntries(Object.entries(defaults).map(([name, value]) => [`default_${name}`, value])) } : context;
+  const openNew = (values: Record<string, unknown> | null = null) => {
+    setDefaults(values);
+    onNavigate({ view: "form", id: null });
+  };
+  const openDrill = (conditions: unknown[], label: string) => {
+    setDrill({ conditions, label });
+    onNavigate({ view: "list", id: null });
+  };
   const open = (id: number, ids?: number[]) => {
+    setDefaults(null);
     if (ids) setBrowse(ids);
     onNavigate({ view: "form", id });
   };
@@ -154,6 +177,7 @@ export function ActionView({ action, breadcrumbs = [], view, recordId, onNavigat
     if (next !== undefined) onNavigate({ view: "form", id: next });
   } } : undefined;
   const back = () => onNavigate({ view: last, id: null });
+  const Analysis = current === "pivot" ? PivotView : GraphView;
 
   const crumbs: ReactNode = (
     <nav className="md-breadcrumbs" aria-label="Breadcrumbs">
@@ -187,6 +211,7 @@ export function ActionView({ action, breadcrumbs = [], view, recordId, onNavigat
         scope={scope}
         defaults={searchDefaults(action.context)}
         onChange={setSearch}
+        drill={drilled ? { label: drilled.label, onRemove: () => setDrill(null) } : undefined}
         favorites={{
           model,
           actionId: action.id,
@@ -208,8 +233,8 @@ export function ActionView({ action, breadcrumbs = [], view, recordId, onNavigat
           {searchBox && !slots.search ? searchBox : null}
           {current !== "form" ? (
             <div className="md-control-actions">
-              {access.create && views[current]?.arch.attrs.create !== false ? (
-                <Button variant="primary" icon={PlusIcon} onClick={() => onNavigate({ view: "form", id: null })}>
+              {OF_RECORDS.has(current) && access.create && views[current]?.arch.attrs.create !== false ? (
+                <Button variant="primary" icon={PlusIcon} onClick={() => openNew()}>
                   New
                 </Button>
               ) : null}
@@ -236,7 +261,10 @@ export function ActionView({ action, breadcrumbs = [], view, recordId, onNavigat
                   label="Views"
                   value={current}
                   options={multi.map((type) => ({ value: type, label: LABELS[type] ?? type, icon: ICONS[type], iconOnly: Boolean(ICONS[type]) }))}
-                  onChange={(type) => onNavigate({ view: type, id: null })}
+                  onChange={(type) => {
+                    setDrill(null);
+                    onNavigate({ view: type, id: null });
+                  }}
                 />
               ) : null}
             </div>
@@ -282,7 +310,7 @@ export function ActionView({ action, breadcrumbs = [], view, recordId, onNavigat
           arch={views.form.arch}
           fields={fields}
           models={fieldsOf}
-          context={context}
+          context={formContext}
           access={access}
           onBack={back}
           onTitle={setTitle}
@@ -313,6 +341,30 @@ export function ActionView({ action, breadcrumbs = [], view, recordId, onNavigat
           access={access}
           groupBy={groupBy}
           onOpen={open}
+        />
+      ) : current === "calendar" ? (
+        <CalendarView
+          model={model}
+          arch={views.calendar.arch}
+          fields={fields}
+          models={fieldsOf}
+          domain={domain}
+          context={context}
+          access={access}
+          recName={descriptions.data.models[model]?.rec_name}
+          onOpen={open}
+          onNew={openNew}
+        />
+      ) : current === "pivot" || current === "graph" ? (
+        <Analysis
+          model={model}
+          arch={views[current].arch}
+          fields={fields}
+          domain={domain}
+          context={context}
+          groupBy={groupBy}
+          title={action.name}
+          onDrill={openDrill}
         />
       ) : (
         <ListView

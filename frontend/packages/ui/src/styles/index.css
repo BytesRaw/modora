@@ -5,6 +5,8 @@
 @import "./components.css";
 @import "./shell.css";
 @import "./views.css";
+@import "./analysis.css";
+@import "./calendar.css";
 @import "./form.css";
 @import "./chatter.css";
 @import "./ora.css";

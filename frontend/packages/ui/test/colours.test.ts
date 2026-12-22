@@ -11,7 +11,7 @@ import { fileURLToPath } from "node:url";
 import { expect, test } from "vitest";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
-const sources = ["apps/web/src", "packages/core/src", "packages/expr/src", "packages/fields/src", "packages/views/src"];
+const sources = ["apps/web/src", "packages/core/src", "packages/expr/src", "packages/fields/src", "packages/views/src", "packages/charts/src"];
 
 function files(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {

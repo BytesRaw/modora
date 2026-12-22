@@ -48,7 +48,9 @@ if TYPE_CHECKING:
 
 __all__ = ["VIEW_TYPES", "ClientMethods"]
 
-VIEW_TYPES = ("list", "form", "search", "kanban")
+VIEW_TYPES = ("list", "form", "search", "kanban", "pivot", "graph", "calendar")
+#: Views of groups, not of records: their default architecture groups by one field.
+_GROUPED_VIEWS = frozenset({"pivot", "graph"})
 _MAGIC = ("create_uid", "create_date", "write_uid", "write_date")
 _FIELD_ATTRIBUTES = (
     "type", "string", "help", "required", "readonly", "store", "searchable", "sortable",
@@ -206,6 +208,13 @@ class ClientMethods:
                 if field.type not in _LIST_SKIP:
                     names.append(name)
             return names
+        if view_type in _GROUPED_VIEWS:
+            grouped = [
+                n for n in readable
+                if self._fields[n].store and self._fields[n].column
+                and self._fields[n].type in ("selection", "many2one")
+            ]  # fmt: skip
+            return sorted(grouped, key=lambda n: self._fields[n].type != "selection")[:1]
         return [rec_name] if rec_name else []
 
     @api.readonly
@@ -248,7 +257,15 @@ class ClientMethods:
         return {"views": result, "models": models}
 
     def _client_model(self) -> dict[str, Any]:
-        return {"fields": self.fields_get(), "access": self._client_access()}
+        # the field a name typed for a new record goes to (quick create), when there is one
+        fields = self.fields_get()
+        name = fields.get(self._rec_name or "", {})
+        named = name.get("type") == "char" and name["store"] and not name["readonly"]
+        return {
+            "fields": fields,
+            "access": self._client_access(),
+            "rec_name": self._rec_name if named else None,
+        }
 
     def _client_access(self) -> dict[str, Any]:
         """Whether the user may ``create``, ``write`` and ``unlink`` records of the model:
@@ -281,11 +298,17 @@ class ClientMethods:
             {"tag": "field", "attrs": {"name": name}, "children": []}
             for name in self._default_view_fields(view_type)
         ]
-        return {
-            "tag": view_type,
-            "attrs": {"string": self._description or self._name},
-            "children": children,
-        }
+        attrs: dict[str, Any] = {"string": self._description or self._name}
+        if view_type == "calendar":
+            attrs["date_start"] = self._default_calendar_field()
+        return {"tag": view_type, "attrs": attrs, "children": children}
+
+    def _default_calendar_field(self) -> str:
+        """The first stored date of the model, else the day its records were created."""
+        for name, field in self._fields.items():
+            if field.type in ("date", "datetime") and field.store and name not in _MAGIC:
+                return name
+        return "create_date"
 
     def _client_arch(self, arch: Mapping[str, Any], models: dict[str, Any]) -> dict[str, Any]:
         """A copy of ``arch`` without the fields the user may not read (labels included);

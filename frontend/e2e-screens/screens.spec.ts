@@ -114,6 +114,35 @@ const SCREENS: Screen[] = [
     mask: (page) => [...dates(page), page.getByLabel("Order date", { exact: true })],
   },
   {
+    // by customer and status: the demo orders are dated the day they were made
+    name: "orders-pivot",
+    open: async (page) => {
+      await page.goto("/web/orders?view=pivot");
+      await page.getByRole("button", { name: "Order date: Month" }).click();
+      await page.getByRole("menuitem", { name: "Remove" }).click();
+      await page.getByRole("button", { name: "Add to columns" }).click();
+      await page.getByRole("menuitem", { name: "Status", exact: true }).click();
+      await expect(page.locator(".md-pivot thead")).toContainText("Draft");
+    },
+  },
+  {
+    name: "orders-graph",
+    open: async (page) => {
+      await page.goto("/web/orders?view=graph");
+      await page.getByRole("button", { name: "Order date: Month" }).click();
+      await page.getByRole("menuitem", { name: "Remove" }).click();
+      await expect(page.locator(".md-chart-bar").first()).toBeVisible();
+    },
+  },
+  {
+    // the fixed day of these pictures has no orders: the empty month, always the same
+    name: "orders-calendar",
+    open: async (page) => {
+      await page.goto("/web/orders?view=calendar");
+      await expect(page.getByRole("heading", { name: "June 2026" })).toBeVisible();
+    },
+  },
+  {
     name: "orders-grouped",
     open: async (page) => {
       await page.goto("/web/orders?view=kanban");
