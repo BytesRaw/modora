@@ -110,7 +110,7 @@ class SysSettings(models.TransientModel):
         help="Messages, followers, activities and email on records.",
     )  # fmt: skip
     module_agenda = fields.Boolean(
-        "Agenda", installs_module="agenda",
+        "Calendar", installs_module="agenda",
         help="Events and meetings, invitations by email and calendar feeds.",
     )  # fmt: skip
     module_ai = fields.Boolean(

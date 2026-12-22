@@ -7,6 +7,8 @@ public APIs and a patch version (0.x.y) only fixes bugs.
 ## [Unreleased]
 
 ### Changed
+- The chatter has a shaded panel of its own, beside the form or below it, and its message box
+  stands out from the form's fields. On phones its three buttons fit side by side.
 - **The glass look, first part** (P16.1): the web client's colours, radii, spacing, type,
   shadows and motion are design tokens (`--md-*`) with one value for light and dark, checked
   for a contrast of at least 4.5:1 on every surface; floating bars and panels use a glass
@@ -178,7 +180,7 @@ public APIs and a patch version (0.x.y) only fixes bugs.
   the focused summary, and Shift+Tab pressed meanwhile skipped it. It now opens with them.
 
 ### Added
-- **Agenda** (P13.10), a new built-in app: events about any record, with attendees; invitations
+- **Calendar** (P13.10, the `agenda` addon), a new built-in app: events about any record, with attendees; invitations
   by email that mail programs answer, the answers showing on the event; repeated events (RFC 5545
   rules), changed one by one, from one on or all; who is free or busy; private events; meeting
   activities that make events; a personal feed for other calendar programs. Contacts have a

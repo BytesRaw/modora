@@ -86,9 +86,9 @@ take their version, or to go on editing.
 :alt: A contact's form: the title, the action bar, the smart buttons and the fields in two columns.
 ```
 
-## Agenda
+## Calendar
 
-With the Agenda app installed, *My events* shows your week. Click a free hour to add an event,
+With the Calendar app installed, *My events* shows your week. Click a free hour to add an event,
 drag an event to move it and drag its lower edge to make it longer. In the event, *Attendees*
 lists who takes part and what they answered, *Send invitations* emails those who were not told
 yet, and *Repeat* makes it come back every day, week, month or year. When you change a repeated

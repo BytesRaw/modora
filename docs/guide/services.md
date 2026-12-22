@@ -724,9 +724,9 @@ email over HTTP. Each email is handled once (by its `Message-ID`):
 answers `{"action": "reply" | "new" | "bounce" | "duplicate" | "dropped"}`. Tests read email
 from `modora.tests.imap.ImapMailbox`, a small IMAP server.
 
-## Agenda
+## Calendar
 
-The `agenda` addon keeps events and meetings. `agenda.event` can be about any record
+The Calendar app (the `agenda` addon) keeps events and meetings. `agenda.event` can be about any record
 (`res_model`, `res_id`), and contacts have a **Meetings** button. Make events from code like any
 record; times are in UTC, `tz` is the time zone the hours are meant in:
 
@@ -754,7 +754,7 @@ event.action_invite()       # emails those who were not invited yet
 - **Private** events show only to their organizer and attendees.
 - **Meeting activities** (kinds of the category *Meeting*) make an event at the first free hour of
   the day, and move with it.
-- **Calendar feed**: Agenda › Calendar feed creates a secret address that other calendar
+- **Calendar feed**: Calendar › Calendar feed creates a secret address that other calendar
   programs subscribe to. A new address ends the one before.
 
 `modora.tools.rrule` (recurrence rules) and `modora.tools.ics` (calendar files) work without the
