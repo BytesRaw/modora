@@ -23,6 +23,8 @@ from typing import TYPE_CHECKING, Any
 import sqlalchemy as sa
 from sqlalchemy.dialects.postgresql import ARRAY
 
+from modora.orm.search_index import trigram_schema
+
 if TYPE_CHECKING:
     from modora.orm.models import BaseModel
 
@@ -60,37 +62,30 @@ def _sql_key(kind: str, column: Any) -> Any:
     return expr
 
 
-def has_trigrams(model: BaseModel) -> bool:
-    """Whether name similarity can use ``pg_trgm`` here: PostgreSQL, with the extension
-    visible on the connection's search path. When it is missing, creating it is tried (it
-    needs a role allowed to); the answer is kept per process once the extension exists or
-    cannot be created, and per transaction when this transaction created it (it may roll
-    back)."""
+def has_trigrams(model: BaseModel) -> str | None:
+    """The schema of the ``pg_trgm`` extension name similarity uses here; ``None`` on SQLite
+    and where it is missing and may not be created. The answer is kept per process, but per
+    transaction when this one created the extension (it may roll back)."""
     cr = model.env.cr
     if cr.dialect != "postgresql":
-        return False
+        return None
     cache = model.env.registry.cache
-    found = cache.get(_TRGM)
-    if found is not None:
-        return bool(found)
+    if _TRGM in cache:
+        return cache[_TRGM]
     local = model.env.transaction.access_cache
-    if (_TRGM,) in local:
-        return bool(local[(_TRGM,)])
-    query = sa.text("SELECT to_regprocedure('similarity(text, text)') IS NOT NULL")
-    if cr.execute(query).scalar():
-        cache[_TRGM] = True
-        return True
-    try:
-        with cr.savepoint(flush=False):
-            cr.execute(sa.text("CREATE EXTENSION IF NOT EXISTS pg_trgm"))
-    except Exception:  # no right to create it: fall back to normalised keys
-        cache[_TRGM] = False
-        return False
-    local[(_TRGM,)] = found = bool(cr.execute(query).scalar())
-    return found
+    if (_TRGM,) not in local:
+        there = cr.execute(sa.text("SELECT 1 FROM pg_extension WHERE extname = 'pg_trgm'")).scalar()
+        schema = trigram_schema(cr)
+        if there or schema is None:
+            cache[_TRGM] = schema
+            return schema
+        local[(_TRGM,)] = schema
+    return local[(_TRGM,)]
 
 
-def _similar(cr: Any, column: Any, mine: list[tuple[int, str]]) -> set[tuple[int, int]]:
+def _similar(
+    cr: Any, schema: str, column: Any, mine: list[tuple[int, str]]
+) -> set[tuple[int, int]]:
     """Pairs ``(id, other id)`` of records with a similar ``column`` (``pg_trgm``)."""
     ids = [id_ for id_, _ in mine]
     names = [name for _, name in mine]
@@ -103,10 +98,11 @@ def _similar(cr: Any, column: Any, mine: list[tuple[int, str]]) -> set[tuple[int
         .render_derived(name="mine")
     )
     table = column.table
-    similarity = sa.func.similarity(column, source.c.name)
+    similarity = getattr(sa.func, schema).similarity(column, source.c.name)
+    operator = f"OPERATOR({cr.connection.dialect.identifier_preparer.quote(schema)}.%)"
     stmt = sa.select(source.c.id, table.c.id.label("other")).join(
         table,
-        sa.and_(table.c.id != source.c.id, column.op("%")(source.c.name),
+        sa.and_(table.c.id != source.c.id, column.op(operator)(source.c.name),
                 similarity >= NAME_SIMILARITY),
     )  # fmt: skip
     return {(row.id, row.other) for row in cr.execute(stmt).all()}
@@ -133,13 +129,13 @@ def find_duplicates(records: BaseModel) -> dict[int, dict[int, list[str]]]:
     found: dict[int, dict[int, list[str]]] = defaultdict(lambda: defaultdict(list))
     for kind, names in by_kind.items():  # one query per kind: its columns compare together
         pairs: set[tuple[int, int]] = set()
-        if kind == "name" and has_trigrams(model):
+        if kind == "name" and (schema := has_trigrams(model)):
             for name in names:
                 mine = [
                     (id_, row[name]) for id_, row in values.items() if normalize(kind, row[name])
                 ]
                 if mine:
-                    pairs |= _similar(cr, table.c[name], mine)
+                    pairs |= _similar(cr, schema, table.c[name], mine)
         else:
             by_key: dict[str, set[int]] = defaultdict(set)
             for id_, row in values.items():

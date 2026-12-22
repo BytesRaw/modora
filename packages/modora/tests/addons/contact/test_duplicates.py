@@ -73,7 +73,8 @@ def test_similar_names_on_postgresql(env):
     a = contacts.create({"name": "Harbor Logistics International"})
     b = contacts.create({"name": "Harbour Logistics International"})
     found = a.find_duplicates()
-    if has_trigrams(a):
+    if env.cr.dialect == "postgresql":
+        assert has_trigrams(a)  # also when the extension is in a schema of its own
         assert found[a.id] == {b.id: ["name"]}
     else:  # the normalised key only matches the same letters
         assert not found

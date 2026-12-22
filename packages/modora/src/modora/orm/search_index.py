@@ -29,7 +29,7 @@ import sqlalchemy as sa
 from modora.db import Cursor
 from modora.db import errors as db_errors
 
-__all__ = ["INFO", "MIN_WORD", "drop_search", "matches", "sync_search"]
+__all__ = ["INFO", "MIN_WORD", "drop_search", "matches", "sync_search", "trigram_schema"]
 
 _logger = logging.getLogger(__name__)
 
@@ -130,7 +130,7 @@ def _sync_postgresql(
         cr.execute(sa.text(f"DROP INDEX {_quote(cr, name)}"))
     if not columns or not wanted or wanted in existing:
         return
-    schema = _trigram_schema(cr)
+    schema = trigram_schema(cr)
     if schema is None:
         _logger.warning(
             "%s: no search index, searches read the table (the pg_trgm extension is missing"
@@ -148,14 +148,17 @@ def _sync_postgresql(
     cr.execute(sa.text(f"ANALYZE {_quote(cr, table.name)}"))
 
 
-def _trigram_schema(cr: Cursor) -> str | None:
-    """The schema ``pg_trgm`` is installed in, after trying to install it; None without it."""
+def trigram_schema(cr: Cursor) -> str | None:
+    """The schema ``pg_trgm`` is installed in, after trying to install it; None without it.
+
+    A database has the extension once, for all of its schemas: it goes to ``public`` when it
+    may, since dropping the schema it is in takes the indexes of every other one with it."""
     query = sa.text(
         "SELECT n.nspname FROM pg_extension e JOIN pg_namespace n ON n.oid = e.extnamespace"
         " WHERE e.extname = 'pg_trgm'"
     )
     found = cr.execute(query).scalar()
-    for where in ("", " WITH SCHEMA public"):
+    for where in (" WITH SCHEMA public", ""):
         if found is None:
             try:
                 with cr.savepoint(flush=False):
@@ -163,6 +166,11 @@ def _trigram_schema(cr: Cursor) -> str | None:
             except db_errors.DatabaseError:  # no right to, or another session just did
                 pass
             found = cr.execute(query).scalar()
+    if found is None:
+        # made by another session since this transaction began: its snapshot does not show the
+        # row, but names are looked up in the catalog as it is now
+        visible = sa.text("SELECT to_regprocedure('public.similarity(text, text)') IS NOT NULL")
+        found = "public" if cr.execute(visible).scalar() else None
     return found
 
 

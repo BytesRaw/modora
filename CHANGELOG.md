@@ -135,6 +135,10 @@ public APIs and a patch version (0.x.y) only fixes bugs.
   boundary reviewed.
 
 ### Fixed
+- PostgreSQL's `pg_trgm` extension is installed in the `public` schema when possible. Where
+  several databases of Modora share one PostgreSQL database in schemas of their own, dropping one
+  took the search indexes of the others with it. Similar names are now also found when the
+  extension is outside the search path.
 - Defaults of One2many and Many2many fields were lost in new forms (or failed them); they now
   show and are saved. A required column left empty on a new row takes the field's default.
 - Events of less than 45 minutes hid their title behind the time in the week.

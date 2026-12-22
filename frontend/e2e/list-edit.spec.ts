@@ -127,7 +127,10 @@ test("the columns a user chose stay chosen", async ({ page }) => {
   await page.getByRole("button", { name: "Columns" }).click();
   await page.getByRole("menuitemcheckbox", { name: "Lines" }).click();
   await page.getByRole("menuitemcheckbox", { name: "Customer" }).click();
-  await expect.poll(async () => JSON.stringify(await rpc(page, "sys.user_setting", "get_mine"))).toContain('"show":["line_count"],"hide":["customer_id"]');
+  // compared by value: PostgreSQL keeps the keys of stored JSON in an order of its own
+  await expect
+    .poll(async () => Object.values(await rpc(page, "sys.user_setting", "get_mine")))
+    .toContainEqual({ show: ["line_count"], hide: ["customer_id"] });
   await expect(header("Lines")).toBeVisible();
   await expect(header("Customer")).toHaveCount(0);
   await page.reload();

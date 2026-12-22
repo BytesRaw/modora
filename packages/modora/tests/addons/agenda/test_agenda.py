@@ -399,6 +399,7 @@ def test_free_and_busy(env, events, demo, alice):
         {"name": "Fair", "all_day": True, "start": at(1, 0), "stop": at(2, 0)},
     ])  # fmt: skip
     admin = events.with_user(env.ref("base.user_admin"))
+    admin.check_access("read")  # the user's rights are read once and kept
     with assert_query_count(env, 1):
         busy = admin.free_busy([own.id, alice.id], f"{at(0, 0)}", f"{at(7, 0)}")
     assert busy == {
