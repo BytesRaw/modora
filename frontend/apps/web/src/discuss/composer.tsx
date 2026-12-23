@@ -85,6 +85,8 @@ export function Composer({
   const next = useRef(0);
   const typed = useRef(0);
   const before = useRef("");
+  /** Where the caret goes once the text that was put in is drawn. */
+  const placed = useRef<number | null>(null);
 
   const addFiles = (list: Iterable<File>) => {
     setError(null);
@@ -122,6 +124,9 @@ export function Composer({
     if (!area) return;
     area.style.height = "auto";
     area.style.height = `${area.scrollHeight}px`;
+    // with the text, not a frame later: keys pressed in between would land at the end
+    if (placed.current !== null) area.setSelectionRange(placed.current, placed.current);
+    placed.current = null;
   }, [text]);
 
   // ---------------------------------------------------------------- mentions
@@ -153,10 +158,10 @@ export function Composer({
     const at = input.current?.selectionStart ?? text.length;
     const start = at - replaced;
     change(text.slice(0, start) + value + text.slice(input.current?.selectionEnd ?? at), start + value.length);
-    requestAnimationFrame(() => {
-      input.current?.focus();
-      input.current?.setSelectionRange(start + value.length, start + value.length);
-    });
+    placed.current = start + value.length;
+    input.current?.focus();
+    // the emoji picker gives the focus back to its button as it closes; the caret stays
+    requestAnimationFrame(() => input.current?.focus());
   };
   const mention = (person: Person) => {
     insert(`@${person.name} `, (asked?.length ?? 0) + 1);

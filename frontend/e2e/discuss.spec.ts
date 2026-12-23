@@ -206,6 +206,34 @@ test("a muted room is silent but for mentions, and quiet hours show no banner", 
   await demo.context().close();
 });
 
+test("what is typed right after a mention or an emoji stays in order", async ({ browser }) => {
+  const admin = await signedIn(browser, "admin");
+  await newRoom(admin, `Order ${Date.now().toString(36)}`, "Demo User");
+  // a page that draws late: nothing about the caret may wait for the next frame
+  await admin.evaluate(() => {
+    window.requestAnimationFrame = (draw) => window.setTimeout(() => draw(performance.now()), 400);
+  });
+  await composer(admin).pressSequentially("see you @De");
+  await admin.getByRole("option", { name: "Demo User" }).click();
+  await admin.keyboard.type("at nine", { delay: 80 });
+  await expect(composer(admin)).toHaveValue("see you @Demo User at nine");
+  // in the middle of a text too
+  await composer(admin).press("Home");
+  await admin.keyboard.type("@De");
+  await admin.getByRole("option", { name: "Demo User" }).click();
+  await admin.keyboard.type("and I ", { delay: 80 });
+  await expect(composer(admin)).toHaveValue("@Demo User and I see you @Demo User at nine");
+  // an emoji goes where the caret was, and writing goes on after it
+  await admin.getByRole("button", { name: "Emoji", exact: true }).click();
+  await admin.getByRole("textbox", { name: "Find an emoji" }).fill("thumbs up");
+  await admin.getByRole("textbox", { name: "Find an emoji" }).press("Enter");
+  await expect(composer(admin)).toBeFocused();
+  await admin.keyboard.type(" we ", { delay: 80 });
+  await expect(composer(admin)).toHaveValue(/^@Demo User and I \S+ we see you @Demo User at nine$/);
+  await composer(admin).fill("");
+  await admin.context().close();
+});
+
 test("Ora answers in a room and sums up what one missed", async ({ browser }) => {
   const admin = await signedIn(browser, "admin");
   const request = admin.request;

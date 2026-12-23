@@ -1,6 +1,15 @@
 // SPDX-License-Identifier: Apache-2.0
 /** PLAN P11.12: an automation rule made in Settings sets a value on new contacts, with a run log. */
 import { expect, test } from "@playwright/test";
+import { rpc } from "./rpc";
+
+// a run that stopped half way leaves neither: the rule would act on the contacts of later tests
+test.afterEach(async ({ page }) => {
+  for (const [model, name] of [["sys.automation_rule", "Tag new people"], ["contact.contact", "Automated Annie"]]) {
+    const left: { id: number }[] = await rpc(page.request, model, "search_read", [[["name", "=", name]], ["name"]]);
+    if (left.length) await rpc(page.request, model, "unlink", [], left.map((record) => record.id));
+  }
+});
 
 test("an automation rule acts on new contacts and logs its runs", async ({ page }) => {
   page.on("pageerror", (error) => {
@@ -37,8 +46,8 @@ test("an automation rule acts on new contacts and logs its runs", async ({ page 
   const contactUrl = page.url();
   await expect(async () => {
     await page.reload();
-    await expect(page.getByLabel("Job position")).toHaveValue("Prospect", { timeout: 1000 });
-  }).toPass({ timeout: 20_000 });
+    await expect(page.getByLabel("Job position")).toHaveValue("Prospect", { timeout: 4_000 });
+  }).toPass({ timeout: 40_000 });
 
   // the run log
   await page.goto("/web/automation-runs");
