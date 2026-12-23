@@ -81,6 +81,7 @@ guide/orm
 guide/modules
 reference/ui
 guide/client
+guide/discuss
 guide/services
 guide/ai
 guide/testing

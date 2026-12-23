@@ -184,6 +184,20 @@ public APIs and a patch version (0.x.y) only fixes bugs.
   the focused summary, and Shift+Tab pressed meanwhile skipped it. It now opens with them.
 
 ### Added
+- **Discuss, team chat** (P17): the built-in `discuss` app with open rooms, rooms by invitation
+  and direct chats; mentions, answers, reactions, files, pinned messages, drafts and search;
+  records shown as cards to those who may read them; who is online and who is typing; and per
+  room what one is told about. It has a screen of its own and a panel beside any other screen,
+  and every form gets a *Discuss* button. Settings > Discuss deletes old messages per kind of
+  room. `discuss.room._post` posts from code.
+- **Ora in rooms** (P17.7): `@Ora` in a room answers with what everybody in it may read
+  (`discuss_ai`, installed by itself with `discuss` and `ai`), and sums up what one missed.
+- **Quiet hours** (P17.5): a time of day without banners, in the profile.
+- **For addons** (P17): actions of type `client` open a screen registered with
+  `registry.screens`, `registry.formTools` adds a button to every record's form, the context key
+  `access_audience` narrows rights to what several users may all do, `sys.presence` tells who is
+  online, `sys.bus._revoke` takes a channel away from open connections, and `_export_references`
+  adds to the export of personal data.
 - **Calendar** (P13.10, the `agenda` addon), a new built-in app: events about any record, with attendees; invitations
   by email that mail programs answer, the answers showing on the event; repeated events (RFC 5545
   rules), changed one by one, from one on or all; who is free or busy; private events; meeting

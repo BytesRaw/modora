@@ -208,6 +208,9 @@ saw, and receives messages:
 {"event": "messages", "messages": [{"id": 1042, "channel": "user:2", "type": "notification", "payload": {"title": "Export ready"}}]}
 ```
 
+`{"presence": "online"}` (or `"away"`), sent again at least every minute or two, shows the user as
+online to others.
+
 With `last`, the messages after that id that are still kept (an hour) come first, so a client
 that reconnects misses nothing. Close codes: `4401` not authenticated, `4403` forbidden,
 `4404` no database, `4400` malformed frame. Clients that cannot use WebSockets poll with

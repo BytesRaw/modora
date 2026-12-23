@@ -119,7 +119,8 @@ class Agent:
             client = llm._provider()._client()
             model_id, max_output = llm.sudo().model_id, llm.sudo().max_output
             system = chat._system_prompt()
-            tool_list = env(su=False)["ai.toolbox"]._tools()
+            self.context = {**self.context, **chat._turn_context()}
+            tool_list = chat._turn_tools(env(su=False, context=self.context)["ai.toolbox"]._tools())
             limits = {key: _int(env["sys.config"].get_param(key), default)
                       for key, default in LIMITS.items()}  # fmt: skip
             steps, calls = run.steps, len(run.tool_calls or [])
@@ -136,7 +137,9 @@ class Agent:
                                    "limit of steps or time. Ask me to continue if needed.")  # fmt: skip
             with self.step() as env:
                 env["ai.budget"]._check()
-                history = env["ai.chat"].browse(chat_id).sudo()._history()
+                chat = env["ai.chat"].browse(chat_id).sudo()
+                history = chat._history()
+                chat._tell_working()
             request = Request(model_id, history, system=system,
                               tools=[tool.spec() for tool in tool_list],
                               max_tokens=min(max_output or 8192, 16_384))  # fmt: skip
@@ -166,7 +169,7 @@ class Agent:
                 with self.step(su=True) as env:
                     env["ai.run"].browse(self.run_id).outcome = "waiting"
                     chat = env["ai.chat"].browse(chat_id)
-                    if chat.res_model:
+                    if chat._answers_elsewhere():
                         summaries = env["ai.action"].browse(pending).mapped("summary")
                         chat._post_to_thread(
                             "I need your approval first:\n"
@@ -332,7 +335,7 @@ class Agent:
                                                "parts": Message.assistant(answer).to_json()})  # fmt: skip
             if chat:
                 chat.last_date = run.write_date
-                if chat.res_model:  # asked with @Ora in a chatter: answer there too
+                if chat._answers_elsewhere():  # asked with @Ora in a chatter: answer there too
                     said = answer or next((m.content for m in reversed(chat.message_ids)
                                            if m.role == "assistant" and m.content), None)  # fmt: skip
                     if outcome == "error":

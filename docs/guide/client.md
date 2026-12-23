@@ -107,6 +107,11 @@ only when the user approves it. See [Ora](ai.md) for setting it up.
 :alt: Ora's panel open beside a contact's form.
 ```
 
+## Chat
+
+With [Discuss](discuss.md) installed, the chat button in the top bar opens your conversations
+beside whatever you are working on, and every record has a **Discuss** button.
+
 ## Notifications, profile and settings
 
 A **dashboard** shows numbers, charts and short lists on one page. A number tells how it changed

@@ -36,7 +36,7 @@ RECORDS = [
     record("general_admin", "discuss.member", room_id=ref("discuss.room_general"), user_id=_admin,
            role="owner"),
     record("general_demo", "discuss.member", room_id=ref("discuss.room_general"), user_id=_demo),
-    record("room_offers", "discuss.room", name="Offers", kind="private", last_date=_at(35),
+    record("room_offers", "discuss.room", name="Offers", kind="private",
            description="Offers being prepared", member_ids=_with(_demo, _admin)),
     _said("message_welcome", "discuss.room_general", _admin, 2880,
           "Welcome! This room is for **news and questions** of the whole team."),

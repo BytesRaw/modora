@@ -861,6 +861,23 @@ registry.homePanels.add("library_due", () =>
 );
 ```
 
+It can also add a button to the form of every saved record, and whole screens. A form button
+receives `model`, `id` and `label`; render nothing where it does not belong:
+
+```js
+registry.formTools.add("library", ({ model, id }) =>
+  model === "library.book" ? jsx(Button, { onClick: () => print(id), children: "Label" }) : null,
+);
+registry.screens.add("library_map", LibraryMap);
+```
+
+A screen opens from an action of type `client` with its `tag`, and receives `action`, `id` (the
+number after the action in the address), `query` and `onOpen(id)`:
+
+```python
+record("action_map", "sys.action", name="Map", type="client", tag="library_map", path="map")
+```
+
 A widget's stylesheet should use the client's design tokens, CSS custom properties named
 `--md-*`, so it follows the theme (light or dark) and the user's glass setting: colours such
 as `--md-text`, `--md-muted`, `--md-surface`, `--md-fill`, `--md-line`, `--md-primary` and

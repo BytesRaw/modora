@@ -16,6 +16,7 @@ from modora.addons.discuss.text import to_html
 from modora.exceptions import AccessError, UserError
 from modora.orm import api, fields, models
 from modora.orm.domains import And, Cond, Node
+from modora.tools import sql
 
 REPLY_EXCERPT = 140
 MAX_CARDS = 50
@@ -93,6 +94,10 @@ class DiscussMessage(models.Model):
     @api.private
     def _newest(self, node: Node, limit: int) -> Any:
         """The newest messages of ``node`` that were not deleted."""
+        if self.env.cr.dialect == "postgresql":
+            # a page is found in a few milliseconds from the end back or through the word
+            # index; starting parallel workers for it takes longer than the search
+            self.env.cr.execute(sql("SET LOCAL max_parallel_workers_per_gather = 0"))
         return self.search(And((node, Cond("deleted_date", "=", False))), order="id desc",
                            limit=max(1, limit))  # fmt: skip
 

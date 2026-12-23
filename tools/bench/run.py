@@ -33,6 +33,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 
 import bench_api
 import bench_core
+import bench_discuss
 import bench_flows
 import bench_orm
 import bench_pg
@@ -53,8 +54,9 @@ SUITES: dict[str, Suite] = {
     "pgapi": lambda tmp, pg: bench_api.bench_api(pg, "pgapi") if pg else None,
     "flows": lambda tmp, pg: bench_flows.bench_flows("sqlite://", "flows"),
     "pgflows": lambda tmp, pg: bench_flows.bench_flows(pg, "pgflows") if pg else None,
+    "pgdiscuss": lambda tmp, pg: bench_discuss.bench_discuss(pg, "pgdiscuss") if pg else None,
 }
-PG_SUITES = {"pgdb", "pgorm", "pgapi", "pgflows"}
+PG_SUITES = {"pgdb", "pgorm", "pgapi", "pgflows", "pgdiscuss"}
 # Suites compared as ratios to their reference case, so a baseline travels between machines.
 NORMALIZED = {"orm": bench_orm.REFERENCE, "pgorm": bench_orm.REFERENCE}
 

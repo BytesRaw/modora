@@ -9,6 +9,7 @@ from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from typing import Any, Protocol, Self
 
+import sqlalchemy as sa
 from sqlalchemy import Connection, Engine, Result, create_engine, event, make_url
 from sqlalchemy import exc as sa_exc
 from sqlalchemy.pool import StaticPool
@@ -247,6 +248,13 @@ class Cursor:
         finally:
             result.close()
         return [row[0] for row in rows]
+
+    def take_turns(self, name: str, key: int = 0) -> None:
+        """Wait until no other transaction holds the turn ``(name, key)`` and keep it until
+        this one ends: two transactions that must not overlap do not fail on each other, as
+        they would by writing the same row. SQLite has one writer at a time anyway."""
+        if self._conn.dialect.name == "postgresql":
+            self.execute(sa.select(sa.func.pg_advisory_xact_lock(sa.func.hashtext(name), key)))
 
     def _count_statement(self, _conn: Any, _cursor: Any, statement: str, *_: Any) -> None:
         if not statement.startswith("BEGIN"):  # transaction control is not a query

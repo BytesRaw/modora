@@ -171,7 +171,7 @@ class AiChat(models.Model):
         """What the client's side panel needs: the assistant's name, whether the user may use
         it, and the user's recent chats."""
         available = self.env.user.has_group("ai.group_user")
-        chats = self.search([("user_id", "=", self.env.uid)], limit=30) if available else []
+        chats = self.search(self._panel_domain(), limit=30) if available else []
         return {
             "name": self._ora_name(),
             "available": available,
@@ -179,6 +179,12 @@ class AiChat(models.Model):
                        "last_date": chat.last_date.isoformat(sep=" ") if chat.last_date else None}
                       for chat in chats],
         }  # fmt: skip
+
+    @api.model
+    @api.private
+    def _panel_domain(self) -> list[Any]:
+        """The chats the panel lists."""
+        return [("user_id", "=", self.env.uid)]
 
     def load_chat(self) -> dict[str, Any]:
         """The chat for the side panel: the questions and answers, the changes Ora proposed
@@ -243,6 +249,27 @@ class AiChat(models.Model):
         record = self.env(user=ora.id, su=True)[self.res_model].browse(self.res_id).exists()
         if record and hasattr(record, "_message_post"):
             record._message_post(body_html=text_to_html(text), message_type="note")
+
+    # ------------------------------------------------------------ hooks of a turn
+    @api.private
+    def _answers_elsewhere(self) -> bool:
+        """Whether the answer is posted where the question was asked (:meth:`_post_to_thread`)."""
+        return bool(self.res_model)
+
+    @api.private
+    def _turn_context(self) -> dict[str, Any]:
+        """What a turn adds to the context its tools run with, e.g. ``access_audience``: the
+        users who will read the answer."""
+        return {}
+
+    @api.private
+    def _turn_tools(self, tools: list[Any]) -> list[Any]:
+        """The tools of ``ai.toolbox`` this chat may use."""
+        return tools
+
+    @api.private
+    def _tell_working(self) -> None:
+        """Called before the model is asked, to say so where the answer will be."""
 
     @api.private
     def _system_prompt(self) -> str:

@@ -10,7 +10,8 @@ of the same suites on the same runner (`tools/bench/ab.py`), never with recorded
 Contents: [reference flows](#reference-flows-plan-p92) · [framework suites](#framework-suites) ·
 [profile and hot spots](#profile-of-the-reference-flows-plan-p91) ·
 [request overhead](#request-overhead-plan-p97) · [native speedups](#native-speedups-plan-p93-p94) ·
-[free-threaded Python](#free-threaded-python-plan-p95)
+[free-threaded Python](#free-threaded-python-plan-p95) ·
+[Discuss](#discuss-plan-p178)
 
 ## Reproducing
 
@@ -221,3 +222,28 @@ SQLite, and lxml (needed by addons whose view inheritance uses custom XPath, lik
 process queued on the per-database registry lock while reading the registry sequence, which is
 fixed (the lock is now taken only to rebuild). To revisit with Python 3.15 and a free-threaded
 lxml.
+
+## Discuss (PLAN P17.8)
+
+```bash
+uv run --group bench python tools/bench/run.py --only pgdiscuss --pg-url postgresql://…/modora_bench
+```
+
+Team chat on PostgreSQL 18 with 1,000,000 messages in 200 rooms, 5,000 people in one of them,
+measured on 2026-12-23 on the server described above; the fastest of several runs, and other
+programs were running. The targets are those of ARCHITECTURE §9.9. CI runs the suite too and
+fails when a case takes more than three times its target.
+
+| Case | Result | Target |
+|---|---:|---:|
+| overview: 200 rooms with unread counts and last messages | 51 ms | 150 ms |
+| the latest 50 messages of a room | 30 ms | 40 ms |
+| 50 messages around one of them | 35 ms | 40 ms |
+| search: a rare word / two words / a common word | 25 / 43 / 23 ms | 50 ms |
+| search: a word nobody wrote / in one room | 11 / 29 ms | 50 ms |
+| one presence beat for 5,000 people | 247 ms | 1,000 ms |
+| 100 messages by 4 processes, 25 of them into the room of 5,000 | 981 ms | 1,000 ms |
+
+Posting is the case closest to its target, and the one that varies most between runs: most of
+it is the commit (one per message, 15 to 30 ms on this disk), and the messages of one room wait
+for each other until theirs is done.

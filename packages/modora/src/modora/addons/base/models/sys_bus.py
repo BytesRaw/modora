@@ -23,7 +23,6 @@ from typing import Any
 
 import sqlalchemy as sa
 
-from modora.db.listen import notify
 from modora.exceptions import AccessError, MissingError
 from modora.orm import api, fields, models
 from modora.presence import CHANNEL as PRESENCE_CHANNEL
@@ -71,8 +70,10 @@ class SysBus(models.Model):
                 if not rows:
                     return
                 now = fields.Datetime.now()
-                cr.execute(sa.insert(table), [{**row, "date": now} for row in rows])
-                notify(cr, NOTIFY_CHANNEL)
+                stmt = sa.insert(table)
+                if cr.dialect == "postgresql":  # told in the same statement, on commit
+                    stmt = stmt.returning(sa.func.pg_notify(NOTIFY_CHANNEL, ""))
+                cr.execute(stmt, [{**row, "date": now} for row in rows])
 
             cr.precommit.add(flush)
 

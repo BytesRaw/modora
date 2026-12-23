@@ -50,8 +50,7 @@ def test_messages_of_a_transaction_are_one_insert(databases):
         env = Environment(cr, 1, {}, su=True)
         for n in range(25):
             env["sys.bus"]._send("test:batch", "ping", n)
-        expected = 2 if cr.dialect == "postgresql" else 1  # INSERT (+ pg_notify)
-        with assert_query_count(cr, expected):
+        with assert_query_count(cr, 1):  # the notification of PostgreSQL included
             cr.precommit.run()
         cr.rollback()
     finally:

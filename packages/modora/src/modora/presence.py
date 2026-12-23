@@ -50,7 +50,11 @@ def beat(database: Database, here: Collection[int], active: Collection[int]) -> 
     state = sa.case(
         (t.used >= since, "online"), (t.seen >= since, "away"), else_="offline"
     )  # fmt: skip
-    with database.engine.begin() as conn:
+    engine = database.engine
+    if database.dialect == "postgresql":
+        # several processes write the same rows: they wait for each other instead of failing
+        engine = engine.execution_options(isolation_level="READ COMMITTED")
+    with engine.begin() as conn:
         for users, values in (
             (sorted(set(here) - set(active)), {"seen": now}),
             (sorted(active), {"seen": now, "used": now}),

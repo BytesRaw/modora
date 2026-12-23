@@ -4,6 +4,7 @@
 
 from __future__ import annotations
 
+import threading
 from datetime import timedelta
 
 import pytest
@@ -454,3 +455,43 @@ def test_quiet_hours_are_a_preference(env, people):
     assert ana._session_values()["quiet"] == [20.0, 7.5]
     with pytest.raises(UserError):
         users.update_preferences({"quiet_from": 30})
+
+
+def test_two_people_post_at_the_same_time(registry):
+    """The second waits for the first (it would fail on a row both write), and the messages
+    appear in the order of their ids."""
+    if registry.database.dialect != "postgresql":
+        pytest.skip("one writer at a time")
+    with registry.cursor() as cr:
+        env = Environment(cr, 1, {}, su=True)
+        admin, demo = env.ref("base.user_admin"), env.ref("base.user_demo")
+        id_ = env["discuss.room"].with_user(admin).create_room("Busy", user_ids=[demo.id])
+        ids = {"admin": admin.id, "demo": demo.id}
+        cr.commit()
+    waiting = threading.Event()
+    posted: dict[str, int] = {}
+
+    def second() -> None:
+        with registry.cursor() as cr:
+            env = Environment(cr, ids["demo"], {})
+            env["discuss.room"].browse(id_).overview()  # its snapshot is from before the first
+            waiting.set()
+            posted["demo"] = env["discuss.room"].browse(id_).post("second")["id"]
+            cr.commit()
+
+    thread = threading.Thread(target=second)
+    try:
+        with registry.cursor() as cr:
+            env = Environment(cr, ids["admin"], {})
+            posted["admin"] = env["discuss.room"].browse(id_).post("first")["id"]
+            thread.start()
+            assert waiting.wait(10)
+            thread.join(0.3)
+            assert thread.is_alive()  # it waits for its turn
+            cr.commit()
+        thread.join(10)
+        assert posted["admin"] < posted["demo"]
+    finally:
+        with registry.cursor() as cr:
+            Environment(cr, 1, {}, su=True)["discuss.room"].browse(id_).unlink()
+            cr.commit()

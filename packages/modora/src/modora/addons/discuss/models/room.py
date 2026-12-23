@@ -53,7 +53,6 @@ class DiscussRoom(models.Model):
     member_ids = fields.One2many("discuss.member", "room_id", string="Members")
     direct_key = fields.Char(copy=False, readonly=True,
                              help="The ids of the people of a direct chat.")  # fmt: skip
-    last_date = fields.Datetime("Last message", readonly=True)
     active = fields.Boolean(default=True)
 
     _direct_once = models.UniqueIndex("direct_key", message="This direct chat exists already.")
@@ -151,13 +150,13 @@ class DiscussRoom(models.Model):
         )
         stmt = (
             sa.select(
-                room.c.id, room.c.name, room.c.kind, room.c.description, room.c.last_date,
+                room.c.id, room.c.name, room.c.kind, room.c.description,
                 room.c.create_uid, member.c.role, member.c.last_read_id, member.c.notify,
                 member.c.muted, member.c.pinned, unread.label("unread"), last.label("last_id"),
             )
             .join(room, room.c.id == member.c.room_id)
             .where(member.c.user_id == uid, room.c.active.is_(True))
-            .order_by(room.c.last_date.desc().nulls_last(), room.c.id.desc())
+            .order_by(sa.desc("last_id").nulls_last(), room.c.id.desc())
         )  # fmt: skip
         if room_id is not None:
             stmt = stmt.where(room.c.id == room_id)
@@ -177,7 +176,7 @@ class DiscussRoom(models.Model):
             )
         }  # fmt: skip
         latest = {
-            m.id: {"id": m.id, "author_id": m.author_id.id or None,
+            m.id: {"id": m.id, "date": _iso(m.date), "author_id": m.author_id.id or None,
                    "author": m.author_id.name or None, "text": (m.text or "")[:EXCERPT]}
             for m in env["discuss.message"].browse([row.last_id for row in rows if row.last_id])
         }  # fmt: skip
@@ -187,7 +186,7 @@ class DiscussRoom(models.Model):
             result.append({
                 "id": row.id, "kind": row.kind, "description": row.description or "",
                 "name": row.name or ", ".join(p["name"] or "" for p in others),
-                "last_date": _iso(row.last_date), "role": row.role, "notify": row.notify,
+                "role": row.role, "notify": row.notify,
                 "muted": bool(row.muted), "pinned": bool(row.pinned),
                 "last_read_id": row.last_read_id or 0, "unread": row.unread,
                 "mentions": mentions.get(row.id, 0), "last": latest.get(row.last_id),
@@ -519,8 +518,8 @@ class DiscussRoom(models.Model):
         if before is not None:
             nodes.append(Cond("id", "<", int(before)))
         found = self.env["discuss.message"].sudo()._newest(And(tuple(nodes)), min(int(limit), 100))
-        names = {room.id: room.display_name for room in self.browse(rooms)}
-        return [{**row, "room": names.get(row["room_id"], "")} for row in found._payload()]
+        return [{**row, "room": message.room_id.display_name}
+                for row, message in zip(found._payload(), found, strict=True)]  # fmt: skip
 
     def mark_read(self, message_id: int) -> bool:
         """The user has seen the room up to this message (never back again)."""
@@ -590,10 +589,8 @@ class DiscussRoom(models.Model):
         its marks, or ``body_html``. A constant number of queries for any number of members.
         Returns the ``discuss.message`` (as superuser)."""
         self.ensure_one()
-        room = self.sudo().exists()
-        if not room:
-            raise MissingError("This room no longer exists.")
-        if not room.active:
+        room = self.sudo()
+        if not room.active:  # (a MissingError when it was deleted)
             raise UserError("This room is closed.")
         env = room.env
         text = (text or "").strip()
@@ -608,14 +605,13 @@ class DiscussRoom(models.Model):
             answered = None
         everyone = bool(everyone) and room.kind != "direct"
         mentioned, names = room._mentioned(mention_ids)
+        author = self.env.user
+        author.sudo().name  # noqa: B018 (read now, not while others wait for their turn)
         now = fields.Datetime.now()
-        # the room's row first: messages of a room get their ids in the order they appear, so
+        # one after the other: messages of a room get their ids in the order they appear, so
         # "read up to this one" never skips a message committed later
         env.flush_all()
-        table = room._sa_table
-        env.cr.execute(sa.update(table).where(table.c.id == room.id).values(last_date=now))
-        room.invalidate_recordset(["last_date"])
-        author = self.env.user
+        env.cr.take_turns("discuss.room", room.id)
         message = env["discuss.message"].create({
             "room_id": room.id, "author_id": author.id, "date": now,
             "text": text if body_html is None else html_to_text(body_html),
@@ -694,8 +690,12 @@ class DiscussRoom(models.Model):
         for row in records:
             if isinstance(row, Mapping) and type(row.get("id")) is int and row.get("model"):
                 wanted[str(row["model"]), row["id"]] = None
-        host = urlsplit(self.env["sys.config"].sudo().get_param("web.base_url") or "").netloc
-        for link in links(text):
+        found = links(text)
+        host = (
+            urlsplit(self.env["sys.config"].sudo().get_param("web.base_url") or "").netloc
+            if found else ""
+        )  # fmt: skip
+        for link in found:
             url = urlsplit(link)
             if url.netloc and url.netloc != host:
                 continue

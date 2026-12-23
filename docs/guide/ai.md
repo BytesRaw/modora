@@ -282,6 +282,14 @@ is `ai.chat.panel()`, `chat.load_chat()` and `chat.send(text, attachment_ids, co
 events are `ai.chat/delta`, `message`, `action`, `done` (with the `changed` models) and
 `open` on the user's channel.
 
+### Ora in Discuss
+
+With [Discuss](discuss.md) installed too, the module `discuss_ai` installs itself: `@Ora` in a room
+answers there. The turn is the asker's (their model, their budget), its tools only read, and they
+see what every member of the room may read (the context key `access_audience`). The room's last 30
+messages go with the question. The tool `read_room` lets Ora read the user's rooms when asked in
+private, for example "what did I miss in General?".
+
 ### Testing a turn
 
 `FakeProvider` scripts the model. To run a turn inside a test's transaction, run the agent on

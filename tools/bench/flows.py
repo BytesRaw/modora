@@ -13,7 +13,7 @@ import os
 import random
 import time
 import uuid
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -84,8 +84,9 @@ def capture_sql(database: Database) -> Iterator[SqlLog]:
 
 
 @contextmanager
-def shop_database(url: str, folder: Path) -> Iterator[Registry]:
-    """A fresh database with ``shop`` installed: a schema on PostgreSQL, a file on SQLite."""
+def shop_database(url: str, folder: Path, modules: Sequence[str] = ("shop",)) -> Iterator[Registry]:
+    """A fresh database with ``modules`` (the shop) installed: a schema on PostgreSQL, a file
+    on SQLite."""
     schema = None
     admin = None
     if url.startswith("postgresql"):
@@ -97,7 +98,7 @@ def shop_database(url: str, folder: Path) -> Iterator[Registry]:
     else:
         database = Database(f"sqlite:///{(folder / f'flows-{uuid.uuid4().hex[:8]}.db').as_posix()}")
     try:
-        registry = Loader(database, data_dir=folder / "data").init(["shop"])
+        registry = Loader(database, data_dir=folder / "data").init(list(modules))
         with registry.environment() as env:  # emails go nowhere: the flows time the app
             env["sys.config"].set_param("mail.transport", "none")
         yield registry
