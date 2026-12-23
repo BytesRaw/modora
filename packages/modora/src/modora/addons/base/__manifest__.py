@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 {
     "name": "Base",
-    "version": "0.1.0",
+    "version": "0.1.1",
     "summary": "Framework models: modules, models, users, groups, companies, access rules, "
     "languages, sequences, parameters and attachments",
     "category": "Hidden",

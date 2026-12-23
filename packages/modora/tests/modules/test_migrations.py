@@ -2,6 +2,7 @@
 """P3.5: migration scripts run in order when a module is upgraded."""
 
 from modora.modules.migrations import migration_scripts
+from modora.tools import sql
 
 V1 = """
 from modora import fields, models
@@ -82,8 +83,6 @@ def test_upgrade_runs_scripts_in_order(make_loader, write_addon):
 
     registry = make_loader().upgrade(["todo"])
     with registry.environment() as env:
-        from modora.tools import sql
-
         entries = env.cr.execute(sql("SELECT entry FROM todo_log ORDER BY n")).scalars().all()
         assert entries == [
             "pre 0.1.1 from 0.1.0",
@@ -106,3 +105,46 @@ def test_no_scripts_on_install(make_loader, write_addon):
     loader.init()
     loader.install(["todo"])  # no migration on a fresh install
     loader.upgrade(["todo"])  # same version: nothing to migrate
+
+
+def test_empty_json_of_older_versions_becomes_null(make_loader, write_addon):
+    """Before base 0.1.1 an empty JSON field held the JSON value `null`, which "is empty" did
+    not find: the upgrade empties it in the tables of every module."""
+    source = """
+from modora import fields, models
+
+
+class Note(models.Model):
+    _name = "todo.note"
+
+    name = fields.Char(translate=True)
+    data = fields.Json()
+    more = fields.Json()
+    needed = fields.Json(required=True)
+"""
+    write_addon("todo", {"depends": ["base"]}, {"__init__.py": source})
+    loader = make_loader()
+    loader.init()
+    with loader.install(["todo"]).environment() as env:
+        env["todo.note"].create(
+            [
+                {"name": "old", "needed": [1]},
+                {"name": "text", "data": "null", "more": {"a": None}, "needed": [None]},
+                {"name": "new", "more": False, "needed": {}},
+            ]
+        )
+        env.flush_all()
+        as_json = "CAST('null' AS jsonb)" if env.cr.dialect == "postgresql" else "'null'"
+        for column in ("data", "more"):
+            env.cr.execute(sql(f"UPDATE todo_note SET {column} = {as_json} WHERE {column} IS NULL"))
+        env.cr.execute(sql("UPDATE sys_module SET version = '0.1.0' WHERE name = 'base'"))
+        assert not env["todo.note"].search([("data", "=", None)])
+
+    with make_loader().upgrade(["base"]).environment() as env:
+        notes = env["todo.note"].search([], order="id")
+        assert notes.filtered_domain([("data", "=", None)]).mapped("name") == ["old", "new"]
+        assert notes.search([("data", "=", None)], order="id").mapped("name") == ["old", "new"]
+        assert notes.search([("more", "=", None)]).mapped("name") == ["old"]
+        assert notes.mapped("data") == [None, "null", None]
+        assert notes.mapped("more") == [None, {"a": None}, False]
+        assert notes.mapped("needed") == [[1], [None], {}]

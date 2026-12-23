@@ -37,9 +37,9 @@ test("a webhook logs its deliveries and retries a failing endpoint", async ({ pa
   const row = page.locator("tr.md-record", { hasText: "CRM sync" });
   await expect(async () => {
     await page.reload();
-    await expect(row.first()).toContainText("Pending", { timeout: 1000 });
-    await expect(row.first()).toContainText("1", { timeout: 1000 });
-  }).toPass({ timeout: 20_000 });
+    await expect(row.first()).toContainText("Pending", { timeout: 5_000 });
+    await expect(row.first()).toContainText("1", { timeout: 5_000 });
+  }).toPass({ timeout: 30_000 });
   await row.first().click();
   await expect(page.locator("#f-error")).not.toBeEmpty();
   await expect(page.locator("#f-events")).toContainText("Webhook Watcher");

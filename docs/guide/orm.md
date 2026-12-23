@@ -111,7 +111,7 @@ rejects a row, the `message` is raised as a `ValidationError`.
 | `Boolean` | `bool` | |
 | `Date`, `Datetime` | `date`, `datetime` | Datetimes are naive UTC |
 | `Selection(selection)` | `str` | `[(key, label), …]`, or the name of a method returning them |
-| `Json` | any JSON value | `jsonb` on PostgreSQL |
+| `Json` | any JSON value; empty is `None` | `jsonb` on PostgreSQL |
 | `Binary(attachment=False)` | `bytes` | With `attachment=True` the bytes live in the file store, not in the table |
 | `Many2one(comodel, ondelete="set null")` | recordset (0 or 1 record) | Foreign key; `ondelete` is `set null`, `restrict` or `cascade` |
 | `One2many(comodel, inverse_name)` | recordset | The records whose Many2one `inverse_name` points here |

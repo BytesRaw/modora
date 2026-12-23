@@ -24,7 +24,7 @@ def test_sqlite_dump_loads_into_the_test_backend(tmp_path, database):
     manifest = dump(source, archive)
     source.database.dispose()
     assert manifest["dialect"] == "sqlite"
-    assert manifest["modules"] == {"base": "0.1.0", "web": "0.1.0"}
+    assert manifest["modules"] == {"base": "0.1.1", "web": "0.1.0"}
     assert read_manifest(archive)["tables"] == manifest["tables"]
     with zipfile.ZipFile(archive) as files:
         stored = [name for name in files.namelist() if name.startswith("filestore/")]

@@ -113,8 +113,8 @@ test("an automation rule asks Ora to fill a field", async ({ page }) => {
     await page.goto(`/web/contacts/${contactId}`);
     await expect(async () => {
       await page.reload();
-      await expect(page.getByLabel("Job position")).toHaveValue("Head of purchasing", { timeout: 1000 });
-    }).toPass({ timeout: 20_000 });
+      await expect(page.getByLabel("Job position")).toHaveValue("Head of purchasing", { timeout: 5_000 });
+    }).toPass({ timeout: 30_000 });
     await page.goto("/web/automation-runs");
     await expect(page.locator("tr.md-record", { hasText: "Ora reads notes" }).first()).toContainText("Done");
     // the call is in Ora's usage

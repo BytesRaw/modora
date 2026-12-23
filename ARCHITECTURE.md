@@ -293,7 +293,7 @@ Common parameters: `string`, `help`, `required`, `readonly`, `index`, `default`,
 
 Fields are typed generics (`fields.Char` is a `Field[str]`), so IDEs autocomplete `rec.name: str`.
 
-**Empty values.** Missing values read as `None` for text, dates, selections and JSON, `0` / `0.0` for numbers, `False` for booleans and an empty recordset for relations. Writing `False` or `None` clears a field (except `Json`, where `False` is a value). Numbers and booleans default to `0` / `False` on create, so they are rarely `NULL` in the database.
+**Empty values.** Missing values read as `None` for text, dates, selections and JSON, `0` / `0.0` for numbers, `False` for booleans and an empty recordset for relations. Writing `False` or `None` clears a field (except `Json`, where `False` is a value). An empty `Json` field is `NULL`, never the JSON value `null`, so a domain finds it with `= None` (or `= False`) like any other empty field. Numbers and booleans default to `0` / `False` on create, so they are rarely `NULL` in the database.
 
 ### 4.7 Domains → SQLAlchemy Core
 ```python

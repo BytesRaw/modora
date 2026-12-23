@@ -295,3 +295,46 @@ def test_aggregate_of_periods(env, data):
         orders.aggregate_spec(date="date", period=["2026-01-01"])
     with pytest.raises(ValueError, match="not a stored date field"):
         orders.aggregate_spec(date="name", period=month["period"])
+
+
+def test_empty_json(env):
+    """Empty JSON is NULL, whichever way it was written; `{}`, `[]` and `False` are values."""
+    contacts = env["contact.contact"]
+    never, cleared, one, many, nothing, no = contacts.create(
+        [
+            {"name": "never"},
+            {"name": "cleared", "data": {"a": 1}},
+            {"name": "one", "data": {"a": 1}},
+            {"name": "many", "data": [1, 2]},
+            {"name": "nothing", "data": {}},
+            {"name": "no", "data": False},
+        ]
+    )
+    env.flush_all()
+    cleared.data = None  # one row
+    env.flush_all()
+    every = [("id", "in", (never | cleared | one | many | nothing | no).ids)]
+
+    def found(*condition):
+        env.invalidate_all()
+        return set(contacts.search([*every, condition]).mapped("name"))
+
+    full = {"one", "many", "nothing", "no"}
+    for empty in (None, False):
+        assert found("data", "=", empty) == {"never", "cleared"}
+        assert found("data", "!=", empty) == full
+        assert found("data", "in", [empty]) == {"never", "cleared"}
+        assert found("data", "not in", [empty]) == full
+    assert found("data", "=", {"a": 1}) == {"one"}
+    assert found("data", "!=", {"a": 1}) == {"never", "cleared", "many", "nothing", "no"}
+    assert (never.data, cleared.data, nothing.data, no.data) == (None, None, {}, False)
+
+    one.data = None  # many rows in one statement, a value among them
+    many.data = None
+    nothing.data = [3]
+    env.flush_all()
+    assert found("data", "=", None) == {"never", "cleared", "one", "many"}
+    assert nothing.data == [3]
+    # the lists the database writes as JSON say the same
+    rows = contacts.search_read([*every, ("data", "=", None)], ["data"])
+    assert [row["data"] for row in rows] == [None] * 4

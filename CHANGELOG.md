@@ -10,6 +10,8 @@ public APIs and a patch version (0.x.y) only fixes bugs.
 - A button of a record opened in a dialog can answer with an action, and an action that opens the
   record already on the screen reads it again.
 - A bus message sent while the server was answering a page's subscription could be lost.
+- An empty `Json` field is `NULL` in the database, so `("data", "=", None)` finds it and `!=` leaves it
+  out: it was stored as the JSON value `null`. Upgrading `base` (0.1.1) corrects existing rows.
 - An error of the browser while a page starts, before the session is known, was not reported.
 - A theme or a glass chosen right before the page is left or reloaded was not saved.
 - What is typed in a script right after Enter or Tab stays in order.

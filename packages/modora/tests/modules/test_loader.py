@@ -93,7 +93,7 @@ def test_init_creates_base(make_loader, table_names):
         assert root.login == "__system__"
         assert env.ref("base.user_root") == root
         base = env["sys.module"].search([("name", "=", "base")])
-        assert (base.state, base.version) == ("installed", "0.1.0")
+        assert (base.state, base.version) == ("installed", "0.1.1")
         model = env["sys.model"].search([("name", "=", "auth.user")])
         assert model.table == "auth_user"
         assert {"login", "group_ids", "create_uid"} <= set(model.field_ids.mapped("name"))

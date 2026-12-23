@@ -950,12 +950,13 @@ class Datetime(Field[datetime]):
 
 
 class Json(Field[Any]):
-    """Any JSON value (``jsonb`` on PostgreSQL)."""
+    """Any JSON value (``jsonb`` on PostgreSQL). ``None`` is no value: ``NULL`` in the database,
+    not the JSON value ``null``, so that searches for empty fields find it."""
 
     type = "json"
 
     def sa_type(self) -> sa.types.TypeEngine[Any]:
-        return sa.JSON().with_variant(JSONB(), "postgresql")
+        return sa.JSON(none_as_null=True).with_variant(JSONB(none_as_null=True), "postgresql")
 
     def convert_to_cache(self, value: Any, record: BaseModel, validate: bool = True) -> Any:
         return value

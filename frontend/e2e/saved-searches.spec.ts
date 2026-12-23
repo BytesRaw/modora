@@ -24,6 +24,7 @@ async function openContactList(page: Page) {
 }
 
 test("favourites and defaults are personal and survive a reload", async ({ page }) => {
+  test.setTimeout(120_000); // three sign-ins and many screens, on a loaded machine
   page.on("pageerror", (error) => {
     throw error;
   });

@@ -304,6 +304,8 @@ def test_an_endless_loop_and_an_error_undo_the_run(allowed, admin, env) -> None:
 
 @pytest.mark.pg
 def test_a_slow_query_is_stopped(allowed, admin, env) -> None:
+    if env.cr.dialect != "postgresql":  # MODORA_TEST_PG_URL may be set in a run on SQLite
+        pytest.skip("PostgreSQL only")
     orders = _orders(env, "slow")
     env.cr.commit()
     names = "records.search([]).mapped('name')"
