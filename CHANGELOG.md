@@ -11,6 +11,7 @@ public APIs and a patch version (0.x.y) only fixes bugs.
   record already on the screen reads it again.
 - A bus message sent while the server was answering a page's subscription could be lost.
 - An error of the browser while a page starts, before the session is known, was not reported.
+- A theme or a glass chosen right before the page is left or reloaded was not saved.
 - What is typed in a script right after Enter or Tab stays in order.
 - The chat's unread count could miss a message that arrived while the list of rooms was loading.
 - `modora module upgrade shop` also upgrades the modules depending on `shop`: what they change in

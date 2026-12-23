@@ -54,7 +54,9 @@ export default defineConfig({
   workers: 1,
   // on GitHub, failures are also annotations, readable without the job log
   reporter: process.env.GITHUB_ACTIONS ? [["list"], ["github"]] : [["list"]],
-  use: { baseURL: `http://127.0.0.1:${port}`, trace: "retain-on-failure" },
+  // an action that waits longer is stuck: it fails by name, before the test's own time is over
+  // and its cleanup hides where it was
+  use: { baseURL: `http://127.0.0.1:${port}`, trace: "retain-on-failure", actionTimeout: 30_000 },
   webServer: {
     // only the test database: a PostgreSQL server may hold others
     env: { MODORA_DBFILTER: pgUrl ? `^${new URL(pgUrl).pathname.slice(1)}$` : ".*", MODORA_DATA_DIR: dataDir, MODORA_ALLOW_SCRIPTS: "true" },

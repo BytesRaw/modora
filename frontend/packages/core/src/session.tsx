@@ -245,8 +245,10 @@ export interface Preferences {
   quiet_to?: number;
 }
 
+/** Save the user's own preferences. `keepalive`: Firefox and Safari drop the request otherwise
+ * when the page is left right after the choice. */
 export function updatePreferences(values: Preferences): Promise<boolean> {
-  return call<boolean>("auth.user", "update_preferences", { args: [values] });
+  return call<boolean>("auth.user", "update_preferences", { args: [values], keepalive: true });
 }
 
 /** Change the current user's password; the user's other sessions end. */

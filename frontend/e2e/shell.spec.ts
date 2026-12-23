@@ -145,9 +145,12 @@ test("the profile changes the user's preferences, theme and password", async ({ 
   const html = page.locator("html");
 
   // the theme from the user menu applies at once and is kept across reloads
+  const saved = () => page.waitForResponse((response) => response.url().endsWith("/update_preferences") && response.ok());
   await page.getByRole("button", { name: "User menu" }).click();
+  const theme = saved();
   await page.getByRole("radio", { name: "Dark" }).click();
   await expect(html).toHaveAttribute("data-theme", "dark");
+  await theme;
   await page.reload();
   await expect(html).toHaveAttribute("data-theme", "dark");
   await expect(html).toHaveAttribute("data-night", "");
@@ -155,8 +158,10 @@ test("the profile changes the user's preferences, theme and password", async ({ 
   // clear or tinted glass, next to the theme
   await expect(html).toHaveAttribute("data-glass", "clear");
   await page.getByRole("button", { name: "User menu" }).click();
+  const glass = saved();
   await page.getByRole("radio", { name: "Tinted", exact: true }).click();
   await expect(html).toHaveAttribute("data-glass", "tinted");
+  await glass;
   await page.reload();
   await expect(html).toHaveAttribute("data-glass", "tinted");
 
