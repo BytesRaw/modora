@@ -4,10 +4,12 @@
 import type { FieldInfo } from "@modora/core";
 import type { Scope } from "@modora/expr";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
-import type { ComponentType } from "react";
+import { type ComponentType, useState } from "react";
+
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { type FieldProps, toServerDatetime, widgetFor } from "../src";
 import { formatFloatTime } from "../src/basic";
+import { CodeArea } from "../src/script";
 
 afterEach(cleanup);
 
@@ -216,4 +218,22 @@ describe("files", () => {
     expect(document.querySelector("img")).toBeNull();
     expect(screen.getByText("BL")).toBeTruthy();
   });
+});
+
+test("code: what is typed right after an indented line comes after it", () => {
+  function Editor() {
+    const [code, setCode] = useState("for one in records:\nlog(1)");
+    return <CodeArea label="Code" value={code} onChange={setCode} />;
+  }
+  render(<Editor />);
+  const area = screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Code" });
+  const line = "for one in records:";
+  area.setSelectionRange(line.length, line.length);
+  fireEvent.keyDown(area, { key: "Enter" });
+  // no frame has passed: the caret is there already
+  expect(area.value).toBe(`${line}\n    \nlog(1)`);
+  expect([area.selectionStart, area.selectionEnd]).toEqual([line.length + 5, line.length + 5]);
+  // and going back to what it was is a change like any other
+  fireEvent.change(area, { target: { value: `${line}\nlog(1)` } });
+  expect(area.value).toBe(`${line}\nlog(1)`);
 });

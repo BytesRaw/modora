@@ -3,13 +3,15 @@
  * Errors of the browser sent to the server log (`POST /web/client/error`, logger
  * `modora.client`), so problems seen only in the client are found with the server's own.
  * Requests the server refused are logged there already and are not sent again. Each message
- * is sent once per page, and at most {@link MAX_REPORTS} in all.
+ * is sent once per page, and at most {@link MAX_REPORTS} in all. The server takes them from
+ * signed-in users only, so what happens while a page starts waits until the session is there.
  */
 
 import { connection, jsonRequest, RpcError } from "./rpc";
 
 export const MAX_REPORTS = 20;
 const sent = new Set<string>();
+const waiting: Record<string, string>[] = [];
 
 export type ClientErrorKind = "error" | "rejection" | "render";
 
@@ -23,21 +25,31 @@ function describe(error: unknown): { message: string; stack: string } {
   }
 }
 
-/** Send `error` to the server log (once a user is signed in; never throws). */
+/** Send `error` to the server log (once a user is signed in, see {@link sendWaitingErrors};
+ * never throws). */
 export function reportClientError(kind: ClientErrorKind, error: unknown, extra = ""): void {
   if (error instanceof RpcError) return; // the server logged it when it answered
-  if (!connection.csrfToken || sent.size >= MAX_REPORTS) return;
+  if (sent.size >= MAX_REPORTS) return;
   const { message, stack } = describe(error);
   if (!message || sent.has(message)) return;
   sent.add(message);
-  jsonRequest("/web/client/error", {
+  waiting.push({
     kind,
     message,
     url: window.location.pathname + window.location.search,
     stack: [stack, extra].filter(Boolean).join("\n"),
-  }).catch(() => {
-    /* the report is best effort: a failing server must not loop */
   });
+  sendWaitingErrors();
+}
+
+/** Send what was reported before the session was known (which calls this). */
+export function sendWaitingErrors(): void {
+  if (!connection.csrfToken) return;
+  for (const report of waiting.splice(0)) {
+    jsonRequest("/web/client/error", report).catch(() => {
+      /* the report is best effort: a failing server must not loop */
+    });
+  }
 }
 
 /** Report uncaught errors and unhandled promise rejections of the page. */

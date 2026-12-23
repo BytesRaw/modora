@@ -279,9 +279,16 @@ for (const theme of ["light", "dark"] as const) {
     // a fixed day and hour for the home screen's date and greeting, and one timezone
     test.use({ colorScheme: theme, timezoneId: "UTC", locale: "en-US" });
     for (const screen of SCREENS) {
-      test(screen.name, async ({ page, browserName }) => {
+      test(screen.name, async ({ page, browserName, baseURL }) => {
         const errors: string[] = [];
-        page.on("pageerror", (error) => errors.push(String(error)));
+        // WebKit's words for a request that starts while its page is being left (the sign-in goes
+        // straight on to another address); our own server has no access control to fail
+        const left = `Fetch API cannot load ${baseURL?.replace("//", " /")}/`;
+        page.on("pageerror", (error) => {
+          const text = String(error);
+          if (browserName === "webkit" && text.startsWith(left) && text.endsWith("due to access control checks.")) return;
+          errors.push(text);
+        });
         await page.clock.setFixedTime(new Date("2026-06-15T10:00:00Z"));
         await page.setViewportSize(screen.phone ? { width: 390, height: 844 } : { width: 1440, height: 900 });
         if (!screen.anonymous) await login(page);

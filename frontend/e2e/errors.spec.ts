@@ -17,12 +17,19 @@ test("an error of the browser is found in Settings, and put aside", async ({ pag
   test.setTimeout(90_000);
   await login(page);
   const message = `Broken on purpose ${Date.now().toString(36).replace(/\d/g, "x")}`;
+  // while the page starts: the session is not there yet, and the error waits for it
+  await page.route("**/web/session/info", async (route) => {
+    await new Promise((done) => setTimeout(done, 1_500));
+    await route.continue();
+  });
   await page.goto("/web/contacts");
   await page.evaluate((text) => {
     setTimeout(() => {
       throw new Error(text);
     });
   }, message);
+  await expect(page.locator(".md-navbar")).toBeVisible();
+  await page.unroute("**/web/session/info");
   await expect
     .poll(async () => (await rpc(page.request, "sys.error", "search", [[["message", "ilike", message]]])).length)
     .toBe(1);

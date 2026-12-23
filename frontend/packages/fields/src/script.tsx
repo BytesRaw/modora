@@ -62,20 +62,22 @@ export function CodeArea({ value, onChange, onCommit, label, name, invalid, read
     const { selectionStart: start, selectionEnd: end } = area;
     let text = "    ";
     if (event.key === "Enter") {
-      const line = value.slice(value.lastIndexOf("\n", start - 1) + 1, start);
+      const before = area.value.slice(0, start);
+      const line = before.slice(before.lastIndexOf("\n") + 1);
       text = `\n${/^ */.exec(line)?.[0] ?? ""}${/:\s*$/.test(line) ? "    " : ""}`;
     }
     event.preventDefault();
-    onChange?.(value.slice(0, start) + text + value.slice(end));
-    requestAnimationFrame(() => area.setSelectionRange(start + text.length, start + text.length));
+    // at once, caret included: what is typed next must come after it. The event tells React.
+    area.setRangeText(text, start, end, "end");
+    area.dispatchEvent(new Event("input", { bubbles: true }));
   };
   return (
-    <div className="md-code" data-invalid={invalid || undefined}>
-      <pre className="md-code-lines" aria-hidden="true">
+    <div className="md-codearea" data-invalid={invalid || undefined}>
+      <pre className="md-codearea-lines" aria-hidden="true">
         {Array.from({ length: lines }, (_, index) => index + 1).join("\n")}
       </pre>
       <TextArea
-        className="md-code-text"
+        className="md-codearea-text"
         name={name}
         aria-label={label}
         value={value}

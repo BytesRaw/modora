@@ -2,6 +2,7 @@
 /** The logged-in user: session info, login and logout (`/web/session/*`). */
 
 import { createContext, type ReactNode, useContext } from "react";
+import { sendWaitingErrors } from "./errors";
 import { forgetScreens } from "./memory";
 import { call, connection, jsonRequest, RpcError } from "./rpc";
 
@@ -70,6 +71,7 @@ export function applySession(info: SessionInfo): void {
         ? { allowed_company_ids: [info.company_id] }
         : {}),
   };
+  sendWaitingErrors();
 }
 
 /** Choose the companies the session works with (the first is the current one). */
