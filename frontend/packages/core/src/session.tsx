@@ -33,6 +33,20 @@ export interface SessionInfo {
   assets: string[];
   /** Whether the user signs in with a code from an authenticator app too. */
   totp_enabled?: boolean;
+  /** With the mail module: from and until when no banners show (hours of the day). */
+  quiet?: [number, number] | null;
+}
+
+/** Whether it is a quiet hour for the user now, in their time zone. */
+export function isQuiet(session: Pick<SessionInfo, "quiet" | "tz">, now = new Date()): boolean {
+  if (!session.quiet) return false;
+  const [from, to] = session.quiet;
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: session.tz ?? undefined,
+  }).formatToParts(now);
+  const of = (type: string) => Number(parts.find((part) => part.type === type)?.value ?? 0);
+  const hour = of("hour") + of("minute") / 60;
+  return from < to ? hour >= from && hour < to : hour >= from || hour < to;
 }
 
 /** The answer to a password when the user also needs a code from their app. */
@@ -212,6 +226,8 @@ export interface Preferences {
   glass?: Glass;
   /** With the mail module: how the user hears about new inbox items. */
   notify_by?: "inbox" | "email" | "digest";
+  quiet_from?: number;
+  quiet_to?: number;
 }
 
 export function updatePreferences(values: Preferences): Promise<boolean> {

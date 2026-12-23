@@ -70,8 +70,8 @@ test("a mention reaches the user's inbox live", async ({ browser }) => {
   // and the panel lists it; the item opens the order
   await bell.click();
   await expect(demo.getByRole("tab", { name: /Inbox/ })).toHaveAttribute("aria-selected", "true");
-  const item = demo.locator(".md-inbox-item", { hasText: "Administrator mentioned you" });
-  await expect(item).toContainText("Please check this");
+  const item = demo.locator(".md-inbox-item", { hasText: "Please check this" });
+  await expect(item).toContainText("Administrator mentioned you");
   await item.click();
   await expect(demo).toHaveURL(orderUrl);
   await expect(demo.getByTestId("inbox-unread")).toHaveCount(0);

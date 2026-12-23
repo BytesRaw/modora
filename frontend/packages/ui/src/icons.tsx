@@ -123,6 +123,18 @@ export const MoreIcon = make(
 );
 export const BellIcon = make("bell", <path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15zM10 20.5h4" />);
 export const ChatIcon = make("chat", <path d="M5 18.5 4 21l3.5-1.5A8.5 8.5 0 1 0 5 18.5z" />);
+export const SmileIcon = make(
+  "smile",
+  <>
+    <circle cx="12" cy="12" r="8.5" />
+    <path d="M8.5 14a4 4 0 0 0 7 0M9 9.5v.5M15 9.5v.5" />
+  </>,
+);
+export const PinIcon = make("pin", <path d="M12 15v6M8 4h8l-1 6 3 3v2H6v-2l3-3-1-6z" />);
+export const ReplyIcon = make("reply", <path d="M9 7 4 12l5 5M4 12h9a7 7 0 0 1 7 7" />);
+export const ClipIcon = make("clip", <path d="m19 11-7.5 7.5a4.6 4.6 0 0 1-6.5-6.5L13 4a3 3 0 0 1 4.3 4.3l-7.8 7.8a1.5 1.5 0 0 1-2.1-2.1L14 7.4" />);
+export const HashIcon = make("hash", <path d="M9.5 4 7.5 20M16.5 4l-2 16M4.5 9h16M3.5 15h16" />);
+export const BellOffIcon = make("bell-off", <path d="M4 4l16 16M8 6.5A6 6 0 0 1 18 11c0 1.6.3 3 .8 4.2M6.3 9.5C6 14 4.5 15.5 4 17h12.5M10 20a2.2 2.2 0 0 0 4 0" />);
 export const LockIcon = make(
   "lock",
   <>

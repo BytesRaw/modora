@@ -1,0 +1,852 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/* The chat: rooms at the left, the conversation, and what there is to know about it at the
+ * right; a phone shows one at a time. The panel beside other screens has the same parts. */
+
+.md-form-commands:empty,
+.md-form-actions:has(> .md-form-commands:empty:only-child) {
+  display: none;
+}
+
+/* ---------------------------------------------------------------- the screen */
+.md-main.md-fill-main {
+  overflow: hidden;
+  padding: 0;
+}
+.md-discuss {
+  display: grid;
+  grid-template-columns: 300px minmax(0, 1fr);
+  height: 100%;
+}
+.md-discuss[data-details] {
+  grid-template-columns: 300px minmax(0, 1fr) 290px;
+}
+.md-discuss-room {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+  min-width: 0;
+  min-height: 0;
+}
+.md-discuss-room > .md-empty-state {
+  grid-row: 1 / -1;
+  align-self: center;
+}
+.md-discuss-head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 60px;
+  padding: 8px 12px 8px 18px;
+  border-bottom: 1px solid var(--md-line);
+}
+.md-discuss-title {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.md-discuss-title > div {
+  display: grid;
+  min-width: 0;
+}
+.md-discuss-title strong,
+.md-discuss-title small,
+strong.md-discuss-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.md-discuss-title small {
+  color: var(--md-muted);
+  font-size: var(--md-text-xs);
+}
+
+/* ---------------------------------------------------------------- rooms */
+.md-rooms {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+  min-width: 0;
+  min-height: 0;
+  background: var(--md-surface-2);
+  border-right: 1px solid var(--md-line);
+}
+.md-rooms-head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 10px 8px 8px 12px;
+}
+.md-rooms-head > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+.md-rooms-list {
+  padding: 0 8px 16px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.md-rooms h2,
+.md-discuss-said h2,
+.md-room-details h3 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 14px 8px 4px;
+  color: var(--md-muted);
+  font-size: var(--md-text-xs);
+  font-weight: 700;
+}
+.md-rooms ul,
+.md-discuss-said ul,
+.md-browse,
+.md-room-members,
+.md-room-pins {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.md-rooms-none {
+  margin: 24px 12px;
+  color: var(--md-muted);
+  text-align: center;
+}
+.md-room {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 52px;
+  padding: 7px 10px;
+  border: 0;
+  border-radius: var(--md-radius-lg);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.md-room:hover {
+  background: var(--md-hover);
+}
+.md-room:focus-visible {
+  outline: 2px solid var(--md-focus);
+  outline-offset: -2px;
+}
+.md-room[aria-current="true"] {
+  background: var(--md-fill);
+}
+.md-room-found {
+  align-items: flex-start;
+}
+.md-room-face {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--md-radius-lg);
+  background: var(--md-fill);
+  color: var(--md-primary-strong);
+}
+.md-room-text {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+.md-room-text strong,
+.md-room-last {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.md-room-text strong {
+  font-weight: 600;
+}
+.md-room-name {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+.md-room-name strong {
+  flex: 1;
+}
+.md-room-name time,
+.md-room-text small,
+.md-room-last {
+  color: var(--md-muted);
+  font-size: var(--md-text-xs);
+}
+.md-room-last {
+  font-size: var(--md-text-sm);
+}
+.md-room-found .md-room-last {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  white-space: normal;
+}
+.md-room-unread strong {
+  font-weight: 800;
+}
+.md-room-unread .md-room-last {
+  color: var(--md-text);
+}
+.md-room-muted {
+  opacity: 0.72;
+}
+.md-room-mentions {
+  background: var(--md-badge);
+}
+
+/* ---------------------------------------------------------------- a conversation */
+.md-talk {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto auto;
+  min-width: 0;
+  min-height: 0;
+}
+.md-talk[data-dropping]::after {
+  position: absolute;
+  z-index: 3;
+  inset: 8px;
+  display: grid;
+  place-items: center;
+  border: 2px dashed var(--md-primary);
+  border-radius: var(--md-radius-xl);
+  background: color-mix(in oklab, var(--md-surface) 85%, transparent);
+  content: "Drop the files to send them";
+  font-weight: 700;
+  pointer-events: none;
+}
+.md-talk-list {
+  display: flex;
+  flex-direction: column;
+  padding: 12px 14px 4px;
+  overflow-y: auto;
+  overflow-anchor: none;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.md-talk-list:focus-visible {
+  outline: 2px solid var(--md-focus);
+  outline-offset: -3px;
+  border-radius: var(--md-radius-lg);
+}
+.md-talk-list > .md-empty-state {
+  margin: auto;
+}
+.md-talk-messages {
+  margin: auto 0 0;
+  padding: 0;
+  list-style: none;
+}
+.md-talk-day,
+.md-talk-new {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 14px 0 8px;
+  color: var(--md-muted);
+  font-size: var(--md-text-xs);
+  font-weight: 700;
+}
+.md-talk-day::before,
+.md-talk-day::after,
+.md-talk-new::before {
+  flex: 1;
+  height: 1px;
+  background: var(--md-line);
+  content: "";
+}
+.md-talk-new {
+  margin: 8px 0;
+  color: var(--md-danger-text);
+}
+.md-talk-new::before {
+  background: var(--md-danger);
+}
+.md-talk-new button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--md-radius-full);
+  background: var(--md-fill);
+  color: var(--md-text);
+  font: inherit;
+  cursor: pointer;
+}
+.md-talk-new button:hover {
+  background: var(--md-hover);
+}
+.md-talk-message {
+  position: relative;
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr);
+  gap: 0 12px;
+  padding: 6px 8px;
+  border-radius: var(--md-radius-lg);
+  outline: none;
+}
+.md-talk-message + .md-talk-message:not(.md-talk-goes-on) {
+  margin-top: 6px;
+}
+.md-talk-goes-on {
+  padding-block: 2px;
+}
+.md-talk-message:hover,
+.md-talk-message:focus-within {
+  background: var(--md-hover);
+}
+.md-talk-mentioned {
+  background: color-mix(in oklab, var(--md-warning-bg) 60%, transparent);
+  box-shadow: inset 3px 0 0 var(--md-warning);
+}
+.md-talk-marked {
+  animation: md-talk-mark 2.5s var(--md-ease-out);
+}
+@keyframes md-talk-mark {
+  0%,
+  60% {
+    background: color-mix(in oklab, var(--md-primary) 22%, transparent);
+  }
+}
+.md-talk-pending {
+  opacity: 0.6;
+}
+.md-talk-pending p {
+  margin: 0;
+  white-space: pre-wrap;
+}
+.md-talk-time {
+  align-self: start;
+  padding-top: 4px;
+  color: var(--md-muted);
+  font-size: 11px;
+  text-align: right;
+  opacity: 0;
+}
+.md-talk-message:hover .md-talk-time,
+.md-talk-message:focus-within .md-talk-time {
+  opacity: 1;
+}
+.md-talk-main {
+  min-width: 0;
+}
+.md-talk-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+.md-talk-head time,
+.md-talk-edited {
+  color: var(--md-muted);
+  font-size: var(--md-text-xs);
+}
+.md-talk-head svg {
+  align-self: center;
+  color: var(--md-muted);
+}
+.md-talk-body {
+  overflow-wrap: anywhere;
+  line-height: 1.5;
+}
+.md-talk-body :is(p, ul, blockquote, pre) {
+  margin: 0;
+}
+.md-talk-body :is(p, ul, blockquote, pre) + :is(p, ul, blockquote, pre) {
+  margin-top: 6px;
+}
+.md-talk-body ul {
+  list-style: disc;
+  padding-left: 20px;
+}
+.md-talk-body blockquote {
+  padding-left: 10px;
+  border-left: 3px solid var(--md-line-strong);
+  color: var(--md-muted);
+}
+.md-talk-body code {
+  padding: 1px 5px;
+  border-radius: 6px;
+  background: var(--md-fill);
+  font-family: var(--md-font-mono);
+  font-size: 0.92em;
+}
+.md-talk-body pre {
+  padding: 10px 12px;
+  border-radius: var(--md-radius);
+  background: var(--md-fill);
+  overflow-x: auto;
+}
+.md-talk-body pre code {
+  padding: 0;
+  background: none;
+}
+.md-talk-body a {
+  color: var(--md-primary-strong);
+  text-underline-offset: 2px;
+}
+.md-mention-name {
+  padding: 0 4px;
+  border-radius: 6px;
+  background: color-mix(in oklab, var(--md-primary) 16%, transparent);
+  color: var(--md-primary-strong);
+  font-weight: 650;
+}
+.md-talk-gone {
+  margin: 0;
+  color: var(--md-muted);
+  font-style: italic;
+}
+.md-talk-reply {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  color: var(--md-muted);
+  font: inherit;
+  font-size: var(--md-text-sm);
+  cursor: pointer;
+}
+.md-talk-reply:hover {
+  color: var(--md-text);
+}
+.md-talk-reply strong {
+  flex: none;
+}
+.md-talk-reply span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.md-talk-card,
+.md-talk-file {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: fit-content;
+  max-width: 100%;
+  min-height: 40px;
+  margin-top: 6px;
+  padding: 6px 14px;
+  border-radius: var(--md-radius-lg);
+  background: var(--md-surface);
+  box-shadow: inset 0 0 0 1px var(--md-line);
+  color: inherit;
+  text-decoration: none;
+}
+a.md-talk-card:hover,
+.md-talk-file:hover {
+  box-shadow: inset 0 0 0 1.5px var(--md-primary);
+}
+.md-talk-card-off {
+  color: var(--md-muted);
+  font-size: var(--md-text-sm);
+}
+.md-talk-card-text {
+  display: grid;
+  min-width: 0;
+}
+.md-talk-card-text strong,
+.md-talk-file span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.md-talk-card-text small,
+.md-talk-file small {
+  color: var(--md-muted);
+  font-size: var(--md-text-xs);
+}
+.md-talk-files {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 8px;
+}
+.md-talk-picture img {
+  display: block;
+  max-width: min(320px, 100%);
+  max-height: 240px;
+  margin-top: 6px;
+  border-radius: var(--md-radius-lg);
+  box-shadow: 0 0 0 1px var(--md-line);
+}
+.md-talk-reactions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 6px;
+}
+.md-talk-reaction {
+  min-height: 28px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--md-radius-full);
+  background: var(--md-fill);
+  color: var(--md-text);
+  font: inherit;
+  font-size: var(--md-text-sm);
+  cursor: pointer;
+}
+.md-talk-reaction[aria-pressed="true"] {
+  background: color-mix(in oklab, var(--md-primary) 20%, transparent);
+  box-shadow: inset 0 0 0 1.5px var(--md-primary);
+}
+.md-talk-tools {
+  position: absolute;
+  z-index: 2;
+  top: -18px;
+  right: 8px;
+  display: flex;
+  align-items: center;
+  padding: 2px 4px;
+  border-radius: var(--md-radius-full);
+}
+.md-talk-messages > :first-child + .md-talk-message .md-talk-tools {
+  top: -6px;
+}
+.md-talk-quick {
+  width: 34px;
+  height: 34px;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  font-size: 17px;
+  cursor: pointer;
+}
+.md-talk-quick:hover,
+.md-talk-quick:focus-visible {
+  background: var(--md-hover);
+}
+.md-talk-tools-hook {
+  position: absolute;
+  top: 0;
+  right: 8px;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+.md-talk-latest {
+  position: absolute;
+  z-index: 2;
+  right: 18px;
+  bottom: 104px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 38px;
+  padding: 0 16px 0 12px;
+  border: 0;
+  border-radius: var(--md-radius-full);
+  color: var(--md-text);
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+}
+.md-talk-typing {
+  height: 20px;
+  margin: 0;
+  padding: 0 22px;
+  color: var(--md-muted);
+  font-size: var(--md-text-xs);
+  line-height: 20px;
+}
+
+/* ---------------------------------------------------------------- writing */
+.md-say {
+  position: relative;
+  padding: 0 14px 14px;
+}
+.md-say-box {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  padding: 5px 6px 5px 16px;
+  border-radius: 24px;
+  background: var(--md-surface);
+  box-shadow: inset 0 0 0 1px var(--md-line-strong);
+}
+.md-say-box:focus-within {
+  box-shadow: inset 0 0 0 2px var(--md-primary);
+}
+.md-say-input {
+  flex: 1;
+  min-width: 0;
+  max-height: 200px;
+  padding: 10px 0;
+  border: 0;
+  outline: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  line-height: 1.5;
+  resize: none;
+  overflow-y: auto;
+}
+.md-say-input::placeholder {
+  color: var(--md-muted);
+}
+.md-say-tools {
+  display: flex;
+  flex: none;
+}
+.md-say-about,
+.md-say-files li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--md-muted);
+  font-size: var(--md-text-sm);
+}
+.md-say-about span,
+.md-say-files span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.md-say-about span {
+  flex: 1;
+}
+.md-say-files {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 8px;
+  padding: 0;
+  list-style: none;
+}
+.md-say-files li {
+  max-width: 100%;
+  padding-left: 12px;
+  border-radius: var(--md-radius-full);
+  background: var(--md-fill);
+  color: var(--md-text);
+}
+.md-say-files li[data-busy] {
+  opacity: 0.6;
+}
+.md-say-people {
+  position: absolute;
+  z-index: 4;
+  bottom: calc(100% - 4px);
+  left: 14px;
+  width: min(320px, calc(100% - 28px));
+  padding: 6px;
+  border-radius: var(--md-radius-xl);
+}
+.md-say-person {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 40px;
+  padding: 4px 10px;
+  border: 0;
+  border-radius: var(--md-radius-lg);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.md-say-person:hover,
+.md-say-person[aria-selected="true"] {
+  background: var(--md-fill);
+}
+.md-say-person small {
+  color: var(--md-muted);
+}
+.md-emoji {
+  width: 320px;
+  padding: 10px;
+}
+.md-emoji-grid {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  max-height: 220px;
+  margin-top: 8px;
+  overflow-y: auto;
+}
+.md-emoji-grid button {
+  aspect-ratio: 1;
+  border: 0;
+  border-radius: var(--md-radius);
+  background: none;
+  font-size: 20px;
+  cursor: pointer;
+}
+.md-emoji-grid button:hover,
+.md-emoji-grid button:focus-visible {
+  background: var(--md-fill);
+}
+.md-emoji-none {
+  color: var(--md-muted);
+  text-align: center;
+}
+
+/* ---------------------------------------------------------------- about a room */
+.md-room-details {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 14px 18px;
+  overflow-y: auto;
+  border-left: 1px solid var(--md-line);
+}
+.md-room-details > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.md-room-details h2 {
+  margin: 0 0 0 4px;
+  font-size: var(--md-text-lg);
+}
+.md-room-details h3 {
+  margin: 12px 4px 6px;
+}
+.md-room-details > p {
+  margin: 0 4px;
+}
+.md-room-details section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.md-room-details footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 16px;
+}
+.md-room-notify {
+  display: flex;
+  gap: 6px;
+  margin: 0;
+  font-size: var(--md-text-sm);
+}
+.md-room-members li,
+.md-browse li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 46px;
+  padding: 4px;
+}
+.md-browse {
+  margin-top: 10px;
+}
+.md-room-pins button {
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: var(--md-radius-lg);
+  background: var(--md-surface-2);
+  color: inherit;
+  font: inherit;
+  font-size: var(--md-text-sm);
+  text-align: left;
+  cursor: pointer;
+}
+.md-room-pins li + li {
+  margin-top: 6px;
+}
+.md-room-pins time {
+  color: var(--md-muted);
+}
+.md-room-pins span {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+.md-room-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+/* ---------------------------------------------------------------- the panel */
+.md-discuss-panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+}
+.md-discuss-panel > .md-discuss-head {
+  padding-left: 14px;
+}
+.md-discuss-panel .md-rooms {
+  background: none;
+  border: 0;
+}
+.md-discuss-panel .md-talk-list {
+  padding-inline: 8px;
+}
+.md-discuss-pick {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.md-discuss-pick > .md-rooms {
+  flex: 1;
+}
+.md-discuss-said {
+  max-height: 45%;
+  padding: 0 8px;
+  overflow-y: auto;
+}
+.md-discuss-where {
+  margin: 12px 16px 0;
+  font-weight: 650;
+}
+
+/* ---------------------------------------------------------------- phones */
+@media (max-width: 860px) {
+  .md-discuss,
+  .md-discuss[data-details] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .md-rooms {
+    border-right: 0;
+  }
+  .md-discuss[data-details] > .md-discuss-room {
+    display: none;
+  }
+  .md-room-details {
+    border-left: 0;
+  }
+  .md-discuss-head {
+    padding-left: 8px;
+  }
+  .md-talk-quick {
+    width: 40px;
+    height: 40px;
+  }
+}
+@media (min-width: 861px) and (max-width: 1239px) {
+  .md-discuss[data-details] {
+    grid-template-columns: minmax(0, 1fr) 290px;
+  }
+  .md-discuss[data-details] > .md-rooms {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .md-talk-marked {
+    animation: none;
+    background: color-mix(in oklab, var(--md-primary) 22%, transparent);
+  }
+}

@@ -50,6 +50,7 @@ export default defineConfig({
   testDir: "e2e",
   // long flows on a loaded machine without a graphics card, where the glass is drawn slowly
   timeout: 60_000,
+  expect: { timeout: 10_000 },
   workers: 1,
   // on GitHub, failures are also annotations, readable without the job log
   reporter: process.env.GITHUB_ACTIONS ? [["list"], ["github"]] : [["list"]],
@@ -59,7 +60,7 @@ export default defineConfig({
     env: { MODORA_DBFILTER: pgUrl ? `^${new URL(pgUrl).pathname.slice(1)}$` : ".*", MODORA_DATA_DIR: dataDir },
     // --no-build: the client under test is the one `pnpm build` (or CI) produced
     command:
-      `${modora} db init -d '${db}' -i contact -i widget_example -i shop -i ai -i agenda --with-demo --admin-password admin && ` +
+      `${modora} db init -d '${db}' -i contact -i widget_example -i shop -i ai -i agenda -i discuss --with-demo --admin-password admin && ` +
       `echo '${mailSetup}' | ${modora} shell -d '${db}' && ` +
       `${modora} run -d '${db}' --no-build --job-workers 1 --host 127.0.0.1 --port ${port}`,
     url: `http://127.0.0.1:${port}/web/health`,

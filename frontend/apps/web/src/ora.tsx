@@ -13,6 +13,7 @@ import { call, type Screen, screen, useSession } from "@modora/core";
 import { Orb } from "@modora/ui";
 import { useQuery } from "@tanstack/react-query";
 import { lazy, Suspense, useEffect, useSyncExternalStore } from "react";
+import { sidePanel, takeSide } from "./side";
 
 export interface PanelInfo {
   name: string;
@@ -68,6 +69,7 @@ function readOpen(): boolean {
 }
 
 export function setState(next: Partial<PanelState>) {
+  if (next.open) takeSide("ora");
   state = { ...state, ...next };
   if (next.open === false) state.shown = false;
   try {
@@ -77,6 +79,8 @@ export function setState(next: Partial<PanelState>) {
   }
   for (const listener of listeners) listener();
 }
+
+sidePanel("ora", () => state.open && setState({ open: false }));
 
 function usePanel(): PanelState {
   return useSyncExternalStore(

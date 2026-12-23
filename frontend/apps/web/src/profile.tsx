@@ -13,7 +13,7 @@ import {
   useRefreshSession,
   useSession,
 } from "@modora/core";
-import { Button, Dialog, Field, MonitorIcon, MoonIcon, SegmentedControl, Select, SunIcon, TextInput } from "@modora/ui";
+import { Button, Dialog, Field, MonitorIcon, MoonIcon, SegmentedControl, Select, SunIcon, Switch, TextInput } from "@modora/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, type ReactNode, useMemo, useState } from "react";
 import { Avatar } from "./avatar";
@@ -36,6 +36,10 @@ function timezones(current: string): string[] {
   zones.add(current);
   return [...zones];
 }
+
+/** 20.5 as `20:30`, and back. */
+const hourText = (hour: number) => `${String(Math.floor(hour) % 24).padStart(2, "0")}:${String(Math.round((hour % 1) * 60)).padStart(2, "0")}`;
+const hourOf = (text: string) => Math.round((Number(text.slice(0, 2)) + Number(text.slice(3, 5)) / 60) * 100) / 100;
 
 type NotifyBy = "inbox" | "email" | "digest";
 const NOTIFY_CHOICES: [NotifyBy, string][] = [
@@ -83,6 +87,7 @@ export function ProfileDialog({ onClose }: { onClose: () => void }) {
     },
     enabled: hasMail,
   });
+  const [quiet, setQuiet] = useState<[number, number]>(session.quiet ?? [0, 0]);
   const [notifyBy, setNotifyBy] = useState<NotifyBy | null>(null);
 
   const close = () => {
@@ -103,6 +108,8 @@ export function ProfileDialog({ onClose }: { onClose: () => void }) {
     if (values.theme !== initialTheme) changes.theme = values.theme;
     if (values.glass !== initialGlass) changes.glass = values.glass;
     if (notifyBy && notifyBy !== notify.data) changes.notify_by = notifyBy;
+    const [from, to] = quiet;
+    if (hasMail && (from !== (session.quiet?.[0] ?? 0) || to !== (session.quiet?.[1] ?? 0))) Object.assign(changes, { quiet_from: from, quiet_to: to });
     setBusy(true);
     setError(null);
     try {
@@ -158,6 +165,22 @@ export function ProfileDialog({ onClose }: { onClose: () => void }) {
                 onChange={(next) => next && setNotifyBy(next as NotifyBy)}
               />
             </Field>
+          ) : null}
+          {hasMail ? (
+            <div className="md-field">
+              <Switch label="Quiet hours" checked={quiet[0] !== quiet[1]} onChange={(on) => setQuiet(on ? [20, 7] : [0, 0])} />
+              {quiet[0] !== quiet[1] ? (
+                <div className="md-field-row">
+                  <Field label="From">
+                    <TextInput type="time" required value={hourText(quiet[0])} onChange={(e) => e.target.value && setQuiet([hourOf(e.target.value), quiet[1]])} />
+                  </Field>
+                  <Field label="Until">
+                    <TextInput type="time" required value={hourText(quiet[1])} onChange={(e) => e.target.value && setQuiet([quiet[0], hourOf(e.target.value)])} />
+                  </Field>
+                </div>
+              ) : null}
+              <p className="md-muted">No banners then; the inbox fills as usual.</p>
+            </div>
           ) : null}
           <Choice label="Theme">
             <SegmentedControl

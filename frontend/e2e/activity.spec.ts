@@ -23,6 +23,9 @@ async function rpc(page: Page, model: string, method: string, args: unknown[] = 
   return response.json();
 }
 
+/** Today where the server runs (here), which is another day than in UTC for some hours. */
+const here = () => new Intl.DateTimeFormat("en-CA").format(new Date());
+
 test("an activity due today counts in the bell and is done from the activity view", async ({ page }) => {
   await login(page);
   const name = `Activity ${Date.now().toString(36)}`;
@@ -33,7 +36,7 @@ test("an activity due today counts in the bell and is done from the activity vie
     const before = (await badge.count()) ? Number(await badge.textContent()) : 0;
     // planned elsewhere: the counter follows without a reload
     const [kind] = await rpc(page, "mail.activity.kind", "search", [[["name", "=", "Call"]]]);
-    await rpc(page, "contact.contact", "activity_schedule", [], { summary: "Call them", kind, date_deadline: new Date().toISOString().slice(0, 10) }, [contact]);
+    await rpc(page, "contact.contact", "activity_schedule", [], { summary: "Call them", kind, date_deadline: here() }, [contact]);
     await expect(badge).toHaveText(String(before + 1));
     await expect(bell).toHaveAccessibleName(/due/);
 

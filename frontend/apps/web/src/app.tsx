@@ -21,6 +21,7 @@ import {
   rememberScreensOf,
   screenMemory,
   ScreenMemoryContext,
+  type ScreenProps,
   type SessionInfo,
   type Step,
   SessionProvider,
@@ -62,6 +63,7 @@ import {
 import {
   AppsIcon,
   ChevronRightIcon,
+  cx,
   Logo,
   LogoutIcon,
   MoonIcon,
@@ -77,15 +79,18 @@ import {
 import { AppIcon, Avatar } from "./avatar";
 import { CompanySwitcher } from "./companies";
 import { Inbox } from "./inbox";
+import { DiscussButton, DiscussLive, DiscussPanel, useDiscussOpen } from "./discuss";
 import { OraButton, OraPanel, useOraOpen } from "./ora";
 import { Login } from "./login";
 import { Palette } from "./palette";
-import { MenuLink, newScreenId, screenIds } from "./trail";
+import { MenuLink, newScreenId, routeOf, screenIds } from "./trail";
 import { applyGlass, applyTheme, readFlag, switchTheme, writeFlag } from "./theme";
 
 interface ActionSearch {
   /** The view type of the last action, when not its first one. */
   view?: string;
+  /** The message a room is opened at. */
+  message?: number;
 }
 
 // Not part of the first page: the views (list, form, kanban…) load with the first record page,
@@ -100,6 +105,7 @@ const actionRoute = createRoute({
   path: "/web/$",
   validateSearch: (search: Record<string, unknown>): ActionSearch => ({
     view: typeof search.view === "string" ? search.view : undefined,
+    message: Number(search.message) || undefined,
   }),
   component: ActionPage,
 });
@@ -158,10 +164,14 @@ export function App() {
   if (onLoginPage) window.history.replaceState(null, "", "/web");
   return (
     <SessionProvider value={session} refresh={refresh}>
+      <DiscussLive onOpen={openRoom} />
       <RouterProvider router={router} context={{}} />
     </SessionProvider>
   );
 }
+
+const openRoom = (room: number, message?: number) =>
+  void router.navigate(routeOf(`/web/discuss/${room}${message ? `?message=${message}` : ""}`));
 
 /** The address (below `/web/`) a menu opens: its action, or its first submenu's. */
 function menuTarget(menu: Menu): string | undefined {
@@ -433,6 +443,7 @@ function UserMenu() {
 function Topbar({
   path,
   named = false,
+  wide = false,
   onToggleSidebar,
   crumbsRef,
   searchRef,
@@ -440,6 +451,8 @@ function Topbar({
   path: Menu[];
   /** The page's trail starts with the app's name already. */
   named?: boolean;
+  /** The page is the chat itself. */
+  wide?: boolean;
   onToggleSidebar?: () => void;
   crumbsRef: (element: HTMLElement | null) => void;
   searchRef: (element: HTMLElement | null) => void;
@@ -491,6 +504,7 @@ function Topbar({
         <CompanySwitcher />
         <Palette menus={menus.data ?? NO_MENUS} />
         <OraButton />
+        <DiscussButton here={wide} />
         <ThemeButton />
         {hasMail ? <Inbox /> : null}
         <UserMenu />
@@ -571,6 +585,7 @@ function Shell({
   path,
   home = false,
   named = false,
+  chat = false,
   screen,
   children,
 }: {
@@ -578,6 +593,8 @@ function Shell({
   home?: boolean;
   /** The page's breadcrumbs start with the app's name. */
   named?: boolean;
+  /** The page is the chat itself: it fills the stage, and needs no panel. */
+  chat?: boolean;
   screen: string;
   children: ReactNode;
 }) {
@@ -590,6 +607,7 @@ function Shell({
   const slots = useMemo(() => ({ crumbs, search }), [crumbs, search]);
   const main = useRef<HTMLElement>(null);
   const ora = useOraOpen();
+  const discuss = useDiscussOpen() && !chat;
   const toggleSidebar = () => {
     if (narrow()) setDrawer(!drawer);
     else {
@@ -624,21 +642,23 @@ function Shell({
   const active = path[path.length - 1]?.id;
   return (
     <ShellSlotsContext.Provider value={slots}>
-      <div className={classes.join(" ")} data-ora={ora ? "" : undefined}>
+      <div className={classes.join(" ")} data-ora={ora || discuss ? "" : undefined}>
         <Topbar
           path={path}
           named={named}
+          wide={chat}
           onToggleSidebar={hasSidebar ? toggleSidebar : undefined}
           crumbsRef={setCrumbs}
           searchRef={setSearch}
         />
         {app && hasSidebar ? <Sidebar app={app} active={active} onPick={() => setDrawer(false)} /> : null}
         {drawer ? <div className="md-shell-scrim" aria-hidden="true" onClick={() => setDrawer(false)} /> : null}
-        <main ref={main} className={home ? "md-main md-home-main" : "md-main"}>
+        <main ref={main} className={cx("md-main", home && "md-home-main", chat && "md-fill-main")}>
           {children}
         </main>
         {app && hasSidebar ? <BottomBar app={app} active={active} onMenu={() => setDrawer(true)} /> : null}
         <OraPanel />
+        {chat ? null : <DiscussPanel />}
       </div>
     </ShellSlotsContext.Provider>
   );
@@ -753,9 +773,10 @@ function ActionPage() {
 
   const action = current?.data;
   // a new screen: another action, or the form after the list (not the next record)
-  const screen = `${steps.map((s) => s.ref).join("/")}:${step.id !== null ? "form" : (search.view ?? "")}`;
+  const Screen = action?.type === "client" ? (registry.screens.get(action.tag) as ComponentType<ScreenProps> | undefined) : undefined;
+  const screen = `${steps.map((s) => s.ref).join("/")}:${Screen ? "" : step.id !== null ? "form" : (search.view ?? "")}`;
   return (
-    <Shell path={menuPath} screen={screen} named={actions[0]?.data?.name === menuPath[0]?.name}>
+    <Shell path={menuPath} screen={screen} chat={action?.tag === "discuss"} named={actions[0]?.data?.name === menuPath[0]?.name}>
       {menus.error ? <div className="md-error">{errorText(menus.error)}</div> : null}
       {current?.error ? (
         <div className="md-error" role="alert">
@@ -780,6 +801,16 @@ function ActionPage() {
           }}
         />
         </ScreenMemoryContext.Provider>
+        </Suspense>
+      ) : Screen ? (
+        <Suspense fallback={<ViewSkeleton kind="list" />}>
+          <Screen
+            key={`${ids[last]}:${step.ref}`}
+            action={action}
+            id={typeof step.id === "number" ? step.id : null}
+            query={new URLSearchParams(search.message ? { message: String(search.message) } : {})}
+            onOpen={(id) => go([...steps.slice(0, -1), { ref: step.ref, id }])}
+          />
         </Suspense>
       ) : (
         <div className="md-empty">This action type opens nothing here.</div>

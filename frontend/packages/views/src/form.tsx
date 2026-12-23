@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 /** The form view interpreter. */
 
-import { type Access, type Action, type ArchNode, call, type Fields, type ReportAction, reportUrl, useSession } from "@modora/core";
+import { type Access, type Action, type ArchNode, call, type Fields, type FormToolProps, registry, type ReportAction, reportUrl, useSession } from "@modora/core";
 import { evalAttr, evalFlag } from "@modora/expr";
 import {
   Button,
@@ -22,7 +22,7 @@ import {
   useToast,
   ViewSkeleton,
 } from "@modora/ui";
-import { type ReactNode, useEffect, useState } from "react";
+import { type ComponentType, type ReactNode, useEffect, useState, useSyncExternalStore } from "react";
 import { Chatter } from "./chatter";
 import { toWrite } from "./arch";
 import { ConflictDialog } from "./conflict";
@@ -408,6 +408,7 @@ function RecordForm(props: FormViewProps) {
   const toast = useToast();
   const [busy, setBusy] = useState(false);
   const title = record.values.display_name || (record.id ? "" : ((props.arch.attrs.string as string | undefined) ?? "New"));
+  useSyncExternalStore(registry.formTools.subscribe, registry.formTools.snapshot);
   const { onTitle } = props;
   useEffect(() => onTitle?.(title), [title, onTitle]);
 
@@ -484,6 +485,7 @@ function RecordForm(props: FormViewProps) {
   const statuses = visible.filter((child) => child.tag === "field");
   const reports = record.id && !record.dirty ? (props.reports ?? []) : [];
   const deletable = record.rights.unlink && props.arch.attrs.delete !== false;
+  const tools = record.id && !embedded ? registry.formTools.keys().sort() : [];
   const { pager } = props;
   const move = async (delta: number) => {
     if (unsaved && !(await save())) return; // the record stays open with its error
@@ -542,9 +544,9 @@ function RecordForm(props: FormViewProps) {
             </div>
           ) : null}
         </div>
-      ) : commands.length || statuses.length || reports.length || deletable || pagerBar ? (
+      ) : commands.length || statuses.length || reports.length || deletable || tools.length || pagerBar ? (
         <div className="md-form-actions">
-          {commands.length || reports.length || deletable ? (
+          {commands.length || reports.length || deletable || tools.length ? (
           <div className="md-form-commands md-glass md-capsule" role="toolbar" aria-label="Actions">
             {commands.map((child, i) => (child.tag === "button" ? <ViewButton key={i} node={child} ctx={ctx} fallback="quiet" /> : renderNode(child, ctx, i)))}
             {reports.length ? (
@@ -562,6 +564,10 @@ function RecordForm(props: FormViewProps) {
                 }))}
               />
             ) : null}
+            {tools.map((name) => {
+              const Tool = registry.formTools.get(name) as ComponentType<FormToolProps>;
+              return <Tool key={name} model={props.model} id={record.id as number} label={title} />;
+            })}
             {deletable ? (
               <Button variant="quiet" icon={TrashIcon} className="md-form-delete" onClick={remove}>
                 Delete

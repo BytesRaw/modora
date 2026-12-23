@@ -5,6 +5,8 @@
  * `bus.subscribe("user:7", handler)` follows a channel; the connection opens on the first
  * subscription, sends `{"subscribe": [...], "last": id}` whenever the channels change, and
  * reconnects with growing delays, asking for the messages it missed by the last id it saw.
+ * `bus.say("online")` tells the server that the page is in use (`sys.presence`), again after
+ * each reconnection and every minute.
  */
 
 import { connection } from "./rpc";
@@ -29,6 +31,8 @@ export function busUrl(location: { protocol: string; host: string }, database: s
   return `${scheme}//${location.host}/websocket${query}`;
 }
 
+/** Presence is repeated this often: the server forgets a page it does not hear from. */
+const REPEAT = 60_000;
 /** How many delivered ids are remembered. */
 const SEEN = 1_000;
 
@@ -45,6 +49,12 @@ export class Bus {
   private timer: ReturnType<typeof setTimeout> | null = null;
   private closed = false;
   private waiting = new Map<() => void, string>();
+  private returned = new Set<() => void>();
+  /** The connection was lost since the server last answered. */
+  private lost = false;
+  private presence: "online" | "away" | null = null;
+  private beat: ReturnType<typeof setInterval> | null = null;
+  private held = 0;
 
   constructor(private readonly makeSocket: (url: string) => WebSocket = (url) => new WebSocket(url)) {}
 
@@ -67,7 +77,7 @@ export class Bus {
       if (!current.size) {
         this.handlers.delete(channel);
         this.from.delete(channel);
-        if (!this.handlers.size) this.close();
+        if (!this.handlers.size && !this.held) this.close();
         else this.sendChannels();
       }
     };
@@ -78,6 +88,33 @@ export class Bus {
   whenFollowing(channel: string, action: () => void): () => void {
     this.waiting.set(action, channel);
     return () => void this.waiting.delete(action);
+  }
+
+  /** Follow or leave several channels with one message to the server. */
+  batch(change: () => void): void {
+    this.held += 1;
+    try {
+      change();
+    } finally {
+      this.held -= 1;
+      if (!this.held && !this.handlers.size) this.close();
+      else if (!this.held) this.sendChannels();
+    }
+  }
+
+  /** Call `handler` each time the connection is back after it was lost: what changed in
+   * between may be older than the messages the server keeps. */
+  onReturn(handler: () => void): () => void {
+    this.returned.add(handler);
+    return () => void this.returned.delete(handler);
+  }
+
+  /** Tell the server whether the user is here (`null`: say nothing any more). */
+  say(presence: "online" | "away" | null): void {
+    this.presence = presence;
+    if (this.beat) clearInterval(this.beat);
+    this.beat = presence ? setInterval(() => this.sendPresence(), REPEAT) : null;
+    this.sendPresence();
   }
 
   /** Close the connection (subscribing again reopens it). */
@@ -102,6 +139,10 @@ export class Bus {
         this.waiting.delete(action);
         action();
       }
+      if (this.lost) {
+        this.lost = false;
+        for (const handler of [...this.returned]) handler();
+      }
       return;
     }
     for (const message of frame.messages) {
@@ -123,7 +164,10 @@ export class Bus {
     if (typeof window === "undefined") return;
     const socket = this.makeSocket(busUrl(window.location, connection.database));
     this.socket = socket;
-    socket.onopen = () => this.sendChannels();
+    socket.onopen = () => {
+      this.sendChannels();
+      this.sendPresence();
+    };
     socket.onmessage = (event) => {
       try {
         this.receive(JSON.parse(String(event.data)) as Frame);
@@ -134,6 +178,7 @@ export class Bus {
     socket.onclose = (event) => {
       if (this.socket !== socket) return;
       this.socket = null;
+      this.lost = true;
       // 4401/4403: not (or no longer) allowed; reconnecting would fail the same way
       if (this.closed || event.code === 4401 || event.code === 4403) return;
       const delay = Math.min(30_000, 500 * 2 ** this.retries++);
@@ -146,8 +191,12 @@ export class Bus {
 
   private sendChannels(): void {
     const socket = this.socket;
-    if (!socket || socket.readyState !== 1) return;
+    if (this.held || !socket || socket.readyState !== 1) return;
     socket.send(JSON.stringify({ subscribe: [...this.handlers.keys()], last: this.last }));
+  }
+
+  private sendPresence(): void {
+    if (this.presence && this.socket?.readyState === 1) this.socket.send(JSON.stringify({ presence: this.presence }));
   }
 }
 

@@ -17,7 +17,7 @@ test("the settings page shows each app's section and applies changes", async ({ 
   await sidebar.getByRole("link", { name: "General settings" }).click();
   await expect(page.locator(".md-breadcrumbs h1")).toHaveText("Settings");
   const sections = page.getByRole("navigation", { name: "Sections" });
-  await expect(sections.getByRole("link")).toHaveText(["General", "Localization", "Email", "AI"]);
+  await expect(sections.getByRole("link")).toHaveText(["General", "Localization", "Email", "AI", "Discuss"]);
   // installed apps are ticked; the multi-currency group is not granted yet
   await expect(page.getByRole("switch", { name: "Contacts" })).toBeChecked();
   await expect(sidebar.getByRole("link", { name: "Currencies" })).toHaveCount(0);

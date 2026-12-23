@@ -38,3 +38,15 @@ export function screenIds(steps: Step[], state: { trail?: string[]; __TSR_key?: 
 export function MenuLink({ target, ...rest }: { target: string | undefined } & Omit<LinkProps, "to" | "params" | "state" | "target"> & Omit<AnchorHTMLAttributes<HTMLAnchorElement>, "target">) {
   return <Link to="/web/$" params={{ _splat: target }} state={freshTrail} {...rest} />;
 }
+
+/** Where the router goes for an address of the client (`/web/discuss/3?message=12`). */
+export function routeOf(url: string): { to: "/web/$"; params: { _splat: string }; search: { view?: string; message?: number } } {
+  const [path, query] = url.replace(/^\/web\/?/, "").split("?");
+  const search = new URLSearchParams(query);
+  const message = Number(search.get("message"));
+  return {
+    to: "/web/$",
+    params: { _splat: path },
+    search: { ...(search.get("view") ? { view: search.get("view") as string } : {}), ...(message ? { message } : {}) },
+  };
+}

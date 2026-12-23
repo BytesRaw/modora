@@ -15,13 +15,17 @@ async function login(page: Page) {
   await page.getByLabel("Password").fill("admin");
   await page.getByRole("button", { name: "Log in" }).click();
   await expect(page.locator(".md-navbar")).toBeVisible();
+  // what the demo data left unread is read, so the chat's count is the same on every screen
+  for (const room of await rpc(page.request, "discuss.room", "overview")) {
+    if (room.unread) await rpc(page.request, "discuss.room", "mark_read", [room.last.id], [room.id]);
+  }
 }
 
-async function rpc(request: APIRequestContext, model: string, method: string, args: unknown[] = []) {
+async function rpc(request: APIRequestContext, model: string, method: string, args: unknown[] = [], ids: number[] = []) {
   const info = await (await request.get("/web/session/info")).json();
   const response = await request.post(`/rpc/${model}/${method}`, {
     headers: { "X-CSRF-Token": info.csrf_token },
-    data: { ids: [], args, kwargs: {}, context: {} },
+    data: { ids, args, kwargs: {}, context: {} },
   });
   expect(response.ok(), await response.text()).toBeTruthy();
   return response.json();
@@ -51,6 +55,12 @@ const contactList = async (page: Page) => {
   await page.goto("/web/contacts?view=list");
   await expect(page.locator("tr.md-record").first()).toBeVisible();
 };
+const room = async (page: Page) => {
+  const [{ id }] = (await rpc(page.request, "discuss.room", "overview")).filter((known: { name: string }) => known.name === "General");
+  await page.goto(`/web/discuss/${id}`);
+  await expect(page.getByRole("log", { name: "Messages" }).getByText("I will take care of the leaflets.")).toBeVisible();
+};
+const chatTimes = (page: Page) => [page.locator(".md-talk-day"), page.locator(".md-talk time"), page.locator(".md-room time")];
 const customFilter = async (page: Page) => {
   await contactList(page);
   await page.getByRole("button", { name: "Filters and grouping" }).click();
@@ -240,6 +250,25 @@ const SCREENS: Screen[] = [
     name: "custom-filter",
     open: customFilter,
   },
+  {
+    name: "discuss",
+    open: async (page) => {
+      await room(page);
+      await page.getByRole("button", { name: "About this conversation" }).click();
+      await expect(page.getByRole("complementary", { name: "About this conversation" }).getByText("Demo User")).toBeVisible();
+    },
+    mask: chatTimes,
+  },
+  {
+    name: "discuss-panel",
+    open: async (page) => {
+      await contactForm(page);
+      await page.getByRole("button", { name: "Discuss", exact: true }).click();
+      await expect(page.getByText("Where do you want to talk about it?")).toBeVisible();
+    },
+    mask: (page) => [...dates(page), ...chatTimes(page)],
+  },
+  { name: "phone-discuss", phone: true, open: room, mask: chatTimes },
   { name: "phone-list", phone: true, open: contactList },
   { name: "phone-custom-filter", phone: true, open: customFilter },
   { name: "phone-form", phone: true, open: contactForm, mask: dates },

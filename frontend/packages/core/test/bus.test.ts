@@ -93,4 +93,49 @@ describe("bus", () => {
     stop();
     expect(close).toHaveBeenCalled();
   });
+
+  it("sends several changes of channels together", () => {
+    const bus = new Bus((url) => new FakeSocket(url) as unknown as WebSocket);
+    const stop = bus.subscribe("a", () => {});
+    const socket = FakeSocket.last as FakeSocket;
+    socket.open();
+    const before = socket.sent.length;
+    bus.batch(() => {
+      stop();
+      for (const channel of ["b", "c", "d"]) bus.subscribe(channel, () => {});
+    });
+    expect(socket.sent.length).toBe(before + 1);
+    expect(socket.sent.at(-1)).toEqual({ subscribe: ["b", "c", "d"], last: null });
+  });
+
+  it("says who is here, again after a lost connection, and tells when it is back", () => {
+    vi.useFakeTimers();
+    try {
+      const bus = new Bus((url) => new FakeSocket(url) as unknown as WebSocket);
+      const back = vi.fn();
+      bus.onReturn(back);
+      bus.subscribe("a", () => {});
+      const first = FakeSocket.last as FakeSocket;
+      bus.say("online");
+      expect(first.sent).toEqual([]); // not open yet
+      first.open();
+      const said = (socket: FakeSocket) => socket.sent.filter((frame) => "presence" in (frame as object));
+      expect(said(first)).toEqual([{ presence: "online" }]);
+      vi.advanceTimersByTime(61_000);
+      expect(said(first).length).toBe(2);
+      bus.receive({ event: "subscribed", channels: ["a"], last: 1 });
+      expect(back).not.toHaveBeenCalled();
+      first.onclose?.({ code: 1006 });
+      vi.advanceTimersByTime(60_000);
+      const second = FakeSocket.last as FakeSocket;
+      expect(second).not.toBe(first);
+      second.open();
+      bus.receive({ event: "subscribed", channels: ["a"], last: 1 });
+      expect(said(second)[0]).toEqual({ presence: "online" });
+      expect(back).toHaveBeenCalledTimes(1);
+      bus.say(null);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

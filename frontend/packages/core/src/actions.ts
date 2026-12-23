@@ -16,7 +16,7 @@ export interface Menu {
 export interface Action {
   id: number;
   name: string;
-  type: "window" | "url" | "server" | "report";
+  type: "window" | "url" | "server" | "report" | "client";
   res_model: string | null;
   view_mode: string | null;
   domain: unknown[] | null;
@@ -26,6 +26,8 @@ export interface Action {
   target: "current" | "main" | "new" | "self";
   url: string | null;
   method: string | null;
+  /** Client actions: the screen they open (`registry.screens`). */
+  tag?: string | null;
   help: string | null;
   /** Name of the action in addresses (`/web/<path>`), if it has one. */
   path: string | null;

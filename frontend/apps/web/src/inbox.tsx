@@ -4,7 +4,7 @@
  * per model as late, today and planned, then each with Done and Tomorrow). The unread count
  * is kept live by the bus (`user:<uid>`); a new item also arrives as a banner. */
 
-import { bus, call, screenMemory, useSession } from "@modora/core";
+import { bus, call, isQuiet, screenMemory, useSession } from "@modora/core";
 import {
   Avatar,
   BellIcon,
@@ -22,7 +22,7 @@ import {
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
-import { newScreenId } from "./trail";
+import { newScreenId, routeOf } from "./trail";
 
 interface InboxItem {
   id: number;
@@ -113,7 +113,7 @@ export function Inbox() {
   );
 
   const go = (url: string | null) => {
-    if (url?.startsWith("/web/")) navigate({ to: "/web/$", params: { _splat: url.slice(5) } });
+    if (url?.startsWith("/web/")) navigate(routeOf(url));
   };
   /** The user's activities on the records of a model: its activity view, or its list. */
   const goModel = (list: string, board: boolean) => {
@@ -146,7 +146,7 @@ export function Inbox() {
     const known = seen.current;
     const fresh = items.filter((item) => !known.has(item.id) && !item.is_read);
     for (const item of items) known.add(item.id);
-    if (openRef.current) return;
+    if (openRef.current || isQuiet(session)) return;
     for (const item of fresh.slice(0, 3).reverse()) {
       banner.show({
         title: item.summary,
@@ -164,7 +164,7 @@ export function Inbox() {
         ],
       });
     }
-  }, [query.data, banner, client]);
+  }, [query.data, banner, client, session]);
 
   const unread = query.data?.unread ?? 0;
   const due = (activities.data ?? []).filter((activity) => activity.state !== "planned").length;

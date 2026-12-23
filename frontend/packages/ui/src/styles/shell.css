@@ -594,7 +594,8 @@ a.md-trail-app:hover {
 }
 
 /* ---------------------------------------------------------------- Ora's room */
-.md-ora {
+.md-ora,
+.md-discuss-panel {
   position: fixed;
   z-index: 15;
   top: calc(var(--md-topbar-h) + 24px);
@@ -608,7 +609,8 @@ a.md-trail-app:hover {
   --md-glass-tint: var(--md-glass-float);
 }
 @media (min-width: 1240px) {
-  .md-ora {
+  .md-ora,
+  .md-discuss-panel {
     top: 12px;
   }
   .md-app[data-ora] {
@@ -689,7 +691,8 @@ a.md-trail-app:hover {
   .md-home-deck:not(:has(.md-home-panels > *)) {
     grid-template-columns: minmax(0, 1fr);
   }
-  .md-ora {
+  .md-ora,
+  .md-discuss-panel {
     top: calc(var(--md-topbar-h) + 24px);
     width: min(400px, calc(100% - 24px));
   }
@@ -752,7 +755,8 @@ a.md-trail-app:hover {
     padding: 0 clamp(8px, 3vw, 12px);
     font-size: 14px;
   }
-  .md-ora {
+  .md-ora,
+  .md-discuss-panel {
     top: calc(var(--md-topbar-h) + 16px);
     left: 8px;
     right: 8px;
