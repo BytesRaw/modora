@@ -119,7 +119,8 @@ class Loader:
     """Module operations on one database.
 
     ``addons_path`` folders are searched before installed addons. ``data_dir`` is where
-    registries keep runtime files (the attachment file store).
+    registries keep runtime files (the attachment file store); ``allow_scripts`` lets them run
+    the scripts written in the client.
     """
 
     def __init__(
@@ -129,11 +130,13 @@ class Loader:
         addons_path: Iterable[str | Path] = (),
         data_dir: str | Path | None = None,
         with_demo: bool = False,
+        allow_scripts: bool = False,
     ) -> None:
         self.database = Database(database) if isinstance(database, str) else database
         self.addons: dict[str, Addon] = discover(addons_path)
         self.data_dir = Path(data_dir) if data_dir is not None else None
         self.with_demo = with_demo
+        self.allow_scripts = allow_scripts
 
     @classmethod
     def from_config(cls, config: Config, database: Database | None = None) -> Loader:
@@ -143,6 +146,7 @@ class Loader:
             addons_path=config.addons_path,
             data_dir=config.data_dir,
             with_demo=config.with_demo,
+            allow_scripts=config.allow_scripts,
         )
 
     # ------------------------------------------------------------ state
@@ -176,6 +180,7 @@ class Loader:
         order = resolve_order(self.addons, names)
         definitions = [definition for name in order for definition in model_definitions(name)]
         registry = Registry(self.database, definitions, modules=order, data_dir=self.data_dir)
+        registry.allow_scripts = self.allow_scripts
         registry.loader = self
         return registry
 
@@ -223,13 +228,16 @@ class Loader:
         return registry
 
     def upgrade(self, names: Sequence[str] | None = None) -> Registry:
-        """Upgrade installed modules (all when ``names`` is None): migrations, schema, data."""
+        """Upgrade installed modules (all when ``names`` is None): migrations, schema, data.
+        The modules that depend on them are upgraded too: they may change the same records,
+        and what they say comes last."""
         with self.database.cursor() as cr:
             rows = self.installed(cr)
             targets = list(rows) if names is None else list(names)
             for name in targets:
                 if name not in rows:
                     raise ModuleError(f"module {name!r} is not installed")
+            targets = sorted(self._dependents(rows, targets))
             final = self._with_auto_install(set(resolve_order(self.addons, rows)))
             new = [name for name in final if name not in rows]  # dependencies added by upgrades
             self._check_installable(new)
@@ -268,6 +276,7 @@ class Loader:
             env["sys.module"].search([("name", "in", sorted(targets))]).write(
                 {"state": "uninstalled", "version": None, "demo": False}
             )
+            env["sys.view"]._check_models(())  # customizations of what is gone
             registry.sequence = _bump_sequence(cr)
             live.sync(registry, cr)
         _logger.info("uninstalled %s", ", ".join(sorted(targets)))
@@ -303,6 +312,7 @@ class Loader:
         if "base" in to_install:
             self._bootstrap(env)
         self._cleanup_schema(env, registry)
+        live.sync(registry, cr)  # views and data files may name custom fields
         self._reflect(env, registry)
         self._sync_catalogue(env)
         modules = env["sys.module"]
@@ -334,8 +344,7 @@ class Loader:
                 self._migrate(env, name, rows[name], "end")
         changed = to_install | to_update
         view_models = {v.model for v in registry.views.values() if v.module in changed}
-        if view_models:
-            env["sys.view"]._check_models(view_models)
+        env["sys.view"]._check_models(view_models)
         registry.sequence = _bump_sequence(cr)
         live.sync(registry, cr)
         return registry

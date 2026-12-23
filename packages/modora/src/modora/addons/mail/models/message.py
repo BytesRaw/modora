@@ -122,6 +122,19 @@ class MailMessage(models.Model):
             )  # fmt: skip
         return msg
 
+    @api.model
+    @api.private
+    def _test_email(self, address: str) -> EmailMessage:
+        """An email that only shows that emails arrive."""
+        msg = EmailMessage()
+        msg["From"], msg["To"] = self._default_sender(), address
+        msg["Subject"] = "Test email from Modora"
+        msg["Date"] = email.utils.format_datetime(fields.Datetime.now().replace(tzinfo=UTC))
+        domain = (msg["From"].rsplit("@", 1)[-1].strip("> ") or "localhost").lower()
+        msg["Message-ID"] = email.utils.make_msgid(domain=domain)
+        msg.set_content("Emails from Modora arrive. There is nothing to do.\n")
+        return msg
+
     @api.private
     def _send(self) -> int:
         """Send the outgoing messages as email (a job); returns how many were sent.

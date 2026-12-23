@@ -24,10 +24,15 @@ class Registries:
     """Registries by database URL, thread-safe."""
 
     def __init__(
-        self, *, addons_path: Iterable[str | Path] = (), data_dir: str | Path | None = None
+        self,
+        *,
+        addons_path: Iterable[str | Path] = (),
+        data_dir: str | Path | None = None,
+        allow_scripts: bool = False,
     ) -> None:
         self.addons_path = tuple(addons_path)
         self.data_dir = data_dir
+        self.allow_scripts = allow_scripts
         self._lock = threading.Lock()
         self._db_locks: dict[str, threading.Lock] = {}
         self._loaders: dict[str, Loader] = {}
@@ -39,7 +44,8 @@ class Registries:
         with self._lock:
             loader = self._loaders.get(key)
             if loader is None:
-                loader = Loader(database, addons_path=self.addons_path, data_dir=self.data_dir)
+                loader = Loader(database, addons_path=self.addons_path, data_dir=self.data_dir,
+                                allow_scripts=self.allow_scripts)  # fmt: skip
                 self._loaders[key] = loader
                 self._db_locks[key] = threading.Lock()
             return loader

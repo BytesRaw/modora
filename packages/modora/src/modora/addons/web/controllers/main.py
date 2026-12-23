@@ -177,4 +177,7 @@ class ClientErrors(Controller):
                  f"{_clip(message, 2000) or '(no message)'}"]  # fmt: skip
         if stack := _clip(stack, 4000):
             lines.append(stack)
-        _client_logger.warning("%s", "\n".join(lines))
+        # the page: *Errors* in Settings shows it (modora.error_log)
+        _client_logger.warning(
+            "%s", "\n".join(lines), extra={"page": _clip(url, 300), "said": _clip(message, 2000)}
+        )

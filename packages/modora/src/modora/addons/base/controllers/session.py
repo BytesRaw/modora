@@ -150,6 +150,28 @@ class SessionController(Controller):
         root["auth.throttle"]._clear(keys[:1])
         return open_session(root, user.id)
 
+    @route("/web/session/confirm", type="json", auth="user", methods=["POST"])
+    def confirm(self, password: str = "", code: str = "") -> bool:
+        """Prove again who is signed in, with the password (and the two-factor code of who
+        has one), for what a :class:`~modora.exceptions.ConfirmIdentity` error asked it for."""
+        session = request.session
+        if session is None:
+            raise BadRequest("Only browser sessions are confirmed.")
+        root = root_env()
+        user = root["auth.user"].browse(request.uid)
+        keys = [f"confirm:{user.id}", *throttle_keys(user.login, request.remote_addr)]
+        check_throttle(root, keys)
+        try:
+            right = root["auth.user"]._authenticate(user.login, str(password)) == user.id
+        except AccessError:
+            right = False
+        if not right or (user.totp_enabled and not user._totp_check(str(code))):
+            record_failure(root, keys, user.login, "Wrong password or code when confirming")
+            raise Forbidden("That is not right. Try again.")
+        root["auth.throttle"]._clear(keys[:2])
+        root["sys.session"].browse(session.id)._confirm()
+        return True
+
     @route("/web/session/logout", type="json", auth="user", methods=["POST"])
     def logout(self) -> bool:
         session = request.session

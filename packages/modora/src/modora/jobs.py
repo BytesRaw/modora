@@ -41,10 +41,11 @@ from typing import TYPE_CHECKING, Any
 
 import sqlalchemy as sa
 
+from modora import error_log
 from modora.db import Cursor, Database
 from modora.db.errors import is_retryable
 from modora.db.listen import Listener
-from modora.exceptions import UserError
+from modora.exceptions import AccessError, UserError
 from modora.orm import SUPERUSER_ID, Environment
 from modora.orm.fields import Datetime
 
@@ -141,6 +142,9 @@ def perform(cr: Cursor, job_id: int) -> Any:
     records = env[values["model"]].browse(values["record_ids"] or [])
     args = decode_value(env, values["args"] or [])
     kwargs = decode_value(env, values["kwargs"] or {})
+    allowed = type(records)._job_methods
+    if allowed is not None and values["method"] not in allowed:
+        raise AccessError(f"{records._name}.{values['method']} does not run as a job.")
     result = getattr(records, values["method"])(*args, **kwargs)
     try:
         stored = encode_value(result)
@@ -209,6 +213,7 @@ class JobRunner:
         self._stop = threading.Event()
         self._work = threading.Condition()
         self._last_recovery: dict[int, float] = {}
+        error_log.install()
 
     # ------------------------------------------------------------ steps
     def registry(self, target: str | Database) -> Registry:
@@ -273,7 +278,11 @@ class JobRunner:
                     state = record_failure(cr, job_id, exc)
                     cr.commit()
                     log = _logger.error if state == "failed" else _logger.warning
-                    log("job %s failed (%s): %s", job_id, state, exc, exc_info=exc)
+                    table = registry["sys.job"]._sa_table
+                    name = cr.execute(sa.select(table.c.name).where(table.c.id == job_id)).scalar()
+                    cr.commit()
+                    with error_log.origin(registry, "job", f"{name} (job {job_id})"):
+                        log("job %s failed (%s): %s", job_id, state, exc, exc_info=exc)
                     return state
         finally:
             cr.close()

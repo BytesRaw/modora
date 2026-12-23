@@ -89,6 +89,12 @@ const OPERATORS: Record<Kind, { value: string; label: string }[]> = {
   ],
 };
 
+/** What a condition on a screen cannot say: it looks at one record's values, not the database. */
+const SEARCHING = new Set(["contains", "lacks"]);
+
+const operatorsOf = (field: FieldInfo | undefined, condition = false) =>
+  OPERATORS[kindOf(field)].filter((one) => !condition || !SEARCHING.has(one.value));
+
 const kindOf = (field: FieldInfo | undefined): Kind => KINDS[field?.type ?? ""] ?? "text";
 
 const VALUELESS = new Set(["set", "unset", "yes", "no"]);
@@ -96,6 +102,12 @@ const VALUELESS = new Set(["set", "unset", "yes", "no"]);
 /** The fields a rule can be about, by their label; `name` keeps apart those sharing one. */
 export function filterableFields(fields: Fields): { value: string; label: string }[] {
   return labelled(fields, (name, field) => name !== "id" && field.searchable !== false && field.type in KINDS);
+}
+
+/** The fields a condition on a screen can look at: one value, computed ones too. */
+export function conditionFields(fields: Fields): { value: string; label: string }[] {
+  const several = new Set(["one2many", "many2many", "html"]);
+  return labelled(fields, (name, field) => name !== "id" && field.type in KINDS && !several.has(field.type));
 }
 
 /** Names and labels of the fields that pass `keep`, sorted by label. */
@@ -166,8 +178,8 @@ export function filterLabel(filter: CustomFilter, fields: Fields): string {
 }
 
 /** A rule about `name`, with the first operator of its kind. */
-export function newRule(fields: Fields, name: string): Rule {
-  return { field: name, operator: OPERATORS[kindOf(fields[name])][0].value, value: null };
+export function newRule(fields: Fields, name: string, condition = false): Rule {
+  return { field: name, operator: operatorsOf(fields[name], condition)[0].value, value: null };
 }
 
 export interface CustomFilterDialogProps {
@@ -176,16 +188,20 @@ export interface CustomFilterDialogProps {
   filter?: CustomFilter;
   /** The field of a new filter's first rule. */
   first?: string;
+  /** What the rules decide, when they are not a filter: a condition on the record shown. */
+  condition?: string;
+  /** Of the dialog: "Custom filter" when not given. */
+  title?: string;
   onApply: (filter: CustomFilter) => void;
   onClose: () => void;
 }
 
-export function CustomFilterDialog({ fields, filter, first, onApply, onClose }: CustomFilterDialogProps) {
-  const options = useMemo(() => filterableFields(fields), [fields]);
+export function CustomFilterDialog({ fields, filter, first, condition, title, onApply, onClose }: CustomFilterDialogProps) {
+  const options = useMemo(() => (condition ? conditionFields(fields) : filterableFields(fields)), [fields, condition]);
   const start = options.some((option) => option.value === first) ? (first as string) : (options[0]?.value ?? "");
   const [match, setMatch] = useState<CustomFilter["match"]>(filter?.match ?? "all");
   // `key` keeps a rule's inputs its own when another rule is removed
-  const [rules, setRules] = useState(() => (filter?.rules ?? [newRule(fields, start)]).map((rule, key) => ({ ...rule, key })));
+  const [rules, setRules] = useState(() => (filter?.rules ?? [newRule(fields, start, Boolean(condition))]).map((rule, key) => ({ ...rule, key })));
   const [tried, setTried] = useState(false);
   const form = useId();
   const change = (key: number, part: Partial<Rule>) =>
@@ -200,7 +216,7 @@ export function CustomFilterDialog({ fields, filter, first, onApply, onClose }: 
     <Dialog
       open
       onOpenChange={(open) => !open && onClose()}
-      title="Custom filter"
+      title={condition ?? title ?? "Custom filter"}
       size="lg"
       actions={
         <>
@@ -214,7 +230,7 @@ export function CustomFilterDialog({ fields, filter, first, onApply, onClose }: 
       <form id={form} className="md-filter-form" onSubmit={submit} noValidate>
         {rules.length > 1 ? (
           <SegmentedControl
-            label="Records match"
+            label={condition ? "The record matches" : "Records match"}
             size="sm"
             value={match}
             options={[
@@ -230,12 +246,12 @@ export function CustomFilterDialog({ fields, filter, first, onApply, onClose }: 
               aria-label="Field"
               value={rule.field}
               options={options}
-              onChange={(name) => name && change(rule.key, { value: null, to: null, ...newRule(fields, name) })}
+              onChange={(name) => name && change(rule.key, { value: null, to: null, ...newRule(fields, name, Boolean(condition)) })}
             />
             <Select
               aria-label="Condition"
               value={rule.operator}
-              options={OPERATORS[kindOf(fields[rule.field])]}
+              options={operatorsOf(fields[rule.field], Boolean(condition))}
               onChange={(operator) =>
                 operator &&
                 change(rule.key, {
@@ -254,7 +270,7 @@ export function CustomFilterDialog({ fields, filter, first, onApply, onClose }: 
         <Button
           variant="quiet"
           icon={PlusIcon}
-          onClick={() => setRules([...rules, { ...newRule(fields, rules[rules.length - 1]?.field ?? start), key: Math.max(-1, ...rules.map((rule) => rule.key)) + 1 }])}
+          onClick={() => setRules([...rules, { ...newRule(fields, rules[rules.length - 1]?.field ?? start, Boolean(condition)), key: Math.max(-1, ...rules.map((rule) => rule.key)) + 1 }])}
         >
           Add a rule
         </Button>

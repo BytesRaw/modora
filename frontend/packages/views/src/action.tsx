@@ -9,7 +9,9 @@ import {
   FULL_ACCESS,
   loadReports,
   loadViews,
+  bus,
   onRecordsChanged,
+  studioOff,
   useFollowRecords,
   usePresence,
   screen,
@@ -20,9 +22,9 @@ import {
   viewTypes,
 } from "@modora/core";
 import { evalAttr, type Scope } from "@modora/expr";
-import { BarChartIcon, Button, CalendarIcon, ClockIcon, DashboardIcon, DownloadIcon, KanbanIcon, ListIcon, PivotIcon, PlusIcon, SegmentedControl, UploadIcon, useMedia, ViewSkeleton } from "@modora/ui";
+import { BarChartIcon, Button, CalendarIcon, ClockIcon, DashboardIcon, DownloadIcon, KanbanIcon, ListIcon, PivotIcon, PlusIcon, SegmentedControl, SettingsIcon, UploadIcon, useMedia, ViewSkeleton } from "@modora/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Fragment, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, lazy, type ReactNode, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ActivityView } from "./activity";
 import { andDomains } from "./arch";
@@ -55,6 +57,11 @@ export interface ActionViewProps {
   /** Open an action, on some of its records when `drill` names them. */
   onAction: (action: Action | string, drill?: Drill) => unknown;
 }
+
+/** The editor of a form, loaded when somebody customizes one. */
+const FormStudio = lazy(() => import("./studio/form-studio"));
+/** The editor of a list or board and its search. */
+const ScreenStudio = lazy(() => import("./studio/screen-studio"));
 
 const LABELS: Record<string, string> = { list: "List", kanban: "Kanban", form: "Form", pivot: "Pivot", graph: "Graph", calendar: "Calendar", activity: "Activities", dashboard: "Dashboard" };
 const ICONS: Record<string, typeof ListIcon> = { list: ListIcon, kanban: KanbanIcon, pivot: PivotIcon, graph: BarChartIcon, calendar: CalendarIcon, activity: ClockIcon, dashboard: DashboardIcon };
@@ -133,6 +140,16 @@ export function ActionView({ action, breadcrumbs = [], view, recordId, onNavigat
     }),
     [client, model],
   );
+  // somebody changed screens in the studio: every open page shows it
+  useEffect(
+    () => bus.subscribe("broadcast", (message) => {
+      if (message.type !== "views/changed") return;
+      client.invalidateQueries({ queryKey: ["views", (message.payload as { model: string }).model] });
+    }),
+    [client],
+  );
+  const [customizing, setCustomizing] = useState(false);
+  useEffect(() => setCustomizing(false), [current, recordId]);
   const [exchange, setExchange] = useState<"import" | "export" | null>(null);
   const [adding, setAdding] = useState(0); // rows added to an editable list
   const [applied, setApplied] = useState(0); // settings pages: a fresh form after each save
@@ -217,11 +234,16 @@ export function ActionView({ action, breadcrumbs = [], view, recordId, onNavigat
       ) : (
         <h1 className="md-crumb-here">{action.name}</h1>
       )}
+      {session.studio && current !== "dashboard" && !settings && !customizing && !studioOff() ? (
+        <button type="button" className="md-icon-button md-customize" aria-label="Customize this screen" title="Customize this screen" onClick={() => setCustomizing(true)}>
+          <SettingsIcon size={16} />
+        </button>
+      ) : null}
       {developer ? <DeveloperDetails model={model} view={views[current]?.id} action={action.id} label="this screen" onAction={onAction} /> : null}
     </nav>
   );
   const searchBox: ReactNode =
-    current !== "form" && current !== "dashboard" ? (
+    current !== "form" && current !== "dashboard" && !customizing ? (
       <SearchView
         key={model}
         arch={views.search.arch}
@@ -241,15 +263,15 @@ export function ActionView({ action, breadcrumbs = [], view, recordId, onNavigat
     ) : null;
 
   return (
-    <RecordServicesProvider>
+    <RecordServicesProvider onAction={onAction}>
     <div className="md-action">
       {slots.crumbs ? createPortal(crumbs, slots.crumbs) : null}
       {searchBox && slots.search ? createPortal(searchBox, slots.search) : null}
-      {current !== "form" || !slots.crumbs ? (
+      {(current !== "form" && !customizing) || !slots.crumbs ? (
         <div className="md-control-panel">
           {slots.crumbs ? null : crumbs}
           {searchBox && !slots.search ? searchBox : null}
-          {current !== "form" ? (
+          {current !== "form" && !customizing ? (
             <div className="md-control-actions">
               {OF_RECORDS.has(current) && access.create && views[current]?.arch.attrs.create !== false ? (
                 <Button variant="primary" icon={PlusIcon} onClick={() => (inList ? setAdding((n) => n + 1) : openNew())}>
@@ -270,7 +292,7 @@ export function ActionView({ action, breadcrumbs = [], view, recordId, onNavigat
               ) : null}
             </div>
           ) : null}
-          {current !== "form" ? (
+          {current !== "form" && !customizing ? (
             <div className="md-control-end">
               <div className="md-control-pager" ref={setPagerSlot} />
               {multi.length > 1 ? (
@@ -320,6 +342,23 @@ export function ActionView({ action, breadcrumbs = [], view, recordId, onNavigat
           onAction={onAction}
           onSaved={() => setApplied((n) => n + 1)}
         />
+      ) : customizing && current !== "form" ? (
+        <Suspense fallback={<ViewSkeleton kind="list" />}>
+          <ScreenStudio
+            model={model}
+            type={current}
+            viewIds={{ list: views.list?.id ?? null, kanban: views.kanban?.id ?? null, search: views.search.id }}
+            models={fieldsOf}
+            domain={actionDomain}
+            context={context}
+            scope={scope}
+            onClose={() => setCustomizing(false)}
+          />
+        </Suspense>
+      ) : customizing ? (
+        <Suspense fallback={<ViewSkeleton kind="form" />}>
+          <FormStudio model={model} viewId={views.form.id} recordId={recordId} models={fieldsOf} context={formContext} onClose={() => setCustomizing(false)} />
+        </Suspense>
       ) : current === "form" ? (
         <FormView
           key={form.current.key}

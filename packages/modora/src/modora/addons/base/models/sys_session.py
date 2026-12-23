@@ -29,13 +29,15 @@ from typing import Any
 
 import sqlalchemy as sa
 
-from modora.exceptions import AccessError
+from modora.exceptions import AccessError, ConfirmIdentity
 from modora.orm import api, fields, models
 
 SESSION_LIFETIME = timedelta(days=7)
 """How long a session lasts after its last use (sliding expiry)."""
 TOUCH_INTERVAL = timedelta(hours=1)
 """How often a used session's expiry is pushed back (at most one write per interval)."""
+CONFIRM_LIFETIME = timedelta(minutes=10)
+"""How long after signing in (or confirming it) a session may do what needs a fresh sign-in."""
 API_KEY_PREFIX = "modora_"
 
 
@@ -224,6 +226,21 @@ def user_credential(env: Any, uid: int) -> Credential:
     return found
 
 
+def require_confirmation(env: Any, message: str) -> None:
+    """Let the user of ``env`` go on only in a browser session they signed in to, or confirmed,
+    within :data:`CONFIRM_LIFETIME`; else raise :class:`ConfirmIdentity` with ``message`` (what
+    they are about to do), on which the client asks for the password. Refused outright without
+    a session of theirs: API keys, jobs, code acting for somebody else."""
+    from modora.http import request
+
+    session = request.session if request else None
+    if session is None or session.uid != env.uid:
+        raise AccessError("This is only possible for someone signed in to the web client.")
+    record = env["sys.session"].sudo().browse(session.id)
+    if (record.confirmed_at or datetime.min) < fields.Datetime.now() - CONFIRM_LIFETIME:
+        raise ConfirmIdentity(message)
+
+
 class SysSession(models.Model):
     _name = "sys.session"
     _description = "Session"
@@ -235,6 +252,9 @@ class SysSession(models.Model):
     last_seen = fields.Datetime()
     remote_addr = fields.Char(string="IP address")
     user_agent = fields.Char()
+    confirmed_at = fields.Datetime(
+        readonly=True, copy=False, help="When the user last proved who they are."
+    )
     context = fields.Json(help="Choices made during the session, e.g. allowed_company_ids.")
 
     _token_unique = models.UniqueIndex("token_hash")
@@ -256,7 +276,26 @@ class SysSession(models.Model):
                 "user_agent": (user_agent or "")[:250] or None,
             }
         )
+        session._confirm()
         return session, token
+
+    @api.private
+    def _confirm(self) -> None:
+        """The user of these sessions just proved who they are. Nothing else sets the time:
+        :meth:`create` and :meth:`write` refuse it, whoever calls them."""
+        self.flush_model()
+        table = self._sa_table
+        now = fields.Datetime.now()
+        self.env.cr.execute(
+            sa.update(table).where(table.c.id.in_(self.ids)).values(confirmed_at=now)
+        )
+        self.invalidate_recordset(["confirmed_at"])
+
+    def create(self, vals_list: Any) -> Any:
+        rows = [vals_list] if isinstance(vals_list, Mapping) else list(vals_list)
+        if any("confirmed_at" in vals for vals in rows):
+            raise AccessError("Sessions are confirmed by signing in.")
+        return super().create(vals_list)
 
     @api.private
     def _lookup(self, token: str) -> Any:
@@ -325,6 +364,8 @@ class SysSession(models.Model):
                 _touching.reset(token)
 
     def write(self, vals: Mapping[str, Any]) -> bool:  # type: ignore[override]
+        if "confirmed_at" in vals:
+            raise AccessError("Sessions are confirmed by signing in.")
         if not _touching.get():
             credentials_changed(self.env)
         return super().write(vals)

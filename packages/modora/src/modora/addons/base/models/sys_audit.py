@@ -16,6 +16,7 @@ recorded:
 ``setting``        a system parameter set, changed or removed (secret values are masked)
 ``export``         records exported (model, count and fields)
 ``delete``         records deleted, on models with ``_audit = True``
+``script``         a script written, changed, restored or tried (its version)
 =================  ==========================================================================
 
 Changes made while modules are installed or updated are not recorded. The
@@ -47,6 +48,7 @@ EVENTS = [
     ("delete", "Deletion"),
     ("merge", "Merge"),
     ("erase", "Erasure"),
+    ("script", "Script"),
 ]
 RETENTION_DAYS = 365
 _SECRET_WORDS = ("secret", "password", "token", "api_key", "private")

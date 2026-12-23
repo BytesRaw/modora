@@ -438,3 +438,132 @@
 .md-developer-link:hover {
   text-decoration: underline;
 }
+
+/* the code of a script and what trying it would change */
+.md-script {
+  display: grid;
+  gap: 12px;
+  width: 100%;
+  min-width: 0;
+}
+.md-code {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  border: 1px solid var(--md-border);
+  border-radius: var(--md-radius-sm);
+  background: var(--md-surface);
+  overflow: hidden;
+}
+.md-code:focus-within {
+  outline: 2px solid var(--md-accent);
+  outline-offset: 1px;
+}
+.md-code[data-invalid] {
+  border-color: var(--md-danger);
+}
+.md-code-lines,
+.md-code .md-code-text {
+  margin: 0;
+  padding: 10px 12px;
+  font-family: var(--md-font-mono);
+  font-size: 13px;
+  line-height: 20px;
+}
+.md-code-lines {
+  color: var(--md-subtle);
+  text-align: right;
+  border-right: 1px solid var(--md-border);
+  user-select: none;
+}
+.md-code .md-code-text {
+  width: 100%;
+  border: 0;
+  border-radius: 0;
+  outline: none;
+  background: transparent;
+  box-shadow: none;
+  resize: none;
+  white-space: pre;
+  overflow: auto hidden;
+}
+.md-script-off {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: var(--md-radius-sm);
+  border: 1px solid var(--md-border);
+}
+.md-script-help .md-details {
+  margin-top: 8px;
+}
+.md-script-help .md-details > div {
+  display: contents;
+}
+.md-script-try,
+.md-script-result {
+  display: grid;
+  gap: 10px;
+  justify-items: start;
+}
+.md-script-try > *,
+.md-script-result > * {
+  margin: 0;
+  max-width: 100%;
+}
+.md-script-try > .md-taginput,
+.md-script-result,
+.md-script-change {
+  width: 100%;
+}
+.md-script-output {
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: var(--md-radius-sm);
+  border: 1px solid var(--md-border);
+  font-family: var(--md-font-mono);
+  font-size: 13px;
+  white-space: pre-wrap;
+}
+.md-script-change table {
+  margin-top: 4px;
+  border-collapse: collapse;
+}
+.md-script-change th,
+.md-script-change td {
+  padding: 4px 16px 4px 0;
+  text-align: left;
+  vertical-align: top;
+  font-weight: 400;
+  overflow-wrap: anywhere;
+}
+.md-script-change thead th {
+  color: var(--md-subtle);
+}
+.md-confirm-identity {
+  display: grid;
+  gap: 12px;
+}
+.md-confirm-identity > p {
+  margin: 0;
+}
+.md-script-versions {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.md-script-versions li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+}
+.md-script-versions button {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  cursor: pointer;
+}
+.md-script-versions span {
+  color: var(--md-subtle);
+}

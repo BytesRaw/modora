@@ -1,0 +1,218 @@
+# SPDX-License-Identifier: Apache-2.0
+"""P18.5: customized views when their modules change."""
+
+from __future__ import annotations
+
+from typing import Any
+
+import pytest
+
+MODELS = """
+from modora import fields, models, ui, view
+
+
+class Note(models.Model):
+    _name = "notes.note"
+    _description = "Note"
+
+    name = fields.Char(required=True)
+    body = fields.Text()
+    state = fields.Char()
+
+    @view(id="note_form", type="form")
+    def _view_form(self):
+        return ui.form(ui.sheet(ui.group(
+            ui.field("name", placeholder="Title"), ui.field("body"), ui.field("state"),
+            name="main")))
+"""
+ACCESS = "id,name,model,group_id,operations\naccess_note,Notes,notes.note,base.group_user,crud\n"
+
+
+@pytest.fixture
+def notes(write_addon):
+    def write(models: str = MODELS) -> Any:
+        return write_addon(
+            "notes",
+            {"depends": ["base"], "data": ["security/sys.access.csv"]},
+            {"__init__.py": "from . import models\n", "models.py": models,
+             "security/sys.access.csv": ACCESS},
+        )  # fmt: skip
+
+    write()
+    return write
+
+
+def arch(env: Any) -> Any:
+    return env["notes.note"].get_views([[None, "form"]])["views"]["form"]["arch"]
+
+
+def labels(env: Any) -> list[Any]:
+    group = arch(env)["children"][0]["children"][0]
+    return [(c["attrs"]["name"], c["attrs"].get("string")) for c in group["children"]]
+
+
+def item(name: str) -> dict[str, str]:
+    return {"tag": "field", "name": name}
+
+
+def test_an_upgrade_that_removes_a_customized_field(make_loader, notes) -> None:
+    loader = make_loader()
+    loader.init()
+    registry = loader.install(["notes", "studio"])
+    changes = [
+        {"op": "change", "item": item("body"), "set": {"string": "Text"}},
+        {"op": "change", "item": item("name"), "set": {"string": "Title"}},
+        {"op": "move", "item": item("state"), "target": item("name"), "position": "before"},
+    ]
+    with registry.environment() as env:
+        env["studio.customization"].apply("notes.note", "form", changes)
+        assert labels(env) == [("state", None), ("name", "Title"), ("body", "Text")]
+
+    # `body` goes: the upgrade succeeds, and the rest of the changes stay
+    notes(MODELS.replace("    body = fields.Text()\n", "").replace(' ui.field("body"),', ""))
+    registry = loader.upgrade(["notes"])
+    with registry.environment() as env:
+        assert labels(env) == [("state", None), ("name", "Title")]
+        row = env["studio.customization"].search([])
+        assert (row.state, row.broken[0]["change"]) == ("partly", "change field body")
+        told = env["mail.inbox"].search([("res_model", "=", "studio.customization")])
+        assert told
+        count = len(told)
+        defined = env.ref("notes.note_form").arch
+        plain = env(context={**env.context, "without_customizations": True})
+        original = arch(plain)
+        # what is off neither stops further changes nor is lost by them
+        studio = env["studio.customization"]
+        state = studio.apply(
+            "notes.note", "form", [{"op": "change", "item": item("name"), "set": {"help": "Short"}}],
+            studio.load("notes.note", "form")["version"],
+        )  # fmt: skip
+        assert [b["change"] for b in state["broken"]] == ["change field body"]
+        assert labels(env) == [("state", None), ("name", "Title")]
+    registry = loader.upgrade(["notes"])  # told once
+    with registry.environment() as env:
+        assert env["mail.inbox"].search_count([("res_model", "=", "studio.customization")]) == count
+
+    # it returns with the field it was about
+    notes()
+    registry = loader.upgrade(["notes"])
+    with registry.environment() as env:
+        assert labels(env) == [("state", None), ("name", "Title"), ("body", "Text")]
+        assert env["studio.customization"].search([]).state == "on"
+
+    notes(MODELS.replace("    body = fields.Text()\n", "").replace(' ui.field("body"),', ""))
+    registry = loader.upgrade(["notes"])
+    with registry.environment() as env:
+        studio = env["studio.customization"]
+        studio.reset("notes.note", "form", studio.load("notes.note", "form")["version"])
+        assert arch(env) == original
+        assert env.ref("notes.note_form").arch == defined
+
+    # without the studio every screen is the modules' own
+    registry = loader.uninstall(["studio"])
+    with registry.environment() as env:
+        assert env["sys.view"].search_count([("custom", "=", True)]) == 0
+        assert arch(env) == original
+
+
+def test_uninstalling_the_studio_or_the_module(make_loader, notes) -> None:
+    loader = make_loader()
+    loader.init()
+    registry = loader.install(["notes", "studio"])
+    with registry.environment() as env:
+        env["studio.customization"].apply(
+            "notes.note", "form", [{"op": "remove", "item": item("state")}]
+        )
+    registry = loader.uninstall(["studio"])
+    with registry.environment() as env:
+        assert [name for name, _ in labels(env)] == ["name", "body", "state"]
+    registry = loader.install(["studio"])
+    with registry.environment() as env:
+        env["studio.customization"].apply(
+            "notes.note", "form", [{"op": "remove", "item": item("state")}]
+        )
+    registry = loader.uninstall(["notes"])
+    with registry.environment() as env:
+        assert env["studio.customization"].search_count([]) == 0
+        assert env["sys.view"].search_count([("custom", "=", True)]) == 0
+
+
+MENUS = """# SPDX-License-Identifier: Apache-2.0
+from modora.data import action, menu
+
+RECORDS = [
+    action("action_notes", "Notes", "notes.note"),
+    menu("menu_root", "NAME", sequence=50),
+    menu("menu_notes", "All notes", parent="menu_root", action="action_notes", sequence=10),
+]
+"""
+VIEWS = """
+    @view(id="note_list", type="list")
+    def _view_list(self):
+        return ui.list(ui.field("name"), ui.field("state"))
+
+    @view(id="note_kanban", type="kanban")
+    def _view_kanban(self):
+        return ui.kanban(ui.div(ui.field("name")))
+
+    @view(id="note_search", type="search")
+    def _view_search(self):
+        return ui.search(ui.field("name"), ui.group_by("state"))
+"""
+
+
+def test_lists_boards_searches_and_menus_survive_an_upgrade(make_loader, write_addon) -> None:
+    def write(models: str, name: str) -> None:
+        write_addon(
+            "notes",
+            {"depends": ["base"], "data": ["security/sys.access.csv", "data/menus.py"]},
+            {"__init__.py": "from . import models\n", "models.py": models,
+             "security/sys.access.csv": ACCESS, "data/menus.py": MENUS.replace("NAME", name)},
+        )  # fmt: skip
+
+    write(MODELS + VIEWS, "Notes")
+    loader = make_loader()
+    loader.init()
+    registry = loader.install(["notes", "studio"])
+    body = {"tag": "field", "attrs": {"name": "body"}}
+    with registry.environment() as env:
+        studio = env["studio.customization"]
+        studio.apply("notes.note", "list", [
+            {"op": "add", "node": body, "target": item("name"), "position": "before"},
+            {"op": "change", "item": {"tag": "list"}, "set": {"default_order": "state"}},
+        ])  # fmt: skip
+        studio.apply("notes.note", "kanban", [
+            {"op": "add", "node": body, "target": item("name"), "position": "after"}])  # fmt: skip
+        studio.apply("notes.note", "search", [
+            {"op": "add", "node": {"tag": "filter", "attrs": {"string": "Open", "domain":
+             [["state", "=", "open"]]}}, "target": {"tag": "search"}, "position": "inside"},
+            {"op": "remove", "item": {"tag": "group_by", "name": "group_by_state"}},
+        ])  # fmt: skip
+        root, notes = env.ref("notes.menu_root"), env.ref("notes.menu_notes")
+        env["studio.menu"].apply({
+            "set": {str(root.id): {"name": "Memos"}, str(notes.id): {"sequence": 99}},
+            "add": [{"name": "Open ones", "parent_id": root.id, "model": "notes.note",
+                     "domain": [["state", "=", "open"]]}],
+        })  # fmt: skip
+
+    def seen(env: Any) -> Any:
+        kinds = ("list", "kanban", "search")
+        views = env["notes.note"].get_views([[None, kind] for kind in kinds])["views"]
+        root = next(m for m in env["sys.menu"].load_menus() if m["name"] in ("Memos", "Writing"))
+        return [views[kind]["arch"] for kind in kinds], root["name"], [
+            menu["name"] for menu in root["children"]]  # fmt: skip
+
+    with registry.environment() as env:
+        before = seen(env)
+    assert before[1:] == ("Memos", ["Open ones", "All notes"])
+    assert [n["attrs"]["name"] for n in before[0][0]["children"]] == ["body", "name", "state"]
+
+    # the module's new version renames its menu and labels a column
+    write((MODELS + VIEWS).replace('ui.list(ui.field("name")',
+                                   'ui.list(ui.field("name", string="Title")'), "Writing")  # fmt: skip
+    registry = loader.upgrade(["notes"])
+    with registry.environment() as env:
+        after = seen(env)
+        assert env.ref("notes.menu_root").name == "Writing"
+        after[0][0]["children"][1]["attrs"].pop("string")
+        assert after == before

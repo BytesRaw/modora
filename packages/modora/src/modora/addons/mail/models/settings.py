@@ -3,12 +3,33 @@
 
 from __future__ import annotations
 
+import ssl
+from smtplib import SMTPAuthenticationError, SMTPException, SMTPRecipientsRefused, SMTPSenderRefused
 from typing import Any
 
 from modora import ui, view
+from modora.addons.mail.transport import deliver
+from modora.exceptions import AccessError, UserError
 from modora.orm import fields, models
 
 _ENCRYPTION = [("none", "None"), ("starttls", "STARTTLS"), ("ssl", "SSL/TLS")]
+
+
+def _explain(exc: Exception) -> str:
+    """Why an email did not leave, for whoever fills in the settings."""
+    if isinstance(exc, SMTPAuthenticationError):
+        text = "The mail server does not accept the user or the password."
+    elif isinstance(exc, SMTPSenderRefused):
+        text = "The mail server does not accept the default sender."
+    elif isinstance(exc, SMTPRecipientsRefused):
+        text = "The mail server does not accept your address."
+    elif isinstance(exc, ssl.SSLError):
+        text = "The secure connection failed: check the encryption and the port."
+    elif isinstance(exc, SMTPException):
+        text = "The mail server refused the email."
+    else:  # no such host, nothing listening, no answer
+        text = "The mail server does not answer: check its name, the port and the encryption."
+    return f"{text} ({type(exc).__name__}: {exc})"
 
 
 class SysSettingsMail(models.TransientModel):
@@ -72,6 +93,33 @@ class SysSettingsMail(models.TransientModel):
         "IMAP folder", config_param="mail.imap_folder", help="Default: INBOX."
     )
 
+    mail_test_result = fields.Char("Test email", readonly=True)
+
+    def action_test_email(self) -> dict[str, Any] | None:
+        """Save the settings and send an email to the one who asks; says what went wrong."""
+        self.ensure_one()
+        user = self.env.user
+        if not user.has_group("base.group_admin"):
+            raise AccessError("Only administrators send test emails.")
+        if not user.email:
+            raise UserError("Your user has no email address to send it to. Add one first.")
+        opened = self.execute()
+        transport = self.env["sys.config"].sudo().get_param("mail.transport") or "smtp"
+        if transport == "none":
+            raise UserError("Emails are not sent: choose how under *Outgoing* first.")
+        message = self.env["mail.message"].sudo()._test_email(user.email)
+        try:
+            deliver(self.env, message)
+        except (OSError, SMTPException) as exc:
+            # the settings stay as they were: the transaction goes with the error
+            raise UserError(_explain(exc)) from exc
+        when = fields.Datetime.now().strftime("%H:%M:%S UTC")
+        self.mail_test_result = (
+            f"Written to a file in the data folder at {when}." if transport == "file" else
+            f"Sent to {user.email} at {when}. If it does not arrive, look in the spam folder."
+        )  # fmt: skip
+        return opened
+
     @view(id="settings_form_mail", inherit_id="base.settings_form")
     def _view_settings_form(self) -> Any:
         smtp = "mail_transport not in ('smtp', False)"  # hidden unless SMTP is used
@@ -88,6 +136,8 @@ class SysSettingsMail(models.TransientModel):
                         ui.field("mail_smtp_password", options={"password": True},
                                  placeholder="Unchanged when empty",
                                  invisible=smtp),
+                        ui.button("action_test_email", string="Send a test email"),
+                        ui.field("mail_test_result", invisible="not mail_test_result"),
                         string="Outgoing", name="mail_outgoing",
                     ),
                     ui.group(

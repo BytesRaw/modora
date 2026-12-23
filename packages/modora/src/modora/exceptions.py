@@ -9,7 +9,14 @@ from __future__ import annotations
 
 from typing import Any
 
-__all__ = ["AccessError", "ConflictError", "MissingError", "UserError", "ValidationError"]
+__all__ = [
+    "AccessError",
+    "ConfirmIdentity",
+    "ConflictError",
+    "MissingError",
+    "UserError",
+    "ValidationError",
+]
 
 
 class UserError(Exception):
@@ -26,6 +33,11 @@ class ValidationError(UserError):
 
 class AccessError(UserError):
     """The current user may not perform the operation."""
+
+
+class ConfirmIdentity(AccessError):
+    """The user may do this, but only after signing in again (their session was opened or
+    confirmed too long ago). The web client asks for it and repeats the call."""
 
 
 class ConflictError(UserError):

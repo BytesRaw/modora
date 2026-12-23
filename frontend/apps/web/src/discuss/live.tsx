@@ -63,6 +63,8 @@ function received(message: BusMessage, { client, session, show, open }: Context)
           ? { unread: 0, last_read_id: said.id }
           : { unread: Math.min(100, now.unread + 1), mentions: now.mentions + (mentioned ? 1 : 0) }),
       }));
+      // a list being fetched may be from before this message, and would replace what was counted
+      if (client.isFetching({ queryKey: ROOMS })) void reload();
       if (mine || isShown(said.room_id) || isQuiet(session)) return;
       if (!mentioned && (room.muted || room.notify !== "all")) return;
       const author = said.author?.name ?? "Someone";
@@ -141,6 +143,7 @@ function Live({ onOpen }: { onOpen: (room: number, message?: number) => void }) 
 
   // the channels of the rooms, changed one by one but said to the server together
   const following = useRef(new Map<number, () => void>());
+  const catchUp = useRef<(() => void) | null>(null);
   const ids = useMemo(() => (rooms.data ?? []).map((room) => room.id), [rooms.data]);
   useEffect(() => {
     const now = following.current;
@@ -158,14 +161,18 @@ function Live({ onOpen }: { onOpen: (room: number, message?: number) => void }) 
     });
     // what was said between the list and the first message of the bus
     const first = ids[0];
-    if (first !== undefined) return bus.whenFollowing(channelOf(first), () => void client.invalidateQueries({ queryKey: ROOMS }));
+    if (first === undefined) return;
+    catchUp.current?.(); // kept when the list changes meanwhile: only another start replaces it
+    catchUp.current = bus.whenFollowing(channelOf(first), () => void client.invalidateQueries({ queryKey: ROOMS }));
   }, [ids, client]);
   useEffect(
-    () => () =>
+    () => () => {
+      catchUp.current?.();
       bus.batch(() => {
         for (const stop of following.current.values()) stop();
         following.current.clear();
-      }),
+      });
+    },
     [],
   );
 

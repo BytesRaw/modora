@@ -13,6 +13,7 @@ from modora.addons.base.models.auth_account import (
     AuthUserAccount,
 )
 from modora.addons.base.models.auth_oidc import AuthOidcIdentity, AuthOidcProvider
+from modora.addons.base.models.auth_rights import AuthRights
 from modora.addons.base.models.org_company import OrgCompany
 from modora.addons.base.models.org_schedule import OrgSchedule, OrgScheduleHoliday, OrgScheduleHours
 from modora.addons.base.models.org_team import OrgTeam, OrgTeamMember
@@ -29,6 +30,7 @@ from modora.addons.base.models.sys_config import SysConfig
 from modora.addons.base.models.sys_cron import SysCron
 from modora.addons.base.models.sys_custom_field import SysCustomField
 from modora.addons.base.models.sys_defaults import SysFieldDefault, SysSavedSearch, SysUserSetting
+from modora.addons.base.models.sys_error import SysError
 from modora.addons.base.models.sys_event import (
     SysEvent,
     SysWebhook,
@@ -42,6 +44,7 @@ from modora.addons.base.models.sys_lang import SysLang
 from modora.addons.base.models.sys_model import SysModel, SysModelField
 from modora.addons.base.models.sys_module import SysModule, SysModuleDependency
 from modora.addons.base.models.sys_presence import SysPresence
+from modora.addons.base.models.sys_script import SysScript, SysScriptVersion
 from modora.addons.base.models.sys_search import SysSearch
 from modora.addons.base.models.sys_sequence import SysSequence
 from modora.addons.base.models.sys_session import SysApiKey, SysSession
@@ -61,18 +64,21 @@ MODELS = [
     AuthPasskey,
     AuthOidcProvider,
     AuthOidcIdentity,
+    SysAccess,
+    AuthRights,
     OrgCompany,
     OrgSchedule,
     OrgScheduleHours,
     OrgScheduleHoliday,
     OrgTeam,
     OrgTeamMember,
-    SysAccess,
     SysAttachment,
     SysEvent,
     SysWebhook,
     SysWebhookDelivery,
     SysWebhookInbound,
+    SysScript,
+    SysScriptVersion,
     SysAutomationRule,
     SysAutomationAction,
     SysAutomationRun,
@@ -83,6 +89,7 @@ MODELS = [
     SysFieldDefault,
     SysSavedSearch,
     SysUserSetting,
+    SysError,
     SysExternalId,
     SysImport,
     SysJob,
@@ -141,6 +148,8 @@ __all__ = [
     "SysModuleDependency",
     "SysPresence",
     "SysSavedSearch",
+    "SysScript",
+    "SysScriptVersion",
     "SysSearch",
     "SysSequence",
     "SysSession",

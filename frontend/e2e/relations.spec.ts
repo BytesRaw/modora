@@ -169,4 +169,7 @@ test("action lines move with the keyboard and keep their order", async ({ page }
   await page.reload();
   await expect(lines.first().getByRole("textbox", { name: "Values" })).toHaveValue(/Second/);
   await expect(lines.nth(1).getByRole("textbox", { name: "Values" })).toHaveValue(/First/);
+  // or it writes on the contacts of the tests after this one
+  const made = await rpc(page.request, "sys.automation_rule", "search", { args: [[["name", "=", "Ordered actions"]]] });
+  await rpc(page.request, "sys.automation_rule", "unlink", { ids: made });
 });

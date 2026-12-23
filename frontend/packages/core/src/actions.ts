@@ -2,6 +2,7 @@
 /** Menus (`sys.menu`) and window actions (`sys.action`). */
 
 import { call, connection } from "./rpc";
+import { studioOff } from "./studio";
 
 export interface Menu {
   id: number;
@@ -58,7 +59,7 @@ export function reportUrl(report: string, ids: number[], format: "pdf" | "html" 
 
 /** The menu tree the user may see. */
 export function loadMenus(): Promise<Menu[]> {
-  return call<Menu[]>("sys.menu", "load_menus");
+  return call<Menu[]>("sys.menu", "load_menus", studioOff() ? { context: { without_customizations: true } } : {});
 }
 
 /** An action by id, `action-<id>`, external id (`module.name`) or path. `activeId` is the

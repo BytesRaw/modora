@@ -219,7 +219,9 @@ it from there to your log system. Each line reads
 `<time> <pid> <LEVEL> <logger> <database> uid=<user>: <message>` (`-` outside a request).
 Worth watching:
 
-* `ERROR`: unexpected failures with their traceback (requests answered 500, failed jobs);
+* `ERROR`: unexpected failures with their traceback (requests answered 500, failed jobs). These
+  and the browsers' errors are also in Settings › Errors of the database they happened in, for 30
+  days ([more](guide/shaping.md#when-something-goes-wrong));
 * `modora.http` at `INFO`: requests the server refused (`POST /rpc/…: 422 ValidationError: …`),
   and at `WARNING` requests slower than `log_slow_ms` (2000 ms; 0 turns it off);
 * `modora.client` at `WARNING`: errors of signed-in users' browsers (uncaught exceptions,
@@ -236,6 +238,16 @@ The configuration file holds the database password: make it readable by the serv
 only (`chmod 600`), or set `MODORA_DB_URL` from the service manager's secret store. Never
 commit it to a module's repository. Each database's email password lives in its system
 parameters; restrict Settings › Technical to administrators.
+
+### Scripts
+
+`allow_scripts = true` lets members of the group *Write scripts* write Python in the web client
+that runs on the server (see [Shape Modora from the app](guide/shaping.md#scripts)). It is off by
+default. Turn it on only when you would give those people access to the server itself: a script
+can read and change every record of its database, and the checks on its code are no sandbox. An
+administrator of a database can put anyone in that group (the audit log records it), so on a
+server you run for others, leave it off. With the option off, scripts already stored do not run.
+Set it for every process, web and job workers alike.
 
 ## Reverse proxy
 

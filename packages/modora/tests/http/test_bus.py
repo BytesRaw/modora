@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import threading
+import time
 from datetime import timedelta
 
 import pytest
@@ -120,6 +121,26 @@ def test_websocket_pushes_messages_of_allowed_channels(client, login, databases)
         assert ws.receive_json()["event"] == "subscribed"
         frame = ws.receive_json()
         assert [m["type"] for m in frame["messages"]] == ["missed"]
+
+
+def test_the_answer_comes_before_messages_sent_meanwhile(client, login, databases, monkeypatch):
+    from modora.http import websocket
+
+    login(client, "demo", "demo")
+    subscribe = websocket._subscribe
+
+    def slow(*args):
+        found = subscribe(*args)
+        with databases["one"].environment() as env:  # the channel is followed, not yet answered
+            env["sys.bus"]._send("broadcast", "early", 1)
+        time.sleep(0.5)
+        return found
+
+    monkeypatch.setattr(websocket, "_subscribe", slow)
+    with client.websocket_connect("/websocket") as ws:
+        ws.send_json({"subscribe": ["broadcast"]})
+        assert ws.receive_json()["event"] == "subscribed"
+        assert [m["type"] for m in ws.receive_json()["messages"]] == ["early"]
 
 
 def test_websocket_authentication(client, login, api_key):

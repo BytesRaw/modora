@@ -62,6 +62,49 @@ _FIELD_ATTRIBUTES = (
     "relation", "relation_field", "selection", "digits", "size", "related", "groups",
 )  # fmt: skip
 _NOT_GROUPABLE = frozenset({"text", "html", "binary", "json", "one2many", "many2many"})
+
+
+def placed_fields(arch: Mapping[str, Any]) -> set[tuple[str, str]]:
+    """What a view (not its subviews) names: ``("field", name)`` and ``("group_by", field)``."""
+    found: set[tuple[str, str]] = set()
+    pending = list(arch["children"])
+    while pending:
+        node = pending.pop()
+        tag, attrs = node["tag"], node["attrs"]
+        if tag == "field":
+            found.add((tag, str(attrs.get("name"))))
+        elif tag == "group_by":
+            found.add((tag, str(attrs.get("field") or attrs.get("name"))))
+            pending.extend(node["children"])
+        else:
+            pending.extend(node["children"])
+    return found
+
+
+def custom_field_nodes(
+    model: type[Any], parent: str, placed: set[tuple[str, str]]
+) -> list[dict[str, Any]]:  # fmt: skip
+    """The nodes standing for ``ui.custom_fields()`` in a ``parent`` node: list columns, search
+    fields and group-bys, or form fields, but for those the view shows somewhere itself."""
+    nodes: list[dict[str, Any]] = []
+    for name, field in model._fields.items():
+        if not field.custom:
+            continue
+        shown = ("field", name) in placed
+        attrs: dict[str, Any] = {"name": name}
+        if parent == "list":
+            attrs["optional"] = "show"
+        elif parent == "search":
+            shown = shown or field.type not in ("char", "selection", "many2one")
+        if not shown:
+            nodes.append({"tag": "field", "attrs": attrs, "children": []})
+        groupable = field.type not in _NOT_GROUPABLE and ("group_by", name) not in placed
+        if parent == "search" and groupable:
+            nodes.append({"tag": "group_by", "attrs": {"name": f"group_by_{name}", "field": name},
+                          "children": []})  # fmt: skip
+    return nodes
+
+
 _LIST_SKIP = frozenset({"text", "html", "binary", "json", "one2many", "many2many"})
 _LIST_MAX = 7
 
@@ -380,10 +423,18 @@ class ClientMethods:
                 return name
         return "create_date"
 
-    def _client_arch(self, arch: Mapping[str, Any], models: dict[str, Any]) -> dict[str, Any]:
+    def _client_arch(
+        self,
+        arch: Mapping[str, Any],
+        models: dict[str, Any],
+        placed: set[tuple[str, str]] | None = None,
+    ) -> dict[str, Any]:
         """A copy of ``arch`` without the fields the user may not read (labels included);
-        adds the fields of subview models to ``models``."""
+        adds the fields of subview models to ``models``. ``placed``: what the whole view
+        names (:func:`placed_fields`), given to the calls for its parts."""
         readable = set(models[self._name]["fields"])
+        if placed is None:
+            placed = placed_fields(arch)
         children = []
         for child in arch["children"]:
             attrs = child["attrs"]
@@ -391,7 +442,11 @@ class ClientMethods:
                 children.extend(self._client_tile(child, models))
                 continue
             if child["tag"] == "custom_fields":
-                children.extend(self._custom_field_nodes(arch["tag"], readable))
+                nodes = custom_field_nodes(type(self), arch["tag"], placed)
+                children.extend(
+                    node for node in nodes
+                    if node["attrs"].get("field", node["attrs"]["name"]) in readable
+                )  # fmt: skip
                 continue
             if child["tag"] == "field" and attrs.get("name") not in readable:
                 continue
@@ -406,7 +461,7 @@ class ClientMethods:
                 subviews = [comodel._client_arch(sub, models) for sub in child["children"]]
                 children.append({**child, "children": subviews})
             else:
-                children.append(self._client_arch(child, models))
+                children.append(self._client_arch(child, models, placed))
         return {**arch, "children": children}
 
     def _client_tile(self, tile: Mapping[str, Any], models: dict[str, Any]) -> list[dict[str, Any]]:
@@ -423,27 +478,6 @@ class ClientMethods:
             return []
         views = [target._client_arch(view, models) for view in tile["children"]]
         return [{**tile, "children": views}]
-
-    def _custom_field_nodes(self, parent: str, readable: set[str]) -> list[dict[str, Any]]:
-        """The nodes standing for ``ui.custom_fields()`` in a ``parent`` node: list columns,
-        search fields and group-bys, or form fields."""
-        nodes: list[dict[str, Any]] = []
-        for name, field in self._fields.items():
-            if not field.custom or name not in readable:
-                continue
-            if parent == "list":
-                nodes.append({"tag": "field", "attrs": {"name": name, "optional": "show"},
-                              "children": []})  # fmt: skip
-            elif parent == "search":
-                if field.type in ("char", "selection", "many2one"):
-                    nodes.append({"tag": "field", "attrs": {"name": name}, "children": []})
-                if field.type not in _NOT_GROUPABLE:
-                    nodes.append({"tag": "group_by",
-                                  "attrs": {"name": f"group_by_{name}", "field": name},
-                                  "children": []})  # fmt: skip
-            else:
-                nodes.append({"tag": "field", "attrs": {"name": name}, "children": []})
-        return nodes
 
     # ------------------------------------------------------------ specification reads
     @api.readonly

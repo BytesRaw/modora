@@ -17,6 +17,7 @@ from typing import Any
 
 from modora import ui, view
 from modora.addons.base.models.sys_automation import as_domain, check_condition
+from modora.addons.base.models.sys_script import collect_output
 from modora.db.errors import is_retryable
 from modora.exceptions import AccessError, MissingError, UserError, ValidationError
 from modora.orm import api, fields, models
@@ -251,32 +252,33 @@ class SysAction(models.Model):
         if definition.run_as == "system":
             records = records.sudo()
         state, error, shown, opened = "done", "", "", None
-        try:
-            with self.env.cr.savepoint():
-                if definition.method:
-                    if not api.is_public_method(type(records), definition.method):
-                        raise UserError(f"{records._name} has no method {definition.method}.")
-                    result = getattr(records, definition.method)()
-                    opened = result if isinstance(result, dict) and "type" in result else None
-                notes = definition.step_ids._run_on(records)
-        except Exception as exc:
-            if is_retryable(exc):
-                raise
-            state, error, opened = "failed", f"{type(exc).__name__}: {exc}", None
-            shown = str(exc) if isinstance(exc, UserError) else (
-                f"{definition.name} failed. An administrator finds why in Settings, "
-                "Automation, Runs."
-            )  # fmt: skip
-            if not isinstance(exc, UserError):
-                _logger.exception("action %s (%s) failed", definition.name, definition.id)
-        else:
-            if notes:
-                state, error = "partial", "\n".join(notes)
-                shown = error
+        with collect_output() as lines:
+            try:
+                with self.env.cr.savepoint():
+                    if definition.method:
+                        if not api.is_public_method(type(records), definition.method):
+                            raise UserError(f"{records._name} has no method {definition.method}.")
+                        result = getattr(records, definition.method)()
+                        opened = result if isinstance(result, dict) and "type" in result else None
+                    notes = definition.step_ids._run_on(records)
+            except Exception as exc:
+                if is_retryable(exc):
+                    raise
+                state, error, opened = "failed", f"{type(exc).__name__}: {exc}", None
+                shown = str(exc) if isinstance(exc, UserError) else (
+                    f"{definition.name} failed. An administrator finds why in Settings, "
+                    "Automation, Runs."
+                )  # fmt: skip
+                if not isinstance(exc, UserError):
+                    _logger.exception("action %s (%s) failed", definition.name, definition.id)
+            else:
+                if notes:
+                    state, error = "partial", "\n".join(notes)
+                    shown = error
         self.env["sys.automation_run"].sudo().create({
             "action_id": definition.id, "user_id": self.env.uid, "state": state,
             "record_count": len(records), "error": error or False,
-            "duration_ms": int((time.monotonic() - started) * 1000),
+            "output": "\n".join(lines) or False, "duration_ms": int((time.monotonic() - started) * 1000),
         })  # fmt: skip
         return {"state": state, "count": len(records), "skipped": skipped,
                 "error": shown or None, "action": opened}  # fmt: skip
@@ -403,11 +405,12 @@ class SysAction(models.Model):
                         ui.field("values", invisible="kind != 'set_values'"),
                         ui.field("method", invisible="kind != 'call_method'"),
                         ui.field("webhook_id", invisible="kind != 'webhook'"),
+                        ui.field("script_id", invisible="kind != 'script'"),
                     ), nolabel=True), name="steps"),
                     ui.page("Runs", ui.field("run_ids", ui.list(
                         ui.field("create_date", string="Date"), ui.field("user_id"),
                         ui.field("state", widget="badge"), ui.field("record_count"),
-                        ui.field("duration_ms"), ui.field("error"),
+                        ui.field("duration_ms"), ui.field("error"), ui.field("output"),
                     ), readonly=True, nolabel=True), name="runs"),
                     ui.page("Method", ui.group(ui.field("method"), name="method"),
                             name="method"),
@@ -447,7 +450,7 @@ class SysMenu(models.Model):
         """The tree of active menus the user may see (a menu with groups is shown to their
         members; a menu without an action shows when it has visible submenus)."""
         groups = None if self.env.su else self.env.user.sudo()._effective_group_ids()
-        rows = self.search_read([], ["name", "parent_id", "action_id", "icon", "group_ids"])
+        rows = self._menu_rows()
         action_ids = {row["action_id"] for row in rows if row["action_id"]}
         paths = {
             row["id"]: row["path"]
@@ -479,6 +482,13 @@ class SysMenu(models.Model):
             return result
 
         return build(None)
+
+    @api.private
+    def _menu_rows(self) -> list[dict[str, Any]]:
+        """The active menus in order, as ``load_menus`` arranges them (a hook)."""
+        return self.search_read(
+            [], ["name", "sequence", "parent_id", "action_id", "icon", "group_ids"]
+        )
 
     @api.constrains("parent_id")
     def _check_parent(self) -> None:

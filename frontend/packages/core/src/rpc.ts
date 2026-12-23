@@ -28,12 +28,30 @@ export const PAGE = Math.random().toString(36).slice(2) + Date.now().toString(36
 /** Set by the session once the user is known; sent with every call. */
 export const connection: Connection = { csrfToken: "", database: null, context: {} };
 
+let confirmIdentity: ((message: string) => Promise<boolean>) | null = null;
+
+/** Set who asks the user to prove who they are when the server wants it before a call (a
+ * `ConfirmIdentity` error). It answers whether they did; the call is then sent again. */
+export function onConfirmIdentity(ask: ((message: string) => Promise<boolean>) | null): void {
+  confirmIdentity = ask;
+}
+
 export async function jsonRequest<T = unknown>(
   url: string,
   body?: unknown,
   method: "GET" | "POST" = "POST",
   keepalive = false,
 ): Promise<T> {
+  try {
+    return await sendRequest<T>(url, body, method, keepalive);
+  } catch (error) {
+    if (!(error instanceof RpcError) || error.type !== "ConfirmIdentity" || !confirmIdentity) throw error;
+    if (!(await confirmIdentity(error.message))) throw error;
+    return sendRequest<T>(url, body, method, keepalive);
+  }
+}
+
+async function sendRequest<T>(url: string, body: unknown, method: "GET" | "POST", keepalive: boolean): Promise<T> {
   const headers: Record<string, string> = { Accept: "application/json", "X-Modora-Client": PAGE };
   if (body !== undefined) headers["Content-Type"] = "application/json";
   if (connection.csrfToken) headers["X-CSRF-Token"] = connection.csrfToken;

@@ -139,9 +139,15 @@ async def serve_websocket(server: Server, ws: WebSocket) -> None:
 
     subscription = server.bus.get(registry.database).subscribe((), deliver, uid)
 
+    # cleared while a subscription is being answered: a message of a channel sent before the
+    # answer that names the channel would be dropped by the client
+    answered = asyncio.Event()
+    answered.set()
+
     async def send_loop() -> None:
         while True:
             messages = await queue.get()
+            await answered.wait()
             await ws.send_text(_dumps({"event": "messages", "messages": messages}))
 
     sender = asyncio.create_task(send_loop())
@@ -166,6 +172,7 @@ async def serve_websocket(server: Server, ws: WebSocket) -> None:
                 or not (last is None or type(last) is int)
             ):
                 raise _Closed(4400, 'Expected {"subscribe": [channels], "last": id}')
+            answered.clear()
             try:
                 allowed, backlog, top = await run_in_threadpool(
                     _subscribe, server, ws, registry, requested, last, subscription.update
@@ -173,6 +180,7 @@ async def serve_websocket(server: Server, ws: WebSocket) -> None:
             except HTTPError as exc:
                 raise _Closed(4401 if exc.status == 401 else 4403, str(exc)) from None
             await ws.send_text(_dumps({"event": "subscribed", "channels": allowed, "last": top}))
+            answered.set()
             if backlog:
                 queue.put_nowait(backlog)
     except WebSocketDisconnect:

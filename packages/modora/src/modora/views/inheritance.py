@@ -9,7 +9,8 @@ any other XPath runs on an lxml copy of the tree.
 
 :func:`combine` assembles a primary view from stored view rows: its own architecture (or,
 for a primary view with a parent, the parent's combined one with its changes applied), then
-every extension of it in ``(priority, id)`` order, each followed by its own extensions.
+every extension of it in ``(priority, id)`` order, each followed by its own extensions, and
+last the changes made in the client (``custom`` rows).
 """
 
 from __future__ import annotations
@@ -19,6 +20,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
+from modora.orm.client import custom_field_nodes, placed_fields
 from modora.tools import json as fast_json
 from modora.ui import POSITIONS, Node
 from modora.views.validation import ViewError, validate
@@ -26,7 +28,14 @@ from modora.views.validation import ViewError, validate
 if TYPE_CHECKING:
     from modora.orm.models import BaseModel
 
-__all__ = ["InheritanceError", "ViewRow", "apply_changes", "check_changes", "combine"]
+__all__ = [
+    "InheritanceError",
+    "ViewRow",
+    "apply_changes",
+    "check_changes",
+    "combine",
+    "with_custom_fields",
+]
 
 _KEY = "_n"  # attribute holding a node's index on the lxml copy
 
@@ -52,6 +61,12 @@ def check_changes(arch: Node, view: str) -> None:
             raise InheritanceError(f"{view}: only attributes changes set attributes")
         if position != "replace" and position != "attributes" and not change.children:
             raise InheritanceError(f"{view}: a {position} change needs nodes")
+        for child in change.children:
+            if child.tag == "move" and (
+                position == "replace" or child.children
+                or not isinstance(child.attrs.get("expr"), str)
+            ):  # fmt: skip
+                raise InheritanceError(f"{view}: ui.move() goes before, after or inside a node")
 
 
 def _text(value: Any) -> str:
@@ -125,6 +140,21 @@ class _Tree:
         return [nodes[int(e.get(_KEY))] for e in items if isinstance(e, etree._Element)]
 
     # ---- changing
+    def take(self, expr: str, target: Node, view: str) -> Node:
+        """The node ``expr`` selects, taken out of the tree to be put at ``target``."""
+        node = self.find(expr, view)
+        self._xml = None
+        parent = self.parents.get(id(node))
+        above: Node | None = target
+        while above is not None:
+            if above is node:
+                raise InheritanceError(f"{view}: a node cannot be moved into or beside itself")
+            above = self.parents.get(id(above))
+        if parent is None:
+            raise InheritanceError(f"{view}: the root node cannot be moved")
+        parent.children[:] = [child for child in parent.children if child is not node]
+        return node
+
     def apply(self, change: Node, view: str) -> None:
         expr, position = change.attrs["expr"], change.attrs["position"]
         target = self.find(expr, view)
@@ -132,7 +162,12 @@ class _Tree:
         if position == "attributes":
             target.attrs.update(change.attrs["set"])
             return
-        new = [Node.from_json(child.to_json()) for child in change.children]  # fresh copies
+        new = [
+            self.take(child.attrs["expr"], target, view)
+            if child.tag == "move"
+            else Node.from_json(child.to_json())  # a fresh copy
+            for child in change.children
+        ]
         for node in new:
             self.register(node)
         if position == "inside":
@@ -178,19 +213,49 @@ class ViewRow:
     inherit_id: int | None
     mode: str
     priority: int
+    custom: bool = False
+    """Changes made in the client (:func:`combine` applies them last)."""
+
+
+def with_custom_fields(arch: Node, model: type[BaseModel]) -> Node:
+    """``arch`` with the custom fields ``ui.custom_fields()`` stands for in its place, so
+    changes made in the client can name them. The placeholders of subviews stay."""
+    placed = placed_fields(arch.to_json())
+
+    def children(node: Node) -> list[Node]:
+        found: list[Node] = []
+        for child in node.children:
+            if child.tag == "custom_fields":
+                nodes = custom_field_nodes(model, node.tag, placed)
+                found += [Node.from_json(json) for json in nodes]
+            elif child.tag == "field":
+                found.append(child)
+            else:
+                found.append(Node(child.tag, child.attrs, children(child)))
+        return found
+
+    return Node(arch.tag, arch.attrs, children(arch))
 
 
 def combine(
-    views: Mapping[int, ViewRow], view_id: int, model: type[BaseModel] | None = None
+    views: Mapping[int, ViewRow],
+    view_id: int,
+    model: type[BaseModel] | None = None,
+    *,
+    broken: list[tuple[ViewRow, str]] | None = None,
 ) -> Node:
     """The combined architecture of the primary view ``view_id`` among ``views`` (the active
-    views of its model); validated against the registry class ``model`` when given."""
+    views of its model); validated against the registry class ``model`` when given.
+
+    The ``custom`` extensions of the view itself come after those of every module. One that
+    does not fit never breaks the view: it is left out, and added to ``broken`` with the
+    reason."""
     root = views[view_id]
     if root.mode != "primary":
         raise InheritanceError(f"{root.name}: an extension view is combined with its parent")
     children: dict[int, list[ViewRow]] = {}
     for row in views.values():
-        if row.mode == "extension" and row.inherit_id is not None:
+        if row.mode == "extension" and row.inherit_id is not None and not row.custom:
             children.setdefault(row.inherit_id, []).append(row)
     for rows in children.values():
         rows.sort(key=lambda r: (r.priority, r.id))
@@ -225,6 +290,21 @@ def combine(
             validate(arch, model, root.type, view=root.name)
         except ViewError as error:
             raise _blame(base, root, steps, model) or error from None
+    custom = [row for row in views.values() if row.custom and row.inherit_id == view_id]
+    if custom and model is not None:
+        arch = with_custom_fields(arch, model)
+    for row in sorted(custom, key=lambda r: (r.priority, r.id)):
+        try:
+            changed = apply_changes(
+                Node.from_json(arch.to_json()), Node.from_json(row.arch), row.name
+            )
+            if model is not None:
+                validate(changed, model, root.type, view=root.name)
+        except ViewError as error:
+            if broken is not None:
+                broken.append((row, str(error)))
+        else:
+            arch = changed
     return arch
 
 

@@ -56,11 +56,11 @@ test("addresses name the actions opened in turn and survive a reload", async ({ 
   await page.goto(`${contact}/contact-tags`);
   const crumbs = page.locator(".md-breadcrumbs");
   await expect(crumbs.locator("h1")).toHaveText("Contact tags");
-  await expect(crumbs.getByRole("button")).toHaveText(["Contacts", "Jonas Weber"]);
+  await expect(crumbs.locator(".md-crumb")).toHaveText(["Contacts", "Jonas Weber"]);
   await page.locator("tr.md-record", { hasText: "VIP" }).click();
   await expect(page).toHaveURL(new RegExp(`${contact}/contact-tags/\\d+$`));
   await page.reload();
-  await expect(crumbs.getByRole("button")).toHaveText(["Contacts", "Jonas Weber", "Contact tags"]);
+  await expect(crumbs.locator(".md-crumb")).toHaveText(["Contacts", "Jonas Weber", "Contact tags"]);
   await expect(page.getByLabel("Name", { exact: true })).toHaveValue("VIP");
   await crumbs.getByRole("button", { name: "Jonas Weber" }).click();
   await expect(page).toHaveURL(new RegExp(`${contact}$`));

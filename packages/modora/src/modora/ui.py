@@ -54,6 +54,7 @@ __all__ = [
     "kpi",
     "label",
     "list",
+    "move",
     "notebook",
     "page",
     "pivot",
@@ -453,6 +454,12 @@ def after(target: Node, *nodes: Node) -> Node:
 def inside(target: Node, *nodes: Node) -> Node:
     """Append ``nodes`` to the children of ``target``."""
     return xpath(_target(target), "inside")(*nodes)
+
+
+def move(target: Node) -> Node:
+    """Stands for ``target`` itself among the nodes a change puts somewhere: it is taken from
+    where it is, with what it holds: ``ui.after(ui.field("name"), ui.move(ui.field("ref")))``."""
+    return Node("move", {"expr": _target(target)})
 
 
 def replace(target: Node, *nodes: Node) -> Node:

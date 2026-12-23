@@ -85,6 +85,8 @@ class Transaction:
     * ``protected[field]``: ids whose value is being computed right now,
     * ``tracking[model][id]``: ``(uid, {field name: old cache value})`` of tracked fields
       written since the last flush (:meth:`BaseModel._track_changes`),
+    * ``trace``: when a list, every ``(kind, model, ids)`` created, written or deleted is added
+      to it (what trying a script shows),
     * ``events``: model events not written to ``sys_event`` yet (:mod:`modora.orm.events`).
     """
 
@@ -99,6 +101,7 @@ class Transaction:
         self.access_cache: dict[tuple[Any, ...], Any] = {}
         self.tracking: dict[str, dict[int, tuple[int, dict[str, Any]]]] = {}
         self.events = Pending()
+        self.trace: list[tuple[str, str, tuple[Any, ...]]] | None = None
 
     @property
     def root_env(self) -> Environment:

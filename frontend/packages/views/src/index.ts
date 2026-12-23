@@ -6,6 +6,7 @@ export * from "./activity";
 export * from "./activity-composer";
 export * from "./arch";
 export * from "./chatter";
+export { type CustomFilter, CustomFilterDialog, filterDomain, filterLabel } from "./custom-filter";
 export * from "./exchange";
 export * from "./field";
 export * from "./calendar";

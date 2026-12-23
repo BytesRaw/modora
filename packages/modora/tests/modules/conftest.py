@@ -84,6 +84,17 @@ def make_loader(database: Database, addons_dir: Path, tmp_path: Path) -> Callabl
 
 
 @pytest.fixture
+def other_loader(new_database: Any, tmp_path: Path) -> Iterator[Callable[..., Loader]]:
+    """A loader on another, empty database, searching the folder it is given."""
+    with new_database() as database:
+
+        def make(*folders: Path) -> Loader:
+            return Loader(database, addons_path=list(folders), data_dir=tmp_path / "other")
+
+        yield make
+
+
+@pytest.fixture
 def table_names(database: Database) -> Callable[[], set[str]]:
     def names() -> set[str]:
         with database.engine.connect() as conn:

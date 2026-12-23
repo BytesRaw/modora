@@ -247,6 +247,23 @@ def test_upgrade_installs_new_dependencies(make_loader, write_addon):
     assert set(loader.installed()) == {"base", "core_x", "web", "app_x"}
 
 
+def test_upgrade_keeps_what_dependents_change(make_loader, write_addon):
+    """The module above changes a record of the one below: its data comes last again."""
+    head = (
+        "from modora.data import Record\nRECORDS = [Record({!r}, 'auth.group', {{'name': {!r}}})]"
+    )
+    write_addon("below", {"depends": ["base"], "data": ["data.py"]},
+                {"data.py": head.format("group_one", "Below")})  # fmt: skip
+    write_addon("above", {"depends": ["below"], "data": ["data.py"]},
+                {"data.py": head.format("below.group_one", "Above")})  # fmt: skip
+    loader = make_loader()
+    loader.init()
+    loader.install(["above"])
+    registry = loader.upgrade(["below"])
+    with registry.environment() as env:
+        assert env.ref("below.group_one").name == "Above"
+
+
 def test_registry_sequence_signals_other_processes(make_loader, write_addon):
     write_addon("sig", {"depends": ["base"]}, {"__init__.py": MODEL.format(name="sig.thing")})
     loader = make_loader()

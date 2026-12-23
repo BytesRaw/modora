@@ -42,6 +42,7 @@ from starlette.responses import HTMLResponse, PlainTextResponse, Response
 from starlette.routing import Route, WebSocketRoute
 from starlette.websockets import WebSocket
 
+from modora import error_log
 from modora.bus import BusHubs
 from modora.config import Config
 from modora.db import Database
@@ -189,9 +190,12 @@ class Server:
         self.config = config if config is not None else Config.load()
         self.databases: DatabaseCatalogue = databases or ConfiguredDatabases(self.config)
         self.registries = registries or Registries(
-            addons_path=self.config.addons_path, data_dir=self.config.data_dir
+            addons_path=self.config.addons_path,
+            data_dir=self.config.data_dir,
+            allow_scripts=self.config.allow_scripts,
         )
         self.debug = "debug" in self.config.dev
+        error_log.install()
         self.slow_seconds = max(0, int(self.config.log_slow_ms)) / 1000
         self._lock = threading.Lock()
         self._nodb_routes: RouteMap | None = None
@@ -283,6 +287,7 @@ class Server:
         @asynccontextmanager
         async def lifespan(_app: Starlette) -> AsyncIterator[None]:
             yield
+            await run_in_threadpool(error_log.flush)
             self.bus.close()
             self.registries.close()
 

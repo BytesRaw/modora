@@ -22,6 +22,7 @@ import {
 } from "./basic";
 import { BinaryField, ImageField } from "./binary";
 import { Many2manyTagsField, Many2oneField, X2manyListField } from "./relational";
+import { ScriptField, ScriptVersionsField } from "./script";
 import { StatusbarField } from "./status";
 import type { FieldProps } from "./types";
 
@@ -55,6 +56,8 @@ const builtins: Record<string, (props: FieldProps) => unknown> = {
   badge: BadgeField,
   priority: PriorityField,
   handle: HandleField,
+  script: ScriptField,
+  script_versions: ScriptVersionsField,
   email: CharField,
 };
 

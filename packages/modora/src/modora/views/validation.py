@@ -167,6 +167,23 @@ class _Validator:
             raise self.fail(path, f"{model._name} has no field {name!r}")
         return field
 
+    def domain(
+        self, domain: list[Any] | tuple[Any, ...], model: type[BaseModel], path: str
+    ) -> None:
+        """The fields a domain given as a list names exist."""
+        for term in domain:
+            if not isinstance(term, list | tuple) or len(term) != 3 or not isinstance(term[0], str):
+                continue
+            holder: Any = model
+            for name in term[0].split("."):
+                if holder is None:
+                    raise self.fail(path, f"{term[0]} goes through a field without records")
+                field = self.field(holder, name, path)
+                target = getattr(field, "comodel_name", None)
+                holder = model.pool.models.get(target) if target else None  # type: ignore[attr-defined]
+            if term[1] in ("any", "not any") and holder and isinstance(term[2], list | tuple):
+                self.domain(term[2], holder, path)
+
     def check(self, arch: Node, model: type[BaseModel], view_type: str, path: str) -> None:
         if arch.tag != view_type:
             raise self.fail(path, f"a {view_type} view must start with <{view_type}>")
@@ -328,7 +345,9 @@ class _Validator:
         elif tag in ("kpi", "tile"):
             self.tile(node, model, path)
             return
-        elif tag == "filter" and "string" not in node.attrs:
+        elif tag == "filter" and isinstance(node.attrs.get("domain"), list | tuple):
+            self.domain(node.attrs["domain"], model, path)
+        if tag == "filter" and "string" not in node.attrs:
             raise self.fail(path, "a filter needs a string")
         for child in node.children:
             self.node(child, node, model, view_type, f"{path} > {_label(child)}", names)
@@ -363,7 +382,7 @@ class _Validator:
 
     def field_node(self, node: Node, model: type[BaseModel], view_type: str, path: str) -> None:
         field = self.field(model, node.attrs.get("name"), path)
-        if view_type == "search" and not (field.store or field.search):
+        if view_type == "search" and not (field.store or field.custom or field.search):
             raise self.fail(path, f"{model._name}.{field.name} is not searchable")
         if view_type in _ROLES:
             self.grouped_field(node, model, view_type, path)

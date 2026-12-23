@@ -32,10 +32,12 @@ module_app = typer.Typer(help="Install, upgrade, uninstall and list modules.", n
 db_app = typer.Typer(help="Create, drop, dump, load and duplicate databases.", no_args_is_help=True)
 i18n_app = typer.Typer(help="Export and import translations.", no_args_is_help=True)
 web_app = typer.Typer(help="Build the web client of a source checkout.", no_args_is_help=True)
+studio_app = typer.Typer(help="What was customized in the web client.", no_args_is_help=True)
 app.add_typer(module_app, name="module")
 app.add_typer(db_app, name="db")
 app.add_typer(i18n_app, name="i18n")
 app.add_typer(web_app, name="web")
+app.add_typer(studio_app, name="studio")
 
 DbOption = Annotated[
     str | None,
@@ -137,6 +139,7 @@ def _loader(ctx: typer.Context, config: Config, url: str, with_demo: bool | None
         addons_path=config.addons_path,
         data_dir=config.data_dir,
         with_demo=config.with_demo if with_demo is None else with_demo,
+        allow_scripts=config.allow_scripts,
     )
     ctx.call_on_close(loader.database.dispose)
     return loader
@@ -362,7 +365,7 @@ def module_upgrade(
     db: DbOption = None,
     addons_path: AddonsPathOption = None,
 ) -> None:
-    """Upgrade modules: migrations, schema and data."""
+    """Upgrade modules and those depending on them: migrations, schema and data."""
     with _errors():
         loader = _module_command(ctx, None, db, addons_path)
         names = list(modules) if modules else None
@@ -681,7 +684,11 @@ def jobs(
     url = _database_url(config, db)
     with _errors():
         _require_database(url)
-        registries = Registries(addons_path=config.addons_path, data_dir=config.data_dir)
+        registries = Registries(
+            addons_path=config.addons_path,
+            data_dir=config.data_dir,
+            allow_scripts=config.allow_scripts,
+        )
         ctx.call_on_close(registries.close)
         runner = JobRunner(
             registries, [url], concurrency=concurrency, queues=queue, timeout=timeout
@@ -716,7 +723,9 @@ def start_job_workers(config: Config, url: str) -> Any:
     from modora.jobs import JobRunner
     from modora.modules import Registries
 
-    registries = Registries(addons_path=config.addons_path, data_dir=config.data_dir)
+    registries = Registries(
+        addons_path=config.addons_path, data_dir=config.data_dir, allow_scripts=config.allow_scripts
+    )
     runner = JobRunner(registries, [url], concurrency=int(config.job_workers))
     thread = threading.Thread(target=runner.serve, name="modora-jobs", daemon=True)
     thread.start()
@@ -854,6 +863,49 @@ def i18n_import(
             count = import_po(Environment(cr, SUPERUSER_ID, {}, su=True), module, lang, file)
         loader.database.dispose()
     typer.echo(f"{count} translated value(s) of {module} loaded for {lang}")
+
+
+@studio_app.command("export")
+def studio_export(
+    ctx: typer.Context,
+    name: Annotated[str, typer.Argument(help="Module name (lowercase, underscores).")],
+    dest: Annotated[
+        Path, typer.Argument(help="Folder to write the module in (an addons path).")
+    ] = Path("addons"),
+    title: Annotated[
+        str | None, typer.Option(help="Display name (default: from the name).")
+    ] = None,
+    scripts: Annotated[bool, typer.Option("--scripts", help="The scripts too.")] = False,
+    db: DbOption = None,
+    addons_path: AddonsPathOption = None,
+) -> None:
+    """Write the customizations of a database (screens, custom fields, actions, automation
+    rules, menus) as a module to install in others."""
+    from modora.exceptions import UserError, ValidationError
+    from modora.orm import SUPERUSER_ID, Environment
+
+    with _errors():
+        loader = _module_command(ctx, None, db, addons_path)
+        if "studio" not in loader.installed():
+            _fail("the module studio is not installed in this database: nothing was customized")
+        from modora.addons.studio.export import export, write
+
+        registry = loader.registry()
+        try:
+            with registry.cursor() as cr:
+                env = Environment(cr, SUPERUSER_ID, {}, su=True)
+                result = export(env, name, title=title, scripts=scripts)
+            target = write(result, dest)
+        except (UserError, ValidationError) as error:
+            _fail(str(error))
+            return
+        finally:
+            loader.database.dispose()
+    made = ", ".join(f"{count} {kind}" for kind, count in result.counts.items())
+    typer.echo(f"created {target} ({made})")
+    for line in result.left_out:
+        typer.echo(f"left out: {line}")
+    typer.echo(f"next: modora module install {name} -d other --addons-path {dest.as_posix()}")
 
 
 def main() -> None:

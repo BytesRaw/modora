@@ -93,6 +93,12 @@ OPTIONS: tuple[Option, ...] = (
     Option("proxy_mode", bool, False, "trust X-Forwarded-* headers"),
     Option("max_request_size", int, 128 * 1024 * 1024, "largest request body accepted, in bytes"),
     Option("with_demo", bool, False, "load demo data when installing modules"),
+    Option(
+        "allow_scripts",
+        bool,
+        False,
+        "run the Python scripts written in the client (they can do what the server can)",
+    ),
     Option("log_level", str, "info", "debug, info, warning, error or critical"),
     Option("log_slow_ms", int, 2000, "log HTTP requests slower than this, in ms (0: never)"),
     Option("dev", tuple, (), "developer features, comma-separated: reload, debug"),

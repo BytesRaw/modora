@@ -26,4 +26,13 @@ RECORDS = [
         comment="Manages users, companies, modules and settings.",
         implied_ids=[Command.set([ref("group_user")])],
     ),
+    record(
+        "group_script",
+        "auth.group",
+        name="Write scripts",
+        category="Administration",
+        comment="Writes Python that runs on the server, when the server's configuration allows "
+        "scripts. Whoever is in this group can do whatever the server can.",
+        implied_ids=[Command.set([ref("group_user")])],
+    ),
 ]

@@ -1,0 +1,209 @@
+# SPDX-License-Identifier: Apache-2.0
+"""P18.8: the customizations of a database as an addon, installed in another one."""
+
+from __future__ import annotations
+
+import re
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from modora.addons.studio import export as studio_export
+from modora.exceptions import UserError, ValidationError
+from modora.modules import data_loader
+from modora.orm import Command
+
+CONTACT = "contact.contact"
+
+
+def item(tag: str, name: str) -> dict[str, str]:
+    return {"tag": tag, "name": name}
+
+
+def customize(env: Any) -> None:
+    """A bit of everything, with conditions on records that a module made and on one that is
+    only here."""
+    studio = env["studio.customization"]
+    industry = env.ref("contact.industry_agriculture")
+    here = env["contact.industry"].create({"name": "Only here"})
+    made = studio.add_field(CONTACT, {"string": "Shoe size", "field_type": "number"})["name"]
+    when = {"when": [["industry_id", "in", [industry.id]]]}
+    studio.apply(CONTACT, "form", [
+        {"op": "add", "node": {"tag": "field", "attrs": {"name": made, "invisible": when}},
+         "target": item("field", "email"), "position": "after"},
+        {"op": "change", "item": item("field", "phone"), "set": {"string": "Call {me}",
+         "required": {"when": [["name", "=", "{x}"], ["industry_id", "=", industry.id]]}}},
+        {"op": "change", "item": item("field", "mobile"),
+         "set": {"invisible": {"when": [["industry_id", "=", here.id]]}}},
+        {"op": "remove", "item": item("field", "website")},
+    ])  # fmt: skip
+    studio.apply(CONTACT, "search", [
+        {"op": "add", "node": {"tag": "filter", "attrs": {"string": "Farms", "domain":
+         [["industry_id", "in", [industry.id]]], "rules": {"rules": [{"id": industry.id}]}}},
+         "target": {"tag": "search"}, "position": "inside"},
+    ])  # fmt: skip
+    # custom fields a view shows by itself, one of them removed
+    size = studio.add_field(CONTACT, {"string": "Hat size", "field_type": "number"})["name"]
+    studio.add_field(CONTACT, {"string": "Glove size", "field_type": "char"})
+    studio.apply(CONTACT, "list", [{"op": "remove", "item": item("field", size)}])
+    # a view no module defines
+    studio.apply(
+        "contact.industry",
+        "kanban",
+        [{"op": "change", "item": {"tag": "kanban"}, "set": {"default_order": "name desc"}}],
+    )
+    step = {"kind": "set_values", "values": {"industry_id": industry.id}}
+    env["sys.action"].create({
+        "name": "Make it a farm", "type": "server", "res_model": CONTACT,
+        "condition": [["industry_id", "!=", industry.id]],
+        "group_ids": [Command.set([env.ref("base.group_admin").id])],
+        "step_ids": [Command.create(step)],
+    })  # fmt: skip
+    env["sys.automation_rule"].create({
+        "name": "New farms", "model": CONTACT, "trigger": "create",
+        "domain": [["industry_id.name", "=", "Agriculture"]],
+        "action_ids": [Command.create(step)],
+    })  # fmt: skip
+    env["sys.automation_rule"].create({
+        "name": "Only for here", "model": CONTACT, "trigger": "create",
+        "action_ids": [Command.create({"kind": "set_values", "values": {"industry_id": here.id}})],
+    })  # fmt: skip
+    root, tags = env.ref("contact.menu_root"), env.ref("contact.menu_tags")
+    env["studio.menu"].apply({
+        "add": [
+            {"key": -1, "name": "Farming", "sequence": 1},
+            {"key": -2, "name": "Farms", "parent_id": -1, "model": CONTACT,
+             "domain": [["industry_id", "=", industry.id]]},
+        ],
+        "set": {str(root.id): {"name": "People", "group_ids": [env.ref("base.group_user").id]},
+                str(tags.id): {"parent_id": -1}},
+    })  # fmt: skip
+
+
+def screens(env: Any) -> Any:
+    views = env[CONTACT].get_views([[None, "form"], [None, "search"], [None, "list"]])["views"]
+    # hidden or not there: the same for who looks at it
+    columns = views["list"]["arch"]["children"]
+    columns[:] = [one for one in columns if one["attrs"].get("column_invisible") is not True]
+    board = env["contact.industry"].get_views([[None, "kanban"]])["views"]["kanban"]
+
+    def names(menus: Any) -> Any:
+        return [(menu["name"], names(menu["children"])) for menu in menus]
+
+    # Technical has the studio's own menus in the first database only
+    menus = [m for m in env["sys.menu"].load_menus() if m["name"] != "Settings"]
+    return {kind: view["arch"] for kind, view in views.items()}, board["arch"], names(menus)
+
+
+@pytest.fixture
+def exported(make_loader, tmp_path: Path) -> Any:
+    loader = make_loader()
+    loader.init()
+    registry = loader.install(["contact", "studio"])
+    with registry.environment() as env:
+        customize(env)
+    with registry.environment() as env:
+        return screens(env), studio_export.export(env, "our_farm", title="Our farm")
+
+
+def test_the_same_screens_in_an_empty_database(exported, other_loader, tmp_path) -> None:
+    before, result = exported
+    assert result.counts == {"fields": 3, "views": 5, "actions": 2, "rules": 1, "menus": 4}
+    left = "\n".join(result.left_out)
+    assert "change field mobile: Industry “Only here” was made in this database" in left
+    assert "Automation rule Only for here" in left
+
+    # no database ids: every number is an order, a size or a version
+    text = "\n".join(result.files.values())
+    assert not re.search(r"(?<!string)_id'?[^\n]{0,20}[ :=\[(]\d+", text.replace("Format(", ""))
+    assert "Ref('contact.industry_agriculture')" in text
+    assert "rules" not in result.files["data/views.py"]
+
+    folder = tmp_path / "exported"
+    studio_export.write(result, folder)
+    with pytest.raises(UserError, match="exists already"):
+        studio_export.write(result, folder)
+
+    loader = other_loader(folder)
+    loader.init()
+    registry = loader.install(["our_farm"])
+    assert "studio" not in registry.modules
+    with registry.environment() as env:
+        after = screens(env)
+        # the one change that could not go along
+        for arch in (before[0]["form"], after[0]["form"]):
+            mobile = next(n for n in walk(arch) if n["attrs"].get("name") == "mobile")
+            mobile["attrs"].pop("invisible", None)
+        assert outline(after) == outline(before)
+        assert after == before
+        farm = env[CONTACT].create({"name": "Old MacDonald"})
+        action = env["sys.action"].search([("name", "=", "Make it a farm")])
+        assert action.step_ids.values == {"industry_id": env.ref("contact.industry_agriculture").id}
+        assert farm.exists()
+
+    # and once more: nothing twice
+    registry = loader.upgrade(["contact"])
+    with registry.environment() as env:
+        again = screens(env)
+        for node in walk(again[0]["form"]):
+            if node["attrs"].get("name") == "mobile":
+                node["attrs"].pop("invisible", None)
+        assert again == after
+        assert len(env["sys.action"].search([("name", "=", "Make it a farm")]).step_ids) == 1
+
+
+def walk(node: Any) -> Any:
+    yield node
+    for child in node["children"]:
+        yield from walk(child)
+
+
+def outline(seen: Any) -> list[str]:
+    """The nodes of the screens, a line each: a difference is easy to read."""
+    archs = [*seen[0].values(), seen[1]]
+    lines = [f"{n['tag']} {n['attrs']}" for arch in archs for n in walk(arch)]
+    return [*lines, str(seen[2])]
+
+
+def test_scripts_only_when_asked(make_loader, other_loader, tmp_path) -> None:
+    loader = make_loader()
+    loader.init()
+    registry = loader.install(["contact", "studio"])
+    code = "for record in records:\n    record.name = 'it\\'s {done}'\n"
+    with registry.environment() as env:
+        token = data_loader._loading.set("test")  # as an addon's data file writes one
+        try:
+            script = env["sys.script"].create({"name": "Mark", "model": CONTACT, "code": code})
+        finally:
+            data_loader._loading.reset(token)
+        env["sys.action"].create({
+            "name": "Mark them", "type": "server", "res_model": CONTACT,
+            "step_ids": [Command.create({"kind": "script", "script_id": script.id})],
+        })  # fmt: skip
+        with pytest.raises(UserError, match="nothing to export"):
+            studio_export.export(env, "marks")
+        result = studio_export.export(env, "marks", scripts=True)
+    studio_export.write(result, tmp_path / "scripts")
+    other = other_loader(tmp_path / "scripts")
+    other.init()
+    registry = other.install(["marks"])
+    with registry.environment() as env:
+        found = env.ref("marks.script_mark")
+        assert (found.code, found.version) == (code, 1)
+        assert env.ref("marks.action_mark_them").step_ids.script_id == found
+    other.upgrade(["marks"])
+
+
+def test_names_that_are_refused(make_loader) -> None:
+    loader = make_loader()
+    loader.init()
+    registry = loader.install(["contact", "studio"])
+    with registry.environment() as env:
+        for name in ("../x", "Our", "class", "", "a" * 60):
+            with pytest.raises(ValidationError, match="Invalid module name"):
+                studio_export.export(env, name)
+        with pytest.raises(ValidationError, match="is installed"):
+            studio_export.export(env, "contact")
+        with pytest.raises(UserError, match="nothing to export"):
+            studio_export.export(env, "empty")

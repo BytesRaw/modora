@@ -49,9 +49,193 @@ list and the *More* menu of a form: "Mark as reviewed", "Hand over to support". 
 - *Only for records*: a condition. A form shows the action only when its record meets it; in a
   list the other selected records are left out, and the message says how many;
 - *Groups*: who sees it and may run it. Without any, everyone who can open the records;
-- *Runs as*: the user who clicks, so it can change only what they may change, or the system,
+- *Rights*: those of the user who clicks, so it can change only what they may change, or the system,
   for a step the user has no right to take otherwise. Choose the groups with care then;
 - *Question first*: text to confirm before it runs.
 
 It runs once on the whole selection. When a step fails nothing is changed, and the *Runs* page
 of the action, like Settings › Automation › Runs, says why.
+
+## Scripts
+
+For what the steps above cannot do, Settings › Automation › **Scripts** holds Python written in
+the client. Look for a step first: a script is code, and somebody has to maintain it.
+
+Scripts are **off** until two people agree:
+
+1. the operator of the server sets `allow_scripts = true` in its configuration (see
+   [Deployment](../deployment.md#scripts)). Nothing in the database can do that;
+2. an administrator puts the author in the group *Write scripts*. Administrators are not in it
+   by themselves.
+
+Whoever writes a script can do whatever the server can, so saving or trying one asks for the
+password again when you signed in more than ten minutes ago, every version is kept, and the
+audit log says who wrote what. A script cannot be written in any other way: not with an API key,
+an import, an automation rule or Ora.
+
+A script gets `records` (the ones it runs on), `env` (every model), `log(...)` (a line in the run
+log), `UserError` (raise it to stop with a message for the user), and `today()`, `now()`, `date`,
+`datetime`, `timedelta` and `Decimal`:
+
+```python
+silent = records.filtered(lambda contact: not contact.email and not contact.phone)
+if not silent:
+    raise UserError("Choose contacts without an email address and a phone number.")
+silent.write({"active": False})
+log(len(silent), "contacts archived")
+```
+
+Imports, private names (`_like_this`) and the database cursor are refused when you save. That
+catches mistakes; it is no protection against an author who means harm.
+
+```{warning}
+A script is **not in a sandbox**. Its author can read and change every record of the database,
+whatever their own rights, and through it reach the files and the network the server can reach.
+So: leave `allow_scripts` off where nobody needs it, and always on a server open to the public;
+put in *Write scripts* only people you would give a login to the server; have them use two-factor
+codes or a passkey; and look at Settings › Technical › Audit log now and then, where
+every saved version stands with its author. A module is reviewed, tested and kept under version
+control: a script that grows belongs in one.
+```
+
+**Try it**, below the code, runs what is in the editor on records you choose, shows what it
+logged and every record it would create, change or delete with the values before and after, and
+undoes all of it.
+
+A script runs from three places:
+
+- an **action on records**, as a step *Run a script*;
+- an **automation rule**, as the same kind of step;
+- a **scheduled action** (Settings › Technical › Scheduled actions): choose the script instead
+  of a model and method. `records` is then empty; the script searches what it needs.
+
+It has the rights of what runs it: the user of an action, the system for a rule, the *Run as*
+user of a scheduled action. Each run is all or nothing, is stopped after the script's time limit
+(10 seconds unless you change it), and is listed in Settings › Automation › Runs with what it
+logged.
+
+*Versions*, beside the code, opens any earlier version and restores it. Scripts are archived, not
+deleted.
+
+## Customizing screens
+
+With the module **Studio** installed, members of the group *Customize screens* (administrators
+have it) see a small gear beside the name of the screen they are on. It opens the screen itself
+as an editor. What you change is for **every user**, on every database screen of that kind; what
+one person arranges for themselves (their columns, their favourites) stays theirs.
+
+### Forms
+
+- **Choose** a part of the form by pressing its name: a field, a group, a tab, a line or a
+  button. Its settings show beside the form: its label, its help, the text shown while it is
+  empty, how it is shown, and when it is hidden, read-only or required: never, always, or *when*
+  the record matches rules you pick, like in a custom filter.
+- **Move** it by dragging, with *Move up* and *Move down*, or with <kbd>Alt</kbd>+<kbd>↑</kbd> and
+  <kbd>Alt</kbd>+<kbd>↓</kbd>.
+- **Remove** it with *Remove* or <kbd>Delete</kbd>. Nothing is lost: it is listed under
+  *Removed*, with *Bring back*. Removing a field from a form deletes no data.
+- **Add** groups, tabs, lines and the fields that are not on the form. New parts go beside the
+  part you chose last. *New field…* asks for a label and a kind and makes the field; it can then
+  be used in filters, exports and rules like any other.
+
+### Lists, boards and search
+
+The gear of a list or a board has two sides: its **Columns** (or the **Card**), and its
+**Search**.
+
+- **Columns of a list**: put them in order, take them off, add others, and choose for each its
+  label, a total under it, and whether it shows at first or waits in the column menu. *Sorted by*
+  is the order the list opens in.
+- **Card of a board**: the fields on it, in order; what the board is sorted by, and which field
+  its columns stand for.
+- **Search**: the fields searched while one types, the filters and the groupings. *New filter…*
+  asks for a name and rules, like a custom filter; everyone finds it in the search panel.
+
+### Menus
+
+Settings › Technical › **Arrange menus**, or the small gear at the foot of the menu, shows every
+menu of every app. Rename one, drag it (or use <kbd>Alt</kbd> and the arrow keys) to another
+place or below another menu, hide it, or show it only to some groups. *New menu…* opens the
+records of a model, all or only those matching rules; without a model it is a heading for others.
+
+Hiding a menu does not protect its records: who may see them is up to the access rules.
+
+### Saving
+
+Nothing changes for anybody until you press **Save**; then everyone sees it at once, also on
+pages already open. **Undo** takes back your last step and, when nothing is unsaved, the last
+saved change. **Back to the original** shows the screen as its module defines it, and can be
+undone too.
+
+Hiding a field on a form is not a way to keep it secret: whoever may read the record can still
+get its value. Use access rules for that.
+
+### What an upgrade does
+
+Your changes are kept apart from the modules' own screens and put on top of them, so upgrading a
+module never fails because of them and never overwrites them. If a change is about something the
+new version no longer has, that one change is switched off, the others stay, and administrators
+find a message in their inbox. The editor lists it, with *Forget*; without that it returns by
+itself when the thing it is about returns.
+
+Settings › Technical › **Customized screens** lists every screen that was changed, by whom, and
+its versions.
+
+If a screen is so changed that you cannot use it, add `?studio=off` to its address: this tab then
+shows every screen as the modules define it, until you press *Show them*.
+
+## Take it to another database
+
+What you made in one database (a test system, say) can become a normal module and be installed in
+others. Settings › Technical › **Export customizations** asks for a name, tells what the module
+will hold and what stays here, and downloads it as a zip file. The same on the server:
+
+```bash
+modora studio export our_customizations addons -d test
+modora module install our_customizations -d production --addons-path addons
+```
+
+- **In it**: custom fields, changed screens, actions on records, automation rules and menus.
+  Scripts only when you ask for them (`--scripts`), by members of *Write scripts*; in the other
+  database they run only if its server allows scripts.
+- **Not in it**: records, access rules, the addresses and secrets of webhooks, and versions.
+- **Left out, and told**: whatever names a record that exists only here, such as a rule for one
+  tag you made. The files refer to records by their external ids, never by a number, since the
+  same number is something else in another database.
+
+The files are plain Python data files, so a developer can go on from there: rename things, add
+code, and keep the module under version control. In the other database it is a module like any
+other: it is upgraded with `modora module upgrade`, and its screens can be customized again.
+Install it in **another** database, not in the one it came from: there everything exists already.
+
+## When something goes wrong
+
+### Errors
+
+Settings › **Errors** lists what failed: requests, jobs that gave up, and errors in somebody's
+browser. The same error is one line, with how often it happened, when first and last, and who ran
+into it last. Open it to see what they were doing, which module the code belongs to, what to do,
+and under *Details* the full trace to send to the module's author.
+
+*Done* puts an error aside. If it happens again it is back, with its count. Errors are deleted 30
+days after they were last seen. What a user typed wrong, or may not do, is no error and is not
+listed. A user who sees "Internal server error" is here, at the time it happened.
+
+### An email that does not arrive
+
+Settings › General settings › Email › **Send a test email** saves the settings and sends one to
+your own address. When that fails it says why: no answer from the server, a wrong password, a
+sender it does not accept. When it works but the emails of a record do not, look at the message on
+the record (it says *failed*, and why) and at Settings › Technical › Jobs.
+
+### "I cannot see it"
+
+Settings › Users & Companies › **Rights of a user** answers for one person and one kind of record:
+what they may read, create, change and delete, through which group, and which access rule says so.
+Give the id of a record (*Record details* in its menu shows it) to ask about that one: each rule
+then says whether the record is among those it is for. *Fields kept from them* are the ones only
+other groups see.
+
+If they may read it and still do not find it: is a filter on, is the record archived, is the menu
+hidden (*Arrange menus*), or the field removed from the screen (`?studio=off` shows it without
+changes)?

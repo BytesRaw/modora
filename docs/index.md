@@ -80,6 +80,7 @@ guide/addon-authors
 guide/shaping
 guide/orm
 guide/modules
+guide/customizable
 reference/ui
 guide/client
 guide/discuss

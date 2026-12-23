@@ -9,10 +9,12 @@ A ``sys.automation_rule`` has a **trigger**, a **condition** and **actions**, al
   (``POST /web/hooks/<token>`` with ``{"ids": [...]}``, signed like ``sys.webhook.inbound``);
 * the condition is a domain the records must match when the rule runs;
 * ``sys.automation_action`` rows run in order on all matching records at once: set values,
-  call a method marked ``@api.automatable``, send them to a webhook (the ``mail`` addon adds
-  posting a message, planning an activity, starting a cadence and sending an email template).
+  call a method marked ``@api.automatable``, send them to a webhook, run a script (the ``mail``
+  addon adds posting a message, planning an activity, starting a cadence and sending an email
+  template).
 
-Nothing is evaluated as Python. Rules run on the job queue in batches of ``batch_size``
+Nothing is evaluated as Python but scripts (``sys.script``), which the server's configuration
+must allow. Rules run on the job queue in batches of ``batch_size``
 records, as the superuser, each batch in a savepoint, and log every run in
 ``sys.automation_run``. **Loop guard:** the context of a run carries the chain of rules
 running (:data:`modora.orm.events.CHAIN`); events caused by a run carry it too, and a rule
@@ -32,6 +34,7 @@ import sqlalchemy as sa
 
 from modora import ui, view
 from modora.addons.base.models.sys_event import _loads, _models, subscriptions_changed
+from modora.addons.base.models.sys_script import collect_output
 from modora.exceptions import ValidationError
 from modora.orm import api, fields, models
 from modora.orm import events as ev
@@ -241,25 +244,26 @@ class SysAutomationRule(models.Model):
         records = model.search([("id", "in", list(ids)), *self._condition()], order="id")
         state, error = "done", ""
         notes: list[str] = []
-        try:
-            with env.cr.savepoint():
-                notes = self.action_ids.with_env(env)._run_on(records)
-        except Exception as exc:  # logged: the job itself succeeds
-            state, error = "failed", f"{type(exc).__name__}: {exc}"
+        with collect_output() as lines:
+            try:
+                with env.cr.savepoint():
+                    notes = self.action_ids.with_env(env)._run_on(records)
+            except Exception as exc:  # logged: the job itself succeeds
+                state, error = "failed", f"{type(exc).__name__}: {exc}"
         if state == "done" and notes:  # an action left some records out
             state, error = "partial", "\n".join(notes)
         self._log(state, len(records), chain=tuple(chain or ()), error=error,
-                  duration=time.monotonic() - started)  # fmt: skip
+                  duration=time.monotonic() - started, output="\n".join(lines))  # fmt: skip
         return len(records)
 
     @api.private
     def _log(
         self, state: str, count: int, *, chain: tuple[int, ...] = (), error: str = "",
-        duration: float = 0.0,
+        duration: float = 0.0, output: str = "",
     ) -> None:  # fmt: skip
         self.env["sys.automation_run"].sudo().create({
             "rule_id": self.id, "state": state, "record_count": count,
-            "chain": list(chain), "error": error or False,
+            "chain": list(chain), "error": error or False, "output": output or False,
             "duration_ms": int(duration * 1000),
         })  # fmt: skip
 
@@ -308,10 +312,12 @@ class SysAutomationRule(models.Model):
                         ui.field("values", invisible="kind != 'set_values'"),
                         ui.field("method", invisible="kind != 'call_method'"),
                         ui.field("webhook_id", invisible="kind != 'webhook'"),
+                        ui.field("script_id", invisible="kind != 'script'"),
                     )), name="actions"),
                     ui.page("Runs", ui.field("run_ids", ui.list(
                         ui.field("create_date", string="Date"), ui.field("state", widget="badge"),
                         ui.field("record_count"), ui.field("duration_ms"), ui.field("error"),
+                        ui.field("output"),
                     ), readonly=True), name="runs"),
                 ),
             )
@@ -328,6 +334,7 @@ ACTION_KINDS = [
     ("set_values", "Set values"),
     ("call_method", "Call a method"),
     ("webhook", "Send to a webhook"),
+    ("script", "Run a script"),
 ]
 
 
@@ -347,6 +354,7 @@ class SysAutomationAction(models.Model):
     values = fields.Json(help='Field values to write, e.g. {"state": "done"}.')
     method = fields.Char(help="A method of the model marked @api.automatable.")
     webhook_id = fields.Many2one("sys.webhook", ondelete="restrict")
+    script_id = fields.Many2one("sys.script", ondelete="restrict")
     summary = fields.Char(compute="_compute_summary")
 
     @api.depends("rule_id.model", "action_id.res_model")
@@ -354,7 +362,7 @@ class SysAutomationAction(models.Model):
         for action in self:
             action.model = action.rule_id.model or action.action_id.res_model
 
-    @api.depends("kind", "values", "method", "webhook_id")
+    @api.depends("kind", "values", "method", "webhook_id", "script_id")
     def _compute_summary(self) -> None:
         for action in self:
             action.summary = action._describe()
@@ -366,9 +374,26 @@ class SysAutomationAction(models.Model):
             return f"{self.method or ''}()"
         if self.kind == "webhook":
             return self.webhook_id.name or ""
+        if self.kind == "script":
+            return self.script_id.name or ""
         return ""
 
-    @api.constrains("kind", "values", "method", "webhook_id", "rule_id", "action_id")
+    def write(self, vals: Any) -> bool:
+        """A step taken off its rule or action (``Command.clear``) goes: alone it is nothing."""
+        steps = self
+        if "rule_id" in vals or "action_id" in vals:
+            gone = self.filtered(
+                lambda step: (
+                    not vals.get("rule_id", step.rule_id.id)
+                    and not vals.get("action_id", step.action_id.id)
+                )
+            )
+            gone.unlink()
+            steps -= gone
+        parent: Any = super(SysAutomationAction, steps)
+        return parent.write(vals)
+
+    @api.constrains("kind", "values", "method", "webhook_id", "script_id", "rule_id", "action_id")
     def _check_action(self) -> None:
         for action in self:
             if bool(action.rule_id) == bool(action.action_id):
@@ -396,6 +421,13 @@ class SysAutomationAction(models.Model):
                 )
         elif self.kind == "webhook" and not self.webhook_id:
             raise ValidationError("Choose the webhook to send the records to.")
+        elif self.kind == "script":
+            if not self.script_id:
+                raise ValidationError("Choose the script to run.")
+            if self.script_id.model != model_name:
+                raise ValidationError(
+                    f"The script {self.script_id.name} is not for {model._description} records."
+                )
 
     @api.private
     def _run_on(self, records: Any) -> list[str]:
@@ -414,6 +446,8 @@ class SysAutomationAction(models.Model):
             records.write(dict(self.values or {}))
         elif self.kind == "call_method":
             getattr(records, self.method)()
+        elif self.kind == "script":
+            self.script_id._run_on(records)
         elif self.kind == "webhook":
             source = self.rule_id or self.action_id
             kind = "rule" if self.rule_id else "action"
@@ -439,6 +473,7 @@ class SysAutomationAction(models.Model):
                                  placeholder='{"field": "value"}'),
                         ui.field("method", invisible="kind != 'call_method'"),
                         ui.field("webhook_id", invisible="kind != 'webhook'"),
+                        ui.field("script_id", invisible="kind != 'script'"),
                         name="settings",
                     ),
                 ),
@@ -453,8 +488,9 @@ class SysAutomationRun(models.Model):
 
     rule_id = fields.Many2one("sys.automation_rule", ondelete="cascade", index=True)
     action_id = fields.Many2one("sys.action", "Action on records", ondelete="cascade", index=True)
+    script_id = fields.Many2one("sys.script", "Scheduled script", ondelete="set null", index=True)
     user_id = fields.Many2one("auth.user", "Run by", ondelete="set null",
-                              help="Who ran an action on records.")  # fmt: skip
+                              help="Who ran an action on records or a scheduled script.")  # fmt: skip
     state = fields.Selection(
         [
             ("done", "Done"),
@@ -467,6 +503,7 @@ class SysAutomationRun(models.Model):
     record_count = fields.Integer("Records")
     chain = fields.Json(help="The rules whose actions caused this run.")
     error = fields.Text()
+    output = fields.Text(help="What scripts logged.")
     duration_ms = fields.Integer("Duration (ms)")
 
     @api.private
@@ -481,14 +518,17 @@ class SysAutomationRun(models.Model):
     def _view_list(self) -> Any:
         return ui.list(
             ui.field("create_date", string="Date"), ui.field("rule_id"), ui.field("action_id"),
-            ui.field("user_id"), ui.field("state", widget="badge"), ui.field("record_count"),
-            ui.field("duration_ms"), ui.field("error"), create=False,
+            ui.field("script_id", optional="hide"), ui.field("user_id"),
+            ui.field("state", widget="badge"), ui.field("record_count"),
+            ui.field("duration_ms"), ui.field("error"), ui.field("output", optional="hide"),
+            create=False,
         )  # fmt: skip
 
     @view(id="automation_run_search", type="search")
     def _view_search(self) -> Any:
         return ui.search(
-            ui.field("rule_id"), ui.field("action_id"), ui.field("user_id"),
+            ui.field("rule_id"), ui.field("action_id"), ui.field("script_id"),
+            ui.field("user_id"),
             ui.filter("failed", "Failed", domain=[("state", "in", ["failed", "guarded"])]),
             ui.group_by("rule_id"), ui.group_by("action_id"), ui.group_by("state"),
         )  # fmt: skip

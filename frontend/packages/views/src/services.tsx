@@ -2,7 +2,7 @@
 /** The record services relation widgets use (`@modora/fields`' `useRecordServices`): a
  * record's form in a dialog, and a search for records in a dialog. */
 
-import { call, loadViews, ScreenMemoryContext, useSession, today } from "@modora/core";
+import { type Action, call, loadViews, ScreenMemoryContext, useSession, today } from "@modora/core";
 import { type NamedRecord, type RecordServices, RecordServicesContext } from "@modora/fields";
 import { Button, Dialog, Skeleton } from "@modora/ui";
 import { useQuery } from "@tanstack/react-query";
@@ -26,9 +26,12 @@ type Pending =
       resolve: (records: NamedRecord[]) => void;
     };
 
+type OnAction = (action: Action | string) => unknown;
+
 /** Gives the widgets inside it the record services; `onOpenRecord` goes to a record's form
- * (the action view adds it as a step). */
-export function RecordServicesProvider({ children, onOpenRecord }: { children: ReactNode; onOpenRecord?: (model: string, id: number) => void }) {
+ * (the action view adds it as a step), `onAction` opens what a button of a record's dialog
+ * answers. */
+export function RecordServicesProvider({ children, onOpenRecord, onAction }: { children: ReactNode; onOpenRecord?: (model: string, id: number) => void; onAction?: OnAction }) {
   const [pending, setPending] = useState<Pending | null>(null);
   const services = useMemo<RecordServices>(
     () => ({
@@ -72,6 +75,7 @@ export function RecordServicesProvider({ children, onOpenRecord }: { children: R
       {pending?.kind === "edit" ? (
         <EditDialog
           pending={pending}
+          onAction={onAction}
           onClose={close}
           onSaved={(record) => {
             pending.resolve(record);
@@ -107,15 +111,20 @@ function fieldsByModel(models: Record<string, { fields: Record<string, any> }> |
 }
 
 /** A record's form in a dialog; widgets in it get services of their own (a dialog above). */
-function EditDialog({ pending, onClose, onSaved }: { pending: Extract<Pending, { kind: "edit" }>; onClose: () => void; onSaved: (record: NamedRecord) => void }) {
+function EditDialog({ pending, onAction, onClose, onSaved }: { pending: Extract<Pending, { kind: "edit" }>; onAction?: OnAction; onClose: () => void; onSaved: (record: NamedRecord) => void }) {
   const views = useDescriptions(pending.model, ["form"]);
   const models = useMemo(() => fieldsByModel(views.data?.models), [views.data]);
   const [title, setTitle] = useState(pending.title);
+  // what a button answers opens in the page, not over it
+  const act: OnAction = (action) => {
+    onClose();
+    return onAction?.(action);
+  };
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()} title={title || "Record"} size="lg" className="md-record-dialog">
       {views.error ? <p role="alert">{(views.error as Error).message}</p> : null}
       {views.data?.views.form ? (
-        <RecordServicesProvider>
+        <RecordServicesProvider onAction={act}>
           <FormView
             model={pending.model}
             id={pending.id}
@@ -127,6 +136,7 @@ function EditDialog({ pending, onClose, onSaved }: { pending: Extract<Pending, {
             embedded
             onTitle={(text) => setTitle(text)}
             onBack={onClose}
+            onAction={act}
             onSaved={async (id) => {
               if (!id) return onClose();
               const [row] = await call<NamedRecord[]>(pending.model, "read", { ids: [id], args: [["display_name"]] });

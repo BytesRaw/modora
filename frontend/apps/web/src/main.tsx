@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import "@modora/fields"; // registers the built-in widgets
-import { installErrorReporting, reportClientError } from "@modora/core";
+import { installErrorReporting, readStudioChoice, reportClientError } from "@modora/core";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
@@ -12,6 +12,7 @@ import { applyGlass, applyTheme, storedGlass, storedTheme } from "./theme";
 // before the first paint, so a dark theme does not flash light
 applyTheme(storedTheme());
 applyGlass(storedGlass());
+readStudioChoice(); // `?studio=off`: screens without the changes made in the studio
 installErrorReporting(); // browser errors go to the server log
 
 const client = new QueryClient({

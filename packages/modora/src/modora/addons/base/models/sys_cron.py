@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Scheduled actions: method calls queued as jobs at regular intervals (ARCHITECTURE §9.1).
 
-A ``sys.cron`` names a model method (it never evaluates stored code). When its ``nextcall``
+A ``sys.cron`` names a model method, or a script (``sys.script``). When its ``nextcall``
 is due, a job worker moves ``nextcall`` to the next time after now (missed runs are not
 repeated) and queues one ``sys.job`` for the call, which then runs, retries and fails like
 any other job. Moving ``nextcall`` is a compare-and-set on its old value, so when several
@@ -11,6 +11,7 @@ workers (or processes) look at the same due cron, exactly one queues it.
 from __future__ import annotations
 
 import calendar
+from collections.abc import Mapping
 from datetime import datetime, timedelta
 from typing import Any
 
@@ -20,6 +21,7 @@ from modora import ui, view
 from modora.exceptions import ValidationError
 from modora.orm import SUPERUSER_ID, api, fields, models
 
+SCRIPT_METHOD = "_run_scheduled"
 INTERVAL_TYPES = [
     ("minutes", "Minutes"),
     ("hours", "Hours"),
@@ -55,6 +57,13 @@ def next_call(nextcall: datetime, number: int, kind: str, now: datetime) -> date
     return following
 
 
+def _script_call(vals: Mapping[str, Any]) -> dict[str, Any]:
+    """``vals`` with the method that runs a chosen script."""
+    if not vals.get("script_id"):
+        return dict(vals)
+    return {**vals, "model": "sys.script", "method": SCRIPT_METHOD, "args": None}
+
+
 class SysCron(models.Model):
     _name = "sys.cron"
     _description = "Scheduled action"
@@ -64,6 +73,8 @@ class SysCron(models.Model):
     active = fields.Boolean(default=True)
     model = fields.Char(required=True)
     method = fields.Char(required=True, help="Method of the model called on an empty recordset.")
+    script_id = fields.Many2one("sys.script", "Script", ondelete="restrict",
+                                help="Runs this script instead of a method.")  # fmt: skip
     args = fields.Json(string="Arguments", help="Positional arguments (a JSON list).")
     interval_number = fields.Integer(string="Every", default=1, required=True)
     interval_type = fields.Selection(INTERVAL_TYPES, default="days", required=True)
@@ -79,7 +90,19 @@ class SysCron(models.Model):
     max_retries = fields.Integer(default=0, help="Failures retried before the run fails.")
     job_ids = fields.One2many("sys.job", "cron_id", string="Runs")
 
-    @api.constrains("model", "method", "interval_number")
+    @api.onchange("script_id")
+    def _onchange_script(self) -> None:
+        if self.script_id:
+            self.model, self.method, self.args = "sys.script", SCRIPT_METHOD, None
+
+    def create(self, vals_list: Any) -> Any:
+        rows = [vals_list] if isinstance(vals_list, Mapping) else list(vals_list)
+        return super().create([_script_call(vals) for vals in rows])
+
+    def write(self, vals: Any) -> bool:
+        return super().write(_script_call(vals))
+
+    @api.constrains("model", "method", "interval_number", "script_id")
     def _check_target(self) -> None:
         for cron in self:
             if cron.interval_number < 1:
@@ -89,6 +112,8 @@ class SysCron(models.Model):
             target = getattr(self.env.registry[cron.model], cron.method or "", None)
             if not cron.method or cron.method.startswith("__") or not callable(target):
                 raise ValidationError(f"{cron.name}: {cron.model} has no method {cron.method!r}.")
+            if (cron.model == "sys.script") != bool(cron.script_id):
+                raise ValidationError(f"{cron.name}: choose either a script or a method.")
 
     # ------------------------------------------------------------ running
     def run_now(self) -> bool:
@@ -108,7 +133,7 @@ class SysCron(models.Model):
             ._enqueue(
                 env[self.model],
                 self.method,
-                list(self.args or []),
+                [self.script_id.id] if self.script_id else list(self.args or []),
                 priority=self.priority,
                 queue=self.queue,
                 max_retries=self.max_retries,
@@ -156,8 +181,11 @@ class SysCron(models.Model):
             ui.header(ui.button("run_now", string="Run now")),
             ui.sheet(
                 ui.group(
-                    ui.group(ui.field("name"), ui.field("model"), ui.field("method"),
-                             ui.field("args"), ui.field("user_id"), name="call"),
+                    ui.group(ui.field("name"), ui.field("script_id"),
+                             ui.field("model", invisible="script_id"),
+                             ui.field("method", invisible="script_id"),
+                             ui.field("args", invisible="script_id"),
+                             ui.field("user_id"), name="call"),
                     ui.group(ui.field("interval_number"), ui.field("interval_type"),
                              ui.field("nextcall"), ui.field("lastcall"), ui.field("priority"),
                              ui.field("max_retries"), ui.field("active"), name="schedule"),

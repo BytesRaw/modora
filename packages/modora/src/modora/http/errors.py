@@ -14,7 +14,14 @@ from dataclasses import dataclass
 from typing import Any
 
 from modora.db import errors as db_errors
-from modora.exceptions import AccessError, ConflictError, MissingError, UserError, ValidationError
+from modora.exceptions import (
+    AccessError,
+    ConfirmIdentity,
+    ConflictError,
+    MissingError,
+    UserError,
+    ValidationError,
+)
 
 __all__ = [
     "BadRequest",
@@ -124,6 +131,8 @@ def describe(exc: BaseException) -> ErrorInfo:
     name = type(exc).__name__
     if isinstance(exc, HTTPError):
         return ErrorInfo(exc.status, name, exc.message, exc.headers, exc.status < 500)
+    if isinstance(exc, ConfirmIdentity):
+        return ErrorInfo(403, "ConfirmIdentity", exc.message, {}, True)
     if isinstance(exc, AccessError):
         return ErrorInfo(403, "AccessError", exc.message, {}, True)
     if isinstance(exc, MissingError):

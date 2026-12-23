@@ -80,6 +80,8 @@ class Registry(Mapping[str, type[BaseModel]]):
         """Names of the modules the registry was composed from, in load order."""
         self.data_dir: Path | None = Path(data_dir) if data_dir is not None else None
         """Folder for runtime files (the attachment file store); ``None``: not configured."""
+        self.allow_scripts = False
+        """Whether scripts written in the client run (the server option ``allow_scripts``)."""
         self.models: dict[str, type[BaseModel]] = {}
         self.metadata = sa.MetaData()
         self.relation_tables: dict[str, sa.Table] = {}
@@ -109,6 +111,8 @@ class Registry(Mapping[str, type[BaseModel]]):
         """What each model records as events (:mod:`modora.orm.events`)."""
         self.events_stamp: int | None = None
         """The subscription stamp the registry was last synced at (``None``: never)."""
+        self.views_stamp = 0
+        """The stamp of stored views the cached combined views were read at."""
         self.loader: Any = None
         """The :class:`~modora.modules.Loader` that built the registry (``None`` for registries
         composed by hand): code that installs modules at runtime goes through it."""

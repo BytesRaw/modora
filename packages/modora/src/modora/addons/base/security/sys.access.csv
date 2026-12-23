@@ -50,6 +50,8 @@ access_passkey_admin,Passkeys: manage,auth.passkey,group_admin,rud,
 access_oidc_provider_admin,Sign-in providers: manage,auth.oidc_provider,group_admin,crud,
 access_oidc_identity_user,Sign-in accounts: own,auth.oidc_identity,group_user,rd,"[('user_id', '=', uid)]"
 access_oidc_identity_admin,Sign-in accounts: manage,auth.oidc_identity,group_admin,crud,
+access_error_admin,Errors: read,sys.error,group_admin,r,
+access_rights_admin,Rights of a user: ask,auth.rights,group_admin,crud,
 access_audit_admin,Audit log: read,sys.audit,group_admin,r,
 access_settings_admin,Settings: manage,sys.settings,group_admin,crud,
 access_field_default_user,Defaults: own,sys.field_default,group_user,crud,"[('user_id', '=', uid)]"
@@ -67,3 +69,7 @@ access_webhook_inbound_admin,Inbound webhooks: manage,sys.webhook.inbound,group_
 access_automation_rule_admin,Automation rules: manage,sys.automation_rule,group_admin,crud,
 access_automation_action_admin,Automation actions: manage,sys.automation_action,group_admin,crud,
 access_automation_run_admin,Automation runs: manage,sys.automation_run,group_admin,crud,
+access_script_admin,Scripts: read,sys.script,group_admin,r,
+access_script_author,Scripts: write,sys.script,group_script,cru,
+access_script_version_admin,Script versions: read,sys.script_version,group_admin,r,
+access_script_version_author,Script versions: read by authors,sys.script_version,group_script,r,

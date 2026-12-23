@@ -155,6 +155,10 @@ def test_matrix_follows_the_real_checks(registry):
 
 # ---------------------------------------------------------------- reviewed elevation
 REVIEWED: dict[str, str] = {
+    "addons/base/models/sys_error.py:SysError.action_done": "reading is checked first (only "
+    "administrators may); it only puts the errors aside",
+    "addons/mail/models/settings.py:SysSettingsMail.action_test_email": "administrators only; one "
+    "fixed email to their own address",
     "addons/agenda/models/activity.py:MailActivityAgenda.create": "plans the event of an activity "
     "the user may create; users cannot name the event themselves",
     "addons/agenda/models/activity.py:MailActivityAgenda.write": "write is checked first; moves "
@@ -245,6 +249,14 @@ REVIEWED: dict[str, str] = {
     "addons/base/models/sys_event.py:SysWebhookDelivery.action_retry": "check_access('write') "
     "first",
     "addons/base/models/sys_session.py:SysApiKey.unlink": "audit log only; unlink is checked",
+    "addons/studio/models/menu.py:StudioMenu.apply": "asks for the studio's group first",
+    "addons/studio/models/menu.py:StudioMenu.load": "asks for the studio's group first",
+    "addons/studio/models/customization.py:StudioCustomization.action_original": "needs the group Customize screens; changes only the studio's own rows and view",
+    "addons/studio/models/customization.py:StudioCustomization.add_field": "needs the group Customize screens; makes custom fields only, from the named values",
+    "addons/studio/models/customization.py:StudioCustomization.apply": "needs the group Customize screens; every operation is checked, and the view with it",
+    "addons/studio/models/customization.py:SysCustomFieldStudio.unlink": "after the ORM's own checks; only fits customized views again",
+    "addons/base/models/sys_script.py:SysScript.try_code": "only authors of scripts, in the "
+    "client, shortly after signing in; everything is rolled back",
     "addons/base/models/sys_ui.py:SysAction.run": "the action's groups are checked first; records "
     "are found and changed as the user, unless an administrator set the action to run as system",
     "addons/base/models/sys_ui.py:SysMenu.load_menus": "reads the caller's own groups",

@@ -139,6 +139,9 @@ class BaseModel(ClientMethods):
     _follow_changes: ClassVar[bool] = True
     """Whether changes are told to the clients showing records of the model (``records:<model>``
     on the bus). Models that announce their own changes, message by message, turn it off."""
+    _job_methods: ClassVar[frozenset[str] | None] = None
+    """The only methods jobs may call on the model, when it must not take just any (a job can
+    name private methods); ``None``: no limit."""
     _personal_data: ClassVar[bool] = False
     """Records describe people: their data can be exported and erased
     (``modora.addons.base.models.sys_privacy``; implement :meth:`_erase_personal_data`)."""
@@ -1117,6 +1120,8 @@ class BaseModel(ClientMethods):
         records._validate_constraints(given | computed)
         if self._name in self.pool.event_interest:
             events.record_create(records)
+        if self.env.transaction.trace is not None:
+            self.env.transaction.trace.append(("create", self._name, records._ids))
         if self._name in self.pool.followed:
             events.record_change(records)
         return records
@@ -1379,6 +1384,8 @@ class BaseModel(ClientMethods):
         self._validate_constraints(set(vals))
         if self._name in self.pool.event_interest:
             events.record_write(self, vals)
+        if self.env.transaction.trace is not None:
+            self.env.transaction.trace.append(("write", self._name, self._ids))
         if self._name in self.pool.followed:
             events.record_change(self)
         return True
@@ -1554,6 +1561,8 @@ class BaseModel(ClientMethods):
             env["sys.audit"]._log_deletion(self)
         if self._name in self.pool.event_interest:
             events.record_unlink(self)
+        if env.transaction.trace is not None:
+            env.transaction.trace.append(("unlink", self._name, self._ids))
         if self._name in self.pool.followed:
             events.record_change(self)
         transaction = env.transaction

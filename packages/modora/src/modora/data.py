@@ -19,7 +19,7 @@ resolved to record ids when the operation runs, anywhere in the values (inside c
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -29,6 +29,7 @@ __all__ = [
     "Call",
     "Command",
     "Delete",
+    "Format",
     "Record",
     "Ref",
     "action",
@@ -45,6 +46,15 @@ class Ref:
     """A reference to the record with external id ``xml_id``, resolved at load time."""
 
     xml_id: str
+
+
+@dataclass(frozen=True, slots=True)
+class Format:
+    """The text ``text`` with ``{0}``, ``{1}`` … replaced by ``values``, references resolved:
+    a view's condition on a record (``Format("industry_id == {0}", [Ref("contact.energy")])``)."""
+
+    text: str
+    values: Sequence[Any] = ()
 
 
 @dataclass(frozen=True, slots=True)

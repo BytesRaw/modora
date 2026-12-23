@@ -6,6 +6,7 @@
 import {
   type Action,
   actionRef,
+  bus,
   call,
   connection,
   findMenuPath,
@@ -20,6 +21,7 @@ import {
   parseSteps,
   rememberScreensOf,
   screenMemory,
+  studioOff,
   ScreenMemoryContext,
   type ScreenProps,
   type SessionInfo,
@@ -32,13 +34,14 @@ import {
   useRefreshSession,
   useSession,
   viewTypes,
+  recordsChanged,
   registry,
   reportUrl,
   runMessage,
   runRecordAction,
 } from "@modora/core";
 import type { Breadcrumb, Drill } from "@modora/views";
-import { useQueries, useQuery } from "@tanstack/react-query";
+import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   createRootRoute,
   createRoute,
@@ -73,6 +76,7 @@ import {
   Popover,
   prefersReducedMotion,
   SegmentedControl,
+  SettingsIcon,
   SidebarIcon,
   SunIcon,
   UserIcon,
@@ -81,6 +85,7 @@ import {
 import { AppIcon, Avatar } from "./avatar";
 import { CompanySwitcher } from "./companies";
 import { Inbox } from "./inbox";
+import { ConfirmIdentity } from "./confirm-identity";
 import { DiscussButton, DiscussLive, DiscussPanel, useDiscussOpen } from "./discuss";
 import { OraButton, OraPanel, useOraOpen } from "./ora";
 import { Login } from "./login";
@@ -98,6 +103,7 @@ interface ActionSearch {
 // Not part of the first page: the views (list, form, kanban…) load with the first record page,
 // the profile when it opens.
 const ActionView = lazy(() => import("@modora/views").then((views) => ({ default: views.ActionView })));
+registry.screens.add("studio.menus", lazy(() => import("./menu-studio")));
 const ProfileDialog = lazy(() => import("./profile").then((profile) => ({ default: profile.ProfileDialog })));
 
 const rootRoute = createRootRoute({ component: () => <Outlet /> });
@@ -167,6 +173,7 @@ export function App() {
   return (
     <SessionProvider value={session} refresh={refresh}>
       <DiscussLive onOpen={openRoom} />
+      <ConfirmIdentity />
       <RouterProvider router={router} context={{}} />
     </SessionProvider>
   );
@@ -184,6 +191,14 @@ function menuTarget(menu: Menu): string | undefined {
 const NO_MENUS: Menu[] = [];
 
 function useMenus() {
+  const client = useQueryClient();
+  // somebody arranged the menus: every open page shows them
+  useEffect(
+    () => bus.subscribe("broadcast", (message) => {
+      if (message.type === "menus/changed") client.invalidateQueries({ queryKey: ["menus"] });
+    }),
+    [client],
+  );
   return useQuery({ queryKey: ["menus"], queryFn: loadMenus, staleTime: Number.POSITIVE_INFINITY });
 }
 
@@ -233,6 +248,7 @@ function SideSection({ menu, active, onPick }: { menu: Menu; active?: number; on
 }
 
 function Sidebar({ app, active, onPick }: { app: Menu; active?: number; onPick: () => void }) {
+  const { studio } = useSession();
   return (
     <aside className="md-sidebar md-glass" aria-label={`${app.name} menu`}>
       <MenuLink target={menuTarget(app)} className="md-sidebar-head" onClick={onPick}>
@@ -245,6 +261,11 @@ function Sidebar({ app, active, onPick }: { app: Menu; active?: number; onPick: 
       <div className="md-sidebar-foot">
         <Logo size={18} />
         <span>Modora</span>
+        {studio && !studioOff() ? (
+          <MenuLink target="arrange-menus" className="md-icon-button md-customize" aria-label="Arrange the menus" title="Arrange the menus" onClick={onPick}>
+            <SettingsIcon size={16} />
+          </MenuLink>
+        ) : null}
       </div>
     </aside>
   );
@@ -771,6 +792,10 @@ function ActionPage() {
       return;
     }
     const opened = { ref: actionRef(resolved), id: drill?.id ?? resolved.res_id ?? null };
+    if (!drill && opened.ref === step.ref && opened.id === step.id && typeof opened.id === "number" && resolved.res_model) {
+      recordsChanged([resolved.res_model]); // the record on the screen: read it again
+      return true;
+    }
     if (drill && !drill.id) {
       // its list, on the records behind a number
       const id = newScreenId();
@@ -789,6 +814,14 @@ function ActionPage() {
   return (
     <Shell path={menuPath} screen={screen} chat={action?.tag === "discuss"} named={actions[0]?.data?.name === menuPath[0]?.name}>
       {menus.error ? <div className="md-error">{errorText(menus.error)}</div> : null}
+      {studioOff() ? (
+        <p className="md-notice md-studio-off" role="status">
+          Screens are shown without the changes made in the studio.{" "}
+          <button type="button" className="md-link" onClick={() => window.location.assign(`${window.location.pathname}?studio=on`)}>
+            Show them
+          </button>
+        </p>
+      ) : null}
       {current?.error ? (
         <div className="md-error" role="alert">
           {errorText(current.error)}

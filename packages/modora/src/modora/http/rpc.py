@@ -23,7 +23,9 @@ from modora.orm import api
 
 __all__ = ["RpcCall", "call_method", "checked_context", "parse_call"]
 
-_INTERNAL_CONTEXT_KEYS = frozenset({"session_id"})
+_INTERNAL_CONTEXT_KEYS = frozenset({"session_id", "module_loading"})
+"""Context keys a client may not set: whose session it is, and that modules are being loaded
+(which skips the audit log)."""
 
 
 class RpcCall(msgspec.Struct, forbid_unknown_fields=True):

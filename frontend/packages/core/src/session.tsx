@@ -21,6 +21,8 @@ export interface SessionInfo {
   tz: string | null;
   db: string | null;
   is_admin: boolean;
+  /** With the studio module: whether the user may change screens for everyone. */
+  studio?: boolean;
   company_id: number | null;
   allowed_companies: { id: number; name: string }[];
   /** The companies the session works with; the first is the current one. */
@@ -142,8 +144,8 @@ export function passkeysSupported(): boolean {
   return typeof window !== "undefined" && typeof window.PublicKeyCredential === "function";
 }
 
-/** Sign in with a passkey kept by the device or a password manager. */
-export async function passkeyLogin(): Promise<SessionInfo> {
+/** The answer of a passkey to a new challenge: what the sign-in and confirm routes take. */
+async function passkeyAnswer(): Promise<{ ticket: string; credential: unknown }> {
   const start = await jsonRequest<{ ticket: string; options: { challenge: string; rpId: string; timeout: number; userVerification: UserVerificationRequirement } }>(
     "/web/session/passkey/challenge",
     {},
@@ -153,7 +155,7 @@ export async function passkeyLogin(): Promise<SessionInfo> {
   })) as PublicKeyCredential | null;
   if (!credential) throw new Error("No passkey was chosen.");
   const response = credential.response as AuthenticatorAssertionResponse;
-  const info = await jsonRequest<SessionInfo>("/web/session/passkey", {
+  return {
     ticket: start.ticket,
     credential: {
       id: credential.id,
@@ -165,9 +167,20 @@ export async function passkeyLogin(): Promise<SessionInfo> {
         userHandle: response.userHandle ? toBase64Url(response.userHandle) : null,
       },
     },
-  });
+  };
+}
+
+/** Sign in with a passkey kept by the device or a password manager. */
+export async function passkeyLogin(): Promise<SessionInfo> {
+  const info = await jsonRequest<SessionInfo>("/web/session/passkey", await passkeyAnswer());
   applySession(info);
   return info;
+}
+
+/** Prove again who is signed in: with a passkey, or the password (and the two-factor code). */
+export async function confirmSession(proof: "passkey" | { password: string; code?: string }): Promise<void> {
+  if (proof === "passkey") await jsonRequest("/web/session/passkey/confirm", await passkeyAnswer());
+  else await jsonRequest("/web/session/confirm", proof);
 }
 
 /** Create a passkey for the current user on this device. */

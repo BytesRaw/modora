@@ -105,8 +105,8 @@ def test_builders_and_shape() -> None:
 
 
 def row(id: int, name: str, arch: Node, inherit_id: int | None = None, mode: str = "primary",
-        priority: int = 16, type: str = "form") -> ViewRow:  # fmt: skip
-    return ViewRow(id, name, type, arch.to_json(), inherit_id, mode, priority)
+        priority: int = 16, type: str = "form", custom: bool = False) -> ViewRow:  # fmt: skip
+    return ViewRow(id, name, type, arch.to_json(), inherit_id, mode, priority, custom)
 
 
 def test_combine_order(registry: Registry) -> None:
@@ -149,6 +149,51 @@ def test_combine_validates_and_blames(registry: Registry) -> None:
     rows[5] = row(5, "loop2.ext", ui.inherit(), 4, "extension")
     del rows[3]
     assert names(combine(rows, 1, registry["shop.order"])) == ["form", "main", "name", "date"]
+
+
+def test_moving_nodes() -> None:
+    result = apply(
+        ui.before(ui.field("name"), ui.move(ui.field("customer_id")), ui.field("date")),
+        ui.after(ui.group(name="totals"), ui.move(ui.group(name="main"))),
+        ui.xpath("//page[@name='lines']")(ui.move(ui.field("amount_total"))),
+    )
+    assert names(result) == [
+        "form", "header", "state", "sheet", "totals", "main", "customer_id", "date", "name",
+        "notebook", "lines", "line_ids", "list", "product", "amount_total",
+    ]  # fmt: skip
+    with pytest.raises(InheritanceError, match="into or beside itself"):
+        apply(ui.inside(ui.group(name="main"), ui.move(ui.group(name="main"))))
+    with pytest.raises(InheritanceError, match="into or beside itself"):
+        apply(ui.after(ui.field("name"), ui.move(ui.group(name="main"))))
+    with pytest.raises(InheritanceError, match="matches no node"):
+        apply(ui.after(ui.field("name"), ui.move(ui.field("gone"))))
+    with pytest.raises(InheritanceError, match="before, after or inside"):
+        check_changes(ui.inherit(ui.replace(ui.field("a"), ui.move(ui.field("b")))), "x")
+
+
+def test_custom_changes_come_last_and_never_break_the_view(registry: Registry) -> None:
+    model = registry["shop.order"]
+    rows = {
+        1: row(1, "shop.form", ui.form(ui.group(ui.field("name"), name="main"))),
+        2: row(2, "mine", ui.inherit(ui.after(ui.field("date"), ui.field("note"))), 1,
+               "extension", priority=1, custom=True),
+        3: row(3, "module", ui.inherit(ui.inside(ui.group(name="main"), ui.field("date"))), 1,
+               "extension", priority=99),
+        4: row(4, "shop.short", ui.inherit(ui.replace(ui.field("date"))), 1),
+    }  # fmt: skip
+    broken: list[Any] = []
+    assert names(combine(rows, 1, model, broken=broken)) == ["form", "main", "name", "date", "note"]
+    # a view derived from the customized one starts from what the modules define
+    assert names(combine(rows, 4, model, broken=broken)) == ["form", "main", "name"]
+    assert broken == []
+    for changes in (
+        ui.inherit(ui.after(ui.field("gone"), ui.field("note"))),
+        ui.inherit(ui.after(ui.field("date"), ui.field("nope"))),
+        ui.inherit(ui.after(ui.field("date"), ui.field("name"))),  # twice in the view
+    ):
+        rows[2] = row(2, "mine", changes, 1, "extension", custom=True)
+        assert names(combine(rows, 1, model, broken=broken)) == ["form", "main", "name", "date"]
+    assert [found.name for found, _reason in broken] == ["mine"] * 3
 
 
 def test_combine_cost() -> None:

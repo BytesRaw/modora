@@ -19,11 +19,12 @@ import logging
 import runpy
 from collections import defaultdict
 from collections.abc import Iterable, Mapping
+from contextvars import ContextVar
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Literal
 
-from modora.data import Call, Delete, Record, Ref
+from modora.data import Call, Delete, Format, Record, Ref
 from modora.orm.commands import Command
 from modora.orm.environment import Environment
 from modora.orm.models import BaseModel
@@ -48,6 +49,16 @@ class _Xid:
     model: str
     res_id: int
     noupdate: bool
+
+
+_loading: ContextVar[str | None] = ContextVar("modora.modules.loading", default=None)
+
+
+def loading_module() -> str | None:
+    """The module whose data files are being loaded in this context, else ``None``: for models
+    that otherwise refuse to be written by code (scripts). Whoever installs a module already
+    runs its Python."""
+    return _loading.get()
 
 
 class DataLoader:
@@ -140,6 +151,8 @@ class DataLoader:
         """``value`` with every :class:`~modora.data.Ref` replaced by its record id."""
         if isinstance(value, Ref):
             return self.ref_id(value.xml_id)
+        if isinstance(value, Format):
+            return value.text.format(*self.resolve(list(value.values)))
         if isinstance(value, BaseModel):
             return value
         if isinstance(value, Mapping):
@@ -376,9 +389,13 @@ def load_files(
     """Run ``operations`` (the module's views), then load ``files`` of ``module`` in order;
     returns the loader (for :meth:`remove_obsolete`)."""
     loader = DataLoader(env, module, mode)
-    for operation in operations:
-        loader.apply(operation)
-    loader.flush()
-    for path in files:
-        loader.load_file(path)
+    token = _loading.set(module)
+    try:
+        for operation in operations:
+            loader.apply(operation)
+        loader.flush()
+        for path in files:
+            loader.load_file(path)
+    finally:
+        _loading.reset(token)
     return loader

@@ -290,3 +290,28 @@ def test_chatter_view(env):
 
     with pytest.raises(ViewError, match=r"mail\.thread"):
         validate(ui.form(ui.chatter()), env.registry["contact.tag"], view="x.y")
+
+
+def test_a_test_email_from_the_settings(env) -> None:
+    admin = env.ref("base.user_admin")
+    admin.email = "admin@example.com"
+    settings = env["sys.settings"].with_user(admin)
+    with SmtpSink() as smtp:
+        page = settings.create({"mail_transport": "smtp", "mail_smtp_host": smtp.host,
+                                "mail_smtp_port": smtp.port, "mail_smtp_encryption": "none",
+                                "mail_default_from": "modora@example.com"})  # fmt: skip
+        page.action_test_email()
+        [sent] = smtp.messages
+    assert "Test email from Modora" in str(sent)
+    assert page.mail_test_result.startswith("Sent to admin@example.com")
+    # nobody listens there any more: said in words, with the error itself behind them
+    with pytest.raises(UserError, match=r"does not answer: .*ConnectionRefusedError"):
+        page.action_test_email()
+    page.mail_transport = "none"
+    with pytest.raises(UserError, match="not sent"):
+        page.action_test_email()
+    admin.email = False
+    with pytest.raises(UserError, match="no email address"):
+        page.action_test_email()
+    with pytest.raises(AccessError):
+        page.with_user(env.ref("base.user_demo")).action_test_email()

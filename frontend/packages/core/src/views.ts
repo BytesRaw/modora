@@ -3,6 +3,7 @@
 
 import type { Action } from "./actions";
 import { call } from "./rpc";
+import { studioOff } from "./studio";
 
 export interface ArchNode {
   tag: string;
@@ -97,5 +98,6 @@ export interface ViewDescription {
 export function loadViews(model: string, types: string[]): Promise<ViewDescription> {
   return call<ViewDescription>(model, "get_views", {
     args: [types.map((type) => [null, type])],
+    ...(studioOff() ? { context: { without_customizations: true } } : {}),
   });
 }

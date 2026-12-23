@@ -7,24 +7,30 @@ agenda.attendee
   ai.group_user                    -
   base.group_admin                 crud
   base.group_public                -
+  base.group_script                cud: [('event_id.user_id', '=', uid)], r: ['|', ('event_id.private', '=', False), ('event_id.attendee_ids.user_id', '=', uid)] | [('event_id.user_id', '=', uid)]
   base.group_user                  cud: [('event_id.user_id', '=', uid)], r: ['|', ('event_id.private', '=', False), ('event_id.attendee_ids.user_id', '=', uid)] | [('event_id.user_id', '=', uid)]
   locale.group_multi_currency      -
+  studio.group_studio              cud: [('event_id.user_id', '=', uid)], r: ['|', ('event_id.private', '=', False), ('event_id.attendee_ids.user_id', '=', uid)] | [('event_id.user_id', '=', uid)]
 agenda.event
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
   base.group_admin                 crud
   base.group_public                -
+  base.group_script                cud: [('user_id', '=', uid)], r: ['|', ('private', '=', False), ('attendee_ids.user_id', '=', uid)] | [('user_id', '=', uid)]
   base.group_user                  cud: [('user_id', '=', uid)], r: ['|', ('private', '=', False), ('attendee_ids.user_id', '=', uid)] | [('user_id', '=', uid)]
   locale.group_multi_currency      -
+  studio.group_studio              cud: [('user_id', '=', uid)], r: ['|', ('private', '=', False), ('attendee_ids.user_id', '=', uid)] | [('user_id', '=', uid)]
 agenda.feed
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
   base.group_admin                 rd
   base.group_public                -
+  base.group_script                rd: [('user_id', '=', uid)]
   base.group_user                  rd: [('user_id', '=', uid)]
   locale.group_multi_currency      -
+  studio.group_studio              rd: [('user_id', '=', uid)]
   hidden fields                    digest (private)
 agenda.feed.link
   (no group)                       -
@@ -32,72 +38,90 @@ agenda.feed.link
   ai.group_user                    -
   base.group_admin                 crud: [('create_uid', '=', uid)]
   base.group_public                -
+  base.group_script                crud: [('create_uid', '=', uid)]
   base.group_user                  crud: [('create_uid', '=', uid)]
   locale.group_multi_currency      -
+  studio.group_studio              crud: [('create_uid', '=', uid)]
 agenda.series
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
   base.group_admin                 crud
   base.group_public                -
+  base.group_script                r: ['|', ('event_ids.private', '=', False), ('event_ids.attendee_ids.user_id', '=', uid)]
   base.group_user                  r: ['|', ('event_ids.private', '=', False), ('event_ids.attendee_ids.user_id', '=', uid)]
   locale.group_multi_currency      -
+  studio.group_studio              r: ['|', ('event_ids.private', '=', False), ('event_ids.attendee_ids.user_id', '=', uid)]
 ai.action
   (no group)                       -
   ai.group_manager                 r: [('user_id', '=', uid)]
   ai.group_user                    r: [('user_id', '=', uid)]
   base.group_admin                 r: [('user_id', '=', uid)]
   base.group_public                -
+  base.group_script                r: [('user_id', '=', uid)]
   base.group_user                  r: [('user_id', '=', uid)]
   locale.group_multi_currency      -
+  studio.group_studio              r: [('user_id', '=', uid)]
 ai.budget
   (no group)                       -
   ai.group_manager                 crud
   ai.group_user                    r: ['|', ('user_id', '=', uid), ('user_id', '=', False)]
   base.group_admin                 crud
   base.group_public                -
+  base.group_script                r: ['|', ('user_id', '=', uid), ('user_id', '=', False)]
   base.group_user                  r: ['|', ('user_id', '=', uid), ('user_id', '=', False)]
   locale.group_multi_currency      -
+  studio.group_studio              r: ['|', ('user_id', '=', uid), ('user_id', '=', False)]
 ai.chat
   (no group)                       -
   ai.group_manager                 crud: [('user_id', '=', uid)]
   ai.group_user                    crud: [('user_id', '=', uid)]
   base.group_admin                 crud: [('user_id', '=', uid)]
   base.group_public                -
+  base.group_script                crud: [('user_id', '=', uid)]
   base.group_user                  crud: [('user_id', '=', uid)]
   locale.group_multi_currency      -
+  studio.group_studio              crud: [('user_id', '=', uid)]
 ai.chat.message
   (no group)                       -
   ai.group_manager                 crud: [('chat_id.user_id', '=', uid)]
   ai.group_user                    crud: [('chat_id.user_id', '=', uid)]
   base.group_admin                 crud: [('chat_id.user_id', '=', uid)]
   base.group_public                -
+  base.group_script                crud: [('chat_id.user_id', '=', uid)]
   base.group_user                  crud: [('chat_id.user_id', '=', uid)]
   locale.group_multi_currency      -
+  studio.group_studio              crud: [('chat_id.user_id', '=', uid)]
 ai.document
   (no group)                       -
   ai.group_manager                 rd
   ai.group_user                    -
   base.group_admin                 rd
   base.group_public                -
+  base.group_script                -
   base.group_user                  -
   locale.group_multi_currency      -
+  studio.group_studio              -
 ai.llm
   (no group)                       -
   ai.group_manager                 crud
   ai.group_user                    r
   base.group_admin                 crud
   base.group_public                -
+  base.group_script                r
   base.group_user                  r
   locale.group_multi_currency      -
+  studio.group_studio              r
 ai.provider
   (no group)                       -
   ai.group_manager                 crud
   ai.group_user                    -
   base.group_admin                 crud
   base.group_public                -
+  base.group_script                -
   base.group_user                  -
   locale.group_multi_currency      -
+  studio.group_studio              -
   hidden fields                    api_key (private)
 ai.run
   (no group)                       -
@@ -105,32 +129,40 @@ ai.run
   ai.group_user                    r: [('user_id', '=', uid)]
   base.group_admin                 r
   base.group_public                -
+  base.group_script                r: [('user_id', '=', uid)]
   base.group_user                  r: [('user_id', '=', uid)]
   locale.group_multi_currency      -
+  studio.group_studio              r: [('user_id', '=', uid)]
 auth.group
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
   base.group_admin                 crud
   base.group_public                -
+  base.group_script                r
   base.group_user                  r
   locale.group_multi_currency      -
+  studio.group_studio              r
 auth.oidc_identity
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
   base.group_admin                 crud
   base.group_public                -
+  base.group_script                rd: [('user_id', '=', uid)]
   base.group_user                  rd: [('user_id', '=', uid)]
   locale.group_multi_currency      -
+  studio.group_studio              rd: [('user_id', '=', uid)]
 auth.oidc_provider
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
   base.group_admin                 crud
   base.group_public                -
+  base.group_script                -
   base.group_user                  -
   locale.group_multi_currency      -
+  studio.group_studio              -
   hidden fields                    client_secret (private)
 auth.passkey
   (no group)                       -
@@ -138,25 +170,41 @@ auth.passkey
   ai.group_user                    -
   base.group_admin                 rud
   base.group_public                -
+  base.group_script                rud: [('user_id', '=', uid)]
   base.group_user                  rud: [('user_id', '=', uid)]
   locale.group_multi_currency      -
+  studio.group_studio              rud: [('user_id', '=', uid)]
   hidden fields                    public_key (private)
+auth.rights
+  (no group)                       -
+  ai.group_manager                 -
+  ai.group_user                    -
+  base.group_admin                 crud
+  base.group_public                -
+  base.group_script                -
+  base.group_user                  -
+  locale.group_multi_currency      -
+  studio.group_studio              -
 auth.throttle
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
   base.group_admin                 -
   base.group_public                -
+  base.group_script                -
   base.group_user                  -
   locale.group_multi_currency      -
+  studio.group_studio              -
 auth.token
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
   base.group_admin                 -
   base.group_public                -
+  base.group_script                -
   base.group_user                  -
   locale.group_multi_currency      -
+  studio.group_studio              -
   hidden fields                    data (private), token_hash (private)
 auth.user
   (no group)                       -
@@ -164,8 +212,10 @@ auth.user
   ai.group_user                    -
   base.group_admin                 crud
   base.group_public                -
+  base.group_script                r
   base.group_user                  r
   locale.group_multi_currency      -
+  studio.group_studio              r
   hidden fields                    password_hash (private), totp_last_step (private), totp_pending (private), totp_secret (private)
 contact.address
   (no group)                       -
@@ -173,272 +223,380 @@ contact.address
   ai.group_user                    -
   base.group_admin                 crud
   base.group_public                -
+  base.group_script                crud
   base.group_user                  crud
   locale.group_multi_currency      -
+  studio.group_studio              crud
 contact.bank_account
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
   base.group_admin                 crud
   base.group_public                -
+  base.group_script                crud
   base.group_user                  crud
   locale.group_multi_currency      -
+  studio.group_studio              crud
 contact.contact
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
   base.group_admin                 crud
   base.group_public                -
+  base.group_script                crud
   base.group_user                  crud
   locale.group_multi_currency      -
+  studio.group_studio              crud
 contact.industry
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
   base.group_admin                 crud
   base.group_public                -
+  base.group_script                r
   base.group_user                  r
   locale.group_multi_currency      -
+  studio.group_studio              r
 contact.merge
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
   base.group_admin                 crud
   base.group_public                -
+  base.group_script                crud
   base.group_user                  crud
   locale.group_multi_currency      -
+  studio.group_studio              crud
 contact.tag
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
   base.group_admin                 crud
   base.group_public                -
+  base.group_script                r
   base.group_user                  r
   locale.group_multi_currency      -
+  studio.group_studio              r
 discuss.member
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
   base.group_admin                 r: [('room_id.member_ids.user_id', '=', uid)]
   base.group_public                -
+  base.group_script                r: [('room_id.member_ids.user_id', '=', uid)]
   base.group_user                  r: [('room_id.member_ids.user_id', '=', uid)]
   locale.group_multi_currency      -
+  studio.group_studio              r: [('room_id.member_ids.user_id', '=', uid)]
 discuss.message
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
   base.group_admin                 r: [('room_id.member_ids.user_id', '=', uid)]
   base.group_public                -
+  base.group_script                r: [('room_id.member_ids.user_id', '=', uid)]
   base.group_user                  r: [('room_id.member_ids.user_id', '=', uid)]
   locale.group_multi_currency      -
+  studio.group_studio              r: [('room_id.member_ids.user_id', '=', uid)]
 discuss.reaction
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
   base.group_admin                 r: [('message_id.room_id.member_ids.user_id', '=', uid)]
   base.group_public                -
+  base.group_script                r: [('message_id.room_id.member_ids.user_id', '=', uid)]
   base.group_user                  r: [('message_id.room_id.member_ids.user_id', '=', uid)]
   locale.group_multi_currency      -
+  studio.group_studio              r: [('message_id.room_id.member_ids.user_id', '=', uid)]
 discuss.reference
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
   base.group_admin                 r: [('message_id.room_id.member_ids.user_id', '=', uid)]
   base.group_public                -
+  base.group_script                r: [('message_id.room_id.member_ids.user_id', '=', uid)]
   base.group_user                  r: [('message_id.room_id.member_ids.user_id', '=', uid)]
   locale.group_multi_currency      -
+  studio.group_studio              r: [('message_id.room_id.member_ids.user_id', '=', uid)]
 discuss.room
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
   base.group_admin                 r: ['|', ('member_ids.user_id', '=', uid), '&', ('kind', '=', 'open'), '&', '|', ('company_id', '=', False), ('company_id', 'in', company_ids), '|', ('group_ids', '=', False), ('group_ids', 'in', group_ids)]
   base.group_public                -
+  base.group_script                r: ['|', ('member_ids.user_id', '=', uid), '&', ('kind', '=', 'open'), '&', '|', ('company_id', '=', False), ('company_id', 'in', company_ids), '|', ('group_ids', '=', False), ('group_ids', 'in', group_ids)]
   base.group_user                  r: ['|', ('member_ids.user_id', '=', uid), '&', ('kind', '=', 'open'), '&', '|', ('company_id', '=', False), ('company_id', 'in', company_ids), '|', ('group_ids', '=', False), ('group_ids', 'in', group_ids)]
   locale.group_multi_currency      -
+  studio.group_studio              r: ['|', ('member_ids.user_id', '=', uid), '&', ('kind', '=', 'open'), '&', '|', ('company_id', '=', False), ('company_id', 'in', company_ids), '|', ('group_ids', '=', False), ('group_ids', 'in', group_ids)]
 locale.country
   (no group)                       r
   ai.group_manager                 r
   ai.group_user                    r
   base.group_admin                 crud
   base.group_public                r
+  base.group_script                r
   base.group_user                  r
   locale.group_multi_currency      r
+  studio.group_studio              r
 locale.country.state
   (no group)                       r
   ai.group_manager                 r
   ai.group_user                    r
   base.group_admin                 crud
   base.group_public                r
+  base.group_script                r
   base.group_user                  r
   locale.group_multi_currency      r
+  studio.group_studio              r
 locale.currency
   (no group)                       r
   ai.group_manager                 r
   ai.group_user                    r
   base.group_admin                 crud
   base.group_public                r
+  base.group_script                r
   base.group_user                  r
   locale.group_multi_currency      r
+  studio.group_studio              r
 locale.currency.rate
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
   base.group_admin                 crud
   base.group_public                -
+  base.group_script                r
   base.group_user                  r
   locale.group_multi_currency      -
+  studio.group_studio              r
 mail.activity
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
   base.group_admin                 crud
   base.group_public                -
+  base.group_script                crud: ['|', ('user_id', '=', uid), ('create_uid', '=', uid)]
   base.group_user                  crud: ['|', ('user_id', '=', uid), ('create_uid', '=', uid)]
   locale.group_multi_currency      -
+  studio.group_studio              crud: ['|', ('user_id', '=', uid), ('create_uid', '=', uid)]
 mail.activity.kind
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
   base.group_admin                 crud
   base.group_public                -
+  base.group_script                r
   base.group_user                  r
   locale.group_multi_currency      -
+  studio.group_studio              r
 mail.cadence
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
   base.group_admin                 crud
   base.group_public                -
+  base.group_script                r
   base.group_user                  r
   locale.group_multi_currency      -
+  studio.group_studio              r
 mail.cadence.step
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
   base.group_admin                 crud
   base.group_public                -
+  base.group_script                r
   base.group_user                  r
   locale.group_multi_currency      -
+  studio.group_studio              r
 mail.follower
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
   base.group_admin                 crud
   base.group_public                -
+  base.group_script                -
   base.group_user                  -
   locale.group_multi_currency      -
+  studio.group_studio              -
 mail.inbox
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
   base.group_admin                 crud
   base.group_public                -
+  base.group_script                r: [('user_id', '=', uid)]
   base.group_user                  r: [('user_id', '=', uid)]
   locale.group_multi_currency      -
+  studio.group_studio              r: [('user_id', '=', uid)]
 mail.message
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
   base.group_admin                 crud
   base.group_public                -
+  base.group_script                r: [('author_id', '=', uid)]
   base.group_user                  r: [('author_id', '=', uid)]
   locale.group_multi_currency      -
+  studio.group_studio              r: [('author_id', '=', uid)]
 mail.message.change
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
   base.group_admin                 crud
   base.group_public                -
+  base.group_script                -
   base.group_user                  -
   locale.group_multi_currency      -
+  studio.group_studio              -
 mail.route
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
   base.group_admin                 crud
   base.group_public                -
+  base.group_script                r
   base.group_user                  r
   locale.group_multi_currency      -
+  studio.group_studio              r
 mail.template
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
   base.group_admin                 crud
   base.group_public                -
+  base.group_script                r
   base.group_user                  r
   locale.group_multi_currency      -
+  studio.group_studio              r
 org.company
   (no group)                       r
   ai.group_manager                 r
   ai.group_user                    r
   base.group_admin                 crud
   base.group_public                r
+  base.group_script                r
   base.group_user                  r
   locale.group_multi_currency      r
+  studio.group_studio              r
 org.schedule
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
   base.group_admin                 crud
   base.group_public                -
+  base.group_script                r
   base.group_user                  r
   locale.group_multi_currency      -
+  studio.group_studio              r
 org.schedule.holiday
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
   base.group_admin                 crud
   base.group_public                -
+  base.group_script                r
   base.group_user                  r
   locale.group_multi_currency      -
+  studio.group_studio              r
 org.schedule.hours
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
   base.group_admin                 crud
   base.group_public                -
+  base.group_script                r
   base.group_user                  r
   locale.group_multi_currency      -
+  studio.group_studio              r
 org.team
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
   base.group_admin                 crud
   base.group_public                -
+  base.group_script                r
   base.group_user                  r
   locale.group_multi_currency      -
+  studio.group_studio              r
 org.team.member
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
   base.group_admin                 crud
   base.group_public                -
+  base.group_script                r
   base.group_user                  r
   locale.group_multi_currency      -
+  studio.group_studio              r
+studio.customization
+  (no group)                       -
+  ai.group_manager                 -
+  ai.group_user                    -
+  base.group_admin                 r
+  base.group_public                -
+  base.group_script                -
+  base.group_user                  -
+  locale.group_multi_currency      -
+  studio.group_studio              r
+studio.export
+  (no group)                       -
+  ai.group_manager                 -
+  ai.group_user                    -
+  base.group_admin                 crud
+  base.group_public                -
+  base.group_script                -
+  base.group_user                  -
+  locale.group_multi_currency      -
+  studio.group_studio              -
+studio.menu
+  (no group)                       -
+  ai.group_manager                 -
+  ai.group_user                    -
+  base.group_admin                 r
+  base.group_public                -
+  base.group_script                -
+  base.group_user                  -
+  locale.group_multi_currency      -
+  studio.group_studio              r
+studio.version
+  (no group)                       -
+  ai.group_manager                 -
+  ai.group_user                    -
+  base.group_admin                 r
+  base.group_public                -
+  base.group_script                -
+  base.group_user                  -
+  locale.group_multi_currency      -
+  studio.group_studio              r
 sys.access
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
   base.group_admin                 crud
   base.group_public                -
+  base.group_script                -
   base.group_user                  -
   locale.group_multi_currency      -
+  studio.group_studio              -
 sys.action
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
   base.group_admin                 crud
   base.group_public                -
+  base.group_script                r: ['|', ('group_ids', '=', False), ('group_ids', 'in', group_ids)]
   base.group_user                  r: ['|', ('group_ids', '=', False), ('group_ids', 'in', group_ids)]
   locale.group_multi_currency      -
+  studio.group_studio              r: ['|', ('group_ids', '=', False), ('group_ids', 'in', group_ids)]
 sys.api_key
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
   base.group_admin                 crud
   base.group_public                -
+  base.group_script                crud: [('user_id', '=', uid)]
   base.group_user                  crud: [('user_id', '=', uid)]
   locale.group_multi_currency      -
+  studio.group_studio              crud: [('user_id', '=', uid)]
   hidden fields                    key_hash (private)
 sys.attachment
   (no group)                       -
@@ -446,32 +604,40 @@ sys.attachment
   ai.group_user                    -
   base.group_admin                 crud
   base.group_public                -
+  base.group_script                cud: [('create_uid', '=', uid)], r
   base.group_user                  cud: [('create_uid', '=', uid)], r
   locale.group_multi_currency      -
+  studio.group_studio              cud: [('create_uid', '=', uid)], r
 sys.audit
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
   base.group_admin                 r
   base.group_public                -
+  base.group_script                -
   base.group_user                  -
   locale.group_multi_currency      -
+  studio.group_studio              -
 sys.automation_action
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
   base.group_admin                 crud
   base.group_public                -
+  base.group_script                -
   base.group_user                  -
   locale.group_multi_currency      -
+  studio.group_studio              -
 sys.automation_rule
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
   base.group_admin                 crud
   base.group_public                -
+  base.group_script                -
   base.group_user                  -
   locale.group_multi_currency      -
+  studio.group_studio              -
   hidden fields                    secret (base.group_admin), token (base.group_admin)
 sys.automation_run
   (no group)                       -
@@ -479,104 +645,140 @@ sys.automation_run
   ai.group_user                    -
   base.group_admin                 crud
   base.group_public                -
+  base.group_script                -
   base.group_user                  -
   locale.group_multi_currency      -
+  studio.group_studio              -
 sys.bus
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
   base.group_admin                 -
   base.group_public                -
+  base.group_script                -
   base.group_user                  -
   locale.group_multi_currency      -
+  studio.group_studio              -
 sys.config
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
   base.group_admin                 crud
   base.group_public                -
+  base.group_script                -
   base.group_user                  -
   locale.group_multi_currency      -
+  studio.group_studio              -
 sys.cron
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
   base.group_admin                 crud
   base.group_public                -
+  base.group_script                -
   base.group_user                  -
   locale.group_multi_currency      -
+  studio.group_studio              -
 sys.custom_field
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
   base.group_admin                 crud
   base.group_public                -
+  base.group_script                r
   base.group_user                  r
   locale.group_multi_currency      -
+  studio.group_studio              r
+sys.error
+  (no group)                       -
+  ai.group_manager                 -
+  ai.group_user                    -
+  base.group_admin                 r
+  base.group_public                -
+  base.group_script                -
+  base.group_user                  -
+  locale.group_multi_currency      -
+  studio.group_studio              -
 sys.event
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
   base.group_admin                 crud
   base.group_public                -
+  base.group_script                -
   base.group_user                  -
   locale.group_multi_currency      -
+  studio.group_studio              -
 sys.external_id
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
   base.group_admin                 crud
   base.group_public                -
+  base.group_script                r
   base.group_user                  r
   locale.group_multi_currency      -
+  studio.group_studio              r
 sys.field_default
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
   base.group_admin                 crud
   base.group_public                -
+  base.group_script                crud: [('user_id', '=', uid)]
   base.group_user                  crud: [('user_id', '=', uid)]
   locale.group_multi_currency      -
+  studio.group_studio              crud: [('user_id', '=', uid)]
 sys.import
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
   base.group_admin                 crud: [('create_uid', '=', uid)]
   base.group_public                -
+  base.group_script                crud: [('create_uid', '=', uid)]
   base.group_user                  crud: [('create_uid', '=', uid)]
   locale.group_multi_currency      -
+  studio.group_studio              crud: [('create_uid', '=', uid)]
 sys.job
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
   base.group_admin                 crud
   base.group_public                -
+  base.group_script                r: [('user_id', '=', uid)]
   base.group_user                  r: [('user_id', '=', uid)]
   locale.group_multi_currency      -
+  studio.group_studio              r: [('user_id', '=', uid)]
 sys.lang
   (no group)                       r
   ai.group_manager                 r
   ai.group_user                    r
   base.group_admin                 crud
   base.group_public                r
+  base.group_script                r
   base.group_user                  r
   locale.group_multi_currency      r
+  studio.group_studio              r
 sys.menu
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
   base.group_admin                 crud
   base.group_public                -
+  base.group_script                r
   base.group_user                  r
   locale.group_multi_currency      -
+  studio.group_studio              r
 sys.model
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
   base.group_admin                 r
   base.group_public                -
+  base.group_script                r
   base.group_user                  r
   locale.group_multi_currency      -
+  studio.group_studio              r
   hidden fields                    access_ids (base.group_admin), custom_field_ids (base.group_admin), record_count (base.group_admin), rule_ids (base.group_admin), takes_custom_fields (base.group_admin), view_ids (base.group_admin)
 sys.model.field
   (no group)                       -
@@ -584,56 +786,90 @@ sys.model.field
   ai.group_user                    -
   base.group_admin                 r
   base.group_public                -
+  base.group_script                r
   base.group_user                  r
   locale.group_multi_currency      -
+  studio.group_studio              r
 sys.module
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
   base.group_admin                 crud
   base.group_public                -
+  base.group_script                -
   base.group_user                  -
   locale.group_multi_currency      -
+  studio.group_studio              -
 sys.module.dependency
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
   base.group_admin                 crud
   base.group_public                -
+  base.group_script                -
   base.group_user                  -
   locale.group_multi_currency      -
+  studio.group_studio              -
 sys.presence
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
   base.group_admin                 r
   base.group_public                -
+  base.group_script                r
   base.group_user                  r
   locale.group_multi_currency      -
+  studio.group_studio              r
 sys.saved_search
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
   base.group_admin                 crud
   base.group_public                -
+  base.group_script                cud: [('user_id', '=', uid)], r: ['|', ('user_id', '=', uid), ('user_id', '=', False)]
   base.group_user                  cud: [('user_id', '=', uid)], r: ['|', ('user_id', '=', uid), ('user_id', '=', False)]
   locale.group_multi_currency      -
+  studio.group_studio              cud: [('user_id', '=', uid)], r: ['|', ('user_id', '=', uid), ('user_id', '=', False)]
+sys.script
+  (no group)                       -
+  ai.group_manager                 -
+  ai.group_user                    -
+  base.group_admin                 r
+  base.group_public                -
+  base.group_script                cru
+  base.group_user                  -
+  locale.group_multi_currency      -
+  studio.group_studio              -
+sys.script_version
+  (no group)                       -
+  ai.group_manager                 -
+  ai.group_user                    -
+  base.group_admin                 r
+  base.group_public                -
+  base.group_script                r
+  base.group_user                  -
+  locale.group_multi_currency      -
+  studio.group_studio              -
 sys.sequence
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
   base.group_admin                 crud
   base.group_public                -
+  base.group_script                r
   base.group_user                  r
   locale.group_multi_currency      -
+  studio.group_studio              r
 sys.session
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
   base.group_admin                 crud
   base.group_public                -
+  base.group_script                rd: [('user_id', '=', uid)]
   base.group_user                  rd: [('user_id', '=', uid)]
   locale.group_multi_currency      -
+  studio.group_studio              rd: [('user_id', '=', uid)]
   hidden fields                    token_hash (private)
 sys.settings
   (no group)                       -
@@ -641,32 +877,40 @@ sys.settings
   ai.group_user                    -
   base.group_admin                 crud
   base.group_public                -
+  base.group_script                -
   base.group_user                  -
   locale.group_multi_currency      -
+  studio.group_studio              -
 sys.user_setting
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
   base.group_admin                 crud: [('user_id', '=', uid)]
   base.group_public                -
+  base.group_script                crud: [('user_id', '=', uid)]
   base.group_user                  crud: [('user_id', '=', uid)]
   locale.group_multi_currency      -
+  studio.group_studio              crud: [('user_id', '=', uid)]
 sys.view
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
   base.group_admin                 crud
   base.group_public                -
+  base.group_script                r
   base.group_user                  r
   locale.group_multi_currency      -
+  studio.group_studio              r
 sys.webhook
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
   base.group_admin                 crud
   base.group_public                -
+  base.group_script                -
   base.group_user                  -
   locale.group_multi_currency      -
+  studio.group_studio              -
   hidden fields                    secret (base.group_admin)
 sys.webhook.delivery
   (no group)                       -
@@ -674,14 +918,18 @@ sys.webhook.delivery
   ai.group_user                    -
   base.group_admin                 crud
   base.group_public                -
+  base.group_script                -
   base.group_user                  -
   locale.group_multi_currency      -
+  studio.group_studio              -
 sys.webhook.inbound
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
   base.group_admin                 crud
   base.group_public                -
+  base.group_script                -
   base.group_user                  -
   locale.group_multi_currency      -
+  studio.group_studio              -
   hidden fields                    secret (base.group_admin), token (base.group_admin)

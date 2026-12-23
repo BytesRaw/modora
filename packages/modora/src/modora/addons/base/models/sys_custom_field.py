@@ -104,11 +104,18 @@ class SysCustomField(models.Model):
                 raise ValidationError(f"Custom field {row.string}: choose the linked model.")
 
     # ------------------------------------------------------------ changes
+    @api.private
+    def _name_for(self, label: str) -> str:
+        """The technical name made from a label."""
+        slug = re.sub(r"[^a-z0-9]+", "_", label.lower()).strip("_")
+        if not slug[:1].isalpha():
+            slug = f"field_{slug}".strip("_")  # a label in another script, or a number
+        return f"{cf.PREFIX}{slug}"[:63]
+
     def create(self, vals_list: Any) -> Any:
         for vals in vals_list:
             if not vals.get("name") and vals.get("string"):
-                slug = re.sub(r"[^a-z0-9]+", "_", str(vals["string"]).lower()).strip("_")
-                vals["name"] = f"{cf.PREFIX}{slug or 'field'}"[:63]
+                vals["name"] = self._name_for(str(vals["string"]))
             if vals.get("field_type") != "many2one":
                 vals["relation"] = False
         rows = super().create(vals_list)

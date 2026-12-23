@@ -6,6 +6,43 @@ public APIs and a patch version (0.x.y) only fixes bugs.
 
 ## [Unreleased]
 
+### Fixed
+- A button of a record opened in a dialog can answer with an action, and an action that opens the
+  record already on the screen reads it again.
+- A bus message sent while the server was answering a page's subscription could be lost.
+- The chat's unread count could miss a message that arrived while the list of rooms was loading.
+- `modora module upgrade shop` also upgrades the modules depending on `shop`: what they change in
+  its records was overwritten until they were upgraded themselves.
+- A search view may name a custom field, and a filter with a domain on a field that does not exist
+  is refused when the view is saved.
+
+### Added
+- **Studio, the layer of changes** (P18.5): the built-in `studio` addon keeps what the group
+  *Customize screens* changes on a view as one extension applied after every module's, with
+  versions, undo and *Back to the original*. An upgrade never fails because of a customization:
+  what no longer fits is left out and administrators are told. `?studio=off` in the address shows
+  every screen as the modules define it.
+- **Customize a form in the browser** (P18.6): drag fields, groups and tabs, add existing fields or
+  new ones, change labels, help, widgets and when something is hidden, read-only or required,
+  remove and bring back; by pointer or keyboard, as a draft until *Save*. Open pages of other
+  users show the change at once.
+- **Customize lists, boards and searches** (P18.7): columns with their order, totals and first
+  sorting; the fields of a card and what the board's columns stand for; the fields, filters and
+  groupings of the search.
+- **Arrange menus** (P18.7): rename, move, hide, limit to groups, and make new menus that open the
+  records matching rules. Changes are put on top of the modules' menus and survive upgrades.
+- **Export customizations** (P18.8), in Settings and as `modora studio export`: custom fields,
+  screens, actions, automation rules and menus (scripts on request) as a normal addon, without
+  database ids. `modora.data.Format` puts references into a text, such as a view's condition.
+- **Errors in Settings** (P18.9): failed requests, jobs that gave up and errors of the browser,
+  equal ones as one line with a count, the module, what to do and the trace; kept 30 days.
+- **Rights of a user** (P18.9): what somebody may do with a model or one record, through which
+  group, and which access rule says so.
+- *Send a test email* in the email settings, which says in words why it failed.
+- Guides: administrators' ([Shape Modora from the app](https://github.com/BytesRaw/modora/blob/main/docs/guide/shaping.md))
+  and developers' (*Modules people customize*).
+- `ui.move(target)` in an inheriting view puts a node that is already there somewhere else.
+
 ### Changed
 - The chatter has a shaded panel of its own, beside the form or below it, and its message box
   stands out from the form's fields. On phones its three buttons fit side by side.
@@ -197,6 +234,13 @@ public APIs and a patch version (0.x.y) only fixes bugs.
   records, run as the user or as the system. `sys.action` of type `server` holds them
   (`run(ids)`, `matching_actions`), `get_views` offers them as `record_actions`, and
   `sys.automation_run` logs each run.
+- **Scripts** (P18.4): Python written in the client, as a step of an action or an automation
+  rule or as a scheduled action, with a time limit, versions and *Try it*, which shows what would
+  change and undoes it. Off unless the server's configuration has `allow_scripts = true`, and
+  written only by members of *Write scripts* shortly after signing in.
+- **Signing in again for what matters** (P18.4): code can ask that the user proved who they are
+  within ten minutes (`require_confirmation`, `ConfirmIdentity`); the client asks for the
+  password, or a passkey, and repeats the call.
 - **Discuss, team chat** (P17): the built-in `discuss` app with open rooms, rooms by invitation
   and direct chats; mentions, answers, reactions, files, pinned messages, drafts and search;
   records shown as cards to those who may read them; who is online and who is typing; and per

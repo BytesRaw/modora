@@ -12,4 +12,5 @@ export * from "./screen";
 export * from "./shell";
 export * from "./session";
 export * from "./settings";
+export * from "./studio";
 export * from "./views";

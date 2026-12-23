@@ -7,6 +7,7 @@
 ``POST /web/session/password``              ``{token, password}``: choose the password (once)
 ``POST /web/session/passkey/challenge``     a challenge to sign in with a passkey
 ``POST /web/session/passkey``               ``{ticket, credential}``: sign in with a passkey
+``POST /web/session/passkey/confirm``       (signed in) the same, to confirm the session
 ``POST /web/session/passkey/new``           (signed in) options to create a passkey
 ``POST /web/session/passkey/register``      (signed in) ``{ticket, name, credential}``: store it
 ``GET /web/session/providers``              the OpenID Connect providers, for the login page
@@ -101,9 +102,8 @@ class Account(Controller):
             "userVerification": "preferred",
         }}  # fmt: skip
 
-    @route("/web/session/passkey", type="json", auth="public", methods=["POST"], csrf=False)
-    def passkey_login(self, ticket: str = "", credential: Any = None) -> dict[str, Any]:
-        root = root_env()
+    def _passkey_user(self, root: Any, ticket: str, credential: Any) -> Any:
+        """The user whose passkey answered the challenge of ``ticket``."""
         keys = throttle_keys(addr=request.remote_addr)
         check_throttle(root, keys)
         rp_id, origin = relying_party(root)
@@ -125,7 +125,23 @@ class Account(Controller):
         from modora.orm import fields
 
         passkey.write({"sign_count": count, "last_used": fields.Datetime.now()})
-        return open_session(root, passkey.user_id.id)
+        return passkey.user_id
+
+    @route("/web/session/passkey", type="json", auth="public", methods=["POST"], csrf=False)
+    def passkey_login(self, ticket: str = "", credential: Any = None) -> dict[str, Any]:
+        root = root_env()
+        return open_session(root, self._passkey_user(root, ticket, credential).id)
+
+    @route("/web/session/passkey/confirm", type="json", auth="user", methods=["POST"])
+    def passkey_confirm(self, ticket: str = "", credential: Any = None) -> bool:
+        """Prove again who is signed in (``/web/session/confirm``), with a passkey."""
+        if request.session is None:
+            raise BadRequest("Only browser sessions are confirmed.")
+        root = root_env()
+        if self._passkey_user(root, ticket, credential).id != request.uid:
+            raise Forbidden("This passkey belongs to somebody else.")
+        root["sys.session"].browse(request.session.id)._confirm()
+        return True
 
     @route("/web/session/passkey/new", type="json", auth="user", methods=["POST"])
     def passkey_new(self) -> dict[str, Any]:

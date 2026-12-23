@@ -1,0 +1,5 @@
+id,name,model,group_id,operations,domain
+access_customization,Customizations: read,studio.customization,group_studio,r,
+access_menu,Changed menus: read,studio.menu,group_studio,r,
+access_version,Customization versions: read,studio.version,group_studio,r,
+access_export,Export customizations,studio.export,base.group_admin,crud,

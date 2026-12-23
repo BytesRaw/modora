@@ -57,10 +57,10 @@ export default defineConfig({
   use: { baseURL: `http://127.0.0.1:${port}`, trace: "retain-on-failure" },
   webServer: {
     // only the test database: a PostgreSQL server may hold others
-    env: { MODORA_DBFILTER: pgUrl ? `^${new URL(pgUrl).pathname.slice(1)}$` : ".*", MODORA_DATA_DIR: dataDir },
+    env: { MODORA_DBFILTER: pgUrl ? `^${new URL(pgUrl).pathname.slice(1)}$` : ".*", MODORA_DATA_DIR: dataDir, MODORA_ALLOW_SCRIPTS: "true" },
     // --no-build: the client under test is the one `pnpm build` (or CI) produced
     command:
-      `${modora} db init -d '${db}' -i contact -i widget_example -i shop -i ai -i agenda -i discuss --with-demo --admin-password admin && ` +
+      `${modora} db init -d '${db}' -i contact -i widget_example -i shop -i ai -i agenda -i discuss -i studio --with-demo --admin-password admin && ` +
       `echo '${mailSetup}' | ${modora} shell -d '${db}' && ` +
       `${modora} run -d '${db}' --no-build --job-workers 1 --host 127.0.0.1 --port ${port}`,
     url: `http://127.0.0.1:${port}/web/health`,

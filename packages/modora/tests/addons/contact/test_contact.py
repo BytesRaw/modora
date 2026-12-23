@@ -76,7 +76,8 @@ def test_views_and_menus(env):
     assert names.index("Contacts") < names.index("Settings")
     settings = next(menu for menu in menus if menu["name"] == "Settings")
     assert [m["name"] for m in settings["children"]] == [
-        "General settings", "Users & Companies", "Modules", "Localization", "Automation", "Technical",
+        "General settings", "Users & Companies", "Modules", "Localization", "Automation", "Errors",
+        "Technical",
     ]  # fmt: skip
     action = env["sys.action"].load_action("contact.action_contacts")
     assert action["view_mode"] == "kanban,list,form"
