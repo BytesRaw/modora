@@ -239,6 +239,9 @@ action failed, the error (the batch's changes are then undone). A run is *partly
 action left some records out and said why (Ora gave no valid answer for them, or a budget ran
 out); what it did is kept.
 
+To run the same actions by hand, on the records someone selects or has open, make an action on
+records instead: see [](shaping.md#actions-on-records).
+
 A rule's own changes may trigger rules again, but never itself: a rule that sets a field it
 watches runs once, and the second time is logged as stopped by the **loop guard**. The same
 holds through other rules (A changes what B watches, B changes what A watches), and a chain

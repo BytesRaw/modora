@@ -367,3 +367,74 @@
     flex-shrink: 0; /* the bar scrolls; its buttons keep their labels */
   }
 }
+
+/* developer details: the technical name of what is on the screen */
+.md-developer-field {
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+  min-width: 0;
+}
+.md-developer-value {
+  flex: 1;
+  min-width: 0;
+}
+.md-developer-button {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  margin-top: 6px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--md-radius-full);
+  background: none;
+  color: var(--md-subtle);
+  cursor: pointer;
+}
+.md-breadcrumbs .md-developer-button {
+  margin-top: 0;
+}
+.md-developer-button:hover,
+.md-developer-button[data-state="open"] {
+  background: var(--md-fill);
+  color: var(--md-text);
+}
+.md-developer {
+  max-width: min(420px, 92vw);
+  padding: 12px 16px;
+  font-size: var(--md-text-sm);
+}
+.md-developer dl,
+.md-details {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 6px 16px;
+  margin: 0;
+}
+.md-developer dl > div {
+  display: contents;
+}
+.md-developer dt,
+.md-details dt {
+  color: var(--md-subtle);
+}
+.md-developer dd,
+.md-details dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.md-developer-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--md-accent-text, var(--md-accent));
+  font: inherit;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.md-developer-link:hover {
+  text-decoration: underline;
+}

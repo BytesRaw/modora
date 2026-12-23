@@ -429,7 +429,7 @@ sys.action
   ai.group_user                    -
   base.group_admin                 crud
   base.group_public                -
-  base.group_user                  r
+  base.group_user                  r: ['|', ('group_ids', '=', False), ('group_ids', 'in', group_ids)]
   locale.group_multi_currency      -
 sys.api_key
   (no group)                       -
@@ -573,15 +573,16 @@ sys.model
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
-  base.group_admin                 crud
+  base.group_admin                 r
   base.group_public                -
   base.group_user                  r
   locale.group_multi_currency      -
+  hidden fields                    access_ids (base.group_admin), custom_field_ids (base.group_admin), record_count (base.group_admin), rule_ids (base.group_admin), takes_custom_fields (base.group_admin), view_ids (base.group_admin)
 sys.model.field
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
-  base.group_admin                 crud
+  base.group_admin                 r
   base.group_public                -
   base.group_user                  r
   locale.group_multi_currency      -

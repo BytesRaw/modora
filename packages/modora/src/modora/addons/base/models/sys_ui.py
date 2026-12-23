@@ -1,12 +1,24 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Menus and window actions (stored by data files; the web client reads them)."""
+"""Menus and actions (stored by data files; the web client reads them).
+
+A **window** action opens the records of a model. A **server** action is *an action on
+records*: typed steps (``sys.automation_action``, those of automation rules), or a public
+method, that the *Actions* menu of a model's lists and forms offers to the users of its groups.
+:meth:`SysAction.run` runs it once on the whole selection in a savepoint, with the user's
+rights unless ``run_as`` says otherwise, and logs it in ``sys.automation_run``.
+"""
 
 from __future__ import annotations
 
+import logging
 import re
+import time
 from typing import Any
 
-from modora.exceptions import MissingError, ValidationError
+from modora import ui, view
+from modora.addons.base.models.sys_automation import as_domain, check_condition
+from modora.db.errors import is_retryable
+from modora.exceptions import AccessError, MissingError, UserError, ValidationError
 from modora.orm import api, fields, models
 from modora.tools.expr import ExpressionError, safe_eval
 
@@ -17,6 +29,7 @@ ACTION_TYPES = [
     ("server", "Server"),
     ("report", "Report"),
 ]
+_logger = logging.getLogger(__name__)
 REPORT_FORMATS = {"pdf": "application/pdf", "html": "text/html; charset=utf-8"}
 
 #: First segments of ``/web/...`` addresses that are not client addresses (server routes, and
@@ -24,6 +37,16 @@ REPORT_FORMATS = {"pdf": "application/pdf", "html": "text/html; charset=utf-8"}
 RESERVED_PATHS = frozenset({"static", "content", "session", "database", "upload", "health", "new"})
 _PATH = re.compile(r"[a-z][a-z0-9_-]*")
 _ID_PATH = re.compile(r"action-([0-9]+)")
+_MODEL_PATH = re.compile(r"model-([a-z][a-z0-9_]*(?:\.[a-z0-9_]+)+)")
+
+
+def _models(model: Any) -> list[tuple[str, str]]:
+    """The models with records an action can open or run on."""
+    return sorted(
+        ((name, cls._description or name) for name, cls in model.env.registry.models.items()
+         if not cls._abstract),
+        key=lambda pair: pair[1].lower(),
+    )  # fmt: skip
 
 
 class SysAction(models.Model):
@@ -33,7 +56,8 @@ class SysAction(models.Model):
 
     name = fields.Char(required=True, translate=True)
     type = fields.Selection(ACTION_TYPES, default="window", required=True)
-    res_model = fields.Char(string="Model", help="Model a window action opens.")
+    res_model = fields.Selection(_models, string="Model", help="The model whose records a window "
+                                 "action opens, a server action changes or a report prints.")  # fmt: skip
     view_mode = fields.Char(default="list,form", help="View types, comma-separated.")
     domain = fields.Json(
         help="Domain applied to the records shown: a list, or an expression text that may use "
@@ -49,7 +73,25 @@ class SysAction(models.Model):
         help="Main area, new trail: the action replaces the breadcrumbs instead of adding a step.",
     )
     url = fields.Char(help="Address opened by a URL action.")
-    method = fields.Char(help="Public model method called by a server action.")
+    method = fields.Char(help="Public model method called by a server action (instead of, or "
+                              "before, its steps).")  # fmt: skip
+    step_ids = fields.One2many("sys.automation_action", "action_id", string="Steps", copy=True)
+    condition = fields.Json(
+        help='Records a server action is for: a domain, e.g. [["state", "=", "draft"]].'
+    )
+    in_list = fields.Boolean("In lists", default=True,
+                             help="Offered for the records selected in a list.")  # fmt: skip
+    in_form = fields.Boolean("In forms", default=True)
+    group_ids = fields.Many2many(
+        "auth.group", string="Groups", help="Who sees and runs the action (empty: every user)."
+    )
+    run_as = fields.Selection(
+        [("user", "The user running it"), ("system", "The system: every right")],
+        default="user", required=True, string="Rights",
+        help="With the system's rights, users change through the action what they may only read.",
+    )  # fmt: skip
+    confirm = fields.Char("Question first", help="Asked before the action runs.")
+    run_ids = fields.One2many("sys.automation_run", "action_id", string="Runs")
     tag = fields.Char(help="The screen of the web client a client action opens (an addon's own "
                            "screen, registered as registry.screens).")  # fmt: skip
     help = fields.Html(help="Shown when the action has no records.")
@@ -76,7 +118,8 @@ class SysAction(models.Model):
                     f"action-<number> or one of {', '.join(sorted(RESERVED_PATHS))}."
                 )
 
-    @api.constrains("type", "res_model", "url", "method", "report", "tag")
+    @api.constrains("type", "res_model", "url", "method", "report", "tag", "step_ids",
+                    "condition")  # fmt: skip
     def _check_type(self) -> None:
         for action in self:
             if action.type in ("window", "server", "report") and not action.res_model:
@@ -87,8 +130,13 @@ class SysAction(models.Model):
                 raise ValidationError(f"Action {action.name}: a URL action needs a URL.")
             if action.type == "client" and not action.tag:
                 raise ValidationError(f"Action {action.name}: a client action needs a tag.")
-            if action.type == "server" and not action.method:
-                raise ValidationError(f"Action {action.name}: a server action needs a method.")
+            if action.type == "server":
+                if not action.method and not action.step_ids:
+                    raise ValidationError(
+                        f"Action {action.name}: a server action needs a step or a method."
+                    )
+                if action.res_model in self.env.registry:
+                    check_condition(self.env[action.res_model], action.condition)
             if action.type == "report" and not action.report:
                 raise ValidationError(f"Action {action.name}: a report action needs a report.")
 
@@ -113,8 +161,12 @@ class SysAction(models.Model):
     @api.readonly
     def load_action(self, ref: int | str, active_id: int | None = None) -> dict[str, Any]:
         """The action ``ref`` as the web client opens it: an id, ``action-<id>``, an external id
-        (``module.name``) or a path. A domain or context written as an expression is evaluated
-        with ``active_id`` (the record the action is opened from, or ``None``) and ``uid``."""
+        (``module.name``), a path, or ``model-<model name>`` for the records of any model the
+        user may read (Settings opens those without a menu). A domain or context written as an
+        expression is evaluated with ``active_id`` (the record the action is opened from, or
+        ``None``) and ``uid``."""
+        if isinstance(ref, str) and (by_model := _MODEL_PATH.fullmatch(ref)):
+            return self._model_action(by_model.group(1))
         action = self.browse()
         if isinstance(ref, int) or (isinstance(ref, str) and ref.isdigit()):
             action = self.browse(int(ref)).exists()
@@ -142,6 +194,112 @@ class SysAction(models.Model):
             if isinstance(values[name], str):
                 values[name] = safe_eval(values[name], names)
         return values
+
+    # ------------------------------------------------------------ actions on records
+    @api.private
+    def _for_records(self, model: str) -> Any:
+        """The server actions of ``model`` the user may run (as superuser)."""
+        found = self.sudo().search_fetch(
+            [("type", "=", "server"), ("res_model", "=", model)],
+            ["name", "confirm", "in_list", "in_form", "condition"],
+        )  # fmt: skip
+        return found.filtered(lambda action: action.with_env(self.env)._offered())
+
+    @api.private
+    def _offered(self) -> bool:
+        """Whether the user is in one of the action's groups, when it has some."""
+        groups = self.sudo().group_ids.ids
+        return (
+            self.env.su or not groups
+            or not self.env.user.sudo()._effective_group_ids().isdisjoint(groups)
+        )  # fmt: skip
+
+    @api.readonly
+    def matching_actions(self, model: str, res_id: int) -> list[int]:
+        """The ids of the server actions of ``model`` that are for the record ``res_id``: the
+        user may run them and the record meets their condition."""
+        record = self.env[model].with_context(active_test=False).browse(res_id)
+        return [
+            action.id for action in self._for_records(model)
+            if not action.condition
+            or record.search_count([("id", "=", res_id), *as_domain(action.condition)])
+        ]  # fmt: skip
+
+    def run(self, ids: list[int]) -> dict[str, Any]:
+        """Run this server action on the records ``ids`` of its model, all at once: ``{"state",
+        "count", "skipped", "error", "action"}``. Records the user may not read or that do not
+        meet its condition are ``skipped``. A failure undoes the whole run and is logged with
+        it, so it comes back as ``state: "failed"`` with the ``error`` to show; ``action`` is
+        what a called method wants opened."""
+        self.ensure_one()
+        definition = self.sudo().exists()
+        if not definition or definition.type != "server":
+            raise MissingError("This action does not exist any more.")
+        if not self._offered():
+            raise AccessError(f"You are not allowed to run {definition.name}.")
+        if definition.res_model not in self.env.registry:
+            raise MissingError(f"Unknown model {definition.res_model}.")
+        if not isinstance(ids, list) or not all(type(i) is int for i in ids):
+            raise ValidationError("Give the ids of the records to run the action on.")
+        started = time.monotonic()
+        model = self.env[definition.res_model].with_context(active_test=False)
+        wanted = [("id", "in", list(dict.fromkeys(ids))), *as_domain(definition.condition)]
+        records = model.search(wanted, order="id").with_env(self.env)
+        skipped = len(set(ids)) - len(records)
+        if not records:
+            raise UserError(f"{definition.name} is not for the selected records.")
+        if definition.run_as == "system":
+            records = records.sudo()
+        state, error, shown, opened = "done", "", "", None
+        try:
+            with self.env.cr.savepoint():
+                if definition.method:
+                    if not api.is_public_method(type(records), definition.method):
+                        raise UserError(f"{records._name} has no method {definition.method}.")
+                    result = getattr(records, definition.method)()
+                    opened = result if isinstance(result, dict) and "type" in result else None
+                notes = definition.step_ids._run_on(records)
+        except Exception as exc:
+            if is_retryable(exc):
+                raise
+            state, error, opened = "failed", f"{type(exc).__name__}: {exc}", None
+            shown = str(exc) if isinstance(exc, UserError) else (
+                f"{definition.name} failed. An administrator finds why in Settings, "
+                "Automation, Runs."
+            )  # fmt: skip
+            if not isinstance(exc, UserError):
+                _logger.exception("action %s (%s) failed", definition.name, definition.id)
+        else:
+            if notes:
+                state, error = "partial", "\n".join(notes)
+                shown = error
+        self.env["sys.automation_run"].sudo().create({
+            "action_id": definition.id, "user_id": self.env.uid, "state": state,
+            "record_count": len(records), "error": error or False,
+            "duration_ms": int((time.monotonic() - started) * 1000),
+        })  # fmt: skip
+        return {"state": state, "count": len(records), "skipped": skipped,
+                "error": shown or None, "action": opened}  # fmt: skip
+
+    @api.private
+    def _model_action(self, name: str) -> dict[str, Any]:
+        """A window action on every record of the model ``name``, stored nowhere."""
+        cls = self.env.registry.models.get(name)
+        if cls is None or cls._abstract:
+            raise MissingError(f"Unknown model {name}.")
+        self.env[name].check_access("read")
+        return {"id": 0, "name": cls._description or name, "type": "window", "res_model": name,
+                "view_mode": "list,form", "domain": None, "context": {}, "target": "current",
+                "url": None, "method": None, "help": None, "path": f"model-{name}",
+                "report": None, "tag": None}  # fmt: skip
+
+    @api.private
+    def _open_record(self, model: str, res_id: int) -> dict[str, Any]:
+        """The action opening one record in its form."""
+        if model not in self.env.registry or not self.env[model].browse(res_id).exists():
+            raise MissingError("This record does not exist any more.")
+        main = self._main_action(model)
+        return {**self.load_action(main.id if main else f"model-{model}"), "res_id": res_id}
 
     @api.private
     def _main_action(self, model: str) -> Any:
@@ -200,6 +358,71 @@ class SysAction(models.Model):
             raise MissingError(f"Report {report} not found.")
         return action.with_env(self.env)
 
+    # ------------------------------------------------------------ views
+    @view(id="action_list", type="list")
+    def _view_list(self) -> Any:
+        return ui.list(
+            ui.field("name"), ui.field("type"), ui.field("res_model"),
+            ui.field("group_ids", widget="many2many_tags"), ui.field("path", optional="hide"),
+        )  # fmt: skip
+
+    @view(id="action_form", type="form")
+    def _view_form(self) -> Any:
+        window, server = "type != 'window'", "type != 'server'"
+        return ui.form(
+            ui.sheet(
+                ui.group(
+                    ui.group(ui.field("name"), ui.field("type"),
+                             ui.field("res_model", invisible="type in ('url', 'client')",
+                                      required="type in ('window', 'server', 'report')"),
+                             ui.field("path", invisible="type == 'server'"),
+                             ui.field("confirm", invisible=server,
+                                      placeholder="Close these deals?"),
+                             ui.field("run_as", invisible=server), name="main"),
+                    ui.group(
+                        ui.field("view_mode", invisible=window),
+                        ui.field("target", invisible=window),
+                        ui.field("domain", invisible=window),
+                        ui.field("context", invisible=window),
+                        ui.field("url", invisible="type != 'url'"),
+                        ui.field("tag", invisible="type != 'client'"),
+                        ui.field("report", invisible="type != 'report'"),
+                        ui.field("in_list", invisible=server),
+                        ui.field("in_form", invisible=server),
+                        ui.field("group_ids", widget="many2many_tags",
+                                 placeholder="Every user"),
+                        name="settings",
+                    ),
+                ),
+                ui.group(ui.field("condition", string="Only for records", invisible=server,
+                                  placeholder='[["state", "=", "draft"]]'),
+                         ui.field("help", invisible=window), name="details"),
+                ui.notebook(
+                    ui.page("Steps", ui.field("step_ids", ui.list(
+                        ui.field("sequence", widget="handle"), ui.field("kind"),
+                        ui.field("values", invisible="kind != 'set_values'"),
+                        ui.field("method", invisible="kind != 'call_method'"),
+                        ui.field("webhook_id", invisible="kind != 'webhook'"),
+                    ), nolabel=True), name="steps"),
+                    ui.page("Runs", ui.field("run_ids", ui.list(
+                        ui.field("create_date", string="Date"), ui.field("user_id"),
+                        ui.field("state", widget="badge"), ui.field("record_count"),
+                        ui.field("duration_ms"), ui.field("error"),
+                    ), readonly=True, nolabel=True), name="runs"),
+                    ui.page("Method", ui.group(ui.field("method"), name="method"),
+                            name="method"),
+                    name="server", invisible=server,
+                ),
+            )
+        )  # fmt: skip
+
+    @view(id="action_search", type="search")
+    def _view_search(self) -> Any:
+        return ui.search(
+            ui.field("name"), ui.field("res_model"), ui.field("path"),
+            ui.group_by("type"), ui.group_by("res_model"),
+        )  # fmt: skip
+
 
 class SysMenu(models.Model):
     _name = "sys.menu"
@@ -228,7 +451,9 @@ class SysMenu(models.Model):
         action_ids = {row["action_id"] for row in rows if row["action_id"]}
         paths = {
             row["id"]: row["path"]
-            for row in self.env["sys.action"].browse(sorted(action_ids)).read(["path"])
+            for row in self.env["sys.action"].search_read(
+                [("id", "in", sorted(action_ids))], ["path"]
+            )
         }
         children: dict[int | None, list[dict[str, Any]]] = {}
         for row in rows:
@@ -238,6 +463,8 @@ class SysMenu(models.Model):
                 and not groups.intersection(row["group_ids"])
             ):
                 continue
+            if row["action_id"] and row["action_id"] not in paths:
+                row["action_id"] = None  # an action for other groups
             node = {"id": row["id"], "name": row["name"], "icon": row["icon"],
                     "action_id": row["action_id"], "action_path": paths.get(row["action_id"]),
                     "children": []}  # fmt: skip

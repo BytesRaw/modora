@@ -6,6 +6,7 @@
   defaults until stored views arrive, PLAN P6.3) and the user's rights on their models;
 * :meth:`~ClientMethods.record_access`: the user's rights on given records, where record
   rules decide;
+* :meth:`~ClientMethods.record_details`: who made and changed a record, and its external ids;
 * :meth:`~ClientMethods.read_spec` / :meth:`~ClientMethods.search_read_spec`: reads driven by
   a *specification* that says which related records to read with which fields, in one batch
   per relation::
@@ -266,6 +267,8 @@ class ClientMethods:
                 result[view_type] = {"id": found["id"], "model": self._name, "arch": arch}
         if "list" in result:
             models[self._name]["batch_actions"] = self._client_batch_actions()
+        if "list" in result or "form" in result:
+            models[self._name]["record_actions"] = self._client_record_actions()
         return {"views": result, "models": models}
 
     def _client_batch_actions(self) -> list[dict[str, Any]]:
@@ -281,6 +284,19 @@ class ClientMethods:
                 or any(user.has_group(group.strip()) for group in options["groups"].split(","))
             )
         ]
+
+    def _client_record_actions(self) -> list[dict[str, Any]]:
+        """The actions on records made in Settings (``sys.action`` of the type ``server``)
+        that lists and forms offer the user; ``conditional`` ones are for some records only
+        (``sys.action.matching_actions`` tells for one)."""
+        if "sys.action" not in self.env.registry:
+            return []
+        return [
+            {"id": action.id, "name": action.name, "confirm": action.confirm or None,
+             "in_list": action.in_list, "in_form": action.in_form,
+             "conditional": bool(action.condition)}
+            for action in self.env["sys.action"]._for_records(self._name)
+        ]  # fmt: skip
 
     def _client_model(self) -> dict[str, Any]:
         # the field a name typed for a new record goes to (quick create), when there is one
@@ -318,6 +334,30 @@ class ClientMethods:
             else:
                 result[operation] = True
         return result
+
+    @api.readonly
+    def record_details(self) -> dict[str, Any]:
+        """Who made a record and when, who changed it last, and its external ids, for
+        *Record details* in a form's menu."""
+        self.ensure_one()
+        self.check_access("read")
+        record: Any = self.sudo()
+        ids = []
+        if "sys.external_id" in self.env.registry:
+            rows = self.env["sys.external_id"].sudo().search_read(
+                [("model", "=", self._name), ("res_id", "=", record.id)], ["module", "name"]
+            )  # fmt: skip
+            ids = [f"{row['module']}.{row['name']}" for row in rows]
+        logged = record._log_access
+        return {
+            "id": record.id,
+            "model": self._name,
+            "external_ids": ids,
+            "create_uid": (record.create_uid.display_name or None) if logged else None,
+            "create_date": record.create_date if logged else None,
+            "write_uid": (record.write_uid.display_name or None) if logged else None,
+            "write_date": record.write_date if logged else None,
+        }
 
     def _default_arch(self, view_type: str) -> dict[str, Any]:
         if view_type == "dashboard":

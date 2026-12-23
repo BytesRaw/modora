@@ -184,6 +184,19 @@ public APIs and a patch version (0.x.y) only fixes bugs.
   the focused summary, and Shift+Tab pressed meanwhile skipped it. It now opens with them.
 
 ### Added
+- **The data model in Settings** (P18.1): menus for models, fields, access rules, external ids
+  and attachments under Technical › Data model. A model's form shows what belongs to it and
+  opens its records (`/web/model-<name>` for any model); access rules are boxes to tick.
+  Administrators can turn on developer details in their profile: where each field, view and
+  action on the screen is defined.
+- **What every record can do** (P18.2): a form's *More* menu duplicates, archives and restores
+  the record, copies its link and shows who made and changed it (`record_details`). Copies
+  leave out the fields the user may not see.
+- **Actions on records** (P18.3): administrators add entries to the *Actions* menu of lists and
+  the *More* menu of forms, made of the steps automation rules use, for chosen groups and
+  records, run as the user or as the system. `sys.action` of type `server` holds them
+  (`run(ids)`, `matching_actions`), `get_views` offers them as `record_actions`, and
+  `sys.automation_run` logs each run.
 - **Discuss, team chat** (P17): the built-in `discuss` app with open rooms, rooms by invitation
   and direct chats; mentions, answers, reactions, files, pinned messages, drafts and search;
   records shown as cards to those who may read them; who is online and who is typing; and per

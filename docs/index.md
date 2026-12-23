@@ -77,6 +77,7 @@ getting-started
 :caption: Guides
 
 guide/addon-authors
+guide/shaping
 guide/orm
 guide/modules
 reference/ui

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 /** View descriptions from `get_views` (ARCHITECTURE §6). */
 
+import type { Action } from "./actions";
 import { call } from "./rpc";
 
 export interface ArchNode {
@@ -52,10 +53,45 @@ export interface BatchAction {
   confirm: string | null;
 }
 
+/** An action on records made in Settings (a `sys.action` of the type `server`). */
+export interface RecordAction {
+  id: number;
+  name: string;
+  /** The question asked before it runs. */
+  confirm: string | null;
+  in_list: boolean;
+  in_form: boolean;
+  /** Only for some records: `sys.action.matching_actions` tells for one. */
+  conditional: boolean;
+}
+
+/** What running an action on records came to. */
+export interface ActionRun {
+  state: "done" | "partial" | "failed";
+  count: number;
+  /** Records it was not for. */
+  skipped: number;
+  error: string | null;
+  /** An action to open. */
+  action: Action | null;
+}
+
+export function runRecordAction(action: number, ids: number[], context: Record<string, unknown> = {}): Promise<ActionRun> {
+  return call<ActionRun>("sys.action", "run", { ids: [action], args: [ids], context });
+}
+
+/** What to tell the user after a run. */
+export function runMessage(name: string, run: ActionRun): string {
+  if (run.state === "failed") return run.error ?? `${name} failed.`;
+  const count = run.count === 1 ? "1 record" : `${run.count.toLocaleString()} records`;
+  const skipped = run.skipped ? `, ${run.skipped.toLocaleString()} left out` : "";
+  return `${name}: ${count}${skipped}${run.error ? `. ${run.error}` : ""}`;
+}
+
 export interface ViewDescription {
   views: Record<string, { id: number | null; model: string; arch: ArchNode }>;
   /** `rec_name`: the field a name typed for a new record goes to, if the model has one. */
-  models: Record<string, { fields: Fields; access?: Access; rec_name?: string | null; batch_actions?: BatchAction[] }>;
+  models: Record<string, { fields: Fields; access?: Access; rec_name?: string | null; batch_actions?: BatchAction[]; record_actions?: RecordAction[] }>;
 }
 
 export function loadViews(model: string, types: string[]): Promise<ViewDescription> {

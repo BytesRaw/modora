@@ -53,6 +53,22 @@ TRIGGERS = [
 UNITS = [("minutes", "Minutes"), ("hours", "Hours"), ("days", "Days")]
 
 
+def as_domain(value: Any) -> list[Any]:
+    """A condition stored as JSON (``[["state", "=", "draft"]]``) as a domain."""
+    domain = value or []
+    if not isinstance(domain, list):
+        raise ValueError("a domain is a list")
+    return [tuple(term) if isinstance(term, list) else term for term in domain]
+
+
+def check_condition(model: Any, value: Any) -> None:
+    """Raise :class:`ValidationError` unless ``value`` is a condition on ``model``."""
+    try:
+        model.search_count(as_domain(value), limit=1)
+    except (ValueError, TypeError, KeyError) as exc:
+        raise ValidationError(f"The condition is not a valid domain: {exc}") from None
+
+
 class SysAutomationRule(models.Model):
     _name = "sys.automation_rule"
     _description = "Automation Rule"
@@ -108,16 +124,10 @@ class SysAutomationRule(models.Model):
                     raise ValidationError("A time trigger needs a stored Date or Datetime field.")
             if rule.batch_size < 1:
                 raise ValidationError("The batch size is at least 1.")
-            try:
-                model.search_count(rule._condition())
-            except (ValueError, TypeError, KeyError) as exc:
-                raise ValidationError(f"The condition is not a valid domain: {exc}") from None
+            check_condition(model, rule.domain)
 
     def _condition(self) -> list[Any]:
-        domain = self.domain or []
-        if not isinstance(domain, list):
-            raise ValueError("a domain is a list")
-        return [tuple(term) if isinstance(term, list) else term for term in domain]
+        return as_domain(self.domain)
 
     # rules on events change what the ORM records
     def create(self, vals_list: Any) -> Any:
@@ -233,10 +243,7 @@ class SysAutomationRule(models.Model):
         notes: list[str] = []
         try:
             with env.cr.savepoint():
-                for action in self.action_ids.sorted(lambda a: (a.sequence, a.id)):
-                    note = action.with_env(env)._apply(records)
-                    if note:
-                        notes.append(note)
+                notes = self.action_ids.with_env(env)._run_on(records)
         except Exception as exc:  # logged: the job itself succeeds
             state, error = "failed", f"{type(exc).__name__}: {exc}"
         if state == "done" and notes:  # an action left some records out
@@ -325,18 +332,27 @@ ACTION_KINDS = [
 
 
 class SysAutomationAction(models.Model):
+    """One typed action: a step of an automation rule, or of an action on records (a
+    ``sys.action`` of the type ``server``)."""
+
     _name = "sys.automation_action"
     _description = "Automation Action"
     _order = "sequence, id"
 
-    rule_id = fields.Many2one("sys.automation_rule", required=True, ondelete="cascade", index=True)
-    model = fields.Selection(related="rule_id.model")
+    rule_id = fields.Many2one("sys.automation_rule", ondelete="cascade", index=True)
+    action_id = fields.Many2one("sys.action", "Action on records", ondelete="cascade", index=True)
+    model = fields.Selection(_models, compute="_compute_model")
     sequence = fields.Integer(default=10)
     kind = fields.Selection(ACTION_KINDS, required=True, default="set_values")
     values = fields.Json(help='Field values to write, e.g. {"state": "done"}.')
     method = fields.Char(help="A method of the model marked @api.automatable.")
     webhook_id = fields.Many2one("sys.webhook", ondelete="restrict")
     summary = fields.Char(compute="_compute_summary")
+
+    @api.depends("rule_id.model", "action_id.res_model")
+    def _compute_model(self) -> None:
+        for action in self:
+            action.model = action.rule_id.model or action.action_id.res_model
 
     @api.depends("kind", "values", "method", "webhook_id")
     def _compute_summary(self) -> None:
@@ -352,14 +368,16 @@ class SysAutomationAction(models.Model):
             return self.webhook_id.name or ""
         return ""
 
-    @api.constrains("kind", "values", "method", "webhook_id", "rule_id")
+    @api.constrains("kind", "values", "method", "webhook_id", "rule_id", "action_id")
     def _check_action(self) -> None:
         for action in self:
+            if bool(action.rule_id) == bool(action.action_id):
+                raise ValidationError("A step belongs to one automation rule or one action.")
             action._check_kind()
 
     def _check_kind(self) -> None:
         """Check the settings of this action's kind (extended by addons adding kinds)."""
-        model_name = self.rule_id.model
+        model_name = self.model
         if model_name not in self.env.registry:
             return
         model = self.env[model_name]
@@ -380,6 +398,13 @@ class SysAutomationAction(models.Model):
             raise ValidationError("Choose the webhook to send the records to.")
 
     @api.private
+    def _run_on(self, records: Any) -> list[str]:
+        """Apply these steps in order to ``records``, with the rights of ``records``'
+        environment; returns what they left out."""
+        steps = self.sudo().sorted(lambda step: (step.sequence, step.id))
+        return [note for step in steps if (note := step._apply(records))]
+
+    @api.private
     def _apply(self, records: Any) -> str | None:
         """Run the action on ``records`` (all of them at once where it can); returns a note
         when it left some of them out (the run is then logged as partly done)."""
@@ -390,10 +415,11 @@ class SysAutomationAction(models.Model):
         elif self.kind == "call_method":
             getattr(records, self.method)()
         elif self.kind == "webhook":
-            rule = self.rule_id
+            source = self.rule_id or self.action_id
+            kind = "rule" if self.rule_id else "action"
             now = fields.Datetime.now().isoformat()
             entries = [
-                {"id": f"rule{rule.id}-{now}-{rid}", "event": "automation", "rule": rule.name,
+                {"id": f"{kind}{source.id}-{now}-{rid}", "event": "automation", kind: source.name,
                  "model": records._name, "record_id": rid, "date": now}
                 for rid in records.ids
             ]  # fmt: skip
@@ -425,7 +451,10 @@ class SysAutomationRun(models.Model):
     _description = "Automation Run"
     _order = "id desc"
 
-    rule_id = fields.Many2one("sys.automation_rule", required=True, ondelete="cascade", index=True)
+    rule_id = fields.Many2one("sys.automation_rule", ondelete="cascade", index=True)
+    action_id = fields.Many2one("sys.action", "Action on records", ondelete="cascade", index=True)
+    user_id = fields.Many2one("auth.user", "Run by", ondelete="set null",
+                              help="Who ran an action on records.")  # fmt: skip
     state = fields.Selection(
         [
             ("done", "Done"),
@@ -451,15 +480,15 @@ class SysAutomationRun(models.Model):
     @view(id="automation_run_list", type="list")
     def _view_list(self) -> Any:
         return ui.list(
-            ui.field("create_date", string="Date"), ui.field("rule_id"),
-            ui.field("state", widget="badge"), ui.field("record_count"),
+            ui.field("create_date", string="Date"), ui.field("rule_id"), ui.field("action_id"),
+            ui.field("user_id"), ui.field("state", widget="badge"), ui.field("record_count"),
             ui.field("duration_ms"), ui.field("error"), create=False,
         )  # fmt: skip
 
     @view(id="automation_run_search", type="search")
     def _view_search(self) -> Any:
         return ui.search(
-            ui.field("rule_id"),
+            ui.field("rule_id"), ui.field("action_id"), ui.field("user_id"),
             ui.filter("failed", "Failed", domain=[("state", "in", ["failed", "guarded"])]),
-            ui.group_by("rule_id"), ui.group_by("state"),
+            ui.group_by("rule_id"), ui.group_by("action_id"), ui.group_by("state"),
         )  # fmt: skip

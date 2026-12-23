@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 /** The list view interpreter: TanStack Table columns, virtualized rows, groups. */
 
-import { type Access, type Action, type ArchNode, type BatchAction, call, type Fields, screen, useKept, useKeptScroll, useSession, today } from "@modora/core";
+import { type Access, type Action, type ArchNode, type BatchAction, call, type Fields, type RecordAction, runMessage, runRecordAction, screen, useKept, useKeptScroll, useSession, today } from "@modora/core";
 import { evalFlag, type Scope } from "@modora/expr";
 import { formatNumber, normalize } from "@modora/fields";
 import { ArchiveIcon, Button, Checkbox, ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, ChevronUpIcon, CloseIcon, ExternalIcon, iconFor, Menu, type MenuEntry, MoreIcon, PencilIcon, RefreshIcon, Skeleton, SkeletonRows, TrashIcon, useConfirm, useMedia, useToast } from "@modora/ui";
@@ -43,6 +43,8 @@ export interface ListViewProps {
   viewId?: number | null;
   /** What the model offers for the selected records (`@api.batch_action`). */
   batchActions?: BatchAction[];
+  /** Actions made in Settings, offered for the selected records. */
+  recordActions?: RecordAction[];
   /** Opens the action a batch action returned. */
   onAction?: (action: Action) => void;
   /** Counts the clicks on New: an editable list adds a row for each. */
@@ -273,6 +275,26 @@ function Records(props: ListViewProps & { columns: ArchNode[]; allColumns: ArchN
       await onSelected(action.string, (ids) => call(model, action.name, { ids, context }));
     },
   }));
+  for (const action of (props.recordActions ?? []).filter((made) => made.in_list)) {
+    batch.push({
+      label: action.name,
+      onSelect: async () => {
+        if (action.confirm && !(await confirm({ title: action.confirm, confirmLabel: action.name, tone: "primary" }))) return;
+        setRunning(true);
+        try {
+          const run = await runRecordAction(action.id, [...selected], context);
+          if (run.state !== "failed") setSelected(new Set());
+          toast.show({ message: runMessage(action.name, run), tone: run.state === "failed" ? "danger" : run.state === "partial" ? undefined : "success" });
+          if (run.action) props.onAction?.(run.action);
+        } catch (err) {
+          toast.show({ message: err instanceof Error ? err.message : String(err), tone: "danger" });
+        } finally {
+          setRunning(false);
+          refresh();
+        }
+      },
+    });
+  }
   if (writable && fields.active?.store && !fields.active.readonly) {
     const archive = (active: boolean) => () => onSelected(active ? "Restored" : "Archived", (ids) => call(model, "write", { ids, args: [{ active }], context }));
     if (batch.length) batch.push({ type: "separator" });

@@ -53,7 +53,7 @@ class AutomationActionMail(models.Model):
     def _check_kind(self) -> None:
         if self.kind not in MAIL_KINDS:
             return super()._check_kind()
-        model_name = self.rule_id.model
+        model_name = self.model
         if model_name in self.env.registry and not hasattr(self.env[model_name], "message_post"):
             raise ValidationError(f"{model_name} records have no messages or activities.")
         if self.kind == "message" and not (self.body or "").strip():
@@ -108,18 +108,31 @@ class AutomationActionMail(models.Model):
         )
 
 
+def _step_columns() -> list[Any]:
+    """The columns of this addon's kinds in the steps of a rule or an action."""
+    return [
+        ui.field("body", invisible="kind != 'message'"),
+        ui.field("activity_kind_id", invisible="kind != 'activity'"),
+        ui.field("activity_summary", invisible="kind != 'activity'"),
+        ui.field("activity_days", invisible="kind != 'activity'"),
+        ui.field("cadence_id", invisible="kind != 'cadence'"),
+        ui.field("template_id", invisible="kind != 'template'"),
+    ]
+
+
 class AutomationRuleMail(models.Model):
     _inherit = "sys.automation_rule"
 
     @view(id="automation_rule_form_mail", inherit_id="base.automation_rule_form")
     def _view_rule_form_mail(self) -> Any:
-        return ui.inherit(
-            ui.xpath("//page[@name='actions']//list", position="inside")(
-                ui.field("body", invisible="kind != 'message'"),
-                ui.field("activity_kind_id", invisible="kind != 'activity'"),
-                ui.field("activity_summary", invisible="kind != 'activity'"),
-                ui.field("activity_days", invisible="kind != 'activity'"),
-                ui.field("cadence_id", invisible="kind != 'cadence'"),
-                ui.field("template_id", invisible="kind != 'template'"),
-            )
-        )
+        steps = ui.xpath("//page[@name='actions']//list", position="inside")
+        return ui.inherit(steps(*_step_columns()))
+
+
+class ActionMail(models.Model):
+    _inherit = "sys.action"
+
+    @view(id="action_form_mail", inherit_id="base.action_form")
+    def _view_action_form_mail(self) -> Any:
+        steps = ui.xpath("//page[@name='steps']//list", position="inside")
+        return ui.inherit(steps(*_step_columns()))

@@ -1,18 +1,24 @@
 // SPDX-License-Identifier: Apache-2.0
 /** The form view interpreter. */
 
-import { type Access, type Action, type ArchNode, call, type Fields, type FormToolProps, registry, type ReportAction, reportUrl, useSession } from "@modora/core";
+import { type Access, type Action, type ArchNode, call, type Fields, type FormToolProps, type RecordAction, registry, type ReportAction, reportUrl, runMessage, runRecordAction, useSession } from "@modora/core";
 import { evalAttr, evalFlag } from "@modora/expr";
 import {
+  ArchiveIcon,
   Button,
   ChevronLeftIcon,
   ChevronRightIcon,
   type ButtonVariant,
+  CopyIcon,
   iconFor,
+  InfoIcon,
+  LinkIcon,
   Menu,
+  type MenuEntry,
   MoreIcon,
   Popover,
   PrintIcon,
+  RefreshIcon,
   StatBar,
   StatButton,
   Tabs,
@@ -22,10 +28,13 @@ import {
   useToast,
   ViewSkeleton,
 } from "@modora/ui";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { type ComponentType, type ReactNode, useEffect, useState, useSyncExternalStore } from "react";
 import { Chatter } from "./chatter";
 import { toWrite } from "./arch";
 import { ConflictDialog } from "./conflict";
+import { RecordDetails } from "./details";
+import { useDeveloper, WithDetails } from "./developer";
 import { Field } from "./field";
 import { type FormRecord, useFormRecord } from "./record";
 
@@ -41,13 +50,17 @@ export interface FormViewProps {
   /** After every save (with the record's id) and after a delete (id `null`). */
   onSaved?: (id: number | null) => void;
   /** A button's method returned an action, or an action button was clicked. */
-  onAction?: (action: Action | string) => void;
+  onAction?: (action: Action | string) => unknown;
   onBack?: () => void;
   /** The record's name changed (for breadcrumbs). */
   onTitle?: (title: string) => void;
   /** The record's place among the records the form was opened from: the pager moves to the
    * one before or after (`delta` -1 or 1), saving unsaved changes first. */
   pager?: { index: number; count: number; onMove: (delta: number) => void };
+  /** Actions made in Settings, in the form's menu for the records they are for. */
+  recordActions?: RecordAction[];
+  /** The record's address, for *Copy link*. */
+  link?: string;
   /** Reports of the model, offered in the Print menu of saved records. */
   reports?: ReportAction[];
   /** Shown in a dialog (a relation's record): no chatter, no Print or Delete, and the
@@ -60,6 +73,8 @@ interface Ctx {
   record: FormRecord;
   /** The user may not change this record, or the view does not let anyone. */
   readonly?: boolean;
+  /** An administrator turned the developer details on. */
+  developer?: boolean;
   runButton: (node: ArchNode) => void;
   /** The head of the sheet: the record's title and its related-record buttons. */
   head?: ReactNode;
@@ -178,7 +193,8 @@ function FieldMenu({ node, ctx }: { node: ArchNode; ctx: Ctx }) {
 
 function renderField(node: ArchNode, ctx: Ctx) {
   const { props, record } = ctx;
-  return (
+  const name = node.attrs.name as string;
+  const field = (
     <Field
       node={node}
       model={props.model}
@@ -191,6 +207,12 @@ function renderField(node: ArchNode, ctx: Ctx) {
       readonly={ctx.readonly}
       onChange={record.update}
     />
+  );
+  if (!ctx.developer || !props.fields[name]) return field;
+  return (
+    <WithDetails model={props.model} field={name} label={node.attrs.string ?? props.fields[name].string} onAction={props.onAction}>
+      {field}
+    </WithDetails>
   );
 }
 
@@ -333,6 +355,7 @@ function SettingsSections({ arch }: { arch: ArchNode }) {
  * applied by its `execute` method; `onSaved` follows (the page then shows a fresh form). */
 function SettingsForm(props: FormViewProps) {
   const record = useFormRecord(props);
+  const [developer] = useDeveloper();
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const apply = async () => {
@@ -354,7 +377,7 @@ function SettingsForm(props: FormViewProps) {
     }
   };
   if (record.loading && !Object.keys(record.values).length) return <ViewSkeleton kind="form" />;
-  const ctx: Ctx = { props, record, runButton: () => undefined };
+  const ctx: Ctx = { props, record, developer, runButton: () => undefined };
   return (
     <form
       className="md-form md-settings"
@@ -404,6 +427,7 @@ export function FormView(props: FormViewProps) {
 
 function RecordForm(props: FormViewProps) {
   const record = useFormRecord(props);
+  const [developer] = useDeveloper();
   const confirm = useConfirm();
   const toast = useToast();
   const [busy, setBusy] = useState(false);
@@ -414,6 +438,15 @@ function RecordForm(props: FormViewProps) {
 
   // a button's failure (e.g. a UserError), shown until the next button or save
   const [notice, setNotice] = useState<string | null>(null);
+  const [details, setDetails] = useState(false);
+  // which actions are for this record, as it is now
+  const conditional = !props.embedded && record.id !== null && (props.recordActions ?? []).some((action) => action.in_form && action.conditional);
+  const matching = useQuery({
+    queryKey: ["records", props.model, "matching-actions", record.id, record.dirty ? null : record.values],
+    queryFn: () => call<number[]>("sys.action", "matching_actions", { args: [props.model, record.id as number] }),
+    enabled: conditional && !record.dirty && !record.loading,
+    placeholderData: keepPreviousData,
+  });
   const save = async () => {
     setBusy(true);
     setNotice(null);
@@ -429,7 +462,11 @@ function RecordForm(props: FormViewProps) {
     const id = await save();
     if (!id) return;
     if (node.attrs.type === "action") {
-      props.onAction?.(node.attrs.name);
+      try {
+        if ((await props.onAction?.(node.attrs.name)) === true) await record.reload();
+      } catch (err) {
+        setNotice(err instanceof Error ? err.message : String(err));
+      }
       return;
     }
     const context = evalAttr(node.attrs.context, record.scope);
@@ -462,7 +499,7 @@ function RecordForm(props: FormViewProps) {
   // `edit=False` is about saved records: such a view may still be the one that creates them
   const readonly = !record.rights.write || (Boolean(record.id) && props.arch.attrs.edit === false);
   const hasSheet = props.arch.children.some((node) => node.tag === "sheet");
-  const ctx: Ctx = { props, record, readonly, runButton, head: hasSheet ? head : undefined };
+  const ctx: Ctx = { props, record, readonly, developer, runButton, head: hasSheet ? head : undefined };
   // `create: false`: a page of buttons, nothing to save on its own
   const unsaved = !readonly && (record.id ? record.dirty : props.arch.attrs.create !== false);
   const discard = () => (record.id ? record.discard() : props.onBack?.());
@@ -479,6 +516,83 @@ function RecordForm(props: FormViewProps) {
     toast.show({ message: name ? `“${name}” deleted` : "Record deleted", tone: "success" });
     props.onSaved?.(null);
   };
+  // actions made in Settings
+  const run = async (action: RecordAction) => {
+    if (action.confirm && !(await confirm({ title: action.confirm, confirmLabel: action.name, tone: "primary" }))) return;
+    setNotice(null);
+    const id = record.dirty ? await save() : record.id;
+    if (!id) return;
+    setBusy(true);
+    let failure: string | null = null;
+    try {
+      const done = await runRecordAction(action.id, [id], props.context);
+      if (done.state === "failed") failure = done.error;
+      else toast.show({ message: done.error ? runMessage(action.name, done) : `${action.name}: done`, tone: done.error ? undefined : "success" });
+      if (done.action) props.onAction?.(done.action);
+    } catch (err) {
+      failure = err instanceof Error ? err.message : String(err);
+    } finally {
+      await record.reload();
+      setBusy(false);
+    }
+    setNotice(failure);
+    if (!failure) props.onSaved?.(id);
+  };
+  // what every record can do, by the user's rights
+  const attempt = async (run: () => Promise<unknown>, done: string) => {
+    setNotice(null);
+    setBusy(true);
+    try {
+      await run();
+      toast.show({ message: done, tone: "success" });
+    } catch (err) {
+      setNotice(err instanceof Error ? err.message : String(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const duplicate = () =>
+    attempt(async () => {
+      const id = record.dirty ? await save() : record.id;
+      if (!id) throw new Error("Save the record first.");
+      const [copy] = await call<number[]>(props.model, "copy", { ids: [id], context: props.context });
+      props.onSaved?.(copy);
+    }, "Duplicated: this is the copy");
+  const setActive = (active: boolean) =>
+    attempt(async () => {
+      await call(props.model, "write", { ids: [record.id as number], args: [{ active }], context: props.context });
+      await record.reload();
+      props.onSaved?.(record.id);
+    }, active ? "Restored" : "Archived");
+  const link = props.link;
+  const copyLink = () => {
+    if (!link) return;
+    const url = `${window.location.origin}${link}`;
+    const written = navigator.clipboard?.writeText(url) ?? Promise.reject(new Error("no clipboard"));
+    written.then(
+      () => toast.show({ message: "Link copied", tone: "success" }),
+      () => toast.show({ message: url }), // no clipboard without https: shown to copy by hand
+    );
+  };
+  const archivable = record.id && !readonly && props.fields.active?.store && !props.fields.active.readonly && record.values.active !== undefined;
+  const made = (props.recordActions ?? []).filter((action) => action.in_form && (!action.conditional || matching.data?.includes(action.id)));
+  const more: MenuEntry[] =
+    record.id && !embedded
+      ? [
+          ...made.map((action) => ({ label: action.name, disabled: busy, onSelect: () => void run(action) })),
+          ...(made.length ? [{ type: "separator" as const }] : []),
+          ...(props.access?.create !== false && props.arch.attrs.create !== false ? [{ label: "Duplicate", icon: CopyIcon, disabled: busy, onSelect: () => void duplicate() }] : []),
+          ...(archivable
+            ? [
+                record.values.active
+                  ? { label: "Archive", icon: ArchiveIcon, disabled: busy || record.dirty, onSelect: () => void setActive(false) }
+                  : { label: "Restore", icon: RefreshIcon, disabled: busy || record.dirty, onSelect: () => void setActive(true) },
+              ]
+            : []),
+          ...(link ? [{ label: "Copy link", icon: LinkIcon, onSelect: copyLink }] : []),
+          { label: "Record details", icon: InfoIcon, onSelect: () => setDetails(true) },
+        ]
+      : [];
   const header = props.arch.children.find((node) => node.tag === "header" && !evalFlag(node.attrs.invisible, record.scope));
   const visible = (header?.children ?? []).filter((child) => !evalFlag(child.attrs.invisible, record.scope));
   const commands = visible.filter((child) => child.tag !== "field");
@@ -544,9 +658,9 @@ function RecordForm(props: FormViewProps) {
             </div>
           ) : null}
         </div>
-      ) : commands.length || statuses.length || reports.length || deletable || tools.length || pagerBar ? (
+      ) : commands.length || statuses.length || reports.length || deletable || tools.length || more.length || pagerBar ? (
         <div className="md-form-actions">
-          {commands.length || reports.length || deletable || tools.length ? (
+          {commands.length || reports.length || deletable || tools.length || more.length ? (
           <div className="md-form-commands md-glass md-capsule" role="toolbar" aria-label="Actions">
             {commands.map((child, i) => (child.tag === "button" ? <ViewButton key={i} node={child} ctx={ctx} fallback="quiet" /> : renderNode(child, ctx, i)))}
             {reports.length ? (
@@ -573,6 +687,17 @@ function RecordForm(props: FormViewProps) {
                 Delete
               </Button>
             ) : null}
+            {more.length ? (
+              <Menu
+                label="More"
+                entries={more}
+                trigger={
+                  <button type="button" className="md-icon-button md-form-more" aria-label="More" title="More">
+                    <MoreIcon />
+                  </button>
+                }
+              />
+            ) : null}
           </div>
           ) : null}
           {statuses.length ? (
@@ -581,6 +706,7 @@ function RecordForm(props: FormViewProps) {
           {pagerBar}
         </div>
       ) : null}
+      {details && record.id ? <RecordDetails model={props.model} id={record.id} onClose={() => setDetails(false)} /> : null}
       <ConflictDialog record={record} fields={props.fields} arch={props.arch} onSaved={(id) => props.onSaved?.(id)} />
       {record.stale && !record.conflict ? (
         <div className="md-notice" role="status">

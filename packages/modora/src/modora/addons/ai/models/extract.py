@@ -258,7 +258,7 @@ class AutomationActionAi(models.Model):
     def _check_kind(self) -> None:
         if self.kind != "ai":
             return super()._check_kind()
-        model_name = self.rule_id.model
+        model_name = self.model
         if model_name not in self.env.registry:
             return None
         model = self.env[model_name]
@@ -368,16 +368,29 @@ class AutomationActionAi(models.Model):
         )
 
 
+def _step_columns() -> list[Any]:
+    """The columns of *Ask Ora* in the steps of a rule or an action."""
+    return [
+        ui.field("ai_task", invisible="kind != 'ai'"),
+        ui.field("ai_sources", invisible="kind != 'ai'"),
+        ui.field("ai_targets", invisible="kind != 'ai'"),
+        ui.field("ai_user_id", invisible="kind != 'ai'"),
+    ]
+
+
 class AutomationRuleAi(models.Model):
     _inherit = "sys.automation_rule"
 
     @view(id="automation_rule_form_ai", inherit_id="base.automation_rule_form")
     def _view_rule_form_ai(self) -> Any:
-        return ui.inherit(
-            ui.xpath("//page[@name='actions']//list", position="inside")(
-                ui.field("ai_task", invisible="kind != 'ai'"),
-                ui.field("ai_sources", invisible="kind != 'ai'"),
-                ui.field("ai_targets", invisible="kind != 'ai'"),
-                ui.field("ai_user_id", invisible="kind != 'ai'"),
-            )
-        )
+        steps = ui.xpath("//page[@name='actions']//list", position="inside")
+        return ui.inherit(steps(*_step_columns()))
+
+
+class ActionAi(models.Model):
+    _inherit = "sys.action"
+
+    @view(id="action_form_ai", inherit_id="base.action_form")
+    def _view_action_form_ai(self) -> Any:
+        steps = ui.xpath("//page[@name='steps']//list", position="inside")
+        return ui.inherit(steps(*_step_columns()))

@@ -318,3 +318,32 @@ def test_editing_many_records_is_one_write(env):
     env.invalidate_all()
     assert env["web.order"].search_count([("notes", "=", "checked")]) == 1000
     env.cr.rollback()
+
+
+# ---------------------------------------------------------------- P18.2: what every record can do
+def test_a_record_is_duplicated_with_the_users_rights(client, login, rpc, env):
+    order = env["web.order"].create(
+        {"name": "Original", "secret": "hidden", "quantity": 3,
+         "line_ids": [("create", 0, {"product": "Pen", "price": 1.5})]}
+    )  # fmt: skip
+    env.cr.commit()
+    login(client, "demo", "demo")
+    [copy_id] = rpc(client, "web.order", "copy", ids=[order.id])
+    env.invalidate_all()
+    copy = env["web.order"].browse(copy_id)
+    assert (copy.name, copy.quantity) == ("Original", 3)
+    assert not copy.line_ids  # a One2many is copied only with copy=True
+    assert not copy.secret  # the user may not see it, so it is not copied behind their back
+    assert copy.create_uid.login == "demo"
+
+
+def test_record_details_say_who_and_when(client, login, rpc, env):
+    user = env.ref("base.user_demo")
+    login(client, "demo", "demo")
+    details = rpc(client, "auth.user", "record_details", ids=[user.id])
+    assert details["external_ids"] == ["base.user_demo"]
+    assert (details["id"], details["model"]) == (user.id, "auth.user")
+    assert details["create_uid"] and details["create_date"]
+    hidden = env["sys.config"].search([], limit=1)
+    response = client.post("/rpc/sys.config/record_details", json={"ids": [hidden.id]})
+    assert response.status_code == 403

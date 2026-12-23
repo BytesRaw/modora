@@ -14,6 +14,7 @@ import {
   useSession,
 } from "@modora/core";
 import { Button, Dialog, Field, MonitorIcon, MoonIcon, SegmentedControl, Select, SunIcon, Switch, TextInput } from "@modora/ui";
+import { useDeveloper } from "@modora/views";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, type ReactNode, useMemo, useState } from "react";
 import { Avatar } from "./avatar";
@@ -87,6 +88,8 @@ export function ProfileDialog({ onClose }: { onClose: () => void }) {
     },
     enabled: hasMail,
   });
+  const [developer, setDeveloper] = useDeveloper();
+  const [details, setDetails] = useState(developer);
   const [quiet, setQuiet] = useState<[number, number]>(session.quiet ?? [0, 0]);
   const [notifyBy, setNotifyBy] = useState<NotifyBy | null>(null);
 
@@ -110,6 +113,7 @@ export function ProfileDialog({ onClose }: { onClose: () => void }) {
     if (notifyBy && notifyBy !== notify.data) changes.notify_by = notifyBy;
     const [from, to] = quiet;
     if (hasMail && (from !== (session.quiet?.[0] ?? 0) || to !== (session.quiet?.[1] ?? 0))) Object.assign(changes, { quiet_from: from, quiet_to: to });
+    if (details !== developer) setDeveloper(details);
     setBusy(true);
     setError(null);
     try {
@@ -204,6 +208,12 @@ export function ProfileDialog({ onClose }: { onClose: () => void }) {
               }}
             />
           </Choice>
+          {session.is_admin ? (
+            <div className="md-field">
+              <Switch label="Developer details" checked={details} onChange={setDetails} />
+              <p className="md-muted">Point at a field or a screen to see its technical name, its type and the module it comes from.</p>
+            </div>
+          ) : null}
         </section>
         {error ? (
           <p className="md-error" role="alert">

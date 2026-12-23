@@ -27,6 +27,7 @@ from typing import Any
 
 import sqlalchemy as sa
 
+from modora import ui, view
 from modora.addons.base.models.sys_audit import audit
 from modora.exceptions import ValidationError
 from modora.orm import api, fields, models
@@ -82,17 +83,68 @@ def read_stamp(cr: Any) -> int:
     return int(value or 0)
 
 
+def _models(model: Any) -> list[tuple[str, str]]:
+    """The models with records of their own."""
+    return sorted(
+        (name, cls._description or name)
+        for name, cls in model.env.registry.models.items()
+        if not cls._abstract
+    )
+
+
 class SysAccess(models.Model):
     _name = "sys.access"
     _description = "Access Rule"
     _order = "model, id"
 
     name = fields.Char(required=True)
-    model = fields.Char(required=True, index=True)
-    group_id = fields.Many2one("auth.group", ondelete="cascade", index=True)
-    operations = fields.Char(default="r", required=True)
-    domain = fields.Text()
+    model = fields.Selection(_models, required=True, index=True)
+    group_id = fields.Many2one("auth.group", ondelete="cascade", index=True,
+                               help="Who the rule is for; empty: every user.")  # fmt: skip
+    operations = fields.Char(
+        default="r", required=True,
+        help="Letters of what is allowed: c (create), r (read), u (change), d (delete).",
+    )  # fmt: skip
+    can_read = fields.Boolean("Read", compute="_compute_operations", inverse="_inverse_operations")
+    can_create = fields.Boolean(
+        "Create", compute="_compute_operations", inverse="_inverse_operations"
+    )
+    can_write = fields.Boolean(
+        "Change", compute="_compute_operations", inverse="_inverse_operations"
+    )
+    can_unlink = fields.Boolean(
+        "Delete", compute="_compute_operations", inverse="_inverse_operations"
+    )
+    domain = fields.Text("Only records", help="A condition that may use user, uid, group_ids, "
+                         "company_ids and company_id, e.g. [('create_uid', '=', uid)]. Empty: "
+                         "every record.")  # fmt: skip
     active = fields.Boolean(default=True)
+
+    @api.depends("operations")
+    def _compute_operations(self) -> None:
+        for rule in self:
+            for operation, letter in OPERATION_LETTERS.items():
+                rule[f"can_{operation}"] = letter in (rule.operations or "")
+
+    def _inverse_operations(self) -> None:
+        """Nothing left to do: :meth:`create` and :meth:`write` turned the boxes into letters."""
+
+    @staticmethod
+    def _letters(vals: dict[str, Any], current: str) -> dict[str, Any]:
+        """``vals`` with the ticked boxes (``can_read`` …) as ``operations``, which are
+        ``current`` for the boxes not given."""
+        boxes = {op: vals[f"can_{op}"] for op in OPERATION_LETTERS if f"can_{op}" in vals}
+        if not boxes:
+            return vals
+        rest = {name: value for name, value in vals.items() if name[4:] not in OPERATION_LETTERS
+                or not name.startswith("can_")}  # fmt: skip
+        base = rest.get("operations", current) or ""
+        letters = [
+            letter for op, letter in OPERATION_LETTERS.items() if boxes.get(op, letter in base)
+        ]
+        if not letters:
+            raise ValidationError("Choose what the access rule allows.")
+        return {**rest, "operations": "".join(letters)}
 
     @api.constrains("operations", "domain")
     def _check_rule(self) -> None:
@@ -183,12 +235,21 @@ class SysAccess(models.Model):
             cr.precommit.add(bump)
 
     def create(self, vals_list: Any) -> Any:  # type: ignore[override]
-        records = super().create(vals_list)
+        many = [vals_list] if isinstance(vals_list, dict) else vals_list
+        records = super().create([self._letters(dict(vals), "r") for vals in many])
         self._access_changed()
         records._audit_rules("Created", {})
         return records
 
     def write(self, vals: Any) -> bool:  # type: ignore[override]
+        if any(f"can_{operation}" in vals for operation in OPERATION_LETTERS):
+            groups: dict[str, list[int]] = {}
+            for rule in self:
+                groups.setdefault(rule.operations or "", []).append(rule.id)
+            return all(
+                self.browse(ids).write(self._letters(dict(vals), operations))
+                for operations, ids in groups.items()
+            )
         self._access_changed()
         before = {rule.id: rule._audit_values() for rule in self.sudo()}
         result = super().write(vals)
@@ -322,6 +383,41 @@ class SysAccess(models.Model):
             "company_ids": company_ids,
             "company_id": company_ids[0] if company_ids else None,
         }
+
+    # ------------------------------------------------------------ views
+    @view(id="access_list", type="list")
+    def _view_list(self) -> Any:
+        return ui.list(
+            ui.field("model"), ui.field("name"), ui.field("group_id"), ui.field("can_read"),
+            ui.field("can_create"), ui.field("can_write"), ui.field("can_unlink"),
+            ui.field("domain"), ui.field("active", optional="hide"),
+        )  # fmt: skip
+
+    @view(id="access_form", type="form")
+    def _view_form(self) -> Any:
+        return ui.form(
+            ui.sheet(
+                ui.group(
+                    ui.group(ui.field("name"), ui.field("model"),
+                             ui.field("group_id", placeholder="Every user"),
+                             ui.field("active"), name="main"),
+                    ui.group(ui.field("can_read"), ui.field("can_create"), ui.field("can_write"),
+                             ui.field("can_unlink"), string="Allows", name="operations"),
+                ),
+                ui.group(ui.field("domain", placeholder="[('create_uid', '=', uid)]"),
+                         name="records"),
+            )
+        )  # fmt: skip
+
+    @view(id="access_search", type="search")
+    def _view_search(self) -> Any:
+        return ui.search(
+            ui.field("name"), ui.field("model"), ui.field("group_id"),
+            ui.filter("everyone", "For every user", domain=[("group_id", "=", False)]),
+            ui.filter("some", "Some records only", domain=[("domain", "!=", False)]),
+            ui.filter("archived", "Archived", domain=[("active", "=", False)]),
+            ui.group_by("model"), ui.group_by("group_id"),
+        )  # fmt: skip
 
 
 class _Placeholder:

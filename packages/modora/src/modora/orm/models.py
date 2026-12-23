@@ -1907,13 +1907,21 @@ class BaseModel(ClientMethods):
     # ================================================================ copy
     @api.readonly
     def copy_data(self, default: Mapping[str, Any] | None = None) -> list[dict[str, Any]]:
-        """Values to create copies of the records (``default`` overrides them)."""
+        """Values to create copies of the records (``default`` overrides them). Fields hidden
+        from the user (``private``, ``groups``) are left out: they could not write them."""
         default = dict(default or {})
+        hidden = {
+            name for name, field in self._fields.items()
+            if not self.env.su
+            and (field.private or (field.groups and not self._user_in_groups(field.groups)))
+        }  # fmt: skip
         result = []
         for record in self:
             vals: dict[str, Any] = {}
             for name, field in self._fields.items():
                 if name in default or not field.copy or name in MAGIC_FIELDS or name == "id":
+                    continue
+                if name in hidden:
                     continue
                 if field.type == "one2many":
                     lines = field.__get__(record)

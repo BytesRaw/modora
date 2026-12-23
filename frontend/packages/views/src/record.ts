@@ -133,7 +133,12 @@ export function useFormRecord(options: {
 }): FormRecord {
   const { model, id, arch, fields, models, context, access = FULL_ACCESS } = options;
   const session = useSession();
-  const spec = useMemo(() => readSpec(arch, fields, models), [arch, fields, models]);
+  const spec = useMemo(() => {
+    const read = readSpec(arch, fields, models);
+    // whether the record is archived, for the form's menu
+    if (id !== null && fields.active?.store && !("active" in read)) read.active = {};
+    return read;
+  }, [arch, fields, models, id]);
   const [values, setValues] = useState<Values>(options.initial ?? {});
   const [saved, setSaved] = useState<Values>(options.initial ?? {});
   const given = useRef(options.initial);

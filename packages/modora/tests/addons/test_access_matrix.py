@@ -245,6 +245,8 @@ REVIEWED: dict[str, str] = {
     "addons/base/models/sys_event.py:SysWebhookDelivery.action_retry": "check_access('write') "
     "first",
     "addons/base/models/sys_session.py:SysApiKey.unlink": "audit log only; unlink is checked",
+    "addons/base/models/sys_ui.py:SysAction.run": "the action's groups are checked first; records "
+    "are found and changed as the user, unless an administrator set the action to run as system",
     "addons/base/models/sys_ui.py:SysMenu.load_menus": "reads the caller's own groups",
     # mail
     "addons/mail/models/activity.py:MailActivity.create": "inbox items for assignees of "

@@ -4,6 +4,7 @@
 
 import {
   type Action,
+  actionRef,
   call,
   FULL_ACCESS,
   loadReports,
@@ -28,6 +29,7 @@ import { andDomains } from "./arch";
 import { CalendarView } from "./calendar";
 import { Presence } from "./conflict";
 import { DashboardView, type Drill } from "./dashboard";
+import { DeveloperDetails, useDeveloper } from "./developer";
 import { ExportDialog, ImportDialog } from "./exchange";
 import { FormView } from "./form";
 import { GraphView } from "./graph";
@@ -51,7 +53,7 @@ export interface ActionViewProps {
   recordId: number | null;
   onNavigate: (state: { view: string; id: number | null }) => void;
   /** Open an action, on some of its records when `drill` names them. */
-  onAction: (action: Action | string, drill?: Drill) => void;
+  onAction: (action: Action | string, drill?: Drill) => unknown;
 }
 
 const LABELS: Record<string, string> = { list: "List", kanban: "Kanban", form: "Form", pivot: "Pivot", graph: "Graph", calendar: "Calendar", activity: "Activities", dashboard: "Dashboard" };
@@ -72,6 +74,7 @@ export function ActionView({ action, breadcrumbs = [], view, recordId, onNavigat
   const session = useSession();
   const client = useQueryClient();
   const slots = useShellSlots();
+  const [developer] = useDeveloper();
   const phone = useMedia("(max-width: 600px)");
   const [pagerSlot, setPagerSlot] = useState<HTMLElement | null>(null);
   // the records of the list or board page the form was opened from, for the form's pager
@@ -214,6 +217,7 @@ export function ActionView({ action, breadcrumbs = [], view, recordId, onNavigat
       ) : (
         <h1 className="md-crumb-here">{action.name}</h1>
       )}
+      {developer ? <DeveloperDetails model={model} view={views[current]?.id} action={action.id} label="this screen" onAction={onAction} /> : null}
     </nav>
   );
   const searchBox: ReactNode =
@@ -329,6 +333,8 @@ export function ActionView({ action, breadcrumbs = [], view, recordId, onNavigat
           onBack={back}
           onTitle={setTitle}
           pager={pager}
+          recordActions={descriptions.data.models[model]?.record_actions}
+          link={recordId ? `/web/${actionRef(action)}/${recordId}` : undefined}
           onAction={onAction}
           reports={reports.data}
           onSaved={(id) => {
@@ -408,6 +414,7 @@ export function ActionView({ action, breadcrumbs = [], view, recordId, onNavigat
           groupBy={groupBy}
           viewId={views.list.id}
           batchActions={descriptions.data.models[model]?.batch_actions}
+          recordActions={descriptions.data.models[model]?.record_actions}
           adding={adding}
           onAction={onAction}
           onOpen={open}

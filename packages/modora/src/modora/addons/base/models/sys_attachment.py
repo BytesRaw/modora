@@ -17,6 +17,7 @@ from typing import Any
 
 import sqlalchemy as sa
 
+from modora import ui, view
 from modora.exceptions import ValidationError
 from modora.orm import api, fields, models
 from modora.orm.domains import And, Cond, Node, Or, RecordsOf
@@ -164,3 +165,49 @@ class SysAttachment(models.Model):
         stmt = sa.select(table.c.store_path).where(table.c.store_path.is_not(None)).distinct()
         referenced = set(self.env.cr.execute(stmt).scalars().all())
         return store.collect_garbage(referenced, grace_seconds)
+
+    # ------------------------------------------------------------ views
+    def action_open_record(self) -> dict[str, Any]:
+        """Open the record the file belongs to."""
+        self.ensure_one()
+        if not self.res_model or not self.res_id:
+            raise ValidationError("This file belongs to no record.")
+        return self.env["sys.action"]._open_record(self.res_model, self.res_id)
+
+    @view(id="attachment_list", type="list")
+    def _view_list(self) -> Any:
+        return ui.list(
+            ui.field("name"), ui.field("res_model"), ui.field("res_id", optional="hide"),
+            ui.field("res_field"), ui.field("mimetype"), ui.field("size", sum="Total"),
+            ui.field("create_uid"), ui.field("create_date", string="Added"),
+        )  # fmt: skip
+
+    @view(id="attachment_form", type="form")
+    def _view_form(self) -> Any:
+        return ui.form(
+            ui.header(ui.button("action_open_record", string="Open the record",
+                                invisible="not res_model or not res_id")),
+            ui.sheet(
+                ui.group(
+                    ui.group(ui.field("name"), ui.field("type"),
+                             ui.field("content", invisible="type != 'binary'"),
+                             ui.field("url", invisible="type != 'url'"),
+                             ui.field("description"), name="main"),
+                    ui.group(ui.field("res_model"), ui.field("res_id"),
+                             ui.field("res_field", invisible="not res_field"),
+                             ui.field("public"), ui.field("mimetype", readonly=True),
+                             ui.field("size"), ui.field("checksum", invisible="not checksum"),
+                             name="record"),
+                ),
+            )
+        )  # fmt: skip
+
+    @view(id="attachment_search", type="search")
+    def _view_search(self) -> Any:
+        return ui.search(
+            ui.field("name"), ui.field("res_model"), ui.field("mimetype"),
+            ui.filter("documents", "Attached by people", domain=[("res_field", "=", False)]),
+            ui.filter("fields", "Values of fields", domain=[("res_field", "!=", False)]),
+            ui.filter("public", "Public", domain=[("public", "=", True)]),
+            ui.group_by("res_model"), ui.group_by("mimetype"), ui.group_by("create_uid"),
+        )  # fmt: skip

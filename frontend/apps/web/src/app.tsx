@@ -34,6 +34,8 @@ import {
   viewTypes,
   registry,
   reportUrl,
+  runMessage,
+  runRecordAction,
 } from "@modora/core";
 import type { Breadcrumb, Drill } from "@modora/views";
 import { useQueries, useQuery } from "@tanstack/react-query";
@@ -747,12 +749,21 @@ function ActionPage() {
     return crumbs;
   });
 
-  const openAction = async (next: Action | string, drill?: Drill) => {
+  const openAction = async (next: Action | string, drill?: Drill): Promise<unknown> => {
     const resolved = typeof next === "string" ? await loadAction(next) : next;
     if (resolved.type === "url" && resolved.url) {
       if (resolved.target === "self") window.location.assign(resolved.url);
       else window.open(resolved.url, "_blank", "noopener");
       return;
+    }
+    if (resolved.type === "server") {
+      // a button naming an action on records: it runs on the record that is open
+      const id = steps[steps.length - 1].id;
+      if (typeof id !== "number") return false;
+      const run = await runRecordAction(resolved.id, [id]);
+      if (run.state === "failed") throw new Error(runMessage(resolved.name, run));
+      if (run.action) await openAction(run.action);
+      return true; // it ran in place: the form reads its record again
     }
     if (resolved.type === "report" && resolved.report) {
       const ids = resolved.res_ids ?? (resolved.res_id ? [resolved.res_id] : []);

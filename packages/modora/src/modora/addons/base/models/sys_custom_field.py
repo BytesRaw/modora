@@ -58,7 +58,8 @@ class SysCustomField(models.Model):
     _order = "model, sequence, id"
     _rec_name = "string"
 
-    model = fields.Selection(_models, required=True, index=True)
+    model = fields.Selection(_models, required=True, index=True,
+                             default=lambda self: self._default_model())  # fmt: skip
     string = fields.Char("Label", required=True)
     name = fields.Char(
         "Technical name", help="custom_ followed by lowercase letters, digits and underscores; "
@@ -78,6 +79,14 @@ class SysCustomField(models.Model):
     _name_unique = models.UniqueIndex(
         "model", "name", message="A model has one custom field of each name."
     )
+
+    def _default_model(self) -> str | None:
+        """The model *Add a field* was chosen on (a ``sys.model`` id in the context)."""
+        chosen = self.env.context.get("field_of_model")
+        if not isinstance(chosen, int):
+            return None
+        name = self.env["sys.model"].browse(chosen).exists().name
+        return name if name in dict(_models(self)) else None
 
     @api.constrains("name", "field_type", "selection", "relation")
     def _check_definition(self) -> None:

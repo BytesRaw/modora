@@ -98,6 +98,16 @@ export const ImageIcon = make(
   </>,
 );
 export const TrashIcon = make("trash", <path d="M5 7h14M10 7V5h4v2M7 7l.8 11.2a1.5 1.5 0 0 0 1.5 1.3h5.4a1.5 1.5 0 0 0 1.5-1.3L17 7M10.5 11v5M13.5 11v5" />);
+export const CodeIcon = make("code", <path d="M8.5 7.5 4 12l4.5 4.5M15.5 7.5 20 12l-4.5 4.5M13.5 5l-3 14" />);
+
+export const CopyIcon = make(
+  "copy",
+  <>
+    <rect x="8.5" y="8.5" width="11.5" height="11.5" rx="2.5" />
+    <path d="M5.8 15.5A1.8 1.8 0 0 1 4 13.7V5.8A1.8 1.8 0 0 1 5.8 4h7.9a1.8 1.8 0 0 1 1.8 1.8" />
+  </>,
+);
+
 export const PencilIcon = make("pencil", <path d="M14.5 5.5 18.5 9.5M4.5 19.5l1-4.5L15.8 4.7a1.4 1.4 0 0 1 2 0l1.5 1.5a1.4 1.4 0 0 1 0 2L9 18.5z" />);
 export const StarIcon = make("star", <path d="m12 4.2 2.4 4.9 5.4.8-3.9 3.8.9 5.4L12 16.6l-4.8 2.5.9-5.4-3.9-3.8 5.4-.8z" />);
 export const GripIcon = make(
@@ -321,6 +331,8 @@ export const ICONS = {
   image: ImageIcon,
   trash: TrashIcon,
   pencil: PencilIcon,
+  code: CodeIcon,
+  copy: CopyIcon,
   star: StarIcon,
   bell: BellIcon,
   chat: ChatIcon,
