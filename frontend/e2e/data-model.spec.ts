@@ -41,6 +41,7 @@ test("an administrator goes from a field to its definition and the module it com
     await expect(page.locator("#f-module")).toContainText("contact");
     // the screen itself: its model, with everything that belongs to it
     await page.goBack();
+    await expect(page.getByRole("button", { name: "Details of Email" })).toBeVisible(); // the contact is back
     await page.getByRole("button", { name: "Details of this screen" }).click();
     await page.locator(".md-developer").getByRole("button", { name: "contact.contact", exact: true }).click();
     await expect(page).toHaveURL(/\/models\/\d+$/);
@@ -101,5 +102,35 @@ test("a record is duplicated, archived and restored from its form", async ({ pag
     await expect(page.getByRole("dialog").locator("dt", { hasText: "Created" }).locator("+ dd")).not.toHaveText("Not recorded");
   } finally {
     await removeContacts(page);
+  }
+});
+
+test("a menu opened again right after a quick choice stays open", async ({ page }) => {
+  await login(page);
+  await page.goto("/web/contacts");
+  await page.locator(".md-card").first().click();
+  await expect(page.getByRole("button", { name: "More", exact: true })).toBeVisible();
+  const menu = page.getByRole("menu", { name: "More" });
+  for (const pause of [0, 30, 80]) {
+    // in the page: choosing while the menu still unfolds is too quick for the test's own clicks
+    await page.evaluate(async (pause) => {
+      const press = (element: Element) => {
+        const init = { bubbles: true, cancelable: true, button: 0 };
+        element.dispatchEvent(new PointerEvent("pointerdown", init));
+        element.dispatchEvent(new PointerEvent("pointerup", init));
+        element.dispatchEvent(new MouseEvent("click", init));
+      };
+      const button = document.querySelector(".md-form-more") as Element;
+      const item = () => [...document.querySelectorAll("[role=menuitem]")].find((found) => found.textContent === "Copy link");
+      press(button);
+      while (!item()) await new Promise((done) => setTimeout(done, 1));
+      press(item() as Element);
+      await new Promise((done) => setTimeout(done, pause));
+      press(button);
+      await new Promise((done) => setTimeout(done, 700)); // longer than the menu takes to unfold
+    }, pause);
+    await expect(menu).toHaveAttribute("data-state", "open");
+    await page.keyboard.press("Escape");
+    await expect(menu).toBeHidden();
   }
 });

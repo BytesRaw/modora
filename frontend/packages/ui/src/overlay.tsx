@@ -92,6 +92,12 @@ export function Menu({ trigger, entries, align = "end", header, label, className
       <RadixMenu.Portal>
         <RadixMenu.Content
           ref={content}
+          onPointerDownOutside={(event) => {
+            // the button opens and closes the menu itself. A menu closed while it was still
+            // unfolding stays in the page until that ends, and took the press that opens it
+            // again for one elsewhere
+            if (button.current?.contains(event.target as Node)) event.preventDefault();
+          }}
           onFocusOutside={(event) => {
             // a menu that just closed gives the focus back to its button a moment later: the one
             // opened again meanwhile stays, and takes the focus
