@@ -360,6 +360,21 @@ describe("RecordTable and DragHandle", () => {
 });
 
 describe("Layers", () => {
+  test("a menu opened again right after a choice stays open", async () => {
+    render(<Menu label="Print" trigger={<button type="button">Print</button>} entries={[{ label: "Quotation", onSelect: () => undefined }]} />);
+    const button = screen.getByRole("button", { name: "Print" });
+    act(() => button.focus());
+    fireEvent.keyDown(button, { key: "Enter" });
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Quotation" }));
+    // the menu that closed gives the focus back to the button after this
+    fireEvent.keyDown(button, { key: "Enter" });
+    await act(() => new Promise((done) => setTimeout(done, 50)));
+    const menu = screen.getByRole("menu");
+    expect(menu.contains(document.activeElement)).toBe(true);
+    fireEvent.keyDown(document.activeElement as Element, { key: "Escape" });
+    expect(screen.queryByRole("menu")).toBeNull();
+  });
+
   test("a menu opens from its trigger with the keyboard and runs the chosen item", async () => {
     const choose = vi.fn();
     render(<Menu label="Print" trigger={<button type="button">Print</button>} entries={[{ label: "Quotation", onSelect: choose }]} />);

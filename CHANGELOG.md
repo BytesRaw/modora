@@ -14,6 +14,7 @@ public APIs and a patch version (0.x.y) only fixes bugs.
   out: it was stored as the JSON value `null`. Upgrading `base` (0.1.1) corrects existing rows.
 - An error of the browser while a page starts, before the session is known, was not reported.
 - A theme or a glass chosen right before the page is left or reloaded was not saved.
+- A menu opened again right after choosing from it closed by itself.
 - What is typed in a script right after Enter or Tab stays in order.
 - The chat's unread count could miss a message that arrived while the list of rooms was loading.
 - `modora module upgrade shop` also upgrades the modules depending on `shop`: what they change in

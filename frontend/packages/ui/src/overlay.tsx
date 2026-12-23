@@ -6,7 +6,7 @@
 import * as RadixDialog from "@radix-ui/react-dialog";
 import * as RadixMenu from "@radix-ui/react-dropdown-menu";
 import * as RadixPopover from "@radix-ui/react-popover";
-import { type ComponentType, type ReactNode, forwardRef } from "react";
+import { type ComponentType, type ReactNode, forwardRef, useRef } from "react";
 import { cx } from "./cx";
 import { CheckIcon, CloseIcon, type IconProps } from "./icons";
 
@@ -82,11 +82,23 @@ export interface MenuProps {
 }
 
 export function Menu({ trigger, entries, align = "end", header, label, className, modal = false }: MenuProps) {
+  const button = useRef<HTMLButtonElement>(null);
+  const content = useRef<HTMLDivElement>(null);
   return (
     <RadixMenu.Root modal={modal}>
-      <RadixMenu.Trigger asChild>{trigger}</RadixMenu.Trigger>
+      <RadixMenu.Trigger asChild ref={button}>
+        {trigger}
+      </RadixMenu.Trigger>
       <RadixMenu.Portal>
         <RadixMenu.Content
+          ref={content}
+          onFocusOutside={(event) => {
+            // a menu that just closed gives the focus back to its button a moment later: the one
+            // opened again meanwhile stays, and takes the focus
+            if (!button.current?.contains(event.target as Node)) return;
+            event.preventDefault();
+            content.current?.focus();
+          }}
           align={align}
           sideOffset={8}
           collisionPadding={8}
