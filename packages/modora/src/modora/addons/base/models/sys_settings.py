@@ -168,6 +168,7 @@ class SysSettings(models.TransientModel):
             for field in params:
                 text = values.get(field.config_param)
                 result[field.name] = False if _is_secret(field) else _from_text(field, text)
+            self._forget_deleted(params, result)
         groups = [f for f in wanted if f.implies_group]
         if groups:
             user_group = su.ref("base.group_user")
@@ -185,6 +186,23 @@ class SysSettings(models.TransientModel):
             for field in modules:
                 result[field.name] = field.installs_module in installed
         return result
+
+    @api.private
+    def _forget_deleted(self, params: list[Any], result: dict[str, Any]) -> None:
+        """Empty the records of ``result`` that no longer exist: a parameter keeps the id of
+        one deleted since (one query per model)."""
+        by_model: dict[str, set[int]] = {}
+        for field in params:
+            if field.type == "many2one" and result[field.name]:
+                by_model.setdefault(field.comodel_name, set()).add(result[field.name])
+        alive = {
+            model: set(self.env(su=True)[model].browse(sorted(ids)).exists().ids)
+            for model, ids in by_model.items()
+        }
+        for field in params:
+            chosen = result[field.name] if field.type == "many2one" else False
+            if chosen and chosen not in alive[field.comodel_name]:
+                result[field.name] = False
 
     # ------------------------------------------------------------ saving
     def execute(self) -> dict[str, Any] | None:

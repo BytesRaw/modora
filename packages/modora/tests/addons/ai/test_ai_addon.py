@@ -459,3 +459,14 @@ def test_removed_users_take_their_chats_and_erasure_scrubs_the_rest(env, users, 
     assert "Dana Erasure" not in text and "dana@example.com" not in text
     assert "[erased]" in text
     assert "Dana" not in other.name
+
+
+def test_settings_forget_a_model_deleted_since(env, fake):
+    """The parameter keeps the id of a deleted model: the page opens and saves without it."""
+    _provider, llm = fake
+    asked = ["ai_llm_agent", "ai_llm_fast"]
+    assert env["sys.settings"].default_get(asked)["ai_llm_agent"] == llm.id
+    llm.unlink()
+    assert env["sys.settings"].default_get(asked)["ai_llm_agent"] is False
+    env["sys.settings"].create({}).execute()
+    assert env["sys.config"].get_param("ai.llm_agent") is None

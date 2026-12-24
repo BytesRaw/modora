@@ -7,6 +7,8 @@ public APIs and a patch version (0.x.y) only fixes bugs.
 ## [Unreleased]
 
 ### Fixed
+- The settings could not be opened or saved once a record chosen in them (such as Ora's model) was
+  deleted.
 - A button of a record opened in a dialog can answer with an action, and an action that opens the
   record already on the screen reads it again.
 - A bus message sent while the server was answering a page's subscription could be lost.
