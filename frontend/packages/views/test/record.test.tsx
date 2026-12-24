@@ -144,6 +144,20 @@ describe("useFormRecord", () => {
     await waitFor(() => expect(result.current.dirty).toBe(false));
   });
 
+  it("a late onchange does not take the place of what was entered or is being typed since", async () => {
+    const fields = { ...makeFields(), name: info("char", { on_change: true }), email: info("char"), city: info("char") };
+    const form = node("form", {}, ["name", "phone", "email", "city"].map((name) => node("field", { name })));
+    const models = { "contact.contact": fields };
+    const { result } = renderHook(() => useFormRecord({ model: "contact.contact", id: 8, arch: form, fields, models, context: {} }));
+    await answer("read_spec", [row({ email: false, city: false })]);
+    act(() => result.current.update("phone", "before"));
+    act(() => result.current.update("name", "Nadia Rahman"));
+    act(() => result.current.update("email", "mine@example.com")); // entered while it computes
+    act(() => result.current.typing(true, "city")); // and still in this one
+    await answer("onchange", { value: { phone: "suggested", email: "suggested@example.com", city: "Lisbon" } });
+    expect(result.current.values).toMatchObject({ phone: "suggested", email: "mine@example.com", city: false });
+  });
+
   it("a save waits for the onchange of an edit made just before, and sends its result", async () => {
     const fields = { ...makeFields(), name: info("char", { on_change: true }) };
     const { result } = mount(8, fields);

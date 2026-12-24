@@ -152,9 +152,21 @@ test("a call is logged, the customer is written to and invited to a meeting", as
   await page.getByRole("button", { name: "Log a contact" }).click();
   const dialog = page.getByRole("dialog", { name: "Log a contact" });
   await dialog.getByRole("textbox", { name: "What was said" }).fill("They want it in green");
+  // choosing what follows suggests a text; one that comes late does not replace what is typed
+  let suggest = () => {};
+  const held = new Promise<void>((resolve) => {
+    suggest = resolve;
+  });
+  await page.route("**/rpc/crm.deal.log/onchange", async (route) => {
+    await held;
+    await route.continue();
+  });
   await dialog.getByRole("combobox", { name: "Then" }).fill("Email");
   await page.locator("[role=option]", { hasText: "Email" }).first().click();
   await dialog.getByRole("textbox", { name: "About" }).fill("Send the green one");
+  suggest();
+  await expect(dialog.getByLabel("On", { exact: true })).not.toHaveValue("");
+  await expect(dialog.getByRole("textbox", { name: "About" })).toHaveValue("Send the green one");
   await dialog.getByRole("button", { name: "Log", exact: true }).click();
   await expect(dialog).toHaveCount(0);
   const thread = page.getByRole("region", { name: "Discussion" });

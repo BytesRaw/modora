@@ -641,7 +641,7 @@ function RecordForm(props: FormViewProps) {
         event.preventDefault();
         save();
       }}
-      onInput={() => record.typing(true)}
+      onInput={(event) => record.typing(true, (event.target as HTMLInputElement).name)}
       onBlur={() => record.typing(false)}
     >
       {embedded ? (

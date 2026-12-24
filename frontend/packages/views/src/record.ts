@@ -41,7 +41,7 @@ export interface FormRecord {
   /** Others changed the record while the user is editing it: saving will show what. */
   stale: boolean;
   /** Text is being typed that no field has committed yet (fields do when they lose the focus). */
-  typing: (on: boolean) => void;
+  typing: (on: boolean, field?: string) => void;
   conflict: Conflict | null;
   /** Answer a conflict: save the user's fields over the newer version (`mine`: the record's
    * id once saved), take the newer version instead (`theirs`), or go on editing (`null`). */
@@ -163,6 +163,7 @@ export function useFormRecord(options: {
   const staleRef = useRef(stale);
   staleRef.current = stale;
   const typingRef = useRef(false);
+  const typingIn = useRef<string | null>(null); // the field typed in, before it is entered
   const [conflict, setConflict] = useState<(Conflict & { values: Values }) | null>(null);
   const justSaved = useRef<number | null>(null); // a new record saved here: no reload needed
   // the rights on this record, asked only when record rules decide them
@@ -300,6 +301,7 @@ export function useFormRecord(options: {
       setDirty(dirtyRef.current);
       if (!fields[name]?.on_change) return;
       const names = onchangeNames(spec, fields);
+      const started = edits.current;
       const change = call<{ value: Values; warnings?: string[] }>(model, "onchange", {
         ids: recordId ? [recordId] : [],
         args: [writeValues(next, names.filter((n) => fields[n]?.type !== "one2many")), [name], names],
@@ -308,6 +310,10 @@ export function useFormRecord(options: {
         .then(async (result) => {
           const changed = await withNames(result.value, fields, valuesRef.current, { spec, models });
           delete changed[name];
+          // what was entered while it computed stays, and so does what is being typed
+          for (const other of Object.keys(changed)) {
+            if ((editedAt.current.get(other) ?? 0) > started || other === typingIn.current) delete changed[other];
+          }
           if (Object.keys(changed).length === 0) return;
           // the refs too: a save waiting for this call sends what it changed
           valuesRef.current = { ...valuesRef.current, ...changed };
@@ -389,8 +395,9 @@ export function useFormRecord(options: {
   );
 
   const typing = useCallback(
-    (on: boolean) => {
+    (on: boolean, field?: string) => {
       typingRef.current = on;
+      typingIn.current = on ? (field ?? null) : null;
       if (!on && staleRef.current && !dirtyRef.current.size) load(); // nothing was typed after all
     },
     [load],

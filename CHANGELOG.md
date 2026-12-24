@@ -7,6 +7,7 @@ public APIs and a patch version (0.x.y) only fixes bugs.
 ## [Unreleased]
 
 ### Fixed
+- On a slow connection, a value a form suggests could replace what had been typed meanwhile.
 - Ora's panel showed an error when its chat had been deleted elsewhere: it starts a new one.
 - Ora understands search conditions that a model writes as text, instead of failing a step.
 - Upgrading a database with demo data took the groups other modules had given the demo user.
