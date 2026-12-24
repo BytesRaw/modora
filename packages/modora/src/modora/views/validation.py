@@ -213,6 +213,8 @@ class _Validator:
                 if value not in _CHART_TYPES:
                     raise self.fail(path, f"type must be {' or '.join(map(repr, _CHART_TYPES))}")
                 continue
+            if node.tag == "kanban" and name == "sum" and isinstance(value, list):
+                continue  # several totals: their fields are checked below
             _check_value(path, name, value)
             if isinstance(value, str) and name in EXPRESSION_ATTRS:
                 self.expression(path, name, value, model, view_type)

@@ -211,7 +211,10 @@ export function SelectionField(props: FieldProps) {
   );
 }
 
-export function BadgeField({ value, field }: FieldProps) {
+export function BadgeField(props: FieldProps) {
+  const { value, field, attrs } = props;
+  // a mark: shown by its name when it holds (`options.tone`: its colour)
+  if (field.type === "boolean") return value ? <StatusPill label={labelOf(props)} tone={attrs.options?.tone ?? "amber"} /> : null;
   const text = field.type === "selection" ? selectionLabel(field, value) : formatValue(field, value);
   if (!text) return null;
   return <StatusPill label={text} tone={toneForState(String(value))} />;

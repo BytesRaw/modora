@@ -17,13 +17,14 @@ export interface Menu {
 export interface Action {
   id: number;
   name: string;
-  type: "window" | "url" | "server" | "report" | "client";
+  /** `close` (a button's answer): close the dialog the button is in. */
+  type: "window" | "url" | "server" | "report" | "client" | "close";
   res_model: string | null;
   view_mode: string | null;
   domain: unknown[] | null;
   context: Record<string, unknown> | null;
   /** `self` (URL actions): open the address in place of the client (it reloads); `main`: open
-   * in the main area and start a new breadcrumb trail. */
+   * in the main area and start a new breadcrumb trail; `new`: over the page, in a dialog. */
   target: "current" | "main" | "new" | "self";
   url: string | null;
   method: string | null;

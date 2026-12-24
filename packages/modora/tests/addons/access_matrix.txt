@@ -9,6 +9,10 @@ agenda.attendee
   base.group_public                -
   base.group_script                cud: [('event_id.user_id', '=', uid)], r: ['|', ('event_id.private', '=', False), ('event_id.attendee_ids.user_id', '=', uid)] | [('event_id.user_id', '=', uid)]
   base.group_user                  cud: [('event_id.user_id', '=', uid)], r: ['|', ('event_id.private', '=', False), ('event_id.attendee_ids.user_id', '=', uid)] | [('event_id.user_id', '=', uid)]
+  crm.group_all                    cud: [('event_id.user_id', '=', uid)], r: ['|', ('event_id.private', '=', False), ('event_id.attendee_ids.user_id', '=', uid)] | [('event_id.user_id', '=', uid)]
+  crm.group_manager                cud: [('event_id.user_id', '=', uid)], r: ['|', ('event_id.private', '=', False), ('event_id.attendee_ids.user_id', '=', uid)] | [('event_id.user_id', '=', uid)]
+  crm.group_own                    cud: [('event_id.user_id', '=', uid)], r: ['|', ('event_id.private', '=', False), ('event_id.attendee_ids.user_id', '=', uid)] | [('event_id.user_id', '=', uid)]
+  crm.group_team                   cud: [('event_id.user_id', '=', uid)], r: ['|', ('event_id.private', '=', False), ('event_id.attendee_ids.user_id', '=', uid)] | [('event_id.user_id', '=', uid)]
   locale.group_multi_currency      -
   studio.group_studio              cud: [('event_id.user_id', '=', uid)], r: ['|', ('event_id.private', '=', False), ('event_id.attendee_ids.user_id', '=', uid)] | [('event_id.user_id', '=', uid)]
 agenda.event
@@ -19,6 +23,10 @@ agenda.event
   base.group_public                -
   base.group_script                cud: [('user_id', '=', uid)], r: ['|', ('private', '=', False), ('attendee_ids.user_id', '=', uid)] | [('user_id', '=', uid)]
   base.group_user                  cud: [('user_id', '=', uid)], r: ['|', ('private', '=', False), ('attendee_ids.user_id', '=', uid)] | [('user_id', '=', uid)]
+  crm.group_all                    cud: [('user_id', '=', uid)], r: ['|', ('private', '=', False), ('attendee_ids.user_id', '=', uid)] | [('user_id', '=', uid)]
+  crm.group_manager                cud: [('user_id', '=', uid)], r: ['|', ('private', '=', False), ('attendee_ids.user_id', '=', uid)] | [('user_id', '=', uid)]
+  crm.group_own                    cud: [('user_id', '=', uid)], r: ['|', ('private', '=', False), ('attendee_ids.user_id', '=', uid)] | [('user_id', '=', uid)]
+  crm.group_team                   cud: [('user_id', '=', uid)], r: ['|', ('private', '=', False), ('attendee_ids.user_id', '=', uid)] | [('user_id', '=', uid)]
   locale.group_multi_currency      -
   studio.group_studio              cud: [('user_id', '=', uid)], r: ['|', ('private', '=', False), ('attendee_ids.user_id', '=', uid)] | [('user_id', '=', uid)]
 agenda.feed
@@ -29,6 +37,10 @@ agenda.feed
   base.group_public                -
   base.group_script                rd: [('user_id', '=', uid)]
   base.group_user                  rd: [('user_id', '=', uid)]
+  crm.group_all                    rd: [('user_id', '=', uid)]
+  crm.group_manager                rd: [('user_id', '=', uid)]
+  crm.group_own                    rd: [('user_id', '=', uid)]
+  crm.group_team                   rd: [('user_id', '=', uid)]
   locale.group_multi_currency      -
   studio.group_studio              rd: [('user_id', '=', uid)]
   hidden fields                    digest (private)
@@ -40,6 +52,10 @@ agenda.feed.link
   base.group_public                -
   base.group_script                crud: [('create_uid', '=', uid)]
   base.group_user                  crud: [('create_uid', '=', uid)]
+  crm.group_all                    crud: [('create_uid', '=', uid)]
+  crm.group_manager                crud: [('create_uid', '=', uid)]
+  crm.group_own                    crud: [('create_uid', '=', uid)]
+  crm.group_team                   crud: [('create_uid', '=', uid)]
   locale.group_multi_currency      -
   studio.group_studio              crud: [('create_uid', '=', uid)]
 agenda.series
@@ -50,6 +66,10 @@ agenda.series
   base.group_public                -
   base.group_script                r: ['|', ('event_ids.private', '=', False), ('event_ids.attendee_ids.user_id', '=', uid)]
   base.group_user                  r: ['|', ('event_ids.private', '=', False), ('event_ids.attendee_ids.user_id', '=', uid)]
+  crm.group_all                    r: ['|', ('event_ids.private', '=', False), ('event_ids.attendee_ids.user_id', '=', uid)]
+  crm.group_manager                r: ['|', ('event_ids.private', '=', False), ('event_ids.attendee_ids.user_id', '=', uid)]
+  crm.group_own                    r: ['|', ('event_ids.private', '=', False), ('event_ids.attendee_ids.user_id', '=', uid)]
+  crm.group_team                   r: ['|', ('event_ids.private', '=', False), ('event_ids.attendee_ids.user_id', '=', uid)]
   locale.group_multi_currency      -
   studio.group_studio              r: ['|', ('event_ids.private', '=', False), ('event_ids.attendee_ids.user_id', '=', uid)]
 ai.action
@@ -60,6 +80,10 @@ ai.action
   base.group_public                -
   base.group_script                r: [('user_id', '=', uid)]
   base.group_user                  r: [('user_id', '=', uid)]
+  crm.group_all                    r: [('user_id', '=', uid)]
+  crm.group_manager                r: [('user_id', '=', uid)]
+  crm.group_own                    r: [('user_id', '=', uid)]
+  crm.group_team                   r: [('user_id', '=', uid)]
   locale.group_multi_currency      -
   studio.group_studio              r: [('user_id', '=', uid)]
 ai.budget
@@ -70,6 +94,10 @@ ai.budget
   base.group_public                -
   base.group_script                r: ['|', ('user_id', '=', uid), ('user_id', '=', False)]
   base.group_user                  r: ['|', ('user_id', '=', uid), ('user_id', '=', False)]
+  crm.group_all                    r: ['|', ('user_id', '=', uid), ('user_id', '=', False)]
+  crm.group_manager                r: ['|', ('user_id', '=', uid), ('user_id', '=', False)]
+  crm.group_own                    r: ['|', ('user_id', '=', uid), ('user_id', '=', False)]
+  crm.group_team                   r: ['|', ('user_id', '=', uid), ('user_id', '=', False)]
   locale.group_multi_currency      -
   studio.group_studio              r: ['|', ('user_id', '=', uid), ('user_id', '=', False)]
 ai.chat
@@ -80,6 +108,10 @@ ai.chat
   base.group_public                -
   base.group_script                crud: [('user_id', '=', uid)]
   base.group_user                  crud: [('user_id', '=', uid)]
+  crm.group_all                    crud: [('user_id', '=', uid)]
+  crm.group_manager                crud: [('user_id', '=', uid)]
+  crm.group_own                    crud: [('user_id', '=', uid)]
+  crm.group_team                   crud: [('user_id', '=', uid)]
   locale.group_multi_currency      -
   studio.group_studio              crud: [('user_id', '=', uid)]
 ai.chat.message
@@ -90,6 +122,10 @@ ai.chat.message
   base.group_public                -
   base.group_script                crud: [('chat_id.user_id', '=', uid)]
   base.group_user                  crud: [('chat_id.user_id', '=', uid)]
+  crm.group_all                    crud: [('chat_id.user_id', '=', uid)]
+  crm.group_manager                crud: [('chat_id.user_id', '=', uid)]
+  crm.group_own                    crud: [('chat_id.user_id', '=', uid)]
+  crm.group_team                   crud: [('chat_id.user_id', '=', uid)]
   locale.group_multi_currency      -
   studio.group_studio              crud: [('chat_id.user_id', '=', uid)]
 ai.document
@@ -100,6 +136,10 @@ ai.document
   base.group_public                -
   base.group_script                -
   base.group_user                  -
+  crm.group_all                    -
+  crm.group_manager                -
+  crm.group_own                    -
+  crm.group_team                   -
   locale.group_multi_currency      -
   studio.group_studio              -
 ai.llm
@@ -110,6 +150,10 @@ ai.llm
   base.group_public                -
   base.group_script                r
   base.group_user                  r
+  crm.group_all                    r
+  crm.group_manager                r
+  crm.group_own                    r
+  crm.group_team                   r
   locale.group_multi_currency      -
   studio.group_studio              r
 ai.provider
@@ -120,6 +164,10 @@ ai.provider
   base.group_public                -
   base.group_script                -
   base.group_user                  -
+  crm.group_all                    -
+  crm.group_manager                -
+  crm.group_own                    -
+  crm.group_team                   -
   locale.group_multi_currency      -
   studio.group_studio              -
   hidden fields                    api_key (private)
@@ -131,6 +179,10 @@ ai.run
   base.group_public                -
   base.group_script                r: [('user_id', '=', uid)]
   base.group_user                  r: [('user_id', '=', uid)]
+  crm.group_all                    r: [('user_id', '=', uid)]
+  crm.group_manager                r: [('user_id', '=', uid)]
+  crm.group_own                    r: [('user_id', '=', uid)]
+  crm.group_team                   r: [('user_id', '=', uid)]
   locale.group_multi_currency      -
   studio.group_studio              r: [('user_id', '=', uid)]
 attribution.campaign
@@ -141,6 +193,10 @@ attribution.campaign
   base.group_public                -
   base.group_script                r
   base.group_user                  r
+  crm.group_all                    r
+  crm.group_manager                crud
+  crm.group_own                    r
+  crm.group_team                   r
   locale.group_multi_currency      -
   studio.group_studio              r
 attribution.channel
@@ -151,6 +207,10 @@ attribution.channel
   base.group_public                -
   base.group_script                r
   base.group_user                  r
+  crm.group_all                    r
+  crm.group_manager                crud
+  crm.group_own                    r
+  crm.group_team                   r
   locale.group_multi_currency      -
   studio.group_studio              r
 attribution.source
@@ -161,6 +221,10 @@ attribution.source
   base.group_public                -
   base.group_script                r
   base.group_user                  r
+  crm.group_all                    r
+  crm.group_manager                crud
+  crm.group_own                    r
+  crm.group_team                   r
   locale.group_multi_currency      -
   studio.group_studio              r
 auth.group
@@ -171,6 +235,10 @@ auth.group
   base.group_public                -
   base.group_script                r
   base.group_user                  r
+  crm.group_all                    r
+  crm.group_manager                r
+  crm.group_own                    r
+  crm.group_team                   r
   locale.group_multi_currency      -
   studio.group_studio              r
 auth.oidc_identity
@@ -181,6 +249,10 @@ auth.oidc_identity
   base.group_public                -
   base.group_script                rd: [('user_id', '=', uid)]
   base.group_user                  rd: [('user_id', '=', uid)]
+  crm.group_all                    rd: [('user_id', '=', uid)]
+  crm.group_manager                rd: [('user_id', '=', uid)]
+  crm.group_own                    rd: [('user_id', '=', uid)]
+  crm.group_team                   rd: [('user_id', '=', uid)]
   locale.group_multi_currency      -
   studio.group_studio              rd: [('user_id', '=', uid)]
 auth.oidc_provider
@@ -191,6 +263,10 @@ auth.oidc_provider
   base.group_public                -
   base.group_script                -
   base.group_user                  -
+  crm.group_all                    -
+  crm.group_manager                -
+  crm.group_own                    -
+  crm.group_team                   -
   locale.group_multi_currency      -
   studio.group_studio              -
   hidden fields                    client_secret (private)
@@ -202,6 +278,10 @@ auth.passkey
   base.group_public                -
   base.group_script                rud: [('user_id', '=', uid)]
   base.group_user                  rud: [('user_id', '=', uid)]
+  crm.group_all                    rud: [('user_id', '=', uid)]
+  crm.group_manager                rud: [('user_id', '=', uid)]
+  crm.group_own                    rud: [('user_id', '=', uid)]
+  crm.group_team                   rud: [('user_id', '=', uid)]
   locale.group_multi_currency      -
   studio.group_studio              rud: [('user_id', '=', uid)]
   hidden fields                    public_key (private)
@@ -213,6 +293,10 @@ auth.rights
   base.group_public                -
   base.group_script                -
   base.group_user                  -
+  crm.group_all                    -
+  crm.group_manager                -
+  crm.group_own                    -
+  crm.group_team                   -
   locale.group_multi_currency      -
   studio.group_studio              -
 auth.throttle
@@ -223,6 +307,10 @@ auth.throttle
   base.group_public                -
   base.group_script                -
   base.group_user                  -
+  crm.group_all                    -
+  crm.group_manager                -
+  crm.group_own                    -
+  crm.group_team                   -
   locale.group_multi_currency      -
   studio.group_studio              -
 auth.token
@@ -233,6 +321,10 @@ auth.token
   base.group_public                -
   base.group_script                -
   base.group_user                  -
+  crm.group_all                    -
+  crm.group_manager                -
+  crm.group_own                    -
+  crm.group_team                   -
   locale.group_multi_currency      -
   studio.group_studio              -
   hidden fields                    data (private), token_hash (private)
@@ -244,6 +336,10 @@ auth.user
   base.group_public                -
   base.group_script                r
   base.group_user                  r
+  crm.group_all                    r
+  crm.group_manager                r
+  crm.group_own                    r
+  crm.group_team                   r
   locale.group_multi_currency      -
   studio.group_studio              r
   hidden fields                    password_hash (private), totp_last_step (private), totp_pending (private), totp_secret (private)
@@ -255,6 +351,10 @@ contact.address
   base.group_public                -
   base.group_script                crud
   base.group_user                  crud
+  crm.group_all                    crud
+  crm.group_manager                crud
+  crm.group_own                    crud
+  crm.group_team                   crud
   locale.group_multi_currency      -
   studio.group_studio              crud
 contact.bank_account
@@ -265,6 +365,10 @@ contact.bank_account
   base.group_public                -
   base.group_script                crud
   base.group_user                  crud
+  crm.group_all                    crud
+  crm.group_manager                crud
+  crm.group_own                    crud
+  crm.group_team                   crud
   locale.group_multi_currency      -
   studio.group_studio              crud
 contact.contact
@@ -275,6 +379,10 @@ contact.contact
   base.group_public                -
   base.group_script                crud
   base.group_user                  crud
+  crm.group_all                    crud
+  crm.group_manager                crud
+  crm.group_own                    crud
+  crm.group_team                   crud
   locale.group_multi_currency      -
   studio.group_studio              crud
 contact.industry
@@ -285,6 +393,10 @@ contact.industry
   base.group_public                -
   base.group_script                r
   base.group_user                  r
+  crm.group_all                    r
+  crm.group_manager                r
+  crm.group_own                    r
+  crm.group_team                   r
   locale.group_multi_currency      -
   studio.group_studio              r
 contact.merge
@@ -295,6 +407,10 @@ contact.merge
   base.group_public                -
   base.group_script                crud
   base.group_user                  crud
+  crm.group_all                    crud
+  crm.group_manager                crud
+  crm.group_own                    crud
+  crm.group_team                   crud
   locale.group_multi_currency      -
   studio.group_studio              crud
 contact.tag
@@ -305,8 +421,110 @@ contact.tag
   base.group_public                -
   base.group_script                r
   base.group_user                  r
+  crm.group_all                    r
+  crm.group_manager                r
+  crm.group_own                    r
+  crm.group_team                   r
   locale.group_multi_currency      -
   studio.group_studio              r
+crm.close_reason
+  (no group)                       -
+  ai.group_manager                 -
+  ai.group_user                    -
+  base.group_admin                 crud
+  base.group_public                -
+  base.group_script                -
+  base.group_user                  -
+  crm.group_all                    r
+  crm.group_manager                crud
+  crm.group_own                    r
+  crm.group_team                   r
+  locale.group_multi_currency      -
+  studio.group_studio              -
+crm.deal
+  (no group)                       -
+  ai.group_manager                 -
+  ai.group_user                    -
+  base.group_admin                 cru: [('company_id', 'in', company_ids), '|', ('team_id.member_ids.user_id', '=', uid), ('team_id.leader_id', '=', uid)] | [('company_id', 'in', company_ids), ('user_id', '=', uid)] | [('company_id', 'in', company_ids)], d: [('company_id', 'in', company_ids)]
+  base.group_public                -
+  base.group_script                -
+  base.group_user                  -
+  crm.group_all                    cru: [('company_id', 'in', company_ids), '|', ('team_id.member_ids.user_id', '=', uid), ('team_id.leader_id', '=', uid)] | [('company_id', 'in', company_ids), ('user_id', '=', uid)] | [('company_id', 'in', company_ids)]
+  crm.group_manager                cru: [('company_id', 'in', company_ids), '|', ('team_id.member_ids.user_id', '=', uid), ('team_id.leader_id', '=', uid)] | [('company_id', 'in', company_ids), ('user_id', '=', uid)] | [('company_id', 'in', company_ids)], d: [('company_id', 'in', company_ids)]
+  crm.group_own                    cru: [('company_id', 'in', company_ids), ('user_id', '=', uid)]
+  crm.group_team                   cru: [('company_id', 'in', company_ids), '|', ('team_id.member_ids.user_id', '=', uid), ('team_id.leader_id', '=', uid)] | [('company_id', 'in', company_ids), ('user_id', '=', uid)]
+  locale.group_multi_currency      -
+  studio.group_studio              -
+crm.deal.close
+  (no group)                       -
+  ai.group_manager                 -
+  ai.group_user                    -
+  base.group_admin                 crud: [('create_uid', '=', uid)]
+  base.group_public                -
+  base.group_script                -
+  base.group_user                  -
+  crm.group_all                    crud: [('create_uid', '=', uid)]
+  crm.group_manager                crud: [('create_uid', '=', uid)]
+  crm.group_own                    crud: [('create_uid', '=', uid)]
+  crm.group_team                   crud: [('create_uid', '=', uid)]
+  locale.group_multi_currency      -
+  studio.group_studio              -
+crm.deal.label
+  (no group)                       -
+  ai.group_manager                 -
+  ai.group_user                    -
+  base.group_admin                 crud
+  base.group_public                -
+  base.group_script                -
+  base.group_user                  -
+  crm.group_all                    cr
+  crm.group_manager                crud
+  crm.group_own                    cr
+  crm.group_team                   cr
+  locale.group_multi_currency      -
+  studio.group_studio              -
+crm.deal.stage_change
+  (no group)                       -
+  ai.group_manager                 -
+  ai.group_user                    -
+  base.group_admin                 r: [('deal_id.company_id', 'in', company_ids), '|', ('deal_id.team_id.member_ids.user_id', '=', uid), ('deal_id.team_id.leader_id', '=', uid)] | [('deal_id.company_id', 'in', company_ids), ('deal_id.user_id', '=', uid)] | [('deal_id.company_id', 'in', company_ids)]
+  base.group_public                -
+  base.group_script                -
+  base.group_user                  -
+  crm.group_all                    r: [('deal_id.company_id', 'in', company_ids), '|', ('deal_id.team_id.member_ids.user_id', '=', uid), ('deal_id.team_id.leader_id', '=', uid)] | [('deal_id.company_id', 'in', company_ids), ('deal_id.user_id', '=', uid)] | [('deal_id.company_id', 'in', company_ids)]
+  crm.group_manager                r: [('deal_id.company_id', 'in', company_ids), '|', ('deal_id.team_id.member_ids.user_id', '=', uid), ('deal_id.team_id.leader_id', '=', uid)] | [('deal_id.company_id', 'in', company_ids), ('deal_id.user_id', '=', uid)] | [('deal_id.company_id', 'in', company_ids)]
+  crm.group_own                    r: [('deal_id.company_id', 'in', company_ids), ('deal_id.user_id', '=', uid)]
+  crm.group_team                   r: [('deal_id.company_id', 'in', company_ids), '|', ('deal_id.team_id.member_ids.user_id', '=', uid), ('deal_id.team_id.leader_id', '=', uid)] | [('deal_id.company_id', 'in', company_ids), ('deal_id.user_id', '=', uid)]
+  locale.group_multi_currency      -
+  studio.group_studio              -
+crm.pipeline
+  (no group)                       -
+  ai.group_manager                 -
+  ai.group_user                    -
+  base.group_admin                 crud: ['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]
+  base.group_public                -
+  base.group_script                -
+  base.group_user                  -
+  crm.group_all                    r: ['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]
+  crm.group_manager                crud: ['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]
+  crm.group_own                    r: ['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]
+  crm.group_team                   r: ['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]
+  locale.group_multi_currency      -
+  studio.group_studio              -
+crm.pipeline.stage
+  (no group)                       -
+  ai.group_manager                 -
+  ai.group_user                    -
+  base.group_admin                 crud: ['|', ('pipeline_id.company_id', '=', False), ('pipeline_id.company_id', 'in', company_ids)]
+  base.group_public                -
+  base.group_script                -
+  base.group_user                  -
+  crm.group_all                    r: ['|', ('pipeline_id.company_id', '=', False), ('pipeline_id.company_id', 'in', company_ids)]
+  crm.group_manager                crud: ['|', ('pipeline_id.company_id', '=', False), ('pipeline_id.company_id', 'in', company_ids)]
+  crm.group_own                    r: ['|', ('pipeline_id.company_id', '=', False), ('pipeline_id.company_id', 'in', company_ids)]
+  crm.group_team                   r: ['|', ('pipeline_id.company_id', '=', False), ('pipeline_id.company_id', 'in', company_ids)]
+  locale.group_multi_currency      -
+  studio.group_studio              -
 discuss.member
   (no group)                       -
   ai.group_manager                 -
@@ -315,6 +533,10 @@ discuss.member
   base.group_public                -
   base.group_script                r: [('room_id.member_ids.user_id', '=', uid)]
   base.group_user                  r: [('room_id.member_ids.user_id', '=', uid)]
+  crm.group_all                    r: [('room_id.member_ids.user_id', '=', uid)]
+  crm.group_manager                r: [('room_id.member_ids.user_id', '=', uid)]
+  crm.group_own                    r: [('room_id.member_ids.user_id', '=', uid)]
+  crm.group_team                   r: [('room_id.member_ids.user_id', '=', uid)]
   locale.group_multi_currency      -
   studio.group_studio              r: [('room_id.member_ids.user_id', '=', uid)]
 discuss.message
@@ -325,6 +547,10 @@ discuss.message
   base.group_public                -
   base.group_script                r: [('room_id.member_ids.user_id', '=', uid)]
   base.group_user                  r: [('room_id.member_ids.user_id', '=', uid)]
+  crm.group_all                    r: [('room_id.member_ids.user_id', '=', uid)]
+  crm.group_manager                r: [('room_id.member_ids.user_id', '=', uid)]
+  crm.group_own                    r: [('room_id.member_ids.user_id', '=', uid)]
+  crm.group_team                   r: [('room_id.member_ids.user_id', '=', uid)]
   locale.group_multi_currency      -
   studio.group_studio              r: [('room_id.member_ids.user_id', '=', uid)]
 discuss.reaction
@@ -335,6 +561,10 @@ discuss.reaction
   base.group_public                -
   base.group_script                r: [('message_id.room_id.member_ids.user_id', '=', uid)]
   base.group_user                  r: [('message_id.room_id.member_ids.user_id', '=', uid)]
+  crm.group_all                    r: [('message_id.room_id.member_ids.user_id', '=', uid)]
+  crm.group_manager                r: [('message_id.room_id.member_ids.user_id', '=', uid)]
+  crm.group_own                    r: [('message_id.room_id.member_ids.user_id', '=', uid)]
+  crm.group_team                   r: [('message_id.room_id.member_ids.user_id', '=', uid)]
   locale.group_multi_currency      -
   studio.group_studio              r: [('message_id.room_id.member_ids.user_id', '=', uid)]
 discuss.reference
@@ -345,6 +575,10 @@ discuss.reference
   base.group_public                -
   base.group_script                r: [('message_id.room_id.member_ids.user_id', '=', uid)]
   base.group_user                  r: [('message_id.room_id.member_ids.user_id', '=', uid)]
+  crm.group_all                    r: [('message_id.room_id.member_ids.user_id', '=', uid)]
+  crm.group_manager                r: [('message_id.room_id.member_ids.user_id', '=', uid)]
+  crm.group_own                    r: [('message_id.room_id.member_ids.user_id', '=', uid)]
+  crm.group_team                   r: [('message_id.room_id.member_ids.user_id', '=', uid)]
   locale.group_multi_currency      -
   studio.group_studio              r: [('message_id.room_id.member_ids.user_id', '=', uid)]
 discuss.room
@@ -355,6 +589,10 @@ discuss.room
   base.group_public                -
   base.group_script                r: ['|', ('member_ids.user_id', '=', uid), '&', ('kind', '=', 'open'), '&', '|', ('company_id', '=', False), ('company_id', 'in', company_ids), '|', ('group_ids', '=', False), ('group_ids', 'in', group_ids)]
   base.group_user                  r: ['|', ('member_ids.user_id', '=', uid), '&', ('kind', '=', 'open'), '&', '|', ('company_id', '=', False), ('company_id', 'in', company_ids), '|', ('group_ids', '=', False), ('group_ids', 'in', group_ids)]
+  crm.group_all                    r: ['|', ('member_ids.user_id', '=', uid), '&', ('kind', '=', 'open'), '&', '|', ('company_id', '=', False), ('company_id', 'in', company_ids), '|', ('group_ids', '=', False), ('group_ids', 'in', group_ids)]
+  crm.group_manager                r: ['|', ('member_ids.user_id', '=', uid), '&', ('kind', '=', 'open'), '&', '|', ('company_id', '=', False), ('company_id', 'in', company_ids), '|', ('group_ids', '=', False), ('group_ids', 'in', group_ids)]
+  crm.group_own                    r: ['|', ('member_ids.user_id', '=', uid), '&', ('kind', '=', 'open'), '&', '|', ('company_id', '=', False), ('company_id', 'in', company_ids), '|', ('group_ids', '=', False), ('group_ids', 'in', group_ids)]
+  crm.group_team                   r: ['|', ('member_ids.user_id', '=', uid), '&', ('kind', '=', 'open'), '&', '|', ('company_id', '=', False), ('company_id', 'in', company_ids), '|', ('group_ids', '=', False), ('group_ids', 'in', group_ids)]
   locale.group_multi_currency      -
   studio.group_studio              r: ['|', ('member_ids.user_id', '=', uid), '&', ('kind', '=', 'open'), '&', '|', ('company_id', '=', False), ('company_id', 'in', company_ids), '|', ('group_ids', '=', False), ('group_ids', 'in', group_ids)]
 locale.country
@@ -365,6 +603,10 @@ locale.country
   base.group_public                r
   base.group_script                r
   base.group_user                  r
+  crm.group_all                    r
+  crm.group_manager                r
+  crm.group_own                    r
+  crm.group_team                   r
   locale.group_multi_currency      r
   studio.group_studio              r
 locale.country.state
@@ -375,6 +617,10 @@ locale.country.state
   base.group_public                r
   base.group_script                r
   base.group_user                  r
+  crm.group_all                    r
+  crm.group_manager                r
+  crm.group_own                    r
+  crm.group_team                   r
   locale.group_multi_currency      r
   studio.group_studio              r
 locale.currency
@@ -385,6 +631,10 @@ locale.currency
   base.group_public                r
   base.group_script                r
   base.group_user                  r
+  crm.group_all                    r
+  crm.group_manager                r
+  crm.group_own                    r
+  crm.group_team                   r
   locale.group_multi_currency      r
   studio.group_studio              r
 locale.currency.rate
@@ -395,6 +645,10 @@ locale.currency.rate
   base.group_public                -
   base.group_script                r
   base.group_user                  r
+  crm.group_all                    r
+  crm.group_manager                r
+  crm.group_own                    r
+  crm.group_team                   r
   locale.group_multi_currency      -
   studio.group_studio              r
 mail.activity
@@ -405,6 +659,10 @@ mail.activity
   base.group_public                -
   base.group_script                crud: ['|', ('user_id', '=', uid), ('create_uid', '=', uid)]
   base.group_user                  crud: ['|', ('user_id', '=', uid), ('create_uid', '=', uid)]
+  crm.group_all                    crud: ['|', ('user_id', '=', uid), ('create_uid', '=', uid)]
+  crm.group_manager                crud: ['|', ('user_id', '=', uid), ('create_uid', '=', uid)]
+  crm.group_own                    crud: ['|', ('user_id', '=', uid), ('create_uid', '=', uid)]
+  crm.group_team                   crud: ['|', ('user_id', '=', uid), ('create_uid', '=', uid)]
   locale.group_multi_currency      -
   studio.group_studio              crud: ['|', ('user_id', '=', uid), ('create_uid', '=', uid)]
 mail.activity.kind
@@ -415,6 +673,10 @@ mail.activity.kind
   base.group_public                -
   base.group_script                r
   base.group_user                  r
+  crm.group_all                    r
+  crm.group_manager                r
+  crm.group_own                    r
+  crm.group_team                   r
   locale.group_multi_currency      -
   studio.group_studio              r
 mail.cadence
@@ -425,6 +687,10 @@ mail.cadence
   base.group_public                -
   base.group_script                r
   base.group_user                  r
+  crm.group_all                    r
+  crm.group_manager                r
+  crm.group_own                    r
+  crm.group_team                   r
   locale.group_multi_currency      -
   studio.group_studio              r
 mail.cadence.step
@@ -435,6 +701,10 @@ mail.cadence.step
   base.group_public                -
   base.group_script                r
   base.group_user                  r
+  crm.group_all                    r
+  crm.group_manager                r
+  crm.group_own                    r
+  crm.group_team                   r
   locale.group_multi_currency      -
   studio.group_studio              r
 mail.follower
@@ -445,6 +715,10 @@ mail.follower
   base.group_public                -
   base.group_script                -
   base.group_user                  -
+  crm.group_all                    -
+  crm.group_manager                -
+  crm.group_own                    -
+  crm.group_team                   -
   locale.group_multi_currency      -
   studio.group_studio              -
 mail.inbox
@@ -455,6 +729,10 @@ mail.inbox
   base.group_public                -
   base.group_script                r: [('user_id', '=', uid)]
   base.group_user                  r: [('user_id', '=', uid)]
+  crm.group_all                    r: [('user_id', '=', uid)]
+  crm.group_manager                r: [('user_id', '=', uid)]
+  crm.group_own                    r: [('user_id', '=', uid)]
+  crm.group_team                   r: [('user_id', '=', uid)]
   locale.group_multi_currency      -
   studio.group_studio              r: [('user_id', '=', uid)]
 mail.message
@@ -465,6 +743,10 @@ mail.message
   base.group_public                -
   base.group_script                r: [('author_id', '=', uid)]
   base.group_user                  r: [('author_id', '=', uid)]
+  crm.group_all                    r: [('author_id', '=', uid)]
+  crm.group_manager                r: [('author_id', '=', uid)]
+  crm.group_own                    r: [('author_id', '=', uid)]
+  crm.group_team                   r: [('author_id', '=', uid)]
   locale.group_multi_currency      -
   studio.group_studio              r: [('author_id', '=', uid)]
 mail.message.change
@@ -475,6 +757,10 @@ mail.message.change
   base.group_public                -
   base.group_script                -
   base.group_user                  -
+  crm.group_all                    -
+  crm.group_manager                -
+  crm.group_own                    -
+  crm.group_team                   -
   locale.group_multi_currency      -
   studio.group_studio              -
 mail.route
@@ -485,6 +771,10 @@ mail.route
   base.group_public                -
   base.group_script                r
   base.group_user                  r
+  crm.group_all                    r
+  crm.group_manager                r
+  crm.group_own                    r
+  crm.group_team                   r
   locale.group_multi_currency      -
   studio.group_studio              r
 mail.template
@@ -495,6 +785,10 @@ mail.template
   base.group_public                -
   base.group_script                r
   base.group_user                  r
+  crm.group_all                    r
+  crm.group_manager                r
+  crm.group_own                    r
+  crm.group_team                   r
   locale.group_multi_currency      -
   studio.group_studio              r
 org.company
@@ -505,6 +799,10 @@ org.company
   base.group_public                r
   base.group_script                r
   base.group_user                  r
+  crm.group_all                    r
+  crm.group_manager                r
+  crm.group_own                    r
+  crm.group_team                   r
   locale.group_multi_currency      r
   studio.group_studio              r
 org.schedule
@@ -515,6 +813,10 @@ org.schedule
   base.group_public                -
   base.group_script                r
   base.group_user                  r
+  crm.group_all                    r
+  crm.group_manager                r
+  crm.group_own                    r
+  crm.group_team                   r
   locale.group_multi_currency      -
   studio.group_studio              r
 org.schedule.holiday
@@ -525,6 +827,10 @@ org.schedule.holiday
   base.group_public                -
   base.group_script                r
   base.group_user                  r
+  crm.group_all                    r
+  crm.group_manager                r
+  crm.group_own                    r
+  crm.group_team                   r
   locale.group_multi_currency      -
   studio.group_studio              r
 org.schedule.hours
@@ -535,6 +841,10 @@ org.schedule.hours
   base.group_public                -
   base.group_script                r
   base.group_user                  r
+  crm.group_all                    r
+  crm.group_manager                r
+  crm.group_own                    r
+  crm.group_team                   r
   locale.group_multi_currency      -
   studio.group_studio              r
 org.team
@@ -545,6 +855,10 @@ org.team
   base.group_public                -
   base.group_script                r
   base.group_user                  r
+  crm.group_all                    r
+  crm.group_manager                r
+  crm.group_own                    r
+  crm.group_team                   r
   locale.group_multi_currency      -
   studio.group_studio              r
 org.team.member
@@ -555,6 +869,10 @@ org.team.member
   base.group_public                -
   base.group_script                r
   base.group_user                  r
+  crm.group_all                    r
+  crm.group_manager                r
+  crm.group_own                    r
+  crm.group_team                   r
   locale.group_multi_currency      -
   studio.group_studio              r
 studio.customization
@@ -565,6 +883,10 @@ studio.customization
   base.group_public                -
   base.group_script                -
   base.group_user                  -
+  crm.group_all                    -
+  crm.group_manager                -
+  crm.group_own                    -
+  crm.group_team                   -
   locale.group_multi_currency      -
   studio.group_studio              r
 studio.export
@@ -575,6 +897,10 @@ studio.export
   base.group_public                -
   base.group_script                -
   base.group_user                  -
+  crm.group_all                    -
+  crm.group_manager                -
+  crm.group_own                    -
+  crm.group_team                   -
   locale.group_multi_currency      -
   studio.group_studio              -
 studio.menu
@@ -585,6 +911,10 @@ studio.menu
   base.group_public                -
   base.group_script                -
   base.group_user                  -
+  crm.group_all                    -
+  crm.group_manager                -
+  crm.group_own                    -
+  crm.group_team                   -
   locale.group_multi_currency      -
   studio.group_studio              r
 studio.version
@@ -595,6 +925,10 @@ studio.version
   base.group_public                -
   base.group_script                -
   base.group_user                  -
+  crm.group_all                    -
+  crm.group_manager                -
+  crm.group_own                    -
+  crm.group_team                   -
   locale.group_multi_currency      -
   studio.group_studio              r
 sys.access
@@ -605,6 +939,10 @@ sys.access
   base.group_public                -
   base.group_script                -
   base.group_user                  -
+  crm.group_all                    -
+  crm.group_manager                -
+  crm.group_own                    -
+  crm.group_team                   -
   locale.group_multi_currency      -
   studio.group_studio              -
 sys.action
@@ -615,6 +953,10 @@ sys.action
   base.group_public                -
   base.group_script                r: ['|', ('group_ids', '=', False), ('group_ids', 'in', group_ids)]
   base.group_user                  r: ['|', ('group_ids', '=', False), ('group_ids', 'in', group_ids)]
+  crm.group_all                    r: ['|', ('group_ids', '=', False), ('group_ids', 'in', group_ids)]
+  crm.group_manager                r: ['|', ('group_ids', '=', False), ('group_ids', 'in', group_ids)]
+  crm.group_own                    r: ['|', ('group_ids', '=', False), ('group_ids', 'in', group_ids)]
+  crm.group_team                   r: ['|', ('group_ids', '=', False), ('group_ids', 'in', group_ids)]
   locale.group_multi_currency      -
   studio.group_studio              r: ['|', ('group_ids', '=', False), ('group_ids', 'in', group_ids)]
 sys.api_key
@@ -625,6 +967,10 @@ sys.api_key
   base.group_public                -
   base.group_script                crud: [('user_id', '=', uid)]
   base.group_user                  crud: [('user_id', '=', uid)]
+  crm.group_all                    crud: [('user_id', '=', uid)]
+  crm.group_manager                crud: [('user_id', '=', uid)]
+  crm.group_own                    crud: [('user_id', '=', uid)]
+  crm.group_team                   crud: [('user_id', '=', uid)]
   locale.group_multi_currency      -
   studio.group_studio              crud: [('user_id', '=', uid)]
   hidden fields                    key_hash (private)
@@ -636,6 +982,10 @@ sys.attachment
   base.group_public                -
   base.group_script                cud: [('create_uid', '=', uid)], r
   base.group_user                  cud: [('create_uid', '=', uid)], r
+  crm.group_all                    cud: [('create_uid', '=', uid)], r
+  crm.group_manager                cud: [('create_uid', '=', uid)], r
+  crm.group_own                    cud: [('create_uid', '=', uid)], r
+  crm.group_team                   cud: [('create_uid', '=', uid)], r
   locale.group_multi_currency      -
   studio.group_studio              cud: [('create_uid', '=', uid)], r
 sys.audit
@@ -646,6 +996,10 @@ sys.audit
   base.group_public                -
   base.group_script                -
   base.group_user                  -
+  crm.group_all                    -
+  crm.group_manager                -
+  crm.group_own                    -
+  crm.group_team                   -
   locale.group_multi_currency      -
   studio.group_studio              -
 sys.automation_action
@@ -656,6 +1010,10 @@ sys.automation_action
   base.group_public                -
   base.group_script                -
   base.group_user                  -
+  crm.group_all                    -
+  crm.group_manager                -
+  crm.group_own                    -
+  crm.group_team                   -
   locale.group_multi_currency      -
   studio.group_studio              -
 sys.automation_rule
@@ -666,6 +1024,10 @@ sys.automation_rule
   base.group_public                -
   base.group_script                -
   base.group_user                  -
+  crm.group_all                    -
+  crm.group_manager                -
+  crm.group_own                    -
+  crm.group_team                   -
   locale.group_multi_currency      -
   studio.group_studio              -
   hidden fields                    secret (base.group_admin), token (base.group_admin)
@@ -677,6 +1039,10 @@ sys.automation_run
   base.group_public                -
   base.group_script                -
   base.group_user                  -
+  crm.group_all                    -
+  crm.group_manager                -
+  crm.group_own                    -
+  crm.group_team                   -
   locale.group_multi_currency      -
   studio.group_studio              -
 sys.bus
@@ -687,6 +1053,10 @@ sys.bus
   base.group_public                -
   base.group_script                -
   base.group_user                  -
+  crm.group_all                    -
+  crm.group_manager                -
+  crm.group_own                    -
+  crm.group_team                   -
   locale.group_multi_currency      -
   studio.group_studio              -
 sys.config
@@ -697,6 +1067,10 @@ sys.config
   base.group_public                -
   base.group_script                -
   base.group_user                  -
+  crm.group_all                    -
+  crm.group_manager                -
+  crm.group_own                    -
+  crm.group_team                   -
   locale.group_multi_currency      -
   studio.group_studio              -
 sys.cron
@@ -707,6 +1081,10 @@ sys.cron
   base.group_public                -
   base.group_script                -
   base.group_user                  -
+  crm.group_all                    -
+  crm.group_manager                -
+  crm.group_own                    -
+  crm.group_team                   -
   locale.group_multi_currency      -
   studio.group_studio              -
 sys.custom_field
@@ -717,6 +1095,10 @@ sys.custom_field
   base.group_public                -
   base.group_script                r
   base.group_user                  r
+  crm.group_all                    r
+  crm.group_manager                r
+  crm.group_own                    r
+  crm.group_team                   r
   locale.group_multi_currency      -
   studio.group_studio              r
 sys.error
@@ -727,6 +1109,10 @@ sys.error
   base.group_public                -
   base.group_script                -
   base.group_user                  -
+  crm.group_all                    -
+  crm.group_manager                -
+  crm.group_own                    -
+  crm.group_team                   -
   locale.group_multi_currency      -
   studio.group_studio              -
 sys.event
@@ -737,6 +1123,10 @@ sys.event
   base.group_public                -
   base.group_script                -
   base.group_user                  -
+  crm.group_all                    -
+  crm.group_manager                -
+  crm.group_own                    -
+  crm.group_team                   -
   locale.group_multi_currency      -
   studio.group_studio              -
 sys.external_id
@@ -747,6 +1137,10 @@ sys.external_id
   base.group_public                -
   base.group_script                r
   base.group_user                  r
+  crm.group_all                    r
+  crm.group_manager                r
+  crm.group_own                    r
+  crm.group_team                   r
   locale.group_multi_currency      -
   studio.group_studio              r
 sys.field_default
@@ -757,6 +1151,10 @@ sys.field_default
   base.group_public                -
   base.group_script                crud: [('user_id', '=', uid)]
   base.group_user                  crud: [('user_id', '=', uid)]
+  crm.group_all                    crud: [('user_id', '=', uid)]
+  crm.group_manager                crud: [('user_id', '=', uid)]
+  crm.group_own                    crud: [('user_id', '=', uid)]
+  crm.group_team                   crud: [('user_id', '=', uid)]
   locale.group_multi_currency      -
   studio.group_studio              crud: [('user_id', '=', uid)]
 sys.import
@@ -767,6 +1165,10 @@ sys.import
   base.group_public                -
   base.group_script                crud: [('create_uid', '=', uid)]
   base.group_user                  crud: [('create_uid', '=', uid)]
+  crm.group_all                    crud: [('create_uid', '=', uid)]
+  crm.group_manager                crud: [('create_uid', '=', uid)]
+  crm.group_own                    crud: [('create_uid', '=', uid)]
+  crm.group_team                   crud: [('create_uid', '=', uid)]
   locale.group_multi_currency      -
   studio.group_studio              crud: [('create_uid', '=', uid)]
 sys.job
@@ -777,6 +1179,10 @@ sys.job
   base.group_public                -
   base.group_script                r: [('user_id', '=', uid)]
   base.group_user                  r: [('user_id', '=', uid)]
+  crm.group_all                    r: [('user_id', '=', uid)]
+  crm.group_manager                r: [('user_id', '=', uid)]
+  crm.group_own                    r: [('user_id', '=', uid)]
+  crm.group_team                   r: [('user_id', '=', uid)]
   locale.group_multi_currency      -
   studio.group_studio              r: [('user_id', '=', uid)]
 sys.lang
@@ -787,6 +1193,10 @@ sys.lang
   base.group_public                r
   base.group_script                r
   base.group_user                  r
+  crm.group_all                    r
+  crm.group_manager                r
+  crm.group_own                    r
+  crm.group_team                   r
   locale.group_multi_currency      r
   studio.group_studio              r
 sys.menu
@@ -797,6 +1207,10 @@ sys.menu
   base.group_public                -
   base.group_script                r
   base.group_user                  r
+  crm.group_all                    r
+  crm.group_manager                r
+  crm.group_own                    r
+  crm.group_team                   r
   locale.group_multi_currency      -
   studio.group_studio              r
 sys.model
@@ -807,6 +1221,10 @@ sys.model
   base.group_public                -
   base.group_script                r
   base.group_user                  r
+  crm.group_all                    r
+  crm.group_manager                r
+  crm.group_own                    r
+  crm.group_team                   r
   locale.group_multi_currency      -
   studio.group_studio              r
   hidden fields                    access_ids (base.group_admin), custom_field_ids (base.group_admin), record_count (base.group_admin), rule_ids (base.group_admin), takes_custom_fields (base.group_admin), view_ids (base.group_admin)
@@ -818,6 +1236,10 @@ sys.model.field
   base.group_public                -
   base.group_script                r
   base.group_user                  r
+  crm.group_all                    r
+  crm.group_manager                r
+  crm.group_own                    r
+  crm.group_team                   r
   locale.group_multi_currency      -
   studio.group_studio              r
 sys.module
@@ -828,6 +1250,10 @@ sys.module
   base.group_public                -
   base.group_script                -
   base.group_user                  -
+  crm.group_all                    -
+  crm.group_manager                -
+  crm.group_own                    -
+  crm.group_team                   -
   locale.group_multi_currency      -
   studio.group_studio              -
 sys.module.dependency
@@ -838,6 +1264,10 @@ sys.module.dependency
   base.group_public                -
   base.group_script                -
   base.group_user                  -
+  crm.group_all                    -
+  crm.group_manager                -
+  crm.group_own                    -
+  crm.group_team                   -
   locale.group_multi_currency      -
   studio.group_studio              -
 sys.presence
@@ -848,6 +1278,10 @@ sys.presence
   base.group_public                -
   base.group_script                r
   base.group_user                  r
+  crm.group_all                    r
+  crm.group_manager                r
+  crm.group_own                    r
+  crm.group_team                   r
   locale.group_multi_currency      -
   studio.group_studio              r
 sys.saved_search
@@ -858,6 +1292,10 @@ sys.saved_search
   base.group_public                -
   base.group_script                cud: [('user_id', '=', uid)], r: ['|', ('user_id', '=', uid), ('user_id', '=', False)]
   base.group_user                  cud: [('user_id', '=', uid)], r: ['|', ('user_id', '=', uid), ('user_id', '=', False)]
+  crm.group_all                    cud: [('user_id', '=', uid)], r: ['|', ('user_id', '=', uid), ('user_id', '=', False)]
+  crm.group_manager                cud: [('user_id', '=', uid)], r: ['|', ('user_id', '=', uid), ('user_id', '=', False)]
+  crm.group_own                    cud: [('user_id', '=', uid)], r: ['|', ('user_id', '=', uid), ('user_id', '=', False)]
+  crm.group_team                   cud: [('user_id', '=', uid)], r: ['|', ('user_id', '=', uid), ('user_id', '=', False)]
   locale.group_multi_currency      -
   studio.group_studio              cud: [('user_id', '=', uid)], r: ['|', ('user_id', '=', uid), ('user_id', '=', False)]
 sys.script
@@ -868,6 +1306,10 @@ sys.script
   base.group_public                -
   base.group_script                cru
   base.group_user                  -
+  crm.group_all                    -
+  crm.group_manager                -
+  crm.group_own                    -
+  crm.group_team                   -
   locale.group_multi_currency      -
   studio.group_studio              -
 sys.script_version
@@ -878,6 +1320,10 @@ sys.script_version
   base.group_public                -
   base.group_script                r
   base.group_user                  -
+  crm.group_all                    -
+  crm.group_manager                -
+  crm.group_own                    -
+  crm.group_team                   -
   locale.group_multi_currency      -
   studio.group_studio              -
 sys.sequence
@@ -888,6 +1334,10 @@ sys.sequence
   base.group_public                -
   base.group_script                r
   base.group_user                  r
+  crm.group_all                    r
+  crm.group_manager                r
+  crm.group_own                    r
+  crm.group_team                   r
   locale.group_multi_currency      -
   studio.group_studio              r
 sys.session
@@ -898,6 +1348,10 @@ sys.session
   base.group_public                -
   base.group_script                rd: [('user_id', '=', uid)]
   base.group_user                  rd: [('user_id', '=', uid)]
+  crm.group_all                    rd: [('user_id', '=', uid)]
+  crm.group_manager                rd: [('user_id', '=', uid)]
+  crm.group_own                    rd: [('user_id', '=', uid)]
+  crm.group_team                   rd: [('user_id', '=', uid)]
   locale.group_multi_currency      -
   studio.group_studio              rd: [('user_id', '=', uid)]
   hidden fields                    token_hash (private)
@@ -909,6 +1363,10 @@ sys.settings
   base.group_public                -
   base.group_script                -
   base.group_user                  -
+  crm.group_all                    -
+  crm.group_manager                -
+  crm.group_own                    -
+  crm.group_team                   -
   locale.group_multi_currency      -
   studio.group_studio              -
 sys.user_setting
@@ -919,6 +1377,10 @@ sys.user_setting
   base.group_public                -
   base.group_script                crud: [('user_id', '=', uid)]
   base.group_user                  crud: [('user_id', '=', uid)]
+  crm.group_all                    crud: [('user_id', '=', uid)]
+  crm.group_manager                crud: [('user_id', '=', uid)]
+  crm.group_own                    crud: [('user_id', '=', uid)]
+  crm.group_team                   crud: [('user_id', '=', uid)]
   locale.group_multi_currency      -
   studio.group_studio              crud: [('user_id', '=', uid)]
 sys.view
@@ -929,6 +1391,10 @@ sys.view
   base.group_public                -
   base.group_script                r
   base.group_user                  r
+  crm.group_all                    r
+  crm.group_manager                r
+  crm.group_own                    r
+  crm.group_team                   r
   locale.group_multi_currency      -
   studio.group_studio              r
 sys.webhook
@@ -939,6 +1405,10 @@ sys.webhook
   base.group_public                -
   base.group_script                -
   base.group_user                  -
+  crm.group_all                    -
+  crm.group_manager                -
+  crm.group_own                    -
+  crm.group_team                   -
   locale.group_multi_currency      -
   studio.group_studio              -
   hidden fields                    secret (base.group_admin)
@@ -950,6 +1420,10 @@ sys.webhook.delivery
   base.group_public                -
   base.group_script                -
   base.group_user                  -
+  crm.group_all                    -
+  crm.group_manager                -
+  crm.group_own                    -
+  crm.group_team                   -
   locale.group_multi_currency      -
   studio.group_studio              -
 sys.webhook.inbound
@@ -960,6 +1434,10 @@ sys.webhook.inbound
   base.group_public                -
   base.group_script                -
   base.group_user                  -
+  crm.group_all                    -
+  crm.group_manager                -
+  crm.group_own                    -
+  crm.group_team                   -
   locale.group_multi_currency      -
   studio.group_studio              -
   hidden fields                    secret (base.group_admin), token (base.group_admin)

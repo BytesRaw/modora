@@ -27,6 +27,15 @@ public APIs and a patch version (0.x.y) only fixes bugs.
   is refused when the view is saved.
 
 ### Added
+- **CRM, deals and pipelines** (P14.2–P14.4): the built-in `crm` addon. A deal is one record from
+  first contact to close, in pipelines with their own stages, boards and menus: what it is worth
+  (one-off and recurring, in any currency), how likely it is, what comes next, and why it was won or
+  lost. Stages have gates (required fields, a condition) and limits, every move is kept as data, and
+  people see their own deals, their teams' or all. Ora can sum up a deal, say what to do next and
+  leave a draft.
+- Actions with `target="new"` open in a dialog over the page, and a button answers
+  `{"type": "close"}` to close it. The status bar shows a `Many2one` field (the records of its
+  domain), the badge a `Boolean` one, and records with activities have `activity_summary`.
 - **Attribution** (P14.1): the built-in `attribution` addon keeps campaigns, sources and channels, and
   a mixin that fills them from the `utm_*` parameters of an address or from the referrer.
 - `models.QueryModel`: a read-only model over a `SELECT`, for reports that join, union or aggregate

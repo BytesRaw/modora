@@ -159,6 +159,18 @@ REVIEWED: dict[str, str] = {
     "administrators may); it only puts the errors aside",
     "addons/mail/models/settings.py:SysSettingsMail.action_test_email": "administrators only; one "
     "fixed email to their own address",
+    "addons/crm/models/assist.py:CrmDealAssist.brief": "read is checked first; the messages and "
+    "activities are those of the deals read, which their readers see on the form",
+    "addons/crm/models/assist.py:CrmDealAssist.next_steps": "read is checked first; reads the next "
+    "stage's conditions",
+    "addons/crm/models/deal.py:CrmDeal.action_reopen": "check_access('write') first; reads the "
+    "stage the deals were closed from",
+    "addons/crm/models/pipeline.py:CrmPipeline.unlink": "check_access('unlink') first; looks for "
+    "deals of any company and deletes the pipeline's own menu and window",
+    "addons/crm/models/stage.py:CrmPipelineStage.unlink": "check_access('unlink') first; looks for "
+    "history of deals the user may not see",
+    "addons/crm/models/stage.py:CrmPipelineStage.write": "check_access('write') first; deals that "
+    "follow the stage take its new probability and forecast",
     "addons/agenda/models/activity.py:MailActivityAgenda.create": "plans the event of an activity "
     "the user may create; users cannot name the event themselves",
     "addons/agenda/models/activity.py:MailActivityAgenda.write": "write is checked first; moves "

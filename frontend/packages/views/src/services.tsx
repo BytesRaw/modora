@@ -151,6 +151,49 @@ function EditDialog({ pending, onAction, onClose, onSaved }: { pending: Extract<
   );
 }
 
+/** The form of an action whose target is `new`, over the page it was asked for on. What one of
+ * its buttons answers is given to `onAction` once the dialog is closed (`close`: nothing
+ * more); `onClose` always comes first. */
+export function ActionDialog({ action, onAction, onClose }: { action: Action; onAction?: OnAction; onClose: () => void }) {
+  const model = action.res_model ?? "";
+  const views = useDescriptions(model, ["form"]);
+  const models = useMemo(() => fieldsByModel(views.data?.models), [views.data]);
+  const context = useMemo(() => action.context ?? {}, [action.context]);
+  const arch = views.data?.views.form?.arch;
+  const act: OnAction = (answer) => {
+    onClose();
+    return typeof answer === "object" && answer.type === "close" ? undefined : onAction?.(answer);
+  };
+  // a form without its own Save is worked by its buttons, which save it first
+  const buttons = arch?.attrs.create === false;
+  return (
+    <Dialog open onOpenChange={(open) => !open && onClose()} title={String(arch?.attrs.string ?? action.name)} size="lg" className="md-record-dialog">
+      {views.error ? <p role="alert">{(views.error as Error).message}</p> : null}
+      {arch ? (
+        <ScreenMemoryContext.Provider value={null}>
+          <RecordServicesProvider onAction={act}>
+            <FormView
+              model={model}
+              id={action.res_id ?? null}
+              arch={arch}
+              fields={models[model] ?? {}}
+              models={models}
+              context={context}
+              access={views.data?.models[model]?.access}
+              embedded
+              onBack={onClose}
+              onAction={act}
+              onSaved={(saved) => (buttons && saved ? undefined : onClose())}
+            />
+          </RecordServicesProvider>
+        </ScreenMemoryContext.Provider>
+      ) : views.error ? null : (
+        <Skeleton lines={5} />
+      )}
+    </Dialog>
+  );
+}
+
 /** A search over the model's records in a dialog: the search view, and the list to pick from. */
 function SearchDialog({ pending, onClose, onPick }: { pending: Extract<Pending, { kind: "search" }>; onClose: () => void; onPick: (records: NamedRecord[]) => void }) {
   const session = useSession();

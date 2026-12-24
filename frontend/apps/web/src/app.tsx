@@ -103,6 +103,7 @@ interface ActionSearch {
 // Not part of the first page: the views (list, form, kanban…) load with the first record page,
 // the profile when it opens.
 const ActionView = lazy(() => import("@modora/views").then((views) => ({ default: views.ActionView })));
+const ActionDialog = lazy(() => import("@modora/views").then((views) => ({ default: views.ActionDialog })));
 registry.screens.add("studio.menus", lazy(() => import("./menu-studio")));
 const ProfileDialog = lazy(() => import("./profile").then((profile) => ({ default: profile.ProfileDialog })));
 
@@ -738,6 +739,7 @@ function ActionPage() {
   });
   const screenId = ids[ids.length - 1] ?? "";
   const memory = useMemo(() => screenMemory(screenId), [screenId]);
+  const [dialog, setDialog] = useState<Action | null>(null);
   if (!steps.length) return <HomePage />; // `/web/` (an empty splat also matches `/web`)
 
   // the actions that stay keep their screens (`kept`, by default by their place in the trail)
@@ -756,6 +758,12 @@ function ActionPage() {
   };
   const last = steps.length - 1;
   const step = steps[last];
+  const closeDialog = () => {
+    setDialog(null);
+    // what the dialog did shows on the page under it
+    const model = actions[last]?.data?.res_model;
+    if (model) recordsChanged([model]);
+  };
   const current = actions[last];
   const menuPath = findMenuPath(menus.data ?? [], steps[0].ref, actions[0]?.data?.id);
 
@@ -791,7 +799,12 @@ function ActionPage() {
       if (ids.length) window.open(reportUrl(resolved.report, ids), "_blank", "noopener");
       return;
     }
+    if (resolved.type === "close") return;
     const opened = { ref: actionRef(resolved), id: drill?.id ?? resolved.res_id ?? null };
+    if (resolved.target === "new" && resolved.type === "window" && opened.ref !== step.ref) {
+      setDialog(resolved);
+      return;
+    }
     if (!drill && opened.ref === step.ref && opened.id === step.id && typeof opened.id === "number" && resolved.res_model) {
       recordsChanged([resolved.res_model]); // the record on the screen: read it again
       return true;
@@ -859,6 +872,11 @@ function ActionPage() {
       ) : (
         <div className="md-empty">This action type opens nothing here.</div>
       )}
+      {dialog ? (
+        <Suspense fallback={null}>
+          <ActionDialog action={dialog} onClose={closeDialog} onAction={openAction} />
+        </Suspense>
+      ) : null}
     </Shell>
   );
 }

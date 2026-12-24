@@ -265,6 +265,8 @@ def test_kanban_columns(registry: Registry) -> None:
     check(registry, ui.kanban(card, default_group_by="customer_id", sum="amount_total",
                               progress="state", quick_create=False))  # fmt: skip
     fails(registry, ui.kanban(card, sum="name"), "sum is a stored number field")
+    check(registry, ui.kanban(card, sum=["amount_total"]))
+    fails(registry, ui.kanban(card, sum=["amount_total", "name"]), "or a list of them")
     fails(registry, ui.kanban(card, progress="amount_total"), "progress is a stored selection")
 
 

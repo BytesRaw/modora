@@ -1,0 +1,20 @@
+id,name,model,group_id,operations,domain
+access_deal_own,Deals: own,crm.deal,group_own,cru,"[('company_id', 'in', company_ids), ('user_id', '=', uid)]"
+access_deal_team,Deals: of the user's teams,crm.deal,group_team,cru,"[('company_id', 'in', company_ids), '|', ('team_id.member_ids.user_id', '=', uid), ('team_id.leader_id', '=', uid)]"
+access_deal_all,Deals: all,crm.deal,group_all,cru,"[('company_id', 'in', company_ids)]"
+access_deal_manager,Deals: manage,crm.deal,group_manager,crud,"[('company_id', 'in', company_ids)]"
+access_change_own,Stage changes: of own deals,crm.deal.stage_change,group_own,r,"[('deal_id.company_id', 'in', company_ids), ('deal_id.user_id', '=', uid)]"
+access_change_team,Stage changes: of the teams' deals,crm.deal.stage_change,group_team,r,"[('deal_id.company_id', 'in', company_ids), '|', ('deal_id.team_id.member_ids.user_id', '=', uid), ('deal_id.team_id.leader_id', '=', uid)]"
+access_change_all,Stage changes: all,crm.deal.stage_change,group_all,r,"[('deal_id.company_id', 'in', company_ids)]"
+access_pipeline_read,Pipelines: read,crm.pipeline,group_own,r,"['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]"
+access_pipeline_manage,Pipelines: manage,crm.pipeline,group_manager,crud,"['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]"
+access_stage_read,Stages: read,crm.pipeline.stage,group_own,r,"['|', ('pipeline_id.company_id', '=', False), ('pipeline_id.company_id', 'in', company_ids)]"
+access_stage_manage,Stages: manage,crm.pipeline.stage,group_manager,crud,"['|', ('pipeline_id.company_id', '=', False), ('pipeline_id.company_id', 'in', company_ids)]"
+access_label_user,Labels: use,crm.deal.label,group_own,cr,
+access_label_manage,Labels: manage,crm.deal.label,group_manager,crud,
+access_reason_user,Close reasons: read,crm.close_reason,group_own,r,
+access_reason_manage,Close reasons: manage,crm.close_reason,group_manager,crud,
+access_close_user,Close deals,crm.deal.close,group_own,crud,"[('create_uid', '=', uid)]"
+access_campaign_manage,Campaigns: manage,attribution.campaign,group_manager,crud,
+access_source_manage,Sources: manage,attribution.source,group_manager,crud,
+access_channel_manage,Channels: manage,attribution.channel,group_manager,crud,

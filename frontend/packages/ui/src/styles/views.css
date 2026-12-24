@@ -990,6 +990,13 @@
 .md-card-title {
   font-weight: 650;
 }
+.md-card-tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+}
 .md-card-meta {
   display: flex;
   justify-content: space-between;

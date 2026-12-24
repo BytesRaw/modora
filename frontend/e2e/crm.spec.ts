@@ -1,0 +1,101 @@
+// SPDX-License-Identifier: Apache-2.0
+/**
+ * The CRM app (PLAN P14): deals made on the board, moved, won and lost with a reason, and the
+ * deals of a contact.
+ */
+import { expect, type Page, test } from "@playwright/test";
+import { rpc } from "./rpc";
+
+async function login(page: Page, who = "admin") {
+  page.on("pageerror", (error) => {
+    throw error;
+  });
+  await page.goto("/web");
+  await page.getByLabel("Login").fill(who);
+  await page.getByLabel("Password").fill(who);
+  await page.getByRole("button", { name: "Log in" }).click();
+  await expect(page.locator(".md-navbar")).toBeVisible();
+}
+
+const column = (page: Page, label: string) => page.getByRole("region", { name: label, exact: true });
+const card = (page: Page, label: string, name: string) => column(page, label).locator(".md-card", { hasText: name });
+const step = (page: Page, name: string) => page.locator(".md-steps, [role=group], [role=radiogroup]").getByText(name, { exact: true }).first();
+
+async function openBoard(page: Page) {
+  await page.goto("/web");
+  await page.locator(".md-app-tile", { hasText: "CRM" }).click();
+  await page.locator(".md-sidebar").getByRole("link", { name: "Sales", exact: true }).click();
+  await expect(column(page, "New")).toBeVisible();
+}
+
+test("a deal is made on the board, moved, and won with a reason", async ({ page }) => {
+  await login(page);
+  const name = `Deal ${Date.now().toString(36)}`;
+  await openBoard(page);
+  // a column for every stage, with what its deals are worth and what is likely to come of them
+  const labels = await page.locator(".md-column").evaluateAll((all) => all.map((el) => el.getAttribute("aria-label")));
+  expect(labels).toEqual(["New", "Qualified", "Proposal", "Negotiation", "Won", "Lost"]);
+  await expect(column(page, "Proposal").locator(".md-column-sum")).toContainText("Weighted value");
+
+  await column(page, "New").getByRole("button", { name: "New in New" }).click();
+  await column(page, "New").getByRole("textbox").first().fill(name);
+  await page.keyboard.press("Enter");
+  await expect(card(page, "New", name)).toBeVisible();
+
+  // by keyboard to the next stage
+  await card(page, "New", name).focus();
+  await page.keyboard.press("Space");
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("Space");
+  await expect(card(page, "Qualified", name)).toBeVisible();
+
+  // its form: worth something, and one stage further by the status bar
+  await card(page, "Qualified", name).click();
+  await page.getByRole("textbox", { name: "One-off value" }).fill("1200");
+  await step(page, "Proposal").click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.locator(".md-sheet")).toContainText("Weighted value600.00");
+
+  await page.getByRole("button", { name: "Won", exact: true }).first().click();
+  const dialog = page.getByRole("dialog", { name: "Close deals" });
+  await dialog.getByRole("combobox", { name: "Reason" }).fill("Best");
+  await page.getByRole("option", { name: "Best fit" }).click();
+  await dialog.getByRole("button", { name: "Close the deals" }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Reopen" })).toBeVisible();
+
+  const [deal] = await rpc(page.request, "crm.deal", "search_read", [[["name", "=", name]], ["id", "kind", "probability", "close_reason_id"]]);
+  expect([deal.kind, deal.probability]).toEqual(["won", 100]);
+  expect(deal.close_reason_id).toBeTruthy();
+  const history = await rpc(page.request, "crm.deal.stage_change", "search_count", [[["deal_id", "=", deal.id]]]);
+  expect(history).toBe(4); // made, qualified, proposed, won
+  await rpc(page.request, "crm.deal", "unlink", [], [deal.id]);
+});
+
+test("a salesperson loses a deal, reopens it and finds it on its contact", async ({ page }) => {
+  await login(page, "demo");
+  const name = `Lost ${Date.now().toString(36)}`;
+  const [contact] = await rpc(page.request, "contact.contact", "search", [[["name", "=", "Jonas Weber"]]]);
+  const made = await rpc(page.request, "crm.deal", "create", [{ name, contact_id: contact, amount: 90 }]);
+  const id: number = Array.isArray(made) ? made[0] : made;
+
+  await page.goto(`/web/deals/${id}`);
+  await page.getByRole("button", { name: "Lost", exact: true }).first().click();
+  const dialog = page.getByRole("dialog", { name: "Close deals" });
+  await dialog.getByRole("textbox", { name: "Why" }).fill("They moved abroad");
+  await dialog.getByRole("button", { name: "Close the deals" }).click();
+  await expect(page.getByRole("button", { name: "Reopen" })).toBeVisible();
+  await page.getByRole("button", { name: "Reopen" }).click();
+  await expect(page.getByRole("button", { name: "Won", exact: true }).first()).toBeVisible();
+
+  // the contact shows it
+  await page.goto(`/web/contacts/${contact}`);
+  await page.getByRole("button", { name: /Deals/ }).click();
+  await expect(page.locator("tr", { hasText: name })).toBeVisible();
+
+  // configuration is for managers
+  await page.goto("/web/my-deals");
+  await expect(page.locator(".md-sidebar")).toContainText("My deals");
+  await expect(page.locator(".md-sidebar")).not.toContainText("Close reasons");
+  await rpc(page.request, "crm.deal", "write", [{ active: false }], [id]);
+});

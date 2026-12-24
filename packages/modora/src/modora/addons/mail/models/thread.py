@@ -61,6 +61,7 @@ class MailThread(models.AbstractModel):
     )  # fmt: skip
     activity_date = fields.Date(string="Next activity", compute="_compute_next_activity",
                                 search="_search_activity_date")  # fmt: skip
+    activity_summary = fields.Char(string="What is next", compute="_compute_next_activity")
     activity_user_ids = fields.Many2many(
         "auth.user", string="Activities of", compute="_compute_next_activity",
         search="_search_activity_users", help="Who has something to do about the record.",
@@ -68,19 +69,20 @@ class MailThread(models.AbstractModel):
 
     # ------------------------------------------------------------ next activity
     def _compute_next_activity(self) -> None:
-        """When the next activity of each record is due and who has activities on it (one
+        """The next activity of each record, when it is due and who has activities on it (one
         query). They are nobody's secret: whoever reads the record sees its activities."""
-        first: dict[int, date] = {}
+        first: dict[int, tuple[date, str]] = {}
         users: dict[int, list[int]] = defaultdict(list)
         for activity in self.env(su=True)["mail.activity"].search(
             [("res_model", "=", self._name), ("res_id", "in", self.ids)], order="date_deadline, id"
         ):
-            first.setdefault(activity.res_id, activity.date_deadline)
+            first.setdefault(activity.res_id, (activity.date_deadline, activity.summary))
             users[activity.res_id].append(activity.user_id.id)
         today = date.today()
         for record in self:
-            due = first.get(record.id)
+            due, summary = first.get(record.id, (None, None))
             record.activity_date = due or False
+            record.activity_summary = summary or False
             record.activity_state = activity_state(due, today) if due else False
             record.activity_user_ids = [("set", 0, list(dict.fromkeys(users[record.id])))]
 
