@@ -134,6 +134,7 @@ class ShopOrder(models.Model):
         self.write({"state": "draft"})
         return True
 
+    @api.readonly
     def action_view_customer(self) -> dict[str, Any]:
         """Open the order's customer."""
         self.ensure_one()
@@ -141,6 +142,7 @@ class ShopOrder(models.Model):
         return {**action, "res_id": self.customer_id.id}
 
     @api.batch_action("Print", icon="print", access="read", sequence=4)
+    @api.readonly
     def action_print(self) -> dict[str, Any]:
         """The client action printing the orders."""
         return {"type": "report", "report": "shop.report_order", "res_ids": self.ids}

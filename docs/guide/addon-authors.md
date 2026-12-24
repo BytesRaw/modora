@@ -280,9 +280,11 @@ it with what you meant to add.
   `ai=False` for values that must not reach a model provider.
 * **Help texts.** `help=` on fields whose meaning is not in their label: people see it as a
   tooltip, and Ora reads it to choose the right field.
-* **Tools.** `@api.tool(confirm=True)` on the actions Ora should use. Without it Ora can only
-  write the fields, past whatever the action checks or sends. The docstring tells the model when
-  to use it.
+* **Tools.** Ora finds the buttons of your forms and `@api.batch_action` methods by itself; their
+  docstrings tell it, and the user who approves, what they do. Mark a button's method that only
+  opens a dialog or a record `@api.readonly`, so that it needs no approval. Use
+  `@api.tool(confirm=True)` for what Ora does often, and `@api.tool(confirm=True, listed=True)`
+  for a public method no button calls.
 * **Names.** Groups and pages in views have a `name`, so that other modules can extend them.
   A model's `_name` starts with the module's name (`visits.visit`).
 * **Versions.** Raise `version` for a change that needs a

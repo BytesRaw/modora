@@ -17,6 +17,7 @@ from modora.addons.ai.models.document import extract_text
 from modora.addons.ai.tools import preview_images
 from modora.ai import Document, Image
 from modora.exceptions import AccessError, UserError
+from modora.http import BadRequest
 from modora.modules.discovery import forget_addons
 from modora.orm import Environment
 from modora.tests import assert_query_count, make_pdf, make_png
@@ -162,6 +163,40 @@ def test_methods_marked_as_tools(env, staff):
     assert (
         preview == "Employee: Give the employees a new title. on Ann (title=Lead, raise_percent=0)"
     )
+
+
+def test_lists_written_as_text_are_understood(env):
+    demo = _demo(env)
+    tool = _tools(demo)["search_records"]
+    name = demo.user.login
+    plain = tool.run(demo, {"model": "auth.user", "domain": [["login", "=", name]],
+                             "fields": ["login"]})  # fmt: skip
+    assert plain["length"] == 1
+    for domain in (
+        f'[["login", "=", "{name}"]]',  # the whole domain as text
+        [f'["login", "=", "{name}"]'],  # its condition
+        [f'["login", "=", "{name}"], ["active", "=", true]'],  # several in one
+        ["|", f"['login', '=', '{name}']", '["login", "=", "nobody"]'],
+    ):
+        arguments = {"model": "auth.user", "domain": domain, "fields": "['login']"}
+        assert tool.run(demo, arguments) == plain
+        assert arguments["domain"] is domain  # what is logged stays what was sent
+    with pytest.raises(AccessError):  # and checked like any other
+        tool.run(demo, {"model": "auth.user", "domain": ['["password_hash", "=", "x"]']})
+    with pytest.raises(BadRequest, match="invalid domain"):
+        tool.run(demo, {"model": "auth.user", "domain": ["[__import__('os').getcwd()]"]})
+
+
+def test_a_deleted_chat_is_gone_and_another_persons_is_refused(env):
+    demo = _demo(env)
+    chat = demo["ai.chat"].create({})
+    assert chat.load_chat()["id"] == chat.id
+    other = env["ai.chat"].create({"user_id": env.user.id})
+    with pytest.raises(AccessError):
+        demo["ai.chat"].browse(other.id).load_chat()
+    gone = chat.id
+    chat.unlink()
+    assert demo["ai.chat"].browse(gone).load_chat() is None
 
 
 def test_a_tool_method_runs_after_approval(env, staff):

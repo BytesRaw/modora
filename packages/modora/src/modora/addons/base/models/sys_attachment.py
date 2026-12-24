@@ -167,6 +167,7 @@ class SysAttachment(models.Model):
         return store.collect_garbage(referenced, grace_seconds)
 
     # ------------------------------------------------------------ views
+    @api.readonly
     def action_open_record(self) -> dict[str, Any]:
         """Open the record the file belongs to."""
         self.ensure_one()

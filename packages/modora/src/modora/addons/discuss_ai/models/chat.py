@@ -88,8 +88,7 @@ class AiChat(models.Model):
             return tools
         if len(self._readers()) > MAX_READERS:
             return [tool for tool in tools if tool.name == "read_room"]
-        # (open_record acts on the asker's screen)
-        return [tool for tool in tools if tool.reads_only and tool.name != "open_record"]
+        return [tool for tool in tools if tool.reads_only and not tool.personal]
 
     @api.private
     def _system_prompt(self) -> str:

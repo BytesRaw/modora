@@ -96,7 +96,7 @@ def automatable(method: F) -> F:
     return method
 
 
-def tool(confirm: bool = False) -> Callable[[F], F]:
+def tool(confirm: bool = False, *, listed: bool = False) -> Callable[[F], F]:
     """Offer a public method to the assistant Ora as a tool. Its parameters (type hints) and
     docstring describe it to the model. ``confirm=True`` for methods with side effects (they
     change data or send something out): Ora proposes the call and the user approves it.
@@ -104,10 +104,14 @@ def tool(confirm: bool = False) -> Callable[[F], F]:
     The method must be public: Ora calls it through RPC's entry point, as the user. A method
     marked with :func:`model` is called on the model, any other on the records of an ``ids``
     argument Ora adds.
+
+    ``listed=True`` is for what is needed now and then: rather than being a tool of its own,
+    described in every request, the method is among the actions ``list_actions`` shows for the
+    records. Those marked with :func:`readonly` run at once, the others once approved.
     """
 
     def decorate(method: F) -> F:
-        method._api_tool = {"confirm": bool(confirm)}  # type: ignore[attr-defined]
+        method._api_tool = {"confirm": bool(confirm), "listed": bool(listed)}  # type: ignore[attr-defined]
         return method
 
     return decorate

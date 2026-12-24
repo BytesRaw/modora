@@ -25,7 +25,8 @@ export default function Panel({ info, chatId, ask }: { info: PanelInfo; chatId: 
   const chat = useQuery({
     queryKey: chatKey(chatId),
     enabled: chatId !== null,
-    queryFn: () => call<ChatData>("ai.chat", "load_chat", { ids: [chatId as number] }),
+    staleTime: 0, // read again each time the panel opens: it may have gone on, or be deleted, elsewhere
+    queryFn: () => call<ChatData | null>("ai.chat", "load_chat", { ids: [chatId as number] }),
   });
   const reload = useCallback(() => {
     client.invalidateQueries({ queryKey: chatKey(chatId) });
@@ -58,6 +59,12 @@ export default function Panel({ info, chatId, ask }: { info: PanelInfo; chatId: 
     }),
     [session.uid, chatId, client, navigate, reload],
   );
+
+  // deleted meanwhile (from the list of chats, another tab or device): a new chat
+  const gone = chatId !== null && chat.data === null;
+  useEffect(() => {
+    if (gone) setState({ chatId: null });
+  }, [gone]);
 
   const messages = chat.data?.messages ?? [];
   const running = sending || chat.data?.state === "running";

@@ -6,7 +6,7 @@ from __future__ import annotations
 from typing import Any
 
 from modora import ui, view
-from modora.orm import fields, models
+from modora.orm import api, fields, models
 
 
 class SysExternalId(models.Model):
@@ -28,6 +28,7 @@ class SysExternalId(models.Model):
     )
     _model_res_index = models.Index("model", "res_id")
 
+    @api.readonly
     def action_open_record(self) -> dict[str, Any]:
         """Open the record the id names."""
         self.ensure_one()

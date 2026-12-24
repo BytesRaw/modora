@@ -122,6 +122,7 @@ class DiscussMessage(models.Model):
         return payload
 
     # ------------------------------------------------------------ one's own messages
+    @api.tool(confirm=True, listed=True)
     def edit(self, text: str, mention_ids: Sequence[int] | None = None) -> dict[str, Any]:
         """The author changes what they wrote. People mentioned only now are told; those
         mentioned before are not told twice."""
@@ -151,6 +152,7 @@ class DiscussMessage(models.Model):
         room._notify_mentions(message, [uid for uid in mentioned if uid not in before], False)
         return message._changed()
 
+    @api.tool(confirm=True, listed=True)
     def remove(self) -> bool:
         """The author, or an owner of the room, deletes a message: its text, files, reactions
         and records are gone, only its place stays, so that answers to it keep theirs."""
@@ -167,6 +169,7 @@ class DiscussMessage(models.Model):
         return True
 
     # ------------------------------------------------------------ everybody's
+    @api.tool(confirm=True, listed=True)
     def react(self, emoji: str) -> dict[str, Any]:
         """Add an emoji to a message, or take one's own back."""
         message = self._here()
@@ -185,6 +188,7 @@ class DiscussMessage(models.Model):
             )
         return message._changed()
 
+    @api.tool(confirm=True, listed=True)
     def pin(self, pinned: bool = True) -> dict[str, Any]:
         """Keep a message at hand for everybody in the room, or not any more."""
         message = self._here()
@@ -222,6 +226,7 @@ class DiscussMessage(models.Model):
 
     @api.model
     @api.readonly
+    @api.tool(listed=True)
     def about(self, model: str, res_id: int, limit: int = 30) -> list[dict[str, Any]]:
         """What was said about a record the user may read, in the rooms they are in, newest
         first (each message with its ``room`` name)."""

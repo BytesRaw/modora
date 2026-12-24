@@ -558,6 +558,7 @@ class AgendaEvent(models.Model):
             and a.sent_sequence != a.event_id.sequence
         )  # fmt: skip
 
+    @api.tool(confirm=True, listed=True)
     def action_invite(self) -> bool:
         """Email the attendees who do not know this event as it is now: an invitation, or an
         update. Of a repeated event they get the whole series, or only this event when it is
@@ -778,6 +779,7 @@ class AgendaEvent(models.Model):
         return result
 
     @api.readonly
+    @api.tool(listed=True)
     def free_busy(self, contact_ids: list[int], start: str, stop: str) -> dict[str, list[list[str]]]:  # fmt: skip
         """When contacts are busy between ``start`` and ``stop`` (UTC): ``{contact id: [[from,
         to], …]}``, times that touch joined. Titles are not told."""
@@ -795,6 +797,7 @@ class AgendaEvent(models.Model):
         }
 
     # ------------------------------------------------------------ the record and the activity
+    @api.readonly
     def action_open_record(self) -> dict[str, Any]:
         """Open the record the event is about."""
         self.ensure_one()

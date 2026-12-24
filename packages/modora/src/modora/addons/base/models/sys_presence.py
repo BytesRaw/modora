@@ -32,6 +32,7 @@ class SysPresence(models.Model):
 
     @api.model
     @api.readonly
+    @api.tool(listed=True)
     def who(self) -> dict[str, str]:
         """Who is online or away now: ``{user id: state}`` (the others are offline)."""
         since = fields.Datetime.now() - GRACE

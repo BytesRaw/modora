@@ -72,8 +72,9 @@ def _to_text(field: Any, value: Any) -> str | None:
     return str(value)
 
 
-def _is_secret(field: Any) -> bool:
-    return masked(field.config_param, "x") == SECRET
+def is_secret(field: Any) -> bool:
+    """Whether the setting holds a password or key: it is never shown again."""
+    return bool(field.config_param) and masked(field.config_param, "x") == SECRET
 
 
 class SysSettings(models.TransientModel):
@@ -167,7 +168,7 @@ class SysSettings(models.TransientModel):
             values = {row["key"]: row["value"] for row in rows}
             for field in params:
                 text = values.get(field.config_param)
-                result[field.name] = False if _is_secret(field) else _from_text(field, text)
+                result[field.name] = False if is_secret(field) else _from_text(field, text)
             self._forget_deleted(params, result)
         groups = [f for f in wanted if f.implies_group]
         if groups:
@@ -229,7 +230,7 @@ class SysSettings(models.TransientModel):
             if not field.config_param:
                 continue
             value = self[field.name]
-            if _is_secret(field) and not value:
+            if is_secret(field) and not value:
                 continue  # never shown: an empty field keeps the secret
             config.set_param(field.config_param, _to_text(field, value))
         user_group = su.ref("base.group_user")

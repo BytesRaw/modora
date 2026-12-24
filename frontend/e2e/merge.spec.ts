@@ -30,10 +30,9 @@ test("duplicate contacts are found and merged", async ({ page }) => {
   // the assistant finds the other one by its email and keeps the oldest
   await page.goto(`/web/contacts/${ids[0]}`);
   await page.getByRole("button", { name: "Merge duplicates" }).click();
-  await expect(page.locator(".md-breadcrumbs")).toContainText("Merge contacts");
-  const form = page.getByRole("form", { name: "Merge contacts" });
-  await expect(form).toContainText("Merle D.: same email");
-  await page.getByRole("button", { name: "Merge", exact: true }).click();
+  const assistant = page.getByRole("dialog", { name: "Merge contacts" });
+  await expect(assistant).toContainText("Merle D.: same email");
+  await assistant.getByRole("button", { name: "Merge", exact: true }).click();
   const question = page.getByRole("alertdialog", { name: "Merge?" });
   await expect(question).toContainText("The other contacts are deleted once merged.");
   await question.getByRole("button", { name: "Merge" }).click();

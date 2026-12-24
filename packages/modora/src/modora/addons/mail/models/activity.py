@@ -130,6 +130,7 @@ class MailActivity(models.Model):
 
     @api.model
     @api.readonly
+    @api.tool(listed=True)
     def load_mine(self, limit: int = 30) -> list[dict[str, Any]]:
         """The current user's activities, soonest first (the Activities tab of the bell), each
         with its record's name and web client address, and whether that action has an activity
@@ -180,11 +181,13 @@ class MailActivity(models.Model):
             })  # fmt: skip
         return rows
 
+    @api.tool(confirm=True, listed=True)
     def action_tomorrow(self) -> bool:
         """Move the activities to tomorrow."""
         self.write({"date_deadline": date.today() + timedelta(days=1)})
         return True
 
+    @api.tool(confirm=True, listed=True)
     def action_done(self, feedback: str | None = None) -> bool:
         """Mark the activities done: a note is logged on each record, the activity goes, and a
         cadence moves on to its next step. Works in batch (a few queries per model)."""

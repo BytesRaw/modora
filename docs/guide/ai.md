@@ -174,7 +174,26 @@ Ora has a small generic set of tools, each run as the user through RPC's entry p
 | `create_record`, `update_records`, `delete_records` | `create`, `write`, `unlink` | yes |
 | `save_search` | a favourite search for the user (administrators: for everyone) | yes |
 | `create_custom_field`, `create_automation_rule` | administrators only: see below | yes |
+| `list_actions` | what the user can do with some records: the buttons of their form, actions on selected records, actions made in Settings, messages, activities, rooms, reports | |
+| `open_action` | an action that only reads or opens something; a dialog comes back with its fields, what a short list of choices offers, and its buttons | |
+| `run_action`, `submit_dialog` | press a button; fill in the dialog `open_action` showed (same model, ids and action) and press one of its buttons. A value the dialog does not take is refused before the user is asked | yes |
+| `read_messages` | a record's messages, logged changes, followers and open activities | |
+| `print_records` | links to PDF reports | |
+| `export_records`, `import_file` | a spreadsheet of records; records from an attached one (tried first) | yes |
+| `search_everything`, `open_screen` | the search over all records; any screen of the user's menus | |
+| `read_settings`, `change_settings` | administrators only: the settings, without passwords and keys | the change |
 | `<model>_<method>` | public methods marked `@api.tool` on models the user may read | with `confirm=True` |
+
+**What the user can do, Ora can do.** `list_actions` reads the user's own screens: a button
+hidden for a record, an action for another group or a list action the user has no access for is
+not offered, and `run_action` runs nothing that is not. So a new button needs nothing more to be
+within Ora's reach. A button that opens a dialog only reads: mark its method `@api.readonly`,
+and Ora opens it at once and asks for one approval, for the filled-in dialog. The approval names
+the records, the values and whether something is emailed.
+
+A few things stay in the user's own hands: approving what Ora proposes, passwords, two-factor
+codes, passkeys, API keys, sessions, calendar feed addresses, webhook secrets, and writing server
+scripts. Settings that hold a password or key are neither shown nor changed.
 
 **Building without code.** An administrator can ask for a custom field ("add a loyalty level,
 gold or silver, to contacts") or an automation rule ("when a company is created, set it to
@@ -210,6 +229,11 @@ class Order(models.Model):
         """The total of overdue orders."""
         ...
 ```
+
+Every such method is described to the model in every request. For one that is needed now and
+then, use `@api.tool(confirm=True, listed=True)`: it is no tool of its own, but among what
+`list_actions` shows for the records, with its arguments. (A listed method marked
+`@api.readonly` runs at once.)
 
 A method on records gets an `ids` argument; one marked `@api.model` is called on the model.
 

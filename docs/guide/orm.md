@@ -436,6 +436,7 @@ def action_return(self):
 * `@api.tool()` offers a public method to the assistant Ora as a tool; its type hints and
   docstring describe it to the model. Use `@api.tool(confirm=True)` when it changes data or
   sends something out: Ora proposes the call and the user approves it (see the AI guide).
+  With `listed=True` Ora finds it among the actions of the records instead of in every request.
 * Errors for users are exceptions from `modora.exceptions`: `UserError` (a message),
   `ValidationError` (invalid values), `AccessError`, `MissingError`,
   `ConflictError` (somebody else changed the record meanwhile).

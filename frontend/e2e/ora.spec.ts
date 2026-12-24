@@ -84,8 +84,22 @@ test("Ora answers about the open order and applies an approved change", async ({
   await expect(page.getByRole("complementary", { name: "Ora" })).toBeVisible();
   await expect(page.getByRole("complementary", { name: "Ora" }).getByText("Sees: Orders")).toBeVisible();
   // Ctrl+J closes it
+  await panel.getByRole("button", { name: "Chat history" }).click();
+  await panel.getByRole("button", { name: /This one is urgent/ }).click();
+  await expect(panel.getByRole("log").getByText("This one is urgent, can you mark it?")).toBeVisible();
   await page.keyboard.press("Control+j");
   await expect(page.getByRole("complementary", { name: "Ora" })).toHaveCount(0);
+
+  // its chat is deleted meanwhile: the panel opens with a new one, without an error
+  const chats = await rpc(request, "ai.chat", "search", [[["name", "like", "This one is urgent"]]]);
+  await rpc(request, "ai.chat", "unlink", [], chats);
+  const answered = page.waitForResponse((response) => response.url().endsWith("/rpc/ai.chat/load_chat"));
+  await page.keyboard.press("Control+j");
+  expect((await answered).status()).toBe(200);
+  await expect(panel.getByRole("textbox", { name: "Message Ora" })).toBeVisible();
+  await expect(panel.getByRole("log").getByText("This one is urgent, can you mark it?")).toHaveCount(0);
+  await expect(panel.getByRole("alert")).toHaveCount(0);
+  await page.keyboard.press("Control+j");
   await rpc(request, "shop.order", "unlink", [], [orderId]); // other tests count the orders
 });
 

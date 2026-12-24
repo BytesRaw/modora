@@ -229,6 +229,7 @@ class SysFieldDefault(models.Model):
 
     # ------------------------------------------------------------ client API
     @api.model
+    @api.tool(confirm=True, listed=True)
     def set_default(self, model: str, field_name: str, value: Any, scope: str = "user") -> bool:
         """Make ``value`` the default of ``model.field_name`` for the current user
         (``scope="user"``), the users of the current company (``"company"``) or everyone
@@ -263,6 +264,7 @@ class SysFieldDefault(models.Model):
         return True
 
     @api.model
+    @api.tool(confirm=True, listed=True)
     def clear_default(self, model: str, field_name: str, scope: str = "user") -> bool:
         """Remove the default ``set_default`` would set with the same ``scope``."""
         return self.set_default(model, field_name, None, scope)

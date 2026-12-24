@@ -86,6 +86,7 @@ class SysModel(models.Model):
             row.takes_custom_fields = bool(getattr(cls, "_custom_fields", False))
 
     # ------------------------------------------------------------ the client
+    @api.readonly
     def action_open_records(self) -> dict[str, Any]:
         """Open the model's records, whether or not a menu does."""
         self.ensure_one()

@@ -85,6 +85,7 @@ class CrmDealFollowUp(models.Model):
 
     # ------------------------------------------------------------ contacts
     @api.batch_action("Log a contact", icon="phone", sequence=8)
+    @api.readonly
     def action_log(self) -> dict[str, Any]:
         """Note a call, an email or a meeting, and plan what follows."""
         action = self.env["sys.action"].load_action("crm.action_log")

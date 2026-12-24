@@ -89,8 +89,10 @@ def test_merge_assistant(env):
                            "tag_ids": [env.ref("contact.tag_supplier").id]})  # fmt: skip
     child = contacts.create({"name": "Assistant", "parent_id": dup.id})
     action = keep.action_merge_duplicates()
-    wizard = env["contact.merge"].browse(action["res_id"])
-    assert action["res_model"] == "contact.merge"
+    assert action["res_model"] == "contact.merge" and action["target"] == "new"
+    merge = env["contact.merge"].with_context(**action["context"])
+    values = merge.default_get(["contact_ids", "target_id", "reasons"])
+    wizard = merge.create(values)
     assert wizard.contact_ids == keep | dup and wizard.target_id == keep
     assert "same email" in wizard.reasons
     result = wizard.action_merge()

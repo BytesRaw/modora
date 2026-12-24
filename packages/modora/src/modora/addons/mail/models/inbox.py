@@ -139,6 +139,7 @@ class MailInbox(models.Model):
     # ------------------------------------------------------------ reading (the user's own)
     @api.model
     @api.readonly
+    @api.tool(listed=True)
     def load(self, limit: int = 30, unread_only: bool = False) -> dict[str, Any]:
         """The current user's latest items and unread count (``unread_due``: how many of the
         unread ones are notices of activities still to do)."""
@@ -195,6 +196,7 @@ class MailInbox(models.Model):
             items.write({"is_read": True})
             self._push_counts([user_id])
 
+    @api.tool(confirm=True, listed=True)
     def mark_read(self) -> bool:
         """Mark the current user's items read."""
         own = self.sudo().browse(self.ids).filtered(lambda i: i.user_id.id == self.env.uid)
@@ -203,6 +205,7 @@ class MailInbox(models.Model):
         return True
 
     @api.model
+    @api.tool(confirm=True, listed=True)
     def mark_all_read(self) -> bool:
         """Mark every item of the current user read."""
         self.sudo().search([("user_id", "=", self.env.uid), ("is_read", "=", False)]).write(

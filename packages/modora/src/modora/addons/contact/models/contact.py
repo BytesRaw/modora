@@ -178,6 +178,7 @@ class Contact(models.Model):
                 seen.add(parent.id)
                 parent = parent.parent_id
 
+    @api.readonly
     def action_export_personal_data(self) -> dict[str, Any]:
         """Download everything stored about this contact (a JSON file)."""
         self.ensure_one()
@@ -217,12 +218,12 @@ class Contact(models.Model):
             values["custom"] = {}
         sudo.with_context(active_test=False).write(values)
 
+    @api.readonly
     def action_merge_duplicates(self) -> dict[str, Any]:
         """Open the merge assistant on this contact and the contacts that duplicate it."""
         self.ensure_one()
-        wizard = self.env["contact.merge"].with_context(active_id=self.id).create({})
         action = self.env["sys.action"].load_action("contact.action_merge")
-        return {**action, "res_id": wizard.id}
+        return {**action, "context": {"active_id": self.id}}
 
     @api.onchange("parent_id")
     def _onchange_parent_id(self) -> None:

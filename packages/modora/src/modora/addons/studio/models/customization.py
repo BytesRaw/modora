@@ -153,6 +153,7 @@ class StudioCustomization(models.Model):
 
     @api.model
     @api.readonly
+    @api.tool(listed=True)
     def load(self, model: str, view_type: str, view_id: int | None = None) -> dict[str, Any]:
         """What the editor needs about a view: what :meth:`preview` returns, and ``{"view_id",
         "version", "broken", "can_undo", "fields", "custom", "relations"}``: the changes that no
@@ -176,6 +177,7 @@ class StudioCustomization(models.Model):
 
     @api.model
     @api.readonly
+    @api.tool(listed=True)
     def preview(
         self, model: str, view_type: str, changes: Sequence[Any], version: int = 0,
         view_id: int | None = None,
@@ -191,6 +193,7 @@ class StudioCustomization(models.Model):
         return self._draft(model, view_type, primary, merged, row.broken or [])
 
     @api.model
+    @api.tool(confirm=True, listed=True)
     def apply(
         self, model: str, view_type: str, changes: Sequence[Any], version: int = 0,
         view_id: int | None = None,
@@ -253,6 +256,7 @@ class StudioCustomization(models.Model):
                 "operations": operations}  # fmt: skip
 
     @api.model
+    @api.tool(confirm=True, listed=True)
     def add_field(self, model: str, values: Mapping[str, Any]) -> dict[str, Any]:
         """Make a new field of ``model`` (a custom field, from ``string``, ``field_type``,
         ``selection``, ``relation`` and ``help``): ``{"name", "fields"}``. It is on no screen
@@ -274,6 +278,7 @@ class StudioCustomization(models.Model):
         return {"name": name, "fields": self.env[model].fields_get()}
 
     @api.model
+    @api.tool(confirm=True, listed=True)
     def undo(
         self, model: str, view_type: str, version: int, view_id: int | None = None
     ) -> dict[str, Any]:  # fmt: skip
@@ -288,6 +293,7 @@ class StudioCustomization(models.Model):
         return self.load(model, view_type, primary.id)
 
     @api.model
+    @api.tool(confirm=True, listed=True)
     def reset(
         self, model: str, view_type: str, version: int, view_id: int | None = None
     ) -> dict[str, Any]:  # fmt: skip
@@ -301,6 +307,7 @@ class StudioCustomization(models.Model):
         return self.load(model, view_type, primary.id)
 
     @api.model
+    @api.tool(confirm=True, listed=True)
     def forget_broken(
         self, model: str, view_type: str, version: int, view_id: int | None = None
     ) -> dict[str, Any]:  # fmt: skip

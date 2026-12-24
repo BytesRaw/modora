@@ -21,13 +21,18 @@ Addons add tools by extending ``ai.toolbox``, or mark public methods with
 
 from __future__ import annotations
 
+import ast
 import base64
 import binascii
+import functools
 import inspect
+import operator
 import re
+import types
 import typing
 from collections.abc import Callable, Iterable, Iterator, Mapping
 from dataclasses import dataclass
+from datetime import date, datetime
 from typing import Any
 
 import msgspec
@@ -68,6 +73,15 @@ class AiTool:
     destructive: bool | None = None
     """Whether a change may overwrite or delete data (default: ``confirm``), as opposed to
     only adding records."""
+    personal: bool = False
+    """Whether it acts on the user's own screen or may answer what only they may see: not
+    offered where others read the answer (a chat room)."""
+
+    def __post_init__(self) -> None:
+        for name in ("run", "preview"):
+            function = getattr(self, name)
+            if function is not None:
+                object.__setattr__(self, name, _unpacking(function, self.parameters))
 
     @property
     def reads_only(self) -> bool:
@@ -81,10 +95,50 @@ class AiTool:
         return Tool(self.name, self.description, self.parameters)
 
 
+def _unpacking(function: Callable[..., Any], parameters: Mapping[str, Any]) -> Callable[..., Any]:
+    def unpacked(env: Any, arguments: dict[str, Any]) -> Any:
+        return function(env, unpack(arguments, parameters))
+
+    return unpacked
+
+
+def unpack(arguments: dict[str, Any], parameters: Mapping[str, Any]) -> dict[str, Any]:
+    """The arguments with lists and objects that a model wrote as text (``"['name']"``, or a
+    condition of a domain as ``'["state", "=", "draft"]'``) read as what they are."""
+    known, result = parameters.get("properties") or {}, dict(arguments)
+    for name, value in arguments.items():
+        schema = known.get(name) or {}
+        kind = {"array": list, "object": dict}.get(str(schema.get("type")))
+        if kind is not None and isinstance(value, str):
+            read = _literal(value)
+            result[name] = value = read if isinstance(read, kind) else value
+        if kind is list and "items" not in schema and isinstance(value, list):  # a domain
+            result[name] = [term for item in value for term in _conditions(item)]
+    return result
+
+
+def _conditions(item: Any) -> list[Any]:
+    read = _literal(f"[{item}]") if isinstance(item, str) and item.startswith("[") else None
+    if isinstance(read, list) and all(isinstance(term, list) for term in read):
+        return read
+    return [item]
+
+
+def _literal(text: str) -> Any:
+    try:
+        return fast_json.loads(text)
+    except ValueError:
+        try:
+            return ast.literal_eval(text)  # literals only: nothing is run
+        except (ValueError, SyntaxError, TypeError, MemoryError, RecursionError):
+            return None
+
+
 def call(env: Any, model: str, method: str, ids: list[int] | None = None,
-         args: list[Any] | None = None, kwargs: Mapping[str, Any] | None = None) -> Any:  # fmt: skip
+         args: list[Any] | None = None, kwargs: Mapping[str, Any] | None = None,
+         context: Mapping[str, Any] | None = None) -> Any:  # fmt: skip
     """Call a public model method as RPC does, with a JSON-friendly result."""
-    result = call_method(env, model, method, ids=ids, args=args, kwargs=kwargs)
+    result = call_method(env, model, method, ids=ids, args=args, kwargs=kwargs, context=context)
     if isinstance(result, RawJSON):
         return fast_json.loads(result.data)
     if hasattr(result, "_ids") and hasattr(result, "env"):
@@ -171,7 +225,14 @@ def _list_models(env: Any, arguments: dict[str, Any]) -> Any:
         if search and search not in name.lower() and search not in model._description.lower():
             continue
         found.append({"model": name, "description": model._description})
-    return found[:300]
+    from modora.addons.ai.actions import listed_models
+
+    without_records = [
+        {"model": name, "description": env[name]._description, "only": "list_actions"}
+        for name in listed_models(env)
+        if not search or search in name.lower() or search in env[name]._description.lower()
+    ]
+    return found[:300] + without_records
 
 
 def _describe_model(env: Any, arguments: dict[str, Any]) -> Any:
@@ -529,6 +590,7 @@ def base_tools() -> list[AiTool]:
             "Open a record (or the list of a model, without id) in the user's web client.",
             _object({"model": _MODEL, "id": {"type": "integer"}}, "model"),
             _open_record,
+            personal=True,
         ),
         AiTool(
             "list_attachments",
@@ -819,7 +881,7 @@ def method_tools(env: Any) -> list[AiTool]:
                 if method_name.startswith("_"):
                     continue
                 options = api.tool_options(cls, method_name)
-                if options is not None:
+                if options is not None and not options.get("listed"):
                     found.append((model_name, method_name, options))
         registry.cache["ai.method_tools"] = found
     tools = []
@@ -834,8 +896,7 @@ def method_tools(env: Any) -> list[AiTool]:
 def _method_tool(model: Any, method_name: str, options: dict[str, Any]) -> AiTool:
     function = getattr(type(model), method_name)
     on_model = getattr(function, "_api_model", False)
-    struct = _arguments_struct(model._name, method_name, function)
-    schema = _object_schema(struct)
+    schema = tool_schema(type(model), model._name, method_name)
     if not on_model:
         schema["properties"] = {"ids": {**_IDS, "description": "The records to run it on."},
                                 **schema["properties"]}  # fmt: skip
@@ -847,11 +908,7 @@ def _method_tool(model: Any, method_name: str, options: dict[str, Any]) -> AiToo
     def arguments_of(arguments: dict[str, Any]) -> tuple[list[int] | None, dict[str, Any]]:
         values = dict(arguments)
         ids = [int(i) for i in values.pop("ids", [])] if not on_model else None
-        try:
-            converted = msgspec.convert(values, struct)
-        except msgspec.ValidationError as exc:
-            raise UserError(f"Invalid arguments: {exc}") from None
-        return ids, {f: getattr(converted, f) for f in struct.__struct_fields__}
+        return ids, tool_arguments(type(model), model_name, method_name, values)
 
     def run(env: Any, arguments: dict[str, Any]) -> Any:
         ids, kwargs = arguments_of(arguments)
@@ -877,6 +934,34 @@ def _method_tool(model: Any, method_name: str, options: dict[str, Any]) -> AiToo
                   model=model_name, read_only=read_only)  # fmt: skip
 
 
+def tool_schema(cls: type, model: str, method: str) -> dict[str, Any]:
+    """The JSON Schema of a method's arguments, from its type hints."""
+    return _object_schema(_arguments_struct(model, method, getattr(cls, method)))
+
+
+def tool_arguments(cls: type, model: str, method: str, values: Mapping[str, Any]) -> dict[str, Any]:
+    """The keyword arguments of a method, checked and converted by its type hints."""
+    struct = _arguments_struct(model, method, getattr(cls, method))
+    unknown = sorted(set(values) - set(struct.__struct_fields__))
+    if unknown:
+        known = ", ".join(struct.__struct_fields__) or "none"
+        raise UserError(f"Unknown arguments: {', '.join(unknown)}. Arguments: {known}.")
+    try:
+        converted = msgspec.convert(dict(values), struct)
+    except msgspec.ValidationError as exc:
+        raise UserError(f"Invalid arguments: {exc}") from None
+    return {f: getattr(converted, f) for f in struct.__struct_fields__}
+
+
+def _json_type(annotation: Any) -> Any:
+    """``annotation`` as JSON can send it: where a text or a date will do, the text."""
+    options = typing.get_args(annotation)
+    if isinstance(annotation, types.UnionType) and str in options:
+        kept = [o for o in options if o not in (date, datetime)]
+        return functools.reduce(operator.or_, kept)
+    return annotation
+
+
 def _arguments_struct(model: str, method: str, function: Any) -> type[msgspec.Struct]:
     signature = inspect.signature(function)
     try:
@@ -887,7 +972,7 @@ def _arguments_struct(model: str, method: str, function: Any) -> type[msgspec.St
     for name, parameter in list(signature.parameters.items())[1:]:
         if parameter.kind in (parameter.VAR_POSITIONAL, parameter.VAR_KEYWORD):
             continue
-        annotation = hints.get(name, Any)
+        annotation = _json_type(hints.get(name, Any))
         if parameter.default is parameter.empty:
             fields_.append((name, annotation))
         else:

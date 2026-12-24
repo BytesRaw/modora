@@ -366,6 +366,7 @@ class AuthUser(models.Model):
         return {}
 
     @api.model
+    @api.tool(confirm=True, listed=True)
     def update_preferences(self, values: Mapping[str, Any]) -> bool:
         """Change the current user's own preferences (only :data:`SELF_WRITEABLE` fields), also
         when the user may not write users."""

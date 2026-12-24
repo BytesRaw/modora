@@ -61,6 +61,7 @@ class StudioMenu(models.Model):
 
     @api.model
     @api.readonly
+    @api.tool(listed=True)
     def load(self) -> dict[str, Any]:
         """What the menu editor needs: ``{"menus", "groups", "models"}``. A menu is ``{"id",
         "name", "parent_id", "sequence", "hidden", "group_ids", "opens", "made", "changed",
@@ -99,6 +100,7 @@ class StudioMenu(models.Model):
         ]  # fmt: skip
 
     @api.model
+    @api.tool(confirm=True, listed=True)
     def apply(self, changes: Mapping[str, Any]) -> dict[str, Any]:
         """Change the menus for everyone, and return what :meth:`load` does::
 

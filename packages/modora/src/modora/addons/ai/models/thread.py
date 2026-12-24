@@ -24,8 +24,10 @@ class MailThread(models.AbstractModel):
         body_html: str | None = None,
         mention_ids: Sequence[int] | None = None,
     ) -> Any:
-        """Post on the record's thread; a message that mentions ``@Ora`` (the assistant's
-        name) is also a question to the assistant about the record, answered as a note."""
+        """Post on the record: a comment is emailed to its followers, a note stays internal.
+
+        A message that mentions ``@Ora`` (the assistant's name) is also a question to the
+        assistant about the record, answered as a note."""
         message_id = super().message_post(
             body=body, subject=subject, message_type=message_type, recipient_ids=recipient_ids,
             attachment_ids=attachment_ids, body_html=body_html, mention_ids=mention_ids,

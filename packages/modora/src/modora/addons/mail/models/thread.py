@@ -297,6 +297,7 @@ class MailThread(models.AbstractModel):
         }
 
     # ------------------------------------------------------------ posting
+    @api.tool(confirm=True, listed=True)
     def message_post(
         self,
         body: str = "",
@@ -307,7 +308,8 @@ class MailThread(models.AbstractModel):
         body_html: str | None = None,
         mention_ids: Sequence[int] | None = None,
     ) -> int:
-        """Post on the record's thread; returns the message id.
+        """Post on the record: a comment is emailed to its followers, a note stays internal.
+        Returns the message id.
 
         ``body`` is plain text (``body_html``: HTML, sanitized). A ``comment`` is emailed to
         the followers with an email address and to ``recipient_ids`` (contacts); a ``note``
@@ -497,6 +499,7 @@ class MailThread(models.AbstractModel):
         record._notify_thread("mail.message/new", {"id": message.id})
         return message
 
+    @api.tool(confirm=True, listed=True)
     def message_post_with_template(self, template: int | str) -> list[int]:
         """Render template ``template`` (an id or external id) for each record and post the
         result as an email; returns the message ids."""
@@ -573,6 +576,7 @@ class MailThread(models.AbstractModel):
             su["mail.inbox"]._notify(assigned)
 
     # ------------------------------------------------------------ followers
+    @api.tool(confirm=True, listed=True)
     def message_subscribe(self, contact_ids: Sequence[int]) -> bool:
         """Make contacts follow the records (they receive the comments by email)."""
         self.check_access("read")
@@ -601,6 +605,7 @@ class MailThread(models.AbstractModel):
             model.create(new)
             self.browse(list(followers))._notify_thread("mail.follower/changed", {})
 
+    @api.tool(confirm=True, listed=True)
     def message_follow(self) -> bool:
         """The current user follows the records (through their own contact)."""
         self.check_access("read")
@@ -608,11 +613,13 @@ class MailThread(models.AbstractModel):
         self._subscribe({record.id: contact.ids for record in self})
         return True
 
+    @api.tool(confirm=True, listed=True)
     def message_unfollow(self) -> bool:
         """The current user stops following the records."""
         contact = self.env.user.sudo().contact_id
         return self.message_unsubscribe(contact.ids) if contact else True
 
+    @api.tool(confirm=True, listed=True)
     def message_unsubscribe(self, contact_ids: Sequence[int]) -> bool:
         """Stop contacts from following the records."""
         self.check_access("read")
@@ -626,6 +633,7 @@ class MailThread(models.AbstractModel):
         return True
 
     # ------------------------------------------------------------ activities
+    @api.tool(confirm=True, listed=True)
     def activity_schedule(
         self,
         summary: str | None = None,
@@ -676,6 +684,7 @@ class MailThread(models.AbstractModel):
         return found
 
     # ------------------------------------------------------------ cadences
+    @api.tool(confirm=True, listed=True)
     def cadence_start(self, cadence: int | str) -> int:
         """Start a cadence (an id or external id) on the records that match its domain and are
         not in it already: its first step's activity is planned on each, in one batch. Returns
@@ -697,6 +706,7 @@ class MailThread(models.AbstractModel):
             records._cadence_log(found, "started")
         return len(records)
 
+    @api.tool(confirm=True, listed=True)
     def cadence_stop(self, cadence: int | str | None = None, reason: str = "stopped") -> int:
         """Stop a cadence (all of them by default) on the records: their open cadence
         activities are deleted. Returns how many records stopped."""

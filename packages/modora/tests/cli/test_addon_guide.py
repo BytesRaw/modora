@@ -47,7 +47,7 @@ def test_the_guides_addon_works(cli, db_urls, tmp_path, forget_visits):
     added = json.loads(cli("introspect", "-d", url, *addons, "--addon", "visits").output)
     assert sorted(added["models"]) == ["contact.contact", "visits.visit"]
     [done] = [m for m in added["models"]["visits.visit"]["methods"] if m["name"] == "action_done"]
-    assert done["public"] and done["tool"] == {"confirm": True}
+    assert done["public"] and done["tool"]["confirm"] is True
     form = json.loads(cli("introspect", "-d", url, *addons, "-m", "contact.contact",
                           "--arch").output)  # fmt: skip
     [arch] = [v["arch"] for v in form["models"]["contact.contact"]["views"]

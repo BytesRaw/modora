@@ -163,6 +163,9 @@ def test_a_read_only_key_cannot_write(http, env):
 
 
 def test_a_key_limited_to_some_models(http, env):
+    action = env["sys.action"].create([{"name": "Follow", "type": "server",
+                                        "res_model": "contact.contact", "method": "message_follow"}])  # fmt: skip
+    env.cr.commit()
     client = McpClient(http, _key(env, allowed_models="contact.contact"))
     client.initialize()
     models = json.loads(client.call("list_models")["content"][0]["text"])
@@ -170,6 +173,32 @@ def test_a_key_limited_to_some_models(http, env):
     outside = client.call("search_records", model="org.company")
     assert outside["isError"] and "may not use org.company" in outside["content"][0]["text"]
     assert not client.call("search_records", model="contact.contact")["isError"]
+    # neither an action made in Settings nor a dialog gets it out of its models
+    acme = env["contact.contact"].search([("name", "=", "Acme")])
+    on = {"model": "contact.contact", "ids": [acme.id]}
+    followed = client.call("run_action", **on, action="message_follow")
+    assert followed["structuredContent"] == {"done": True}
+    for name, arguments, model in [
+        ("run_action", {**on, "action": f"action:{action.id}"}, "sys.action"),
+        ("submit_dialog", {**on, "action": "action_merge_duplicates"}, "contact.merge"),
+        ("search_everything", {"text": "Acme"}, "sys.search"),
+    ]:
+        refused = client.call(name, **arguments)
+        assert refused["isError"] and f"may not use {model}" in refused["content"][0]["text"]
+
+
+def test_a_read_only_key_opens_but_does_not_act(http, env):
+    client = McpClient(http, _key(env, scope="read"))
+    client.initialize()
+    assert {"list_actions", "open_action"} <= set(client.tools())
+    assert not {"run_action", "submit_dialog", "import_file", "export_records"} & set(
+        client.tools()
+    )
+    acme = env["contact.contact"].search([("name", "=", "Acme")])
+    on = {"model": "contact.contact", "ids": [acme.id]}
+    assert not client.call("open_action", **on, action="action_merge_duplicates")["isError"]
+    for name in ("open_action", "run_action"):
+        assert client.call(name, **on, action="message_follow")["isError"]
 
 
 def test_protocol_errors_and_access(http, env):

@@ -7,6 +7,9 @@ public APIs and a patch version (0.x.y) only fixes bugs.
 ## [Unreleased]
 
 ### Fixed
+- Ora's panel showed an error when its chat had been deleted elsewhere: it starts a new one.
+- Ora understands search conditions that a model writes as text, instead of failing a step.
+- Upgrading a database with demo data took the groups other modules had given the demo user.
 - Editing or making a record whose form shows a computed field about other records (the next
   activity, a number of related records, a currency's rate) no longer fails: for the draft of a
   record it has that record's value, and a record that does not exist yet matches nothing.
@@ -36,6 +39,12 @@ public APIs and a patch version (0.x.y) only fixes bugs.
   is refused when the view is saved.
 
 ### Added
+- **Ora does what the user can do on their screens**: press the buttons of a form or a list, fill in
+  dialogs (win or lose a deal, merge contacts), run actions made in Settings, post notes and emails,
+  plan and finish activities, follow records, work in chat rooms, print, export and import, open any
+  screen, and, for administrators, change settings, screens and menus. It has the user's rights only,
+  and everything that changes or sends something waits for their approval. Addons need nothing for
+  their buttons; `@api.tool(listed=True)` offers other methods.
 - **CRM, deals and pipelines** (P14.2–P14.4): the built-in `crm` addon. A deal is one record from
   first contact to close, in pipelines with their own stages, boards and menus: what it is worth
   (one-off and recurring, in any currency), how likely it is, what comes next, and why it was won or

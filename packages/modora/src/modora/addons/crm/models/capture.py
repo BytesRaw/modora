@@ -126,6 +126,7 @@ class CrmCaptureForm(models.Model):
             form.url = f"{address}{suffix}"
             form.embed = f'<script async src="{escape(f"{address}.js{suffix}")}"></script>'
 
+    @api.readonly
     def action_open_page(self) -> dict[str, Any]:
         """Show the form as visitors see it."""
         self.ensure_one()

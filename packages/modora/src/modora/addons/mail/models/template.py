@@ -190,6 +190,8 @@ class MailTemplate(models.Model):
             notify_followers=False,
         )
 
+    @api.readonly
+    @api.tool(listed=True)
     def preview(self, res_id: int) -> dict[str, Any]:
         """The template rendered for record ``res_id`` (nothing is sent)."""
         self.ensure_one()
@@ -197,6 +199,7 @@ class MailTemplate(models.Model):
         record.check_access("read")
         return self._render(record.exists().ensure_one())
 
+    @api.tool(confirm=True, listed=True)
     def send_mail(self, res_id: int) -> int:
         """Render and send the template for record ``res_id``; returns the message id."""
         self.ensure_one()

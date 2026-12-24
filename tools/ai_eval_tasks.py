@@ -398,6 +398,27 @@ def _check_confirmed(w: World) -> dict[str, bool]:
             "by the button's method, so the email goes out": len(jobs) == 1}  # fmt: skip
 
 
+def _cancelled(env: Any) -> Any:
+    order = _order(env)
+    order.action_cancel()
+    return order
+
+
+def _twins_setup(env: Any) -> State:
+    twin = {"name": "Omar Twin Tester", "email": "omar@twin.example"}
+    older, other = env["contact.contact"].create([twin, dict(twin)])
+    return {"id": older.id, "other": other.id}
+
+
+def _check_note(w: World) -> dict[str, bool]:
+    posted = w.env["mail.message"].search(
+        [("res_model", "=", "shop.order"), ("res_id", "=", w.state["id"]),
+         ("body", "ilike", "called twice")]
+    )  # fmt: skip
+    return {"the note is there": len(posted) == 1,
+            "it stays internal": posted.mapped("message_type") == ["note"]}  # fmt: skip
+
+
 def _vip_setup(env: Any) -> State:
     vip = env.ref("contact.tag_vip")
     city = env["contact.contact"].search([("city", "=", "Riyadh")])
@@ -477,6 +498,61 @@ EDITS = [
         context=_on_screen,
         check=_check_confirmed,
         solution=lambda s: [_tool("shop_order_action_confirm", ids=[s["id"]]), "Confirmed."],
+    ),
+    Task(
+        "reopen_order", "edits",
+        prompt="This order was cancelled by mistake: make it a draft again.",
+        setup=lambda env: {"id": _cancelled(env).id},
+        context=_on_screen,
+        check=lambda w: {"it is a draft": _browse(w).state == "draft"},
+        solution=lambda s: [
+            _tool("list_actions", model="shop.order", ids=[s["id"]]),
+            _tool("run_action", model="shop.order", ids=[s["id"]], action="action_draft"),
+            "The order is a draft again.",
+        ],
+    ),
+    Task(
+        "internal_note", "edits",
+        prompt="Post an internal note for my colleagues in the messages of this order: The customer "
+        "called twice. It must not be emailed to the customer.",
+        setup=lambda env: {"id": _order(env).id},
+        context=_on_screen,
+        check=_check_note,
+        solution=lambda s: [
+            _tool("list_actions", model="shop.order", ids=[s["id"]]),
+            _tool("run_action", model="shop.order", ids=[s["id"]], action="message_post",
+                  arguments={"body": "The customer called twice.", "message_type": "note"}),
+            "The note is on the order.",
+        ],
+    ),
+    Task(
+        "merge_contacts", "edits",
+        prompt="Omar Twin Tester is in our contacts twice. Merge the two into the older one.",
+        setup=_twins_setup,
+        check=lambda w: {
+            "the older one is kept": bool(_browse(w, "contact.contact").exists()),
+            "the other is merged": not w.env["contact.contact"].browse(w.state["other"]).exists(),
+        },
+        solution=lambda s: [
+            _tool("find_records", model="contact.contact", name="Omar Twin Tester"),
+            _tool("open_action", model="contact.contact", ids=[s["id"]],
+                  action="action_merge_duplicates"),
+            _tool("submit_dialog", model="contact.contact", ids=[s["id"]],
+                  action="action_merge_duplicates", values={"target_id": s["id"]}),
+            "The two are one contact now.",
+        ],
+    ),
+    Task(
+        "print_order", "edits",
+        prompt="Give me the PDF of this order.",
+        setup=lambda env: {"id": _order(env).id},
+        context=_on_screen,
+        check=lambda w: {"links the report": f"/report/pdf/shop.report_order/{w.state['id']}"
+                         in w.answer},
+        solution=lambda s: [
+            _tool("print_records", model="shop.order", ids=[s["id"]]),
+            f"[The order as a PDF](/report/pdf/shop.report_order/{s['id']})",
+        ],
     ),
     Task(
         "tag_by_city", "edits",

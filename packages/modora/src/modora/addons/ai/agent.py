@@ -318,7 +318,11 @@ class Agent:
         if action_id is not None:
             self.changed.add(str(call.arguments.get("model") or tool.model or ""))
         self.log(call, result=content, duration=time.monotonic() - started, action_id=action_id)
-        if call.name == "open_record" and isinstance(value, dict) and value.get("open"):
+        if (
+            call.name in ("open_record", "open_screen")
+            and isinstance(value, dict)
+            and value.get("open")
+        ):
             self.push("open", {"url": value["open"]})  # the client opens it
         return ToolResult(call.id, call.name, content)
 

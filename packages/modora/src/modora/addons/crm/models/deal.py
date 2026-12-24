@@ -508,11 +508,13 @@ class CrmDeal(models.Model):
         return {**action, "context": context}
 
     @api.batch_action("Won", icon="check-circle", sequence=1)
+    @api.readonly
     def action_won(self) -> dict[str, Any]:
         """Ask why the deals are won, and win them."""
         return self._open_close("won")
 
     @api.batch_action("Lost", icon="close", sequence=2)
+    @api.readonly
     def action_lost(self) -> dict[str, Any]:
         """Ask why the deals are lost, and lose them."""
         return self._open_close("lost")

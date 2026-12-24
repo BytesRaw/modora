@@ -119,6 +119,7 @@ class DiscussRoom(models.Model):
     # ------------------------------------------------------------ the user's rooms
     @api.model
     @api.readonly
+    @api.tool(listed=True)
     def overview(self) -> list[dict[str, Any]]:
         """The current user's rooms, the one talked in last first, each with its unread
         messages (:data:`UNREAD_CAP` at most), unread mentions, last message, the user's
@@ -197,6 +198,7 @@ class DiscussRoom(models.Model):
 
     @api.model
     @api.readonly
+    @api.tool(listed=True)
     def browse_rooms(self, search: str = "", limit: int = 50) -> list[dict[str, Any]]:
         """The open rooms the user may join and is not in, by name."""
         joined = self.env["discuss.member"].sudo().search_read(
@@ -223,6 +225,7 @@ class DiscussRoom(models.Model):
 
     @api.model
     @api.readonly
+    @api.tool(listed=True)
     def find_people(self, search: str = "", limit: int = 8) -> list[dict[str, Any]]:
         """The users one can talk with, by name (as far as the user may see them)."""
         limit = max(1, min(int(limit), 50))
@@ -234,6 +237,7 @@ class DiscussRoom(models.Model):
         return [{"id": u.id, "name": u.name} for u in users if u.id in allowed][:limit]
 
     @api.model
+    @api.tool(confirm=True, listed=True)
     def open_direct(self, user_ids: Sequence[int]) -> int:
         """The direct chat of the current user with these people, made when there is none (the
         same one whoever opens it). Alone: notes to oneself."""
@@ -263,6 +267,7 @@ class DiscussRoom(models.Model):
         return room.id
 
     @api.model
+    @api.tool(confirm=True, listed=True)
     def create_room(
         self,
         name: str,
@@ -311,6 +316,7 @@ class DiscussRoom(models.Model):
             result["group_ids"] = [("set", 0, groups.exists().ids)]
         return result
 
+    @api.tool(confirm=True, listed=True)
     def change_room(self, values: Mapping[str, Any]) -> bool:
         """An owner changes the name, description, kind, company or groups."""
         self._check_owner()
@@ -320,6 +326,8 @@ class DiscussRoom(models.Model):
                                             "description": room.description or ""})  # fmt: skip
         return True
 
+    @api.readonly
+    @api.tool(listed=True)
     def room_settings(self) -> dict[str, Any]:
         """What an owner may set, as it is."""
         self._me()
@@ -330,6 +338,7 @@ class DiscussRoom(models.Model):
             "group_ids": [[g.id, g.full_name] for g in room.group_ids],
         }  # fmt: skip
 
+    @api.tool(confirm=True, listed=True)
     def archive_room(self) -> bool:
         """An owner closes the room: it leaves everybody's list, its messages stay."""
         self._check_owner()
@@ -356,6 +365,7 @@ class DiscussRoom(models.Model):
             self._tell("discuss.room/members", {"id": self.id})
         return new
 
+    @api.tool(confirm=True, listed=True)
     def join(self) -> bool:
         """Join an open room (the record rules say which ones)."""
         self.ensure_one()
@@ -366,6 +376,7 @@ class DiscussRoom(models.Model):
         self._add([self.env.uid])
         return True
 
+    @api.tool(confirm=True, listed=True)
     def leave(self) -> bool:
         """Leave a room (a direct chat stays with its people)."""
         me = self._me()
@@ -374,6 +385,7 @@ class DiscussRoom(models.Model):
         self._drop(me)
         return True
 
+    @api.tool(confirm=True, listed=True)
     def add_members(self, user_ids: Sequence[int]) -> list[int]:
         """Any member invites others; returns those who were not in the room yet."""
         self._me()
@@ -381,6 +393,7 @@ class DiscussRoom(models.Model):
             raise UserError("Open a direct chat with everybody instead, or make a room.")
         return self._add(self._people(user_ids).ids)
 
+    @api.tool(confirm=True, listed=True)
     def remove_member(self, user_id: int) -> bool:
         """An owner takes someone out of the room."""
         self._check_owner()
@@ -399,6 +412,7 @@ class DiscussRoom(models.Model):
         self._tell_users([user.id], "discuss.room/left")
         self._tell("discuss.room/members", {"id": self.id})
 
+    @api.tool(confirm=True, listed=True)
     def set_role(self, user_id: int, role: str) -> bool:
         """An owner makes a member an owner, or an ordinary member again."""
         self._check_owner()
@@ -409,6 +423,7 @@ class DiscussRoom(models.Model):
         return True
 
     @api.readonly
+    @api.tool(listed=True)
     def members(self, search: str = "", limit: int = PAGE, offset: int = 0) -> dict[str, Any]:
         """The members by name, owners first: ``{"length", "members": [{"id", "name", "role"}]}``
         (``id`` is the user's)."""
@@ -433,6 +448,7 @@ class DiscussRoom(models.Model):
         found = self.members(search, limit)["members"]
         return [{"id": m["id"], "name": m["name"]} for m in found]
 
+    @api.tool(confirm=True, listed=True)
     def set_choices(
         self, notify: str | None = None, muted: bool | None = None, pinned: bool | None = None
     ) -> bool:
@@ -489,6 +505,7 @@ class DiscussRoom(models.Model):
                 "older": older, "newer": newer}  # fmt: skip
 
     @api.readonly
+    @api.tool(listed=True)
     def pinned_messages(self) -> list[dict[str, Any]]:
         """The pinned messages, the one pinned last first."""
         self._me()
@@ -499,6 +516,7 @@ class DiscussRoom(models.Model):
 
     @api.model
     @api.readonly
+    @api.tool(listed=True)
     def find_messages(
         self, text: str, room_id: int | None = None, before: int | None = None, limit: int = 30
     ) -> list[dict[str, Any]]:
@@ -521,6 +539,7 @@ class DiscussRoom(models.Model):
         return [{**row, "room": message.room_id.display_name}
                 for row, message in zip(found._payload(), found, strict=True)]  # fmt: skip
 
+    @api.tool(confirm=True, listed=True)
     def mark_read(self, message_id: int) -> bool:
         """The user has seen the room up to this message (never back again)."""
         me = self._me()
@@ -544,6 +563,7 @@ class DiscussRoom(models.Model):
         return True
 
     # ------------------------------------------------------------ posting
+    @api.tool(confirm=True, listed=True)
     def post(
         self,
         text: str = "",

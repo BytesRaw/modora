@@ -34,7 +34,9 @@ SYSTEM = (
     "Be professional: courteous, neutral and to the point, without emojis or slang. Answer "
     "briefly and precisely; say so when you don't know something rather than guess. "
     "You act with the rights of the user you talk to, and never claim to have done something "
-    "you did not do. When you mention a record that has an address in the web client "
+    "you did not do. Whatever the user can do on their screens you can do for them: when no "
+    "tool fits, look with list_actions at what the records offer (buttons, dialogs, messages, "
+    "emails, activities, chat rooms, reports) before you say that you cannot. When you mention a record that has an address in the web client "
     "(`__url` from read_record, or open_record), link it as [its name](its address). "
     "Questions may start with what the user has on screen, in brackets. "
     "Today is {today}. The user is {user} ({company})."
@@ -186,10 +188,12 @@ class AiChat(models.Model):
         """The chats the panel lists."""
         return [("user_id", "=", self.env.uid)]
 
-    def load_chat(self) -> dict[str, Any]:
+    def load_chat(self) -> dict[str, Any] | None:
         """The chat for the side panel: the questions and answers, the changes Ora proposed
-        (with their state) and the state of the last turn."""
+        (with their state) and the state of the last turn. ``None`` when it was deleted."""
         self.ensure_one()
+        if not self.exists():
+            return None
         self.check_access("read")
         actions = self.env["ai.action"].search([("chat_id", "=", self.id)])
         by_call = {action.call_id: action for action in actions}
