@@ -16,6 +16,6 @@
         "data/pipelines.py",
         "data/crons.py",
     ],
-    "demo": ["demo/deals.py"],
+    "demo": ["demo/users.py", "demo/deals.py"],
     "uninstall": "uninstall",
 }

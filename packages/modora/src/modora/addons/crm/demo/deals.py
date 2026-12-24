@@ -101,8 +101,6 @@ def _deal(number, name, who, owner, once, monthly, source, labels, path, close, 
 
 
 RECORDS = [
-    record("base.user_demo", "auth.user",
-           group_ids=[Command.link(ref("crm.group_all"))]),  # type: ignore[arg-type]
     record("team_sales", "org.team", name="Sales", response_hours=4, leader_id=ref("base.user_admin"), member_ids=[
         Command.create({"user_id": ref("base.user_admin"), "capacity": 0.5}),
         Command.create({"user_id": ref("base.user_demo")}),
