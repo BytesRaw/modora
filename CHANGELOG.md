@@ -62,6 +62,9 @@ public APIs and a patch version (0.x.y) only fixes bugs.
 - **CRM, analytics** (P14.10): how far deals get, how long stages take, and win rates by source,
   owner, reason and label, each a query over the deals and their stage history; the overview is the
   home of the app.
+- **Quotations from deals** (P14.11): the separately packaged `modora-crm-shop` makes orders of the
+  shop from deals; a deal shows its orders, is worth what they come to and is won when one is
+  confirmed. The reference for extending the CRM.
 - Graphs draw several measures side by side, and graphs and pivots keep the order of fields with
   `lanes`, such as stages. The query of a `QueryModel` may join the tables of many2many fields.
 - Actions with `target="new"` open in a dialog over the page, and a button answers

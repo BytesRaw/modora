@@ -143,17 +143,28 @@ class CrmDeal(models.Model):
             by_company[deal.company_id].append(deal)
         for company, deals in by_company.items():
             target = company.currency_id
-            foreign = {d.currency_id.id for d in deals if d.currency_id} - {target.id}
+            parts = {deal: deal._amounts() for deal in deals}
+            foreign = {currency.id for found in parts.values() for _amount, currency in found
+                       if currency} - {target.id}  # fmt: skip
             rates: dict[int, float] = {}
             if foreign and target:
                 currencies = target.browse([target.id, *sorted(foreign)])
                 rates = currencies._rates(company, today)
             for deal in deals:
-                times = 12 if deal.recurring_period == "month" else 1
-                value = (deal.amount or 0.0) + times * (deal.recurring_amount or 0.0)
-                if deal.currency_id.id in foreign:
-                    value = value / rates.get(deal.currency_id.id, 1.0) * rates.get(target.id, 1.0)
+                value = 0.0
+                for amount, currency in parts[deal]:
+                    if currency.id in foreign:
+                        amount = amount / rates.get(currency.id, 1.0) * rates.get(target.id, 1.0)
+                    value += amount
                 deal.value = target.round(value) if target else value
+
+    @api.private
+    def _amounts(self) -> list[tuple[float, Any]]:
+        """What the deal's value is the sum of, as ``(amount, currency)``. Modules that know
+        better what a deal is worth, by its orders, change the first."""
+        times = 12 if self.recurring_period == "month" else 1
+        return [(self.amount or 0.0, self.currency_id),
+                (times * (self.recurring_amount or 0.0), self.currency_id)]  # fmt: skip
 
     @api.depends("value", "probability")
     def _compute_weighted_value(self) -> None:
@@ -308,8 +319,7 @@ class CrmDeal(models.Model):
     # ------------------------------------------------------------ create and move
     def create(self, vals_list: Any) -> Any:
         deals = super().create(self._completed(vals_list))
-        # only code of the server lets deals in as they are (what a user's client sends is not it)
-        if not self.env.su or self.env.context.get("crm_gate", True):
+        if self._gated():
             for stage, entered in deals._by_stage().items():
                 stage._check_gate(entered)
         # deals imported with their history have it already
@@ -342,9 +352,16 @@ class CrmDeal(models.Model):
         if moved or touched:
             (self if touched else moved)._follow_stage()
         if moved:
-            stage._check_gate(moved)
+            if self._gated():
+                stage._check_gate(moved)
             moved._log_moves(before)
         return result
+
+    @api.private
+    def _gated(self) -> bool:
+        """Whether the gates of the stages hold. Only code of the server lets deals pass, with
+        ``crm_gate=False`` in the context as superuser: a client sends a context too."""
+        return not self.env.su or bool(self.env.context.get("crm_gate", True))
 
     @api.private
     def _put(self, vals: dict[str, Any]) -> None:

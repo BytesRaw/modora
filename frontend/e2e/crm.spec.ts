@@ -200,3 +200,36 @@ test("the overview is the home, and the forecast stands beside the targets", asy
   expect(places.every((place) => place >= 0)).toBe(true);
   expect(places).toEqual([...places].sort((a, b) => a - b));
 });
+
+test("a deal is quoted, and confirming the order wins it", async ({ page }) => {
+  await login(page);
+  const stamp = Date.now().toString(36);
+  const [customer] = await rpc(page.request, "contact.contact", "search", [[["name", "=", "Cedar & Stone"]]]);
+  const made = await rpc(page.request, "crm.deal", "create", [{ name: `Quote ${stamp}`, organization_id: customer, amount: 50 }]);
+  const id: number = Array.isArray(made) ? made[0] : made;
+  await page.goto(`/web/deals/${id}`);
+  await page.getByRole("button", { name: "New quotation" }).click();
+  await expect(page.getByRole("combobox", { name: "Customer" })).toHaveValue(/Cedar & Stone/);
+  await expect(page.getByRole("combobox", { name: "Deal" })).toHaveValue(`Quote ${stamp}`);
+  await page.getByRole("button", { name: "Add a line" }).click();
+  const row = page.locator(".md-record-table tbody tr").last();
+  await row.getByLabel("Product").fill("Desk");
+  await row.getByLabel("Quantity").fill("3");
+  await row.getByLabel("Unit price").fill("400");
+  await row.getByLabel("Unit price").press("Tab");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.locator(".md-form-title")).toHaveText(/^SO\d{5}$/);
+
+  // worth the quotation, and won by it
+  const deal = async () => (await rpc(page.request, "crm.deal", "read", [["value", "kind"]], [id]))[0];
+  expect(await deal()).toMatchObject({ value: 1200, kind: "open" });
+  await page.getByRole("button", { name: "Confirm", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Mark done" })).toBeVisible();
+  expect(await deal()).toMatchObject({ value: 1200, kind: "won" });
+  await page.goto(`/web/deals/${id}`);
+  await expect(page.getByRole("button", { name: /Orders/ })).toContainText("1");
+  await expect(page.getByRole("region", { name: "Discussion" })).toContainText("Won by an order");
+  const orders = await rpc(page.request, "shop.order", "search", [[["deal_id", "=", id]]]);
+  await rpc(page.request, "shop.order", "unlink", [], orders);
+  await rpc(page.request, "crm.deal", "unlink", [], [id]);
+});
