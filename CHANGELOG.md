@@ -180,6 +180,9 @@ public APIs and a patch version (0.x.y) only fixes bugs.
 - The `install_modules` test fixture finds the addons of `MODORA_ADDONS_PATH` by default.
 
 ### Security
+- A `Many2many` field could show linked records that the user's access rule, or the field's domain,
+  leaves out when the condition follows a relation (`team_id.leader_id`): the related table was not
+  joined to the records, so any of its rows met the condition.
 - **Access hardening** (P12.1): attachments of a record are reached only by users who may
   read that record; fields hidden by `private=True` or `groups=` can no longer be sorted by,
   grouped by, aggregated or exported by other users; `exists` is no longer callable over RPC;

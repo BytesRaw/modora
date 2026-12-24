@@ -778,11 +778,13 @@ class BaseModel(ClientMethods):
         query = Query(comodel)
         domain = list(field.domain or [])
         node = comodel._search_node(domain, "read")
+        # both may join tables, which the FROM clause is then made of
+        where, order_by = query.where(node), query.order_by(None)
         stmt = (
             sa.select(col1, query.table.c.id)
             .select_from(query.from_clause().join(rel, col2 == query.table.c.id))
-            .where(in_ids(col1, real), query.where(node))
-            .order_by(*query.order_by(None))
+            .where(in_ids(col1, real), where)
+            .order_by(*order_by)
         )
         links: dict[int, list[int]] = {id_: [] for id_ in real}
         for row in self.env.cr.execute(stmt).all():

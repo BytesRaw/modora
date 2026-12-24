@@ -3,7 +3,7 @@
 
 import pytest
 
-from modora.orm import Environment
+from modora.orm import Environment, fields, models
 
 
 def test_environment_basics(env):
@@ -102,3 +102,42 @@ def test_item_access(env, data):
     assert alice.display_name == "Alice"
     assert data["orders"][0].display_name.startswith("SO")
     assert env["contact.country"].browse(data["sa"].id).display_name == "Saudi Arabia"
+
+
+def test_many2many_conditions_through_a_relation_are_joined(make_registry):
+    """The conditions of the linked records (a field's domain, a user's access rule) and their
+    order may follow a many2one: its table is joined, or another row could meet them."""
+
+    class Team(models.Model):
+        _name = "test.team"
+
+        name = fields.Char()
+        leader = fields.Char()
+
+    class Task(models.Model):
+        _name = "test.task"
+        _order = "team_id, id"
+
+        name = fields.Char()
+        team_id = fields.Many2one("test.team")
+
+    class Board(models.Model):
+        _name = "test.board"
+
+        task_ids = fields.Many2many("test.task")
+        ann_task_ids = fields.Many2many(
+            "test.task", relation="board_ann_rel", domain=[("team_id.leader", "=", "ann")]
+        )
+
+    registry = make_registry(Team, Task, Board)
+    with registry.cursor() as cr:
+        env = Environment(cr, 1, {}, su=True)
+        ben, ann = env["test.team"].create([{"leader": "ben"}, {"leader": "ann"}])
+        tasks = env["test.task"].create([
+            {"name": "last", "team_id": ann.id}, {"name": "first", "team_id": ben.id},
+        ])  # fmt: skip
+        board = env["test.board"].create({"task_ids": tasks.ids, "ann_task_ids": tasks.ids})
+        env.flush_all()
+        env.invalidate_all()
+        assert board.ann_task_ids.mapped("name") == ["last"]
+        assert board.task_ids.mapped("name") == ["first", "last"]
