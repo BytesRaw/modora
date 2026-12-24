@@ -7,6 +7,8 @@ public APIs and a patch version (0.x.y) only fixes bugs.
 ## [Unreleased]
 
 ### Fixed
+- A required, translated field with a default can be created (its column gets the default as the
+  text of the source language).
 - The settings could not be opened or saved once a record chosen in them (such as Ora's model) was
   deleted.
 - A button of a record opened in a dialog can answer with an action, and an action that opens the
@@ -33,6 +35,10 @@ public APIs and a patch version (0.x.y) only fixes bugs.
   lost. Stages have gates (required fields, a condition) and limits, every move is kept as data, and
   people see their own deals, their teams' or all. Ora can sum up a deal, say what to do next and
   leave a draft.
+- **CRM, capture** (P14.5): deals come in by web forms (a page of their own, or one line of script on
+  any website), by `POST /crm/intake` with an API key, and by email. Everybody is matched with the
+  contacts and the open deals there are, so writing twice makes one deal. Forms need no cookies, keep
+  the consent given, and stop programs and floods.
 - Actions with `target="new"` open in a dialog over the page, and a button answers
   `{"type": "close"}` to close it. The status bar shows a `Many2one` field (the records of its
   domain), the badge a `Boolean` one, and records with activities have `activity_summary`.

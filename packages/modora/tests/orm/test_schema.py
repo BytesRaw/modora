@@ -31,6 +31,7 @@ class ItemV2(models.Model):  # the same model after a module upgrade
     qty = fields.Integer(index=True)  # indexed now
     weight = fields.Float(digits=(10, 3), required=True, default=0)  # new column
     note = fields.Text()  # new column
+    label = fields.Char(required=True, translate=True, default="Item")  # new, translated
     owner_id = fields.Many2one("inv.owner", ondelete="cascade")  # ondelete changed
     tag_ids = fields.Many2many(
         "inv.owner", relation="inv_item_owner_tag_rel", column1="item_id", column2="owner_id"
@@ -77,7 +78,7 @@ def test_upgrade_applies_changes_and_keeps_data(database):
     assert ddl
     assert v2.sync_schema() == []  # idempotent after the upgrade too
     state = inspect(v2)
-    assert {"weight", "note"} <= set(state["columns"])
+    assert {"weight", "note", "label"} <= set(state["columns"])
     assert state["columns"]["name"]["nullable"]
     assert "inv_item__qty_index" in state["indexes"]
     assert (state["fks"]["owner_id"].get("options", {}).get("ondelete") or "").upper() == "CASCADE"
@@ -89,6 +90,7 @@ def test_upgrade_applies_changes_and_keeps_data(database):
         items = env["inv.item"].search([], order="name")
         assert items.mapped("name") == ["a", "b"]  # data survived (SQLite rebuilt the table)
         assert items.mapped("qty") == [1, 2]
+        assert items.mapped("label") == ["Item", "Item"]  # the default of the new column
         env["inv.item"].create({"qty": 3})  # name is optional now
         owner = items[0].owner_id
         items[0].tag_ids = owner

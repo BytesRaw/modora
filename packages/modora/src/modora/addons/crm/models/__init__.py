@@ -2,6 +2,8 @@
 # isort: skip_file
 # the models first, then what extends them
 from . import labels, pipeline, stage, stage_change, deal
-from . import assist, close, contact
+from . import assist, capture, close, contact
 
-__all__ = ["assist", "close", "contact", "deal", "labels", "pipeline", "stage", "stage_change"]
+__all__ = [
+    "assist", "capture", "close", "contact", "deal", "labels", "pipeline", "stage", "stage_change",
+]  # fmt: skip

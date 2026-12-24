@@ -427,6 +427,48 @@ contact.tag
   crm.group_team                   r
   locale.group_multi_currency      -
   studio.group_studio              r
+crm.capture_entry
+  (no group)                       -
+  ai.group_manager                 -
+  ai.group_user                    -
+  base.group_admin                 r: [('deal_id.company_id', 'in', company_ids), '|', ('deal_id.team_id.member_ids.user_id', '=', uid), ('deal_id.team_id.leader_id', '=', uid)] | [('deal_id.company_id', 'in', company_ids), ('deal_id.user_id', '=', uid)] | [('deal_id.company_id', 'in', company_ids)]
+  base.group_public                -
+  base.group_script                -
+  base.group_user                  -
+  crm.group_all                    r: [('deal_id.company_id', 'in', company_ids), '|', ('deal_id.team_id.member_ids.user_id', '=', uid), ('deal_id.team_id.leader_id', '=', uid)] | [('deal_id.company_id', 'in', company_ids), ('deal_id.user_id', '=', uid)] | [('deal_id.company_id', 'in', company_ids)]
+  crm.group_manager                r: [('deal_id.company_id', 'in', company_ids), '|', ('deal_id.team_id.member_ids.user_id', '=', uid), ('deal_id.team_id.leader_id', '=', uid)] | [('deal_id.company_id', 'in', company_ids), ('deal_id.user_id', '=', uid)] | [('deal_id.company_id', 'in', company_ids)]
+  crm.group_own                    r: [('deal_id.company_id', 'in', company_ids), ('deal_id.user_id', '=', uid)]
+  crm.group_team                   r: [('deal_id.company_id', 'in', company_ids), '|', ('deal_id.team_id.member_ids.user_id', '=', uid), ('deal_id.team_id.leader_id', '=', uid)] | [('deal_id.company_id', 'in', company_ids), ('deal_id.user_id', '=', uid)]
+  locale.group_multi_currency      -
+  studio.group_studio              -
+crm.capture_field
+  (no group)                       -
+  ai.group_manager                 -
+  ai.group_user                    -
+  base.group_admin                 crud
+  base.group_public                -
+  base.group_script                -
+  base.group_user                  -
+  crm.group_all                    r
+  crm.group_manager                crud
+  crm.group_own                    r
+  crm.group_team                   r
+  locale.group_multi_currency      -
+  studio.group_studio              -
+crm.capture_form
+  (no group)                       -
+  ai.group_manager                 -
+  ai.group_user                    -
+  base.group_admin                 crud: ['|', ('pipeline_id.company_id', '=', False), ('pipeline_id.company_id', 'in', company_ids)]
+  base.group_public                -
+  base.group_script                -
+  base.group_user                  -
+  crm.group_all                    r: ['|', ('pipeline_id.company_id', '=', False), ('pipeline_id.company_id', 'in', company_ids)]
+  crm.group_manager                crud: ['|', ('pipeline_id.company_id', '=', False), ('pipeline_id.company_id', 'in', company_ids)]
+  crm.group_own                    r: ['|', ('pipeline_id.company_id', '=', False), ('pipeline_id.company_id', 'in', company_ids)]
+  crm.group_team                   r: ['|', ('pipeline_id.company_id', '=', False), ('pipeline_id.company_id', 'in', company_ids)]
+  locale.group_multi_currency      -
+  studio.group_studio              -
 crm.close_reason
   (no group)                       -
   ai.group_manager                 -

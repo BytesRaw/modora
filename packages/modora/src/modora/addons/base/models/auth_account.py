@@ -45,6 +45,7 @@ LIMITS: dict[str, tuple[int, timedelta]] = {
     "totp": (5, timedelta(minutes=15)),
     "confirm": (5, timedelta(minutes=15)),
     "reset": (5, timedelta(hours=1)),
+    "form": (20, timedelta(hours=1)),  # a public form, sent from one address
 }
 """Failures allowed per kind of key within a window before the key is locked."""
 MAX_LOCK = timedelta(hours=1)

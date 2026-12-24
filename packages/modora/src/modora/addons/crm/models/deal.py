@@ -305,8 +305,10 @@ class CrmDeal(models.Model):
     # ------------------------------------------------------------ create and move
     def create(self, vals_list: Any) -> Any:
         deals = super().create(self._completed(vals_list))
-        for stage, entered in deals._by_stage().items():
-            stage._check_gate(entered)
+        # only code of the server lets deals in as they are (what a user's client sends is not it)
+        if not self.env.su or self.env.context.get("crm_gate", True):
+            for stage, entered in deals._by_stage().items():
+                stage._check_gate(entered)
         # deals imported with their history have it already
         told = [bool(vals.get("change_ids")) for vals in vals_list]
         deals.browse(

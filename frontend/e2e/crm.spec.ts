@@ -3,6 +3,8 @@
  * The CRM app (PLAN P14): deals made on the board, moved, won and lost with a reason, and the
  * deals of a contact.
  */
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import { expect, type Page, test } from "@playwright/test";
 import { rpc } from "./rpc";
 
@@ -98,4 +100,43 @@ test("a salesperson loses a deal, reopens it and finds it on its contact", async
   await expect(page.locator(".md-sidebar")).toContainText("My deals");
   await expect(page.locator(".md-sidebar")).not.toContainText("Close reasons");
   await rpc(page.request, "crm.deal", "write", [{ active: false }], [id]);
+});
+
+test("a website's form makes a deal, and the same person goes on in it", async ({ page, browser }) => {
+  await login(page);
+  const [form] = await rpc(page.request, "crm.capture_form", "search_read", [[["name", "=", "Talk to us"]], ["url", "entry_count"]]);
+  const email = `v${Date.now().toString(36)}@visitor.example`;
+  const source = `Site ${Date.now().toString(36)}`;
+  const visitor = await browser.newContext();
+  const site = await visitor.newPage();
+  // another website: a server of its own, as browsers keep public pages away from local addresses
+  const shop = createServer((_request, response) => {
+    response.setHeader("content-type", "text/html");
+    response.end(`<h1>A shop</h1><script async src="${form.url}.js"></script>`);
+  }).listen(0);
+  const { port } = shop.address() as AddressInfo;
+  const shown = site.frameLocator("iframe");
+  for (const [i, message] of ["Two desks, please", "And a chair"].entries()) {
+    await site.goto(`http://localhost:${port}/?utm_source=${encodeURIComponent(source)}`);
+    await expect(shown.getByRole("heading", { name: "Talk to us" })).toBeVisible();
+    if (i === 0) {
+      await shown.getByRole("button", { name: "Send" }).click();
+      await expect(shown.getByText("Please fill this in.").first()).toBeVisible();
+    }
+    await shown.getByLabel("Your name").fill("Vera Visitor");
+    await shown.getByLabel("Email").fill(email);
+    await shown.getByLabel("How can we help?").fill(message);
+    await shown.getByRole("checkbox").check();
+    await shown.getByRole("button", { name: "Send" }).click();
+    await expect(shown.getByText("We will answer you soon")).toBeVisible();
+  }
+  await visitor.close();
+  shop.close();
+  const deals = await rpc(page.request, "crm.deal", "search_read", [[["contact_id.email", "=", email], ["source_id.name", "=", source]], ["name"]]);
+  expect(deals).toHaveLength(1);
+  await openBoard(page);
+  await card(page, "New", "Vera Visitor").first().click();
+  await expect(page.locator(".md-sheet")).toContainText("Vera Visitor");
+  await expect(page.getByText("Two desks, please").first()).toBeVisible();
+  await rpc(page.request, "crm.deal", "unlink", [], deals.map((deal: { id: number }) => deal.id));
 });

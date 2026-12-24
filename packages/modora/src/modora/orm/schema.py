@@ -27,6 +27,7 @@ from sqlalchemy.schema import AddConstraint, CreateColumn, CreateIndex, DropCons
 
 from modora.db import Cursor
 from modora.db import errors as db_errors
+from modora.orm.fields import SOURCE_LANG
 from modora.orm.search_index import drop_search, sync_search
 
 if TYPE_CHECKING:
@@ -134,8 +135,11 @@ def _column_defaults(registry: Registry) -> dict[tuple[str, str], Any]:
                 and field.default is not None
                 and not callable(field.default)
             ):
+                given = field.default
+                if getattr(field, "translate", False) and not isinstance(given, dict):
+                    given = {SOURCE_LANG: given}  # there is no user here to have a language
                 value = field.convert_to_column(
-                    field.convert_to_cache(field.default, empty, validate=False)
+                    field.convert_to_cache(given, empty, validate=False)
                 )
                 result[(model._table, field.name)] = value
     return result

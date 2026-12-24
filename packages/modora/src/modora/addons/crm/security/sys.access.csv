@@ -18,3 +18,10 @@ access_close_user,Close deals,crm.deal.close,group_own,crud,"[('create_uid', '='
 access_campaign_manage,Campaigns: manage,attribution.campaign,group_manager,crud,
 access_source_manage,Sources: manage,attribution.source,group_manager,crud,
 access_channel_manage,Channels: manage,attribution.channel,group_manager,crud,
+access_entry_own,Entries: of own deals,crm.capture_entry,group_own,r,"[('deal_id.company_id', 'in', company_ids), ('deal_id.user_id', '=', uid)]"
+access_entry_team,Entries: of the teams' deals,crm.capture_entry,group_team,r,"[('deal_id.company_id', 'in', company_ids), '|', ('deal_id.team_id.member_ids.user_id', '=', uid), ('deal_id.team_id.leader_id', '=', uid)]"
+access_entry_all,Entries: all,crm.capture_entry,group_all,r,"[('deal_id.company_id', 'in', company_ids)]"
+access_form_read,Web forms: read,crm.capture_form,group_own,r,"['|', ('pipeline_id.company_id', '=', False), ('pipeline_id.company_id', 'in', company_ids)]"
+access_form_manage,Web forms: manage,crm.capture_form,group_manager,crud,"['|', ('pipeline_id.company_id', '=', False), ('pipeline_id.company_id', 'in', company_ids)]"
+access_form_field_read,Questions of web forms: read,crm.capture_field,group_own,r,
+access_form_field_manage,Questions of web forms: manage,crm.capture_field,group_manager,crud,
