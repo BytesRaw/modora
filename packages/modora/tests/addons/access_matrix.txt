@@ -427,6 +427,20 @@ contact.tag
   crm.group_team                   r
   locale.group_multi_currency      -
   studio.group_studio              r
+crm.assignment_rule
+  (no group)                       -
+  ai.group_manager                 -
+  ai.group_user                    -
+  base.group_admin                 crud: ['|', ('team_id.company_id', '=', False), ('team_id.company_id', 'in', company_ids)]
+  base.group_public                -
+  base.group_script                -
+  base.group_user                  -
+  crm.group_all                    r: ['|', ('team_id.company_id', '=', False), ('team_id.company_id', 'in', company_ids)]
+  crm.group_manager                crud: ['|', ('team_id.company_id', '=', False), ('team_id.company_id', 'in', company_ids)]
+  crm.group_own                    r: ['|', ('team_id.company_id', '=', False), ('team_id.company_id', 'in', company_ids)]
+  crm.group_team                   r: ['|', ('team_id.company_id', '=', False), ('team_id.company_id', 'in', company_ids)]
+  locale.group_multi_currency      -
+  studio.group_studio              -
 crm.capture_entry
   (no group)                       -
   ai.group_manager                 -

@@ -290,3 +290,37 @@ def test_registry_rejects_bad_dependencies(make_registry):
 
     with pytest.raises(TypeError, match="no field 'nope'"):
         make_registry(Broken, sync=False)
+
+
+def test_a_stored_compute_may_search(make_registry):
+    """Searching writes what is pending, except the values being computed right now."""
+
+    class Rate(models.Model):
+        _name = "srch.rate"
+
+        name = fields.Char()
+        factor = fields.Float()
+
+    class Line(models.Model):
+        _name = "srch.line"
+
+        kind = fields.Char()
+        amount = fields.Float()
+        total = fields.Float(compute="_compute_total", store=True)
+
+        @api.depends("kind", "amount")
+        def _compute_total(self):
+            for line in self:
+                rate = self.env["srch.rate"].search([("name", "=", line.kind)], limit=1)
+                line.total = line.amount * (rate.factor or 1.0)
+
+    registry = make_registry(Rate, Line)
+    with registry.cursor() as cr:
+        env = Environment(cr, 1, {}, su=True)
+        env["srch.rate"].create({"name": "double", "factor": 2})
+        lines = env["srch.line"].create([{"kind": "double", "amount": i} for i in (1, 2, 3)])
+        env.flush_all()
+        lines.write({"amount": 5})
+        env.flush_all()
+        env.invalidate_all()
+        assert lines.mapped("total") == [10, 10, 10]

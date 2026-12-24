@@ -14,6 +14,7 @@
         "security/sys.access.csv",
         "data/menus.py",
         "data/pipelines.py",
+        "data/crons.py",
     ],
     "demo": ["demo/deals.py"],
     "uninstall": "uninstall",

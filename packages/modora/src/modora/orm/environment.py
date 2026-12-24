@@ -292,10 +292,14 @@ class Environment(Mapping[str, "BaseModel"]):
         transaction = self.transaction
         root = transaction.root_env
         for _ in range(100):
-            pending = [field for field, ids in transaction.tocompute.items() if ids]
-            if pending:
-                for field in pending:
-                    root[field.model_name]._recompute_field(field)
+            # what is being computed right now is not pending: its compute method may search
+            waiting = [
+                (field, left) for field, ids in transaction.tocompute.items()
+                if ids and (left := ids - transaction.protected.get(field, set()))
+            ]  # fmt: skip
+            if waiting:
+                for field, ids in waiting:
+                    root[field.model_name]._recompute_field(field, ids)
                 continue
             models = {field.model_name for field, ids in transaction.dirty.items() if ids}
             if not models:

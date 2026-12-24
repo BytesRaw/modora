@@ -102,7 +102,7 @@ def _deal(number, name, who, owner, once, monthly, source, labels, path, close, 
 RECORDS = [
     record("base.user_demo", "auth.user",
            group_ids=[Command.link(ref("crm.group_all"))]),  # type: ignore[arg-type]
-    record("team_sales", "org.team", name="Sales", leader_id=ref("base.user_admin"), member_ids=[
+    record("team_sales", "org.team", name="Sales", response_hours=4, leader_id=ref("base.user_admin"), member_ids=[
         Command.create({"user_id": ref("base.user_admin"), "capacity": 0.5}),
         Command.create({"user_id": ref("base.user_demo")}),
     ]),
@@ -117,6 +117,8 @@ RECORDS = [
     record("form_contact", "crm.capture_form", name="Talk to us", source_id=ref("source_website"),
            intro="Tell us what you are looking for and we will call you back.",
            consent="I agree that my details are kept to answer me."),
+    record("rule_all", "crm.assignment_rule", name="Everything by turns",
+           team_id=ref("team_sales")),
     record("activity_offer", "mail.activity", res_model="crm.deal", res_id=ref("deal_13"),
            summary="Send the revised offer", date_deadline=_day(-1),
            kind_id=ref("mail.kind_email"), user_id=ref("base.user_demo")),

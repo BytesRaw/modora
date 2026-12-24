@@ -25,3 +25,5 @@ access_form_read,Web forms: read,crm.capture_form,group_own,r,"['|', ('pipeline_
 access_form_manage,Web forms: manage,crm.capture_form,group_manager,crud,"['|', ('pipeline_id.company_id', '=', False), ('pipeline_id.company_id', 'in', company_ids)]"
 access_form_field_read,Questions of web forms: read,crm.capture_field,group_own,r,
 access_form_field_manage,Questions of web forms: manage,crm.capture_field,group_manager,crud,
+access_assignment_read,Assignment rules: read,crm.assignment_rule,group_own,r,"['|', ('team_id.company_id', '=', False), ('team_id.company_id', 'in', company_ids)]"
+access_assignment_manage,Assignment rules: manage,crm.assignment_rule,group_manager,crud,"['|', ('team_id.company_id', '=', False), ('team_id.company_id', 'in', company_ids)]"

@@ -7,6 +7,8 @@ public APIs and a patch version (0.x.y) only fixes bugs.
 ## [Unreleased]
 
 ### Fixed
+- The method of a stored computed field may search or call `env.ref`: writing what is pending no
+  longer starts the same computation again, without end.
 - A required, translated field with a default can be created (its column gets the default as the
   text of the source language).
 - The settings could not be opened or saved once a record chosen in them (such as Ora's model) was
@@ -39,6 +41,10 @@ public APIs and a patch version (0.x.y) only fixes bugs.
   any website), by `POST /crm/intake` with an API key, and by email. Everybody is matched with the
   contacts and the open deals there are, so writing twice makes one deal. Forms need no cookies, keep
   the consent given, and stop programs and floods.
+- **CRM, assignment** (P14.6): rules share the deals nobody owns out among the members of a team, by
+  turns or to whom has the fewest, in proportion to their capacities and up to a limit; each deal
+  tells which rule gave it. A team may have so many working hours to answer who came in, and owners
+  and leaders are told when nobody did.
 - Actions with `target="new"` open in a dialog over the page, and a button answers
   `{"type": "close"}` to close it. The status bar shows a `Many2one` field (the records of its
   domain), the badge a `Boolean` one, and records with activities have `activity_summary`.

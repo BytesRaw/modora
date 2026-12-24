@@ -163,6 +163,10 @@ REVIEWED: dict[str, str] = {
     "activities are those of the deals read, which their readers see on the form",
     "addons/crm/models/assist.py:CrmDealAssist.next_steps": "read is checked first; reads the next "
     "stage's conditions",
+    "addons/crm/models/assignment.py:CrmDealAssignment.tell_answer_is_late": "check_access('write') "
+    "first; reads who leads the deals' teams",
+    "addons/crm/models/assignment.py:MailActivityAnswers.action_done": "finds which of the "
+    "activities are about deals; the original method checks who may close them",
     "addons/crm/models/deal.py:CrmDeal.action_reopen": "check_access('write') first; reads the "
     "stage the deals were closed from",
     "addons/crm/models/pipeline.py:CrmPipeline.unlink": "check_access('unlink') first; looks for "
