@@ -36,6 +36,14 @@ class TestOrder(TransactionCase):
         self.assertEqual(order.amount_total, 22.5)
         self.assertEqual(order.currency_id, self.env.company.currency_id)
 
+    def test_amounts_are_whole_cents(self):
+        order = self._order(
+            line_ids=[Command.create({"product": "A", "quantity": 3, "price": 0.1 + 0.2}),
+                      Command.create({"product": "B", "quantity": 0.25, "price": 0.1})]
+        )  # fmt: skip
+        self.assertEqual(order.line_ids.mapped("subtotal"), [0.9, 0.03])
+        self.assertEqual(order.amount_total, 0.93)
+
     def test_workflow(self):
         order = self._order()
         self.assertTrue(order.action_confirm())

@@ -33,6 +33,7 @@ from collections.abc import AsyncIterator, Mapping
 from contextlib import asynccontextmanager, suppress
 from typing import TYPE_CHECKING, Any, Protocol
 
+from sqlalchemy.exc import SQLAlchemyError
 from starlette.applications import Starlette
 from starlette.concurrency import run_in_threadpool
 from starlette.datastructures import FormData
@@ -46,7 +47,7 @@ from modora import error_log
 from modora.bus import BusHubs
 from modora.config import Config
 from modora.db import Database
-from modora.db.errors import ConnectionLost, is_retryable
+from modora.db.errors import ConnectionLost, DatabaseError, is_retryable
 from modora.http.errors import (
     BadRequest,
     Forbidden,
@@ -54,6 +55,7 @@ from modora.http.errors import (
     LengthRequired,
     NotFound,
     PayloadTooLarge,
+    ServiceUnavailable,
     Unauthorized,
     UnsupportedMediaType,
     describe,
@@ -69,7 +71,7 @@ from modora.http.request import (
 )
 from modora.http.responses import JSON_TYPE, RawJSON, dumps, json_response
 from modora.http.routing import Endpoint, RouteMap
-from modora.modules import DatabaseNotInitialized, Registries, read_signals
+from modora.modules import DatabaseNotInitialized, DatabaseOutdated, Registries, read_signals
 from modora.orm import live
 from modora.tools import json as fast_json
 
@@ -90,9 +92,14 @@ _logger = logging.getLogger("modora.http")
 CONFIG_ENV = "MODORA_SERVER_CONFIG"
 """Environment variable through which ``modora run`` hands its configuration to workers."""
 MAX_RETRIES = 5
+PROBE_PATHS = frozenset({"/web/health", "/web/ready"})
+"""Routes for load balancers: no database is opened before their handler runs."""
 SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
 ALL_METHODS = ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"]
 FORM_TYPES = ("application/x-www-form-urlencoded", "multipart/form-data")
+PAGE_POLICY = "frame-ancestors 'self'; base-uri 'self'; object-src 'none'"
+"""The ``Content-Security-Policy`` of HTML responses that set none: other sites cannot show
+Modora's pages in a frame (and so trick its users into clicking there)."""
 _LIST_TTL = 10.0  # seconds a database listing is reused
 
 
@@ -251,6 +258,26 @@ class Server:
             return self.registries.get(target)
         except DatabaseNotInitialized:
             raise NotFound(f"Database {name!r} is not initialized") from None
+        except DatabaseOutdated:
+            raise ServiceUnavailable(
+                f"Database {name!r} is older than the server: an administrator has to run "
+                "`modora module upgrade`",
+                headers={"Retry-After": "60"},
+            ) from None
+
+    def check_ready(self, http: HTTPConnection) -> None:
+        """Raise :class:`ServiceUnavailable` when the request's database cannot serve: not
+        reachable, not initialized or older than the code. Without a chosen database, the
+        database server must answer."""
+        try:
+            name = self.select_database(http, self.databases.names())
+            if name is not None:
+                self.registry(name)
+        except NotFound as exc:
+            raise ServiceUnavailable(exc.message) from None
+        except (DatabaseError, SQLAlchemyError) as exc:
+            _logger.warning("not ready: %s", exc)
+            raise ServiceUnavailable("The database cannot be reached") from None
 
     # ------------------------------------------------------------ routes
     def routes(self, registry: Registry) -> RouteMap:
@@ -334,6 +361,8 @@ class Server:
         """:meth:`_resolve` from what is already in memory (the database listing, a built
         registry and its routes), so the event loop can do it without a thread; ``None`` when
         that is not enough and :meth:`_resolve` must run in a worker thread."""
+        if http.url.path in PROBE_PATHS:
+            return None
         cached_names = getattr(self.databases, "cached_names", None)
         names = cached_names() if cached_names is not None else None
         if names is None:
@@ -356,6 +385,9 @@ class Server:
     def _resolve(
         self, http: StarletteRequest
     ) -> tuple[str | None, Registry | None, Endpoint, dict[str, Any]]:
+        if http.url.path in PROBE_PATHS:  # answered whatever the state of the databases
+            endpoint, params = self.nodb_routes().match(http.url.path, http.method)
+            return None, None, endpoint, params
         db = self.select_database(http)
         # the registry built last: requests that run a transaction check its sequence there,
         # so they need no transaction of their own for it (see _in_transaction)
@@ -588,7 +620,7 @@ class Server:
             response = Response(result, media_type="application/octet-stream")
         else:
             raise TypeError(f"{endpoint!r} returned {type(result).__name__}, not a response")
-        return req._apply(response)
+        return _secured(req._apply(response))
 
     def _error_response(
         self, exc: BaseException, endpoint: Endpoint | None, http: StarletteRequest
@@ -618,6 +650,15 @@ class Server:
                 error["debug"] = "".join(traceback.format_exception(exc))
             return json_response({"error": error}, status=info.status, headers=headers)
         return PlainTextResponse(f"{info.status} {info.message}", info.status, headers=headers)
+
+
+def _secured(response: Response) -> Response:
+    """Add the security headers a handler did not set itself."""
+    headers = response.headers
+    headers.setdefault("X-Content-Type-Options", "nosniff")
+    if headers.get("content-type", "").startswith("text/html"):
+        headers.setdefault("Content-Security-Policy", PAGE_POLICY)
+    return response
 
 
 def _multi(form: FormData) -> list[tuple[str, list[Any]]]:

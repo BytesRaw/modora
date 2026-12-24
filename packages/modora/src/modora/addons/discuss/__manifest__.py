@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 {
     "name": "Discuss",
-    "version": "0.1.0",
+    "version": "0.2.0",
     "summary": "Team chat: rooms, private rooms and direct chats, mentions, files, records shown "
     "as cards, and who is online",
     "category": "Productivity",

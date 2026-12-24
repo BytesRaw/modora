@@ -13,24 +13,40 @@ validates every key and reports problems as :class:`ManifestError` with the file
         "demo": ["demo/orders.py"],
         "license": "Apache-2.0",
         "application": True,
+        "modora": ">=0.2",
     }
 """
 
 from __future__ import annotations
 
 import ast
+import operator
 import re
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-__all__ = ["MANIFEST_FILE", "Manifest", "ManifestError", "load_manifest", "parse_version"]
+from modora import __version__
+
+__all__ = [
+    "MANIFEST_FILE",
+    "Manifest",
+    "ManifestError",
+    "load_manifest",
+    "parse_version",
+    "version_matches",
+]
 
 MANIFEST_FILE = "__manifest__.py"
 _MODULE_NAME = re.compile(r"^[a-z][a-z0-9_]*$")
 _VERSION = re.compile(r"^\d+(\.\d+){1,3}$")
 _HOOK_NAME = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
+_CONDITION = re.compile(r"^(?P<op>>=|<=|==|!=|>|<)\s*(?P<version>\d+(\.\d+){0,3})$")
+_COMPARE: dict[str, Callable[[Any, Any], bool]] = {
+    ">=": operator.ge, "<=": operator.le, "==": operator.eq, "!=": operator.ne,
+    ">": operator.gt, "<": operator.lt,
+}  # fmt: skip
 _DATA_SUFFIXES = (".py", ".csv")
 
 
@@ -43,6 +59,27 @@ def parse_version(version: str) -> tuple[int, ...]:
     if not _VERSION.match(version):
         raise ValueError(f"invalid version {version!r} (expected numbers like '1.2.0')")
     return tuple(int(part) for part in version.split("."))
+
+
+def version_matches(version: str, wanted: str) -> bool:
+    """Whether ``version`` satisfies every condition of ``wanted`` (``">=0.2,<0.4"``; missing
+    numbers are 0). A pre-release counts as its release: ``0.2.0rc1`` satisfies ``>=0.2``."""
+    release = re.match(r"\d+(\.\d+)*", version)
+    current = _numbers(release.group()) if release else (0,)
+    for condition in filter(None, (part.strip() for part in wanted.split(","))):
+        match = _CONDITION.match(condition)
+        if match is None:
+            raise ValueError(f"invalid version condition {condition!r} (expected e.g. '>=0.2')")
+        if not _COMPARE[match["op"]](current, _numbers(match["version"])):
+            return False
+    return True
+
+
+def _numbers(version: str) -> tuple[int, ...]:
+    numbers = [int(part) for part in version.split(".")]
+    while numbers and not numbers[-1]:  # 0.2 and 0.2.0 are one version
+        numbers.pop()
+    return tuple(numbers)
 
 
 @dataclass(frozen=True, slots=True)
@@ -68,11 +105,21 @@ class Manifest:
     pre_init: str | None = None
     post_init: str | None = None
     uninstall: str | None = None
+    modora: str = ""
+    """The Modora versions the module works with, e.g. ``">=0.2,<0.4"`` (empty: any)."""
     raw: Mapping[str, Any] = field(default_factory=dict, compare=False, repr=False)
 
     @property
     def version_info(self) -> tuple[int, ...]:
         return parse_version(self.version)
+
+    @property
+    def incompatible(self) -> str | None:
+        """Why this version of Modora cannot run the module, or ``None``."""
+        if version_matches(__version__, self.modora):
+            return None
+        return (f"module {self.name!r} {self.version} needs Modora {self.modora}, "
+                f"this is {__version__}")  # fmt: skip
 
     def files(self, kind: str) -> list[Path]:
         """Absolute paths of the ``data`` or ``demo`` files, in manifest order."""
@@ -124,6 +171,15 @@ def _version(key: str, value: Any) -> str:
     return value
 
 
+def _requirement(key: str, value: Any) -> str:
+    value = _string(key, value)
+    try:
+        version_matches(__version__, value)
+    except ValueError as exc:
+        raise ManifestError(f"key {key!r}: {exc}") from None
+    return value
+
+
 def _auto_install(key: str, value: Any) -> bool | tuple[str, ...]:
     if isinstance(value, bool):
         return value
@@ -155,7 +211,15 @@ _KEYS = {
     "pre_init": _hook,
     "post_init": _hook,
     "uninstall": _hook,
+    "modora": _requirement,
 }
+
+
+def _fits(raw: Mapping[Any, Any]) -> bool:
+    """Whether the manifest ``raw`` is for this version of Modora."""
+    return "modora" not in raw or version_matches(
+        __version__, _requirement("modora", raw["modora"])
+    )
 
 
 def load_manifest(addon_path: Path | str) -> Manifest:
@@ -181,7 +245,10 @@ def load_manifest(addon_path: Path | str) -> Manifest:
                 "starting with a letter)"
             )
         unknown = sorted(set(raw) - set(_KEYS))
-        if unknown:
+        if unknown and not _fits(raw):
+            # written for another version, which may know more keys: found, but not installable
+            raw = {key: value for key, value in raw.items() if key in _KEYS}
+        elif unknown:
             raise ManifestError(
                 f"unknown key(s) {', '.join(map(repr, unknown))}; allowed: {', '.join(_KEYS)}"
             )

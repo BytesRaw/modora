@@ -1,6 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0
 """P3.5: migration scripts run in order when a module is upgraded."""
 
+import pytest
+
+from modora.exceptions import ValidationError
 from modora.modules.migrations import migration_scripts
 from modora.tools import sql
 
@@ -148,3 +151,121 @@ class Note(models.Model):
         assert notes.mapped("data") == [None, "null", None]
         assert notes.mapped("more") == [None, {"a": None}, False]
         assert notes.mapped("needed") == [[1], [None], {}]
+
+
+BEFORE = """
+from modora import fields, models
+
+
+class Lending(models.Model):
+    _name = "todo.lending"
+    _description = "Lending"
+
+    name = fields.Char(index=True)
+    days = fields.Integer()
+    dropped = fields.Char()
+    group_ids = fields.Many2many("auth.group")
+    paper = fields.Binary(attachment=True)
+
+    _days = models.Constraint("days >= 0", "Not before it began.")
+
+
+class Reader(models.Model):
+    _name = "todo.reader"
+    _description = "Reader"
+
+    lending_id = fields.Many2one("todo.lending")
+    lending_ids = fields.Many2many("todo.lending")
+"""
+
+AFTER = """
+from modora import fields, models
+
+
+class Loan(models.Model):
+    _name = "todo.loan"
+    _description = "Loan"
+
+    title = fields.Char(index=True)
+    days = fields.Integer()
+    group_ids = fields.Many2many("auth.group")
+    scan = fields.Binary(attachment=True)
+
+    _days = models.Constraint("days >= 0", "Not before it began.")
+
+
+class Reader(models.Model):
+    _name = "todo.reader"
+    _description = "Reader"
+
+    lending_id = fields.Many2one("todo.loan")
+    lending_ids = fields.Many2many("todo.loan")
+"""
+
+RENAMES = """
+from modora.modules import rename_field, rename_model
+
+
+def migrate(env, version):
+    rename_model(env, "todo.lending", "todo.loan")
+    rename_field(env, "todo.loan", "name", "title")
+    rename_field(env, "todo.loan", "paper", "scan")
+"""
+
+
+def test_renamed_models_and_fields_keep_their_data(make_loader, write_addon, table_names):
+    write_addon("todo", {"depends": ["base"]}, {"__init__.py": BEFORE})
+    loader = make_loader()
+    loader.init()
+    with loader.install(["todo"]).environment() as env:
+        group = env.ref("base.group_user")
+        lending = env["todo.lending"].create(
+            {"name": "Atlas", "days": 3, "dropped": "x", "group_ids": group.ids, "paper": b"scan"}
+        )
+        env["todo.reader"].create({"lending_id": lending.id, "lending_ids": lending.ids})
+        env["sys.external_id"].create(
+            {"module": "x", "name": "atlas", "model": "todo.lending", "res_id": lending.id}
+        )
+
+    files = {"__init__.py": AFTER, "migrations/0.2.0/pre_names.py": RENAMES}
+    write_addon("todo", {"depends": ["base"], "version": "0.2.0"}, files)
+    loader = make_loader()
+    before = table_names()
+    plan = loader.plan_upgrade(["todo"])
+    assert plan.modules == [("todo", "0.1.0", "0.2.0")]
+    assert plan.migrations == ["todo: 0.2.0/pre_names.py"]
+    assert "todo_loan" in plan.creates
+    assert ("todo_lending", 1) in plan.drops  # it does not know what the script will do
+    assert table_names() == before  # it only looked
+
+    registry = loader.upgrade(["todo"])
+    names = table_names()
+    assert "todo_loan" in names
+    assert not {name for name in names if "lending" in name and "todo_lending" in name}
+    with registry.environment() as env:
+        loan = env.ref("x.atlas")
+        assert (loan._name, loan.title, loan.days, loan.scan) == ("todo.loan", "Atlas", 3, b"scan")
+        assert loan.group_ids == env.ref("base.group_user")
+        reader = env["todo.reader"].search([])
+        assert reader.lending_id == reader.lending_ids == loan
+        with pytest.raises(ValidationError, match="Not before"):
+            loan.days = -1
+            env.flush_all()
+        env.cr.rollback()
+    assert loader.plan_upgrade().creates == loader.plan_upgrade().drops == []
+    assert registry.sync_schema() == []  # indexes and checks have the new names
+
+
+def test_the_preview_counts_what_would_be_lost(make_loader, write_addon, table_names):
+    write_addon("todo", {"depends": ["base"]}, {"__init__.py": V1})
+    loader = make_loader()
+    loader.init()
+    with loader.install(["todo"]).environment() as env:
+        env["todo.task"].create([{"name": "a", "title": "First"}, {"name": "b"}])
+    write_addon("todo", {"depends": ["base"]}, {"__init__.py": V2})
+    loader = make_loader()
+    plan = loader.plan_upgrade()
+    assert plan.creates == ["todo_task.done", "todo_task.label"]
+    assert plan.drops == [("todo_task.title", 1)]
+    loader.upgrade()
+    assert loader.plan_upgrade().drops == []

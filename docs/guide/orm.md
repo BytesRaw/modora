@@ -110,7 +110,7 @@ rejects a row, the `message` is raised as a `ValidationError`.
 | `Text`, `Html` | `str` | Long text; `Html` is shown formatted by the web client |
 | `Integer` | `int` | |
 | `Float(digits=None)` | `float` | `digits=(16, 2)` stores an exact `NUMERIC(16, 2)` |
-| `Monetary(currency_field=None)` | `float` | An amount, stored as `NUMERIC` |
+| `Monetary(currency_field="currency_id")` | `float` | An amount, stored as `NUMERIC` and [rounded to its currency](#amounts) |
 | `Boolean` | `bool` | |
 | `Date`, `Datetime` | `date`, `datetime` | Datetimes are naive UTC |
 | `Selection(selection)` | `str` | `[(key, label), …]`, or the name of a method returning them |
@@ -119,6 +119,31 @@ rejects a row, the `message` is raised as a `ValidationError`.
 | `Many2one(comodel, ondelete="set null")` | recordset (0 or 1 record) | Foreign key; `ondelete` is `set null`, `restrict` or `cascade` |
 | `One2many(comodel, inverse_name)` | recordset | The records whose Many2one `inverse_name` points here |
 | `Many2many(comodel, relation=None, column1=None, column2=None)` | recordset | Through a relation table |
+
+### Amounts
+
+A `Monetary` field is rounded to the currency its `currency_field` names (default:
+`currency_id`), whenever it is written, computed or changed in a form, and again when the
+record's currency changes. Totals therefore add up to the cent, and a compute method reads
+back the rounded value of what it just assigned:
+
+```python
+currency_id = fields.Many2one("locale.currency", required=True)
+subtotal = fields.Monetary(compute="_compute_total", store=True)
+tax = fields.Monetary(compute="_compute_total", store=True)
+total = fields.Monetary(compute="_compute_total", store=True)
+unit_cost = fields.Monetary(digits=(16, 4))  # four decimals, whatever the currency
+
+@api.depends("line_ids.subtotal")
+def _compute_total(self):
+    for order in self:
+        order.subtotal = sum(order.line_ids.mapped("subtotal"))
+        order.tax = order.subtotal * 0.15
+        order.total = order.subtotal + order.tax
+```
+
+A record without a currency keeps the amount as given. For amounts that are in no field, use
+`currency.round(amount)`; compare them with `currency.is_zero(a - b)`.
 
 Parameters every field accepts:
 
@@ -277,9 +302,10 @@ author.write({"book_ids": [
     Command.create({"title": "The Lathe of Heaven"}),    # create a book and link it
     Command.update(book.id, {"pages": 184}),             # write on a linked record
     Command.link(other.id),                              # link an existing record
-    Command.unlink(book.id),                             # remove the link
-    Command.delete(book.id),                             # remove the link and delete the record
 ]})
+author.write({"book_ids": [Command.delete(other.id)]})   # remove the link and delete the record
+book.write({"tag_ids": [Command.link(tag.id)]})
+book.write({"tag_ids": [Command.unlink(tag.id)]})        # remove the link, keep the record
 book.write({"tag_ids": [Command.set(tags.ids)]})         # replace every link
 book.write({"tag_ids": [Command.clear()]})               # remove every link
 book.write({"tag_ids": tags.ids})                        # a plain list of ids means "set"

@@ -20,7 +20,7 @@
 | P17 | Discuss: team chat (comes before P14) | **M12: rooms, direct messages and chats about records, live** | ☑ (8/8) |
 | P18 | Shape it from the app: data model, actions, code, studio (comes before P14) | **M13: an administrator adapts an app without a module, and an upgrade keeps it** | ☑ (9/9) |
 | P14 | CRM, the first full app | **M9: capture → qualify → win, with forecast** | ☑ (12/12) |
-| P15 | Release 0.2 | **M10: `modora` 0.2.0 with CRM on PyPI** | ☐ (0/3) |
+| P15 | Release 0.2 | **M10: `modora` 0.2.0 with CRM on PyPI** | ◐ (8/9) |
 
 ---
 
@@ -192,8 +192,16 @@ A built-in `crm` addon (first-party, shipped in the wheel, ARCHITECTURE §5.1) t
 - [x] **P14.12 Scale and performance.** Benchmarks on PostgreSQL with 1M deals and 2M contacts: kanban first load, deal form, forecast, dashboard, assignment of 10,000 deals, capture throughput, score training; added to `tools/bench` (an `orm`-style suite in the CI A/B gate) and to `docs/benchmarks.md`, with the indexes they need. *Done when:* each case is under its target in ARCHITECTURE §5.8 and guarded by the CI gate. **→ M9**
 
 ## P15: Release 0.2 (Milestone M10)
-- [ ] **P15.1** Documentation: guides for P11's services (tracking, cadences, routes, settings, custom fields, outbox, automation, merge), Ora (providers, tools, `@api.tool`, MCP, privacy and budgets), the new view types, Discuss, the studio, a CRM user guide and a "build on CRM" developer guide. *Done when:* every example runs against a scratch module.
-- [ ] **P15.2** Upgrade path: a 0.1 database (with `contact`, `mail` and `shop` data) upgrades to 0.2 with `modora module upgrade`, tested in CI on both databases.
+What must be right before others build on it comes first (P15.4–P15.9), so that the documentation describes it; then P15.2, P15.1 and P15.3.
+
+- [x] **P15.4 Amounts in their currency.** `Monetary` values are rounded to the record's currency when written, computed, drafted and when the currency changes; `digits=` opts out. *Done when:* 3 × (0.1 + 0.2) USD is stored as 0.90 and parts add up to their total, in a constant number of queries for a batch.
+- [x] **P15.5 Databases waiting for an upgrade.** The loader compares the tables of the code with the database's; a server on an older database answers 503 with what to do, once in the log, and follows the upgrade without a restart; `/web/ready` beside `/web/health`; jobs wait. *Done when:* a 0.1 database served by this version says so on every route but the health check.
+- [x] **P15.6 Browser protection.** `frame-ancestors 'self'` on every page without a policy of its own, `nosniff` everywhere, `SECURITY.md`. *Done when:* the client cannot be framed by another site and the CRM's public forms still can.
+- [x] **P15.7 Which Modora a module needs.** Manifest key `modora` (`">=0.2,<0.4"`), refused at install and upgrade, a warning in a running server; written by `scaffold` and the studio's export. *Done when:* a module for another version is refused by name before anything changes.
+- [x] **P15.8 Upgrades one can look at first.** `modora module upgrade --dry-run` (reads only) and `rename_field`/`rename_model` for `pre_` scripts. *Done when:* the preview counts the values a removed column would lose, and a renamed model keeps its records, links, files and external ids on both databases.
+- [x] **P15.9 Edit conflicts over REST.** `ETag` on records, `If-Match` on `PATCH` and `DELETE` (412). *Done when:* the second of two clients that read the same version cannot overwrite the first.
+- [x] **P15.1** Documentation: guides for P11's services (tracking, cadences, routes, settings, custom fields, outbox, automation, merge), Ora (providers, tools, `@api.tool`, MCP, privacy and budgets), the new view types, Discuss, the studio, a CRM user guide and a "build on CRM" developer guide. *Done when:* every example runs against a scratch module (`addons/tests/test_guide_examples.py`; an example no test names fails).
+- [x] **P15.2** Upgrade path: a 0.1 database (with `contact`, `mail` and `shop` data) upgrades to 0.2 with `modora module upgrade`, tested in CI on both databases (`tools/upgrade_check.py`: the released package fills the database, this checkout upgrades it, every record is compared).
 - [ ] **P15.3** Release `modora` 0.2.0 and `modora-crm-shop` to PyPI and the container image. **→ M10**
 
 ## Later (not yet ordered)

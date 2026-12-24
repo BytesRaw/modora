@@ -1,13 +1,13 @@
 [project]
 name = "modora-shop-discount"
-version = "0.1.0"
+version = "0.2.0"
 description = "Reference app: order discounts added to the shop from a second module"
 readme = "README.md"
 requires-python = ">=3.13"
 license = "Apache-2.0"
 authors = [{ name = "Fasil", email = "fasilwdr@hotmail.com" }]
 maintainers = [{ name = "Bytesraw" }]
-dependencies = ["modora", "modora-shop"]
+dependencies = ["modora>=0.2", "modora-shop"]
 
 [project.entry-points."modora.addons"]
 shop_discount = "modora.addons.shop_discount"

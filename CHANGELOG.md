@@ -6,40 +6,33 @@ public APIs and a patch version (0.x.y) only fixes bugs.
 
 ## [Unreleased]
 
-### Fixed
-- On a slow connection, a value a form suggests could replace what had been typed meanwhile.
-- Ora's panel showed an error when its chat had been deleted elsewhere: it starts a new one.
-- Ora understands search conditions that a model writes as text, instead of failing a step.
-- Upgrading a database with demo data took the groups other modules had given the demo user.
-- Editing or making a record whose form shows a computed field about other records (the next
-  activity, a number of related records, a currency's rate) no longer fails: for the draft of a
-  record it has that record's value, and a record that does not exist yet matches nothing.
-- `read_group` gives the average of a decimal field as a float on PostgreSQL too.
-- Assigning a record to a many2one field gives `write` methods its id, as clients do, not the record.
-- The method of a stored computed field may search or call `env.ref`: writing what is pending no
-  longer starts the same computation again, without end.
-- A required, translated field with a default can be created (its column gets the default as the
-  text of the source language).
-- The settings could not be opened or saved once a record chosen in them (such as Ora's model) was
-  deleted.
-- A button of a record opened in a dialog can answer with an action, and an action that opens the
-  record already on the screen reads it again.
-- A bus message sent while the server was answering a page's subscription could be lost.
-- An empty `Json` field is `NULL` in the database, so `("data", "=", None)` finds it and `!=` leaves it
-  out: it was stored as the JSON value `null`. Upgrading `base` (0.1.1) corrects existing rows.
-- An error of the browser while a page starts, before the session is known, was not reported.
-- A theme or a glass chosen right before the page is left or reloaded was not saved.
-- A menu opened again right after choosing from it closed by itself.
-- Ora's answer failed when something else wrote to the database at the same moment ("database is
-  locked" on SQLite, a concurrent update on PostgreSQL): each step now tries again, like a request.
-- What is typed in a script right after Enter or Tab stays in order.
-- The chat's unread count could miss a message that arrived while the list of rooms was loading.
-- `modora module upgrade shop` also upgrades the modules depending on `shop`: what they change in
-  its records was overwritten until they were upgraded themselves.
-- A search view may name a custom field, and a filter with a domain on a field that does not exist
-  is refused when the view is saved.
+## [0.2.0] - 2026-12-24
+
+The CRM, team chat, a calendar, the assistant Ora, changes made in the browser, and a new look for
+the whole client; underneath, the platform services that apps share.
+
+**Upgrading from 0.1:** back up, install 0.2, look at `modora module upgrade --dry-run`, run
+`modora module upgrade`, restart. Servers answer 503 until the upgrade ran. Worth knowing:
+
+- `Monetary` fields are rounded to their currency. A field that needs more decimals, such as a
+  unit cost, sets `digits=`. Amounts already stored are rounded the next time they are written.
+- Other sites can no longer show Modora in a frame, except for the CRM's embeddable forms.
+- Add `"modora": ">=0.2"` to the manifest of a module that uses what is new here. Modora 0.1
+  refuses a manifest that has the key.
+- Phone numbers are stored in international form when they are written; the ones you have stay as
+  they are, and are found either way.
 
 ### Added
+- `GET /web/ready` (P15.5): whether the database can be used, for load balancers.
+- Pages cannot be framed by other sites, and every response has `X-Content-Type-Options` (P15.6);
+  `SECURITY.md` says how to report a vulnerability.
+- Manifest key `modora` (P15.7): the Modora versions a module works with (`">=0.2"`), checked
+  before it is installed or upgraded.
+- `modora module upgrade --dry-run` (P15.8) shows what an upgrade would run, create and delete, and
+  `rename_field` / `rename_model` keep the data of what a migration script renames.
+- REST: records have an `ETag`; `PATCH` and `DELETE` with `If-Match` answer 412 instead of
+  overwriting what somebody else changed (P15.9).
+- An upgrade from the last release is checked on both databases in CI (P15.2).
 - **Ora does what the user can do on their screens**: press the buttons of a form or a list, fill in
   dialogs (win or lose a deal, merge contacts), run actions made in Settings, post notes and emails,
   plan and finish activities, follow records, work in chat rooms, print, export and import, open any
@@ -121,193 +114,6 @@ public APIs and a patch version (0.x.y) only fixes bugs.
 - Guides: administrators' ([Shape Modora from the app](https://github.com/BytesRaw/modora/blob/main/docs/guide/shaping.md))
   and developers' (*Modules people customize*).
 - `ui.move(target)` in an inheriting view puts a node that is already there somewhere else.
-
-### Changed
-- Fewer queries: what a query found under a user's access rule is not checked again until something is
-  written, the rules of all models share what they know of the user, columns that computed fields
-  read (`display_name`) come with the search, the names of all the records that the Many2one fields
-  of a list or form link to come in one query, and conditions another part of a domain makes
-  pointless are left out.
-- The chatter has a shaded panel of its own, beside the form or below it, and its message box
-  stands out from the form's fields. On phones its three buttons fit side by side.
-- **The glass look, first part** (P16.1): the web client's colours, radii, spacing, type,
-  shadows and motion are design tokens (`--md-*`) with one value for light and dark, checked
-  for a contrast of at least 4.5:1 on every surface; floating bars and panels use a glass
-  material over a wallpaper that follows the theme, and switching between light and dark is
-  animated (not with reduced motion or slow graphics). Users choose clear or tinted glass in
-  the user menu or their profile (`auth.user.glass`). The Inter font is served by the client.
-- **Component library** (P16.2): `@modora/ui` holds the client's base components (buttons,
-  segmented controls and tabs, text, number, duration and rich-text inputs, switches, check
-  boxes, date picker, combobox and tags, editable tables with drag handles, file and image
-  fields, avatars, status pills and steps, menus, dialogs, sheets and toasts), each usable by
-  keyboard and screen reader. Addon widgets import them from `@modora/web`. `pnpm dev` serves a
-  gallery of every component in each state, checked by screenshot tests in light and dark.
-- **Field widgets on the library** (P16.3): text, number, duration, choice, date, rich-text,
-  file and image fields use the new components. Numbers show in the user's format, dates and
-  times are typed in the user's format or picked, Booleans are switches in forms, file fields
-  show the file's name and size (read without its content: `read_spec` takes
-  `{"size": true}` for a binary field), and an image field without a picture shows initials.
-  Forms save the same values as before. A password field no longer shows its value read-only.
-- **Relation widgets on the library** (P16.4): a Many2one searches while typing and offers to
-  create the typed name, to create and edit it in a dialog, and to search more in a dialog; its
-  open button shows the record in a dialog, so the form keeps its edits. `many2one_avatar`
-  adds the record's picture or initials. Many2many tags take their colour from
-  `options={"color_field": ...}`. One2many lines with a `handle` column move by mouse, touch
-  or keyboard. New: `name_create(name)` on every model, and `display_name` can be searched.
-- **The glass shell** (P16.5): the top bar is two glass capsules, the sidebar a glass
-  panel and the views sit on a paper stage that scrolls on its own; the root menu shows the
-  apps as glossy tiles on glass. On phones and tablets (up to 860 px) a bottom bar holds the
-  app's first menus and a "Menu" button for the whole tree. Opening Ora moves the content
-  aside on screens of 1240 px and wider. Addons can put panels beside the app tiles with
-  `registry.homePanels` and the `HomePanel` component.
-- **List and search on the library** (P16.6): the search is a glass capsule with its facets
-  as chips and a panel of filters, group-bys and favourites; the views switch with a
-  segmented control. A selection shows a floating bar with its count, Delete (or Select, when
-  choosing records) and a button to clear it. The pager's range can be typed (`1-500`).
-  Groups show their count as a pill. On phones, rows become cards. A browser test scrolls
-  10,000 rows and compares the dropped frames with the previous look in the same run.
-- **The form on the library** (P16.7): the header's buttons float in a glass bar with the
-  Print menu and Delete, the status beside them; a save bar floats while there are unsaved
-  changes; the notebook's tabs slide and follow the arrow keys; the chatter sits beside the
-  sheet on wide screens. New view nodes `ui.stat_buttons` and `ui.stat_button`:
-  related-record buttons with an icon, a count and a label. Contacts show the people of a
-  company; the shop adds the customer's orders to the contact form by view inheritance and
-  puts them on the order form. An action's `domain` and `context` may be expressions of
-  `active_id`, the record it is opened from, kept in the address so a reload shows the same
-  records. The shop order form drops its separate Print button (the Print menu prints).
-- **The chatter on the library** (P16.8): message, note and activity are icon buttons that
-  open up to icon and text, with a pill under the active one (the words always show below
-  the sheet and on touch screens). Team notes are violet with a lock and "Team only". The
-  activity composer picks the kind with icon buttons, the due date with the date picker and
-  the user with the Many2one widget, and activities can be edited. New component
-  `ToggleBar`.
-- **Notifications on the library** (P16.9): the bell opens a glass panel with two tabs,
-  Inbox and Activities (your activities per model as late, today and planned, then the due
-  ones with Done and Tomorrow; Tomorrow's toast can undo it). A new inbox item arrives as a
-  banner at the top right with Open and Mark as read: it leaves by itself, waits while the
-  pointer is on it, is announced to screen readers and moves to the bottom rather than cover
-  the field you are typing in. New components `BannerProvider`/`useBanner`; new methods
-  `mail.activity.load_mine` and `action_tomorrow`.
-- **Kanban on the library** (P16.10): columns and cards on the new look; a card moves to
-  another column by mouse, by touch (press and hold, then drag) and by keyboard (Space, the
-  arrow keys, Space; Escape cancels), with the lifted card following the pointer and the
-  target column marked. Moves are announced to screen readers.
-- **Ora on the library** (P16.11): the orb in the top bar (still, turning while Ora
-  works) opens the panel, which grows out of it: a column beside the page from 1,240 px
-  (never covering the field a proposed change is about), over the page below that, and a
-  sheet from the bottom on phones. A first look with a large orb, answers that stream in
-  with a caret, confirm cards with Approve and Decline, and the context line ("Sees: …")
-  inside the question box. New component `Orb`.
-- **The whole client on the library** (P16.12, M11): the sign-in pages, the profile, the
-  user and company menus and the import and export dialogs moved too, and the client's old
-  stylesheet is gone: every colour now comes from `@modora/ui`, and a test fails on a colour
-  set anywhere else. The views, the profile and Ora's panel load when first shown, so the
-  first page is smaller than before the glass look (about 186 kB compressed, was 194 kB).
-  New components `Field` and `Logo`, check items in `Menu`; `Select` with `block={false}`
-  now fits its content. `pnpm screens` compares every screen in light and dark with its
-  picture and runs axe on it (no serious issue), and opens the same screens in Firefox and
-  WebKit. New docs page: the web client, with screenshots.
-- The web client has a tab icon (the Modora mark); browsers no longer ask for `/favicon.ico`.
-- **The top bar, closer to the glass sample:** one trail of where the user is (the app, then
-  the breadcrumbs of the open actions and record) instead of a second one on the stage; the
-  search sits in the middle of the top bar (its tint without the blur; on its own row on
-  phones); the stage's toolbar holds the view's buttons, the list's pager and an icon-only view
-  switcher; a form has a pager through the records of the list or board it was opened from
-  (unsaved changes are saved first); a sun or moon button turns the theme, and the user menu
-  is a popover with the theme and the glass as segmented controls, the profile and logging
-  out. New screens rise into the stage; the light or dark theme spreads from just below the
-  wallpaper's sun or moon with a soft edge (it started near the bottom of the screen).
-  Views fill the top bar through `ShellSlotsContext` of `@modora/core`.
-- **Search everything with Ctrl+K** (P13.8): `Ctrl+K` (`⌘K`) or the magnifier in the top bar
-  finds menus, actions and the records opened last, and any record by a part of its name, email,
-  phone or reference. Models opt in with `_search_fields`; a search index in the database
-  (PostgreSQL `pg_trgm`, SQLite FTS5) answers in some 30 ms among a million contacts, and access
-  rules apply. With the `ai` addon the palette also asks Ora.
-- **Lists keep what you set** (P13.11): going back with the browser's button or a breadcrumb,
-  or reloading, finds a list or board with its filters, groupings, sorting, page, open groups
-  and scrolled place; opening a menu starts afresh. Another search now starts at its first
-  page. Addon views can keep values the same way with `useKept` of `@modora/core`.
-- **Custom filters and groups** (P13.11): the search panel builds filters from rules (field,
-  condition, value; all or any) and groups by any stored field, dates by year, quarter, month,
-  week or day. Both combine with the view's own filters and are saved with favourites. Groups
-  of dates show as "December 2026" or "Q4 2026", groups of yes/no fields as Yes and No.
-  `fields_get` describes whether a field is `searchable`.
-- **Read-only for those who may not edit:** `get_views` says what the user may do with each
-  model's records (`access`), and the new `record_access` what they may do with a record where
-  record rules decide. Forms the user may not change are shown to read, and *New*, *Import*,
-  *Delete* and dragging are offered only to those who may use them. The server refused these
-  before too, but only when saving.
-- **Faster requests:** a verified session or API key is cached per process and checked
-  against a session stamp read with the registry sequence (authentication drops from several
-  milliseconds to about 0.2 ms per request); pooled PostgreSQL connections are pinged only
-  after 30 s unused, and a request whose first statement finds its connection lost runs again.
-- **Fewer queries:** `search_read_spec` reads the page's columns with the search, reading a
-  one2many also loads the children's columns, and a search without limit returns its ids as
-  one array on PostgreSQL.
-- **Shop example:** the order list's sort order is served by a `(date, id)` index.
-- The `install_modules` test fixture finds the addons of `MODORA_ADDONS_PATH` by default.
-
-### Security
-- A `Many2many` field could show linked records that the user's access rule, or the field's domain,
-  leaves out when the condition follows a relation (`team_id.leader_id`): the related table was not
-  joined to the records, so any of its rows met the condition.
-- **Access hardening** (P12.1): attachments of a record are reached only by users who may
-  read that record; fields hidden by `private=True` or `groups=` can no longer be sorted by,
-  grouped by, aggregated or exported by other users; `exists` is no longer callable over RPC;
-  `sys.cron.run_now`, `sys.automation_rule.action_check_now`,
-  `sys.webhook.delivery.action_retry` and `message_post_with_template` check the caller's
-  rights before elevating; webhook secrets and tokens are visible to administrators only. An
-  access-matrix snapshot (`access_matrix.txt`) and an adversarial RPC/REST suite keep the
-  boundary reviewed.
-
-### Fixed
-- When a user saved a record twice within one second, a form opened before could save over the
-  second change without showing it: `write_date`, the version of a record, now keeps
-  microseconds. A form also no longer takes a new value of a field being edited from a reload
-  that was already on its way.
-- Upgrading modules added the attendees of the agenda's demo meetings and the lines of the
-  shop's demo orders again. A contact now takes part in an event once.
-- PostgreSQL's `pg_trgm` extension is installed in the `public` schema when possible. Where
-  several databases of Modora share one PostgreSQL database in schemas of their own, dropping one
-  took the search indexes of the others with it. Similar names are now also found when the
-  extension is outside the search path.
-- Defaults of One2many and Many2many fields were lost in new forms (or failed them); they now
-  show and are saved. A required column left empty on a new row takes the field's default.
-- Events of less than 45 minutes hid their title behind the time in the week.
-- On SQLite, a request that read before another one wrote failed with "database is locked"
-  instead of running again.
-- Reading the children of a record left out a change of parent made in the same transaction
-  and not written yet.
-- The web client dropped the bus messages it had missed when it reconnected, and those that
-  arrived while it began to follow another channel; it now gets each of them once.
-- Another user's change no longer replaces the text being typed in a form.
-- On narrow phones the pager, the columns and the view buttons no longer run off the screen.
-- Links to a record go to an action with a form, never to a dashboard of the same model.
-- On PostgreSQL, creating or writing several records at once with a JSON field holding a
-  list failed or split the list (batched inserts and updates now keep it one value).
-- `modora test --help` failed with a markup error.
-- A form saved right after an edit that recomputes other fields (Save clicked while the
-  `onchange` call was still running) stayed in edit mode with those fields unsaved; the save
-  now waits for the call and sends its result.
-- On phones, list rows shown as cards lost their check box (the selection cell counted as an
-  empty column), and the record's name was squeezed into its place.
-- The list's "select all" check box sat a few pixels left of the rows' check boxes.
-- Suggestion lists, date pickers and menus opened inside a dialog showed beneath it; they are
-  now above it.
-- The choices of the search panel were announced as menu items without a menu; they are check
-  boxes now.
-- The view attributes `edit=False` (forms) and `delete=False` (lists) had no effect in the client.
-- A card moved by keyboard could lose the focus when the board was slow to draw it in its new
-  column.
-- A card dragged to a column that the server refuses went back without a word; the reason shows.
-- Closing the search panel and typing a search at once lost the focus to the panel's button,
-  so that Enter opened the panel again.
-- The fields every record has are labelled Created by, Created, Changed by and Changed
-  (they read "Create uid", "Create date" and so on in exports and filters).
-- The activity composer opened before its kinds had loaded: the row of kinds popped in above
-  the focused summary, and Shift+Tab pressed meanwhile skipped it. It now opens with them.
-
-### Added
 - **The data model in Settings** (P18.1): menus for models, fields, access rules, external ids
   and attachments under Technical › Data model. A model's form shows what belongs to it and
   opens its records (`/web/model-<name>` for any model); access rules are boxes to tick.
@@ -533,6 +339,231 @@ public APIs and a patch version (0.x.y) only fixes bugs.
 - `modora run -i …` takes the password of the `admin` user of a database it creates from
   `MODORA_ADMIN_PASSWORD`, like `modora db init`.
 
+### Changed
+- Fewer queries: what a query found under a user's access rule is not checked again until something is
+  written, the rules of all models share what they know of the user, columns that computed fields
+  read (`display_name`) come with the search, the names of all the records that the Many2one fields
+  of a list or form link to come in one query, and conditions another part of a domain makes
+  pointless are left out.
+- The chatter has a shaded panel of its own, beside the form or below it, and its message box
+  stands out from the form's fields. On phones its three buttons fit side by side.
+- **The glass look, first part** (P16.1): the web client's colours, radii, spacing, type,
+  shadows and motion are design tokens (`--md-*`) with one value for light and dark, checked
+  for a contrast of at least 4.5:1 on every surface; floating bars and panels use a glass
+  material over a wallpaper that follows the theme, and switching between light and dark is
+  animated (not with reduced motion or slow graphics). Users choose clear or tinted glass in
+  the user menu or their profile (`auth.user.glass`). The Inter font is served by the client.
+- **Component library** (P16.2): `@modora/ui` holds the client's base components (buttons,
+  segmented controls and tabs, text, number, duration and rich-text inputs, switches, check
+  boxes, date picker, combobox and tags, editable tables with drag handles, file and image
+  fields, avatars, status pills and steps, menus, dialogs, sheets and toasts), each usable by
+  keyboard and screen reader. Addon widgets import them from `@modora/web`. `pnpm dev` serves a
+  gallery of every component in each state, checked by screenshot tests in light and dark.
+- **Field widgets on the library** (P16.3): text, number, duration, choice, date, rich-text,
+  file and image fields use the new components. Numbers show in the user's format, dates and
+  times are typed in the user's format or picked, Booleans are switches in forms, file fields
+  show the file's name and size (read without its content: `read_spec` takes
+  `{"size": true}` for a binary field), and an image field without a picture shows initials.
+  Forms save the same values as before. A password field no longer shows its value read-only.
+- **Relation widgets on the library** (P16.4): a Many2one searches while typing and offers to
+  create the typed name, to create and edit it in a dialog, and to search more in a dialog; its
+  open button shows the record in a dialog, so the form keeps its edits. `many2one_avatar`
+  adds the record's picture or initials. Many2many tags take their colour from
+  `options={"color_field": ...}`. One2many lines with a `handle` column move by mouse, touch
+  or keyboard. New: `name_create(name)` on every model, and `display_name` can be searched.
+- **The glass shell** (P16.5): the top bar is two glass capsules, the sidebar a glass
+  panel and the views sit on a paper stage that scrolls on its own; the root menu shows the
+  apps as glossy tiles on glass. On phones and tablets (up to 860 px) a bottom bar holds the
+  app's first menus and a "Menu" button for the whole tree. Opening Ora moves the content
+  aside on screens of 1240 px and wider. Addons can put panels beside the app tiles with
+  `registry.homePanels` and the `HomePanel` component.
+- **List and search on the library** (P16.6): the search is a glass capsule with its facets
+  as chips and a panel of filters, group-bys and favourites; the views switch with a
+  segmented control. A selection shows a floating bar with its count, Delete (or Select, when
+  choosing records) and a button to clear it. The pager's range can be typed (`1-500`).
+  Groups show their count as a pill. On phones, rows become cards. A browser test scrolls
+  10,000 rows and compares the dropped frames with the previous look in the same run.
+- **The form on the library** (P16.7): the header's buttons float in a glass bar with the
+  Print menu and Delete, the status beside them; a save bar floats while there are unsaved
+  changes; the notebook's tabs slide and follow the arrow keys; the chatter sits beside the
+  sheet on wide screens. New view nodes `ui.stat_buttons` and `ui.stat_button`:
+  related-record buttons with an icon, a count and a label. Contacts show the people of a
+  company; the shop adds the customer's orders to the contact form by view inheritance and
+  puts them on the order form. An action's `domain` and `context` may be expressions of
+  `active_id`, the record it is opened from, kept in the address so a reload shows the same
+  records. The shop order form drops its separate Print button (the Print menu prints).
+- **The chatter on the library** (P16.8): message, note and activity are icon buttons that
+  open up to icon and text, with a pill under the active one (the words always show below
+  the sheet and on touch screens). Team notes are violet with a lock and "Team only". The
+  activity composer picks the kind with icon buttons, the due date with the date picker and
+  the user with the Many2one widget, and activities can be edited. New component
+  `ToggleBar`.
+- **Notifications on the library** (P16.9): the bell opens a glass panel with two tabs,
+  Inbox and Activities (your activities per model as late, today and planned, then the due
+  ones with Done and Tomorrow; Tomorrow's toast can undo it). A new inbox item arrives as a
+  banner at the top right with Open and Mark as read: it leaves by itself, waits while the
+  pointer is on it, is announced to screen readers and moves to the bottom rather than cover
+  the field you are typing in. New components `BannerProvider`/`useBanner`; new methods
+  `mail.activity.load_mine` and `action_tomorrow`.
+- **Kanban on the library** (P16.10): columns and cards on the new look; a card moves to
+  another column by mouse, by touch (press and hold, then drag) and by keyboard (Space, the
+  arrow keys, Space; Escape cancels), with the lifted card following the pointer and the
+  target column marked. Moves are announced to screen readers.
+- **Ora on the library** (P16.11): the orb in the top bar (still, turning while Ora
+  works) opens the panel, which grows out of it: a column beside the page from 1,240 px
+  (never covering the field a proposed change is about), over the page below that, and a
+  sheet from the bottom on phones. A first look with a large orb, answers that stream in
+  with a caret, confirm cards with Approve and Decline, and the context line ("Sees: …")
+  inside the question box. New component `Orb`.
+- **The whole client on the library** (P16.12, M11): the sign-in pages, the profile, the
+  user and company menus and the import and export dialogs moved too, and the client's old
+  stylesheet is gone: every colour now comes from `@modora/ui`, and a test fails on a colour
+  set anywhere else. The views, the profile and Ora's panel load when first shown, so the
+  first page is smaller than before the glass look (about 186 kB compressed, was 194 kB).
+  New components `Field` and `Logo`, check items in `Menu`; `Select` with `block={false}`
+  now fits its content. `pnpm screens` compares every screen in light and dark with its
+  picture and runs axe on it (no serious issue), and opens the same screens in Firefox and
+  WebKit. New docs page: the web client, with screenshots.
+- The web client has a tab icon (the Modora mark); browsers no longer ask for `/favicon.ico`.
+- **The top bar, closer to the glass sample:** one trail of where the user is (the app, then
+  the breadcrumbs of the open actions and record) instead of a second one on the stage; the
+  search sits in the middle of the top bar (its tint without the blur; on its own row on
+  phones); the stage's toolbar holds the view's buttons, the list's pager and an icon-only view
+  switcher; a form has a pager through the records of the list or board it was opened from
+  (unsaved changes are saved first); a sun or moon button turns the theme, and the user menu
+  is a popover with the theme and the glass as segmented controls, the profile and logging
+  out. New screens rise into the stage; the light or dark theme spreads from just below the
+  wallpaper's sun or moon with a soft edge (it started near the bottom of the screen).
+  Views fill the top bar through `ShellSlotsContext` of `@modora/core`.
+- **Search everything with Ctrl+K** (P13.8): `Ctrl+K` (`⌘K`) or the magnifier in the top bar
+  finds menus, actions and the records opened last, and any record by a part of its name, email,
+  phone or reference. Models opt in with `_search_fields`; a search index in the database
+  (PostgreSQL `pg_trgm`, SQLite FTS5) answers in some 30 ms among a million contacts, and access
+  rules apply. With the `ai` addon the palette also asks Ora.
+- **Lists keep what you set** (P13.11): going back with the browser's button or a breadcrumb,
+  or reloading, finds a list or board with its filters, groupings, sorting, page, open groups
+  and scrolled place; opening a menu starts afresh. Another search now starts at its first
+  page. Addon views can keep values the same way with `useKept` of `@modora/core`.
+- **Custom filters and groups** (P13.11): the search panel builds filters from rules (field,
+  condition, value; all or any) and groups by any stored field, dates by year, quarter, month,
+  week or day. Both combine with the view's own filters and are saved with favourites. Groups
+  of dates show as "December 2026" or "Q4 2026", groups of yes/no fields as Yes and No.
+  `fields_get` describes whether a field is `searchable`.
+- **Read-only for those who may not edit:** `get_views` says what the user may do with each
+  model's records (`access`), and the new `record_access` what they may do with a record where
+  record rules decide. Forms the user may not change are shown to read, and *New*, *Import*,
+  *Delete* and dragging are offered only to those who may use them. The server refused these
+  before too, but only when saving.
+- **Faster requests:** a verified session or API key is cached per process and checked
+  against a session stamp read with the registry sequence (authentication drops from several
+  milliseconds to about 0.2 ms per request); pooled PostgreSQL connections are pinged only
+  after 30 s unused, and a request whose first statement finds its connection lost runs again.
+- **Fewer queries:** `search_read_spec` reads the page's columns with the search, reading a
+  one2many also loads the children's columns, and a search without limit returns its ids as
+  one array on PostgreSQL.
+- **Shop example:** the order list's sort order is served by a `(date, id)` index.
+- The `install_modules` test fixture finds the addons of `MODORA_ADDONS_PATH` by default.
+
+### Security
+- A `Many2many` field could show linked records that the user's access rule, or the field's domain,
+  leaves out when the condition follows a relation (`team_id.leader_id`): the related table was not
+  joined to the records, so any of its rows met the condition.
+- **Access hardening** (P12.1): attachments of a record are reached only by users who may
+  read that record; fields hidden by `private=True` or `groups=` can no longer be sorted by,
+  grouped by, aggregated or exported by other users; `exists` is no longer callable over RPC;
+  `sys.cron.run_now`, `sys.automation_rule.action_check_now`,
+  `sys.webhook.delivery.action_retry` and `message_post_with_template` check the caller's
+  rights before elevating; webhook secrets and tokens are visible to administrators only. An
+  access-matrix snapshot (`access_matrix.txt`) and an adversarial RPC/REST suite keep the
+  boundary reviewed.
+
+### Fixed
+- **Amounts are rounded to their currency** (P15.4): a `Monetary` field took `0.9000000000000001`
+  as given. It is rounded whenever it is written or computed, and when the currency changes;
+  `digits=` gives a field its own precision (unit prices). `currency.round()` no longer rounds a
+  half down because of binary noise (3 × 1.005).
+- A database older than the installed code answered every request with an error 500 (P15.5): it
+  answers 503 and says to run `modora module upgrade`, logged once, and goes on once that ran.
+  `/web/health` no longer depends on a database.
+- An upgraded SQLite database accepted empty values in new required columns, and later upgrades
+  rebuilt every table that had got a new reference.
+- On a slow connection, a value a form suggests could replace what had been typed meanwhile.
+- Ora's panel showed an error when its chat had been deleted elsewhere: it starts a new one.
+- Ora understands search conditions that a model writes as text, instead of failing a step.
+- Upgrading a database with demo data took the groups other modules had given the demo user.
+- Editing or making a record whose form shows a computed field about other records (the next
+  activity, a number of related records, a currency's rate) no longer fails: for the draft of a
+  record it has that record's value, and a record that does not exist yet matches nothing.
+- `read_group` gives the average of a decimal field as a float on PostgreSQL too.
+- Assigning a record to a many2one field gives `write` methods its id, as clients do, not the record.
+- The method of a stored computed field may search or call `env.ref`: writing what is pending no
+  longer starts the same computation again, without end.
+- A required, translated field with a default can be created (its column gets the default as the
+  text of the source language).
+- The settings could not be opened or saved once a record chosen in them (such as Ora's model) was
+  deleted.
+- A button of a record opened in a dialog can answer with an action, and an action that opens the
+  record already on the screen reads it again.
+- A bus message sent while the server was answering a page's subscription could be lost.
+- An empty `Json` field is `NULL` in the database, so `("data", "=", None)` finds it and `!=` leaves it
+  out: it was stored as the JSON value `null`. Upgrading `base` (0.1.1) corrects existing rows.
+- An error of the browser while a page starts, before the session is known, was not reported.
+- A theme or a glass chosen right before the page is left or reloaded was not saved.
+- A menu opened again right after choosing from it closed by itself.
+- Ora's answer failed when something else wrote to the database at the same moment ("database is
+  locked" on SQLite, a concurrent update on PostgreSQL): each step now tries again, like a request.
+- What is typed in a script right after Enter or Tab stays in order.
+- The chat's unread count could miss a message that arrived while the list of rooms was loading.
+- `modora module upgrade shop` also upgrades the modules depending on `shop`: what they change in
+  its records was overwritten until they were upgraded themselves.
+- A search view may name a custom field, and a filter with a domain on a field that does not exist
+  is refused when the view is saved.
+- When a user saved a record twice within one second, a form opened before could save over the
+  second change without showing it: `write_date`, the version of a record, now keeps
+  microseconds. A form also no longer takes a new value of a field being edited from a reload
+  that was already on its way.
+- Upgrading modules added the attendees of the agenda's demo meetings and the lines of the
+  shop's demo orders again. A contact now takes part in an event once.
+- PostgreSQL's `pg_trgm` extension is installed in the `public` schema when possible. Where
+  several databases of Modora share one PostgreSQL database in schemas of their own, dropping one
+  took the search indexes of the others with it. Similar names are now also found when the
+  extension is outside the search path.
+- Defaults of One2many and Many2many fields were lost in new forms (or failed them); they now
+  show and are saved. A required column left empty on a new row takes the field's default.
+- Events of less than 45 minutes hid their title behind the time in the week.
+- On SQLite, a request that read before another one wrote failed with "database is locked"
+  instead of running again.
+- Reading the children of a record left out a change of parent made in the same transaction
+  and not written yet.
+- The web client dropped the bus messages it had missed when it reconnected, and those that
+  arrived while it began to follow another channel; it now gets each of them once.
+- Another user's change no longer replaces the text being typed in a form.
+- On narrow phones the pager, the columns and the view buttons no longer run off the screen.
+- Links to a record go to an action with a form, never to a dashboard of the same model.
+- On PostgreSQL, creating or writing several records at once with a JSON field holding a
+  list failed or split the list (batched inserts and updates now keep it one value).
+- `modora test --help` failed with a markup error.
+- A form saved right after an edit that recomputes other fields (Save clicked while the
+  `onchange` call was still running) stayed in edit mode with those fields unsaved; the save
+  now waits for the call and sends its result.
+- On phones, list rows shown as cards lost their check box (the selection cell counted as an
+  empty column), and the record's name was squeezed into its place.
+- The list's "select all" check box sat a few pixels left of the rows' check boxes.
+- Suggestion lists, date pickers and menus opened inside a dialog showed beneath it; they are
+  now above it.
+- The choices of the search panel were announced as menu items without a menu; they are check
+  boxes now.
+- The view attributes `edit=False` (forms) and `delete=False` (lists) had no effect in the client.
+- A card moved by keyboard could lose the focus when the board was slow to draw it in its new
+  column.
+- A card dragged to a column that the server refuses went back without a word; the reason shows.
+- Closing the search panel and typing a search at once lost the focus to the panel's button,
+  so that Enter opened the panel again.
+- The fields every record has are labelled Created by, Created, Changed by and Changed
+  (they read "Create uid", "Create date" and so on in exports and filters).
+- The activity composer opened before its kinds had loaded: the row of kinds popped in above
+  the focused summary, and Shift+Tab pressed meanwhile skipped it. It now opens with them.
+
 ## [0.1.0] - 2026-11-30
 
 First public release: the framework and its built-in addons in one package.
@@ -558,4 +589,6 @@ First public release: the framework and its built-in addons in one package.
   `config`.
 - **Databases:** PostgreSQL in production, SQLite for development and tests.
 
+[Unreleased]: https://github.com/BytesRaw/modora/compare/v0.2.0...main
+[0.2.0]: https://github.com/BytesRaw/modora/releases/tag/v0.2.0
 [0.1.0]: https://github.com/BytesRaw/modora/releases/tag/v0.1.0

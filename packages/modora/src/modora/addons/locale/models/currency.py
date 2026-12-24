@@ -9,6 +9,7 @@ as long as rates of one company share it; a company normally gives its own curre
 
 from __future__ import annotations
 
+import math
 from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
@@ -78,10 +79,26 @@ class Currency(models.Model):
     @api.private
     def round(self, amount: float) -> float:
         """``amount`` rounded to the currency's step (half away from zero)."""
+        return self._round_amounts([amount])[0]
+
+    @api.private
+    def _round_amounts(self, values: list[float]) -> list[float]:
+        """Each of ``values`` rounded to the currency's step, half away from zero. ``Monetary``
+        fields are rounded with it."""
         self.ensure_one()
         step = self._step()
-        units = (Decimal(str(amount)) / step).quantize(Decimal(1), rounding=ROUND_HALF_UP)
-        return float(units * step)
+        places = None if self.rounding else self.decimal_places
+        result = []
+        for value in values:
+            if not math.isfinite(value) or (places is not None and round(value, places) == value):
+                result.append(value)  # already rounded: nearly every amount
+                continue
+            # 3 * 1.005 is 3.0149999999999997: the digits a float does not hold are noise, and
+            # would round a half down
+            text = format(value, ".15g") if abs(value) < 1e12 else str(value)
+            units = (Decimal(text) / step).quantize(Decimal(1), rounding=ROUND_HALF_UP)
+            result.append(float(units * step))
+        return result
 
     @api.private
     def is_zero(self, amount: float) -> bool:

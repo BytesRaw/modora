@@ -298,7 +298,14 @@ server {
 
 The web client's files are served by Modora itself, precompressed (Brotli and gzip) and with
 long cache lifetimes for hashed files, so the proxy needs no static file configuration.
-Health checks can use `GET /web/health`, which needs no database.
+For health checks, `GET /web/health` answers while the process works, whatever the state of its
+databases: use it to decide on a restart. `GET /web/ready` answers `503` while the database
+cannot be reached or has not been upgraded: use it to decide whether to send requests.
+
+Modora's pages cannot be shown in a frame of another site (`Content-Security-Policy:
+frame-ancestors 'self'`), so that no page can trick a signed-in user into clicking there. To
+embed Modora in a portal of yours, let the proxy replace that header with one naming the
+portal's address.
 
 ## Email
 
@@ -347,9 +354,16 @@ To deploy new versions of Modora or of your modules:
 1. Back up the database and the file store.
 2. Install the new versions in the environment (`uv lock --upgrade-package …` then
    `uv sync`, or `pip install -U …`).
-3. Upgrade the database: `modora module upgrade` (every installed module), which runs the
+3. See what the upgrade would do: `modora module upgrade --dry-run` lists the migration
+   scripts, the new tables and columns, and what would be deleted, with the number of rows and
+   values. It only reads. A field or model that disappears from the code loses its data unless
+   a [migration script](guide/modules.md#migrations) renames it.
+4. Upgrade the database: `modora module upgrade` (every installed module), which runs the
    modules' migrations, updates the schema and reloads their data.
-4. Restart the HTTP and job services.
+5. Restart the HTTP and job services.
+
+Services started on a database that still waits for step 4 answer `503` and say so in the
+log; they go on by themselves once it is upgraded.
 
 The code of all databases served by one environment is one version, so upgrade every
 database the environment serves. Run databases that must stay on different versions from

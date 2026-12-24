@@ -20,11 +20,12 @@ once per registry, so it follows module installs.
 
 from __future__ import annotations
 
+import hashlib
 from collections.abc import Mapping
 from typing import Any
 
 from modora import __version__
-from modora.http.errors import BadRequest, NotFound
+from modora.http.errors import BadRequest, NotFound, PreconditionFailed
 from modora.http.responses import RawJSON, dumps
 from modora.orm.models import MAGIC_FIELDS
 
@@ -33,6 +34,7 @@ __all__ = [
     "MAX_LIMIT",
     "create_records",
     "delete_record",
+    "etag",
     "list_records",
     "openapi_document",
     "read_record",
@@ -117,6 +119,29 @@ def list_records(env: Any, model: str, params: Mapping[str, str]) -> Any:
     return RawJSON(b'{"records":' + body + b"," + head[1:])
 
 
+def etag(env: Any, model: str, record_id: int) -> dict[str, str]:
+    """The ``ETag`` header of a record: another one after each write. It says nothing of the
+    fields computed from other records, so it is for ``If-Match`` and not for caching."""
+    version = env[model].browse(record_id)._versions().get(record_id)
+    return {"ETag": _tag(version)} if version else {}
+
+
+def _tag(version: str) -> str:
+    return f'"{hashlib.sha256(version.encode()).hexdigest()[:20]}"'
+
+
+def _check_match(record: Any, if_match: str | None) -> None:
+    """Refuse to change ``record`` when it is not the version ``If-Match`` names; it stays
+    locked until the end of the request, so nobody changes it in between."""
+    if not if_match or if_match.strip() == "*":
+        return
+    version = record._versions(lock=True).get(record.id)
+    if version is None:
+        raise BadRequest(f"{record._name} does not log its changes: If-Match cannot be checked")
+    if _tag(version) not in [tag.strip() for tag in if_match.split(",")]:
+        raise PreconditionFailed()
+
+
 def read_record(env: Any, model: str, record_id: int, params: Mapping[str, str]) -> Any:
     records = _model(env, model)
     fields = _fields(records, params)
@@ -149,13 +174,18 @@ def create_records(env: Any, model: str, body: Any) -> tuple[Any, list[int]]:
     return (rows[0] if isinstance(body, dict) else rows), created.ids
 
 
-def update_record(env: Any, model: str, record_id: int, body: Any) -> Any:
+def update_record(
+    env: Any, model: str, record_id: int, body: Any, if_match: str | None = None
+) -> Any:
+    """Write ``body``; with ``if_match`` only when the record is still that version."""
     records = _model(env, model)
     if not isinstance(body, dict):
         raise BadRequest("the body must be a JSON object")
     record = records.browse(record_id)
     if not record.exists():
         raise NotFound(f"{model} {record_id} not found")
+    record.check_access("write")
+    _check_match(record, if_match)
     try:
         record.write(body)
         return record.read()[0]
@@ -163,11 +193,13 @@ def update_record(env: Any, model: str, record_id: int, body: Any) -> Any:
         raise BadRequest(str(exc)) from exc
 
 
-def delete_record(env: Any, model: str, record_id: int) -> None:
+def delete_record(env: Any, model: str, record_id: int, if_match: str | None = None) -> None:
     records = _model(env, model)
     record = records.browse(record_id)
     if not record.exists():
         raise NotFound(f"{model} {record_id} not found")
+    record.check_access("unlink")
+    _check_match(record, if_match)
     record.unlink()
 
 
@@ -219,6 +251,7 @@ def _model_paths(name: str, description: str) -> dict[str, Any]:
     record = {"content": {"application/json": {"schema": ref}}}
     error = {"$ref": "#/components/responses/Error"}
     fields_param = {"$ref": "#/components/parameters/fields"}
+    match_param = {"$ref": "#/components/parameters/ifMatch"}
     id_param = {"name": "id", "in": "path", "required": True, "schema": {"type": "integer"}}
     tag = [name]
     return {
@@ -271,12 +304,14 @@ def _model_paths(name: str, description: str) -> dict[str, Any]:
             "patch": {
                 "tags": tag,
                 "summary": f"Update a {description} record",
+                "parameters": [match_param],
                 "requestBody": {"required": True, **record},
                 "responses": {"200": {"description": "Updated", **record}, "default": error},
             },
             "delete": {
                 "tags": tag,
                 "summary": f"Delete a {description} record",
+                "parameters": [match_param],
                 "responses": {"204": {"description": "Deleted"}, "default": error},
             },
         },
@@ -343,6 +378,13 @@ def _document(registry: Any, env: Any) -> dict[str, Any]:
                     "name": "limit",
                     "in": "query",
                     "schema": {"type": "integer", "default": DEFAULT_LIMIT, "maximum": MAX_LIMIT},
+                },
+                "ifMatch": {
+                    "name": "If-Match",
+                    "in": "header",
+                    "schema": {"type": "string"},
+                    "description": "The ETag the record was read with: when it was changed "
+                    "since, nothing is done and the answer is 412",
                 },
                 "offset": {"name": "offset", "in": "query", "schema": {"type": "integer"}},
                 "order": {

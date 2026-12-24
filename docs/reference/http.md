@@ -156,6 +156,19 @@ curl -s "http://localhost:8069/api/v1/contact.contact?domain=%5B%5B%22is_company
   -H "Authorization: Bearer $MODORA_API_KEY"
 ```
 
+Reading, creating or changing one record answers with its version in the `ETag` header. Send
+it back as `If-Match` with `PATCH` or `DELETE`, and nothing is overwritten that somebody else
+changed in between: the answer is then `412`, and the client reads the record again. Without
+`If-Match` the last write wins.
+
+```bash
+curl -s -X PATCH http://localhost:8069/api/v1/contact.contact/3 \
+  -H "Authorization: Bearer $MODORA_API_KEY" -H "Content-Type: application/json" \
+  -H 'If-Match: "5f0c9d2be1a74c3388f1"' -d '{"phone": "+33 1 23 45 67 89"}'
+```
+
+A search returns:
+
 ```json
 {"records": [{"id": 3, "name": "Acme Corp", "email": "info@acme.example"}], "count": 1, "limit": 10, "offset": 0}
 ```
@@ -220,7 +233,8 @@ that reconnects misses nothing. Close codes: `4401` not authenticated, `4403` fo
 
 | Request | Effect |
 |---|---|
-| `GET /web/health` | `{"status": "ok", "version": "…"}`, without touching a database: for load balancers. |
+| `GET /web/health` | `{"status": "ok", "version": "…"}` while the process answers, without touching a database: to restart it when it does not (liveness). |
+| `GET /web/ready` | `{"status": "ok"}` when the database (chosen as for any request) can be used; `503` with the reason when it cannot be reached or waits for `modora module upgrade` (readiness). |
 | `GET /web/database/list` | The databases a client may choose (`list_db` option). |
 | `GET /web` | The web client. `/` redirects to it. |
 | `GET /agenda/feed/<secret>.ics` | A user's events as a calendar file (`agenda` module); the address is the only key. |

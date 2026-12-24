@@ -31,6 +31,7 @@ def test_client_page_and_files(server, client, bundle):
     assert page.status_code == 200
     assert page.headers["content-type"].startswith("text/html")
     assert page.headers["cache-control"] == "no-cache"
+    assert "frame-ancestors 'self'" in page.headers["content-security-policy"]
     asset = client.get("/web/static/web/dist/assets/index-abc123.js")
     assert asset.headers["content-type"].startswith("text/javascript")
     assert "immutable" in asset.headers["cache-control"]

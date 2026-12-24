@@ -26,6 +26,9 @@ def test_module_commands(cli, db_urls, addons_dir):
         "shop": "installed",
         "web": "installed",
     }
+    preview = cli("module", "upgrade", "--dry-run", "-d", url, *addons).output
+    assert "drops: nothing" in preview
+    assert "dry run: nothing was changed" in preview
     assert "upgraded: shop" in cli("module", "upgrade", "shop", "-d", url, *addons).output
     assert "all modules" in cli("module", "upgrade", "-d", url, *addons).output
     unknown = cli("module", "install", "nope", "-d", url, *addons, ok=False)

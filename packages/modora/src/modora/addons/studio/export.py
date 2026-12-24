@@ -530,7 +530,7 @@ def export(
     manifest = {
         "name": title, "version": "0.1.0",
         "summary": "Screens, fields and rules made in the web client",
-        "license": "LicenseRef-Proprietary",
+        "license": "LicenseRef-Proprietary", "modora": f">={_series()}",
         "depends": sorted(found.depends - {"base"}) or ["base"], "data": list(files),
     }  # fmt: skip
     files = {
@@ -553,15 +553,19 @@ def _data_file(file: str, records: list[Record]) -> str:
     )
 
 
+def _series() -> str:
+    """``major.minor`` of this Modora: the oldest the exported module is for."""
+    return ".".join(__version__.split(".")[:2])
+
+
 def _project(name: str) -> str:
-    major, minor = __version__.split(".")[:2]
     return f"""\
 [project]
 name = "modora-{name.replace("_", "-")}"
 version = "0.1.0"
 readme = "README.md"
 requires-python = ">=3.13"
-dependencies = ["modora>={major}.{minor}"]
+dependencies = ["modora>={_series()}"]
 
 [project.entry-points."modora.addons"]
 {name} = "modora.addons.{name}"

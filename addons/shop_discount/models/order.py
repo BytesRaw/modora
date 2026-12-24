@@ -29,7 +29,7 @@ class ShopOrderDiscount(models.Model):
         for order in self:
             subtotal = order.amount_total
             order.amount_subtotal = subtotal
-            order.amount_discount = round(subtotal * (order.discount or 0.0) / 100, 2)
+            order.amount_discount = subtotal * (order.discount or 0.0) / 100  # rounded by the field
             order.amount_total = subtotal - order.amount_discount
 
     def action_confirm(self) -> bool:

@@ -18,6 +18,26 @@ def test_health_needs_no_database(server):
         assert "No database selected" in response.json()["error"]["message"]
 
 
+def test_ready(server, databases, tmp_path):
+    with TestClient(server.app()) as client:
+        assert client.get("/web/ready").json() == {"status": "ok"}  # no database chosen
+        assert client.get("/web/ready?db=two").json() == {"status": "ok"}
+        assert client.get("/web/ready?db=nope").status_code == 503
+    config = Config.load({"db_url": f"sqlite:///{(tmp_path / 'new.db').as_posix()}"}, environ={})
+    (tmp_path / "new.db").touch()
+    with TestClient(create_app(config)) as client:  # a database without a Modora schema
+        response = client.get("/web/ready")
+        assert response.status_code == 503
+        assert "not initialized" in response.json()["error"]["message"]
+        assert client.get("/web/health").status_code == 200
+    down = "postgresql://nobody:x@127.0.0.1:1/gone?connect_timeout=2"
+    with TestClient(create_app(Config.load({"db_url": down}, environ={}))) as client:
+        response = client.get("/web/ready")
+        assert response.status_code == 503
+        assert response.json()["error"]["message"] == "The database cannot be reached"
+        assert client.get("/web/health").status_code == 200
+
+
 def test_database_selection(server, client, env):
     # anonymous visitors of public routes act as the public user
     public = env.ref("base.user_public")
@@ -65,6 +85,11 @@ def test_parameters_and_http_routes(client):
     page = client.get("/shop/page?x=7")
     assert page.headers["content-type"].startswith("text/html")
     assert page.text == "<p>7</p>"
+    # other sites cannot frame a page, unless its handler has a policy of its own
+    assert "frame-ancestors 'self'" in page.headers["content-security-policy"]
+    data = client.get("/shop/hello/bo")
+    assert "content-security-policy" not in data.headers
+    assert data.headers["x-content-type-options"] == "nosniff"
     form = client.post("/shop/page", data={"x": "from form"})
     assert form.text == "<p>from form</p>"
     assert client.post("/shop/hello/bo").status_code == 405

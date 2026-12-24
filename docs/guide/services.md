@@ -152,7 +152,7 @@ with its next request. In code, a custom field is used like any other:
 
 ```python
 members.search([("custom_level", "=", "gold")], order="custom_joined desc")
-members.read_group([], ["custom_level"], ["custom_level"])
+members.read_group([], ["custom_level"], ["__count"])
 member.custom_level = "silver"
 ```
 

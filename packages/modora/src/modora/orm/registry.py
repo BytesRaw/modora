@@ -91,6 +91,8 @@ class Registry(Mapping[str, type[BaseModel]]):
         ] = {}
         self.field_computed: dict[f.Field[Any], list[f.Field[Any]]] = {}
         self.inverse_one2many: dict[f.Field[Any], list[f.Field[Any]]] = {}
+        self.amounts: dict[str, dict[str, list[f.Field[Any]]]] = {}
+        """``{model: {currency field: [amounts rounded to that currency]}}``."""
         self.many2many_inverses: dict[f.Field[Any], list[f.Field[Any]]] = {}
         self.fields_referencing: dict[str, list[f.Field[Any]]] = {}
         self.delegated_fields: dict[tuple[str, str], set[str]] = {}
@@ -279,6 +281,7 @@ class Registry(Mapping[str, type[BaseModel]]):
         for cls in models.values():
             if not cls._abstract and not cls._virtual:
                 self._build_table(cls)
+        self._setup_amounts()
         self._setup_relations()  # before the queries, which may join them
         for cls in models.values():
             if cls._virtual:
@@ -290,6 +293,22 @@ class Registry(Mapping[str, type[BaseModel]]):
         from modora.views import collect_views
 
         self.views = collect_views(self)
+
+    def _setup_amounts(self) -> None:
+        """The ``Monetary`` fields to round, by the field naming their currency. Those with
+        ``digits`` have their own precision, and related ones are rounded where they come from.
+        A currency model rounds with ``_round_amounts(values)``."""
+        for cls in self.models.values():
+            found: dict[str, list[f.Field[Any]]] = {}
+            for field in cls._fields.values():
+                if not isinstance(field, f.Monetary) or field.digits or field.related:
+                    continue
+                currency = cls._fields.get(field.currency_field or "currency_id")
+                comodel = self.models.get(currency.comodel_name) if currency is not None else None
+                if currency is not None and hasattr(comodel, "_round_amounts"):
+                    found.setdefault(currency.name, []).append(field)
+            if found and not cls._abstract:
+                self.amounts[cls._name] = found
 
     def _setup_fields(self, cls: type[BaseModel]) -> None:
         templates: dict[str, list[f.Field[Any]]] = {}

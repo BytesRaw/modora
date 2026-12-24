@@ -10,7 +10,7 @@ from starlette.responses import Response
 from modora.http import BadRequest, Controller, request, route
 
 #: Report HTML only needs its inline styles and embedded images.
-HTML_POLICY = "default-src 'none'; img-src data:; style-src 'unsafe-inline'"
+HTML_POLICY = "default-src 'none'; img-src data:; style-src 'unsafe-inline'; frame-ancestors 'self'"
 
 
 class Reports(Controller):

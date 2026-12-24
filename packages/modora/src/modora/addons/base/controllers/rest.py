@@ -27,23 +27,32 @@ class Rest(Controller):
     def create(self, model: str) -> Response:
         check_api_scope(model, write=True)
         rows, ids = api.create_records(request.env, model, request.json)
-        headers = {"Location": f"{api.PREFIX}/{model}/{ids[0]}"} if len(ids) == 1 else {}
+        headers = {}
+        if len(ids) == 1:
+            headers = {"Location": f"{api.PREFIX}/{model}/{ids[0]}",
+                       **api.etag(request.env, model, ids[0])}  # fmt: skip
         return request.make_json_response(rows, status=201, headers=headers)
 
     @route("/api/v1/{model}/{record_id:int}", type="json", auth="user", methods=["GET"])
     def read(self, model: str, record_id: int) -> Any:
         check_api_scope(model, write=False)
-        return api.read_record(request.env, model, record_id, request.query)
+        values = api.read_record(request.env, model, record_id, request.query)
+        headers = api.etag(request.env, model, record_id)
+        return request.make_json_response(values, headers=headers)
 
     @route("/api/v1/{model}/{record_id:int}", type="json", auth="user", methods=["PATCH"])
     @api_scoped
     def update(self, model: str, record_id: int) -> Any:
         check_api_scope(model, write=True)
-        return api.update_record(request.env, model, record_id, request.json)
+        values = api.update_record(
+            request.env, model, record_id, request.json, request.headers.get("if-match")
+        )
+        headers = api.etag(request.env, model, record_id)
+        return request.make_json_response(values, headers=headers)
 
     @route("/api/v1/{model}/{record_id:int}", type="json", auth="user", methods=["DELETE"])
     @api_scoped
     def delete(self, model: str, record_id: int) -> Response:
         check_api_scope(model, write=True)
-        api.delete_record(request.env, model, record_id)
+        api.delete_record(request.env, model, record_id, request.headers.get("if-match"))
         return Response(status_code=204)

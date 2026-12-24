@@ -6,9 +6,9 @@ work with whole recordsets at a time. Modora handles caching, batch fetching, co
 access control and the database schema for you, and serves it all over HTTP (sessions, RPC and
 a REST API with OpenAPI) with a built-in web client.
 
-> **Status: pre-alpha.** APIs may change between releases. The ORM core, the module system,
-> the `base`, `locale`, `contact` and `mail` addons, the CLI and the HTTP server run on SQLite
-> and PostgreSQL. See the [plan](https://github.com/BytesRaw/modora/blob/main/PLAN.md) for
+> **Status: pre-alpha.** APIs may change between minor releases. The framework, its web client and
+> the built-in apps (contacts, CRM, calendar, team chat, the assistant Ora, the studio) run on
+> SQLite and PostgreSQL. See the [plan](https://github.com/BytesRaw/modora/blob/main/PLAN.md) for
 > what is next.
 
 ## Install

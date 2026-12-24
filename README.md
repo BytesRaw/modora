@@ -5,11 +5,9 @@ You declare models as Python classes, extend them from other modules without for
 work with whole recordsets at a time. Modora handles caching, batch fetching, computed fields,
 access control and the database schema for you.
 
-> **Status: pre-alpha.** The ORM core, the module system, the built-in addons (`base`,
-> `locale`, `contact`, `mail`, `web`), the command line, the HTTP server (sessions, RPC, REST
-> with OpenAPI), the React client and the platform services (jobs, cron, reports, email,
-> translations, import/export) run on SQLite and PostgreSQL. APIs may still change between
-> releases; see [`PLAN.md`](PLAN.md) and [`CHANGELOG.md`](CHANGELOG.md).
+> **Status: pre-alpha.** The framework, its web client and the built-in apps
+> (contacts, CRM, calendar, team chat, the assistant Ora, and the studio for changes made in the
+> browser) run on SQLite and PostgreSQL. APIs may still change between minor releases; see [`PLAN.md`](PLAN.md) and [`CHANGELOG.md`](CHANGELOG.md).
 
 ## Install
 

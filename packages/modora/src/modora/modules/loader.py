@@ -36,19 +36,26 @@ from modora.modules.discovery import (
     model_definitions,
     resolve_order,
 )
-from modora.modules.migrations import migration_scripts, run_scripts
+from modora.modules.migrations import STAGES, migration_scripts, run_scripts
 from modora.orm import live
 from modora.orm.environment import SUPERUSER_ID, Environment
 from modora.orm.fields import Datetime
 from modora.orm.registry import Registry, module_of
-from modora.orm.schema import drop_columns, drop_tables
+from modora.orm.schema import drop_columns, drop_tables, missing_schema
 from modora.orm.search_index import sync_search
 from modora.views import view_records
 
 if TYPE_CHECKING:
     from modora.config import Config
 
-__all__ = ["DatabaseNotInitialized", "Loader", "ModuleRow", "read_sequence"]
+__all__ = [
+    "DatabaseNotInitialized",
+    "DatabaseOutdated",
+    "Loader",
+    "ModuleRow",
+    "UpgradePlan",
+    "read_sequence",
+]
 
 _logger = logging.getLogger(__name__)
 
@@ -82,6 +89,20 @@ class DatabaseNotInitialized(ModuleError):
     """The database has no Modora schema yet (run ``modora db init``)."""
 
 
+class DatabaseOutdated(ModuleError):
+    """The code of the installed modules is newer than the database: it needs tables or columns
+    that ``modora module upgrade`` creates."""
+
+    def __init__(self, database: str, missing: Sequence[str], sequence: int) -> None:
+        self.missing = tuple(missing)
+        self.sequence = sequence
+        shown = ", ".join(missing[:3]) + (", …" if len(missing) > 3 else "")
+        super().__init__(
+            f"database {database!r} is older than the installed code (missing: {shown}): "
+            "run `modora module upgrade`"
+        )
+
+
 @dataclass(frozen=True, slots=True)
 class ModuleRow:
     """A module installed in the database."""
@@ -90,6 +111,29 @@ class ModuleRow:
     state: str
     version: str | None
     demo: bool
+
+
+@dataclass(frozen=True, slots=True)
+class UpgradePlan:
+    """What an upgrade would do (:meth:`Loader.plan_upgrade`)."""
+
+    modules: list[tuple[str, str, str]]
+    """``(module, installed version, available version)``."""
+    new: list[str]
+    """Modules that come along (new dependencies, ``auto_install``)."""
+    migrations: list[str]
+    """The migration scripts that run, as ``module: version/file``."""
+    creates: list[str]
+    """New tables (``table``) and columns (``table.column``)."""
+    drops: list[tuple[str, int]]
+    """Tables and columns that go, with the number of rows or values lost with them, unless a
+    migration script renames them first."""
+
+
+def _count(cr: Cursor, table: str, column: str | None = None) -> int:
+    source = sa.table(table, *([sa.column(column)] if column else []))
+    counted = sa.func.count(source.c[column]) if column else sa.func.count()
+    return int(cr.execute(sa.select(counted).select_from(source)).scalar() or 0)
 
 
 def read_sequence(cr: Cursor) -> int:
@@ -185,12 +229,20 @@ class Loader:
         return registry
 
     def registry(self) -> Registry:
-        """The registry of the modules installed in the database."""
+        """The registry of the modules installed in the database; :class:`DatabaseOutdated`
+        when their code needs an upgrade of the database first."""
         with self.database.cursor() as cr:
             rows = self.installed(cr)
             sequence = read_sequence(cr)
+            for name in rows:
+                reason = self.addons[name].manifest.incompatible if name in self.addons else None
+                if reason:  # it may work: only installing and upgrading refuse it
+                    _logger.warning("%s", reason)
             registry = self.build_registry(rows)
             registry.sequence = sequence
+            missing = missing_schema(registry, cr)
+            if missing:
+                raise DatabaseOutdated(self.database.name, missing, sequence)
             live.sync(registry, cr)
         return registry
 
@@ -233,19 +285,58 @@ class Loader:
         and what they say comes last."""
         with self.database.cursor() as cr:
             rows = self.installed(cr)
-            targets = list(rows) if names is None else list(names)
-            for name in targets:
-                if name not in rows:
-                    raise ModuleError(f"module {name!r} is not installed")
-            targets = sorted(self._dependents(rows, targets))
-            final = self._with_auto_install(set(resolve_order(self.addons, rows)))
-            new = [name for name in final if name not in rows]  # dependencies added by upgrades
-            self._check_installable(new)
+            targets, final, new = self._upgrade_set(rows, names)
             registry = self._apply(
                 cr, final, install=new, update=targets, rows=rows, demo=self.with_demo
             )
         _logger.info("upgraded %s", ", ".join(targets))
         return registry
+
+    def plan_upgrade(self, names: Sequence[str] | None = None) -> UpgradePlan:
+        """What :meth:`upgrade` would do, found by reading only: the database is not locked and
+        nothing runs."""
+        with self.database.cursor() as cr:
+            rows = self.installed(cr)
+            targets, final, new = self._upgrade_set(rows, names)
+            registry = self.build_registry(final)
+            missing = missing_schema(registry, cr)
+            tables, columns = self._obsolete(cr, registry)
+            drops = [(name, _count(cr, name)) for name in sorted(tables)]
+            drops += [
+                (f"{table}.{column}", _count(cr, table, column))
+                for table, lost in sorted(columns.items()) for column in lost
+            ]  # fmt: skip
+        modules, scripts = [], []
+        for name in registry.modules:
+            if name not in targets:
+                continue
+            addon, version = self.addons[name], rows[name].version
+            modules.append((name, version or "", addon.manifest.version))
+            for stage in STAGES:
+                if not version:
+                    break
+                scripts += [
+                    f"{name}: {number}/{script.name}"
+                    for number, script in migration_scripts(
+                        addon.path, version, addon.manifest.version, stage
+                    )
+                ]
+        return UpgradePlan(modules, new, scripts, missing, drops)
+
+    def _upgrade_set(
+        self, rows: dict[str, ModuleRow], names: Sequence[str] | None
+    ) -> tuple[list[str], list[str], list[str]]:
+        """The modules to upgrade, the modules installed afterwards, and those new among them."""
+        targets = list(rows) if names is None else list(names)
+        for name in targets:
+            if name not in rows:
+                raise ModuleError(f"module {name!r} is not installed")
+        targets = sorted(self._dependents(rows, targets))
+        final = self._with_auto_install(set(resolve_order(self.addons, rows)))
+        new = [name for name in final if name not in rows]  # dependencies added by upgrades
+        self._check_compatible(rows)  # before anything changes
+        self._check_installable(new)
+        return targets, final, new
 
     def uninstall(self, names: Sequence[str]) -> Registry:
         """Uninstall modules and every installed module depending on them."""
@@ -380,9 +471,17 @@ class Loader:
         return resolve_order(self.addons, chosen)
 
     def _check_installable(self, names: Iterable[str]) -> None:
+        names = list(names)
         for name in names:
             if not self.addons[name].manifest.installable:
                 raise ModuleError(f"module {name!r} is not installable")
+        self._check_compatible(names)
+
+    def _check_compatible(self, names: Iterable[str]) -> None:
+        """Refuse modules made for other versions of Modora (the manifest's ``modora`` key)."""
+        reasons = [self.addons[name].manifest.incompatible for name in names]
+        if any(reasons):
+            raise ModuleError("; ".join(filter(None, reasons)))
 
     def _dependents(self, rows: dict[str, ModuleRow], names: Iterable[str]) -> set[str]:
         targets = set(names)
@@ -523,20 +622,29 @@ class Loader:
             ids.update(zip(to_create, created._ids, strict=True))
         return ids
 
-    def _cleanup_schema(self, env: Environment, registry: Registry) -> list[str]:
-        """Drop the tables and columns recorded in sys.model(.field) that the registry lost."""
-        live = set(registry.metadata.tables)
+    def _obsolete(self, cr: Cursor, registry: Registry) -> tuple[list[str], dict[str, list[str]]]:
+        """The tables and the columns recorded in sys.model(.field) that the registry lost and
+        the database still has."""
+        live_tables = set(registry.metadata.tables)
+        inspector = sa.inspect(cr.connection)
+        existing = set(inspector.get_table_names())
+
+        def rows(table: str, names: Sequence[str]) -> Any:
+            present = {column["name"] for column in inspector.get_columns(table)}
+            columns = [
+                sa.column(name) if name in present else sa.null().label(name) for name in names
+            ]  # a database about to be upgraded may lack some
+            return cr.execute(sa.select(*columns).select_from(sa.table(table))).mappings()
+
         tables: dict[str, None] = {}
-        for row in env["sys.model"].search_read([], ["name", "table", "abstract"]):
-            if row["table"] and not row["abstract"] and row["table"] not in live:
+        for row in rows("sys_model", ["name", "table", "abstract"]):
+            if row["table"] and not row["abstract"] and row["table"] not in live_tables:
                 tables[row["table"]] = None
         columns: dict[str, list[str]] = defaultdict(list)
-        fields = env["sys.model.field"].search_read(
-            [], ["model", "name", "type", "db_column", "relation_table"]
-        )
-        for row in fields:
+        names = ["model", "name", "type", "db_column", "relation_table"]
+        for row in rows("sys_model_field", names):
             relation = row["relation_table"]
-            if row["type"] == "many2many" and relation and relation not in live:
+            if row["type"] == "many2many" and relation and relation not in live_tables:
                 tables[relation] = None
             cls = registry.models.get(row["model"])
             if not row["db_column"] or cls is None or cls._abstract:
@@ -544,15 +652,26 @@ class Loader:
             field = cls._fields.get(row["name"])
             if field is None or not field.column:
                 columns[cls._table].append(row["name"])
+        found: dict[str, list[str]] = {}
+        for table, lost in columns.items():
+            if table in existing and table not in tables:
+                present = {column["name"] for column in inspector.get_columns(table)}
+                if kept := [name for name in lost if name in present]:
+                    found[table] = kept
+        return [name for name in tables if name in existing], found
+
+    def _cleanup_schema(self, env: Environment, registry: Registry) -> list[str]:
+        """Drop the tables and columns recorded in sys.model(.field) that the registry lost."""
+        env.flush_all()
+        tables, columns = self._obsolete(env.cr, registry)
         statements: list[str] = []
         for table, names in columns.items():
-            if table not in tables:
-                statements += drop_columns(env.cr, table, names)
-                sync_search(env.cr, [registry.metadata.tables[table]])
+            statements += drop_columns(env.cr, table, names)
+            sync_search(env.cr, [registry.metadata.tables[table]])
         if tables:
             if env.cr.dialect == "sqlite":  # dropped tables may reference each other
                 env.cr.execute(sa.text("PRAGMA defer_foreign_keys = ON"))
-            statements += drop_tables(env.cr, list(tables))
+            statements += drop_tables(env.cr, tables)
         if statements:
             _logger.info("dropped obsolete schema: %s", "; ".join(statements))
         return statements

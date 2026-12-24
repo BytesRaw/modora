@@ -50,6 +50,8 @@ def test_currencies(env):
     assert (eur.symbol, eur.full_name, eur.numeric_code) == ("€", "Euro", "978")
     assert eur.round(2.675) == 2.68  # half away from zero, not binary-float rounding
     assert jpy.round(1234.5) == 1235
+    assert eur.round(3 * 1.005) == 3.02  # the noise of binary floats is no half rounded down
+    assert eur._round_amounts([0.1 + 0.2, 12345678901234.56, 0.0]) == [0.3, 12345678901234.56, 0.0]
     assert eur.is_zero(0.004)
     assert eur.format(1234.5) == "€\N{NO-BREAK SPACE}1,234.50"
     chf = env.ref("locale.currency_CHF")

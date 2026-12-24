@@ -1,13 +1,13 @@
 [project]
 name = "modora-crm-shop"
-version = "0.1.0"
+version = "0.2.0"
 description = "Quotations and orders of the shop from the deals of the CRM"
 readme = "README.md"
 requires-python = ">=3.13"
 license = "Apache-2.0"
 authors = [{ name = "Fasil", email = "fasilwdr@hotmail.com" }]
 maintainers = [{ name = "Bytesraw" }]
-dependencies = ["modora", "modora-shop"]
+dependencies = ["modora>=0.2", "modora-shop"]
 
 [project.entry-points."modora.addons"]
 crm_shop = "modora.addons.crm_shop"

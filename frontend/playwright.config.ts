@@ -9,7 +9,7 @@
  * that PostgreSQL database, dropped afterwards.
  */
 import { execFileSync } from "node:child_process";
-import { mkdtempSync } from "node:fs";
+import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { defineConfig } from "@playwright/test";
@@ -25,6 +25,13 @@ function pgSchema(statement: string) {
   });
 }
 
+/** A temporary folder, removed when the process that made it ends. */
+function temporary(prefix: string): string {
+  const folder = mkdtempSync(join(tmpdir(), prefix));
+  process.on("exit", () => rmSync(folder, { recursive: true, force: true }));
+  return folder;
+}
+
 let db: string;
 if (pgUrl) {
   if (!process.env.MODORA_E2E_SCHEMA_READY) {
@@ -35,12 +42,12 @@ if (pgUrl) {
   const separator = pgUrl.includes("?") ? "&" : "?";
   db = `${pgUrl}${separator}options=-csearch_path%3D${process.env.MODORA_E2E_SCHEMA_READY}`;
 } else {
-  db = `sqlite:///${join(mkdtempSync(join(tmpdir(), "modora-e2e-")), "e2e.db")}`;
+  db = `sqlite:///${join(temporary("modora-e2e-"), "e2e.db")}`;
 }
 const modora = "uv run --project .. modora";
 // emails go to files in a temporary data folder, which the tests may read, and answers to them
 // are taken at /mail/inbound (e2e/mail.ts)
-const dataDir = (process.env.MODORA_E2E_DATA ??= mkdtempSync(join(tmpdir(), "modora-e2e-data-")));
+const dataDir = (process.env.MODORA_E2E_DATA ??= temporary("modora-e2e-data-"));
 const mailSetup =
   `config = env["sys.config"]; config.set_param("mail.transport", "file"); ` +
   `config.set_param("mail.inbound_domain", "in.e2e.example"); ` +

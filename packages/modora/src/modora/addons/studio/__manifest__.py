@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 {
     "name": "Studio",
-    "version": "0.1.0",
+    "version": "0.2.0",
     "summary": "Adapt forms, lists, boards, searches and menus in the browser, without a module",
     "category": "Administration",
     "author": "Bytesraw",

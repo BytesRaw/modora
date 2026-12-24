@@ -14,12 +14,15 @@ from modora.modules.discovery import (
 )
 from modora.modules.loader import (
     DatabaseNotInitialized,
+    DatabaseOutdated,
     Loader,
     ModuleRow,
+    UpgradePlan,
     read_sequence,
     read_signals,
 )
 from modora.modules.manifest import Manifest, ManifestError, load_manifest
+from modora.modules.migrations import rename_field, rename_model
 from modora.modules.registries import Registries
 
 __all__ = [
@@ -28,18 +31,22 @@ __all__ = [
     "DataError",
     "DataLoader",
     "DatabaseNotInitialized",
+    "DatabaseOutdated",
     "Loader",
     "Manifest",
     "ManifestError",
     "ModuleError",
     "ModuleRow",
     "Registries",
+    "UpgradePlan",
     "discover",
     "import_addon",
     "load_manifest",
     "model_definitions",
     "read_sequence",
     "read_signals",
+    "rename_field",
+    "rename_model",
     "resolve_order",
     "setup_addons_path",
 ]

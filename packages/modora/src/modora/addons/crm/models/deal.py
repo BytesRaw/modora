@@ -178,7 +178,7 @@ class CrmDeal(models.Model):
                     if currency.id in foreign:
                         amount = amount / rates.get(currency.id, 1.0) * rates.get(target.id, 1.0)
                     value += amount
-                deal.value = target.round(value) if target else value
+                deal.value = value
 
     @api.private
     def _amounts(self) -> list[tuple[float, Any]]:
@@ -191,7 +191,7 @@ class CrmDeal(models.Model):
     @api.depends("value", "probability")
     def _compute_weighted_value(self) -> None:
         for deal in self:
-            deal.weighted_value = round((deal.value or 0.0) * (deal.probability or 0.0) / 100, 2)
+            deal.weighted_value = (deal.value or 0.0) * (deal.probability or 0.0) / 100
 
     @api.depends("date_stage", "stage_id.stale_days", "kind")
     def _compute_stale_from(self) -> None:

@@ -33,7 +33,7 @@ from modora.orm.search_index import drop_search, sync_search
 if TYPE_CHECKING:
     from modora.orm.registry import Registry
 
-__all__ = ["drop_columns", "drop_tables", "sync_schema"]
+__all__ = ["drop_columns", "drop_tables", "missing_schema", "sync_schema"]
 
 _logger = logging.getLogger(__name__)
 _DDL_PREFIXES = ("CREATE", "ALTER", "DROP", "INSERT INTO _rebuild")
@@ -121,6 +121,32 @@ def sync_schema(registry: Registry, cr: Cursor) -> list[str]:
     return recorder.statements
 
 
+def missing_schema(registry: Registry, cr: Cursor) -> list[str]:
+    """What the models of ``registry`` need and the database lacks, as ``table`` or
+    ``table.column`` (one query): the code is newer than the database when there is any."""
+    if cr.dialect == "sqlite":
+        master = sa.table("sqlite_master", sa.column("name"), sa.column("type"))
+        info = sa.func.pragma_table_info(master.c.name).table_valued("name").alias("info")
+        stmt = sa.select(master.c.name, info.c.name).select_from(master.join(info, sa.true()))
+        stmt = stmt.where(master.c.type == "table")
+    else:
+        columns = sa.table("columns", sa.column("table_name"), sa.column("column_name"),
+                           sa.column("table_schema"), schema="information_schema")  # fmt: skip
+        stmt = sa.select(columns.c.table_name, columns.c.column_name)
+        stmt = stmt.where(columns.c.table_schema == sa.func.current_schema())
+    found: dict[str, set[str]] = {}
+    rows: Any = cr.execute(stmt).all()
+    for table_name, column_name in rows:
+        found.setdefault(table_name, set()).add(column_name)
+    missing: list[str] = []
+    for name, table in registry.metadata.tables.items():
+        if name not in found:
+            missing.append(name)
+        else:
+            missing += [f"{name}.{c.name}" for c in table.columns if c.name not in found[name]]
+    return sorted(missing)
+
+
 def _column_defaults(registry: Registry) -> dict[tuple[str, str], Any]:
     """Constant defaults of required columns, used to fill existing rows of new columns."""
     result: dict[tuple[str, str], Any] = {}
@@ -161,7 +187,10 @@ def _alter_table(
     for column in table.columns:
         current = reflected.get(column.name)
         if current is None:
-            _add_column(cr, table, column, dialect, defaults.get((table.name, column.name)))
+            default = defaults.get((table.name, column.name))
+            _add_column(cr, table, column, dialect, default)
+            if dialect == "sqlite" and not column.nullable:  # it was added without NOT NULL
+                needs_rebuild = needs_rebuild or not _has_nulls(cr, table, column.name)
             continue
         if column.primary_key:
             continue
@@ -211,11 +240,7 @@ def _alter_table(
         for constraint in table.foreign_key_constraints
         for fk in constraint.elements
     }
-    reflected_fks = {
-        fk["constrained_columns"][0]: fk
-        for fk in inspector.get_foreign_keys(table.name)
-        if len(fk["constrained_columns"]) == 1
-    }
+    reflected_fks = _foreign_keys(cr, inspector, table.name)
     for column_name, fk in declared_fks.items():
         if column_name not in reflected:
             continue  # added with the column
@@ -267,6 +292,22 @@ def _alter_table(
     if not needs_rebuild:
         _sync_indexes(cr, inspector, table)
     return needs_rebuild
+
+
+def _foreign_keys(cr: Cursor, inspector: Any, table_name: str) -> dict[str, dict[str, Any]]:
+    """``{column: foreign key}`` of a table of the database, as the inspector describes them."""
+    if cr.dialect != "sqlite":
+        return {
+            fk["constrained_columns"][0]: fk
+            for fk in inspector.get_foreign_keys(table_name)
+            if len(fk["constrained_columns"]) == 1
+        }
+    # the inspector misses the ON DELETE of columns that ALTER TABLE added
+    info = sa.func.pragma_foreign_key_list(table_name).table_valued("from", "table", "on_delete")
+    return {
+        row["from"]: {"referred_table": row["table"], "options": {"ondelete": row["on_delete"]}}
+        for row in cr.execute(sa.select(info)).mappings()
+    }
 
 
 def _sync_indexes(cr: Cursor, inspector: Any, table: sa.Table) -> None:

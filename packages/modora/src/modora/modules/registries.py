@@ -9,15 +9,18 @@ or uninstalled modules.
 
 from __future__ import annotations
 
+import logging
 import threading
 from collections.abc import Iterable
 from pathlib import Path
 
 from modora.db import Database
-from modora.modules.loader import Loader, read_sequence
+from modora.modules.loader import DatabaseOutdated, Loader, read_sequence
 from modora.orm.registry import Registry
 
 __all__ = ["Registries"]
+
+_logger = logging.getLogger(__name__)
 
 
 class Registries:
@@ -37,6 +40,7 @@ class Registries:
         self._db_locks: dict[str, threading.Lock] = {}
         self._loaders: dict[str, Loader] = {}
         self._registries: dict[str, Registry] = {}
+        self._outdated: dict[str, DatabaseOutdated] = {}
 
     def loader(self, database: str | Database) -> Loader:
         """The loader of a database (created once)."""
@@ -51,7 +55,9 @@ class Registries:
             return loader
 
     def get(self, database: str | Database) -> Registry:
-        """The up-to-date registry of ``database``."""
+        """The up-to-date registry of ``database``. Raises
+        :class:`~modora.modules.DatabaseOutdated` until a database older than the code is
+        upgraded; that is logged once, and asking again costs one small query."""
         loader = self.loader(database)
         key = _key(database)
         registry = self._registries.get(key)
@@ -61,7 +67,19 @@ class Registries:
             registry = self._registries.get(key)
             if registry is not None and self._current(loader, registry):
                 return registry  # another thread rebuilt it meanwhile
-            registry = loader.registry()
+            outdated = self._outdated.get(key)
+            if outdated is not None:
+                with loader.database.cursor() as cr:
+                    if read_sequence(cr) == outdated.sequence:
+                        raise outdated.with_traceback(None)
+            try:
+                registry = loader.registry()
+            except DatabaseOutdated as exc:
+                self._registries.pop(key, None)
+                self._outdated[key] = exc
+                _logger.error("%s", exc)
+                raise
+            self._outdated.pop(key, None)
             self._registries[key] = registry
             return registry
 
@@ -81,6 +99,7 @@ class Registries:
         with self._lock:
             loaders = list(self._loaders.values())
             self._registries.clear()
+            self._outdated.clear()
             self._loaders.clear()
             self._db_locks.clear()
         for loader in loaders:
@@ -91,6 +110,7 @@ class Registries:
         key = _key(database)
         with self._lock:
             self._registries.pop(key, None)
+            self._outdated.pop(key, None)
             loader = self._loaders.pop(key, None)
             self._db_locks.pop(key, None)
         if loader is not None:

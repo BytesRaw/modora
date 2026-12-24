@@ -5,7 +5,13 @@ import importlib
 
 import pytest
 
-from modora.modules import DatabaseNotInitialized, ModuleError, Registries, read_sequence
+from modora.modules import (
+    DatabaseNotInitialized,
+    DatabaseOutdated,
+    ModuleError,
+    Registries,
+    read_sequence,
+)
 from modora.orm import SUPERUSER_ID
 
 LIBRARY_MODELS = """
@@ -93,7 +99,8 @@ def test_init_creates_base(make_loader, table_names):
         assert root.login == "__system__"
         assert env.ref("base.user_root") == root
         base = env["sys.module"].search([("name", "=", "base")])
-        assert (base.state, base.version) == ("installed", "0.1.1")
+        assert (base.state, base.version) == (
+            "installed", loader.addons["base"].manifest.version)  # fmt: skip
         model = env["sys.model"].search([("name", "=", "auth.user")])
         assert model.table == "auth_user"
         assert {"login", "group_ids", "create_uid"} <= set(model.field_ids.mapped("name"))
@@ -279,6 +286,74 @@ def test_registry_sequence_signals_other_processes(make_loader, write_addon):
     second = registries.get(loader.database)
     assert second is not first
     assert "sig.thing" in second
+
+
+def test_modules_for_another_modora_are_refused(make_loader, write_addon, caplog):
+    write_addon("gadget", {"depends": ["base"], "modora": ">=99"})
+    loader = make_loader()
+    loader.init()
+    with pytest.raises(ModuleError, match=r"module 'gadget' 0\.1\.0 needs Modora >=99"):
+        loader.install(["gadget"])
+    write_addon("gadget", {"depends": ["base"], "modora": ">=0.1"})
+    make_loader().install(["gadget"])
+    write_addon("gadget", {"depends": ["base"], "modora": "<0.1"})  # Modora was updated
+    with pytest.raises(ModuleError, match=r"needs Modora <0\.1"):
+        make_loader().upgrade()
+    assert "gadget" in make_loader().registry().modules  # what runs goes on, with a warning
+    assert any("needs Modora <0.1" in r.getMessage() for r in caplog.records)
+
+
+GROWN = """
+from modora import fields, models
+
+
+class Thing(models.Model):
+    _name = "sig.thing"
+
+    name = fields.Char()
+    size = fields.Integer()
+"""
+
+
+def test_a_database_older_than_the_code_waits_for_its_upgrade(
+    make_loader, write_addon, addons_dir, tmp_path, caplog
+):
+    from starlette.testclient import TestClient
+
+    from modora.config import Config
+    from modora.http import Server, StaticDatabases
+    from modora.jobs import JobRunner
+
+    write_addon("sig", {"depends": ["base"]}, {"__init__.py": MODEL.format(name="sig.thing")})
+    make_loader().init(["sig"])
+    write_addon("sig", {"depends": ["base"]}, {"__init__.py": GROWN})  # new code is deployed
+    loader = make_loader()
+    with pytest.raises(DatabaseOutdated, match=r"sig_thing\.size.*modora module upgrade"):
+        loader.registry()
+    registries = Registries(addons_path=[addons_dir], data_dir=tmp_path / "data")
+    config = Config.load({"addons_path": [str(addons_dir)]}, environ={})
+    databases = StaticDatabases({"db": loader.database}, default="db")
+    client = TestClient(Server(config, databases=databases, registries=registries).app())
+    for _ in range(2):
+        for path in ("/web/ready", "/web/session/info", "/web"):
+            response = client.get(path)
+            assert response.status_code == 503, path
+            error = response.json()["error"]
+            assert error["type"] == "ServiceUnavailable"
+            assert "modora module upgrade" in error["message"]
+            assert "sig_thing" not in error["message"]  # details are for the log
+    assert client.get("/web/health").json()["status"] == "ok"
+    page = client.get("/web", headers={"Accept": "text/html"})
+    assert page.status_code == 503
+    assert page.headers["content-type"].startswith("text/plain")
+    assert JobRunner(registries, [loader.database])._work_once() is False  # jobs wait too
+    lines = [r for r in caplog.records if r.levelname == "ERROR"]
+    assert len(lines) == 1  # not one per request
+    assert "sig_thing.size" in lines[0].getMessage()
+
+    make_loader().upgrade()  # by another process: the server follows
+    assert client.get("/web/ready").json() == {"status": "ok"}
+    assert "size" in registries.get(loader.database)["sig.thing"]._fields
 
 
 SIGNAL_ADDON = """

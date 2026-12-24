@@ -4,7 +4,7 @@
 import pytest
 
 from modora.modules import ManifestError, load_manifest
-from modora.modules.manifest import parse_version
+from modora.modules.manifest import parse_version, version_matches
 
 
 def test_valid_manifest(write_addon):
@@ -94,3 +94,33 @@ def test_versions_compare_numerically():
     assert parse_version("0.10.0") > parse_version("0.9.1")
     with pytest.raises(ValueError, match="invalid version"):
         parse_version("1")
+
+
+@pytest.mark.parametrize(
+    ("version", "wanted", "fits"),
+    [
+        ("0.2.0", "", True),
+        ("0.2.0", ">=0.2", True),
+        ("0.2.0rc1", ">=0.2", True),
+        ("0.1.9", ">=0.2", False),
+        ("0.10.0", ">=0.9, <0.11", True),
+        ("0.3", "<0.3", False),
+        ("1.0.1", "==1.0", False),
+        ("1.0.0", "==1.0", True),
+        ("1.0.0", "!=1.0", False),
+    ],
+)
+def test_version_conditions(version, wanted, fits):
+    assert version_matches(version, wanted) is fits
+
+
+def test_a_module_says_which_modora_it_needs(write_addon):
+    assert load_manifest(write_addon("fine", {"modora": ">=0.1"})).incompatible is None
+    assert load_manifest(write_addon("any")).incompatible is None
+    # it may have keys this version does not know yet
+    newer = load_manifest(write_addon("newer", {"modora": ">=99", "colour": "red"}))
+    assert "module 'newer' 0.1.0 needs Modora >=99, this is " in str(newer.incompatible)
+    with pytest.raises(ManifestError, match="unknown key"):
+        load_manifest(write_addon("typo", {"modora": ">=0.1", "colour": "red"}))
+    with pytest.raises(ManifestError, match="invalid version condition 'about 2'"):
+        load_manifest(write_addon("wrong", {"modora": "about 2"}))

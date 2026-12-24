@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import itertools
 from collections import defaultdict
-from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterable, Iterator, Mapping, Sequence
 from datetime import UTC, date, datetime
 from typing import TYPE_CHECKING, Any, ClassVar, NoReturn, Self, cast
 
@@ -1109,6 +1109,8 @@ class BaseModel(ClientMethods):
                 cache = transaction.cache[field]
                 for id_ in ids:
                     cache[id_] = ()
+        if self._name in self.pool.amounts:
+            records._round_amounts({name for vals in vals_list for name in vals})
         computed: set[str] = set()
         for field in fields.values():
             if field.compute and field.store:
@@ -1404,6 +1406,8 @@ class BaseModel(ClientMethods):
                 pending = transaction.tocompute.get(field)
                 if pending:
                     pending.difference_update(ids)
+        if self._name in self.pool.amounts:
+            self._round_amounts(vals)
 
         for name in vals:
             field = fields[name]
@@ -1424,6 +1428,47 @@ class BaseModel(ClientMethods):
         if self._name in self.pool.followed:
             events.record_change(self)
         return True
+
+    def _round_amounts(self, names: Collection[str]) -> None:
+        """Round the amounts among ``names``, just put in the cache, to each record's currency;
+        when ``names`` holds a currency field, also the amounts entered in that currency."""
+        transaction = self.env.transaction
+        for currency_name, amounts in self.pool.amounts[self._name].items():
+            changed = currency_name in names
+            todo = [
+                x for x in amounts if x.name in names or (changed and x.column and not x.compute)
+            ]
+            if not todo:
+                continue
+            records = self.sudo()
+            company = f.company_key(self.env) if any(x.per_company for x in todo) else ""
+            found: dict[Any, list[tuple[f.Field[Any], Any, float]]] = {}
+            for field in todo:
+                cache = transaction.cache[field]
+                if field.name not in names:
+                    missing = [i for i in self._ids if type(i) is int and i not in cache]
+                    if missing:
+                        records.browse(missing)._fetch_field(field)
+                for id_ in self._ids:
+                    value = cache.get(id_)
+                    if field.per_company and value:
+                        value = value.get(company)
+                    if value:
+                        found.setdefault(id_, []).append((field, id_, value))
+            by_currency: dict[Any, list[tuple[f.Field[Any], Any, float]]] = {}
+            for record in records.browse(found):
+                currency = record[currency_name]
+                if currency:
+                    by_currency.setdefault(currency, []).extend(found[record._ids[0]])
+            for currency, items in by_currency.items():
+                rounded = currency._round_amounts([value for _field, _id, value in items])
+                for (field, id_, before), value in zip(items, rounded, strict=True):
+                    if value == before:
+                        continue
+                    cache = transaction.cache[field]
+                    cache[id_] = {**cache[id_], company: value} if field.per_company else value
+                    if field.column and type(id_) is int:
+                        transaction.dirty[field].add(id_)
 
     def _track_capture(self, tracked: Sequence[f.Field[Any]]) -> None:
         """Keep the values of ``tracked`` fields before a write: the first value since the last
@@ -2068,6 +2113,8 @@ class BaseModel(ClientMethods):
             if field.type == "many2one" and self.pool.inverse_one2many.get(field):
                 self._update_one2many_caches(field, before)
             names.append(name)
+        if self._name in self.pool.amounts:
+            self._round_amounts(names)
         self._modified(names)
 
     def _apply_commands_in_memory(

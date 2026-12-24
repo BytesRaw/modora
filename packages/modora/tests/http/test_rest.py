@@ -11,6 +11,30 @@ def bearer(api_key):
     return {"Authorization": f"Bearer {api_key('demo')}"}
 
 
+def test_changes_of_others_are_not_overwritten(client, bearer):
+    created = client.post("/api/v1/web.order", json={"name": "Shared"}, headers=bearer)
+    url = f"/api/v1/web.order/{created.json()['id']}"
+    first = client.get(url, headers=bearer).headers["etag"]
+    assert first == created.headers["etag"]
+    mine = client.patch(url, json={"quantity": 1}, headers={**bearer, "If-Match": first})
+    assert mine.status_code == 200
+    second = mine.headers["etag"]
+    assert second != first
+    # somebody who read it before my change
+    late = client.patch(url, json={"quantity": 2}, headers={**bearer, "If-Match": first})
+    assert late.status_code == 412
+    assert late.json()["error"]["type"] == "PreconditionFailed"
+    assert client.delete(url, headers={**bearer, "If-Match": first}).status_code == 412
+    current = client.get(f"{url}?fields=quantity", headers=bearer)
+    assert (current.json()["quantity"], current.headers["etag"]) == (1, second)
+    # any of several, any at all, or not asked
+    several = client.patch(url, json={"quantity": 3},
+                           headers={**bearer, "If-Match": f"{first}, {second}"})  # fmt: skip
+    assert several.status_code == 200
+    assert client.patch(url, json={"quantity": 4}, headers=bearer).status_code == 200
+    assert client.delete(url, headers={**bearer, "If-Match": "*"}).status_code == 204
+
+
 def test_crud(client, bearer, env):
     created = client.post(
         "/api/v1/web.order", json={"name": "REST-1", "amount": 3.5}, headers=bearer

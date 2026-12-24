@@ -46,6 +46,7 @@ from modora.db import Cursor, Database
 from modora.db.errors import is_retryable
 from modora.db.listen import Listener
 from modora.exceptions import AccessError, UserError
+from modora.modules.loader import DatabaseOutdated
 from modora.orm import SUPERUSER_ID, Environment
 from modora.orm.fields import Datetime
 
@@ -341,6 +342,8 @@ class JobRunner:
             try:
                 registry = self.registry(target)
                 job_id = self.claim(registry)
+            except DatabaseOutdated:
+                continue  # logged once; its jobs wait for the upgrade
             except Exception:
                 _logger.exception("claiming a job failed")
                 continue
@@ -378,6 +381,8 @@ class JobRunner:
                         if self.schedule_crons(registry):
                             self._wake()
                         self._maybe_recover(registry)
+                    except DatabaseOutdated:
+                        continue
                     except Exception:
                         _logger.exception("scheduling crons failed")
                 slice_ = 5.0 / max(len(listeners), 1)

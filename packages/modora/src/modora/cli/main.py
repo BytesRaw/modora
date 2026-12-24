@@ -12,7 +12,7 @@ import os
 import shutil
 from collections.abc import Iterator
 from pathlib import Path
-from typing import Annotated, Any
+from typing import TYPE_CHECKING, Annotated, Any
 
 import typer
 from sqlalchemy.exc import SQLAlchemyError
@@ -20,6 +20,9 @@ from sqlalchemy.exc import SQLAlchemyError
 from modora import __version__
 from modora.config import OPTIONS, Config, ConfigError
 from modora.log import setup_logging
+
+if TYPE_CHECKING:
+    from modora.modules import UpgradePlan
 
 app = typer.Typer(
     name="modora",
@@ -364,14 +367,50 @@ def module_upgrade(
     ] = None,
     db: DbOption = None,
     addons_path: AddonsPathOption = None,
+    dry_run: Annotated[
+        bool,
+        typer.Option("--dry-run", help="Only show what would change: nothing runs or is locked."),
+    ] = False,
 ) -> None:
     """Upgrade modules and those depending on them: migrations, schema and data."""
     with _errors():
         loader = _module_command(ctx, None, db, addons_path)
         names = list(modules) if modules else None
+        if dry_run:
+            _show_plan(loader.plan_upgrade(names))
+            loader.database.dispose()
+            return
         loader.upgrade(names)
         loader.database.dispose()
     typer.echo(f"upgraded: {', '.join(names) if names else 'all modules'}")
+
+
+def _show_plan(plan: UpgradePlan) -> None:
+    """Print what an upgrade would do, the data it would delete last."""
+    typer.echo("modules:")
+    for name, installed, available in plan.modules:
+        change = f"{installed} -> {available}" if installed != available else installed
+        typer.echo(f"  {name}  {change}")
+    if plan.new:
+        typer.echo(f"installs: {', '.join(plan.new)}")
+    if plan.migrations:
+        typer.echo("runs:")
+        for script in plan.migrations:
+            typer.echo(f"  {script}")
+    if plan.creates:
+        tables = sorted({entry.partition(".")[0] for entry in plan.creates if "." not in entry})
+        columns = [entry for entry in plan.creates if "." in entry]
+        typer.echo(f"creates: {len(tables)} tables, {len(columns)} columns")
+        for entry in [*tables, *columns]:
+            typer.echo(f"  {entry}")
+    if plan.drops:
+        typer.echo("drops, unless a migration script renames them first:")
+        for entry, count in plan.drops:
+            kind = "values" if "." in entry else "rows"
+            typer.echo(f"  {entry}  ({count} {kind} would be deleted)")
+    else:
+        typer.echo("drops: nothing")
+    typer.echo("dry run: nothing was changed")
 
 
 @module_app.command("uninstall")
@@ -424,6 +463,8 @@ def module_list(
         available = addon.manifest.version if addon else "(missing)"
         if row and addon and row.version != addon.manifest.version:
             state += " (upgrade available)"
+        if addon and addon.manifest.incompatible:
+            state += f" (needs Modora {addon.manifest.modora})"
         title = addon.manifest.title if addon else ""
         rows.append((name, state, version or "", available, title))
     header = ("module", "state", "installed", "available", "name")

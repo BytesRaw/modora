@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 {
     "name": "Contacts",
-    "version": "0.1.0",
+    "version": "0.2.0",
     "summary": "Companies and people: addresses, phones, bank accounts, industries and tags",
     "category": "Contacts",
     "author": "Bytesraw",

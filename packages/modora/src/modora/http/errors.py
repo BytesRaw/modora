@@ -33,6 +33,7 @@ __all__ = [
     "MethodNotAllowed",
     "NotFound",
     "PayloadTooLarge",
+    "PreconditionFailed",
     "ServiceUnavailable",
     "Unauthorized",
     "UnsupportedMediaType",
@@ -92,6 +93,13 @@ class LengthRequired(HTTPError):
     default_message = "The request needs a Content-Length header"
 
 
+class PreconditionFailed(HTTPError):
+    """The record is not the one the client's ``If-Match`` names: it changed since."""
+
+    status = 412
+    default_message = "The record was changed since you read it"
+
+
 class PayloadTooLarge(HTTPError):
     status = 413
     default_message = "Request body too large"
@@ -130,7 +138,8 @@ def describe(exc: BaseException) -> ErrorInfo:
     """Status, type name and client message for ``exc``."""
     name = type(exc).__name__
     if isinstance(exc, HTTPError):
-        return ErrorInfo(exc.status, name, exc.message, exc.headers, exc.status < 500)
+        expected = exc.status < 500 or exc.status == ServiceUnavailable.status
+        return ErrorInfo(exc.status, name, exc.message, exc.headers, expected)
     if isinstance(exc, ConfirmIdentity):
         return ErrorInfo(403, "ConfirmIdentity", exc.message, {}, True)
     if isinstance(exc, AccessError):

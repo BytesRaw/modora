@@ -572,6 +572,8 @@ class Field[T]:
                 field_cache[id_] = cache_value
             if self.column:
                 transaction.dirty[self].update(id_ for id_ in ids if type(id_) is int)
+            if self.type == "monetary" and cache_value and records._name in records.pool.amounts:
+                records._round_amounts((self.name,))  # now: the method may read it back
             return
         new = [id_ for id_ in ids if type(id_) is not int]
         if new:
@@ -733,7 +735,12 @@ class Float(Field[float]):
 
 
 class Monetary(Float):
-    """An amount in the currency given by ``currency_field`` (stored as ``numeric``)."""
+    """An amount in the currency given by ``currency_field`` (default: ``currency_id``), stored
+    as ``numeric``.
+
+    Amounts are rounded to the currency when they are written, computed or put on a draft, and
+    again when the record's currency changes; without a currency they stay as given. With
+    ``digits=`` the field has that precision instead, whatever the currency (unit prices)."""
 
     type = "monetary"
     _extra_attrs: ClassVar[dict[str, Any]] = {"digits": None, "currency_field": None}

@@ -76,6 +76,7 @@ data files.
     ],
     "demo": ["demo/books.py"],
     "post_init": "set_defaults",
+    "modora": ">=0.2",
 }
 ```
 
@@ -90,6 +91,7 @@ data files.
 | `application` | Shown as an app. |
 | `auto_install` | `True`: installed automatically once all of `depends` are installed. A list: once those modules are. |
 | `installable` | `False` hides the module. |
+| `modora` | The Modora versions the module works with: `">=0.2"`, `">=0.2,<0.4"`. Installing or upgrading it with another version is refused, naming the module; empty means any. |
 | `pre_init`, `post_init`, `uninstall` | Names of functions of the module's package, called with `env`: before the tables are created, after the module's data is loaded, and before the module's data and tables are removed. |
 
 Unknown keys and values of the wrong type are errors that name the file.
@@ -233,13 +235,32 @@ Each script defines `migrate(env, version)`, where `version` is the version inst
 `pre_` scripts run before the tables are updated, so they should use SQL:
 
 ```python
-# library/migrations/0.2.0/pre_rename_column.py
+# library/migrations/0.2.0/pre_title.py
 from modora.tools import sql
 
 
 def migrate(env, version):
-    env.cr.execute(sql("ALTER TABLE library_book RENAME COLUMN name TO title"))
+    env.cr.execute(sql("UPDATE library_book SET name = 'Untitled' WHERE name IS NULL"))
 ```
+
+**An upgrade deletes what the code no longer has**: the columns of removed fields and the
+tables of removed models. When one only changed its name, say so, and its data stays:
+
+```python
+# library/migrations/0.2.0/pre_names.py
+from modora.modules import rename_field, rename_model
+
+
+def migrate(env, version):
+    rename_field(env, "library.book", "name", "title")
+    rename_model(env, "library.lending", "library.loan")
+```
+
+`rename_field` keeps the column, attachments, default values and logged changes;
+`rename_model` keeps the table, its relation tables and every row that names the model
+(external ids, attachments, messages, access rules). Domains that users saved with the old
+name are not rewritten. Raise the module's version, and check with
+`modora module upgrade --dry-run`, which counts what would be deleted.
 
 ## Controllers
 

@@ -1,13 +1,13 @@
 [project]
 name = "modora-shop"
-version = "0.1.0"
+version = "0.2.0"
 description = "Reference app: shop orders with a confirmation workflow, a printed order and an email"
 readme = "README.md"
 requires-python = ">=3.13"
 license = "Apache-2.0"
 authors = [{ name = "Fasil", email = "fasilwdr@hotmail.com" }]
 maintainers = [{ name = "Bytesraw" }]
-dependencies = ["modora"]
+dependencies = ["modora>=0.2"]
 
 [project.entry-points."modora.addons"]
 shop = "modora.addons.shop"

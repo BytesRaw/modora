@@ -7,7 +7,7 @@ import sqlalchemy as sa
 from modora import fields, models
 from modora.orm import Environment, Registry
 from modora.orm.duplicates import _sql_key, records_by_key
-from modora.orm.schema import _index_names, drop_columns, drop_tables
+from modora.orm.schema import _index_names, drop_columns, drop_tables, missing_schema
 
 
 class Owner(models.Model):
@@ -103,6 +103,57 @@ def test_upgrade_applies_changes_and_keeps_data(database):
     state = inspect(back)
     assert "inv_item_qty_positive" not in state["checks"]
     assert "inv_item__qty_index" not in state["indexes"]
+
+
+class ItemV3(models.Model):
+    _name = "inv.item"
+
+    name = fields.Char(required=True)
+    qty = fields.Integer()
+    owner_id = fields.Many2one("inv.owner")
+    kind = fields.Selection([("a", "A"), ("b", "B")], required=True, default="a")
+    code = fields.Char(required=True)  # nothing to fill existing rows with
+
+
+def test_new_required_columns(database):
+    """An upgraded database refuses what a new one refuses (SQLite adds columns nullable)."""
+    v1 = Registry(database, [Owner, ItemV1])
+    v1.sync_schema()
+    with v1.cursor() as cr:
+        Environment(cr, 1, {}, su=True)["inv.item"].create({"name": "a"})
+    v3 = Registry(database, [Owner, ItemV3])
+    with v3.cursor() as cr:
+        assert missing_schema(v3, cr) == ["inv_item.code", "inv_item.kind"]
+    v3.sync_schema()
+    columns = inspect(v3)["columns"]
+    assert not columns["kind"]["nullable"]
+    assert columns["code"]["nullable"]  # until the existing rows have a value
+    with v3.cursor() as cr:
+        assert missing_schema(v3, cr) == []
+        env = Environment(cr, 1, {}, su=True)
+        assert env["inv.item"].search([]).kind == "a"
+    assert v3.sync_schema() == [] or database.dialect == "postgresql"
+
+
+def test_an_added_reference_is_not_rebuilt_at_each_upgrade(database):
+    """SQLAlchemy does not see the ON DELETE of a column SQLite added: every later upgrade
+    rebuilt the table."""
+
+    class Linked(ItemV1):
+        _inherit = "inv.item"
+
+        first_owner_id = fields.Many2one("inv.owner", ondelete="cascade", index=True)
+
+    Registry(database, [Owner, ItemV1]).sync_schema()
+    linked = Registry(database, [Owner, ItemV1, Linked])
+    assert any("first_owner_id" in statement for statement in linked.sync_schema())
+    assert linked.sync_schema() == []
+
+
+def test_missing_tables(database):
+    registry = Registry(database, [Owner, ItemV2])
+    with registry.cursor() as cr:
+        assert missing_schema(registry, cr) == ["inv_item", "inv_item_owner_tag_rel", "inv_owner"]
 
 
 def test_drop_columns_and_tables(database):
