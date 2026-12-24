@@ -195,7 +195,8 @@ groupings and measures; the view says what they start with.
 
 `ui.graph(*fields, **attrs)`: the same groups as a chart. The first `field` is the axis, a
 second one makes the series (`role="group"`, the default), and `role="measure"` is what is
-drawn. `interval` and `aggregate` are those of `ui.pivot`.
+drawn: several measures stand side by side when there is no second grouping. `interval` and
+`aggregate` are those of `ui.pivot`.
 
 | Attribute | Meaning |
 |---|---|

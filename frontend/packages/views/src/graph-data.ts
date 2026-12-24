@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 /** The points of a graph, from the groups of one question: the first grouping is the axis,
- * the second makes the series. */
+ * the second makes the series, or else each of several measures does. */
 
 import type { ChartData, ChartType } from "@modora/charts";
 import type { Fields } from "@modora/core";
@@ -57,12 +57,13 @@ export function graphPoints(options: {
   fields: Fields;
   groups: GroupRow[];
   groupings: string[];
-  measure: Measure;
+  measures: Measure[];
   aggregates: string[];
   type: ChartType;
   cumulative?: boolean;
 }): GraphPoints {
-  const { fields, groups, groupings, measure, aggregates, type } = options;
+  const { fields, groups, groupings, aggregates, type } = options;
+  const [measure] = options.measures;
   const [axis, split] = type === "pie" ? [groupings[0], undefined] : groupings;
   const cells = new Map<string, Totals>();
   const add = (id: string, row: GroupRow) => {
@@ -81,15 +82,19 @@ export function graphPoints(options: {
   let points: Bucket[] = axis ? buckets(groups, axis, fields, type !== "pie") : [{ keys: [""], value: null, label: "All" }];
   if (type === "pie") points = fold(points.filter((one) => size("x")(one.keys[0]) > 0), size("x"), MOST_SERIES);
   const series: Bucket[] = split ? fold(buckets(groups, split, fields, false), size("s"), MOST_SERIES) : [{ keys: [""], value: null, label: measure.label }];
-  const fills = adds(measure);
-  const cumulative = options.cumulative && fills && type !== "pie";
+  // several numbers of the same points stand side by side
+  const beside = !split && type !== "pie" && options.measures.length > 1 ? options.measures : null;
+  if (beside) series.splice(0, series.length, ...beside.map((one) => ({ keys: [""], value: null, label: one.label })));
+  const cumulative = options.cumulative && adds(measure) && type !== "pie";
 
-  const values = series.map((one) => {
+  const values = series.map((one, i) => {
+    const shown = beside?.[i] ?? measure;
+    const fills = adds(shown);
     let running = 0;
     return points.map((point) => {
       const totals: Totals = {};
       for (const s of one.keys) for (const x of point.keys) addTotals(totals, (cells.get(`${s}|${x}`) ?? {}) as Record<string, unknown>, aggregates);
-      const value = measured(totals, measure);
+      const value = measured(totals, shown);
       if (!cumulative) return value ?? (fills && type === "line" ? 0 : null);
       running += value ?? 0;
       return running;

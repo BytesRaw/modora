@@ -24,7 +24,7 @@ export interface GraphState {
   type: ChartType;
   stacked: boolean;
   cumulative: boolean;
-  measure: string;
+  measures: string[];
   groups: string[];
   table: boolean;
   from: string;
@@ -36,7 +36,7 @@ export function graphStart(arch: ArchNode, fields: Fields, groupBy: string[]): G
     type: (arch.attrs.type as ChartType) ?? "bar",
     stacked: arch.attrs.stacked !== false,
     cumulative: arch.attrs.cumulative === true,
-    measure: measuresOf(arch, fields)[0].key,
+    measures: measuresOf(arch, fields).map((one) => one.key),
     groups: (groupBy.length ? groupBy : own).slice(0, 2),
     table: false,
     from: groupBy.join(),
@@ -44,9 +44,11 @@ export function graphStart(arch: ArchNode, fields: Fields, groupBy: string[]): G
 }
 
 /** The points of a graph, read with one question. */
-export function useGraph(options: { model: string; fields: Fields; domain: unknown[]; context: Record<string, unknown>; state: Pick<GraphState, "type" | "cumulative" | "groups">; measure: Measure }) {
-  const { model, fields, domain, context, state, measure } = options;
-  const aggregates = useMemo(() => aggregatesOf([measure]), [measure]);
+export function useGraph(options: { model: string; fields: Fields; domain: unknown[]; context: Record<string, unknown>; state: Pick<GraphState, "type" | "cumulative" | "groups">; measures: Measure[] }) {
+  const { model, fields, domain, context, state, measures } = options;
+  const shown = measures.map((one) => one.key).join();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const aggregates = useMemo(() => aggregatesOf(measures), [shown]);
   const groupings = state.type === "pie" ? state.groups.slice(0, 1) : state.groups;
   const query = useQuery({
     queryKey: ["records", model, "groups", domain, groupings, aggregates, context],
@@ -55,9 +57,9 @@ export function useGraph(options: { model: string; fields: Fields; domain: unkno
   });
   const groups = query.isPlaceholderData ? undefined : query.data;
   const points = useMemo(
-    () => (groups ? graphPoints({ fields, groups, groupings, measure, aggregates, type: state.type, cumulative: state.cumulative }) : null),
+    () => (groups ? graphPoints({ fields, groups, groupings, measures, aggregates, type: state.type, cumulative: state.cumulative }) : null),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [groups, fields, groupings.join(), measure, state.type, state.cumulative],
+    [groups, fields, groupings.join(), shown, state.type, state.cumulative],
   );
   return { query, points };
 }
@@ -108,9 +110,14 @@ export function GraphFigure({ points, state, measure, fields, label, height, onD
   }
   return (
     <Suspense fallback={<Skeleton lines={6} />}>
-      <Chart data={points} type={state.type} stacked={state.stacked && adds(measure)} format={format} label={label} height={height} onPick={pick} />
+      <Chart data={points} type={state.type} stacked={state.stacked && state.groups.length > 1 && adds(measure)} format={format} label={label} height={height} onPick={pick} />
     </Suspense>
   );
+}
+
+/** The measures a graph draws: one, unless nothing but them makes the series. */
+export function drawnMeasures(state: Pick<GraphState, "type" | "groups">, chosen: Measure[]): Measure[] {
+  return state.type === "pie" || state.groups.length > 1 ? chosen.slice(0, 1) : chosen;
 }
 
 export function GraphView(props: AnalysisProps) {
@@ -122,14 +129,17 @@ export function GraphView(props: AnalysisProps) {
     if (state.from !== groupBy.join()) setState((before) => ({ ...before, groups: graphStart(arch, fields, groupBy).groups, from: groupBy.join() }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [groupBy.join()]);
-  const measure = available.find((one) => one.key === state.measure) ?? available[0];
-  const { query, points } = useGraph({ model, fields, domain, context, state, measure });
-  const name = `${title}: ${measure.label}${state.groups.length ? ` by ${state.groups.map((spec) => specLabel(fields, spec)).join(" and ")}` : ""}`;
+  const chosen = available.filter((one) => state.measures.includes(one.key));
+  const measures = drawnMeasures(state, chosen.length ? chosen : available.slice(0, 1));
+  const [measure] = measures;
+  const one = state.type === "pie" || state.groups.length > 1;
+  const { query, points } = useGraph({ model, fields, domain, context, state, measures });
+  const name = `${title}: ${measures.map((each) => each.label).join(", ")}${state.groups.length ? ` by ${state.groups.map((spec) => specLabel(fields, spec)).join(" and ")}` : ""}`;
   return (
     <div className="md-analysis">
       <div className="md-analysis-bar">
         <SegmentedControl label="Chart" value={state.type} options={TYPES} onChange={(type) => change({ type })} />
-        <MeasureMenu single available={available} chosen={[measure.key]} onChange={([key]) => change({ measure: key })} />
+        <MeasureMenu single={one} available={available} chosen={measures.map((each) => each.key)} onChange={(keys) => change({ measures: keys })} />
         <GroupingChips label="Group by" specs={state.type === "pie" ? state.groups.slice(0, 1) : state.groups} used={state.groups} fields={fields} most={state.type === "pie" ? 1 : 2} onChange={(groups) => change({ groups })} />
         <span className="md-analysis-end">
           {state.type !== "pie" && adds(measure) ? (

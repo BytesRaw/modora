@@ -768,7 +768,7 @@ class ClientMethods:
         lanes: bool = False,
     ) -> dict[str, Any]:
         """``{"groups": [...], "length": n}``: :meth:`read_group` with Many2one groups as
-        ``{"id", "display_name"}`` and a ``"__domain"`` that selects each group's records.
+        ``{"id", "display_name"}`` (and ``"place"``, their order, for a field with lanes) and a ``"__domain"`` that selects each group's records.
         With ``lanes`` (a board), the groups follow the ``lanes`` of the first field, those
         without records included with a count of 0."""
         domain = list(domain or [])
@@ -784,11 +784,18 @@ class ClientMethods:
                 labels = {
                     r["id"]: r["display_name"] for r in comodel.browse(ids).read(["display_name"])
                 }
+                places: dict[int, dict[str, int]] = {}
+                if (
+                    getattr(field, "lanes", None) and not lanes
+                ):  # columns in an order of their own elsewhere too
+                    found = comodel.with_context(active_test=False).search([("id", "in", ids)])
+                    places = {id_: {"place": place} for place, id_ in enumerate(found.ids)}
                 for group in groups:
                     value = group[spec]
                     group[spec] = (
-                        {"id": value, "display_name": labels.get(value)} if value else None
-                    )
+                        {"id": value, "display_name": labels.get(value), **places.get(value, {})}
+                        if value else None
+                    )  # fmt: skip
         for group in groups:
             conditions = list(domain)
             for spec in groupby:

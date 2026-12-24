@@ -178,6 +178,9 @@ export function compareGroups(fields: Fields, spec: string, a: unknown, b: unkno
     return place(a) - place(b);
   }
   if (typeof a === "number" && typeof b === "number") return a - b;
+  // stages and the like come with their place
+  const [first, second] = [a, b].map((value) => (value as { place?: number }).place);
+  if (first !== undefined && second !== undefined) return first - second;
   if (typeof a === "boolean" || typeof b === "boolean") return Number(b === true) - Number(a === true);
   if (spec.includes(":") || field?.type === "date" || field?.type === "datetime") return String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0;
   return groupLabel(fields, spec, a).localeCompare(groupLabel(fields, spec, b));

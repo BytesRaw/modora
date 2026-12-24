@@ -178,3 +178,25 @@ test("a call is logged, the customer is written to and invited to a meeting", as
   await expect(page.locator(".md-sheet")).toContainText("No answer yet");
   await rpc(page.request, "crm.deal", "write", [{ active: false }], [id]);
 });
+
+test("the overview is the home, and the forecast stands beside the targets", async ({ page }) => {
+  await login(page);
+  await page.goto("/web");
+  await page.locator(".md-app-tile", { hasText: "CRM" }).click();
+  await expect(page.getByText("Weighted pipeline")).toBeVisible();
+  const forecast = page.getByRole("region", { name: "Forecast" });
+  for (const name of ["Weighted", "Commit", "Target"]) await expect(forecast.getByText(name, { exact: true }).first()).toBeVisible();
+  await expect(page.getByRole("region", { name: "Largest open deals" }).locator("tbody tr")).toHaveCount(5);
+  await expect(page.locator(".md-error")).toHaveCount(0);
+
+  await page.goto("/web/forecast");
+  await expect(page.locator(".md-pivot")).toContainText("Weighted last week");
+
+  // the stages of the funnel in their order
+  await page.goto("/web/funnel");
+  await expect(page.locator(".md-pivot")).toContainText("Went on (%)");
+  const text = await page.locator(".md-pivot tbody").innerText();
+  const places = ["New", "Qualified", "Proposal", "Negotiation", "Won"].map((stage) => text.indexOf(stage));
+  expect(places.every((place) => place >= 0)).toBe(true);
+  expect(places).toEqual([...places].sort((a, b) => a - b));
+});

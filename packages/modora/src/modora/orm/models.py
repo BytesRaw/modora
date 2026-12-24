@@ -1881,6 +1881,8 @@ class BaseModel(ClientMethods):
             return (sa.func.min if function == "bool_and" else sa.func.max)(
                 sa.cast(column, sa.Integer)
             )
+        if function == "avg":  # a float on both databases: PostgreSQL gives a Decimal
+            return sa.type_coerce(sa.func.avg(column), sa.Numeric(asdecimal=False))
         return getattr(sa.func, function)(column)
 
     @api.private

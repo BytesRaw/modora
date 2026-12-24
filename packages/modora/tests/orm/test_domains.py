@@ -258,6 +258,7 @@ def test_read_group(env, data):
         [], [], ["amount_total:sum", "amount_total:avg", "customer_id:count_distinct"]
     )
     assert total[0]["amount_total:sum"] == pytest.approx(87.5)
+    assert isinstance(total[0]["amount_total:avg"], float)  # on both databases
     assert total[0]["customer_id:count_distinct"] == 2
     with pytest.raises(ValueError, match="cannot group"):
         orders.read_group([], ["line_ids"])

@@ -12,7 +12,7 @@ import { type Aggregate, COUNT, formatMeasure, measure, measuresOf } from "./ana
 import { andDomains, fieldNodes, readSpec } from "./arch";
 import { bound, changeOf, comparedPeriods, lastStart, spanLabel, type Unit } from "./dashboard-data";
 import { Field } from "./field";
-import { GraphFigure, graphStart, useGraph } from "./graph";
+import { drawnMeasures, GraphFigure, graphStart, useGraph } from "./graph";
 import { PivotView } from "./pivot";
 
 /** What an action opened from a tile shows: some of its records, or one. */
@@ -168,11 +168,11 @@ type InnerProps = TileProps & { view: ArchNode };
 
 function GraphTile({ view, model, fields, domain, context, title, onDrill }: InnerProps & { title: string }) {
   const state = useMemo(() => graphStart(view, fields, []), [view, fields]);
-  const shown = useMemo(() => measuresOf(view, fields)[0], [view, fields]);
-  const { query, points } = useGraph({ model, fields, domain, context, state, measure: shown });
+  const shown = useMemo(() => drawnMeasures(state, measuresOf(view, fields)), [view, fields, state]);
+  const { query, points } = useGraph({ model, fields, domain, context, state, measures: shown });
   if (query.error) return <div className="md-error" role="alert">{(query.error as Error).message}</div>;
   if (!points) return <Skeleton lines={6} label={`Loading ${title}`} />;
-  return <GraphFigure points={points} state={state} measure={shown} fields={fields} label={title} height={220} onDrill={onDrill} />;
+  return <GraphFigure points={points} state={state} measure={shown[0]} fields={fields} label={title} height={220} onDrill={onDrill} />;
 }
 
 function ListTile({ view, model, fields, models, domain, context, scope, opens, onOpen }: InnerProps) {

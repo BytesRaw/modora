@@ -96,7 +96,7 @@ describe("a graph", () => {
     row({ "date:month": "2026-04-01", state: "draft", "total:sum": 3 }),
     row({ "date:month": "2026-04-01", state: "done", "total:sum": 4 }),
   ];
-  const options = { fields: FIELDS, groups, groupings: ["date:month", "state"], measure: TOTAL, aggregates: aggregatesOf([TOTAL]) };
+  const options = { fields: FIELDS, groups, groupings: ["date:month", "state"], measures: [TOTAL], aggregates: aggregatesOf([TOTAL]) };
 
   it("draws the periods without records too", () => {
     const points = graphPoints({ ...options, type: "bar" });
@@ -111,9 +111,18 @@ describe("a graph", () => {
     expect(points.conditions(0, 1)).toEqual([["date", "<", "2026-03-01"], ["state", "=", "draft"]]);
   });
 
+  it("draws several measures side by side when nothing else makes the series", () => {
+    const both = { ...options, measures: [TOTAL, COUNT], aggregates: aggregatesOf([TOTAL, COUNT]), type: "bar" as const };
+    const counted = groups.map((one) => ({ ...one, __count: 1 }));
+    const points = graphPoints({ ...both, groups: counted, groupings: ["date:month"] });
+    expect(points.series.map((one) => [one.name, one.values])).toEqual([[TOTAL.label, [2, null, null, 7]], [COUNT.label, [1, null, null, 2]]]);
+    expect(points.conditions(1, 0)).toEqual(["&", ["date", ">=", "2026-01-01"], ["date", "<", "2026-02-01"]]);
+    expect(graphPoints({ ...both, groups: counted }).series.map((one) => one.name)).toEqual(graphPoints({ ...options, type: "bar" }).series.map((one) => one.name));
+  });
+
   it("gathers what is past eight pieces", () => {
     const many = Array.from({ length: 12 }, (_, i) => row({ partner_id: { id: i + 1, display_name: `C${String(i + 1).padStart(2, "0")}` }, __count: i + 1 }));
-    const points = graphPoints({ fields: FIELDS, groups: many, groupings: ["partner_id"], measure: COUNT, aggregates: ["__count"], type: "pie" });
+    const points = graphPoints({ fields: FIELDS, groups: many, groupings: ["partner_id"], measures: [COUNT], aggregates: ["__count"], type: "pie" });
     expect(points.labels).toHaveLength(8);
     expect(points.labels[7]).toBe("Other (5)");
     expect(points.series[0].values[7]).toBe(1 + 2 + 3 + 4 + 5);

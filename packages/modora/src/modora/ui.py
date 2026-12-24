@@ -210,7 +210,8 @@ def pivot(*children: Node, **attrs: Any) -> Node:
 def graph(*children: Node, **attrs: Any) -> Node:
     """A chart of groups: ``field`` nodes with ``role="group"`` (the default: the first is
     the axis, a second one makes the series) and ``role="measure"``, with the ``interval``
-    and ``aggregate`` of :func:`pivot`.
+    and ``aggregate`` of :func:`pivot`. Without a second group, several measures are drawn
+    side by side.
 
     Attributes: ``string``, ``type`` (``"bar"``, the default, ``"line"`` or ``"pie"``),
     ``stacked`` (bars; true unless set to ``False``), ``cumulative`` (running totals).

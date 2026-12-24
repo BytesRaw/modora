@@ -76,6 +76,9 @@ class CrmDeal(models.Model):
                                ondelete="restrict", copy=False, tracking=True,
                                lanes="_lanes_stage")  # fmt: skip
     kind = fields.Selection(KINDS, string="Status", readonly=True, copy=False, index=True)
+    date_open = fields.Datetime(string="Opened on", default=fields.Datetime.now, required=True,
+                                copy=False, index=True,
+                                help="Reports count it from this day on.")  # fmt: skip
     date_stage = fields.Datetime(string="In this stage since", readonly=True, copy=False)
     date_closed = fields.Datetime(string="Closed on", readonly=True, copy=False, index=True)
     stale_from = fields.Datetime(string="Stale from", compute="_compute_stale_from", store=True,
@@ -592,7 +595,8 @@ class CrmDeal(models.Model):
                         ui.field("date"), ui.field("from_stage_id"), ui.field("to_stage_id"),
                         ui.field("days"), ui.field("value"), ui.field("user_id"),
                     ), nolabel=True, readonly=True), name="history"),
-                    ui.page("Other", ui.group(ui.field("company_id"), ui.field("active"),
+                    ui.page("Other", ui.group(ui.field("company_id"), ui.field("date_open"),
+                                              ui.field("active"),
                                               name="other"), name="other"),
                 ),
             ),

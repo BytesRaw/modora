@@ -329,6 +329,7 @@ def test_lanes_keep_empty_columns_in_order(make_registry):
         env["t.sale"].create([{"country_id": spain.id, "amount": 7}, {"amount": 1}])
         spec = ([], ["country_id"], ["__count", "amount:sum"])
         plain = env["t.sale"].read_group_spec(*spec)["groups"]
+        assert [(g["country_id"] or {}).get("place") for g in plain].count(0) == 1  # its order
         assert len(plain) == 2
         groups = env["t.sale"].read_group_spec(*spec, lanes=True)["groups"]
         shown = [

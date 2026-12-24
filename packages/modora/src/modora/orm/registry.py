@@ -279,13 +279,13 @@ class Registry(Mapping[str, type[BaseModel]]):
         for cls in models.values():
             if not cls._abstract and not cls._virtual:
                 self._build_table(cls)
+        self._setup_relations()  # before the queries, which may join them
         for cls in models.values():
             if cls._virtual:
                 self._build_query(cls)
         for cls in models.values():
             self._setup_methods(cls)
             self._wrap_create(cls)
-        self._setup_relations()
         self._setup_triggers()
         from modora.views import collect_views
 

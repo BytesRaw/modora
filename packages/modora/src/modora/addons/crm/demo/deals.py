@@ -3,12 +3,13 @@
 
 from datetime import timedelta
 
-from modora.data import Command, record, ref
+from modora.data import Command, call, record, ref
 from modora.orm import fields
 
 NOUPDATE = True  # an upgrade would move the deals to its own week
 
 _now = fields.Datetime.now().replace(minute=0, second=0, microsecond=0)
+TODAY = _now.date()
 
 
 def _ago(days: float) -> str:
@@ -93,7 +94,7 @@ def _deal(number, name, who, owner, once, monthly, source, labels, path, close, 
         label_ids=[Command.set([ref(f"label_{label}") for label in labels])],
         priority="2" if once > 20000 else "1" if once > 10000 else "0",
         pipeline_id=ref("pipeline_sales"), stage_id=ref(f"stage_{stage}"),
-        date_stage=_ago(since), date_closed=_ago(since) if stage in (WON, LOST) else False,
+        date_open=_ago(path[0][1]), date_stage=_ago(since), date_closed=_ago(since) if stage in (WON, LOST) else False,
         expected_close=_day(close) if close is not None else False,
         close_reason_id=ref(f"reason_{reason}") if reason else False, change_ids=history,
     )  # fmt: skip
@@ -135,6 +136,14 @@ RECORDS = [
                                "assignee": "field", "assignee_field": "user_id"}),
            ]),
     record("stage_proposal", "crm.pipeline.stage", cadence_id=ref("cadence_offer")),
+    *(record(f"target_{who}", "crm.target", user_id=ref(f"base.user_{who}"),
+             team_id=ref("team_sales"), period="year", date_start=TODAY.replace(month=1, day=1),
+             amount=amount) for who, amount in (("admin", 180000), ("demo", 240000))),
+    *(record(f"target_next_{who}", "crm.target", user_id=ref(f"base.user_{who}"),
+             team_id=ref("team_sales"), period="quarter",
+             date_start=TODAY.replace(year=TODAY.year + 1, month=1, day=1),
+             amount=amount) for who, amount in (("admin", 50000), ("demo", 65000))),
+    call("crm.forecast_snapshot", "_cron_take", TODAY - timedelta(days=7)),  # last week's forecast
     record("rule_all", "crm.assignment_rule", name="Everything by turns",
            team_id=ref("team_sales")),
     record("activity_offer", "mail.activity", res_model="crm.deal", res_id=ref("deal_13"),

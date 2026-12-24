@@ -7,6 +7,7 @@ public APIs and a patch version (0.x.y) only fixes bugs.
 ## [Unreleased]
 
 ### Fixed
+- `read_group` gives the average of a decimal field as a float on PostgreSQL too.
 - Assigning a record to a many2one field gives `write` methods its id, as clients do, not the record.
 - The method of a stored computed field may search or call `env.ref`: writing what is pending no
   longer starts the same computation again, without end.
@@ -54,6 +55,15 @@ public APIs and a patch version (0.x.y) only fixes bugs.
 - **CRM, scores** (P14.8): a deal has a score from 0 to 100 made of the points of score rules and of
   how likely it is to be won, learned every night from the closed deals of its pipeline; its form
   tells which factors gave or took how many points, and so does Ora.
+- **CRM, forecast and targets** (P14.9): each deal has a forecast category (pipeline, best case,
+  commit, closed); targets for salespeople and teams are shared out over months; one report puts
+  what is won, committed and weighted beside the targets and the forecast of a week ago, which is
+  kept every Monday.
+- **CRM, analytics** (P14.10): how far deals get, how long stages take, and win rates by source,
+  owner, reason and label, each a query over the deals and their stage history; the overview is the
+  home of the app.
+- Graphs draw several measures side by side, and graphs and pivots keep the order of fields with
+  `lanes`, such as stages. The query of a `QueryModel` may join the tables of many2many fields.
 - Actions with `target="new"` open in a dialog over the page, and a button answers
   `{"type": "close"}` to close it. The status bar shows a `Many2one` field (the records of its
   domain), the badge a `Boolean` one, and records with activities have `activity_summary`.
