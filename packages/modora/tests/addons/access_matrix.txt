@@ -595,6 +595,34 @@ crm.pipeline.stage
   crm.group_team                   r: ['|', ('pipeline_id.company_id', '=', False), ('pipeline_id.company_id', 'in', company_ids)]
   locale.group_multi_currency      -
   studio.group_studio              -
+crm.score_model
+  (no group)                       -
+  ai.group_manager                 -
+  ai.group_user                    -
+  base.group_admin                 r: ['|', ('pipeline_id.company_id', '=', False), ('pipeline_id.company_id', 'in', company_ids)]
+  base.group_public                -
+  base.group_script                -
+  base.group_user                  -
+  crm.group_all                    r: ['|', ('pipeline_id.company_id', '=', False), ('pipeline_id.company_id', 'in', company_ids)]
+  crm.group_manager                r: ['|', ('pipeline_id.company_id', '=', False), ('pipeline_id.company_id', 'in', company_ids)]
+  crm.group_own                    r: ['|', ('pipeline_id.company_id', '=', False), ('pipeline_id.company_id', 'in', company_ids)]
+  crm.group_team                   r: ['|', ('pipeline_id.company_id', '=', False), ('pipeline_id.company_id', 'in', company_ids)]
+  locale.group_multi_currency      -
+  studio.group_studio              -
+crm.score_rule
+  (no group)                       -
+  ai.group_manager                 -
+  ai.group_user                    -
+  base.group_admin                 crud
+  base.group_public                -
+  base.group_script                -
+  base.group_user                  -
+  crm.group_all                    r
+  crm.group_manager                crud
+  crm.group_own                    r
+  crm.group_team                   r
+  locale.group_multi_currency      -
+  studio.group_studio              -
 discuss.member
   (no group)                       -
   ai.group_manager                 -

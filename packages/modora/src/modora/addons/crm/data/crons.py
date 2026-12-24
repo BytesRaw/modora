@@ -9,6 +9,9 @@ RECORDS = [
     # deals that come in ask for the rules at once; this is for those made free since
     record("cron_assign", "sys.cron", name="Assign the deals nobody owns", model="crm.deal",
            method="_cron_assign", interval_number=15, interval_type="minutes"),
+    record("cron_learn", "sys.cron", name="Learn from closed deals and score the open ones",
+           model="crm.score_model", method="_cron_learn", interval_number=1,
+           interval_type="days"),
     record("automation_late_answer", "sys.automation_rule", name="Tell when an answer is late",
            model="crm.deal", trigger="time", date_field="response_due", offset=0,
            offset_unit="minutes", domain=[["responded_at", "=", False], ["kind", "=", "open"]],

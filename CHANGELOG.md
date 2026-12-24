@@ -51,6 +51,9 @@ public APIs and a patch version (0.x.y) only fixes bugs.
   follows; meetings are arranged from the deal, invite its contact and tell on the deal what the
   customer answered. Models say whom their records are about (`_message_contacts`), and the composer
   offers to email them.
+- **CRM, scores** (P14.8): a deal has a score from 0 to 100 made of the points of score rules and of
+  how likely it is to be won, learned every night from the closed deals of its pipeline; its form
+  tells which factors gave or took how many points, and so does Ora.
 - Actions with `target="new"` open in a dialog over the page, and a button answers
   `{"type": "close"}` to close it. The status bar shows a `Many2one` field (the records of its
   domain), the badge a `Boolean` one, and records with activities have `activity_summary`.

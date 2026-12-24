@@ -30,3 +30,6 @@ access_assignment_manage,Assignment rules: manage,crm.assignment_rule,group_mana
 access_log_user,Log contacts,crm.deal.log,group_own,crud,"[('create_uid', '=', uid)]"
 access_cadence_manage,Cadences of deals: manage,mail.cadence,group_manager,crud,"[('model', '=', 'crm.deal')]"
 access_cadence_step_manage,Steps of deals' cadences: manage,mail.cadence.step,group_manager,crud,"[('cadence_id.model', '=', 'crm.deal')]"
+access_score_rule_read,Score rules: read,crm.score_rule,group_own,r,
+access_score_rule_manage,Score rules: manage,crm.score_rule,group_manager,crud,
+access_score_model_read,Score models: read,crm.score_model,group_own,r,"['|', ('pipeline_id.company_id', '=', False), ('pipeline_id.company_id', 'in', company_ids)]"

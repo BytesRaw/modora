@@ -41,7 +41,8 @@ class CrmDealAssist(models.Model):
                 "value": deal.value, "currency": deal.company_currency_id.name or None,
                 "recurring": f"{deal.recurring_amount} {deal.recurring_period}"
                 if deal.recurring_amount else None,
-                "probability": deal.probability, "expected_close": deal.expected_close or None,
+                "probability": deal.probability, "score": deal.score,
+                "score_because": deal.score_factors or [], "expected_close": deal.expected_close or None,
                 "labels": deal.label_ids.mapped("name"), "source": deal.source_id.name or None,
                 "stale": deal.is_stale, "notes": html_to_text(deal.description or "")[:EXCERPT],
                 "closed_because": deal.close_reason_id.name or None,
