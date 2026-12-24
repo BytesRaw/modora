@@ -97,6 +97,11 @@
   font-size: var(--md-text-xs);
   font-weight: 700;
 }
+.md-composer-also {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+}
 .md-composer-buttons {
   display: flex;
   flex-wrap: wrap;

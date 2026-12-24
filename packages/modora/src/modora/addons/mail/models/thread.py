@@ -230,6 +230,8 @@ class MailThread(models.AbstractModel):
                 })  # fmt: skip
             return result
 
+        followed = set(followers.mapped("contact_id").ids)
+        about = su["contact.contact"].browse(self._message_contacts().get(self.id, []))
         addresses = activities._addresses()
         own_contact = self.env.user.sudo().contact_id
         return {
@@ -259,6 +261,11 @@ class MailThread(models.AbstractModel):
                     "email": f.contact_id.email or "",
                 }
                 for f in followers
+            ],
+            "suggested": [
+                {"contact_id": c.id, "name": c.name, "email": c.email}
+                for c in about
+                if c.email and c.id not in followed
             ],
             "activities": [
                 {
@@ -312,6 +319,12 @@ class MailThread(models.AbstractModel):
             attachment_ids=attachments.ids,
             mention_ids=list(mention_ids or []),
         ).id
+
+    @api.private
+    def _message_contacts(self) -> dict[int, list[int]]:
+        """``{record id: contact ids}``: the people outside each record is about (a deal's
+        customer). The composer offers to email them, and meetings about it invite them."""
+        return {}
 
     @api.private
     def _message_post(

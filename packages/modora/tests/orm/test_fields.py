@@ -193,3 +193,30 @@ def test_singleton_access(tenv):
     with pytest.raises(ValueError, match="single record"):
         records.char  # noqa: B018
     assert records.mapped("char") == ["a", "b"]
+
+
+def test_a_record_is_assigned_as_its_id(make_registry):
+    """Models that override ``write`` find the same values as when a client writes."""
+    seen = []
+
+    class Owner(models.Model):
+        _name = "asg.owner"
+
+        name = fields.Char()
+
+    class Thing(models.Model):
+        _name = "asg.thing"
+
+        owner_id = fields.Many2one("asg.owner")
+
+        def write(self, vals):
+            seen.append(vals["owner_id"])
+            return super().write(vals)
+
+    with make_registry(Owner, Thing).cursor() as cr:
+        env = Environment(cr, 1, {}, su=True)
+        owner, thing = env["asg.owner"].create({"name": "Ada"}), env["asg.thing"].create({})
+        thing.owner_id = owner
+        assert thing.owner_id == owner
+        thing.owner_id = env["asg.owner"]
+        assert seen == [owner.id, None] and not thing.owner_id

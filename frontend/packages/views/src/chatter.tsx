@@ -10,6 +10,7 @@ import {
   Avatar,
   Button,
   ChatIcon,
+  Checkbox,
   CheckIcon,
   ClockIcon,
   IconButton,
@@ -53,6 +54,8 @@ interface ChatterData {
   following?: boolean;
   messages: ChatterMessage[];
   followers: { id: number; contact_id: number; name: string; email: string }[];
+  /** The people outside the record is about (a deal's customer) who do not follow it. */
+  suggested?: { contact_id: number; name: string; email: string }[];
   activities: {
     id: number;
     summary: string;
@@ -121,6 +124,8 @@ export function Chatter({ model, id, context }: ChatterProps) {
     setError(null);
     setMode(next);
   };
+  // whom the message is emailed to besides the followers
+  const [also, setAlso] = useState<number[]>([]);
   const [mentions, setMentions] = useState<[number, string][]>([]);
   const [mentionMatches, setMentionMatches] = useState<[number, string][]>([]);
   const mentionQuery = mode ? (/(?:^|\s)@([^\s@]{1,40})$/.exec(text)?.[1] ?? null) : null;
@@ -148,9 +153,11 @@ export function Chatter({ model, id, context }: ChatterProps) {
     const kwargs: Record<string, unknown> = { message_type: mode };
     const mentioned = mentions.filter(([, name]) => text.includes(`@${name}`)).map(([userId]) => userId);
     if (mentioned.length) kwargs.mention_ids = [...new Set(mentioned)];
+    if (mode === "comment" && also.length) kwargs.recipient_ids = also;
     if (await run(() => call(model, "message_post", { ids: [id], args: [text], kwargs, context }))) {
       setText("");
       setMentions([]);
+      setAlso([]);
       choose(null);
     }
   };
@@ -287,6 +294,18 @@ export function Chatter({ model, id, context }: ChatterProps) {
                 <button key={match[0]} type="button" role="option" aria-selected={false} className="md-mention" onClick={() => mention(match)}>
                   <Avatar name={match[1]} size={24} />@{match[1]}
                 </button>
+              ))}
+            </div>
+          ) : null}
+          {!note && data?.suggested?.length ? (
+            <div className="md-composer-also" role="group" aria-label="Also email">
+              {data.suggested.map(({ contact_id, name, email }) => (
+                <Checkbox
+                  key={contact_id}
+                  checked={also.includes(contact_id)}
+                  onChange={(on) => setAlso(on ? [...also, contact_id] : also.filter((other) => other !== contact_id))}
+                  label={`Email ${name} (${email})`}
+                />
               ))}
             </div>
           ) : null}

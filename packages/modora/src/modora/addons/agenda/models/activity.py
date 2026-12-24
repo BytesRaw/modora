@@ -43,6 +43,10 @@ class MailActivityAgenda(models.Model):
         env = self.env["agenda.event"]
         taken: dict[int, list[tuple[datetime, datetime]]] = {}
         values = []
+        about: dict[str, set[int]] = {}
+        for activity in self:
+            about.setdefault(activity.res_model, set()).add(activity.res_id)
+        invited = {model: env._guests(model, ids) for model, ids in about.items()}
         for activity in self:
             user = activity.user_id
             tz = zone(user.tz)
@@ -59,7 +63,7 @@ class MailActivityAgenda(models.Model):
             else:
                 start = first
             taken.setdefault(contact, []).append((start, start + LENGTH))
-            guests = [activity.res_id] if activity.res_model == "contact.contact" else []
+            guests = invited[activity.res_model].get(activity.res_id, [])
             values.append({
                 "name": activity.summary, "start": start, "stop": start + LENGTH,
                 "tz": user.tz or "UTC", "user_id": user.id, "res_model": activity.res_model,

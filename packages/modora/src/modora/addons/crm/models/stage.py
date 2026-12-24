@@ -50,6 +50,11 @@ class CrmPipelineStage(models.Model):
     condition_message = fields.Char(string="Say", translate=True,
                                     help="What a deal that does not match is told.")  # fmt: skip
 
+    cadence_id = fields.Many2one(
+        "mail.cadence", string="Cadence", ondelete="set null", domain=[("model", "=", "crm.deal")],
+        help="Starts on the deals that enter the stage, and stops when they leave it.",
+    )  # fmt: skip
+
     _probability_range = models.Constraint(
         "probability >= 0 AND probability <= 100", "A probability is between 0 and 100."
     )
@@ -154,6 +159,8 @@ class CrmPipelineStage(models.Model):
                          name="main"),
                 ui.group(ui.field("pipeline_id", invisible="pipeline_id", required=True),
                          ui.field("stale_days", invisible="kind != 'open'"),
+                         ui.field("cadence_id", invisible="kind != 'open'",
+                                  context="{'default_model': 'crm.deal'}"),
                          ui.field("active"), name="limits"),
             ),
             ui.group(

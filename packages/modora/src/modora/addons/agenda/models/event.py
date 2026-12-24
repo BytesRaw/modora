@@ -213,15 +213,28 @@ class AgendaEvent(models.Model):
         """Read by :meth:`write`."""
 
     def default_get(self, fields_list: Iterable[str]) -> dict[str, Any]:
-        """An event made from a contact begins with that contact as attendee."""
+        """An event about a record begins with the people it is about as attendees."""
         names = list(fields_list)
         values = super().default_get(names)
         context = self.env.context
-        contact = context.get("default_res_id")
-        if ("attendee_ids" in names and "attendee_ids" not in values and contact
-                and context.get("default_res_model") == "contact.contact"):  # fmt: skip
-            values["attendee_ids"] = [Command.create({"contact_id": int(contact)})]
+        model, record_id = context.get("default_res_model"), context.get("default_res_id")
+        if "attendee_ids" in names and "attendee_ids" not in values and record_id:
+            guests = self._guests(model, [int(record_id)]).get(int(record_id), [])
+            if guests:
+                values["attendee_ids"] = [Command.create({"contact_id": id_}) for id_ in guests]
         return values
+
+    @api.model
+    @api.private
+    def _guests(self, model: str | None, ids: Iterable[int]) -> dict[int, list[int]]:
+        """``{record id: contact ids}``: whom records of ``model`` that the user may read are
+        about (``_message_contacts`` of records with a thread)."""
+        if not model or model not in self.env:
+            return {}
+        records = self.env[model]
+        if not hasattr(type(records), "_message_contacts") or not records._access_info("read")[0]:
+            return {}
+        return records.search([("id", "in", list(ids))])._message_contacts()
 
     # ------------------------------------------------------------ writing
     @api.private

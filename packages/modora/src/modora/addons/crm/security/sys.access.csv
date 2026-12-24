@@ -27,3 +27,6 @@ access_form_field_read,Questions of web forms: read,crm.capture_field,group_own,
 access_form_field_manage,Questions of web forms: manage,crm.capture_field,group_manager,crud,
 access_assignment_read,Assignment rules: read,crm.assignment_rule,group_own,r,"['|', ('team_id.company_id', '=', False), ('team_id.company_id', 'in', company_ids)]"
 access_assignment_manage,Assignment rules: manage,crm.assignment_rule,group_manager,crud,"['|', ('team_id.company_id', '=', False), ('team_id.company_id', 'in', company_ids)]"
+access_log_user,Log contacts,crm.deal.log,group_own,crud,"[('create_uid', '=', uid)]"
+access_cadence_manage,Cadences of deals: manage,mail.cadence,group_manager,crud,"[('model', '=', 'crm.deal')]"
+access_cadence_step_manage,Steps of deals' cadences: manage,mail.cadence.step,group_manager,crud,"[('cadence_id.model', '=', 'crm.deal')]"

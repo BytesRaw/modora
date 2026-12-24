@@ -7,6 +7,7 @@ public APIs and a patch version (0.x.y) only fixes bugs.
 ## [Unreleased]
 
 ### Fixed
+- Assigning a record to a many2one field gives `write` methods its id, as clients do, not the record.
 - The method of a stored computed field may search or call `env.ref`: writing what is pending no
   longer starts the same computation again, without end.
 - A required, translated field with a default can be created (its column gets the default as the
@@ -45,6 +46,11 @@ public APIs and a patch version (0.x.y) only fixes bugs.
   turns or to whom has the fewest, in proportion to their capacities and up to a limit; each deal
   tells which rule gave it. A team may have so many working hours to answer who came in, and owners
   and leaders are told when nobody did.
+- **CRM, follow-ups and meetings** (P14.7): the stages of a pipeline start a cadence on the deals that
+  enter and stop it when they leave; calls, emails and meetings are logged in a dialog that plans what
+  follows; meetings are arranged from the deal, invite its contact and tell on the deal what the
+  customer answered. Models say whom their records are about (`_message_contacts`), and the composer
+  offers to email them.
 - Actions with `target="new"` open in a dialog over the page, and a button answers
   `{"type": "close"}` to close it. The status bar shows a `Many2one` field (the records of its
   domain), the badge a `Boolean` one, and records with activities have `activity_summary`.

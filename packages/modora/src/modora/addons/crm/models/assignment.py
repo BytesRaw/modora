@@ -94,6 +94,7 @@ class CrmAssignmentRule(models.Model):
                 "user_id": user_id, "team_id": self.team_id.id, "assignment_rule_id": self.id,
                 "date_assigned": now,
             })  # fmt: skip
+            deals.browse(ids)._hand_over(user_id)
         return sum(map(len, shares.values()))
 
     @api.private

@@ -140,3 +140,41 @@ test("a website's form makes a deal, and the same person goes on in it", async (
   await expect(page.getByText("Two desks, please").first()).toBeVisible();
   await rpc(page.request, "crm.deal", "unlink", [], deals.map((deal: { id: number }) => deal.id));
 });
+
+test("a call is logged, the customer is written to and invited to a meeting", async ({ page }) => {
+  await login(page, "demo");
+  const stamp = Date.now().toString(36);
+  const one = (made: unknown) => (Array.isArray(made) ? made[0] : made) as number;
+  const contact = one(await rpc(page.request, "contact.contact", "create", [{ name: `Mia ${stamp}`, email: `mia.${stamp}@reed.example` }]));
+  const id = one(await rpc(page.request, "crm.deal", "create", [{ name: `Talk ${stamp}`, contact_id: contact, amount: 500 }]));
+  await page.goto(`/web/deals/${id}`);
+
+  await page.getByRole("button", { name: "Log a contact" }).click();
+  const dialog = page.getByRole("dialog", { name: "Log a contact" });
+  await dialog.getByRole("textbox", { name: "What was said" }).fill("They want it in green");
+  await dialog.getByRole("combobox", { name: "Then" }).fill("Email");
+  await page.locator("[role=option]", { hasText: "Email" }).first().click();
+  await dialog.getByRole("textbox", { name: "About" }).fill("Send the green one");
+  await dialog.getByRole("button", { name: "Log", exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  const thread = page.getByRole("region", { name: "Discussion" });
+  await expect(thread).toContainText("They want it in green");
+  await expect(thread.getByRole("list", { name: "Activities" })).toContainText("Send the green one");
+
+  // the customer does not follow the deal: writing to them is a choice
+  await thread.getByText("Send message").click();
+  await thread.getByRole("textbox", { name: "Message" }).fill("Green it is");
+  await thread.getByRole("checkbox", { name: new RegExp(`Email Mia ${stamp}`) }).check();
+  await thread.getByRole("button", { name: "Send", exact: true }).click();
+  await expect(thread).toContainText(`To: Mia ${stamp}`);
+
+  await page.getByRole("button", { name: /Meetings/ }).click();
+  await page.getByRole("button", { name: "New", exact: true }).click();
+  await page.getByRole("textbox", { name: "Title" }).fill(`Visit ${stamp}`);
+  await expect(page.locator(".md-sheet")).toContainText(`mia.${stamp}@reed.example`);
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect.poll(async () => (await rpc(page.request, "crm.deal", "read", [["meeting_count", "next_meeting_reply"]], [id]))[0].next_meeting_reply).toBe("needs_action");
+  await page.goto(`/web/deals/${id}`);
+  await expect(page.locator(".md-sheet")).toContainText("No answer yet");
+  await rpc(page.request, "crm.deal", "write", [{ active: false }], [id]);
+});

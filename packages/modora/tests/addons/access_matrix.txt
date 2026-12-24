@@ -539,6 +539,20 @@ crm.deal.label
   crm.group_team                   cr
   locale.group_multi_currency      -
   studio.group_studio              -
+crm.deal.log
+  (no group)                       -
+  ai.group_manager                 -
+  ai.group_user                    -
+  base.group_admin                 crud: [('create_uid', '=', uid)]
+  base.group_public                -
+  base.group_script                -
+  base.group_user                  -
+  crm.group_all                    crud: [('create_uid', '=', uid)]
+  crm.group_manager                crud: [('create_uid', '=', uid)]
+  crm.group_own                    crud: [('create_uid', '=', uid)]
+  crm.group_team                   crud: [('create_uid', '=', uid)]
+  locale.group_multi_currency      -
+  studio.group_studio              -
 crm.deal.stage_change
   (no group)                       -
   ai.group_manager                 -
@@ -744,7 +758,7 @@ mail.cadence
   base.group_script                r
   base.group_user                  r
   crm.group_all                    r
-  crm.group_manager                r
+  crm.group_manager                cud: [('model', '=', 'crm.deal')], r
   crm.group_own                    r
   crm.group_team                   r
   locale.group_multi_currency      -
@@ -758,7 +772,7 @@ mail.cadence.step
   base.group_script                r
   base.group_user                  r
   crm.group_all                    r
-  crm.group_manager                r
+  crm.group_manager                cud: [('cadence_id.model', '=', 'crm.deal')], r
   crm.group_own                    r
   crm.group_team                   r
   locale.group_multi_currency      -

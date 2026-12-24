@@ -573,6 +573,8 @@ class Field[T]:
             records.browse(new)._update_new_records({self.name: value})
         real = [id_ for id_ in ids if type(id_) is int]
         if real:
+            if self.type == "many2one" and hasattr(value, "_ids") and len(value) < 2:
+                value = value.id  # what clients send, for the ``write`` methods of models
             records.browse(real).write({self.name: value})
 
     # ------------------------------------------------------------ computation

@@ -24,6 +24,10 @@ class ContactMail(models.Model):
         return super().write(vals)
 
     @api.private
+    def _message_contacts(self) -> dict[int, list[int]]:
+        return {contact.id: [contact.id] for contact in self}
+
+    @api.private
     def _erase_personal_data(self) -> None:
         users = (
             self.env["auth.user"]
