@@ -93,6 +93,8 @@ class Registry(Mapping[str, type[BaseModel]]):
         self.inverse_one2many: dict[f.Field[Any], list[f.Field[Any]]] = {}
         self.amounts: dict[str, dict[str, list[f.Field[Any]]]] = {}
         """``{model: {currency field: [amounts rounded to that currency]}}``."""
+        self.amount_currency: dict[f.Field[Any], f.Field[Any]] = {}
+        """The currency field of each of these amounts, when both have one value per record."""
         self.many2many_inverses: dict[f.Field[Any], list[f.Field[Any]]] = {}
         self.fields_referencing: dict[str, list[f.Field[Any]]] = {}
         self.delegated_fields: dict[tuple[str, str], set[str]] = {}
@@ -307,6 +309,8 @@ class Registry(Mapping[str, type[BaseModel]]):
                 comodel = self.models.get(currency.comodel_name) if currency is not None else None
                 if currency is not None and hasattr(comodel, "_round_amounts"):
                     found.setdefault(currency.name, []).append(field)
+                    if not field.per_company and not currency.per_company:
+                        self.amount_currency[field] = currency
             if found and not cls._abstract:
                 self.amounts[cls._name] = found
 

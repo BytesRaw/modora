@@ -44,6 +44,19 @@ class TestOrder(TransactionCase):
         self.assertEqual(order.line_ids.mapped("subtotal"), [0.9, 0.03])
         self.assertEqual(order.amount_total, 0.93)
 
+    def test_amounts_follow_a_change_of_the_currency(self):
+        """What is known of a currency is forgotten when it changes."""
+        order = self._order()
+        line = order.line_ids[0]
+        line.price = 1.234
+        self.assertEqual(line.price, 1.23)
+        order.currency_id.decimal_places = 3
+        line.price = 1.2345
+        self.assertEqual(line.price, 1.235)
+        order.currency_id.rounding = 0.05
+        line.price = 1.23
+        self.assertEqual(line.price, 1.25)
+
     def test_workflow(self):
         order = self._order()
         self.assertTrue(order.action_confirm())

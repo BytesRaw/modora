@@ -1109,8 +1109,6 @@ class BaseModel(ClientMethods):
                 cache = transaction.cache[field]
                 for id_ in ids:
                     cache[id_] = ()
-        if self._name in self.pool.amounts:
-            records._round_amounts({name for vals in vals_list for name in vals})
         computed: set[str] = set()
         for field in fields.values():
             if field.compute and field.store:
@@ -1129,6 +1127,8 @@ class BaseModel(ClientMethods):
         }  # fmt: skip
         with _protecting(transaction, explicit):
             records._modified((given & column_names) | computed, created=True)
+        if self._name in self.pool.amounts:  # after what forgets the currency of a line
+            records._round_amounts(given)
         for field in columns:
             if (
                 field.type == "many2one"
@@ -1445,6 +1445,7 @@ class BaseModel(ClientMethods):
             found: dict[Any, list[tuple[f.Field[Any], Any, float]]] = {}
             for field in todo:
                 cache = transaction.cache[field]
+                currency_field = self.pool.amount_currency.get(field)
                 if field.name not in names:
                     missing = [i for i in self._ids if type(i) is int and i not in cache]
                     if missing:
@@ -1453,15 +1454,19 @@ class BaseModel(ClientMethods):
                     value = cache.get(id_)
                     if field.per_company and value:
                         value = value.get(company)
-                    if value:
+                    if value and not (
+                        currency_field and transaction.rounded(currency_field, id_, value) == value
+                    ):
                         found.setdefault(id_, []).append((field, id_, value))
             by_currency: dict[Any, list[tuple[f.Field[Any], Any, float]]] = {}
-            for record in records.browse(found):
+            # the batch these come from: the currency of a line is often that of its order
+            for record in records.browse(found).with_prefetch(self._prefetch_ids):
                 currency = record[currency_name]
                 if currency:
                     by_currency.setdefault(currency, []).extend(found[record._ids[0]])
             for currency, items in by_currency.items():
                 rounded = currency._round_amounts([value for _field, _id, value in items])
+                transaction.places[currency.id] = currency._amount_places()
                 for (field, id_, before), value in zip(items, rounded, strict=True):
                     if value == before:
                         continue

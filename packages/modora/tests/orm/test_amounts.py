@@ -19,6 +19,10 @@ class Currency(models.Model):
     def _round_amounts(self, values):
         return [round(value, self.places) for value in values]
 
+    @api.private
+    def _amount_places(self):
+        return None  # its own way of rounding
+
 
 class Invoice(models.Model):
     _name = "test.invoice"

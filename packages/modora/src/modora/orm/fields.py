@@ -567,13 +567,23 @@ class Field[T]:
         if protected and all(id_ in protected for id_ in ids):
             # assignment from a compute method: cache it, write it at flush
             cache_value = self.convert_to_cache(value, records, validate=False)
+            unknown = False
+            if self.type == "monetary" and cache_value and records._name in records.pool.amounts:
+                # rounded now: the method may read it back
+                currency = records.pool.amount_currency.get(self)
+                rounded = (
+                    transaction.rounded(currency, ids[0], cache_value)
+                    if currency is not None and len(ids) == 1 else None
+                )  # fmt: skip
+                unknown = rounded is None
+                cache_value = cache_value if rounded is None else rounded
             field_cache = transaction.cache[self]
             for id_ in ids:
                 field_cache[id_] = cache_value
             if self.column:
                 transaction.dirty[self].update(id_ for id_ in ids if type(id_) is int)
-            if self.type == "monetary" and cache_value and records._name in records.pool.amounts:
-                records._round_amounts((self.name,))  # now: the method may read it back
+            if unknown:
+                records._round_amounts((self.name,))
             return
         new = [id_ for id_ in ids if type(id_) is not int]
         if new:

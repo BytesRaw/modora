@@ -9,9 +9,8 @@ as long as rates of one company share it; a company normally gives its own curre
 
 from __future__ import annotations
 
-import math
 from datetime import date
-from decimal import ROUND_HALF_UP, Decimal
+from decimal import Decimal
 from typing import Any
 
 import sqlalchemy as sa
@@ -19,6 +18,7 @@ import sqlalchemy as sa
 from modora import ui, view
 from modora.exceptions import ValidationError
 from modora.orm import api, fields, models
+from modora.tools.rounding import round_half_up, round_to_step
 
 _NBSP = "\N{NO-BREAK SPACE}"  # keeps the symbol next to the amount
 
@@ -82,23 +82,24 @@ class Currency(models.Model):
         return self._round_amounts([amount])[0]
 
     @api.private
+    def _amount_places(self) -> int | None:
+        """The decimals amounts are rounded to; ``None`` when the step is another one."""
+        return None if self.rounding else self.decimal_places
+
+    def write(self, vals: Any) -> bool:  # type: ignore[override]
+        self.env.transaction.places.clear()
+        return super().write(vals)
+
+    @api.private
     def _round_amounts(self, values: list[float]) -> list[float]:
         """Each of ``values`` rounded to the currency's step, half away from zero. ``Monetary``
         fields are rounded with it."""
         self.ensure_one()
+        places = self._amount_places()
+        if places is not None:
+            return [round_half_up(value, places) for value in values]
         step = self._step()
-        places = None if self.rounding else self.decimal_places
-        result = []
-        for value in values:
-            if not math.isfinite(value) or (places is not None and round(value, places) == value):
-                result.append(value)  # already rounded: nearly every amount
-                continue
-            # 3 * 1.005 is 3.0149999999999997: the digits a float does not hold are noise, and
-            # would round a half down
-            text = format(value, ".15g") if abs(value) < 1e12 else str(value)
-            units = (Decimal(text) / step).quantize(Decimal(1), rounding=ROUND_HALF_UP)
-            result.append(float(units * step))
-        return result
+        return [round_to_step(value, step) for value in values]
 
     @api.private
     def is_zero(self, amount: float) -> bool:

@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING, Any, Literal, overload
 
 from modora.exceptions import MissingError
 from modora.orm.events import Pending
+from modora.tools.rounding import round_half_up
 
 if TYPE_CHECKING:
     from modora.db import Cursor
@@ -87,6 +88,8 @@ class Transaction:
       written since the last flush (:meth:`BaseModel._track_changes`),
     * ``trace``: when a list, every ``(kind, model, ids)`` created, written or deleted is added
       to it (what trying a script shows),
+    * ``places[currency id]``: the decimals of the currencies that amounts were rounded to
+      (``None``: another step), for :meth:`rounded`,
     * ``events``: model events not written to ``sys_event`` yet (:mod:`modora.orm.events`).
     """
 
@@ -100,6 +103,7 @@ class Transaction:
         self.protected: defaultdict[Field[Any], set[Any]] = defaultdict(set)
         self.access_cache: dict[tuple[Any, ...], Any] = {}
         self.tracking: dict[str, dict[int, tuple[int, dict[str, Any]]]] = {}
+        self.places: dict[Any, int | None] = {}
         self.events = Pending()
         self.trace: list[tuple[str, str, tuple[Any, ...]]] | None = None
 
@@ -121,7 +125,18 @@ class Transaction:
         self.protected.clear()
         self.access_cache.clear()
         self.tracking.clear()
+        self.places.clear()
         self.events = Pending()
+
+    def rounded(self, currency: Field[Any], id_: Any, value: float) -> float | None:
+        """``value`` rounded to the currency that the field ``currency`` of record ``id_``
+        names, by dictionary lookups only (there are many amounts); ``None`` when they do not
+        tell."""
+        pending = self.tocompute.get(currency)
+        if pending and id_ in pending:
+            return None
+        places = self.places.get(self.cache[currency].get(id_))
+        return None if places is None else round_half_up(value, places)
 
     def invalidate(self, fields: Any = None, ids: Any = None) -> None:
         """Drop cached values of ``fields`` (all if None) for ``ids`` (all if None).
