@@ -4,7 +4,9 @@
 A turn runs as a job (``ai.run._job_turn``). It never holds a database transaction while the
 model works: each step (load the conversation, run a tool, store an answer, push streamed
 text over the bus) opens a cursor, commits and closes it, and the model is called between
-steps. Tools run as the user, through the same entry point as RPC (:mod:`modora.addons.ai.tools`).
+steps. A step that conflicts with another transaction is run again, like a request; the model
+is not asked again. Tools run as the user, through the same entry point as RPC
+(:mod:`modora.addons.ai.tools`).
 A tool marked ``confirm`` is not run: it becomes a pending ``ai.action`` and the turn stops
 until the user approves or declines every pending action of the turn; a new job then runs the
 approved ones and continues. Limits per turn (model calls, tool calls, time) and the budgets
@@ -13,11 +15,13 @@ are checked before each model call.
 
 from __future__ import annotations
 
+import copy
 import logging
+import random
 import time
 import traceback
-from collections.abc import Iterator
-from contextlib import contextmanager
+from collections.abc import Callable
+from dataclasses import dataclass
 from typing import Any
 
 from modora.addons.ai.tools import AiTool
@@ -32,7 +36,9 @@ from modora.ai import (
     ToolResult,
     Usage,
 )
+from modora.db.errors import is_retryable
 from modora.exceptions import UserError
+from modora.jobs import CONFLICT_RETRIES
 from modora.orm import Environment
 from modora.tools import json as fast_json
 
@@ -46,6 +52,23 @@ PUSH_INTERVAL = 0.25
 MAX_RESULT = 20_000
 DECLINED = "The user declined this action; it was not run."
 NOT_RUN = "Not run: the conversation moved on."
+
+
+@dataclass
+class _Turn:
+    """What a turn needs from the database before the model is first asked."""
+
+    chat_id: int
+    client: Any
+    model_id: str
+    max_output: int
+    system: str
+    context: dict[str, Any]
+    tools: list[AiTool]
+    limits: dict[str, int]
+    steps: int
+    calls: int
+    duration: float
 
 
 class Agent:
@@ -66,29 +89,37 @@ class Agent:
         self.started = time.monotonic()
 
     # ------------------------------------------------------------ transactions
-    @contextmanager
-    def step(self, su: bool = False) -> Iterator[Environment]:
-        """A short transaction as the user (``su``: as the superuser, for the run's own
-        records), committed when the block ends."""
+    def step[T](self, work: Callable[[Environment], T], su: bool = False) -> T:
+        """Run ``work(env)`` in a short transaction as the user (``su``: as the superuser, for
+        the run's own records), commit it and return its result.
+
+        When it conflicts with another transaction (a lock, a concurrent update), it is rolled
+        back and run again, up to :data:`~modora.jobs.CONFLICT_RETRIES` times with random
+        backoff, like a request: ``work`` changes nothing but the database."""
         if self.cursor is not None:
             with self.cursor.savepoint():
-                yield Environment(self.cursor, self.uid, self.context, su=su)
-            return
-        cr = self.registry.cursor()
-        try:
-            yield Environment(cr, self.uid, self.context, su=su)
-            cr.commit()
-        except BaseException:
-            cr.rollback()
-            raise
-        finally:
-            cr.close()
+                return work(Environment(self.cursor, self.uid, self.context, su=su))
+        attempt = 0
+        while True:
+            cr = self.registry.cursor()
+            try:
+                result = work(Environment(cr, self.uid, self.context, su=su))
+                cr.commit()
+                return result
+            except BaseException as exc:
+                cr.rollback()
+                if not is_retryable(exc) or attempt >= CONFLICT_RETRIES:
+                    raise
+                attempt += 1
+                _logger.info("Ora: run %s: %s, retry %d", self.run_id, type(exc).__name__, attempt)
+            finally:
+                cr.close()
+            time.sleep(random.uniform(0, min(0.05 * 2**attempt, 1.0)))
 
     def push(self, kind: str, payload: dict[str, Any]) -> None:
         """Send ``ai.chat/<kind>`` to the user's browser (its own short transaction)."""
-        with self.step(su=True) as env:
-            env["sys.bus"]._send(f"user:{self.uid}", f"ai.chat/{kind}",
-                                 {"run_id": self.run_id, **payload})  # fmt: skip
+        self.step(lambda env: env["sys.bus"]._send(
+            f"user:{self.uid}", f"ai.chat/{kind}", {"run_id": self.run_id, **payload}), su=True)  # fmt: skip
 
     # ------------------------------------------------------------ the turn
     def run(self) -> str:
@@ -107,53 +138,30 @@ class Agent:
             return "error"
 
     def _run(self) -> str:
-        with self.step(su=True) as env:
-            run = env["ai.run"].browse(self.run_id)
-            if run.outcome not in ("running", "waiting"):
-                return run.outcome
-            chat = run.chat_id
-            if not chat:
-                raise UserError("The run has no chat.")
-            llm = run.llm_id.with_env(env(su=False))
-            llm._check_allowed()
-            client = llm._provider()._client()
-            model_id, max_output = llm.sudo().model_id, llm.sudo().max_output
-            system = chat._system_prompt()
-            self.context = {**self.context, **chat._turn_context()}
-            tool_list = chat._turn_tools(env(su=False, context=self.context)["ai.toolbox"]._tools())
-            limits = {key: _int(env["sys.config"].get_param(key), default)
-                      for key, default in LIMITS.items()}  # fmt: skip
-            steps, calls = run.steps, len(run.tool_calls or [])
-            elapsed = run.duration
-            chat_id = chat.id
+        loaded = self.step(self._load, su=True)
+        if isinstance(loaded, str):
+            return loaded
+        self.context = loaded.context
+        client, tool_list, limits, chat_id = (
+            loaded.client, loaded.tools, loaded.limits, loaded.chat_id)  # fmt: skip
+        steps, calls = loaded.steps, loaded.calls
         tools = {tool.name: tool for tool in tool_list}
         # a turn continued after approvals: run what was approved, then go on
         if not self._resolve_actions(tools):
             return "waiting"
         while True:
-            used = elapsed + time.monotonic() - self.started
+            used = loaded.duration + time.monotonic() - self.started
             if steps >= limits["ai.max_steps"] or used >= limits["ai.max_turn_seconds"]:
                 return self.finish("limit", answer="I stopped here: this turn reached its "
                                    "limit of steps or time. Ask me to continue if needed.")  # fmt: skip
-            with self.step() as env:
-                env["ai.budget"]._check()
-                chat = env["ai.chat"].browse(chat_id).sudo()
-                history = chat._history()
-                chat._tell_working()
-            request = Request(model_id, history, system=system,
+            history = self.step(lambda env: self._prepare(env, chat_id))
+            request = Request(loaded.model_id, history, system=loaded.system,
                               tools=[tool.spec() for tool in tool_list],
-                              max_tokens=min(max_output or 8192, 16_384))  # fmt: skip
+                              max_tokens=min(loaded.max_output or 8192, 16_384))  # fmt: skip
             response = self.ask(client, request)
             steps += 1
             message = response.message
-            with self.step(su=True) as env:
-                run = env["ai.run"].browse(self.run_id)
-                run._add_usage(response.usage, steps=1)
-                stored = env["ai.chat.message"].create({
-                    "chat_id": chat_id, "role": "assistant", "content": message.text,
-                    "parts": message.to_json(), "run_id": self.run_id,
-                })  # fmt: skip
-                stored_id = stored.id
+            stored_id = self.store_answer(chat_id, response)
             self.push("message", {"chat_id": chat_id, "message_id": stored_id})
             if not message.tool_calls:
                 outcome = "done" if response.stop_reason != "error" else "error"
@@ -166,18 +174,72 @@ class Agent:
             results, pending = self.call_tools(chat_id, message.tool_calls, tools)
             self.store_results(chat_id, message.tool_calls, results)
             if pending:
-                with self.step(su=True) as env:
-                    env["ai.run"].browse(self.run_id).outcome = "waiting"
-                    chat = env["ai.chat"].browse(chat_id)
-                    if chat._answers_elsewhere():
-                        summaries = env["ai.action"].browse(pending).mapped("summary")
-                        chat._post_to_thread(
-                            "I need your approval first:\n"
-                            + "\n".join(summaries)
-                            + f"\nApprove or decline it in {chat._ora_name()} (top bar)."
-                        )
-                self.push("action", {"chat_id": chat_id, "action_ids": pending})
+                self.wait_for(chat_id, pending)
                 return "waiting"
+
+    def _load(self, env: Environment) -> _Turn | str:
+        """What the turn needs from the database, or the outcome of a run already over."""
+        run = env["ai.run"].browse(self.run_id)
+        if run.outcome not in ("running", "waiting"):
+            return run.outcome
+        chat = run.chat_id
+        if not chat:
+            raise UserError("The run has no chat.")
+        llm = run.llm_id.with_env(env(su=False))
+        llm._check_allowed()
+        context = {**self.context, **chat._turn_context()}
+        return _Turn(
+            chat_id=chat.id,
+            client=llm._provider()._client(),
+            model_id=llm.sudo().model_id,
+            max_output=llm.sudo().max_output,
+            system=chat._system_prompt(),
+            context=context,
+            tools=chat._turn_tools(env(su=False, context=context)["ai.toolbox"]._tools()),
+            limits={key: _int(env["sys.config"].get_param(key), default)
+                    for key, default in LIMITS.items()},
+            steps=run.steps,
+            calls=len(run.tool_calls or []),
+            duration=run.duration,
+        )  # fmt: skip
+
+    def _prepare(self, env: Environment, chat_id: int) -> list[Message]:
+        """The conversation to send to the model, once the budgets allow another call."""
+        env["ai.budget"]._check()
+        chat = env["ai.chat"].browse(chat_id).sudo()
+        history = chat._history()
+        chat._tell_working()
+        return history
+
+    def store_answer(self, chat_id: int, response: Any) -> int:
+        """Store the model's answer and what it used; returns the id of the message."""
+        message = response.message
+
+        def store(env: Environment) -> int:
+            env["ai.run"].browse(self.run_id)._add_usage(response.usage, steps=1)
+            return env["ai.chat.message"].create({
+                "chat_id": chat_id, "role": "assistant", "content": message.text,
+                "parts": message.to_json(), "run_id": self.run_id,
+            }).id  # fmt: skip
+
+        return self.step(store, su=True)
+
+    def wait_for(self, chat_id: int, pending: list[int]) -> None:
+        """Let the run wait until the user has decided about the ``pending`` actions."""
+
+        def wait(env: Environment) -> None:
+            env["ai.run"].browse(self.run_id).outcome = "waiting"
+            chat = env["ai.chat"].browse(chat_id)
+            if chat._answers_elsewhere():
+                summaries = env["ai.action"].browse(pending).mapped("summary")
+                chat._post_to_thread(
+                    "I need your approval first:\n"
+                    + "\n".join(summaries)
+                    + f"\nApprove or decline it in {chat._ora_name()} (top bar)."
+                )
+
+        self.step(wait, su=True)
+        self.push("action", {"chat_id": chat_id, "action_ids": pending})
 
     def ask(self, client: Any, request: Request) -> Any:
         """Call the model (no transaction open), pushing the text as it comes."""
@@ -198,8 +260,9 @@ class Agent:
             self.push("delta", {"text": "".join(buffer)})
         if response is None:
             raise ProviderError("the model's answer ended early", retryable=True)
-        with self.step(su=True) as env:
-            env["ai.run"].browse(self.run_id)._add_usage(Usage(), time.monotonic() - started)
+        duration = time.monotonic() - started
+        self.step(lambda env: env["ai.run"].browse(self.run_id)._add_usage(Usage(), duration),
+                  su=True)  # fmt: skip
         return response
 
     # ------------------------------------------------------------ tools
@@ -230,26 +293,30 @@ class Agent:
     def execute(self, call: ToolCall, tool: AiTool, action_id: int | None = None) -> ToolResult:
         """Run a tool as the user in a transaction of its own (rolled back if it fails)."""
         started = time.monotonic()
+
+        def use(env: Environment) -> tuple[Any, str]:
+            value = tool.run(env, copy.deepcopy(call.arguments))
+            content = _as_text(value)
+            if action_id is not None:
+                action = env(su=True)["ai.action"].browse(action_id)
+                action.write({"state": "done", "result": content[:2000]})
+                audit(env, {"event": "ai", "model": call.arguments.get("model"),
+                            "description": f"Ora: {action.summary or call.name}"[:500],
+                            "values": {"via": "ai", "tool": call.name,
+                                       "arguments": call.arguments}})  # fmt: skip
+            return value, content
+
         try:
-            with self.step() as env:
-                value = tool.run(env, dict(call.arguments))
-                content = _as_text(value)
-                if action_id is not None:
-                    env(su=True)["ai.action"].browse(action_id).write(
-                        {"state": "done", "result": content[:2000]})  # fmt: skip
-                    action = env(su=True)["ai.action"].browse(action_id)
-                    self.changed.add(str(call.arguments.get("model") or tool.model or ""))
-                    audit(env, {"event": "ai", "model": call.arguments.get("model"),
-                                "description": f"Ora: {action.summary or call.name}"[:500],
-                                "values": {"via": "ai", "tool": call.name,
-                                           "arguments": call.arguments}})  # fmt: skip
+            value, content = self.step(use)
         except Exception as exc:  # the model is told, and may try otherwise
             error = str(exc) or type(exc).__name__
             if action_id is not None:
-                with self.step(su=True) as env:
-                    env["ai.action"].browse(action_id).write({"state": "failed", "result": error})
+                self.step(lambda env: env["ai.action"].browse(action_id).write(
+                    {"state": "failed", "result": error}), su=True)  # fmt: skip
             self.log(call, error=error, duration=time.monotonic() - started, action_id=action_id)
             return ToolResult(call.id, call.name, error, is_error=True)
+        if action_id is not None:
+            self.changed.add(str(call.arguments.get("model") or tool.model or ""))
         self.log(call, result=content, duration=time.monotonic() - started, action_id=action_id)
         if call.name == "open_record" and isinstance(value, dict) and value.get("open"):
             self.push("open", {"url": value["open"]})  # the client opens it
@@ -257,23 +324,24 @@ class Agent:
 
     def propose(self, chat_id: int, call: ToolCall, tool: AiTool) -> tuple[int, str | None]:
         """Create the pending action of a tool call that needs approval."""
+        preview = tool.preview
         try:
-            with self.step() as env:
-                summary = tool.preview(env, dict(call.arguments)) if tool.preview else (
-                    f"{call.name}: {fast_json.dumps(call.arguments).decode()}")  # fmt: skip
+            summary = (
+                self.step(lambda env: preview(env, copy.deepcopy(call.arguments)))
+                if preview
+                else f"{call.name}: {fast_json.dumps(call.arguments).decode()}"
+            )
         except Exception as exc:  # an impossible change is refused at once
             return 0, str(exc) or type(exc).__name__
-        with self.step(su=True) as env:
-            action = env["ai.action"].create({
-                "run_id": self.run_id, "chat_id": chat_id, "user_id": self.uid,
-                "tool": call.name, "call_id": call.id, "arguments": call.arguments,
-                "summary": summary,
-            })  # fmt: skip
-            return action.id, None
+        values = {"run_id": self.run_id, "chat_id": chat_id, "user_id": self.uid,
+                  "tool": call.name, "call_id": call.id, "arguments": call.arguments,
+                  "summary": summary}  # fmt: skip
+        return self.step(lambda env: env["ai.action"].create(values).id, su=True), None
 
     def _resolve_actions(self, tools: dict[str, AiTool]) -> bool:
         """Run approved actions and answer declined ones; ``False`` while one waits."""
-        with self.step(su=True) as env:
+
+        def decided(env: Environment) -> tuple[int, list[Any]] | bool:
             actions = env["ai.action"].search(
                 [("run_id", "=", self.run_id), ("state", "in", ["pending", "approved", "declined"])]
             )
@@ -281,48 +349,51 @@ class Agent:
                 return True
             if "pending" in actions.mapped("state"):
                 return False
-            todo = [(a.id, a.state, a.call_id, a.tool, dict(a.arguments or {})) for a in actions]
-            chat_id = actions[0].chat_id.id
             env["ai.run"].browse(self.run_id).outcome = "running"
+            return actions[0].chat_id.id, [
+                (a.id, a.state, a.call_id, a.tool, dict(a.arguments or {})) for a in actions]  # fmt: skip
+
+        found = self.step(decided, su=True)
+        if isinstance(found, bool):
+            return found
+        chat_id, todo = found
         results: dict[str, ToolResult] = {}
         for action_id, state, call_id, name, arguments in todo:
             call = ToolCall(call_id, name, arguments)
             tool = tools.get(name)
             if state == "declined":
                 results[call_id] = ToolResult(call_id, name, DECLINED, is_error=True)
-                with self.step(su=True) as env:
-                    env["ai.action"].browse(action_id).result = DECLINED
+                self.step(lambda env, id_=action_id: env["ai.action"].browse(id_).write(
+                    {"result": DECLINED}), su=True)  # fmt: skip
                 self.log(call, error="declined", action_id=action_id)
             elif tool is None:
                 results[call_id] = ToolResult(call_id, name, f"Unknown tool {name!r}.", True)
             else:
                 results[call_id] = self.execute(call, tool, action_id=action_id)
-        with self.step(su=True) as env:
-            env["ai.chat"].browse(chat_id)._complete_tool_results(results)
+        self.step(lambda env: env["ai.chat"].browse(chat_id)._complete_tool_results(results),
+                  su=True)  # fmt: skip
         return True
 
     def store_results(self, chat_id: int, calls: list[ToolCall],
                       results: dict[str, ToolResult]) -> None:  # fmt: skip
         """Store the results known so far (the others come once their actions are decided)."""
         parts = [results[call.id] for call in calls if call.id in results]
-        with self.step(su=True) as env:
-            env["ai.chat.message"].create({
-                "chat_id": chat_id, "role": "tool", "run_id": self.run_id,
-                "content": "\n".join(f"{p.name}: {p.content[:200]}" for p in parts),
-                "parts": Message("user", list(parts)).to_json(),
-            })  # fmt: skip
+        values = {"chat_id": chat_id, "role": "tool", "run_id": self.run_id,
+                  "content": "\n".join(f"{p.name}: {p.content[:200]}" for p in parts),
+                  "parts": Message("user", list(parts)).to_json()}  # fmt: skip
+        self.step(lambda env: env["ai.chat.message"].create(values), su=True)
 
     def log(self, call: ToolCall, **values: Any) -> None:
         entry = {"tool": call.name, "arguments": call.arguments,
                  **{k: (v[:2000] if isinstance(v, str) else v) for k, v in values.items()
                     if v is not None}}  # fmt: skip
-        with self.step(su=True) as env:
-            env["ai.run"].browse(self.run_id)._log_tool_call(entry)
+        self.step(lambda env: env["ai.run"].browse(self.run_id)._log_tool_call(entry), su=True)
 
     # ------------------------------------------------------------ the end
     def finish(self, outcome: str, answer: str | None = None, error: str | None = None,
                trace: str | None = None) -> str:  # fmt: skip
-        with self.step(su=True) as env:
+
+        def end(env: Environment) -> int:
             run = env["ai.run"].browse(self.run_id)
             values: dict[str, Any] = {"outcome": outcome}
             if error:
@@ -342,7 +413,9 @@ class Agent:
                         said = f"I could not answer: {error}"
                     if said and outcome != "cancelled":
                         chat._post_to_thread(said)
-            chat_id = chat.id
+            return chat.id
+
+        chat_id = self.step(end, su=True)
         self.push("done", {"chat_id": chat_id, "outcome": outcome, "error": error,
                            "changed": sorted(m for m in self.changed if m)})  # fmt: skip
         return outcome

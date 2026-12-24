@@ -10,10 +10,12 @@ import weakref
 import pytest
 import sqlalchemy as sa
 
+from modora.addons.ai import tools as tools_module
 from modora.addons.ai.models.provider import AiProvider
+from modora.addons.ai.models.run import AiRun
 from modora.ai import FakeProvider, Message, ToolCall
 from modora.db import cursor as cursor_module
-from modora.jobs import JobRunner
+from modora.jobs import CONFLICT_RETRIES, JobRunner
 from modora.modules import Registries
 from modora.orm import Environment
 
@@ -150,3 +152,77 @@ def test_a_turn_holds_no_transaction_while_the_model_works(registry, runner, mod
     request = fake.requests[-1]
     [result] = request.messages[-1].tool_results
     assert result.is_error == (decision == "decline")
+
+
+def conflict(monkeypatch, registry, owner, name, statement, times=1):
+    """Let another transaction write between what a step reads and what it writes, the first
+    ``times`` times ``owner.name`` is called with a cursor's environment or records."""
+    original = getattr(owner, name)
+    called: list[str] = []
+
+    def wrapper(target, *args, **kwargs):
+        called.append(name)
+        if len(called) <= times:
+            env = getattr(target, "env", target)
+            env.cr.execute(sa.select(sa.func.count()).select_from(statement.table))
+            with registry.cursor() as other:
+                other.execute(statement)
+        return original(target, *args, **kwargs)
+
+    monkeypatch.setattr(owner, name, wrapper)
+    monkeypatch.setattr("modora.addons.ai.agent.time.sleep", lambda _seconds: None)
+    return called
+
+
+def test_a_step_that_meets_another_write_runs_again(registry, runner, model, monkeypatch):
+    """Storing an answer is tried again; the model, already paid for, is not asked again."""
+    _, seen, load = model
+    _, demo = setup(registry, "step@acme.example")
+    load("Hello.")
+    cr, env = as_user(registry, demo)
+    with cr:
+        run_id = env["ai.chat"].create({}).send("Hi")["run_id"]
+    table = registry["ai.run"]._sa_table
+    called = conflict(monkeypatch, registry, AiRun, "_add_usage",
+                      sa.update(table).where(table.c.id == run_id).values(purpose="other"))  # fmt: skip
+    assert runner.run_pending() == 1
+
+    assert len(called) == 3 and len(seen) == 1  # the time and the usage, one of them twice
+    with registry.cursor() as cr:
+        run = Environment(cr, 1, {}, su=True)["ai.run"].browse(run_id)
+        assert (run.outcome, run.steps) == ("done", 1) and not run.error
+        assert run.purpose == "other"  # what the other transaction wrote is kept
+        answers = run.chat_id.message_ids.filtered(lambda m: m.role == "assistant")
+        assert answers.mapped("content") == ["Hello."]
+
+
+@pytest.mark.parametrize("times", [1, 100])
+def test_a_tool_that_meets_another_write_runs_again(registry, runner, model, monkeypatch, times):
+    """An approved change is made once; the model is told when it could not be made at all."""
+    fake, _, load = model
+    contact_id, demo = setup(registry, "tool@acme.example")
+    load(Message.assistant(calls(contact_id)[1]), "All done.")
+    cr, env = as_user(registry, demo)
+    with cr:
+        run_id = env["ai.chat"].create({}).send("Update Acme's email")["run_id"]
+    assert runner.run_pending() == 1
+    cr, env = as_user(registry, demo)
+    with cr:
+        env["ai.action"].search([("run_id", "=", run_id)]).approve()
+    table = registry["contact.contact"]._sa_table
+    called = conflict(monkeypatch, registry, tools_module, "call",
+                      sa.update(table).where(table.c.id == contact_id).values(phone="123"), times)  # fmt: skip
+    assert runner.run_pending() == 1
+
+    assert len(called) == (2 if times == 1 else 1 + CONFLICT_RETRIES)
+    with registry.cursor() as cr:
+        env = Environment(cr, 1, {}, su=True)
+        run = env["ai.run"].browse(run_id)
+        contact = env["contact.contact"].browse(contact_id)
+        assert run.outcome == "done" and contact.phone == "123"
+        assert len(run.tool_calls) == 2  # proposed, then run: logged once
+        [action] = env["ai.action"].search([("run_id", "=", run_id)])
+        assert (action.state, contact.email) == (
+            ("done", "new@acme.example") if times == 1 else ("failed", "tool@acme.example"))  # fmt: skip
+    [result] = fake.requests[-1].messages[-1].tool_results
+    assert result.is_error == (times != 1)
