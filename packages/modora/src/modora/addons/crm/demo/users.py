@@ -4,5 +4,5 @@
 from modora.data import Command, record, ref
 
 RECORDS = [
-    record("base.user_demo", "auth.user", group_ids=[Command.link(ref("crm.group_all"))]),
+    record("base.user_demo", "auth.user", group_ids=[Command.link(ref("crm.group_all"))]),  # type: ignore[arg-type]
 ]

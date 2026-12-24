@@ -13,6 +13,6 @@ RECORDS = [
         password="demo",
         company_id=ref("main_company"),
         company_ids=[Command.set([ref("main_company")])],
-        group_ids=[Command.link(ref("group_user"))],  # added: an upgrade keeps other groups
+        group_ids=[Command.link(ref("group_user"))],  # type: ignore[arg-type]  # (keeps others)
     ),
 ]
