@@ -61,6 +61,31 @@ jobs:
       - run: uv sync --frozen ${{ endsWith(matrix.python, 't') && '--no-install-package orjson' || '' }}
       - run: uv run --frozen --no-sync pytest -n auto --cov --cov-report=term
 
+  # A database of the last release (PyPI) with contacts, messages, files and orders upgrades to
+  # this version and keeps every record.
+  upgrade:
+    name: upgrade a 0.1 database (SQLite, PostgreSQL)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: modora
+          POSTGRES_PASSWORD: modora
+          POSTGRES_DB: modora_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U modora" --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.0
+        with:
+          python-version: "3.14"
+      - run: git fetch --depth 1 origin tag v0.1.0
+      - run: uv sync --frozen
+      - run: uv run --frozen python tools/upgrade_check.py
+      - run: uv run --frozen python tools/upgrade_check.py --pg-url postgresql://modora:modora@localhost:5432/modora_test
+
   frontend:
     name: web client (types, unit tests, build)
     runs-on: ubuntu-latest

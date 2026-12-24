@@ -6,8 +6,8 @@ PostgreSQL in a second container, it is a complete installation.
 ## The image
 
 ```text
-ghcr.io/bytesraw/modora:0.1.0     a release
-ghcr.io/bytesraw/modora:0.1       the latest release of a minor series
+ghcr.io/bytesraw/modora:0.2.0     a release
+ghcr.io/bytesraw/modora:0.2       the latest release of a minor series
 ghcr.io/bytesraw/modora:latest    the latest release
 ```
 
