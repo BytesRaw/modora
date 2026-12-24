@@ -6,7 +6,8 @@ import sqlalchemy as sa
 
 from modora import fields, models
 from modora.orm import Environment, Registry
-from modora.orm.schema import drop_columns, drop_tables
+from modora.orm.duplicates import _sql_key, records_by_key
+from modora.orm.schema import _index_names, drop_columns, drop_tables
 
 
 class Owner(models.Model):
@@ -129,3 +130,54 @@ def test_sqlite_rebuild_keeps_foreign_keys_enforced(database):
     with database.engine.connect() as conn:
         assert conn.exec_driver_sql("PRAGMA foreign_keys").scalar() == 1
         assert not conn.exec_driver_sql("PRAGMA foreign_key_check").fetchall()
+
+
+class Person(models.Model):
+    _name = "inv.person"
+    _duplicate_keys = {"email": "email", "phone": "phone", "name": "name"}  # noqa: RUF012
+
+    name = fields.Char()
+    email = fields.Char()
+    phone = fields.Char()
+    active = fields.Boolean(default=True)
+
+
+def index_names(registry: Registry) -> set[str]:
+    with registry.cursor() as cr:
+        return _index_names(cr, sa.inspect(cr.connection), "inv_person")
+
+
+def plan(env: Environment, statement: sa.Select) -> str:
+    """How the database answers ``statement`` when scanning the table is no option."""
+    sqlite = env.cr.dialect == "sqlite"
+    if not sqlite:
+        env.cr.execute(sa.text("SET LOCAL enable_seqscan = off"))
+    text = statement.compile(env.cr.connection, compile_kwargs={"literal_binds": True})
+    explain = "EXPLAIN QUERY PLAN " if sqlite else "EXPLAIN "
+    return "\n".join(str(row) for row in env.cr.execute(sa.text(f"{explain}{text}")).all())
+
+
+def test_keys_of_duplicates_are_indexed(database):
+    registry = Registry(database, [Person])
+    registry.sync_schema()
+    keys = {"inv_person__email_key_index", "inv_person__phone_key_index"}
+    assert keys <= index_names(registry)
+    assert registry.sync_schema() == []  # found again, though they are on expressions
+    with registry.cursor() as cr:
+        env = Environment(cr, 1, {}, su=True)
+        people = env["inv.person"]
+        old = people.create({"email": "ada@x.example", "active": False})
+        ada = people.create({"email": " Ada@X.example "})
+        bob = people.create({"phone": "+1 (202) 555-0100"})
+        assert records_by_key(people, "email", ["ADA@x.example", "no@x.example", None]) == {
+            "ada@x.example": [ada.id, old.id]  # active ones first
+        }
+        assert records_by_key(people, "phone", ["+12025550100"]) == {"+12025550100": [bob.id]}
+        assert records_by_key(people, "email", [""]) == {}
+        table = people._sa_table
+        for kind, value in (("email", "ada@x.example"), ("phone", "+12025550100")):
+            found = sa.select(table.c.id).where(_sql_key(kind, table.c[kind]).in_([value]))
+            assert f"inv_person__{kind}_key_index" in plan(env, found)
+    with registry.cursor() as cr:  # the index goes with its column
+        drop_columns(cr, "inv_person", ["phone"])
+    assert index_names(registry) & keys == {"inv_person__email_key_index"}

@@ -27,6 +27,7 @@ import sqlalchemy as sa
 from modora.db import Cursor, Database
 from modora.orm import events
 from modora.orm import fields as f
+from modora.orm.duplicates import INDEXED, key_index
 from modora.orm.environment import SUPERUSER_ID, Environment
 from modora.orm.models import (
     MAGIC_FIELDS,
@@ -435,6 +436,10 @@ class Registry(Mapping[str, type[BaseModel]]):
             if where:
                 kwargs = {"sqlite_where": sa.text(where), "postgresql_where": sa.text(where)}
             sa.Index(name, *(table.c[c] for c in column_names), unique=unique, **kwargs)
+        for name, kind in cls._duplicate_keys.items():
+            field = cls._fields.get(name)
+            if kind in INDEXED and field is not None and field.column:
+                key_index(ident(f"{table_name}__{name}_key_index"), kind, table.c[name])
         searched = tuple(cls._search_fields)
         for name in searched:
             field = cls._fields.get(name)

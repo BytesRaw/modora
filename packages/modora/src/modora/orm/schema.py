@@ -266,9 +266,7 @@ def _alter_table(
 
 
 def _sync_indexes(cr: Cursor, inspector: Any, table: sa.Table) -> None:
-    existing = {
-        index["name"]: index for index in inspector.get_indexes(table.name) if index.get("name")
-    }
+    existing = _index_names(cr, inspector, table.name)
     declared = {index.name: index for index in table.indexes}
     for name, index in declared.items():
         if name not in existing:
@@ -280,6 +278,41 @@ def _sync_indexes(cr: Cursor, inspector: Any, table: sa.Table) -> None:
             and str(name).endswith("_index")
         ):
             cr.execute(DropIndex(sa.Index(name, table.c.id)))
+
+
+def _index_names(cr: Cursor, inspector: Any, table_name: str) -> set[str]:
+    """The names of a table's indexes, those on expressions included (SQLAlchemy does not
+    reflect them on SQLite)."""
+    if cr.dialect == "sqlite":
+        return {name for name, _sql in _sqlite_indexes(cr, table_name)}
+    return {index["name"] for index in inspector.get_indexes(table_name) if index.get("name")}
+
+
+def _sqlite_indexes(cr: Cursor, table_name: str) -> list[tuple[str, str]]:
+    """``(name, CREATE INDEX statement)`` of the indexes made on a table."""
+    master = sa.table("sqlite_master", sa.column("name"), sa.column("sql"), sa.column("type"),
+                      sa.column("tbl_name"))  # fmt: skip
+    stmt = sa.select(master.c.name, master.c.sql).where(
+        master.c.type == "index", master.c.tbl_name == table_name, master.c.sql.is_not(None)
+    )
+    return [(row.name, row.sql) for row in cr.execute(stmt).all()]
+
+
+def _indexes_on(cr: Cursor, inspector: Any, table_name: str, columns: Iterable[str]) -> list[str]:
+    """The names of a table's indexes that use one of ``columns``, in an expression or not."""
+    wanted = set(columns)
+    if cr.dialect == "sqlite":
+        return [
+            name for name, sql in _sqlite_indexes(cr, table_name)
+            if any(re.search(rf"\b{re.escape(c)}\b", sql.partition("(")[2]) for c in wanted)
+        ]  # fmt: skip
+    found = []
+    for index in inspector.get_indexes(table_name):
+        text = " ".join(str(x) for x in index.get("expressions") or ())
+        used = {c for c in wanted if re.search(rf"\b{re.escape(c)}\b", text)}
+        if index.get("name") and (used or wanted & set(index["column_names"])):
+            found.append(index["name"])
+    return found
 
 
 def _has_nulls(cr: Cursor, table: sa.Table, column: str) -> bool:
@@ -449,12 +482,10 @@ def drop_columns(cr: Cursor, table_name: str, columns: Iterable[str]) -> list[st
     if not columns:
         return statements
     quoted = _quote(connection, table_name)
-    for index in inspector.get_indexes(table_name):
-        index_name = index.get("name")
-        if set(index["column_names"]) & set(columns) and index_name:
-            statement = f"DROP INDEX {_quote(connection, index_name)}"
-            cr.execute(sa.text(statement))
-            statements.append(statement)
+    for index_name in _indexes_on(cr, inspector, table_name, columns):
+        statement = f"DROP INDEX {_quote(connection, index_name)}"
+        cr.execute(sa.text(statement))
+        statements.append(statement)
     if connection.dialect.name == "postgresql":
         for column in columns:
             statement = f"ALTER TABLE {quoted} DROP COLUMN {_quote(connection, column)} CASCADE"

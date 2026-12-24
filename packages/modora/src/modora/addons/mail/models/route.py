@@ -41,6 +41,7 @@ from typing import Any
 from modora import ui, view
 from modora.exceptions import ValidationError
 from modora.orm import api, fields, models
+from modora.orm.duplicates import records_by_key
 from modora.tools.expr import ExpressionError, safe_eval
 
 _logger = logging.getLogger(__name__)
@@ -401,14 +402,9 @@ def _plain_addresses(values: Iterable[str]) -> list[str]:
 
 def find_contacts(env: Any, addresses: Iterable[str]) -> Any:
     """The contacts with one of ``addresses`` (case-insensitive, one query)."""
-    wanted = {a.lower() for a in addresses if a}
-    contacts = env["contact.contact"].sudo()
-    if not wanted:
-        return contacts.browse()
-    domain: list[Any] = ["|"] * (len(wanted) - 1)
-    domain += [("email", "=ilike", address) for address in sorted(wanted)]
-    found = contacts.with_context(active_test=False).search(domain)
-    return found.filtered(lambda c: (c.email or "").lower() in wanted)
+    contacts = env["contact.contact"].sudo().with_context(active_test=False)
+    found = records_by_key(contacts, "email", addresses)
+    return contacts.browse(sorted({id_ for ids in found.values() for id_ in ids}))
 
 
 def sender_contact(env: Any, msg: Message, create: bool = False) -> Any:

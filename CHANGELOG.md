@@ -36,6 +36,9 @@ public APIs and a patch version (0.x.y) only fixes bugs.
 - Actions with `target="new"` open in a dialog over the page, and a button answers
   `{"type": "close"}` to close it. The status bar shows a `Many2one` field (the records of its
   domain), the badge a `Boolean` one, and records with activities have `activity_summary`.
+- The `email` and `phone` keys of `_duplicate_keys` are indexed, and
+  `modora.orm.duplicates.records_by_key` finds the records of any number of addresses in one indexed
+  query. Incoming email finds its contacts that way.
 - **Attribution** (P14.1): the built-in `attribution` addon keeps campaigns, sources and channels, and
   a mixin that fills them from the `utm_*` parameters of an address or from the referrer.
 - `models.QueryModel`: a read-only model over a `SELECT`, for reports that join, union or aggregate

@@ -18,6 +18,7 @@ A model declares the fields that identify its records and how to compare them::
 from __future__ import annotations
 
 from collections import defaultdict
+from collections.abc import Iterable
 from typing import TYPE_CHECKING, Any
 
 import sqlalchemy as sa
@@ -53,13 +54,48 @@ def normalize(kind: str, value: Any) -> str | None:
 
 
 def _sql_key(kind: str, column: Any) -> Any:
-    """The SQL expression of :func:`normalize` (same rules on both databases)."""
+    """The SQL expression of :func:`normalize` (same rules on both databases). Its texts are
+    constants, not parameters: it is also what the index of a key is on (:func:`key_index`),
+    and a database only uses that index for the same expression."""
     if kind == "email":
         return sa.func.lower(sa.func.trim(column))
     expr = column if kind == "phone" else sa.func.lower(column)
     for junk in _PHONE_JUNK if kind == "phone" else _NAME_JUNK:
-        expr = sa.func.replace(expr, junk, "")
+        constant = sa.text("'" + junk.replace("'", "''") + "'")  # one of the marks above
+        expr = sa.func.replace(expr, constant, sa.text("''"))
     return expr
+
+
+INDEXED = ("email", "phone")
+"""The kinds whose keys are indexed (names have their trigrams)."""
+
+
+def key_index(name: str, kind: str, column: Any) -> sa.Index:
+    """The index on the keys of ``column`` (made with the model's table)."""
+    return sa.Index(name, _sql_key(kind, column))
+
+
+def records_by_key(model: BaseModel, kind: str, values: Iterable[Any]) -> dict[str, list[int]]:
+    """``{key: ids}`` of the records of ``model`` with one of ``values`` in a field of
+    ``_duplicate_keys`` of that ``kind``, whoever may see them, active ones first, else in the
+    order they were made. One query, answered by the index of the keys."""
+    wanted = sorted({key for value in values if (key := normalize(kind, value))})
+    names = [name for name, its in model._duplicate_keys.items() if its == kind]
+    if not wanted or not names:
+        return {}
+    model.flush_model(names)
+    table = model._sa_table
+    exprs = [_sql_key(kind, table.c[name]) for name in names]
+    stmt = sa.select(table.c.id, *(expr.label(f"k{i}") for i, expr in enumerate(exprs)))
+    stmt = stmt.where(sa.or_(*(expr.in_(wanted) for expr in exprs)))
+    order = [table.c.active.desc(), table.c.id] if "active" in table.c else [table.c.id]
+    keys = set(wanted)
+    found: dict[str, list[int]] = defaultdict(list)
+    for row in model.env.cr.execute(stmt.order_by(*order)).all():
+        for key in dict.fromkeys(row[1:]):
+            if key in keys:
+                found[key].append(row.id)
+    return dict(found)
 
 
 def has_trigrams(model: BaseModel) -> str | None:
