@@ -247,6 +247,7 @@ class Registry(Mapping[str, type[BaseModel]]):
                 "_name": name,
                 "_abstract": first._abstract,
                 "_transient": first._transient,
+                "_virtual": first._virtual,
                 "_definitions": tuple(defs[name]),
                 "_module": first.__dict__.get("_module") or module_of(first),
             }
@@ -275,8 +276,11 @@ class Registry(Mapping[str, type[BaseModel]]):
             for field in cls._fields.values():
                 field.setup_full(cls, self)
         for cls in models.values():
-            if not cls._abstract:
+            if not cls._abstract and not cls._virtual:
                 self._build_table(cls)
+        for cls in models.values():
+            if cls._virtual:
+                self._build_query(cls)
         for cls in models.values():
             self._setup_methods(cls)
             self._wrap_create(cls)
@@ -360,6 +364,16 @@ class Registry(Mapping[str, type[BaseModel]]):
             for name in names:
                 owners.setdefault(name, module)
         return owners
+
+    def _build_query(self, cls: type[BaseModel]) -> None:
+        """The query of a :class:`~modora.orm.models.QueryModel` in the place of its table."""
+        tables = {name: other.__dict__["_sa_table"] for name, other in self.models.items()
+                  if "_sa_table" in other.__dict__}  # fmt: skip
+        query = cls._query(tables).subquery(cls._table)  # type: ignore[attr-defined]
+        wanted = {"id", *(name for name, field in cls._fields.items() if field.column)}
+        if missing := wanted - set(query.c.keys()):
+            raise TypeError(f"{cls._name}: the query selects no {', '.join(sorted(missing))}")
+        cls._sa_table = query
 
     def _build_table(self, cls: type[BaseModel]) -> None:
         table_name = cls._table
@@ -493,7 +507,7 @@ class Registry(Mapping[str, type[BaseModel]]):
         relations: dict[str, list[f.Field[Any]]] = defaultdict(list)
         for cls in self.models.values():
             for field in cls._fields.values():
-                if not field.relational or not field.store or field.related:
+                if not field.relational or not field.store or field.related or cls._virtual:
                     continue
                 referencing[field.comodel_name].append(field)
                 if field.type == "one2many":

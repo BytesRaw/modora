@@ -1111,11 +1111,16 @@ class Many2one(_Relational):
         **_Relational._extra_attrs,
         "ondelete": None,
         "same_company": False,
+        "lanes": None,
     }
     ondelete: str
     same_company: bool
     """The linked record must belong to the record's company (or to none): checked in batch
     by ``create`` and ``write``. On a ``per_company`` field, to the current company."""
+    lanes: str | None
+    """Name of the method that gives the columns of a board grouped by this field: called with
+    the board's domain, it returns records of the comodel, each of which has its column, in
+    that order, also when no card is in it (the stages of a pipeline)."""
 
     def __init__(
         self, comodel_name: str | None = None, string: str | None = None, **kwargs: Any

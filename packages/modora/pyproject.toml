@@ -64,6 +64,7 @@ modora = "modora.cli:main"
 
 [project.entry-points."modora.addons"]
 agenda = "modora.addons.agenda"
+attribution = "modora.addons.attribution"
 discuss = "modora.addons.discuss"
 ai = "modora.addons.ai"
 discuss_ai = "modora.addons.discuss_ai"

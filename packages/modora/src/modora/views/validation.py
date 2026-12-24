@@ -223,9 +223,11 @@ class _Validator:
             if field.type != "selection" or not field.store:
                 raise self.fail(path, "progress is a stored selection field")
         if node.tag == "kanban" and "sum" in node.attrs:
-            field = self.field(model, node.attrs["sum"], path)
-            if field.type not in _NUMERIC or not field.store:
-                raise self.fail(path, "sum is a stored number field")
+            totals = node.attrs["sum"]
+            for name in totals if isinstance(totals, list) else [totals]:
+                field = self.field(model, name, path)
+                if field.type not in _NUMERIC or not field.store:
+                    raise self.fail(path, "sum is a stored number field, or a list of them")
         if node.tag == "calendar":
             self.calendar(node, model, path)
         if node.tag == "activity" and not hasattr(model, "activity_board"):

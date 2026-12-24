@@ -209,6 +209,7 @@ class ShopOrderLine(models.Model):
 | `models.Model` | yes | Persistent business objects |
 | `models.TransientModel` | yes, rows auto-vacuumed | Wizards and dialogs |
 | `models.AbstractModel` | no | Mixins and shared behaviour |
+| `models.QueryModel` | no, the rows of a `SELECT` | Read-only reports over other models (§5.8) |
 
 ### 4.3 Inheritance
 ```python
@@ -464,6 +465,7 @@ All of these are built in (§5.1).
 | `locale` | `locale.country`, `locale.country.state`, `locale.currency`, `locale.currency.rate` |
 | `contact` | `contact.contact` (companies and people: address, channels, tags, image, industry, tax id; a person's display name includes their company; companies form a hierarchy through `parent_id`), `contact.tag`, `contact.address.mixin` (address fields and the `_address_problems` validation hook), `contact.address` (delivery, billing, other), `contact.industry`, `contact.bank_account` (IBAN check), `contact.merge` (wizard); the Contacts app (kanban, list, form, search views, demo data) |
 | `mail` | `mail.message`, `mail.message.change`, `mail.follower`, `mail.activity`, `mail.activity.kind`, `mail.cadence` (+ steps), `mail.inbox`, `mail.route`, `mail.template`, the `mail.thread` mixin and the form `chatter` (§9.3) |
+| `attribution`, `crm` | §5.8 |
 | `agenda` | `agenda.event`, `agenda.attendee`, `agenda.series`, `agenda.feed`, `agenda.feed.link` (wizard): events of any record, invitations by email, repeated events and calendar feeds (§9.3.1) |
 | `discuss` | `discuss.room`, `discuss.member`, `discuss.message`, `discuss.reaction`, `discuss.reference`: team chat (§9.9) |
 | `discuss_ai` | no models of its own: `@Ora` in rooms and the `read_room` tool; installed by itself when `discuss` and `ai` both are |
@@ -551,6 +553,32 @@ Design choices that hold across these:
 - **AI as a client.** Ora acts with the signed-in user's rights through the public API surface only, and changes data or sends anything out only after the user approves (§9.8). Building without code means data (custom fields, rules), never generated code in a running server: Ora cannot write a script.
 - **Batch and query contracts** (§4.5, §11) apply to every new service: tracking, cadences, assignment, merge and automation work on recordsets with a constant number of queries per batch.
 - **CRM: one record from first contact to close.** A `crm.deal` starts in a pipeline's qualification stages instead of being converted from another record; stages have a kind (`open`, `won`, `lost`), so several pipelines with their own stages report the same way. Scores and assignments are explainable: each stores the factors or rule that produced it.
+
+### 5.8 CRM
+The built-in `crm` addon, with `attribution` beside it (P14). It declares what it uses of §5.6 and §9 (threads, activities, cadences, teams, schedules, merge, custom fields, automation, agenda) and adds only what selling needs. Three generic pieces came with it: **query models** (`models.QueryModel`: a read-only model whose rows are a `SELECT` given by `_query(tables)`, read as a subquery of every search, so reports that union or aggregate models get domains, access rules, pivots and dashboards without a database view), **lanes** (`Many2one(lanes="_method")`: the records that always have a column on a board, in order) and several totals per column (`ui.kanban(sum=[...])`).
+
+| Model | Holds |
+|---|---|
+| `attribution.campaign`, `.source`, `.channel`, `attribution.mixin` | Where a record came from: `utm_*` parameters or the referrer, matched by a normalised `key`, in at most two statements per kind for any number of entries |
+| `crm.pipeline`, `crm.pipeline.stage` | A pipeline has its own stages, currency, team and company. A stage has a kind (`open`, `won`, `lost`), a probability, a forecast category, a gate (required fields, a domain), a limit in days and a cadence |
+| `crm.deal` | One record from first contact to close: contact and organisation, owner and team, one-off and recurring value in its currency and in the company's, probability, expected close, labels, attribution, reason |
+| `crm.deal.stage_change` | One row per move: from, to, user, time, days spent in the stage left, value then |
+| `crm.capture_form` (+ fields), `crm.capture_entry` | Public forms and everything that came in by form, API and email, with what was done with it |
+| `crm.assignment_rule` | Domain → team → member, by turns or by open load |
+| `crm.score_rule`, `crm.score_model` | Points for a domain; what closed deals taught, per pipeline |
+| `crm.target`, `crm.forecast_snapshot`, `crm.forecast` (query) | Quotas, weekly totals, and both beside the open deals |
+| `crm.funnel`, `crm.stage_time`, `crm.win_rate` (queries) | The reports |
+
+- **Access.** Four groups, each implying the one before: *Own deals* (`user_id` is the user), *Team deals* (also those of the teams the user belongs to or leads), *All deals*, *Manager* (configuration and deletion). Every rule also asks for one of the user's companies. History, entries and scores follow the deal's rule through a dotted domain; only code writes them.
+- **Values.** `value` is what a deal is worth in its first year, in the company's currency: the one-off amount plus twelve months (or one year) of the recurring one, converted at the rate of the day it was last changed. `weighted_value` is `value × probability`. A deal takes its stage's probability and forecast category until somebody sets its own; won is 100 and lost is 0 always. All are stored, so boards, pivots and forecasts sum columns.
+- **Moving.** `write({"stage_id": …})` is the only way a deal changes stage (board, status bar, *Won*, *Lost*, automation, Ora). It checks the gate of the stage for the whole batch (one error that names the deals and what each lacks), stamps `date_stage` and `date_closed`, writes one `crm.deal.stage_change` per deal with one `create`, and stops and starts cadences. A stage of another pipeline takes the deal there. The number of statements does not depend on the number of deals.
+- **Stale.** `stale_from` (stored) is the last stage change plus the stage's limit; `is_stale` compares it with now, and its search is a comparison on an indexed column.
+- **Boards.** Each pipeline has a menu of its own: creating, renaming or archiving a pipeline keeps its window action and menu in step.
+- **Capture.** `crm.deal._capture(entries, …)` is the one way in, for a batch: contacts are found by email, then by phone (the normalised keys of `_duplicate_keys`, served by expression indexes), open deals by contact and pipeline; an entry of a known person with an open deal is added to its thread instead of making another. A form is a page at `/crm/form/<token>`, embedded by a script that makes an `<iframe>` and passes on the visitor's address and referrer, so no cross-origin access is granted. The honeypot answers like a success; the limit per address and hour is counted in `auth.throttle`. The API is `POST /crm/intake` with an API key that may use `crm.deal`; email comes through a `mail.route`.
+- **Assignment.** A job takes the open deals without owner once per rule, in order: one search with the rule's domain, then members by the lowest `(given + 1) / capacity`, where `given` is the rule's own tally (*by turns*) or the member's open deals (*by load*), at most `max_open` each. The rule and the time are stored on the deal. A team's `response_hours` in its working schedule give `response_due`; the first message, call or meeting by a colleague sets `responded_at`. The overdue mark is a search, the reaction an automation rule on `response_due`.
+- **Scores.** `score = fit` without a trained model, else the mean of fit and likelihood. Fit is the sum of the points of the matching rules, kept in 0–100. The likelihood is naive Bayes over categorical features (source, channel, campaign, owner, team, country, industry, labels, priority) and binned ones (value, company or person): the nightly training reads one grouped count per feature and stores the log-odds as JSON, with Laplace smoothing and at least 30 closed deals of both kinds. Each deal keeps its strongest factors, in points, with their labels.
+- **Forecast.** Categories are `pipeline`, `best`, `commit` and `closed`. `crm.forecast` unions the deals (value, weighted, commit, closed by expected close), the targets (spread as one row per period) and the snapshot of a week ago, so a pivot or graph of all of them is one query. The weekly snapshot is an `INSERT … SELECT` grouped by owner, team, pipeline, month and category.
+- **Targets** on the development server with 1M deals and 2M contacts on PostgreSQL (`pgcrm` suite of `tools/bench`; CI runs it smaller and fails at three times a target, as in §9.9): board first load 300 ms, deal form 60 ms, forecast 500 ms, dashboard 2 s, assigning 10,000 deals 15 s, 50 captures a second, training 60 s.
 
 ---
 

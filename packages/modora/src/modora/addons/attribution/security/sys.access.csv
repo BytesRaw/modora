@@ -1,0 +1,7 @@
+id,name,model,group_id,operations,domain
+access_campaign_user,Campaigns: read,attribution.campaign,base.group_user,r,
+access_campaign_admin,Campaigns: manage,attribution.campaign,base.group_admin,crud,
+access_source_user,Sources: read,attribution.source,base.group_user,r,
+access_source_admin,Sources: manage,attribution.source,base.group_admin,crud,
+access_channel_user,Channels: read,attribution.channel,base.group_user,r,
+access_channel_admin,Channels: manage,attribution.channel,base.group_admin,crud,

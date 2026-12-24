@@ -736,6 +736,26 @@ class ClientMethods:
         periods = {"value": period} | ({"previous": previous} if previous else {})
         return self._aggregate_periods(domain, aggregate, date, periods)
 
+    def _with_lanes(
+        self,
+        domain: list[Any],
+        groupby: Sequence[str],
+        aggregates: Sequence[str],
+        groups: list[dict[str, Any]],
+    ) -> list[dict[str, Any]]:
+        """``groups`` in the order of the lanes of the first field (:class:`~.fields.Many2one`),
+        with an empty group for each lane without records; other values come after them."""
+        first = groupby[0]
+        method = getattr(self._fields.get(first), "lanes", None)
+        if not method:
+            return groups
+        order = {id_: index for index, id_ in enumerate(getattr(self, method)(domain).ids)}
+        for id_ in order.keys() - {group[first] for group in groups}:
+            empty: dict[str, Any] = dict.fromkeys(groupby)
+            empty |= {name: 0 if name == "__count" else None for name in aggregates}
+            groups.append({**empty, first: id_})
+        return sorted(groups, key=lambda group: order.get(group[first], len(order)))
+
     @api.readonly
     def read_group_spec(
         self,
@@ -745,11 +765,16 @@ class ClientMethods:
         order: str | None = None,
         limit: int | None = None,
         offset: int = 0,
+        lanes: bool = False,
     ) -> dict[str, Any]:
         """``{"groups": [...], "length": n}``: :meth:`read_group` with Many2one groups as
-        ``{"id", "display_name"}`` and a ``"__domain"`` that selects each group's records."""
+        ``{"id", "display_name"}`` and a ``"__domain"`` that selects each group's records.
+        With ``lanes`` (a board), the groups follow the ``lanes`` of the first field, those
+        without records included with a count of 0."""
         domain = list(domain or [])
         groups = self.read_group(domain, groupby, aggregates, order, limit, offset)
+        if lanes and groupby:
+            groups = self._with_lanes(domain, groupby, aggregates, groups)
         for spec in groupby:
             name, _, granularity = spec.partition(":")
             field = self._fields[name]

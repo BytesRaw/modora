@@ -450,7 +450,7 @@ class Loader:
                 "description": cls._description or None,
                 "module": cls._module,
                 "modules": ",".join(dict.fromkeys(m for m in owners if m)) or None,
-                "table": None if cls._abstract else cls._table,
+                "table": None if cls._abstract or cls._virtual else cls._table,
                 "abstract": cls._abstract,
                 "transient": cls._transient,
             }

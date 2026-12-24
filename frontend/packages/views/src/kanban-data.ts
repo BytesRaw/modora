@@ -15,7 +15,8 @@ export interface BoardColumn {
   /** Selects the column's records. */
   domain: unknown[];
   count: number;
-  sum: number;
+  /** The totals of the board's `sum` fields, in their order. */
+  sums: number[];
   /** The progress bar: the column's records by a selection field, in its order. */
   parts: { key: string; label: string; count: number }[];
 }
@@ -24,7 +25,7 @@ interface Options {
   domain: unknown[];
   groupBy: string;
   progress?: string;
-  sum?: string;
+  sums: string[];
   fields: Fields;
 }
 
@@ -32,15 +33,15 @@ const keyOf = (value: unknown) => JSON.stringify(value && typeof value === "obje
 
 /** The groups of `read_group_spec` by the column's field, and by `progress` when given, as
  * columns. Every value of a selection has its column, in the selection's order, so a card can
- * be moved to one that is empty. */
-export function boardColumns(groups: Values[], { domain, groupBy, progress, sum, fields }: Options): BoardColumn[] {
+ * be moved to one that is empty; the server does the same for a Many2one with lanes. */
+export function boardColumns(groups: Values[], { domain, groupBy, progress, sums, fields }: Options): BoardColumn[] {
   const columns = new Map<string, BoardColumn>();
   const selection = fields[groupBy]?.selection;
   const column = (value: unknown, of: unknown[]): BoardColumn => {
     const key = keyOf(value);
     let found = columns.get(key);
     if (!found) {
-      found = { key, value, label: groupLabel(fields, groupBy, value), domain: of, count: 0, sum: 0, parts: [] };
+      found = { key, value, label: groupLabel(fields, groupBy, value), domain: of, count: 0, sums: sums.map(() => 0), parts: [] };
       columns.set(key, found);
     }
     return found;
@@ -50,8 +51,10 @@ export function boardColumns(groups: Values[], { domain, groupBy, progress, sum,
     // the last condition of a group is the one of the progress field
     const of = column(group[groupBy], progress ? group.__domain.slice(0, -1) : group.__domain);
     of.count += group.__count;
-    if (sum) of.sum += Number(group[`${sum}:sum`] ?? 0);
-    if (progress) of.parts.push({ key: String(group[progress] ?? ""), label: groupLabel(fields, progress, group[progress]), count: group.__count });
+    sums.forEach((name, index) => {
+      of.sums[index] += Number(group[`${name}:sum`] ?? 0);
+    });
+    if (progress && group.__count) of.parts.push({ key: String(group[progress] ?? ""), label: groupLabel(fields, progress, group[progress]), count: group.__count });
   }
   const order = (fields[progress ?? ""]?.selection ?? []).map(([value]) => value);
   for (const one of columns.values()) one.parts.sort((a, b) => order.indexOf(a.key) - order.indexOf(b.key));

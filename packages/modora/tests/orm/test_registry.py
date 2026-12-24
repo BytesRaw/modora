@@ -4,9 +4,12 @@
 """P2.3: model classes, registry composition, _inherit / mixins / _inherits."""
 
 import pytest
+import sqlalchemy as sa
 
 from modora import fields, models
+from modora.exceptions import UserError
 from modora.orm import Environment, Registry
+from modora.tests import assert_query_count
 
 # ---- three "modules" extending one model -------------------------------------------------
 
@@ -236,3 +239,100 @@ def test_create_receives_a_list_in_overrides(make_registry):
 def test_recordsets_need_an_environment():
     with pytest.raises(TypeError, match="environment"):
         Base()
+
+
+# ---------------------------------------------------------------- query models
+def _sales_models():
+    class Country(models.Model):
+        _name = "t.country"
+        _order = "name"
+
+        name = fields.Char()
+
+    class Sale(models.Model):
+        _name = "t.sale"
+        _custom_fields = False
+
+        country_id = fields.Many2one("t.country", lanes="_countries")
+        amount = fields.Float()
+
+        def _countries(self, domain):
+            return self.env["t.country"].search([])
+
+    class Report(models.QueryModel):
+        _name = "t.sale.report"
+        _description = "Sales"
+
+        country_id = fields.Many2one("t.country")
+        amount = fields.Float()
+        label = fields.Char(compute="_compute_label")
+
+        @classmethod
+        def _query(cls, tables):
+            sale = tables["t.sale"]
+            return sa.select(
+                sa.func.min(sale.c.id).label("id"), sale.c.country_id,
+                sa.func.sum(sale.c.amount).label("amount"),
+            ).group_by(sale.c.country_id)  # fmt: skip
+
+        def _compute_label(self):
+            for row in self:
+                row.label = f"{row.country_id.name}: {row.amount:g}"
+
+    return Country, Sale, Report
+
+
+def test_query_model_reads_like_any_other_and_is_read_only(make_registry):
+    registry = make_registry(*_sales_models())
+    assert "t_sale_report" not in registry.metadata.tables
+    with registry.cursor() as cr:
+        env = Environment(cr, 1, {}, su=True)
+        france, spain = env["t.country"].create([{"name": "France"}, {"name": "Spain"}])
+        env["t.sale"].create([
+            {"country_id": france.id, "amount": 10}, {"country_id": france.id, "amount": 5},
+            {"country_id": spain.id, "amount": 7},
+        ])  # fmt: skip
+        report = env["t.sale.report"]
+        with assert_query_count(env, 1):
+            rows = report.search_read([("amount", ">", 8)], ["amount"])
+        assert [row["amount"] for row in rows] == [15.0]
+        assert report.search([("country_id.name", "=", "Spain")]).label == "Spain: 7"
+        assert report.read_group([], [], ["amount:sum"]) == [{"amount:sum": 22.0}]
+        groups = report.read_group([], ["country_id"], ["amount:max"])
+        assert {g["country_id"]: g["amount:max"] for g in groups} == {france.id: 15, spain.id: 7}
+        row = report.search([], limit=1)
+        for change in (lambda: report.create({}), lambda: row.write({"amount": 1}), row.unlink):
+            with pytest.raises(UserError, match="cannot be changed"):
+                change()
+        spain.unlink()  # nothing tries to update the report
+
+
+def test_query_model_selects_every_field(make_registry):
+    class Short(models.QueryModel):
+        _name = "t.short"
+
+        amount = fields.Float()
+
+        @classmethod
+        def _query(cls, tables):
+            return sa.select(sa.literal(1).label("id"))
+
+    with pytest.raises(TypeError, match="selects no amount"):
+        make_registry(Short)
+
+
+def test_lanes_keep_empty_columns_in_order(make_registry):
+    registry = make_registry(*_sales_models())
+    with registry.cursor() as cr:
+        env = Environment(cr, 1, {}, su=True)
+        spain, france = env["t.country"].create([{"name": "Spain"}, {"name": "France"}])
+        env["t.sale"].create([{"country_id": spain.id, "amount": 7}, {"amount": 1}])
+        spec = ([], ["country_id"], ["__count", "amount:sum"])
+        plain = env["t.sale"].read_group_spec(*spec)["groups"]
+        assert len(plain) == 2
+        groups = env["t.sale"].read_group_spec(*spec, lanes=True)["groups"]
+        shown = [
+            (g["country_id"] and g["country_id"]["display_name"], g["__count"]) for g in groups
+        ]
+        assert shown == [("France", 0), ("Spain", 1), (None, 1)]
+        assert groups[0]["__domain"] == [("country_id", "=", france.id)]

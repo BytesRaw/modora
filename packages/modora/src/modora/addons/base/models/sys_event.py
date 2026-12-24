@@ -95,7 +95,7 @@ def _models(model: Any) -> list[tuple[str, str]]:
     return sorted(
         (name, cls._description or name)
         for name, cls in registry.models.items()
-        if not cls._abstract and not cls._transient and name not in ev.SILENT
+        if not cls._abstract and not cls._transient and not cls._virtual and name not in ev.SILENT
     )
 
 

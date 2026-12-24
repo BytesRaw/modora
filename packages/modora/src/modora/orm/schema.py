@@ -124,7 +124,7 @@ def _column_defaults(registry: Registry) -> dict[tuple[str, str], Any]:
     """Constant defaults of required columns, used to fill existing rows of new columns."""
     result: dict[tuple[str, str], Any] = {}
     for model in registry.models.values():
-        if model._abstract:
+        if model._abstract or model._virtual:
             continue
         empty = model._browse(None, (), ())  # type: ignore[arg-type]
         for field in model._fields.values():

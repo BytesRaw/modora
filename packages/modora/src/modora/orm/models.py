@@ -14,7 +14,7 @@ import itertools
 from collections import defaultdict
 from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from datetime import UTC, date, datetime
-from typing import TYPE_CHECKING, Any, ClassVar, Self, cast
+from typing import TYPE_CHECKING, Any, ClassVar, NoReturn, Self, cast
 
 import sqlalchemy as sa
 
@@ -155,6 +155,8 @@ class BaseModel(ClientMethods):
     _abstract: ClassVar[bool] = True
     _transient: ClassVar[bool] = False
     _transient_max_hours: ClassVar[float] = 1.0
+    _virtual: ClassVar[bool] = False
+    """The records are the rows of a query, not of a table (:class:`QueryModel`)."""
     _module: ClassVar[str | None] = None
 
     # ---- set by the registry on concrete classes
@@ -2186,6 +2188,51 @@ class TransientModel(Model):
 
     __slots__ = ()
     _transient = True
+
+
+class QueryModel(BaseModel):
+    """A read-only model whose records are the rows of a query, for reports that join, union or
+    aggregate other models::
+
+        class SalesReport(models.QueryModel):
+            _name = "sales.report"
+
+            customer_id = fields.Many2one("contact.contact")
+            amount = fields.Float()
+
+            @classmethod
+            def _query(cls, tables):
+                order = tables["shop.order"]
+                return sa.select(order.c.id, order.c.customer_id, order.c.amount_total.label("amount"))
+
+    ``_query`` is called once per registry with a mapping of the models' tables, by model name,
+    and selects a unique ``id`` and one column per stored field. The query is read as a subquery
+    of every search, so domains, access rules, groups and sums work as on any model and the
+    database plans the whole; nothing is created in the database. The records cannot be written.
+    """
+
+    __slots__ = ()
+    _abstract = False
+    _virtual = True
+    _log_access = False
+    _follow_changes = False
+
+    @classmethod
+    def _query(cls, tables: Mapping[str, Any]) -> Any:
+        raise NotImplementedError(f"{cls._name}: define _query")
+
+    def _refuse(self) -> NoReturn:
+        raise UserError(f"{self._description or self._name}: these records are the result of a "
+                        "query and cannot be changed.")  # fmt: skip
+
+    def create(self, vals_list: Any) -> Self:
+        self._refuse()
+
+    def write(self, vals: Mapping[str, Any]) -> bool:
+        self._refuse()
+
+    def unlink(self) -> bool:
+        self._refuse()
 
 
 class AbstractModel(BaseModel):

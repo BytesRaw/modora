@@ -27,6 +27,12 @@ public APIs and a patch version (0.x.y) only fixes bugs.
   is refused when the view is saved.
 
 ### Added
+- **Attribution** (P14.1): the built-in `attribution` addon keeps campaigns, sources and channels, and
+  a mixin that fills them from the `utm_*` parameters of an address or from the referrer.
+- `models.QueryModel`: a read-only model over a `SELECT`, for reports that join, union or aggregate
+  other models, with domains, access rules, pivots and dashboards as on any model.
+- Boards: `Many2one(lanes=...)` keeps a column for each record it names (the stages of a pipeline),
+  in order and also when empty, and `ui.kanban(sum=[...])` totals several fields per column.
 - **Studio, the layer of changes** (P18.5): the built-in `studio` addon keeps what the group
   *Customize screens* changes on a view as one extension applied after every module's, with
   versions, undo and *Back to the original*. An upgrade never fails because of a customization:

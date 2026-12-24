@@ -180,7 +180,8 @@ def kanban(*children: Node, **attrs: Any) -> Node:
     """A kanban view; its children are the layout of one card.
 
     Attributes: ``string``, ``default_group_by``, ``default_order``, ``create``, ``limit``
-    (cards per page of a column), ``sum`` (a number field totalled on each column),
+    (cards per page of a column), ``sum`` (a number field totalled on each column,
+    or a list of them),
     ``progress`` (a selection field shown as a bar on each column) and ``quick_create=False``
     (no new cards from the columns).
     """

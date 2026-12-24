@@ -398,21 +398,22 @@ export function KanbanView(props: KanbanViewProps) {
   const name = groupBy?.split(":")[0] ?? "";
   const field = fields[name];
   const progress = (props.arch.attrs.progress as string | undefined) === name ? undefined : (props.arch.attrs.progress as string | undefined);
-  const sum = props.arch.attrs.sum as string | undefined;
+  const totals = props.arch.attrs.sum as string | string[] | undefined;
+  const sums = useMemo(() => (Array.isArray(totals) ? totals : totals ? [totals] : []), [totals]);
   // the whole board's counts, totals and progress in one query
   const levels = progress ? [groupBy, progress] : [groupBy];
   const groups = useQuery({
     enabled: Boolean(groupBy),
-    queryKey: ["records", model, "kanban-groups", domain, levels, sum, context],
+    queryKey: ["records", model, "kanban-groups", domain, levels, sums, context],
     queryFn: () =>
-      call<{ groups: Values[] }>(model, "read_group_spec", { args: [domain, levels, sum ? ["__count", `${sum}:sum`] : ["__count"]], context }),
+      call<{ groups: Values[] }>(model, "read_group_spec", { args: [domain, levels, ["__count", ...sums.map((name) => `${name}:sum`)]], kwargs: { lanes: true }, context }),
   });
   const movable =
     props.access?.write !== false &&
     Boolean(groupBy) && !groupBy?.includes(":") && (field?.type === "many2one" || field?.type === "selection");
   const columns = useMemo(
-    () => (groups.data && groupBy ? boardColumns(groups.data.groups, { domain, groupBy, progress, sum, fields }) : []),
-    [groups.data, groupBy, fields, domain, progress, sum],
+    () => (groups.data && groupBy ? boardColumns(groups.data.groups, { domain, groupBy, progress, sums, fields }) : []),
+    [groups.data, groupBy, fields, domain, progress, sums],
   );
   const [folded, setFolded] = useUserSetting<string[]>(`folded:${model}:${props.viewId ?? 0}:${groupBy ?? ""}`, []);
   // a card made in a column gets the column's value
@@ -601,9 +602,14 @@ export function KanbanView(props: KanbanViewProps) {
                 </button>
               ) : null}
             </header>
-            {sum ? (
-              <p className="md-column-sum" title={`Total ${fields[sum]?.string ?? sum}`}>
-                {formatNumber(column.sum, fields[sum]?.type === "integer" ? 0 : (fields[sum]?.digits?.[1] ?? 2))}
+            {sums.length ? (
+              <p className="md-column-sum">
+                {sums.map((name, index) => (
+                  <span key={name} title={`Total ${fields[name]?.string ?? name}`}>
+                    {index ? <small>{fields[name]?.string ?? name} </small> : null}
+                    {formatNumber(column.sums[index], fields[name]?.type === "integer" || sums.length > 1 ? 0 : (fields[name]?.digits?.[1] ?? 2))}
+                  </span>
+                ))}
               </p>
             ) : null}
             {column.parts.length ? (

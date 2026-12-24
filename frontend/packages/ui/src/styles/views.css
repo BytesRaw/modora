@@ -853,6 +853,9 @@
   white-space: nowrap;
 }
 .md-column-sum {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
   margin: -6px 4px 8px;
   color: var(--md-muted);
   font-size: var(--md-text-sm);

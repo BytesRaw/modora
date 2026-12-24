@@ -133,6 +133,36 @@ ai.run
   base.group_user                  r: [('user_id', '=', uid)]
   locale.group_multi_currency      -
   studio.group_studio              r: [('user_id', '=', uid)]
+attribution.campaign
+  (no group)                       -
+  ai.group_manager                 -
+  ai.group_user                    -
+  base.group_admin                 crud
+  base.group_public                -
+  base.group_script                r
+  base.group_user                  r
+  locale.group_multi_currency      -
+  studio.group_studio              r
+attribution.channel
+  (no group)                       -
+  ai.group_manager                 -
+  ai.group_user                    -
+  base.group_admin                 crud
+  base.group_public                -
+  base.group_script                r
+  base.group_user                  r
+  locale.group_multi_currency      -
+  studio.group_studio              r
+attribution.source
+  (no group)                       -
+  ai.group_manager                 -
+  ai.group_user                    -
+  base.group_admin                 crud
+  base.group_public                -
+  base.group_script                r
+  base.group_user                  r
+  locale.group_multi_currency      -
+  studio.group_studio              r
 auth.group
   (no group)                       -
   ai.group_manager                 -
