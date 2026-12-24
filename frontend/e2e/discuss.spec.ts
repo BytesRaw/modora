@@ -159,6 +159,7 @@ test("a direct chat about a record, in the panel beside it", async ({ browser })
 
     // found again by its words, and Ora's place is taken in turn
     await demo.goto("/web/discuss");
+    await expect(demo.getByText("Pick a conversation")).toBeVisible(); // before, what is typed may be lost
     await demo.getByRole("searchbox", { name: "Search rooms, people and messages" }).fill(`call ${mark.slice(5)}`);
     await demo.getByRole("region", { name: "Messages found" }).getByRole("button").first().click();
     await expect(demo).toHaveURL(/message=\d+$/);

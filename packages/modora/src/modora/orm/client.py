@@ -42,8 +42,9 @@ import sqlalchemy as sa
 from modora.db.functions import in_ids
 from modora.exceptions import AccessError, ConflictError
 from modora.orm import api
-from modora.orm.domains import Matches
+from modora.orm.domains import And, Matches, Query, parse
 from modora.orm.search_index import MIN_WORD
+from modora.tools import json
 
 if TYPE_CHECKING:
     from modora.orm.environment import Environment
@@ -500,6 +501,7 @@ class ClientMethods:
                 by_id = _binary_sizes(self, self._fields[name])
                 for row in rows:
                     row[name] = by_id.get(row["id"])
+        self._load_names(spec, names, rows)
         for name in names:
             sub = spec[name] or {}
             field = self._fields[name]
@@ -535,6 +537,57 @@ class ClientMethods:
                 row[VERSION] = versions.get(row["id"])
         return rows
 
+    @api.private
+    def _load_names(
+        self, spec: Mapping[str, Any], names: Sequence[str], rows: Sequence[Mapping[str, Any]]
+    ) -> None:
+        """Load the names of the records that the Many2one fields of ``spec`` link to with one
+        query for all their models, instead of one each. Only names that are one text column;
+        those of other models are read as usual."""
+        wanted: dict[str, set[int]] = {}
+        for name in names:
+            field, shown = self._fields[name], (spec[name] or {}).get("fields") or {}
+            if field.type != "many2one" or "display_name" not in shown:
+                continue
+            if set(shown) <= {"id", "display_name"}:
+                ids = {row[name] for row in rows if row[name]}
+                wanted.setdefault(field.comodel_name, set()).update(ids)  # type: ignore[attr-defined]
+        parts = []
+        for model, ids in wanted.items():
+            comodel = self.env[model]
+            columns = comodel._columns_behind(["display_name"])
+            field = comodel._fields[columns[0]] if len(columns) == 1 else None
+            if field is None or field.type != "char" or field.per_company:
+                continue
+            cached = self.env.transaction.cache[field]
+            missing = sorted(i for i in ids if type(i) is int and i not in cached)
+            allowed, rule = comodel._access_info("read")
+            if missing and allowed:
+                parts.append((comodel, field, missing, rule))
+        if len(parts) < 2:
+            return
+        selects = []
+        for index, (comodel, field, missing, rule) in enumerate(parts):
+            query = Query(comodel)
+            condition = parse([("id", "in", missing)])
+            column = query.table.c[field.name]
+            selects.append(query.select(
+                [sa.literal(index).label("part"), query.table.c.id.label("id"),
+                 (sa.cast(column, sa.Text) if field.translate else column).label("name")],
+                condition if rule is None else And((condition, rule)), order=False,
+            ))  # fmt: skip
+        found: list[list[int]] = [[] for _part in parts]
+        linked: Any = self.env.cr.execute(sa.union_all(*selects)).all()
+        for index, id_, value in linked:
+            field = parts[index][1]
+            if field.translate and value is not None:
+                value = json.loads(value)
+            found[index].append(id_)
+            if id_ not in self.env.transaction.tocompute.get(field, ()):
+                self.env.transaction.cache[field].setdefault(id_, field.convert_from_column(value))
+        for (comodel, *_rest), ids in zip(parts, found, strict=True):
+            comodel._mark_seen(ids)
+
     @api.readonly
     def search_read_spec(
         self,
@@ -554,6 +607,7 @@ class ClientMethods:
             if n != "id" and self._fields[n].column and self._fields[n].type != "binary"
         ]  # fmt: skip
         # the page's columns come with the search (one query), read_spec finds them cached
+        columns += self._columns_behind(names)
         records = self.search_fetch(domain or [], columns, offset=offset, limit=limit, order=order)
         rows = records.read_spec(spec)
         if count_limit == 0:
@@ -669,8 +723,8 @@ class ClientMethods:
             if not rec_name or not self._fields[rec_name].store:
                 raise ValueError(f"{self._name} has no searchable name field")
             conditions.append((rec_name, operator, name))
-        records = self.search(conditions, limit=limit)
-        return [[row["id"], row["display_name"]] for row in records.read(["display_name"])]
+        rows = self.search_read(conditions, ["display_name"], limit=limit)
+        return [[row["id"], row["display_name"]] for row in rows]
 
     @api.private
     def _find_text(self, text: str, limit: int = 5) -> list[dict[str, Any]]:

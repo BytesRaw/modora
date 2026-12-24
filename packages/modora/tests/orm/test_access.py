@@ -7,6 +7,7 @@ from modora import api, fields, models
 from modora.addons.base.models import MODELS as BASE_MODELS
 from modora.exceptions import AccessError, ValidationError
 from modora.orm import SUPERUSER_ID, Environment
+from modora.tests import assert_query_count
 
 
 class Note(models.Model):
@@ -135,6 +136,27 @@ def test_record_rules(aenv):
     assert not own.with_env(root).exists()
     # sudo bypasses everything
     assert hidden.with_env(cleo).sudo().name == "ben's private"
+
+
+def test_a_record_is_checked_once_until_something_is_written(aenv):
+    env, cleo = aenv["root"], aenv["cleo"]  # she sees the public notes
+    notes = env["test.note"].create([{"name": f"Note {i}", "public": True} for i in range(3)])
+    env.invalidate_all()
+    mine = cleo["test.note"]
+    mine._access_info("read")  # the rules are known
+    with assert_query_count(env, 1):  # the rows come under the rule: nothing else to check
+        found = mine.search_read([("public", "=", True)], ["name"])
+        assert mine.browse([row["id"] for row in found]).read(["name", "display_name"])
+        assert found and mine.browse(notes.ids).mapped("name")
+    # what somebody may not see any more is noticed
+    notes[0].public = False
+    env.flush_all()
+    with pytest.raises(AccessError):
+        mine.browse(notes.ids).read(["name"])
+    assert [row["name"] for row in mine.browse(notes[1:].ids).read(["name"])] == [
+        "Note 1",
+        "Note 2",
+    ]
 
 
 def test_create_checks_the_record_rule(aenv):

@@ -115,7 +115,11 @@ class Currency(models.Model):
                 )
                 .label("position"),
             )
-            .where(table.c.currency_id.in_(self.ids), table.c.date <= moment, company_filter)
+            .where(
+                table.c.currency_id.in_([i for i in self.ids if type(i) is int]),
+                table.c.date <= moment,
+                company_filter,
+            )
             .subquery()
         )
         stmt = sa.select(ranked.c.currency_id, ranked.c.rate).where(ranked.c.position == 1)

@@ -136,6 +136,19 @@ def test_how_far_deals_get(env, stages, pipeline):
         stages.negotiation.id: (2, 50), stages.won.id: (1, None),
     }  # fmt: skip
     assert stuck.kind == "open"
+    # somewhere else a deal starts anew, and archived ones do not count
+    other = env["crm.pipeline"].create({"name": "Other"})
+    back.write({"stage_id": other._stage().id})
+    assert back.reached_stage_id == other._stage()
+    back._close("lost")
+    back.stage_id = stages.lost
+    assert not back.reached_stage_id
+    stuck.active = False
+    rows = env["crm.funnel"].read_group([], ["stage_id"], ["__count"])
+    assert {row["stage_id"]: row["__count"] for row in rows} == {
+        stages.new.id: 2, stages.qualified.id: 2, stages.proposal.id: 2,
+        stages.negotiation.id: 2, stages.won.id: 1,
+    }  # fmt: skip
     groups = env["crm.funnel"].read_group_spec([], ["stage_id"], ["__count"])["groups"]
     ordered = sorted(groups, key=lambda g: g["stage_id"]["place"])
     assert ordered[0]["stage_id"]["id"] == stages.new.id

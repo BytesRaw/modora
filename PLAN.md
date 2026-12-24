@@ -19,7 +19,7 @@
 | P13 | Client: analysis views and productivity | **M8: pivot, graph, calendar, dashboards, command palette** | ☑ (12/12) |
 | P17 | Discuss: team chat (comes before P14) | **M12: rooms, direct messages and chats about records, live** | ☑ (8/8) |
 | P18 | Shape it from the app: data model, actions, code, studio (comes before P14) | **M13: an administrator adapts an app without a module, and an upgrade keeps it** | ☑ (9/9) |
-| P14 | CRM, the first full app | **M9: capture → qualify → win, with forecast** | ◐ (11/12) |
+| P14 | CRM, the first full app | **M9: capture → qualify → win, with forecast** | ☑ (12/12) |
 | P15 | Release 0.2 | **M10: `modora` 0.2.0 with CRM on PyPI** | ☐ (0/3) |
 
 ---
@@ -188,7 +188,7 @@ A built-in `crm` addon (first-party, shipped in the wheel, ARCHITECTURE §5.1) t
 - [x] **P14.9 Forecast.** A forecast category per deal (pipeline, best case, commit, closed), `crm.target` quotas per user or team and period, a forecast pivot and graph by expected-close month (weighted, commit and target side by side), and weekly `crm.forecast_snapshot` rows so the forecast view shows what changed since last week. *Done when:* the forecast of a quarter with 100,000 open deals loads in one query per view, and last week's snapshot is compared.
 - [x] **P14.10 Analytics.** Funnel conversion per stage and time in stage from the stage history, win rate by source, owner, label and reason, pipeline created per period, and a CRM dashboard (P13.5) as the app's home. *Done when:* every report is one query and matches hand-computed results on the demo data.
 - [x] **P14.11 Quotations bridge.** `crm_shop`, a separately packaged addon in `addons/`: create a `shop.order` from a deal, the deal shows its orders, confirming an order can win the deal and the deal's value follows its orders. It is also the reference for extending CRM from another module. *Done when:* deal → quotation → confirm → deal won works in the browser.
-- [ ] **P14.12 Scale and performance.** Benchmarks on PostgreSQL with 1M deals and 2M contacts: kanban first load, deal form, forecast, dashboard, assignment of 10,000 deals, capture throughput, score training; added to `tools/bench` (an `orm`-style suite in the CI A/B gate) and to `docs/benchmarks.md`, with the indexes they need. *Done when:* each case is under its target in ARCHITECTURE §5.8 and guarded by the CI gate. **→ M9**
+- [x] **P14.12 Scale and performance.** Benchmarks on PostgreSQL with 1M deals and 2M contacts: kanban first load, deal form, forecast, dashboard, assignment of 10,000 deals, capture throughput, score training; added to `tools/bench` (an `orm`-style suite in the CI A/B gate) and to `docs/benchmarks.md`, with the indexes they need. *Done when:* each case is under its target in ARCHITECTURE §5.8 and guarded by the CI gate. **→ M9**
 
 ## P15: Release 0.2 (Milestone M10)
 - [ ] **P15.1** Documentation: guides for P11's services (tracking, cadences, routes, settings, custom fields, outbox, automation, merge), Ora (providers, tools, `@api.tool`, MCP, privacy and budgets), the new view types, Discuss, the studio, a CRM user guide and a "build on CRM" developer guide. *Done when:* every example runs against a scratch module.

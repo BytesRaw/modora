@@ -281,6 +281,23 @@ def test_a_double_click_is_one_contact(site, seen):
     assert seen["crm.deal"].search_count([("contact_id", "=", contacts.id)]) == 1
 
 
+def test_visitors_with_the_same_new_source_at_once(site, seen):
+    client, _registry, path, _size = site
+    # from an address each: entries of one address wait for each other
+    visitors = [TestClient(client.app, client=(f"192.0.2.{i}", 5000)) for i in range(4)]
+    for turn in range(3):  # whoever comes second does not see the first one's source yet
+        with ThreadPoolExecutor(4) as pool:
+            answers = [pool.submit(visitor.post, path, data={
+                "email": f"at-once-{turn}-{i}@x.example", "name": "Fan", "consent": "1",
+                "utm_source": f"fair-{turn}", "url": f"https://x.example/?utm_source=fair-{turn}",
+            }) for i, visitor in enumerate(visitors)]  # fmt: skip
+        assert [answer.result().status_code for answer in answers] == [200] * 4
+    seen.cr.rollback()
+    sources = seen["attribution.source"].search([("key", "=like", "fair-%")])
+    assert len(sources) == 3
+    assert seen["crm.deal"].search_count([("source_id", "in", sources.ids)]) == 12
+
+
 def test_the_api(site, seen):
     client, _registry, _path, _size = site
     seller = seen["auth.user"].create({

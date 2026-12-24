@@ -40,6 +40,10 @@ test("a mention reaches the user's inbox live", async ({ browser }) => {
 
   const demo = await (await browser.newContext()).newPage();
   await login(demo, "demo", "demo");
+  // the demo data and other tests left something to do and to read
+  const todo = await rpc(demo.request, "mail.activity", "search", [[["user_id", "=", demoId]]]);
+  if (todo.length) await rpc(demo.request, "mail.activity", "unlink", [], {}, todo);
+  await rpc(demo.request, "mail.inbox", "mark_all_read", []);
   const bell = demo.getByRole("button", { name: /^Inbox/ });
   await expect(bell).toBeVisible();
   await expect(demo.getByTestId("inbox-unread")).toHaveCount(0);

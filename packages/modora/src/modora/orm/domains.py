@@ -25,6 +25,7 @@ from sqlalchemy.dialects.postgresql import aggregate_order_by
 
 from modora.db.functions import in_ids
 from modora.orm import search_index
+from modora.orm.environment import NewId
 
 if TYPE_CHECKING:
     from modora.orm.fields import Field
@@ -199,9 +200,27 @@ def normalize(node: Node) -> Node:
             continue
         else:
             children.append(child)
+    children = _absorbed(children, Or if kind is And else And)
     if len(children) == 1:
         return children[0]
     return And(tuple(children)) if kind is And else Or(tuple(children))
+
+
+def _absorbed(children: list[Node], other: type[And | Or]) -> list[Node]:
+    """Without the children that another one makes pointless: ``a OR (a AND b)`` is ``a``, and
+    so is ``a AND (a OR b)``. Record rules of groups that imply each other combine to this, and
+    what is left out saves its joins."""
+    if len(children) < 2 or not any(isinstance(child, other) for child in children):
+        return children
+    parts = [child.children if isinstance(child, other) else (child,) for child in children]  # type: ignore[attr-defined]
+    kept: list[int] = []
+    for i, mine in enumerate(parts):
+        if not any(
+            all(part in mine for part in theirs) and (len(theirs) < len(mine) or j < i)
+            for j, theirs in enumerate(parts) if j != i
+        ):  # fmt: skip
+            kept.append(i)
+    return [children[i] for i in kept]
 
 
 def to_list(node: Node) -> list[Any]:
@@ -393,6 +412,12 @@ class Query:
             if field.relational:
                 return self._condition(model, alias, name, "any", [(rest, op, value)])
             raise ValueError(f"{field} is not relational, cannot follow {path!r}")
+
+        # a record being made is linked to nothing yet
+        if isinstance(value, list | tuple | set) and NewId in set(map(type, value)):
+            value = [v for v in value if type(v) is not NewId]
+        elif type(value) is NewId and op in ("=", "!="):
+            op, value = ("in" if op == "=" else "not in"), []
 
         if name == "id":
             return self._id_condition(model, alias, alias.c.id, op, value)

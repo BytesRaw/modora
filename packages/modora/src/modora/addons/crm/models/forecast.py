@@ -19,7 +19,7 @@ from modora.db.functions import date_trunc
 from modora.exceptions import ValidationError
 from modora.orm import api, fields, models
 
-from .stage import FORECAST
+from .stage import FORECAST, SEEN_BY
 
 PERIODS = [("month", "Month"), ("quarter", "Quarter"), ("year", "Year")]
 MONTHS = {"month": 1, "quarter": 3, "year": 12}
@@ -224,7 +224,9 @@ class CrmDealForecast(models.Model):
     _inherit = "crm.deal"
 
     forecast_date = fields.Date(string="Counts on", compute="_compute_forecast_date", store=True,
-                                index=True, help="The day it was won, or is expected to be.")  # fmt: skip
+                                help="The day it was won, or is expected to be.")  # fmt: skip
+    _forecast_idx = models.Index("forecast_date", *SEEN_BY, "forecast_category", "value",
+                                 "weighted_value", where="active IS TRUE")  # fmt: skip
 
     @api.depends("kind", "expected_close", "date_closed")
     def _compute_forecast_date(self) -> None:

@@ -108,7 +108,7 @@ def test_a_pipeline_has_its_board_in_the_menu(env, people):
                                              "Won", "Lost"]  # fmt: skip
     action = env["sys.action"].load_action(f"pipeline-{sold.id}")
     assert action["domain"] == [["pipeline_id", "=", sold.id]]
-    assert action["context"] == {"default_pipeline_id": sold.id}
+    assert action["context"] == {"default_pipeline_id": sold.id, "search_defaults": ["current"]}
 
     def boards() -> list[str]:
         apps = env["sys.menu"].with_user(people.own).load_menus()
@@ -271,6 +271,43 @@ def test_stale_deals_are_found_by_a_column(env, stages):
     assert deals[1] in env["crm.deal"].search([("is_stale", "=", False)])
     stages.new.stale_days = 0
     assert not env["crm.deal"].search([("is_stale", "=", True)])
+
+
+def test_the_board_of_a_pipeline_leaves_out_what_closed_long_ago(env, stages):
+    opened, lately, long_ago = deals = env["crm.deal"].create(
+        [{"name": "Open"}, {"name": "Lately"}, {"name": "Long ago"}]
+    )
+    (lately | long_ago).write({"stage_id": stages.won.id})
+    long_ago.date_closed = fields.Datetime.now() - timedelta(days=31)
+    assert deals.mapped("is_current") == [True, True, False]
+    assert env["crm.deal"].search([("is_current", "=", True)]) & deals == opened | lately
+    context = stages.won.pipeline_id.action_id.context
+    assert context["search_defaults"] == ["current"]
+
+
+def test_the_names_of_what_a_deal_links_to_are_one_query(env, stages, people):
+    source = env["attribution.source"].create({"name": "Fair"})
+    stages.new.with_context(lang="fr_FR").name = "Nouveau"
+    deals = env["crm.deal"].create([
+        {"name": f"D{i}", "source_id": source.id if i else False, "user_id": people.own}
+        for i in range(3)
+    ])  # fmt: skip
+    links = ("company_id", "currency_id", "pipeline_id", "stage_id", "source_id")
+    spec = {name: {"fields": {"display_name": {}}} for name in links}
+    french = env(user=people.own, su=False, context={"lang": "fr_FR"})["crm.deal"]
+    french.browse(deals.ids).read_spec(spec)  # the access rules are known
+    env.flush_all()
+    env.transaction.cache.clear()
+    with assert_query_count(env, 2):  # the deals, and the names
+        rows = french.browse(deals.ids).read_spec(spec)
+    for row, deal in zip(rows, french.browse(deals.ids), strict=True):
+        for name in links:
+            linked = deal[name]
+            assert row[name] == (
+                {"id": linked.id, "display_name": linked.display_name} if linked else None
+            )
+    assert rows[0]["stage_id"]["display_name"] == "Nouveau"
+    assert rows[0]["source_id"] is None and rows[1]["source_id"]["display_name"] == "Fair"
 
 
 def test_the_card_tells_what_is_next(env):

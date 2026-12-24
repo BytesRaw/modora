@@ -266,6 +266,8 @@ jobs:
           python-version: "3.14"
       - run: uv sync --frozen --group bench
       - name: all suites (the results table)
+        env:
+          MODORA_BENCH_CRM_DEALS: 200000  # a million (the default) takes minutes to fill
         run: >-
           uv run --frozen --group bench python tools/bench/run.py
           --pg-url postgresql://modora:modora@localhost:5432/modora_bench

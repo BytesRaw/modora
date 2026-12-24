@@ -21,7 +21,7 @@ they imply (``auth.group.implied_ids``).
 from __future__ import annotations
 
 import threading
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -81,6 +81,27 @@ def read_stamp(cr: Any) -> int:
         return signals.get(_STAMP_ID, 0)
     value = cr.execute(sa.select(_SIGNAL.c.sequence).where(_SIGNAL.c.id == _STAMP_ID)).scalar()
     return int(value or 0)
+
+
+def shared[T](env: Any, name: str, load: Callable[[], T]) -> T:
+    """What ``load()`` makes of configuration records, kept for the transactions of a process
+    until the access stamp changes. Whatever changes those records calls
+    ``env["sys.access"]._access_changed()``, and reads them afresh from then on. The value is
+    shared between threads: plain data that nobody changes, no records."""
+    tx = env.transaction.access_cache
+    if (name,) in tx:
+        return tx[(name,)]
+    # (the mark in the cursor stays when the transaction forgets what it cached)
+    changed = tx.get(("access_changed",)) or env.cr.precommit.data.get(_SNAPSHOT)
+    if changed or not _has_stamp(env):
+        value = load()  # what this transaction sees
+    else:
+        stamp, kept = read_stamp(env.cr), env.registry.cache.get(name)
+        if kept is None or kept[0] != stamp:
+            kept = env.registry.cache[name] = (stamp, load())
+        value = kept[1]
+    tx[(name,)] = value
+    return value
 
 
 def _models(model: Any) -> list[tuple[str, str]]:
@@ -165,23 +186,7 @@ class SysAccess(models.Model):
     @api.private
     def _snapshot(self) -> AccessSnapshot:
         """The current access snapshot (see :class:`AccessSnapshot`)."""
-        tx = self.env.transaction.access_cache
-        found = tx.get(("snapshot",))
-        if found is not None:
-            return found
-        registry = self.env.registry
-        if tx.get(("access_changed",)) or not _has_stamp(self.env):
-            snapshot = self._load_snapshot()  # what this transaction sees
-        else:
-            stamp = read_stamp(self.env.cr)
-            cached = registry.cache.get(_SNAPSHOT)
-            if cached is not None and cached[0] == stamp:
-                snapshot = cached[1]
-            else:
-                snapshot = self._load_snapshot()
-                registry.cache[_SNAPSHOT] = (stamp, snapshot)
-        tx[("snapshot",)] = snapshot
-        return snapshot
+        return shared(self.env, _SNAPSHOT, self._load_snapshot)
 
     @api.private
     def _load_snapshot(self) -> AccessSnapshot:
@@ -369,6 +374,10 @@ class SysAccess(models.Model):
         return True, any_of(nodes)
 
     def _eval_names(self, uid: int, reader: Any = None) -> dict[str, Any]:
+        cache = self.env.transaction.access_cache
+        key = ("eval_names", uid, tuple(self.env.context.get("allowed_company_ids") or ()))
+        if reader is None and key in cache:  # the same for the rules of every model
+            return cache[key]
         user = self.env["auth.user"].sudo().browse(uid) if reader is None else reader
         company_ids: list[int] = []
         if reader is None:
@@ -376,13 +385,16 @@ class SysAccess(models.Model):
         if not company_ids and "company_ids" in user._fields and (reader or user.exists()):
             company_ids = [user.company_id.id] if user.company_id else []
             company_ids += [i for i in user.company_ids.ids if i not in company_ids]
-        return {
+        names = {
             "user": user,
             "uid": uid,
             "group_ids": sorted(self._user_group_ids(uid)),
             "company_ids": company_ids,
             "company_id": company_ids[0] if company_ids else None,
         }
+        if reader is None:
+            cache[key] = names
+        return names
 
     # ------------------------------------------------------------ views
     @view(id="access_list", type="list")

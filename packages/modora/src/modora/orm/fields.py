@@ -535,6 +535,11 @@ class Field[T]:
             else:
                 if id_ in transaction.protected.get(self, ()):
                     return self.null()
+                if not real and not self.depends and getattr(id_, "origin", None):
+                    # nothing in the form changes it (a count of related records): a draft of
+                    # an existing record has what that record has
+                    transaction.cache[self][id_] = self._new_record_value(record, id_)
+                    return transaction.cache[self][id_]
                 self.compute_value(record._missing_in_prefetch(self))
         elif not real:
             transaction.cache[self][id_] = self._new_record_value(record, id_)
@@ -550,7 +555,7 @@ class Field[T]:
 
     def _new_record_value(self, record: BaseModel, id_: Any) -> Any:
         origin = getattr(id_, "origin", None)
-        if origin and self.store:
+        if origin and (self.store or not self.depends):
             origin_record = record.browse(origin)
             return self.convert_to_cache(self.__get__(origin_record), record, validate=False)
         return self.null()

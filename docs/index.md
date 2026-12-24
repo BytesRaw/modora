@@ -84,6 +84,7 @@ guide/customizable
 reference/ui
 guide/client
 guide/discuss
+guide/crm
 guide/services
 guide/ai
 guide/testing

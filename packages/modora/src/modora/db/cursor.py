@@ -194,6 +194,9 @@ class Cursor:
         self.database = database
         self.dialect: str = database.dialect
         self.query_count = 0
+        self.changes = 0
+        """Grows with every statement that may change data and with every commit: what was read
+        while it stayed the same still holds."""
         self.client: str | None = None
         """The web client page the transaction serves, if any (``X-Modora-Client``)."""
         self._conn: Connection = database.engine.connect()
@@ -259,6 +262,8 @@ class Cursor:
     def _count_statement(self, _conn: Any, _cursor: Any, statement: str, *_: Any) -> None:
         if not statement.startswith("BEGIN"):  # transaction control is not a query
             self.query_count += 1
+            if not statement.startswith("SELECT"):
+                self.changes += 1
 
     def _last(self) -> Result[Any]:
         if self._result is None:
@@ -319,6 +324,7 @@ class Cursor:
         self.prerollback.clear()
         self.postrollback.clear()
         self.signals = None
+        self.changes += 1  # what others committed meanwhile is visible from now on
         try:
             self._conn.commit()
         except sa_exc.DBAPIError as exc:

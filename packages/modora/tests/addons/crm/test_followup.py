@@ -134,6 +134,14 @@ def test_a_meeting_the_customer_accepts_shows_on_the_deal(env, people, customer)
     guest._answer("accepted", "Looking forward to it")
     env.invalidate_all()
     assert deal.next_meeting_reply == "accepted"
+    # a form being edited knows them too, and a new one has none
+    shown = ["meeting_count", "next_meeting", "activity_state"]
+    assert deal.onchange({"name": "Edited"}, ["name"], shown)["value"] == {}
+    deal.activity_schedule("Call", fields.Date.today())
+    env.invalidate_all()
+    draft = env["crm.deal"].new({"name": "Edited"}, origin=deal)
+    assert (draft.meeting_count, draft.activity_summary) == (1, "Call")
+    assert env["crm.deal"].new({"name": "New"}).meeting_count == 0
     last = deal.message_fetch()["messages"][0]["body"]
     assert "Ines accepted: Show the plans" in last and "Looking forward to it" in last
     event.sudo().action_cancel()

@@ -52,6 +52,17 @@ def test_normalize():
     assert normalize(Not(Cond("x", "<", 3))) == Not(Cond("x", "<", 3))
 
 
+def test_what_another_part_makes_pointless_is_left_out():
+    a, b, c = (Cond(name, "=", 1) for name in "abc")
+    assert normalize(Or((And((a, b)), And((b, a, c)), a))) == a
+    assert normalize(And((Or((b, a)), a))) == a
+    assert normalize(Or((And((a, b)), And((b, a))))) == And((a, b))  # once
+    assert normalize(Or((And((a, b)), And((a, c))))) == Or((And((a, b)), And((a, c))))
+    assert normalize(Or((And((a, Or((b, c)))), And((a, b))))) == Or(
+        (And((a, Or((b, c)))), And((a, b)))
+    )
+
+
 def test_combine_domains():
     assert and_domains([("x", "=", 1)], [("y", "=", 2), ("z", "=", 3)]) == [
         "&", "&", ("x", "=", 1), ("y", "=", 2), ("z", "=", 3),

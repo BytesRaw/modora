@@ -11,7 +11,7 @@ Contents: [reference flows](#reference-flows-plan-p92) · [framework suites](#fr
 [profile and hot spots](#profile-of-the-reference-flows-plan-p91) ·
 [request overhead](#request-overhead-plan-p97) · [native speedups](#native-speedups-plan-p93-p94) ·
 [free-threaded Python](#free-threaded-python-plan-p95) ·
-[Discuss](#discuss-plan-p178)
+[Discuss](#discuss-plan-p178) · [CRM](#crm-plan-p1412)
 
 ## Reproducing
 
@@ -247,3 +247,43 @@ fails when a case takes more than three times its target.
 Posting is the case closest to its target, and the one that varies most between runs: most of
 it is the commit (one per message, 15 to 30 ms on this disk), and the messages of one room wait
 for each other until theirs is done.
+
+## CRM (PLAN P14.12)
+
+```bash
+uv run --group bench python tools/bench/run.py --only pgcrm --pg-url postgresql://…/modora_bench
+MODORA_BENCH_CRM_DEALS=200000 uv run …   # a fifth of the size: what CI runs
+```
+
+The CRM on PostgreSQL 18 with 1,000,000 deals (100,000 of them open) and 2,000,000 contacts,
+and 50 salespeople in five teams, measured on 2026-12-24 on the server described above. Filling
+the database takes about three minutes. The targets are those of ARCHITECTURE §5.8; CI runs the suite
+with 200,000 deals and fails when a case takes more than three times its target.
+
+A screen is the requests the web client sends for it, one after the other, as a salesperson who may
+see all deals, with nothing cached but who they are. The fastest of 20 rounds counts, the screens
+taking turns: this server shares its processors, and the same code can take twice as long a minute
+later.
+
+| Case | Result | Target |
+|---|---:|---:|
+| board of a pipeline: totals and the first 40 cards of six columns | 211 ms | 300 ms |
+| a deal's form with its discussion | 39 ms | 60 ms |
+| forecast of the coming months beside targets and last week | 280 ms | 500 ms |
+| dashboard: ten numbers, charts and lists | 0.9 s | 2 s |
+| assigning 10,000 deals by a rule | 9.8 s | 15 s |
+| 50 entries of web forms by 4 processes | 714 ms | 1,000 ms |
+| training the scores from 900,000 closed deals | 10.5 s | 60 s |
+
+What it took, against the first version of the same screens:
+
+- **Covering indexes** for what the reports add up (dashboard: from 7–9 s to 0.9 s), and the furthest
+  stage a deal reached kept on the deal instead of read from its history.
+- **The board opens with what is current**: open deals and those closed in the last 30 days. Without
+  that filter its totals add up all million deals, and it takes 0.4 to 0.6 s.
+- **Fewer queries per form**, for every model: the names of all linked records in one query, and no
+  second check of records that the access rule was part of finding (a deal's form: from about 40
+  queries and 160 ms to 39 ms).
+- **One update per deal instead of two** when deals are assigned (25 s to 10 s): the score rules come
+  from a cache shared by the transactions of a process, as access rules do. Indexes that the
+  covering ones replace are gone, which every write gains from.

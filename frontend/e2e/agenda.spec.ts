@@ -72,8 +72,8 @@ test("events move and get longer in the week", async ({ page }) => {
   // an hour longer, by its lower edge
   let box = (await event.boundingBox())!;
   const hour = box.height + 2;
-  const x = box.x + box.width / 2;
   const drag = async (from: number, to: number) => {
+    const x = box.x + box.width / 2; // it is narrower once it shares its hours with another event
     await page.mouse.move(x, from);
     await page.mouse.down();
     await page.mouse.move(x, from + 8);

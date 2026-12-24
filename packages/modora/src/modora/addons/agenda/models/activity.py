@@ -111,6 +111,8 @@ class MailActivityAgenda(models.Model):
     def _addresses(self) -> dict[int, str]:
         """Meetings take place in the agenda."""
         events = {a.id: a.event_id.id for a in self if a.event_id}
+        if not events:
+            return super()._addresses()
         paths = self.env["sys.action"]._record_paths("agenda.event", list(events.values()))
         found = {id_: paths[event] for id_, event in events.items() if event in paths}
         return {**super()._addresses(), **found}

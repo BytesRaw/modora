@@ -66,24 +66,17 @@ class CrmFunnel(models.QueryModel):
 
     @classmethod
     def _query(cls, tables: Any) -> Any:
-        deal, change = tables["crm.deal"], tables["crm.deal.stage_change"]
-        stage, entered = tables["crm.pipeline.stage"], tables["crm.pipeline.stage"].alias("entered")
+        deal, stage = tables["crm.deal"], tables["crm.pipeline.stage"]
+        reached = stage.alias("reached")
         rank = lambda s: sa.case((s.c.kind == "won", MANY), else_=s.c.sequence)  # noqa: E731
-        reached = (
-            sa.select(change.c.deal_id, entered.c.pipeline_id, sa.func.max(rank(entered)).label("top"))
-            .select_from(change.join(entered, entered.c.id == change.c.to_stage_id))
-            .where(entered.c.kind != "lost")
-            .group_by(change.c.deal_id, entered.c.pipeline_id)
-            .subquery("reached")
-        )  # fmt: skip
-        source = deal.join(reached, sa.and_(reached.c.deal_id == deal.c.id,
-                                            reached.c.pipeline_id == deal.c.pipeline_id)).join(
-            stage, sa.and_(stage.c.pipeline_id == deal.c.pipeline_id, stage.c.kind != "lost",
-                           rank(stage) <= reached.c.top),
+        # each stage with the stages from which on a deal has been there
+        source = deal.join(reached, reached.c.id == deal.c.reached_stage_id).join(
+            stage, sa.and_(stage.c.pipeline_id == reached.c.pipeline_id, stage.c.kind != "lost",
+                           rank(stage) <= rank(reached)),
         )  # fmt: skip
         went_on = sa.case(
             (stage.c.kind == "won", None),
-            (reached.c.top > rank(stage), 100.0),
+            (rank(reached) > rank(stage), 100.0),
             (deal.c.kind == "open", None),
             else_=0.0,
         )
@@ -91,7 +84,7 @@ class CrmFunnel(models.QueryModel):
             (sa.cast(deal.c.id, sa.BigInteger) * MANY + stage.c.id).label("id"), *_of(deal),
             stage.c.id.label("stage_id"), deal.c.date_open.label("date"), deal.c.value,
             sa.cast(went_on, sa.Float).label("conversion"),
-        ).select_from(source)  # fmt: skip
+        ).select_from(source).where(deal.c.active.is_(True))  # fmt: skip
 
     @view(id="funnel_graph", type="graph")
     def _view_graph(self) -> Any:
@@ -134,7 +127,7 @@ class CrmStageTime(models.QueryModel):
             change.c.pipeline_id, change.c.from_stage_id.label("stage_id"), change.c.date,
             change.c.days,
         ).select_from(change.join(deal, deal.c.id == change.c.deal_id)).where(
-            change.c.from_stage_id.is_not(None)
+            change.c.from_stage_id.is_not(None), deal.c.active.is_(True)
         )  # fmt: skip
 
     @view(id="stage_time_graph", type="graph")
@@ -184,7 +177,9 @@ class CrmWinRate(models.QueryModel):
     @classmethod
     def _query(cls, tables: Any) -> Any:
         deal = tables["crm.deal"]
-        return sa.select(deal.c.id, *_closed(deal)).where(deal.c.kind.in_(["won", "lost"]))
+        return sa.select(deal.c.id, *_closed(deal)).where(
+            deal.c.kind.in_(["won", "lost"]), deal.c.active.is_(True)
+        )
 
     @view(id="win_rate_pivot", type="pivot")
     def _view_pivot(self) -> Any:
@@ -233,7 +228,7 @@ class CrmLabelWinRate(models.QueryModel):
             (sa.cast(deal.c.id, sa.BigInteger) * MANY + label).label("id"),
             label.label("label_id"), *_closed(deal),
         ).select_from(deal.join(links, links.c[labels.column1] == deal.c.id)).where(
-            deal.c.kind.in_(["won", "lost"])
+            deal.c.kind.in_(["won", "lost"]), deal.c.active.is_(True)
         )  # fmt: skip
 
     @view(id="label_win_rate_pivot", type="pivot")

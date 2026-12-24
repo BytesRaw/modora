@@ -349,6 +349,16 @@ class Contact(models.Model):
 recordset, in one query per kind of key, leaving out records the user cannot see (archived ones
 included).
 
+The `email` and `phone` keys are indexed. To find who some addresses or numbers belong to, ask
+for all of them at once; whoever may see the records, since that is for code that takes data in:
+
+```python
+from modora.orm.duplicates import records_by_key
+
+records_by_key(env["contact.contact"], "email", ["Ann@Example.com", "bo@example.com"])
+# {"ann@example.com": [12], "bo@example.com": [40, 57]}
+```
+
 `merge_records(target, sources)` (`modora.addons.base.models.sys_merge`) moves everything that
 points at the sources to the target and deletes them, with a fixed number of statements per
 referencing table, whatever the number of rows:

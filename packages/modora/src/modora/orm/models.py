@@ -522,16 +522,44 @@ class BaseModel(ClientMethods):
         real = [i for i in self._ids if type(i) is int]
         if rule is None or not real:
             return
+        if operation == "read":
+            seen = self._seen()
+            real = [i for i in real if i not in seen]
+            if not real:
+                return
         query = Query(self)
         stmt = query.select(
             [query.table.c.id], And((parse([("id", "in", real)]), rule)), order=False
         )
         permitted = set(self.env.cr.execute(stmt).scalars().all())
+        if operation == "read":
+            self._mark_seen(permitted)
         if len(permitted) < len(set(real)):
             raise AccessError(
                 f"You are not allowed to {operation} some '{self._description or self._name}' "
                 f"records ({sorted(set(real) - permitted)[:10]})."
             )
+
+    def _seen(self) -> set[int]:
+        """Records of the model that a query of this transaction found under the user's read
+        rule, as long as nothing was written since."""
+        env = self.env
+        cache = env.transaction.access_cache
+        changes, by_user = cache.get(("seen",), (None, {}))
+        if changes != env.cr.changes:
+            by_user = {}
+            cache[("seen",)] = (env.cr.changes, by_user)
+        return by_user.setdefault((self._name, env.uid, env.audience), set())
+
+    def _mark_seen(self, ids: Iterable[int]) -> None:
+        """A query found ``ids`` under the user's read rule: they need no other check."""
+        env = self.env
+        if env.su:
+            return
+        found = set(ids)
+        self._seen().update(found)
+        key = ("readable", self._name, env.uid, env.audience)
+        env.transaction.access_cache.setdefault(key, set()).update(found)
 
     def _check_readable(self, id_: int) -> None:
         """Raise unless the (non-superuser) user may read record ``id_``.
@@ -699,6 +727,7 @@ class BaseModel(ClientMethods):
                 stmt = query.select(selected, condition, order=False)
                 rows = self.env.cr.execute(stmt).all()
                 ids = [row[0] for row in rows]
+                self._mark_seen(ids)
                 for index, field in enumerate(columns, 1):
                     cache = transaction.cache[field]
                     pending = transaction.tocompute.get(field, ())
@@ -749,6 +778,7 @@ class BaseModel(ClientMethods):
         transaction = self.env.transaction
         inverse_cache = transaction.cache[comodel._fields[inverse]]
         rows: Any = self.env.cr.execute(stmt).all()
+        comodel._mark_seen(row[0] for row in rows)
         for row in rows:
             child_id, parent_id = row[0], row[1]
             children[parent_id].append(child_id)
@@ -790,6 +820,7 @@ class BaseModel(ClientMethods):
         for row in self.env.cr.execute(stmt).all():
             source, target = tuple(row)
             links[source].append(target)
+        comodel._mark_seen(target for ids in links.values() for target in ids)
         cache = self.env.transaction.cache[field]
         for id_, ids in links.items():
             cache.setdefault(id_, tuple(ids))
@@ -1624,6 +1655,21 @@ class BaseModel(ClientMethods):
             if not field.private and (not field.groups or self._user_in_groups(field.groups))
         ]  # fmt: skip
 
+    def _columns_behind(self, names: Iterable[str]) -> list[str]:
+        """The columns that the computed fields among ``names`` which are not stored read
+        (``display_name``: ``name``), besides ``names``: loading them with the others saves a
+        query."""
+        found: dict[str, None] = {}
+        for name in names:
+            field = self._fields[name]
+            if field.store or not field.compute:
+                continue
+            for path in field.depends:
+                head = self._fields.get(path.split(".", 1)[0])
+                if head is not None and head.column and head.prefetch and head.name != "id":
+                    found[head.name] = None
+        return [name for name in found if name not in names]
+
     @api.readonly
     def read(self, fields: Sequence[str] | None = None) -> list[dict[str, Any]]:
         """Values of ``fields`` (all readable fields if None) as a list of dicts.
@@ -1634,17 +1680,11 @@ class BaseModel(ClientMethods):
         for name in names:
             if name not in self._fields:
                 raise ValueError(f"invalid field {self._name}.{name}")
-        self.check_access("read")
+        if not self._access_info("read")[0]:
+            self.check_access("read")  # says why
         self._check_field_access(names, "read")
         stored = [self._fields[n] for n in names if self._fields[n].store and n != "id"]
-        for name in names:  # columns that non-stored computes read (display_name → name)
-            field = self._fields[name]
-            if field.store or not field.compute:
-                continue
-            for path in field.depends:
-                head = self._fields.get(path.split(".", 1)[0])
-                if head is not None and head.column and head not in stored:
-                    stored.append(head)
+        stored += [self._fields[n] for n in self._columns_behind(names)]
         if stored:  # fetch only what the cache lacks (search_read has just cached the rows)
             caches = self.env.transaction.cache
             field_caches = [caches.get(field) or {} for field in stored]
@@ -1654,6 +1694,7 @@ class BaseModel(ClientMethods):
             ]  # fmt: skip
             if missing:
                 self.browse(missing)._fetch_fields(stored)
+        self.check_access("read")  # of those the queries above did not find under the rule
         result = []
         for record in self:
             row: dict[str, Any] = {"id": record._ids[0]}
@@ -1732,6 +1773,7 @@ class BaseModel(ClientMethods):
         self._check_field_access(field_names, "read")
         self.env.flush_all()
         columns = [self._fields[n] for n in field_names if self._fields[n].column]
+        columns += [self._fields[n] for n in self._columns_behind(field_names)]
         query = Query(self)
         selected = [query.table.c.id, *(query.table.c[x.name] for x in columns)]
         stmt = query.select(selected, self._search_node(domain), order, limit, offset)
@@ -1744,6 +1786,7 @@ class BaseModel(ClientMethods):
             for field, cache, value in zip(columns, caches, row[1:], strict=True):
                 if id_ not in cache:
                     cache[id_] = field.convert_from_column(value)
+        self._mark_seen(ids)
         records = self._browse(self.env, tuple(ids), tuple(ids))
         others = [
             self._fields[n]

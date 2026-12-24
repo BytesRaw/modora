@@ -88,7 +88,9 @@ class CrmPipeline(models.Model):
                 pipeline.action_id = self.env["sys.action"].sudo().create({
                     "name": pipeline.name, "res_model": "crm.deal", "view_mode": VIEWS,
                     "domain": [["pipeline_id", "=", pipeline.id]],
-                    "context": {"default_pipeline_id": pipeline.id},
+                    # a deal dropped on Won stays in sight, those of last year do not
+                    "context": {"default_pipeline_id": pipeline.id,
+                                "search_defaults": ["current"]},
                     "path": f"pipeline-{pipeline.id}",
                 })  # fmt: skip
             values = {"name": pipeline.name, "sequence": pipeline.sequence,

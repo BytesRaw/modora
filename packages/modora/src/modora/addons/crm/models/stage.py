@@ -18,6 +18,8 @@ FORECAST = [
     ("commit", "Commit"),
     ("closed", "Closed"),
 ]
+SEEN_BY = ("company_id", "user_id", "team_id")
+"""The columns of a deal that decide who sees it."""
 SHOWN = 5
 """Deals named by a gate's message; it counts the others."""
 
@@ -130,6 +132,13 @@ class CrmPipelineStage(models.Model):
             for deal in deals - deals.sudo().filtered_domain(domain).with_env(deals.env):
                 needs[deal.id] = f"{needs[deal.id]}; {told}" if deal.id in needs else told
         return needs
+
+    @api.private
+    def _furthest(self) -> Any:
+        """Of these stages of one pipeline, the one that is nearest to won; lost is none."""
+        open_or_won = self.filtered(lambda stage: stage.kind != "lost")
+        return max(open_or_won, key=lambda s: (s.kind == "won", s.sequence, s.id),
+                   default=self.browse())  # fmt: skip
 
     @api.private
     def _check_gate(self, deals: Any) -> None:

@@ -96,6 +96,9 @@ _isbn_unique = models.UniqueIndex("isbn", message="Another book has this ISBN.")
 _pages_positive = models.Constraint("pages >= 0", "A book cannot have negative pages.")
 ```
 
+PostgreSQL uses a partial index only for searches whose condition it recognises, so write
+`where` as the ORM asks: `active IS TRUE` for `("active", "=", True)`, not `active`.
+
 They are named `<table>_<attribute>` (without the leading underscore). When the database
 rejects a row, the `message` is raised as a `ValidationError`.
 

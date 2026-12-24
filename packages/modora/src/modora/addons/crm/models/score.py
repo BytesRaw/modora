@@ -18,7 +18,8 @@ from typing import Any, NamedTuple
 import sqlalchemy as sa
 
 from modora import _, ui, view
-from modora.orm import api, fields, models
+from modora.addons.base.models.sys_access import shared
+from modora.orm import SUPERUSER_ID, api, fields, models
 
 from ..domains import check_domains, read_domain
 
@@ -44,8 +45,55 @@ class Learned(NamedTuple):
     weights: dict[str, dict[str, float]]
 
 
+class Rule(NamedTuple):
+    name: str
+    points: int
+    pipeline_id: int | None
+    domain: str
+
+
+class Scoring(NamedTuple):
+    """What deals are scored by, the same for all of them: read once per process and change."""
+
+    rules: list[Rule]
+    learned: dict[int, Learned]
+
+
+def _load_scoring(env: Any) -> Scoring:
+    root = env(user=SUPERUSER_ID, su=True, context={})
+    rules = root["crm.score_rule"].search([])
+    ready = root["crm.score_model"].search([("is_ready", "=", True)])
+    return Scoring(
+        [Rule(r.name, r.points, r.pipeline_id.id or None, r.domain) for r in rules],
+        {m.pipeline_id.id: Learned(m.prior, m.weights or {}) for m in ready},
+    )
+
+
+class CrmScoring(models.AbstractModel):
+    """Whoever changes the records has them read again, here and in the other processes."""
+
+    _name = "crm.scoring"
+    _description = "What deals are scored by"
+
+    def create(self, vals_list: Any) -> Any:
+        records = super().create(vals_list)
+        self.env["sys.access"]._access_changed()
+        return records
+
+    def write(self, vals: Any) -> bool:
+        result = super().write(vals)
+        self.env["sys.access"]._access_changed()
+        return result
+
+    def unlink(self) -> bool:
+        result = super().unlink()
+        self.env["sys.access"]._access_changed()
+        return result
+
+
 class CrmScoreRule(models.Model):
     _name = "crm.score_rule"
+    _inherit = "crm.scoring"
     _description = "Score rule"
     _order = "sequence, id"
 
@@ -91,6 +139,7 @@ class CrmScoreRule(models.Model):
 
 class CrmScoreModel(models.Model):
     _name = "crm.score_model"
+    _inherit = "crm.scoring"
     _description = "What closed deals teach"
     _order = "pipeline_id, id"
     _rec_name = "pipeline_id"
@@ -189,11 +238,11 @@ class CrmDealScore(models.Model):
             deal.score, deal.score_fit = origin.score, origin.score_fit
             deal.likelihood, deal.score_factors = origin.likelihood, origin.score_factors
         deals = self.filtered(lambda d: type(d.id) is int)
-        fits, ruled = deals._fits()
-        learned = {
-            model.pipeline_id.id: Learned(model.prior, model.weights or {})
-            for model in self.env["crm.score_model"].search([("is_ready", "=", True)])
-        }
+        # Reading these with a search would first write what made the scores change: the deals
+        # would be updated twice.
+        scoring = shared(self.env, "crm.scoring", lambda: _load_scoring(self.env))
+        fits, ruled = deals._fits(scoring.rules)
+        learned = scoring.learned
         features = deals._features() if learned else {}
         kept: dict[Any, list[Any]] = {}
         for deal in deals:
@@ -233,14 +282,14 @@ class CrmDealScore(models.Model):
             deal.score_reasons = _listed(deal.score_factors or [])
 
     @api.private
-    def _fits(self) -> tuple[dict[int, list[tuple[str, int]]], set[int]]:
+    def _fits(self, rules: list[Rule]) -> tuple[dict[int, list[tuple[str, int]]], set[int]]:
         """The rules each deal matches as ``(name, points)``, one query per rule; and the
         pipelines that have rules."""
         found: dict[int, list[tuple[str, int]]] = defaultdict(list)
         ruled: set[int] = set()
         pipelines = set(self.mapped("pipeline_id").ids)
-        for rule in self.env["crm.score_rule"].search([]):
-            only = {rule.pipeline_id.id} if rule.pipeline_id else pipelines
+        for rule in rules:
+            only = {rule.pipeline_id} if rule.pipeline_id else pipelines
             ruled |= only
             deals = self.filtered(lambda d, only=only: d.pipeline_id.id in only)
             domain = read_domain(self.env, rule.domain)

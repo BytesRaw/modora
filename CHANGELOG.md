@@ -7,6 +7,9 @@ public APIs and a patch version (0.x.y) only fixes bugs.
 ## [Unreleased]
 
 ### Fixed
+- Editing or making a record whose form shows a computed field about other records (the next
+  activity, a number of related records, a currency's rate) no longer fails: for the draft of a
+  record it has that record's value, and a record that does not exist yet matches nothing.
 - `read_group` gives the average of a decimal field as a float on PostgreSQL too.
 - Assigning a record to a many2one field gives `write` methods its id, as clients do, not the record.
 - The method of a stored computed field may search or call `env.ref`: writing what is pending no
@@ -65,6 +68,10 @@ public APIs and a patch version (0.x.y) only fixes bugs.
 - **Quotations from deals** (P14.11): the separately packaged `modora-crm-shop` makes orders of the
   shop from deals; a deal shows its orders, is worth what they come to and is won when one is
   confirmed. The reference for extending the CRM.
+- **CRM at scale** (P14.12): measured with a million deals and two million contacts (the `pgcrm`
+  suite of `tools/bench`, `docs/benchmarks.md`), with the indexes that takes. The board of a
+  pipeline opens with its open deals and those closed in the last 30 days (filter *Current*).
+- A guide to the CRM, for its users and for modules built on it.
 - Graphs draw several measures side by side, and graphs and pivots keep the order of fields with
   `lanes`, such as stages. The query of a `QueryModel` may join the tables of many2many fields.
 - Actions with `target="new"` open in a dialog over the page, and a button answers
@@ -106,6 +113,11 @@ public APIs and a patch version (0.x.y) only fixes bugs.
 - `ui.move(target)` in an inheriting view puts a node that is already there somewhere else.
 
 ### Changed
+- Fewer queries: what a query found under a user's access rule is not checked again until something is
+  written, the rules of all models share what they know of the user, columns that computed fields
+  read (`display_name`) come with the search, the names of all the records that the Many2one fields
+  of a list or form link to come in one query, and conditions another part of a domain makes
+  pointless are left out.
 - The chatter has a shaded panel of its own, beside the form or below it, and its message box
   stands out from the form's fields. On phones its three buttons fit side by side.
 - **The glass look, first part** (P16.1): the web client's colours, radii, spacing, type,

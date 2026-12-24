@@ -17,13 +17,24 @@ from modora import _, ui, view
 from modora.exceptions import UserError
 from modora.orm import api, fields, models
 
-from .stage import FORECAST, KINDS
+from .stage import FORECAST, KINDS, SEEN_BY
 
 PRIORITIES = [("0", "Normal"), ("1", "Interesting"), ("2", "Important"), ("3", "Urgent")]
 PERIODS = [("month", "a month"), ("year", "a year")]
 FOLLOWED = {"probability": "probability_manual", "forecast_category": "forecast_manual"}
 """What a deal takes from its stage, and the field that says that somebody set it instead."""
 OPEN = [("kind", "=", "open")]
+CURRENT_DAYS = 30
+"""How long a closed deal stays on the board of its pipeline."""
+
+
+def _is_further(stage: Any, reached: Any) -> bool:
+    """Whether a deal that got to ``reached`` goes further by entering ``stage``."""
+    if stage.kind == "lost":  # of another pipeline: there it got nowhere
+        return bool(reached) and reached.sudo().pipeline_id != stage.pipeline_id
+    if not reached or reached.sudo().pipeline_id != stage.pipeline_id:
+        return True
+    return (stage.sudo() | reached.sudo())._furthest() != reached
 
 
 def _default_company(model: Any) -> Any:
@@ -40,8 +51,8 @@ def _default_team(model: Any) -> Any:
 
 def _default_pipeline(model: Any) -> Any:
     """The pipeline of the user's team, else the first one."""
-    team = _default_team(model)
     pipelines = model.env["crm.pipeline"].search([])
+    team = _default_team(model) if any(p.team_id for p in pipelines.sudo()) else None
     return (pipelines.filtered(lambda p: team and p.team_id.id == team) or pipelines)[:1].id
 
 
@@ -67,20 +78,23 @@ class CrmDeal(models.Model):
     team_id = fields.Many2one("org.team", string="Team", default=_default_team, index=True,
                               ondelete="set null", tracking=True)  # fmt: skip
     company_id = fields.Many2one("org.company", string="Company", default=_default_company,
-                                 required=True, ondelete="restrict", index=True)  # fmt: skip
+                                 required=True, ondelete="restrict")  # fmt: skip
 
     pipeline_id = fields.Many2one("crm.pipeline", string="Pipeline", required=True,
-                                  default=_default_pipeline, ondelete="restrict",
-                                  index=True)  # fmt: skip
+                                  default=_default_pipeline, ondelete="restrict")  # fmt: skip
     stage_id = fields.Many2one("crm.pipeline.stage", string="Stage", required=True,
                                ondelete="restrict", copy=False, tracking=True,
                                lanes="_lanes_stage")  # fmt: skip
+    reached_stage_id = fields.Many2one(
+        "crm.pipeline.stage", string="Furthest stage", readonly=True, copy=False,
+        ondelete="restrict", help="Of its pipeline: what the funnel counts.",
+    )  # fmt: skip
     kind = fields.Selection(KINDS, string="Status", readonly=True, copy=False, index=True)
     date_open = fields.Datetime(string="Opened on", default=fields.Datetime.now, required=True,
-                                copy=False, index=True,
+                                copy=False,
                                 help="Reports count it from this day on.")  # fmt: skip
     date_stage = fields.Datetime(string="In this stage since", readonly=True, copy=False)
-    date_closed = fields.Datetime(string="Closed on", readonly=True, copy=False, index=True)
+    date_closed = fields.Datetime(string="Closed on", readonly=True, copy=False)
     stale_from = fields.Datetime(string="Stale from", compute="_compute_stale_from", store=True,
                                  index=True)  # fmt: skip
     is_stale = fields.Boolean(string="Stale", compute="_compute_is_stale",
@@ -109,13 +123,15 @@ class CrmDeal(models.Model):
         compute="_compute_weighted_value", store=True, currency_field="company_currency_id",
         help="The value times the probability.",
     )  # fmt: skip
-    forecast_category = fields.Selection(FORECAST, string="Forecast", index=True, copy=False,
+    forecast_category = fields.Selection(FORECAST, string="Forecast", copy=False,
                                          help="The stage's, until somebody sets another.")  # fmt: skip
     forecast_manual = fields.Boolean(string="Forecast set by hand", readonly=True, copy=False)
     expected_close = fields.Date(string="Expected close", index=True, tracking=True)
 
     closes_this_month = fields.Boolean(compute="_compute_closes_this_month",
                                        search="_search_closes_this_month")  # fmt: skip
+    is_current = fields.Boolean(compute="_compute_is_current", search="_search_is_current",
+                                help="Open, or closed in the last 30 days.")  # fmt: skip
 
     priority = fields.Selection(PRIORITIES, default="0", required=True)
     label_ids = fields.Many2many("crm.deal.label", string="Labels")
@@ -126,8 +142,14 @@ class CrmDeal(models.Model):
 
     # a column of the board: its cards in order, a page at a time
     _board_idx = models.Index("stage_id", "priority", "id")
-    # the sums of the board and of the forecast are read from these alone
-    _totals_idx = models.Index("pipeline_id", "stage_id", "value", "weighted_value")
+    # The board's sums and the reports count many deals: what they and the access rules look at
+    # is in these indexes, so that they do not read the deals.
+    _totals_idx = models.Index("pipeline_id", "stage_id", *SEEN_BY, "value", "weighted_value",
+                               where="active IS TRUE")  # fmt: skip
+    _opened_idx = models.Index("date_open", *SEEN_BY, "pipeline_id", "reached_stage_id", "kind",
+                               "value", where="active IS TRUE")  # fmt: skip
+    _closed_idx = models.Index("date_closed", *SEEN_BY, "kind", "source_id", "value",
+                               where="active IS TRUE")  # fmt: skip
     _probability_range = models.Constraint(
         "probability >= 0 AND probability <= 100", "A probability is between 0 and 100."
     )
@@ -209,6 +231,20 @@ class CrmDeal(models.Model):
         first, following = _month(fields.Date.today())
         return [("kind", "=", "open"), ("expected_close", ">=", first),
                 ("expected_close", "<", following)]  # fmt: skip
+
+    @api.depends("kind", "date_closed")
+    def _compute_is_current(self) -> None:
+        since = fields.Datetime.now() - timedelta(days=CURRENT_DAYS)
+        for deal in self:
+            deal.is_current = deal.kind == "open" or bool(
+                deal.date_closed and deal.date_closed >= since
+            )
+
+    def _search_is_current(self, operator: str, value: Any) -> list[Any]:
+        if operator != "=" or not value:
+            raise ValueError("is_current: only = True is supported")
+        since = fields.Datetime.now() - timedelta(days=CURRENT_DAYS)
+        return ["|", ("kind", "=", "open"), ("date_closed", ">=", since)]
 
     @api.model
     @api.private
@@ -313,6 +349,11 @@ class CrmDeal(models.Model):
                     vals[name] = stage[name]
             if stage.kind != "open":
                 vals["date_closed"] = vals.get("date_closed") or now
+            # a deal imported with its history got as far as that says
+            told = [value["to_stage_id"] for _code, _id, value in vals.get("change_ids") or ()
+                    if isinstance(value, dict) and value.get("to_stage_id")]  # fmt: skip
+            been = stage | stage.browse(told).filtered(lambda s, p=pipeline: s.pipeline_id == p)
+            vals["reached_stage_id"] = been._furthest().id
             rows.append(vals)
         return rows
 
@@ -395,7 +436,11 @@ class CrmDeal(models.Model):
         else:
             values |= dict.fromkeys(FOLLOWED.values(), False)
             values["date_closed"] = given.get("date_closed") or now
-        super().write(values)
+        ahead = self.filtered(lambda d: _is_further(stage, d.reached_stage_id))
+        for deals, reached in ((ahead, stage._furthest()), (self - ahead, None)):
+            if deals:
+                more = {} if reached is None else {"reached_stage_id": reached.id or False}
+                deals._put({**values, **more})
 
     @api.private
     def _follow_stage(self) -> None:
@@ -658,6 +703,7 @@ class CrmDeal(models.Model):
                              "('team_id.leader_id', '=', uid)]"),
             ui.filter("unassigned", "Unassigned", domain=[("user_id", "=", False)]),
             ui.separator(),
+            ui.filter("current", "Current", domain=[("is_current", "=", True)]),
             ui.filter("open", "Open", domain=[("kind", "=", "open")]),
             ui.filter("won", "Won", domain=[("kind", "=", "won")]),
             ui.filter("lost", "Lost", domain=[("kind", "=", "lost")]),

@@ -203,9 +203,14 @@ class MailThread(models.AbstractModel):
         self.check_access("read")
         su = self.env(su=True)
         key = [("res_model", "=", self._name), ("res_id", "=", self.id)]
-        messages = su["mail.message"].search(key, order="date desc, id desc", limit=int(limit))
-        followers = su["mail.follower"].search(key)
-        activities = su["mail.activity"].search(key, order="date_deadline, id")
+
+        def found(model: str, **options: Any) -> Any:  # with their columns, in one query
+            columns = [n for n, x in su[model]._fields.items() if x.column and x.prefetch]
+            return su[model].search_fetch(key, columns, **options)
+
+        messages = found("mail.message", order="date desc, id desc", limit=int(limit))
+        followers = found("mail.follower")
+        activities = found("mail.activity", order="date_deadline, id")
         today = date.today()
         tracked = {name for name, field in self._fields.items() if field.tracking}
         described = self.fields_get(sorted(tracked), ["string", "type", "selection"])
@@ -233,7 +238,11 @@ class MailThread(models.AbstractModel):
         followed = set(followers.mapped("contact_id").ids)
         about = su["contact.contact"].browse(self._message_contacts().get(self.id, []))
         addresses = activities._addresses()
-        own_contact = self.env.user.sudo().contact_id
+        # the reader and the authors, in one query
+        users = [self.env.uid, *messages.mapped("author_id").ids]
+        [own_contact, *_others] = [
+            user.contact_id for user in su["auth.user"].browse(list(dict.fromkeys(users)))
+        ]
         return {
             "channel": thread_channel(self._name, self.id),
             "following": bool(own_contact) and own_contact in followers.mapped("contact_id"),

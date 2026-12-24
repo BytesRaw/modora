@@ -100,5 +100,5 @@ def test_a_search_is_few_queries(env, people):
     search = env["sys.search"]
     search.find("zora")
     env.invalidate_all()
-    with assert_query_count(env, 3):
+    with assert_query_count(env, 2):
         search.find("zora")

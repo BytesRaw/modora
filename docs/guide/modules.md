@@ -146,7 +146,7 @@ RECORDS = [
 | `record(xml_id, model, **values)` | Create or update a record with that external id. |
 | `ref(xml_id)` | The id of another record, anywhere in the values (also inside commands). |
 | `Command.*` | One2many and Many2many values, as in [the ORM](orm.md#creating-reading-writing-deleting). |
-| `action(xml_id, name, model, views=…, domain=…, context=…, path=…)` | A window action: opens a model in some views. `path` names it in web addresses (`/web/<path>`). |
+| `action(xml_id, name, model, views=…, domain=…, context=…, path=…)` | A window action: opens a model in some views. `path` names it in web addresses (`/web/<path>`). `target="new"` opens it in a dialog over the page, for assistants and quick entry; a button there answers `{"type": "close"}` to close it. |
 | `menu(xml_id, name, parent=…, action=…, sequence=…, groups=…, icon=…)` | A menu entry. A root menu is an app on the home screen; `icon` is an SVG of a module's `static/` folder (`library/icons/app.svg`). |
 | `call(model, method, *args)` | Call a model method as superuser while loading. |
 | `delete(xml_id)` | Delete a record an earlier version created. |

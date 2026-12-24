@@ -20,6 +20,8 @@ from typing import Any
 from urllib.parse import parse_qs, urlsplit
 
 from modora import ui, view
+from modora.db.errors import SerializationFailure, UniqueViolation
+from modora.exceptions import ValidationError
 from modora.orm import api, fields, models
 
 MAX_NAME = 80
@@ -114,7 +116,14 @@ class AttributionTerm(models.AbstractModel):
         }
         new = [key for key in wanted if key not in found]
         if new:
-            created = terms.create([{"name": wanted[key], "key": key} for key in new])
+            try:
+                created = terms.create([{"name": wanted[key], "key": key} for key in new])
+            except ValidationError as exc:
+                if not isinstance(exc.__cause__, UniqueViolation):
+                    raise
+                # another transaction made it since this one began, which therefore cannot see
+                # it: the request or job runs again and finds it
+                raise SerializationFailure(str(exc)) from exc
             found.update(zip(new, created.ids, strict=True))
         return found
 
