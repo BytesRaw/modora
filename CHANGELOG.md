@@ -68,9 +68,9 @@ the whole client; underneath, the platform services that apps share.
 - **CRM, analytics** (P14.10): how far deals get, how long stages take, and win rates by source,
   owner, reason and label, each a query over the deals and their stage history; the overview is the
   home of the app.
-- **Quotations from deals** (P14.11): the separately packaged `modora-crm-shop` makes orders of the
-  shop from deals; a deal shows its orders, is worth what they come to and is won when one is
-  confirmed. The reference for extending the CRM.
+- **Quotations from deals** (P14.11): the example addon `addons/crm_shop` in the repository makes
+  orders of the example shop from deals; a deal shows its orders, is worth what they come to and is
+  won when one is confirmed. The reference for extending the CRM.
 - **CRM at scale** (P14.12): measured with a million deals and two million contacts (the `pgcrm`
   suite of `tools/bench`, `docs/benchmarks.md`), with the indexes that takes. The board of a
   pipeline opens with its open deals and those closed in the last 30 days (filter *Current*).

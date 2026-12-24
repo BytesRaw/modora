@@ -11,7 +11,7 @@ Modora finds modules in two places:
 
 * **Installed Python distributions** that declare a `modora.addons` entry point. The
   built-in modules (`base`, `web`, `locale`, `contact`, `mail`) ship in the `modora` package
-  itself. Others are separate packages: `uv add modora-shop`.
+  itself. Others are separate packages: `uv add modora-acme-library`.
 * **Addons folders** given with `--addons-path` (or the `addons_path` option). Each
   sub-folder with a `__manifest__.py` is a module. A module in an addons folder wins over an
   installed one of the same name, which is handy while developing.
