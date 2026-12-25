@@ -22,6 +22,8 @@ public APIs and a patch version (0.x.y) only fixes bugs.
   rest by page. `sum` and `avg` columns of lines have their total under them, over every line and
   with unsaved changes. In `read_spec` a One2many or Many2many takes `"rest": true` (the lines after
   the `limit` come as ids) and `"totals": ["subtotal:sum"]`, and `onchange` takes `totals`.
+- The people and addresses of a contact show as cards, with a switch to the list (P19.6), and a new
+  guide, *Lines of a record*, builds a module with lines.
 - Order lines of the shop have a form with notes and planned deliveries (`shop.delivery`).
 
 ### Changed

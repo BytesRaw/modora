@@ -16,7 +16,7 @@ Release 0.2 is complete: `modora` 0.2.0 is on PyPI and the container image is at
 
 | Phase | What it delivers | Milestone | Status |
 |---|---|---|---|
-| **P19** Lines with views | One2many fields shown as lists, boards and forms | M14 | in progress |
+| **P19** Lines with views | One2many fields shown as lists, boards and forms | M14 | done |
 | **P20** Scale out | Several servers, shared files, metrics, a load target | M15 | todo |
 | **P21** Phones | Layouts for phones, an installable app, push notifications | M16 | todo |
 | **P22** Studio | Buttons and actions, the views of lines, more kinds of screens | M17 | todo |
@@ -33,7 +33,7 @@ The server accepts `list`, `form` and `kanban` subviews of a One2many or Many2ma
 - [x] **P19.3 A line in its form.** A line opens in its form (a dialog; a full page on phones) to be read, changed or added, with its own tabs, conditions, onchanges and lines of its own. Its changes stay with the parent record and are saved, or discarded, with it in one transaction. A list with `editable` keeps editing in place and opens the form from a button on the row. *Done when:* a new order gets a line with sub-lines through forms and saves in one call, discarding the order leaves nothing behind, and a condition on `parent.<field>` follows the unsaved parent.
 - [x] **P19.4 Boards of lines, and switching.** Lines as cards, with a switch when `mode` names several views (remembered per user and field). On phones a field without a board shows its list's columns as cards. *Done when:* a line is added, changed, moved and removed from the board and from the list with the same commands saved, by mouse, by touch and by keyboard.
 - [x] **P19.5 Many lines.** A form reads the first 80 lines and their number, and the rest by page; totals come from the server and count every line, unsaved changes included. Only touched lines are sent back. Onchange and compute methods still see all lines. *Done when:* an order of 5,000 lines opens in the same number of queries as one of 5, editing a line on page 3 saves only that line, and the totals are right on both databases.
-- [ ] **P19.6 In the apps, and documentation.** The built-in apps and `shop` use it where it helps (contact persons and addresses, lines of quotations), with a section in the guides. *Done when:* the examples of the guide run in a test. **→ M14**
+- [x] **P19.6 In the apps, and documentation.** The built-in apps and `shop` use it where it helps (contact persons and addresses, lines of quotations), with a section in the guides. *Done when:* the examples of the guide run in a test. **→ M14**
 
 ### P20: Scale out (Milestone M15)
 Sessions, jobs, scheduled actions and live messages already go through PostgreSQL. Files are the part that ties an installation to one server, and there are no metrics to see what limits it.

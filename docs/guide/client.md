@@ -78,6 +78,13 @@ below it on narrow ones: messages, team notes and activities. If you may see a r
 change it, its form is there to read: the fields cannot be edited and there is nothing to save.
 A button that you click shows that it is working, and the form's buttons wait until it is done.
 
+Some records have lines: the lines of an order, the people and addresses of a company. They show
+as rows or cards in the form, and some have a switch between the two that remembers your choice.
+A click opens a line in a form of its own, over the record; rows of some lists are edited where
+they are, with a button at their end for the form. Lines are moved by their handle, with the
+mouse, a finger or Alt and the arrow keys. All of it is saved with the record, or taken back with
+*Discard*. More than 80 lines show by page, and the totals under them count every line.
+
 Others may work on the same records. What they change shows in your open lists and forms by
 itself. Beside the name of a record you see who else has it open. If somebody saves it while you
 are editing, your save waits: you see what they changed, and choose to save your fields too, to
@@ -149,7 +156,8 @@ fills, and can test the import first without writing anything.
 ## Phones
 
 On phones the sidebar becomes a bar at the bottom, dialogs open as sheets from the bottom,
-and every button is at least 44 pixels tall.
+and every button is at least 44 pixels tall. The lines of a record show as cards, and a line opens
+as a page of its own.
 
 ```{image} ../_static/screens/phone-form-light.png
 :alt: A contact's form on a phone.

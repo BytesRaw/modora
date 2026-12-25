@@ -27,10 +27,10 @@ test("a contact's details are edited, exported and erased", async ({ page }) => 
   // a delivery address and a bank account, edited in the form
   await page.getByRole("tab", { name: "Addresses" }).click();
   await page.getByRole("button", { name: "Add a line" }).click();
-  const address = page.locator(".md-record-table tbody tr").first();
-  await address.getByLabel("Street").fill("4 Quai Rambaud");
+  const address = page.getByRole("dialog");
+  await address.getByLabel("Street", { exact: true }).fill("4 Quai Rambaud");
   await address.getByLabel("City").fill("Lyon");
-  await address.getByLabel("City").press("Tab");
+  await address.getByRole("button", { name: "Done", exact: true }).click();
   await page.getByRole("tab", { name: "Bank accounts" }).click();
   await page.getByRole("button", { name: "Add a line" }).click();
   const account = page.locator(".md-record-table tbody tr").first();
@@ -48,7 +48,9 @@ test("a contact's details are edited, exported and erased", async ({ page }) => 
     "FR7630006000011234567890189",
   );
   await page.getByRole("tab", { name: "Addresses" }).click();
-  await expect(page.locator(".md-record-table tbody tr").first().getByLabel("City")).toHaveValue("Lyon");
+  const addresses = page.locator("[data-field='address_ids']").getByRole("article");
+  await expect(addresses).toContainText("4 Quai Rambaud");
+  await expect(addresses).toContainText("Lyon");
 
   // a wrong IBAN is refused
   await page.getByRole("tab", { name: "Bank accounts" }).click();
@@ -77,7 +79,7 @@ test("a contact's details are edited, exported and erased", async ({ page }) => 
   await expect(page.locator(".md-form-title")).toHaveText("Erased contact");
   await expect(page.getByLabel("Phone")).toHaveValue("");
   await page.getByRole("tab", { name: "Addresses" }).click();
-  await expect(page.locator(".md-record-table tbody tr")).toHaveCount(0);
+  await expect(addresses).toHaveCount(0);
 
   // removed (later tests count contacts)
   await page.goto(url);

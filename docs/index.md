@@ -79,6 +79,7 @@ getting-started
 guide/addon-authors
 guide/shaping
 guide/orm
+guide/lines
 guide/modules
 guide/customizable
 reference/ui

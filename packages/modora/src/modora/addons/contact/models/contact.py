@@ -327,8 +327,22 @@ class Contact(models.Model):
                         "Contacts",
                         ui.field(
                             "child_ids",
+                            ui.kanban(
+                                ui.div(
+                                    ui.field("image", widget="image", options={"size": 48}),
+                                    ui.div(
+                                        ui.div(ui.field("name"), class_="md-card-title"),
+                                        ui.field("function", invisible="not function"),
+                                        ui.field("email", invisible="not email"),
+                                        ui.field("phone", invisible="not phone"),
+                                        class_="md-card-body",
+                                    ),
+                                    class_="md-card-row",
+                                ),
+                            ),
                             ui.list(ui.field("name"), ui.field("function"), ui.field("email"),
                                     ui.field("phone")),
+                            mode="kanban,list",
                             nolabel=True,
                             context="{'default_is_company': False}",
                         ),
@@ -339,9 +353,20 @@ class Contact(models.Model):
                         "Addresses",
                         ui.field(
                             "address_ids",
+                            ui.kanban(
+                                ui.div(ui.field("type"), class_="md-card-title"),
+                                ui.field("name", invisible="not name"),
+                                ui.field("street", invisible="not street"),
+                                ui.div(ui.field("zip", invisible="not zip"),
+                                       ui.field("city", invisible="not city"),
+                                       ui.field("country_id", invisible="not country_id"),
+                                       class_="md-card-meta"),
+                                ui.field("phone", invisible="not phone"),
+                            ),
                             ui.list(ui.field("type"), ui.field("name"), ui.field("street"),
                                     ui.field("zip"), ui.field("city"), ui.field("country_id"),
                                     ui.field("phone"), editable="bottom"),
+                            mode="kanban,list",
                             nolabel=True,
                         ),
                         name="addresses",

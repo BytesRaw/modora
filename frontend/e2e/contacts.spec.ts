@@ -101,8 +101,13 @@ test("create and edit a contact", async ({ page }) => {
   await person.getByRole("button", { name: "Done", exact: true }).click();
   await page.getByRole("button", { name: "Save" }).click();
   await expect(page.locator(".md-form-title")).toHaveText("Harbor Tools");
-  await expect(page.locator(".md-record-table tbody tr")).toHaveCount(1);
-  await expect(page.locator(".md-record-table tbody tr").first()).toContainText("Leo Park");
+  // people are cards, or rows for who likes a list
+  const people = page.locator("[data-field='child_ids']");
+  await expect(people.getByRole("article")).toHaveCount(1);
+  await expect(people.getByRole("article", { name: "Line 1: Leo Park" })).toContainText("Leo Park");
+  await people.getByRole("radio", { name: "List" }).click();
+  await expect(people.locator("tbody tr")).toContainText("Leo Park");
+  await people.getByRole("radio", { name: "Board" }).click();
 });
 
 test("the selection's floating bar and a typed pager range", async ({ page }) => {
