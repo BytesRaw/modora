@@ -230,7 +230,7 @@ uv run --group bench python tools/bench/load.py prepare postgresql://…/modora_
 uv run python tools/bench/load.py run --url http://localhost:8069 --people 500 --seconds 600
 ```
 
-The workload of [ARCHITECTURE §12](../ARCHITECTURE.md#121-the-workload-500-people): each person has
+The workload of ARCHITECTURE §12.1: each person has
 a page open with its live connection and starts an action every ten seconds. The database holds
 5,000 orders, 100,000 deals and 200,000 contacts.
 
