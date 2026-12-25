@@ -208,6 +208,7 @@ class Server:
             data_dir=self.config.data_dir,
             allow_scripts=self.config.allow_scripts,
             pool=self.config.pool(),
+            storage=self.config.storage(),
         )
         self.metrics: Metrics | None = None
         if self.config.metrics_token:

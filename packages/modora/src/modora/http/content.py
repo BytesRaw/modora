@@ -7,20 +7,37 @@ grace period, so the path stays valid). Contents kept in the database are sent f
 Responses carry the checksum as ``ETag`` (``If-None-Match`` gives ``304``), and types a
 browser could run as a page (HTML, SVG, XML) are always sent as downloads.
 
-Uploads are written to the file store in chunks while their SHA-256 is computed, so a large
-file never sits in memory; without a file store the content goes to the database column.
+Files in a bucket (:mod:`modora.tools.bucket`) are passed on as they arrive, or with the option
+``file_downloads = signed`` the browser is sent to an address of the bucket that works for a
+minute; either way after the same checks.
+
+Uploads are written to the file store in chunks, so a large file never sits in memory; without a
+file store the content goes to the database column.
 """
 
 from __future__ import annotations
 
+import logging
 import mimetypes
-from typing import Any
+from contextlib import nullcontext
+from typing import TYPE_CHECKING, Any
 from urllib.parse import quote
 
-from starlette.datastructures import UploadFile
-from starlette.responses import FileResponse, RedirectResponse, Response
+from starlette.concurrency import iterate_in_threadpool, run_in_threadpool
+from starlette.datastructures import Headers, UploadFile
+from starlette.responses import (
+    FileResponse,
+    PlainTextResponse,
+    RedirectResponse,
+    Response,
+)
+from starlette.types import Receive, Scope, Send
 
 from modora.http.errors import BadRequest, NotFound
+from modora.tools.filestore import CHUNK, FileStore, StoreError
+
+if TYPE_CHECKING:
+    from modora.tools.bucket import BucketStore
 
 __all__ = ["attachment_response", "field_response", "send_attachment", "upload_files"]
 
@@ -32,11 +49,21 @@ _ACTIVE_TYPES = (
     "application/xml",
 )
 _HEAD_SIZE = 512
+SIGNED_SECONDS = 60
+"""How long the address of a file in a bucket works (``file_downloads = signed``)."""
+_logger = logging.getLogger(__name__)
 
 
 def _disposition(mimetype: str, download: bool) -> str:
     risky = mimetype.split(";")[0].strip().lower() in _ACTIVE_TYPES
     return "attachment" if download or risky else "inline"
+
+
+def _disposition_header(mimetype: str, name: str, download: bool) -> str:
+    disposition, quoted = _disposition(mimetype, download), quote(name)
+    if quoted == name:
+        return f'{disposition}; filename="{name}"'
+    return f"{disposition}; filename*=utf-8''{quoted}"
 
 
 def _headers(checksum: str | None) -> dict[str, str]:
@@ -64,18 +91,73 @@ def _send(
     headers = _headers(checksum)
     if _not_modified(request, checksum):
         return Response(status_code=304, headers=headers)
-    disposition = _disposition(mimetype, download)
     if path is not None:
         return FileResponse(
             path, media_type=mimetype, filename=name, headers=headers,
-            content_disposition_type=disposition,
+            content_disposition_type=_disposition(mimetype, download),
         )  # fmt: skip
-    quoted = quote(name)
-    if quoted == name:
-        headers["Content-Disposition"] = f'{disposition}; filename="{name}"'
-    else:
-        headers["Content-Disposition"] = f"{disposition}; filename*=utf-8''{quoted}"
+    headers["Content-Disposition"] = _disposition_header(mimetype, name, download)
     return Response(content or b"", media_type=mimetype, headers=headers)
+
+
+class _BucketResponse(Response):
+    """A file of a bucket, passed on in chunks after the transaction; parts of it (``Range``) as
+    the bucket gives them."""
+
+    def __init__(self, store: BucketStore, path: str, mimetype: str, headers: dict[str, str]):
+        super().__init__(None, media_type=mimetype, headers=headers)
+        del self.headers["content-length"]
+        self.headers["accept-ranges"] = "bytes"
+        self._store = store
+        self._path = path
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        asked = Headers(scope=scope)
+        part = asked.get("range")
+        if part and asked.get("if-range") not in (None, self.headers.get("etag")):
+            part = None  # the file changed since the first part: all of it
+        try:
+            found = await run_in_threadpool(self._store.open, self._path, part)
+        except StoreError as exc:
+            _logger.error("%s: %s", scope.get("path"), exc)
+            failed = PlainTextResponse("503 The file cannot be read right now", 503)
+            return await failed(scope, receive, send)
+        if found is None:
+            _logger.error("%s: %s is missing in the bucket", scope.get("path"), self._path)
+            return await PlainTextResponse("404 The file is missing", 404)(scope, receive, send)
+        try:
+            self.status_code = found.status_code
+            for name in ("content-length", "content-range"):
+                if name in found.headers:
+                    self.headers[name] = found.headers[name]
+            empty = scope["method"] == "HEAD" or found.status_code == 416
+            if found.status_code == 416:  # the answer of the bucket is about its own names
+                self.headers["content-length"] = "0"
+            await send({"type": "http.response.start", "status": self.status_code,
+                        "headers": self.raw_headers})  # fmt: skip
+            if not empty:
+                async for chunk in iterate_in_threadpool(found.iter_raw(CHUNK)):
+                    await send({"type": "http.response.body", "body": chunk, "more_body": True})
+            await send({"type": "http.response.body", "body": b""})
+        finally:
+            await run_in_threadpool(found.close)
+
+
+def _send_from_bucket(
+    request: Any, store: BucketStore, attachment: Any, name: str, mimetype: str, download: bool
+) -> Response:
+    headers = _headers(attachment.checksum)
+    if _not_modified(request, attachment.checksum):
+        return Response(status_code=304, headers=headers)
+    disposition = _disposition_header(mimetype, name, download)
+    if request.env.registry.storage.signed:
+        address = store.signed_address(attachment.store_path, SIGNED_SECONDS, {
+            "response-content-type": mimetype, "response-content-disposition": disposition,
+            "response-cache-control": "private, max-age=0",
+        })  # fmt: skip
+        return RedirectResponse(address, status_code=302, headers={"Cache-Control": "no-store"})
+    headers["Content-Disposition"] = disposition
+    return _BucketResponse(store, attachment.store_path, mimetype, headers)
 
 
 def _check_linked_record(env: Any, attachment: Any) -> None:
@@ -167,6 +249,8 @@ def send_attachment(request: Any, attachment: Any, name: str, download: bool) ->
     mimetype = attachment.mimetype or "application/octet-stream"
     store = filestore_of(request.env)
     if attachment.store_path and store is not None:
+        if not isinstance(store, FileStore):
+            return _send_from_bucket(request, store, attachment, name, mimetype, download)
         path = store.path(attachment.store_path)
         if not path.is_file():
             raise NotFound(f"The file of attachment {attachment.id} is missing")
@@ -210,7 +294,8 @@ def upload_files(
             "mimetype": mimetype,
         }  # fmt: skip
         if store is not None:
-            relative, size, digest = store.write_stream(upload.file)
+            with env.cr.outside() if not isinstance(store, FileStore) else nullcontext():
+                relative, size, digest = store.write_stream(upload.file)
             values.update(store_path=relative, size=size, checksum=digest)
         else:
             values["content"] = upload.file.read()

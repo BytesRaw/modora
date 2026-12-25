@@ -11,7 +11,8 @@ from modora.modules.archive import ArchiveError, dump, load, read_manifest
 from modora.tools import json as fast_json
 
 
-def test_sqlite_dump_loads_into_the_test_backend(tmp_path, database):
+@pytest.mark.parametrize("kind", ["folder", "bucket"])
+def test_sqlite_dump_loads_into_the_test_backend(tmp_path, database, kind, request):
     source = Loader(f"sqlite:///{(tmp_path / 'src.db').as_posix()}", data_dir=tmp_path / "a")
     registry = source.init(with_demo=True)
     with registry.environment() as env:
@@ -33,8 +34,10 @@ def test_sqlite_dump_loads_into_the_test_backend(tmp_path, database):
         header = fast_json.loads(files.open("tables/auth_user.jsonl").readline())
         assert "login" in header
 
-    target = Loader(database, data_dir=tmp_path / "b")
+    storage = request.getfixturevalue("bucket_storage") if kind == "bucket" else None
+    target = Loader(database, data_dir=tmp_path / "b", storage=storage)
     restored = load(target, archive)
+    assert (tmp_path / "b" / "filestore").exists() == (kind == "folder")
     assert restored.modules == ("base", "web")
     with restored.environment() as env:
         company = env.ref("base.main_company")

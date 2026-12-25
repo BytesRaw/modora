@@ -32,6 +32,10 @@ public APIs and a patch version (0.x.y) only fixes bugs.
   `db_pool_timeout`, and `cr.outside()` for code that calls another service: it gives the
   connection back while the service answers. `cr.checkpoint()` commits a step that must not be
   done twice. The test fixtures fail a test that holds a connection during such a call.
+- **Files in a bucket** (P20.4): `file_store = s3://<bucket>/<prefix>` keeps the files of attachments
+  in an S3-compatible service. Downloads go through the server or, with `file_downloads = signed`,
+  to an address of the bucket that works for a minute. `modora filestore copy` moves a store and
+  `modora filestore check` compares every file with its hash.
 - `tools/bench/load.py` plays 500 people at work against any address (P20.1).
 
 ### Changed

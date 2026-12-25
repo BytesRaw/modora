@@ -395,9 +395,9 @@ self.env["sys.attachment"].create({
 })
 ```
 
-With a `data_dir` (the default, `.modora`), contents are stored in the **file store**,
-`<data_dir>/filestore/<database>/`, named by their SHA-256, so identical files are stored
-once. Clients download files with `GET /web/content/<id>` and upload them with
+Contents are stored in the **file store**, the folder `<data_dir>/filestore/<database>/` or
+[a bucket](../deployment.md#files-in-a-bucket), named by their SHA-256, so identical files are
+stored once. Use `content` rather than a path: a bucket has none. Clients download files with `GET /web/content/<id>` and upload them with
 `POST /web/upload` ([HTTP API](../reference/http.md#files)). Files no attachment uses any more
 are deleted by a daily job, after a grace period.
 

@@ -14,7 +14,10 @@ Tests marked ``@pytest.mark.pg`` are skipped unless ``MODORA_TEST_PG_URL`` is se
 ``@pytest.mark.sqlite_only`` are skipped on PostgreSQL.
 
 Fixtures: ``db_kind``, ``db_url``, ``pg_url``, ``new_database`` (a context-manager factory),
-``database`` (one per test) and ``install_modules`` (a fresh database with modules installed).
+``database`` (one per test), ``install_modules`` (a fresh database with modules installed) and
+``bucket_storage`` (a file store in a bucket: of the S3-compatible service at
+``MODORA_TEST_S3_URL``, ``http://<access key>:<secret key>@localhost:8333``, else of
+:class:`modora.tests.s3.S3Server`).
 
 Test files inside an addon folder (one holding ``__manifest__.py``) are imported as
 ``modora.addons.<name>.…``, whatever the folders above the addon are called, so the addon's
@@ -30,6 +33,8 @@ from collections.abc import Callable, Iterable, Iterator
 from contextlib import AbstractContextManager, contextmanager, suppress
 from pathlib import Path
 from types import ModuleType
+from typing import TYPE_CHECKING
+from urllib.parse import urlsplit
 
 import pytest
 
@@ -37,7 +42,12 @@ from modora.db import Database
 from modora.orm import Registry
 from modora.tools import sql
 
-__all__ = ["DB_KIND_ENV", "PG_URL_ENV"]
+if TYPE_CHECKING:
+    from modora.tools.filestore import Storage
+
+__all__ = ["DB_KIND_ENV", "PG_URL_ENV", "S3_URL_ENV"]
+
+S3_URL_ENV = "MODORA_TEST_S3_URL"
 
 PG_URL_ENV = "MODORA_TEST_PG_URL"
 DB_KIND_ENV = "MODORA_TEST_DB"
@@ -328,3 +338,27 @@ def install_modules(
             yield loader.init(modules)
 
     return install
+
+
+@pytest.fixture
+def bucket_storage() -> Iterator[Storage]:
+    """A :class:`~modora.tools.filestore.Storage` in a bucket, empty at first."""
+    from modora.tests.s3 import S3Server
+    from modora.tools.filestore import Storage
+
+    given = os.environ.get(S3_URL_ENV)
+    if not given:
+        with S3Server() as s3:
+            storage = Storage(None, "s3://modora-test", **s3.options)
+            yield storage
+            storage.close()
+        return
+    parts = urlsplit(given)
+    storage = Storage(
+        None, f"s3://modora-test/{uuid.uuid4().hex}",
+        endpoint=f"{parts.scheme}://{parts.netloc.rpartition('@')[2]}",
+        access_key=parts.username or "", secret_key=parts.password or "",
+    )  # fmt: skip
+    storage.bucket.create()
+    yield storage
+    storage.close()

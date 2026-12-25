@@ -1,9 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """Attachments: files linked to records, kept in the file store or in the database.
 
-``content`` reads and writes the bytes. When the registry has a ``data_dir``, contents go to
-the database's file store (``<data_dir>/filestore/<database>/``, see
-:mod:`modora.tools.filestore`); without one they are kept in the ``db_content`` column.
+``content`` reads and writes the bytes. Contents go to the database's file store, a folder or a
+bucket (:mod:`modora.tools.filestore`); without one they are kept in the ``db_content`` column.
 
 ``fields.Binary(attachment=True)`` fields keep their values in attachments with ``res_model``,
 ``res_id`` and ``res_field`` set; such attachments are deleted with their record.
@@ -13,7 +12,7 @@ from __future__ import annotations
 
 import base64
 import mimetypes
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import sqlalchemy as sa
 
@@ -21,18 +20,18 @@ from modora import ui, view
 from modora.exceptions import ValidationError
 from modora.orm import api, fields, models
 from modora.orm.domains import And, Cond, Node, Or, RecordsOf
-from modora.tools.filestore import FileStore, checksum, store_dir
+from modora.tools.filestore import FileStore, checksum
 from modora.tools.images import image_info
+
+if TYPE_CHECKING:
+    from modora.tools.bucket import BucketStore
 
 ATTACHMENT_TYPES = [("binary", "File"), ("url", "URL")]
 
 
-def filestore_of(env: Any) -> FileStore | None:
-    """The file store of the environment's database (``None`` without a data dir)."""
-    registry = env.registry
-    if registry.data_dir is None:
-        return None
-    return FileStore(store_dir(registry.data_dir, registry.database))
+def filestore_of(env: Any) -> FileStore | BucketStore | None:
+    """The file store of the environment's database (``None``: files stay in the database)."""
+    return env.registry.storage.store(env.registry.database)
 
 
 def _guess_mimetype(name: str | None, content: bytes) -> str:
@@ -164,7 +163,8 @@ class SysAttachment(models.Model):
         table = self._sa_table
         stmt = sa.select(table.c.store_path).where(table.c.store_path.is_not(None)).distinct()
         referenced = set(self.env.cr.execute(stmt).scalars().all())
-        return store.collect_garbage(referenced, grace_seconds)
+        with self.env.cr.outside():  # reading the list of a large bucket takes a while
+            return store.collect_garbage(referenced, grace_seconds)
 
     # ------------------------------------------------------------ views
     @api.readonly

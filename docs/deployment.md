@@ -354,6 +354,38 @@ env.cr.commit()
 
 Emails are sent by job workers, so mail needs a running `modora jobs` (or `job_workers`).
 
+## Files in a bucket
+
+The files of attachments can live in a bucket of an S3-compatible service instead of
+`data_dir`, which is what several web servers need:
+
+```ini
+file_store = s3://acme-files/production
+s3_endpoint = https://s3.example.com
+s3_region = us-east-1
+s3_access_key = …
+```
+
+with the secret in `MODORA_S3_SECRET_KEY`. The key needs to list the bucket and to read, write and
+delete its objects; the bucket stays private. Each database has a folder of its own under the
+prefix. `modora filestore create` creates a bucket that does not exist.
+
+Files go through Modora, which checks who may read them. With `file_downloads = signed` it makes the
+same checks and then sends the browser to an address of the bucket that works for a minute, which
+takes large downloads off the web servers. Whoever has the address can use it for that minute.
+
+To move a database that is in use:
+
+```bash
+modora filestore copy acme --to s3://acme-files/production     # while everybody works
+# set file_store, restart the web servers and the job workers, then
+modora filestore copy acme --from folder --to s3://acme-files/production   # what came meanwhile
+modora filestore check acme                                     # every file against its hash
+```
+
+The copy can be stopped and started again, and works the other way with `--to folder`. Keep the
+folder until the check has passed.
+
 ## Backups
 
 `modora db dump` writes a **portable archive** of a database and the files its attachments
@@ -370,7 +402,9 @@ servers and test databases from production data.
 
 For large databases, use PostgreSQL's own tools (`pg_dump -Fc`, or continuous archiving) and
 back up `<data_dir>/filestore/<database>/` with them: the file store's files are named by
-their content and never change, so incremental copies (`rsync`) work well.
+their content and never change, so incremental copies (`rsync`) work well. For files in a bucket,
+turn on versioning or replicate it. Copy the files right after the database, not before it: files
+that no record uses do no harm.
 
 `modora db duplicate acme acme_staging` copies a database and its file store on the same
 server, for a staging copy.
@@ -404,7 +438,7 @@ separate environments.
 * [ ] `list_db = false` and a `dbfilter` matching only your databases.
 * [ ] The `admin` password changed; users in the groups they need, no more.
 * [ ] At least one job worker running.
-* [ ] `data_dir` on persistent storage, backed up with the database.
+* [ ] `data_dir` on persistent storage, or the bucket of `file_store`, backed up with the database.
 * [ ] `workers` and PostgreSQL's `max_connections` sized together
       ([Production configuration](#production-configuration)).
 * [ ] Never `--dev` in production: `reload` watches files and `debug` sends tracebacks to

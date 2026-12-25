@@ -22,6 +22,7 @@ from modora.exceptions import (
     UserError,
     ValidationError,
 )
+from modora.tools.filestore import StoreError
 
 __all__ = [
     "BadRequest",
@@ -155,6 +156,9 @@ def describe(exc: BaseException) -> ErrorInfo:
     if isinstance(exc, db_errors.PoolFull):
         message = "The server is busy. Try again in a moment."
         return ErrorInfo(503, "ServiceUnavailable", message, {"Retry-After": "2"}, True)
+    if isinstance(exc, StoreError):  # logged: somebody has to look at it
+        message = "Files cannot be read or stored right now. Try again in a moment."
+        return ErrorInfo(503, "ServiceUnavailable", message, {"Retry-After": "10"}, False)
     if db_errors.is_retryable(exc):  # tried again already, or partly committed (cr.outside)
         message = "Others are changing the same data right now. Try again in a moment."
         return ErrorInfo(409, "Conflict", message, {}, True)

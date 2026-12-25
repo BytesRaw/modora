@@ -42,8 +42,9 @@ The web client's charts (frontend/packages/charts) use d3-scale and d3-shape
 d3-color, d3-format, d3-interpolate, d3-path, d3-time, d3-time-format and internmap (all ISC).
 They are bundled in a chunk that loads with the first chart.
 
-The AI providers (modora.ai) send their requests with httpx2 (https://pypi.org/project/httpx2/,
-BSD-3-Clause), the maintained successor of httpx.
+The AI providers (modora.ai) and the file store in a bucket (modora.tools.bucket) send their
+requests with httpx2 (https://pypi.org/project/httpx2/, BSD-3-Clause), the maintained successor
+of httpx.
 
 The assistant reads the text of PDF attachments with pypdf (https://pypi.org/project/pypdf/,
 BSD-3-Clause).

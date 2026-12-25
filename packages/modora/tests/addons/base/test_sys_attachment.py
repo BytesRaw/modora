@@ -14,6 +14,15 @@ from modora.orm import Environment
 PNG = b"\x89PNG\r\n\x1a\n" + b"\0" * 16
 
 
+@pytest.fixture(params=["folder", "bucket"], autouse=True)
+def storage(request, env, monkeypatch):
+    """Both kinds of file store."""
+    if request.param == "bucket":
+        storage = request.getfixturevalue("bucket_storage")
+        monkeypatch.setattr(env.registry, "storage", storage)
+    return request.param
+
+
 def test_content_goes_to_the_file_store(env):
     store = filestore_of(env)
     assert store is not None
@@ -22,7 +31,7 @@ def test_content_goes_to_the_file_store(env):
     assert attachment.store_path and not attachment.db_content
     assert store.read(attachment.store_path) == b"hello"
     assert (attachment.size, attachment.mimetype) == (5, "text/plain")
-    assert attachment.checksum == store.path(attachment.store_path).name
+    assert attachment.checksum == attachment.store_path.rsplit("/", 1)[1]
     env.invalidate_all()
     assert attachment.content == b"hello"
     attachment.content = base64.b64encode(b"bye").decode()  # base64 text is accepted

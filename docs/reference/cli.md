@@ -45,6 +45,16 @@ match `dbfilter`.
 | `modora db duplicate <target> [name]` | Copy a database and its file store; the copy gets a new `database.uuid`. |
 | `modora db drop [name] [--yes]` | Drop the database and its file store (asks first unless `--yes`). |
 
+### `modora filestore`
+
+The files of attachments, in a folder or in a bucket (the option `file_store`).
+
+| Command | Effect |
+|---|---|
+| `modora filestore copy [name] --to <store> [--from <store>] [--threads 8]` | Copy the files `<store>` does not have yet, comparing each with its hash. `<store>` is `folder` or `s3://<bucket>[/<prefix>]`; `--from` is the configured store by default. Stopped and started again, it goes on where it was. Exits with 1 when a file is damaged or missing. |
+| `modora filestore check [name] [--in <store>]` | Read every file the attachments use and compare it with its hash. Exits with 1 when one is damaged or missing. |
+| `modora filestore create` | Create the configured bucket if it does not exist. |
+
 ### `modora module`
 
 | Command | Effect |
@@ -154,6 +164,12 @@ dbfilter = ^acme$
 | `db_pool_timeout` | `3` | Seconds a request waits for a connection when all of them are in use; then it is answered `503` with `Retry-After`. Jobs wait up to 30 seconds. |
 | `addons_path` | | Extra folders containing modules, comma-separated. |
 | `data_dir` | `.modora` | File store and other runtime data. |
+| `file_store` | | Where the files of attachments are: `s3://<bucket>[/<prefix>]` for a bucket of an S3-compatible service, or empty for `<data_dir>/filestore`. |
+| `file_downloads` | `server` | For files in a bucket. `server`: Modora passes them on. `signed`: after the same checks browsers are sent to an address of the bucket that works for a minute. |
+| `s3_endpoint` | | Address of the service, `https://…` (empty: Amazon S3 in `s3_region`). |
+| `s3_public_endpoint` | | Its address for browsers, when that is another one (`file_downloads = signed`). |
+| `s3_region` | `us-east-1` | Region of the bucket. |
+| `s3_access_key`, `s3_secret_key` | | The keys. Better set with `MODORA_S3_ACCESS_KEY` and `MODORA_S3_SECRET_KEY`; `modora config` does not show the secret. |
 | `http_host` | `127.0.0.1` | Interface to bind. |
 | `http_port` | `8069` | HTTP port. |
 | `workers` | `0` | HTTP worker processes (0: one process). |
@@ -178,3 +194,4 @@ Other environment variables:
 | `MODORA_CONFIG` | The configuration file. |
 | `MODORA_ADMIN_PASSWORD` | The admin password of a database created by `modora db init` or `modora run -i`. |
 | `MODORA_TEST_PG_URL`, `MODORA_TEST_DB` | PostgreSQL for the pytest plugin ([testing](../guide/testing.md#with-pytest)). |
+| `MODORA_TEST_S3_URL` | An S3-compatible service for its fixture `bucket_storage`, `http://<access key>:<secret key>@localhost:8333` (default: a small one inside the tests). |

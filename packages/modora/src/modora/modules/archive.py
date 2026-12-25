@@ -34,7 +34,6 @@ from modora.modules.discovery import ModuleError
 from modora.modules.loader import _SIGNAL, Loader, _bump_sequence
 from modora.orm.registry import Registry
 from modora.tools import json as fast_json
-from modora.tools.filestore import FileStore, store_dir
 
 __all__ = ["FORMAT", "ArchiveError", "dump", "load", "read_manifest"]
 
@@ -106,9 +105,7 @@ def dump(loader: Loader, target: str | Path) -> dict[str, Any]:
                 with archive.open(f"tables/{table.name}.jsonl", "w") as handle:
                     for line in _table_lines(cr, table, store_paths):
                         handle.write(line)
-            store = (
-                FileStore(store_dir(loader.data_dir, loader.database)) if loader.data_dir else None
-            )
+            store = loader.storage.store(loader.database)
             for relative in sorted(store_paths):
                 content = store.read(relative) if store else None
                 if content is None:
@@ -183,8 +180,8 @@ def load(loader: Loader, source: str | Path) -> Registry:
             if "id" in table.c and table.c.id.primary_key and table.c.id.autoincrement is True:
                 sync_id_sequence(cr, table)
         _bump_sequence(cr)
-        if loader.data_dir is not None:
-            store = FileStore(store_dir(loader.data_dir, loader.database))
+        store = loader.storage.store(loader.database)
+        if store is not None:
             for member in archive.namelist():
                 match = _FILESTORE_MEMBER.match(member)
                 if not match:

@@ -40,6 +40,7 @@ from modora.orm.models import (
     TransientModel,
 )
 from modora.orm.search_index import INFO
+from modora.tools.filestore import Storage
 
 if TYPE_CHECKING:
     from modora.views import ViewDefinition
@@ -75,12 +76,15 @@ class Registry(Mapping[str, type[BaseModel]]):
         *,
         modules: Sequence[str] = (),
         data_dir: str | Path | None = None,
+        storage: Storage | None = None,
     ) -> None:
         self.database = database
         self.modules: tuple[str, ...] = tuple(modules)
         """Names of the modules the registry was composed from, in load order."""
         self.data_dir: Path | None = Path(data_dir) if data_dir is not None else None
-        """Folder for runtime files (the attachment file store); ``None``: not configured."""
+        """Folder for runtime files; ``None``: not configured."""
+        self.storage: Storage = storage or Storage(self.data_dir)
+        """Where the files of attachments are."""
         self.allow_scripts = False
         """Whether scripts written in the client run (the server option ``allow_scripts``)."""
         self.models: dict[str, type[BaseModel]] = {}

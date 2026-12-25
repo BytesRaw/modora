@@ -20,6 +20,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Literal
 
+from modora.tools.filestore import Storage
+
 __all__ = ["OPTIONS", "Config", "ConfigError", "Option", "Source"]
 
 Source = Literal["cli", "env", "file", "default"]
@@ -94,6 +96,23 @@ OPTIONS: tuple[Option, ...] = (
     ),
     Option("addons_path", tuple, (), "extra folders containing addons, comma-separated"),
     Option("data_dir", str, ".modora", "directory for the file store and other runtime data"),
+    Option(
+        "file_store",
+        str,
+        "",
+        "where files are kept: s3://<bucket>[/<prefix>], or empty for data_dir",
+    ),
+    Option(
+        "file_downloads",
+        str,
+        "server",
+        "server: Modora sends files of a bucket; signed: browsers fetch them from it",
+    ),
+    Option("s3_endpoint", str, "", "address of the S3-compatible service (empty: Amazon S3)"),
+    Option("s3_public_endpoint", str, "", "its address for browsers, if it is another"),
+    Option("s3_region", str, "us-east-1", "region of the bucket"),
+    Option("s3_access_key", str, "", "access key of the bucket"),
+    Option("s3_secret_key", str, "", "secret key of the bucket", secret=True),
     Option("http_host", str, "127.0.0.1", "HTTP interface to bind"),
     Option("http_port", int, 8069, "HTTP port"),
     Option("workers", int, 0, "HTTP worker processes (0: single process)"),
@@ -214,6 +233,20 @@ class Config(Mapping[str, Any]):
             "max_overflow": max(0, int(self.db_pool_overflow)),
             "pool_timeout": max(0, int(self.db_pool_timeout)),
         }
+
+    def storage(self) -> Storage:
+        """Where the files of the databases are (:mod:`modora.tools.filestore`)."""
+        if self.file_downloads not in ("server", "signed"):
+            raise ConfigError(f"file_downloads: {self.file_downloads!r} is not server or signed")
+        try:
+            return Storage(
+                self.data_dir, str(self.file_store), signed=self.file_downloads == "signed",
+                endpoint=self.s3_endpoint, public_endpoint=self.s3_public_endpoint,
+                region=self.s3_region, access_key=self.s3_access_key,
+                secret_key=self.s3_secret_key,
+            )  # fmt: skip
+        except ValueError as exc:
+            raise ConfigError(str(exc)) from None
 
     def source(self, name: str) -> Source:
         """Where the value of ``name`` came from."""

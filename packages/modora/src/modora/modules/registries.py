@@ -18,6 +18,7 @@ from typing import Any
 from modora.db import Database
 from modora.modules.loader import DatabaseOutdated, Loader, read_sequence
 from modora.orm.registry import Registry
+from modora.tools.filestore import Storage
 
 __all__ = ["Registries"]
 
@@ -33,11 +34,13 @@ class Registries:
         addons_path: Iterable[str | Path] = (),
         data_dir: str | Path | None = None,
         allow_scripts: bool = False,
+        storage: Storage | None = None,
         pool: Mapping[str, Any] | None = None,
     ) -> None:
         self.addons_path = tuple(addons_path)
         self.data_dir = data_dir
         self.allow_scripts = allow_scripts
+        self.storage = storage or Storage(data_dir)
         self.pool = dict(pool or {})
         """Connection pool arguments of the databases opened by URL."""
         self.on_open: Callable[[Database], None] | None = None
@@ -59,7 +62,8 @@ class Registries:
                 if self.on_open is not None:
                     self.on_open(database)
                 loader = Loader(database, addons_path=self.addons_path, data_dir=self.data_dir,
-                                allow_scripts=self.allow_scripts)  # fmt: skip
+                                allow_scripts=self.allow_scripts,
+                                storage=self.storage)  # fmt: skip
                 self._loaders[key] = loader
                 self._db_locks[key] = threading.Lock()
             return loader

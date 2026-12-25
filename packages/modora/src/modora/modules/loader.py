@@ -43,6 +43,7 @@ from modora.orm.fields import Datetime
 from modora.orm.registry import Registry, module_of
 from modora.orm.schema import drop_columns, drop_tables, missing_schema
 from modora.orm.search_index import sync_search
+from modora.tools.filestore import Storage
 from modora.views import view_records
 
 if TYPE_CHECKING:
@@ -163,8 +164,8 @@ class Loader:
     """Module operations on one database.
 
     ``addons_path`` folders are searched before installed addons. ``data_dir`` is where
-    registries keep runtime files (the attachment file store); ``allow_scripts`` lets them run
-    the scripts written in the client.
+    registries keep runtime files, and the files of attachments unless ``storage`` says where;
+    ``allow_scripts`` lets them run the scripts written in the client.
     """
 
     def __init__(
@@ -175,10 +176,12 @@ class Loader:
         data_dir: str | Path | None = None,
         with_demo: bool = False,
         allow_scripts: bool = False,
+        storage: Storage | None = None,
     ) -> None:
         self.database = Database(database) if isinstance(database, str) else database
         self.addons: dict[str, Addon] = discover(addons_path)
         self.data_dir = Path(data_dir) if data_dir is not None else None
+        self.storage = storage or Storage(self.data_dir)
         self.with_demo = with_demo
         self.allow_scripts = allow_scripts
 
@@ -191,6 +194,7 @@ class Loader:
             data_dir=config.data_dir,
             with_demo=config.with_demo,
             allow_scripts=config.allow_scripts,
+            storage=config.storage(),
         )
 
     # ------------------------------------------------------------ state
@@ -223,7 +227,8 @@ class Loader:
         """Compose a registry from ``names`` and their dependencies (no database access)."""
         order = resolve_order(self.addons, names)
         definitions = [definition for name in order for definition in model_definitions(name)]
-        registry = Registry(self.database, definitions, modules=order, data_dir=self.data_dir)
+        registry = Registry(self.database, definitions, modules=order, data_dir=self.data_dir,
+                            storage=self.storage)  # fmt: skip
         registry.allow_scripts = self.allow_scripts
         registry.loader = self
         return registry

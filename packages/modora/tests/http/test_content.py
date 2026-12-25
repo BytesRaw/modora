@@ -2,11 +2,22 @@
 """P5.8: attachment downloads (streamed from the file store) and uploads."""
 
 import io
+import urllib.request
 
 import pytest
 
 from modora.addons.base.models.sys_attachment import filestore_of
 from modora.tools.filestore import FileStore, checksum
+
+
+@pytest.fixture(params=["folder", "bucket"], autouse=True)
+def storage(request, databases, server, monkeypatch):
+    """Both kinds of file store."""
+    if request.param == "bucket":
+        storage = request.getfixturevalue("bucket_storage")
+        for registry in (databases["one"], server.registry("one")):
+            monkeypatch.setattr(registry, "storage", storage)
+    return request.param
 
 
 @pytest.fixture
@@ -36,6 +47,63 @@ def test_download_from_the_file_store(logged_in, env):
     assert cached.status_code == 304 and cached.content == b""
     partial = logged_in.get(f"/web/content/{attachment.id}", headers={"Range": "bytes=0-7"})
     assert partial.status_code == 206 and partial.content == b"%PDF-1.7"
+
+    rest = logged_in.get(f"/web/content/{attachment.id}", headers={"Range": "bytes=15995-"})
+    assert rest.content == content[15995:]
+    assert rest.headers["content-range"] == f"bytes 15995-{len(content) - 1}/{len(content)}"
+    assert rest.headers["content-length"] == str(len(content) - 15995)
+    changed = logged_in.get(
+        f"/web/content/{attachment.id}", headers={"Range": "bytes=0-7", "If-Range": '"other"'}
+    )
+    assert changed.status_code == 200 and changed.content == content
+    beyond = logged_in.get(f"/web/content/{attachment.id}", headers={"Range": "bytes=16000-"})
+    assert beyond.status_code == 416
+
+
+def test_a_missing_file(logged_in, env):
+    attachment = env["sys.attachment"].create({"name": "gone.txt", "content": b"soon gone"})
+    env.cr.commit()
+    store = filestore_of(env)
+    assert store is not None
+    store.remove_all()
+    assert logged_in.get(f"/web/content/{attachment.id}").status_code == 404
+    env.invalidate_all()
+    assert attachment.content is None
+
+
+def test_signed_addresses_after_the_same_checks(client, login, env, storage, server, monkeypatch):
+    if storage == "folder":
+        pytest.skip("addresses of a bucket")
+    monkeypatch.setattr(server.registry("one").storage, "signed", True)
+    attachment = env["sys.attachment"].create({"name": "Résumé.pdf", "content": b"%PDF-1.7 cv"})
+    env.cr.commit()
+    path = f"/web/content/{attachment.id}"
+    assert client.get(path, follow_redirects=False).status_code == 401
+    login(client)
+    response = client.get(path, follow_redirects=False)
+    assert response.status_code == 302 and response.headers["cache-control"] == "no-store"
+    with urllib.request.urlopen(response.headers["location"]) as answer:
+        assert answer.read() == b"%PDF-1.7 cv"
+        assert answer.headers["content-type"] == "application/pdf"
+        assert "R%C3%A9sum%C3%A9.pdf" in answer.headers["content-disposition"]
+
+
+def test_a_bucket_that_does_not_answer(client, login, env, storage, server, monkeypatch):
+    if storage == "folder":
+        pytest.skip("a folder is always there")
+    from modora.tools.filestore import Storage
+
+    attachment = env["sys.attachment"].create({"name": "a.txt", "content": b"a"})
+    env.cr.commit()
+    login(client)
+    monkeypatch.setattr("modora.tools.bucket.time.sleep", lambda seconds: None)
+    away = Storage(None, "s3://files", endpoint="http://127.0.0.1:9")
+    monkeypatch.setattr(server.registry("one"), "storage", away)
+    assert client.get(f"/web/content/{attachment.id}").status_code == 503
+    upload = [("file", ("b.txt", io.BytesIO(b"b"), "text/plain"))]
+    response = client.post("/web/upload", files=upload)
+    assert response.status_code == 503 and "Try again" in response.text
+    assert response.headers["retry-after"] == "10"
 
 
 def test_database_contents_and_url_attachments(logged_in, env):
@@ -121,7 +189,7 @@ def test_upload(logged_in, env):
     assert stored.res_model == "web.order" and stored.res_id == order.id
     assert stored.create_uid == env.ref("base.user_demo")
     store = filestore_of(env)
-    assert isinstance(store, FileStore) and store.read(stored.store_path) == big
+    assert store is not None and store.read(stored.store_path) == big
     assert logged_in.get(f"/web/content/{stored.id}").content == big
 
 

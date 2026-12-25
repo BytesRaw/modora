@@ -59,6 +59,16 @@ jobs:
           python-version: ${{ matrix.python }}
       # orjson refuses to build for free-threaded Python; modora.tools.json falls back to stdlib
       - run: uv sync --frozen ${{ endsWith(matrix.python, 't') && '--no-install-package orjson' || '' }}
+      # the tests of files in a bucket run against a real S3-compatible server (Apache-2.0) here
+      # and against the one of modora.tests.s3 in the other jobs
+      - name: start an S3-compatible server
+        if: matrix.db == 'pg'
+        run: |
+          docker run -d --name s3 -p 127.0.0.1:8333:8333 \
+            -e AWS_ACCESS_KEY_ID=modora -e AWS_SECRET_ACCESS_KEY=modora-secret \
+            chrislusf/seaweedfs:4.59 server -s3 -dir=/data -master.volumeSizeLimitMB=64 -volume.max=0
+          for i in $(seq 1 60); do curl -s -o /dev/null http://127.0.0.1:8333/ && break; sleep 1; done
+          echo "MODORA_TEST_S3_URL=http://modora:modora-secret@127.0.0.1:8333" >> "$GITHUB_ENV"
       - run: uv run --frozen --no-sync pytest -n auto --cov --cov-report=term
 
   # A database of the last release (PyPI) with contacts, messages, files and orders upgrades to

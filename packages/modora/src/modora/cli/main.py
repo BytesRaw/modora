@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import contextlib
 import os
-import shutil
 from collections.abc import Iterator
 from pathlib import Path
 from typing import TYPE_CHECKING, Annotated, Any
@@ -33,11 +32,13 @@ app = typer.Typer(
 )
 module_app = typer.Typer(help="Install, upgrade, uninstall and list modules.", no_args_is_help=True)
 db_app = typer.Typer(help="Create, drop, dump, load and duplicate databases.", no_args_is_help=True)
+filestore_app = typer.Typer(help="Move and check the files of attachments.", no_args_is_help=True)
 i18n_app = typer.Typer(help="Export and import translations.", no_args_is_help=True)
 web_app = typer.Typer(help="Build the web client of a source checkout.", no_args_is_help=True)
 studio_app = typer.Typer(help="What was customized in the web client.", no_args_is_help=True)
 app.add_typer(module_app, name="module")
 app.add_typer(db_app, name="db")
+app.add_typer(filestore_app, name="filestore")
 app.add_typer(i18n_app, name="i18n")
 app.add_typer(web_app, name="web")
 app.add_typer(studio_app, name="studio")
@@ -96,10 +97,12 @@ def _errors() -> Iterator[None]:
     """Turn the errors of module and database operations into a message and exit status 1."""
     from modora.exceptions import UserError
     from modora.modules import DataError, ModuleError
+    from modora.tools.filestore import StoreError
 
     try:
         yield
-    except (ModuleError, DataError, UserError, FileExistsError, FileNotFoundError) as exc:
+    except (ModuleError, DataError, UserError, StoreError, FileExistsError,
+            FileNotFoundError) as exc:  # fmt: skip
         _fail(str(exc))
     except ValueError as exc:
         _fail(str(exc))
@@ -143,6 +146,7 @@ def _loader(ctx: typer.Context, config: Config, url: str, with_demo: bool | None
         data_dir=config.data_dir,
         with_demo=config.with_demo if with_demo is None else with_demo,
         allow_scripts=config.allow_scripts,
+        storage=config.storage(),
     )
     ctx.call_on_close(loader.database.dispose)
     return loader
@@ -231,7 +235,6 @@ def db_drop(
     """Drop a database and its file store."""
     from modora.db import Database
     from modora.db.manage import drop_database
-    from modora.tools.filestore import store_dir
 
     config = _command_setup(ctx)
     url = _database_url(config, name or db)
@@ -242,9 +245,10 @@ def db_drop(
     with _errors():
         if not drop_database(url):
             _fail(f"database {database.name} does not exist")
-    store = store_dir(config.data_dir, database)
-    if store.is_dir():
-        shutil.rmtree(store)
+    store = config.storage().store(database)
+    if store is not None:
+        with _errors():
+            store.remove_all()
     typer.echo(f"database {database.name} dropped")
 
 
@@ -308,7 +312,7 @@ def db_duplicate(
 
     from modora.db import Database
     from modora.db.manage import copy_database
-    from modora.tools.filestore import store_dir
+    from modora.tools.filestore import copy_files
 
     config = _command_setup(ctx, addons_path=addons_path)
     source_url = _database_url(config, name or db)
@@ -317,14 +321,118 @@ def db_duplicate(
         copy_database(source_url, target_url)
         source, copy = Database(source_url), Database(target_url)
         source.dispose()
-        store = store_dir(config.data_dir, source)
-        if store.is_dir():
-            shutil.copytree(store, store_dir(config.data_dir, copy))
+        storage = config.storage()
+        files, copied = storage.store(source), storage.store(copy)
+        if files is not None and copied is not None:
+            copy_files(files, copied)
         loader = _loader(ctx, config, target_url)
         with loader.registry().environment() as env:
             env["sys.config"].set_param("database.uuid", str(uuid.uuid4()))
         loader.database.dispose()
     typer.echo(f"database {source.name} copied to {copy.name}")
+
+
+# ---------------------------------------------------------------- file store
+FolderOrBucket = "`folder` (under data_dir) or s3://<bucket>[/<prefix>]"
+
+
+def _files(ctx: typer.Context, name: str | None, db: str | None) -> tuple[Config, Any, set[str]]:
+    """The configuration, the database and the files its attachments use."""
+    import sqlalchemy as sa
+
+    from modora.db import Database
+
+    config = _command_setup(ctx)
+    url = _database_url(config, name or db)
+    _require_database(url)
+    database = Database(url)
+    ctx.call_on_close(database.dispose)
+    path = sa.column("store_path")
+    stmt = sa.select(path).select_from(sa.table("sys_attachment", path)).where(path.is_not(None))
+    with database.cursor() as cr:
+        return config, database, set(cr.execute(stmt.distinct()).scalars())
+
+
+@filestore_app.command("copy")
+def filestore_copy(
+    ctx: typer.Context,
+    name: NameArgument = None,
+    to: Annotated[str, typer.Option("--to", help=f"Where to: {FolderOrBucket}.")] = "",
+    source: Annotated[
+        str, typer.Option("--from", help="Where from (default: the option file_store).")
+    ] = "",
+    threads: Annotated[int, typer.Option(help="Files copied at a time.")] = 8,
+    db: DbOption = None,
+) -> None:
+    """Copy the files a store does not have yet; started again, it goes on where it was."""
+    from modora.tools.filestore import copy_files
+
+    if not to:
+        _fail(f"say where to with --to: {FolderOrBucket}")
+    with _errors():
+        config, database, used = _files(ctx, name, db)
+        storage = config.storage()
+        places = [storage.url if not place else "" if place == "folder" else place
+                  for place in (source, to)]  # fmt: skip
+        if places[0] == places[1]:
+            _fail("the files are there already: choose another place with --to")
+        origin, target = (storage.at(place).store(database) for place in places)
+        assert origin is not None
+        assert target is not None
+        if places[1] and target.bucket.create():  # type: ignore[union-attr]
+            typer.echo(f"created the bucket of {places[1]}")
+
+        def progress(done: int, total: int) -> None:
+            if done % 1000 == 0:
+                typer.echo(f"{done} of {total} files")
+
+        copied, there, damaged = copy_files(origin, target, threads=threads, progress=progress)
+        missing = sorted(used.difference(target.files(), damaged))
+    typer.echo(f"copied {copied} files to {target!r}; {there} were there already")
+    for text, names in (("damaged, not copied", damaged), ("used but missing", missing)):
+        for path in names:
+            typer.echo(f"{text}: {path}", err=True)
+    if damaged or missing:
+        raise typer.Exit(1)
+
+
+@filestore_app.command("check")
+def filestore_check(
+    ctx: typer.Context,
+    name: NameArgument = None,
+    source: Annotated[
+        str, typer.Option("--in", help="Which store (default: the option file_store).")
+    ] = "",
+    threads: Annotated[int, typer.Option(help="Files read at a time.")] = 8,
+    db: DbOption = None,
+) -> None:
+    """Read every file the attachments use and compare it with its hash."""
+    from modora.tools.filestore import check_files
+
+    with _errors():
+        config, database, used = _files(ctx, name, db)
+        storage = config.storage()
+        if source:
+            storage = storage.at("" if source == "folder" else source)
+        store = storage.store(database)
+        assert store is not None
+        problems = check_files(store, sorted(used), threads=threads)
+    for path, problem in sorted(problems.items()):
+        typer.echo(f"{problem}: {path}", err=True)
+    typer.echo(f"{len(used) - len(problems)} of {len(used)} files are as they were stored")
+    if problems:
+        raise typer.Exit(1)
+
+
+@filestore_app.command("create")
+def filestore_create(ctx: typer.Context) -> None:
+    """Create the bucket of the option file_store if it does not exist."""
+    config = _command_setup(ctx)
+    with _errors():
+        if not config.file_store:
+            _fail("file_store names no bucket")
+        bucket = config.storage().bucket
+        typer.echo(f"bucket {bucket.name} {'created' if bucket.create() else 'exists'}")
 
 
 # ---------------------------------------------------------------- modules
@@ -732,6 +840,7 @@ def jobs(
             data_dir=config.data_dir,
             allow_scripts=config.allow_scripts,
             pool=job_pool(config, concurrency),
+            storage=config.storage(),
         )
         ctx.call_on_close(registries.close)
         runner = JobRunner(
@@ -778,6 +887,7 @@ def start_job_workers(config: Config, url: str) -> Any:
     registries = Registries(
         addons_path=config.addons_path, data_dir=config.data_dir,
         allow_scripts=config.allow_scripts, pool=job_pool(config, int(config.job_workers)),
+        storage=config.storage(),
     )  # fmt: skip
     runner = JobRunner(registries, [url], concurrency=int(config.job_workers))
     thread = threading.Thread(target=runner.serve, name="modora-jobs", daemon=True)

@@ -1,5 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
-"""A content-addressed file store for attachments.
+"""Content-addressed file stores for attachments: a folder (:class:`FileStore`), or a bucket of an
+S3-compatible service (:class:`modora.tools.bucket.BucketStore`). :class:`Storage` says which one
+the databases of a server use.
 
 Files are named after the SHA-256 of their content, ``<root>/<ab>/<abcdef…>``, so identical
 contents are stored once and writing is idempotent. Files are never deleted when an attachment
@@ -13,22 +15,93 @@ from __future__ import annotations
 import hashlib
 import os
 import re
+import shutil
 import tempfile
+import threading
 import time
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable, Iterator
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
 from pathlib import Path
-from typing import Any, BinaryIO
+from typing import TYPE_CHECKING, Any, BinaryIO
+from urllib.parse import urlsplit
 
-__all__ = ["FileStore", "checksum", "store_dir"]
+if TYPE_CHECKING:
+    from modora.tools.bucket import Bucket, BucketStore
 
-_RELATIVE = re.compile(r"^[0-9a-f]{2}/[0-9a-f]{64}$")
+__all__ = ["FileStore", "Storage", "StoreError", "check_files", "checksum", "copy_files", "store_dir",
+           "store_name"]  # fmt: skip
+
+CHUNK = 1 << 20
+RELATIVE = re.compile(r"^[0-9a-f]{2}/[0-9a-f]{64}$")
+
+
+class StoreError(OSError):
+    """The file store cannot be used now (a bucket that does not answer or refuses)."""
+
+
+def store_name(database: Any) -> str:
+    """The name of the store of ``database`` (a :class:`~modora.db.Database`): the database's,
+    or ``<name>.<schema>`` for a PostgreSQL schema."""
+    return database.name if not database.schema else f"{database.name}.{database.schema}"
 
 
 def store_dir(data_dir: str | os.PathLike[str], database: Any) -> Path:
-    """The file store folder of ``database`` (a :class:`~modora.db.Database`) under
-    ``data_dir``: ``<data_dir>/filestore/<name>`` (``<name>.<schema>`` for a PostgreSQL schema)."""
-    name = database.name if not database.schema else f"{database.name}.{database.schema}"
-    return Path(data_dir) / "filestore" / name
+    """The file store folder of ``database`` under ``data_dir``: ``<data_dir>/filestore/<name>``."""
+    return Path(data_dir) / "filestore" / store_name(database)
+
+
+class Storage:
+    """Where the file stores of the databases are: under ``data_dir``, or with ``url``
+    (``s3://<bucket>[/<prefix>]``) in a bucket; ``options`` are those of
+    :class:`modora.tools.bucket.Bucket`. ``signed``: browsers fetch files from the bucket
+    themselves, at addresses that work for a minute."""
+
+    def __init__(
+        self, data_dir: str | os.PathLike[str] | None, url: str = "", *, signed: bool = False,
+        **options: Any,
+    ) -> None:  # fmt: skip
+        self.data_dir = Path(data_dir) if data_dir is not None else None
+        self.url = url
+        self.signed = signed
+        self._options = options
+        self._bucket: Bucket | None = None
+        self._lock = threading.Lock()
+        self._name = self._prefix = ""
+        if url:
+            parts = urlsplit(url)
+            if parts.scheme != "s3" or not parts.netloc or parts.query or parts.fragment:
+                raise ValueError(f"the file store {url!r} is not s3://<bucket>[/<prefix>]")
+            self._name, self._prefix = parts.netloc, parts.path.strip("/")
+
+    def at(self, url: str) -> Storage:
+        """The storage at another address (empty: the folder), with the same credentials."""
+        return Storage(self.data_dir, url, signed=self.signed, **self._options)
+
+    def store(self, database: Any) -> FileStore | BucketStore | None:
+        """The file store of ``database`` (``None`` without a data dir or a bucket)."""
+        if not self.url:
+            return FileStore(store_dir(self.data_dir, database)) if self.data_dir else None
+        from modora.tools.bucket import BucketStore
+
+        prefix = f"{self._prefix}/{store_name(database)}" if self._prefix else store_name(database)
+        return BucketStore(self.bucket, prefix)
+
+    @property
+    def bucket(self) -> Bucket:
+        """The bucket (with ``url`` only)."""
+        from modora.tools.bucket import Bucket
+
+        with self._lock:
+            if self._bucket is None:
+                self._bucket = Bucket(self._name, **self._options)
+            return self._bucket
+
+    def close(self) -> None:
+        with self._lock:
+            if self._bucket is not None:
+                self._bucket.close()
+                self._bucket = None
 
 
 def checksum(content: bytes) -> str:
@@ -47,7 +120,7 @@ class FileStore:
 
     def path(self, relative: str) -> Path:
         """Absolute path of a stored file (``relative`` as returned by :meth:`write`)."""
-        if not _RELATIVE.match(relative):
+        if not RELATIVE.match(relative):
             raise ValueError(f"invalid file store path: {relative!r}")
         return self.root / relative
 
@@ -70,7 +143,7 @@ class FileStore:
             raise
         return relative
 
-    def write_stream(self, stream: BinaryIO, chunk_size: int = 1 << 20) -> tuple[str, int, str]:
+    def write_stream(self, stream: BinaryIO, chunk_size: int = CHUNK) -> tuple[str, int, str]:
         """Store the content of a binary file object without loading it in memory; returns
         ``(relative path, size, checksum)``."""
         self.root.mkdir(parents=True, exist_ok=True)
@@ -97,12 +170,32 @@ class FileStore:
             raise
         return relative, size, hexdigest
 
+    def exists(self, relative: str) -> bool:
+        return self.path(relative).is_file()
+
     def read(self, relative: str) -> bytes | None:
         """The content of a stored file, or ``None`` when it is missing."""
         try:
             return self.path(relative).read_bytes()
         except FileNotFoundError:
             return None
+
+    @contextmanager
+    def reading(self, relative: str) -> Iterator[Iterator[bytes] | None]:
+        """The chunks of a stored file in the block (``None`` when it is missing)."""
+        try:
+            handle = self.path(relative).open("rb")
+        except FileNotFoundError:
+            yield None
+            return
+        with handle:
+            yield iter(lambda: handle.read(CHUNK), b"")
+
+    def remove_all(self) -> int:
+        """Delete the whole store; returns how many files it had."""
+        count = sum(1 for _ in self.files())
+        shutil.rmtree(self.root, ignore_errors=True)
+        return count
 
     def files(self) -> Iterable[str]:
         """Relative paths of every stored file."""
@@ -113,7 +206,7 @@ class FileStore:
                 continue
             for file in sorted(folder.iterdir()):
                 relative = f"{folder.name}/{file.name}"
-                if _RELATIVE.match(relative):
+                if RELATIVE.match(relative):
                     yield relative
 
     def collect_garbage(self, referenced: Iterable[str], grace_seconds: float = 3600) -> list[str]:
@@ -133,3 +226,69 @@ class FileStore:
             except FileNotFoundError:
                 continue
         return removed
+
+
+def copy_files(
+    source: FileStore | BucketStore,
+    target: FileStore | BucketStore,
+    *,
+    threads: int = 8,
+    progress: Callable[[int, int], Any] | None = None,
+) -> tuple[int, int, list[str]]:
+    """Copy the files ``target`` does not have yet from ``source``; returns how many were copied,
+    how many were there already, and the names of those that are damaged in ``source`` (their
+    content does not have the hash they are named after: not copied).
+
+    A copy that was stopped goes on where it was when it is started again: a file is in a store
+    whole or not at all. ``progress`` is called with the files done and all files to copy."""
+    there = set(target.files())
+    names = list(source.files())
+    todo = [name for name in names if name not in there]
+    damaged: list[str] = []
+    done = 0
+    lock = threading.Lock()
+
+    def copy(name: str) -> None:
+        nonlocal done
+        with tempfile.SpooledTemporaryFile(max_size=8 * CHUNK) as content:
+            digest = hashlib.sha256()
+            with source.reading(name) as chunks:
+                if chunks is None:  # removed meanwhile
+                    return
+                for chunk in chunks:
+                    digest.update(chunk)
+                    content.write(chunk)
+            if digest.hexdigest() != name[3:]:
+                with lock:
+                    damaged.append(name)
+                return
+            content.seek(0)
+            target.write_stream(content)  # type: ignore[arg-type]
+        with lock:
+            done += 1
+            if progress is not None:
+                progress(done, len(todo))
+
+    with ThreadPoolExecutor(max(1, threads)) as pool:
+        for work in [pool.submit(copy, name) for name in todo]:
+            work.result()
+    return done, len(names) - len(todo), sorted(damaged)
+
+
+def check_files(
+    store: FileStore | BucketStore, names: Iterable[str], *, threads: int = 8
+) -> dict[str, str]:
+    """Read the files ``names`` of ``store``; returns those with a problem: ``missing`` or
+    ``damaged`` (the content does not have the hash the file is named after)."""
+
+    def check(name: str) -> tuple[str, str]:
+        digest = hashlib.sha256()
+        with store.reading(name) as chunks:
+            if chunks is None:
+                return name, "missing"
+            for chunk in chunks:
+                digest.update(chunk)
+        return name, "" if digest.hexdigest() == name[3:] else "damaged"
+
+    with ThreadPoolExecutor(max(1, threads)) as pool:
+        return {name: problem for name, problem in pool.map(check, names) if problem}
