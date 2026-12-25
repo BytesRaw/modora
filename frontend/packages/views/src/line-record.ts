@@ -64,6 +64,7 @@ export function useLineRecord(options: {
   editedRef.current = edited;
   const count = useRef(0);
   const editedAt = useRef(new Map<string, number>()); // an answer never undoes a later edit
+  const typingIn = useRef<string | null>(null); // the field typed in, before it is entered
   const changes = useRef(new Set<Promise<unknown>>());
   const contextKey = JSON.stringify(context);
   const line = { model, id, fields, models, spec, context, parent };
@@ -123,7 +124,7 @@ export function useLineRecord(options: {
       askChange(line, unsavedValues(id, next, names, fields, models, name), [name], next)
         .then((changed) => {
           delete changed[name];
-          for (const other of Object.keys(changed)) if ((editedAt.current.get(other) ?? 0) > started) delete changed[other];
+          for (const other of Object.keys(changed)) if ((editedAt.current.get(other) ?? 0) > started || other === typingIn.current) delete changed[other];
           if (Object.keys(changed).length) apply(changed);
         })
         .catch((err) => setError(err instanceof Error ? err.message : String(err))),
@@ -144,6 +145,9 @@ export function useLineRecord(options: {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [values, id, parentValues, contextKey, session.uid, session.tz],
   );
+  const typing = useCallback((on: boolean, field?: string) => {
+    typingIn.current = on ? (field ?? null) : null;
+  }, []);
   const nothing = async () => undefined;
   return {
     id,
@@ -160,7 +164,7 @@ export function useLineRecord(options: {
     reload: nothing,
     remove: nothing,
     stale: false,
-    typing: () => undefined,
+    typing,
     conflict: null,
     resolve: async () => null,
     link,

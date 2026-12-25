@@ -7,6 +7,7 @@ import os
 import socket
 import subprocess
 import sys
+import sysconfig
 import time
 import urllib.error
 import urllib.request
@@ -176,8 +177,10 @@ def test_run_serves_rpc(cli, db_urls, tmp_path: Path):
             command_line = Path(f"/proc/{process.pid}/cmdline").read_bytes().split(b"\0")
             assert any(part.endswith(b"supervisor.py") for part in command_line)
             assert b"--port" in command_line
-            maps = Path(f"/proc/{process.pid}/maps").read_text()
-            assert "granian" in maps and "sqlalchemy" not in maps and "psycopg" not in maps
+            if not sysconfig.get_config_var("Py_GIL_DISABLED"):  # there the workers are threads
+                maps = Path(f"/proc/{process.pid}/maps").read_text()
+                loaded = [name for name in ("granian", "sqlalchemy", "psycopg") if name in maps]
+                assert loaded == ["granian"]
         # ARCHITECTURE §8: curl -s …/rpc/<model>/search_read -H "Authorization: Bearer …"
         status, body = _request(
             f"{base}/rpc/auth.user/search_read",

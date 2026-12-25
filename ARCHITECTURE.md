@@ -134,7 +134,7 @@ Each request starts by reading the rows of `sys_registry_signal` in its transact
 ### 3.2 Process model
 | Process | Command | Role |
 |---|---|---|
-| HTTP workers | `modora run --workers N` | Granian worker processes, each with a thread pool for sync handlers; a worker that exits unexpectedly (e.g. killed when memory runs out) is replaced, the others keep serving. Without job threads, the process that watches them is `modora.http.supervisor`, which `modora run` turns into (same process id): it imports only Granian. A few seconds after a heavy request (256 KiB in and out, or a second) or job, freed memory is given back to the system (`modora.tools.memory`, glibc) |
+| HTTP workers | `modora run --workers N` | Granian worker processes, each with a thread pool for sync handlers; a worker that exits unexpectedly (e.g. killed when memory runs out) is replaced, the others keep serving. Without job threads, the process that watches them is `modora.http.supervisor`, which `modora run` turns into (same process id): it imports only Granian (on free-threaded Python the workers are threads of this process, which then has it all). A few seconds after a heavy request (256 KiB in and out, or a second) or job, freed memory is given back to the system (`modora.tools.memory`, glibc) |
 | Job workers | `modora jobs --concurrency M` (or `run --job-workers M`) | Queued jobs and due crons |
 | Shell | `modora shell -d …` | IPython/ptpython with `env` |
 

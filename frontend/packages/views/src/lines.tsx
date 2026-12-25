@@ -51,6 +51,8 @@ export interface Lines {
   handle?: string;
   scope: (row: Row) => Scope;
   update: (row: Row, changes: Values) => void;
+  /** The user types in a column of a line (null: no longer), which is entered only after it. */
+  typing: (row: Row, column: string | null) => void;
   remove: (row: Row) => void;
   /** Moves a line within the page. */
   move: (from: number, to: number) => void;
@@ -78,6 +80,7 @@ function useLines(props: FieldProps, views: ArchNode[]): Lines {
   const handle = useMemo(() => views.flatMap(fieldNodes).find((node) => node.attrs.widget === "handle" && fields[node.attrs.name])?.attrs.name as string | undefined, [views, fields]);
   const edits = useRef(new Map<string, number>()); // "line field" → the count of its last edit
   const count = useRef(0);
+  const typingIn = useRef<string | null>(null); // the "line field" typed in, before it is entered
   const parentValues = record.scope.values ?? {};
   const totals = (record.values.__totals?.[name] ?? {}) as Record<string, number | null>;
 
@@ -142,7 +145,9 @@ function useLines(props: FieldProps, views: ArchNode[]): Lines {
       const now = latest.current.find((other) => isLine(other, row));
       if (!now || typeof now === "number" || now.__state === "removed") return;
       for (const column of Object.keys(found)) {
-        if (changed.includes(column) || column === handle || (edits.current.get(key(row, column)) ?? 0) > started) delete found[column];
+        // what was entered while it computed stays, and so does what is being typed
+        const cell = key(row, column);
+        if (changed.includes(column) || column === handle || cell === typingIn.current || (edits.current.get(cell) ?? 0) > started) delete found[column];
       }
       if (Object.keys(found).length) set(latest.current.map((other) => (other === now ? changedRow(now, found) : other)));
     });
@@ -193,6 +198,9 @@ function useLines(props: FieldProps, views: ArchNode[]): Lines {
       set(latest.current.map((other) => (other === now ? next : other)));
       const asks = Object.keys(changes).filter((column) => fields[column]?.on_change);
       if (asks.length) follow(next, asks);
+    },
+    typing: (row, column) => {
+      typingIn.current = column && key(row, column);
     },
     remove: (row) =>
       set(
@@ -451,7 +459,7 @@ function LineCell({ node, row, lines, field, editable }: { node: ArchNode; row: 
   if (evalFlag(attrs.invisible, scope)) return null;
   const info = lines.fields[attrs.name];
   const Widget = widgetFor(attrs.widget, info.type) as ComponentType<FieldProps>;
-  return (
+  const cell = (
     <Widget
       {...field}
       name={attrs.name}
@@ -468,6 +476,12 @@ function LineCell({ node, row, lines, field, editable }: { node: ArchNode; row: 
       context={{}}
       onChange={(next: unknown) => lines.update(row, { [attrs.name]: next })}
     />
+  );
+  if (!editable) return cell;
+  return (
+    <div style={{ display: "contents" }} onInput={() => lines.typing(row, attrs.name)} onBlur={() => lines.typing(row, null)}>
+      {cell}
+    </div>
   );
 }
 

@@ -2,7 +2,8 @@
 /** Lines of a record: in their form, in place, and what of them is sent (PLAN P19.3). */
 import type { ArchNode, Fields } from "@modora/core";
 import type { Row } from "@modora/fields";
-import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
+import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const calls: { model: string; method: string; ids?: number[]; args: any[] }[] = [];
@@ -14,12 +15,13 @@ vi.mock("@modora/core", async (original) => ({
     return answers[method];
   }),
   useSession: () => ({ uid: 2, tz: null }),
+  useUserSetting: (_name: string, fallback: unknown) => [fallback, () => undefined],
 }));
 
 const { lineViews, readSpec, toWrite, unsavedValues } = await import("../src/arch");
 const { missingFields } = await import("../src/line");
 const { changedRow, useLineRecord } = await import("../src/line-record");
-const { formOfColumns } = await import("../src/lines");
+const { formOfColumns, LinesField } = await import("../src/lines");
 
 const info = (type: string, extra: Record<string, unknown> = {}) =>
   ({ type, string: type, help: null, required: false, readonly: false, store: true, sortable: true, groupable: true, ...extra }) as Fields[string];
@@ -168,5 +170,49 @@ describe("a line in its form", () => {
     const list = node("list", { editable: "bottom" }, [field("sequence", { widget: "handle" }), field("product"), field("note", { column_invisible: true })]);
     const [sheet] = formOfColumns(list).children;
     expect(sheet.children[0].children.map((child) => child.attrs.name)).toEqual(["product"]);
+  });
+});
+
+describe("answers that arrive while the user types", () => {
+  /** An answer of the server that comes when the test says so. */
+  const later = () => {
+    let come: (value: unknown) => void = () => undefined;
+    answers.onchange = new Promise((resolve) => (come = resolve));
+    return async (value: Values) => act(async () => come({ value }));
+  };
+  type Values = Record<string, unknown>;
+
+  it("leaves what is typed in a new line alone", async () => {
+    const list = node("list", { editable: "bottom" }, [field("product"), field("quantity"), field("note")]);
+    const order: Fields = { line_ids: info("one2many", { relation: "x.line", relation_field: "order_id" }) };
+    let rows: Row[] = [];
+    function Order() {
+      const [value, setValue] = useState<Row[]>([]);
+      rows = value;
+      const props = { name: "line_ids", value, field: order.line_ids, attrs: { name: "line_ids" }, readonly: false, required: false, invalid: false, mode: "form", subviews: { list }, domain: [], context: {}, models: { "x.order": order, ...MODELS }, record: { model: "x.order", id: null, values: { line_ids: value }, scope: { values: {} } }, onChange: setValue };
+      return <LinesField {...(props as any)} />;
+    }
+    render(<Order />);
+    const answer = later();
+    fireEvent.click(screen.getByRole("button", { name: "Add a line" }));
+    const quantity = await screen.findByLabelText("float");
+    fireEvent.input(quantity, { target: { value: "4" } });
+    await answer({ quantity: 1, note: "by default" }); // the defaults, before the 4 is entered
+    expect(rows[0].note).toBe("by default");
+    answers.onchange = { value: {} };
+    fireEvent.blur(quantity);
+    await waitFor(() => expect(rows[0].quantity).toBe(4));
+  });
+
+  it("leaves what is typed in the form of a line alone", async () => {
+    answers.read_spec = [{ id: 4, product: "Pen", quantity: 1, subtotal: 5, note: "n", part_ids: [] }];
+    const { result } = open({ id: 4, product: "Pen", quantity: 1, subtotal: 5 });
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    const answer = later();
+    act(() => result.current.update("quantity", 2));
+    act(() => result.current.typing(true, "note"));
+    await answer({ note: "computed", subtotal: 10 });
+    expect(result.current.values).toMatchObject({ note: "n", subtotal: 10 });
+    act(() => result.current.typing(false));
   });
 });

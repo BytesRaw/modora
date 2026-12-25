@@ -59,6 +59,8 @@ public APIs and a patch version (0.x.y) only fixes bugs.
   succeeded or failed. The form's other buttons, Save and the pager wait with them.
 
 ### Fixed
+- What was typed quickly in a new line, or in the form of a line, could be replaced by a default or a
+  computed value that arrived before the field was left.
 - Users who changed their own groups kept the rights of the old ones until the end of the same
   request.
 - Buttons in a settings page did nothing: *Send a test email* sends it, and shows the result.
