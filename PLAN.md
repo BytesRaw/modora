@@ -10,11 +10,7 @@
 
 ## Now
 
-Everything planned for 0.2 is built and `modora` 0.2.0 is on PyPI (2026-12-24). Still open:
-
-- [~] **P15.3** Release `modora` 0.2.0 to PyPI and the container image. The package is published and the image is pushed. *Done when:* `docker pull ghcr.io/bytesraw/modora:0.2.0` works without signing in (the image has to be made public once, in the package's settings on GitHub).
-
-The next phase is chosen from *Later* and planned here as tasks of its own.
+Release 0.2 is complete: `modora` 0.2.0 is on PyPI and the container image is at `ghcr.io/bytesraw/modora:0.2.0`. No task is open. The next phase is chosen from *Later* and planned here as tasks of its own.
 
 ## Done
 
@@ -49,7 +45,7 @@ In the order they were built. The example addons (`shop`, `shop_discount`, `crm_
 | **P17** Discuss, team chat | Design and models (P17.1), live messages (P17.2), the app (P17.3), writing (P17.4), presence and notifications (P17.5), chat beside the work (P17.6), search, pins and Ora in rooms (P17.7), scale and retention (P17.8). | **M12** |
 | **P18** Shape it from the app | Data model in Settings (P18.1), what every record can do (P18.2), actions as data (P18.3), code actions, off by default (P18.4), the studio's layer of changes (P18.5), for forms (P18.6), for lists, boards, search and menus (P18.7), export as an addon (P18.8), errors and rights of a user (P18.9). | **M13** |
 | **P14** CRM, the first full app | Design and `attribution` (P14.1), core models (P14.2), stage history and gates (P14.3), the app (P14.4), capture (P14.5), assignment and response times (P14.6), follow-ups and meetings (P14.7), scoring (P14.8), forecast (P14.9), analytics (P14.10), quotations through `crm_shop` (P14.11), scale to a million deals (P14.12). | **M9** |
-| **P15** Release 0.2 | Tested guides (P15.1), upgrades from 0.1 checked in CI (P15.2), the release (P15.3, see *Now*), amounts in their currency (P15.4), databases waiting for an upgrade (P15.5), browser protection (P15.6), the Modora version a module needs (P15.7), upgrade preview and renames (P15.8), edit conflicts over REST (P15.9). | **M10** |
+| **P15** Release 0.2 | Tested guides (P15.1), upgrades from 0.1 checked in CI (P15.2), the release on PyPI and as a container image (P15.3), amounts in their currency (P15.4), databases waiting for an upgrade (P15.5), browser protection (P15.6), the Modora version a module needs (P15.7), upgrade preview and renames (P15.8), edit conflicts over REST (P15.9). | **M10** |
 
 ## Later (not yet ordered)
 Candidates after 0.2, each to be planned as its own phase: a customer portal and external users (and with it guests in Discuss rooms); voice and video calls in Discuss; gantt, map and hierarchy views; new models made in the studio (tables without a module); email marketing on `attribution` (lists, campaigns, consent, unsubscribe); a helpdesk app reusing teams, schedules, routes and cadences; a product catalogue with units of measure for sales and purchasing; more AI on top of P12: a module studio that drafts code addons into a git branch for a developer to review (never loaded into a running server), embeddings and semantic search (pgvector, sqlite-vec), Ora as a client of external MCP servers, voice.
