@@ -31,6 +31,8 @@ export function reportClientError(kind: ClientErrorKind, error: unknown, extra =
   if (error instanceof RpcError) return; // the server logged it when it answered
   if (sent.size >= MAX_REPORTS) return;
   const { message, stack } = describe(error);
+  // a note of the browser, not an error: sizes that changed while it told of others come next frame
+  if (message.startsWith("ResizeObserver loop")) return;
   if (!message || sent.has(message)) return;
   sent.add(message);
   waiting.push({

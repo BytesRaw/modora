@@ -23,3 +23,12 @@ it("keeps an error of the page's start until the session is there, and sends it 
   expect(JSON.parse(String(init.body))).toMatchObject({ message: "Error: too early", url: "/web/contacts" });
   expect(init.headers).toMatchObject({ "X-CSRF-Token": "token" });
 });
+
+it("does not send the browser's note about sizes that change while it measures", () => {
+  const sent = vi.fn(async () => new Response("null", { headers: { "Content-Type": "application/json" } }));
+  vi.stubGlobal("fetch", sent);
+  vi.stubGlobal("window", { location: { pathname: "/web", search: "" } });
+  connection.csrfToken = "token";
+  reportClientError("error", "ResizeObserver loop completed with undelivered notifications.");
+  expect(sent).not.toHaveBeenCalled();
+});
