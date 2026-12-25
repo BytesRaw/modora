@@ -523,6 +523,33 @@ class Field[T]:
             value = self._cache_miss(record, id_)
         return self.convert_to_record(value, record)
 
+    def values_of(self, records: BaseModel) -> list[Any]:
+        """The value of every record, as reading them one by one gives them. For the fields
+        of this module that hold no records it is one pass over the cache, without a recordset
+        for each record: a sum over the thousand lines of an order."""
+        if (
+            self.relational
+            or type(self).__get__ is not Field.__get__
+            or getattr(self.convert_to_record, "__module__", None) != __name__
+        ):
+            return [self.__get__(record) for record in records]
+        env = records.env
+        transaction, convert = env.transaction, self.convert_to_record
+        checked: Any = None if env.su else records._verified_ids()
+        cache = transaction.cache[self]
+        values = []
+        for id_ in records._ids:
+            if checked is not None and type(id_) is int and id_ not in checked:
+                records._check_readable(id_)
+            try:
+                value = cache[id_]
+            except KeyError:
+                record = records.browse(id_).with_prefetch(records._prefetch_ids)
+                value = self._cache_miss(record, id_)
+                cache = transaction.cache[self]
+            values.append(convert(value, records))
+        return values
+
     def _cache_miss(self, record: BaseModel, id_: Any) -> Any:
         transaction = record.env.transaction
         real = type(id_) is int
@@ -905,6 +932,8 @@ class Selection(Field[str]):
 
 
 def _to_datetime(value: Any) -> datetime | None:
+    if type(value) is datetime and value.tzinfo is None:  # nearly always, from the database
+        return value
     if value is None or value is False or value == "":
         return None
     if isinstance(value, str):

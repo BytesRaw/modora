@@ -39,7 +39,7 @@ def test_reading_many_models_needs_few_queries(admin: Environment) -> None:
     models = admin["sys.model"].search([], limit=40)
     models.mapped("name")
     admin["sys.view"].check_access("read")
-    with assert_query_count(admin, 6):
+    with assert_query_count(admin, 4):
         models.read(["view_ids", "access_ids", "rule_ids", "custom_field_ids"])
 
 

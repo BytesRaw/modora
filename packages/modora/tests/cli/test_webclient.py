@@ -214,7 +214,7 @@ def test_run_builds_the_web_client_first(cli, db_urls, builds, monkeypatch: pyte
     import modora.http.serve
 
     served: list[object] = []
-    monkeypatch.setattr(modora.http.serve, "serve", lambda config, server: served.append(config))
+    monkeypatch.setattr(modora.http.serve, "serve", lambda config, **_: served.append(config))
     url = db_urls("web")
     cli("db", "init", "-d", url, "--admin-password", "admin")
 
@@ -242,7 +242,7 @@ def test_run_builds_the_web_client_first(cli, db_urls, builds, monkeypatch: pyte
 def test_run_outside_a_checkout(cli, db_urls, monkeypatch: pytest.MonkeyPatch):
     import modora.http.serve
 
-    monkeypatch.setattr(modora.http.serve, "serve", lambda config, server: None)
+    monkeypatch.setattr(modora.http.serve, "serve", lambda config, **_: None)
     url = db_urls("installed")
     cli("db", "init", "-d", url, "--admin-password", "admin")
     assert "web client" not in cli("run", "-d", url).output  # installed: nothing to build

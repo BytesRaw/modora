@@ -264,6 +264,10 @@ def paths_in(node: Node) -> Iterable[str]:
 # ================================================================ compilation
 
 
+_TRIGRAM = re.compile(r"[^\W_]{3}")
+"""A text the trigram index can look up: three letters or digits in a row."""
+
+
 def _escape_like(value: str) -> str:
     return value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
 
@@ -486,8 +490,27 @@ class Query:
             positive = op in ("like", "ilike")
             matcher = column.like if op.endswith(" like") or op == "like" else column.ilike
             expr = matcher(pattern, escape="\\")
-            return expr if positive else sa.or_(sa.not_(expr), column.is_(None))
+            if not positive:
+                return sa.or_(sa.not_(expr), column.is_(None))
+            indexed = self._through_index(model, field, column, text)
+            return expr if indexed is None else sa.and_(expr, indexed)
         raise ValueError(f"operator {op!r} is not supported on {field}")
+
+    def _through_index(
+        self, model: BaseModel, field: Field[Any], column: Any, text: str
+    ) -> Any | None:
+        """For "``field`` contains ``text``" on one of the model's ``_search_fields``: the same
+        asked of all of them joined. It is true whenever the first is, so it changes no result,
+        but the trigram index serves it, where a text column alone is read row by row. None
+        where it would not help: on SQLite, and for a text without three letters in a row."""
+        table = model._sa_table
+        if (
+            model.env.cr.dialect != "postgresql"
+            or field.name not in table.info.get(search_index.INFO, ())
+            or not _TRIGRAM.search(text)
+        ):
+            return None
+        return search_index.matches(column.table, table, (text,), "postgresql")
 
     def _records_of(self, model: BaseModel, column: Any, op: str, value: RecordsOf) -> Any:
         target = model.env[value.model]

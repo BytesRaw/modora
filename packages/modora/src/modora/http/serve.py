@@ -4,27 +4,31 @@
 Granian runs the application in production (``--workers N`` processes). ``--dev reload``
 uses Uvicorn's reloader, which restarts the server when Python files change. Worker processes
 build the application with :func:`modora.http.server.create_app`, which reads the resolved
-configuration from the ``MODORA_SERVER_CONFIG`` environment variable set here.
+configuration from the ``MODORA_SERVER_CONFIG`` environment variable set here. The process that
+watches them is :mod:`modora.http.supervisor`.
 """
 
 from __future__ import annotations
 
 import os
+import subprocess
+import sys
 from pathlib import Path
-from typing import Literal
+from typing import Literal, NoReturn
 
 from modora.config import Config
-from modora.http.server import CONFIG_ENV
+from modora.http import supervisor
+from modora.http.supervisor import APP_FACTORY, CONFIG_ENV, supervise_configured
 from modora.tools import json as fast_json
 
 __all__ = ["serve"]
 
-APP_FACTORY = "modora.http.server:create_app"
 ServerKind = Literal["granian", "uvicorn"]
 
 
-def serve(config: Config, *, server: ServerKind = "granian") -> None:
-    """Serve the application until interrupted."""
+def serve(config: Config, *, server: ServerKind = "granian", replace: bool = False) -> None:
+    """Serve the application until interrupted. With ``replace``, this process has nothing else
+    to do and may turn into the supervisor of the workers (it then does not return)."""
     values = {name: list(v) if isinstance(v, tuple) else v for name, v in config.items()}
     os.environ[CONFIG_ENV] = fast_json.dumps(values).decode()
     host, port = str(config.http_host), int(config.http_port)
@@ -42,14 +46,17 @@ def serve(config: Config, *, server: ServerKind = "granian") -> None:
             proxy_headers=bool(config.proxy_mode),
         )  # fmt: skip
         return
-    from granian import Granian
-    from granian.constants import Interfaces
-    from granian.log import LogLevels
+    if replace and os.name == "posix":
+        become_supervisor()
+    supervise_configured()
 
-    # a worker that dies (killed when memory runs out, a crash in native code) is replaced;
-    # without this, Granian stops the whole server when any worker exits
-    Granian(
-        APP_FACTORY, address=host, port=port, interface=Interfaces.ASGI, workers=workers,
-        factory=True, log_level=LogLevels(log_level), log_access=log_level == "debug",
-        respawn_failed_workers=True,
-    ).serve()  # fmt: skip
+
+def become_supervisor() -> NoReturn:
+    """Go on as :mod:`modora.http.supervisor`, a process without the framework. The arguments of
+    ``modora run`` stay visible in process lists."""
+    script = str(Path(supervisor.__file__).resolve())
+    flags = subprocess._args_from_interpreter_flags()  # type: ignore[attr-defined]
+    sys.stdout.flush()
+    sys.stderr.flush()
+    # -P: the folder of the script is no place to import from
+    os.execv(sys.executable, [sys.executable, *flags, "-P", script, "modora", *sys.argv[1:]])

@@ -66,6 +66,7 @@ class AuthGroup(models.Model):
         groups = self.sudo()
         before = {g.id: (set(g.user_ids.ids), set(g.implied_ids.ids)) for g in groups}
         result = super().write(vals)
+        _access_changed(self.env)  # again: checking the rights to write read the old state
         rows = []
         for group in groups:
             users, implied = before[group.id]
@@ -90,7 +91,9 @@ class AuthGroup(models.Model):
              "description": f"Deleted group {group.full_name!r}"}
             for group in self.sudo()
         ))  # fmt: skip
-        return super().unlink()
+        result = super().unlink()
+        _access_changed(self.env)
+        return result
 
     @api.depends("name", "category")
     def _compute_full_name(self) -> None:
@@ -261,8 +264,8 @@ class AuthUser(models.Model):
     def has_group(self, xml_id: str) -> bool:
         """Whether the user is a member (directly or through implied groups) of a group."""
         self.ensure_one()
-        group = self.env.ref(xml_id, raise_if_not_found=False)
-        return bool(group) and group.id in self.sudo()._effective_group_ids()
+        access = self.env["sys.access"].sudo()
+        return access._group_id(xml_id) in access._groups_of_users(self.ids)[self.id]
 
     # ------------------------------------------------------------ passwords
     def create(self, vals_list: Any) -> Any:
@@ -293,6 +296,8 @@ class AuthUser(models.Model):
             self.check_access("write")
             result = super().write(others) if others else True
             self._set_password(vals["password"])
+        if "group_ids" in vals or "active" in vals:
+            _access_changed(self.env)  # again: checking the rights to write read the old state
         if "company_ids" in vals and "sys.session" in self.env.registry:
             self._forget_companies()
         if groups_before is not None:

@@ -328,6 +328,9 @@ the table) and an FTS5 table on SQLite. Any text column of the model can be name
 translated and per-company ones. The model needs a window action, which opens what is found, and
 users see only the records they may read.
 
+On PostgreSQL the same index makes `ilike` filters on these fields fast, the autocomplete of relation
+fields included. A model with many records that others link to should name its name field here.
+
 ## Duplicates and merge
 
 A model names the fields that identify its records and how to compare them:

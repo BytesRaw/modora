@@ -71,9 +71,11 @@ from modora.http.request import (
 )
 from modora.http.responses import JSON_TYPE, RawJSON, dumps, json_response
 from modora.http.routing import Endpoint, RouteMap
+from modora.http.supervisor import CONFIG_ENV
 from modora.modules import DatabaseNotInitialized, DatabaseOutdated, Registries, read_signals
 from modora.orm import live
 from modora.tools import json as fast_json
+from modora.tools.memory import FreeMemory
 
 if TYPE_CHECKING:
     from modora.orm import Registry
@@ -89,8 +91,6 @@ __all__ = [
 
 _logger = logging.getLogger("modora.http")
 
-CONFIG_ENV = "MODORA_SERVER_CONFIG"
-"""Environment variable through which ``modora run`` hands its configuration to workers."""
 MAX_RETRIES = 5
 PROBE_PATHS = frozenset({"/web/health", "/web/ready"})
 """Routes for load balancers: no database is opened before their handler runs."""
@@ -206,6 +206,7 @@ class Server:
         self.slow_seconds = max(0, int(self.config.log_slow_ms)) / 1000
         self._lock = threading.Lock()
         self._nodb_routes: RouteMap | None = None
+        self.memory = FreeMemory()
         self.bus = BusHubs()
         """The bus hubs feeding the ``/websocket`` connections (:mod:`modora.bus`)."""
 
@@ -315,6 +316,7 @@ class Server:
         async def lifespan(_app: Starlette) -> AsyncIterator[None]:
             yield
             await run_in_threadpool(error_log.flush)
+            self.memory.close()
             self.bus.close()
             self.registries.close()
 
@@ -473,6 +475,8 @@ class Server:
                     elapsed * 1000, response.status_code if response is not None else "-",
                 )  # fmt: skip
             current_request.reset(token)
+            size = len(req.body or b"") + len(getattr(response, "body", b"") or b"")
+            self.memory.after(size=size, seconds=elapsed)
 
     def _in_transaction(self, req: Request, endpoint: Endpoint) -> Response:
         registry = req.registry

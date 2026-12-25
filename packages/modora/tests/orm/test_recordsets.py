@@ -4,6 +4,7 @@
 import pytest
 
 from modora.orm import Environment, fields, models
+from modora.tests import assert_query_count
 
 
 def test_environment_basics(env):
@@ -141,3 +142,47 @@ def test_many2many_conditions_through_a_relation_are_joined(make_registry):
         env.invalidate_all()
         assert board.ann_task_ids.mapped("name") == ["last"]
         assert board.task_ids.mapped("name") == ["first", "last"]
+
+
+def _one_by_one(records, name):
+    return [record[name] for record in records]
+
+
+@pytest.mark.parametrize("name", ["name", "date", "state", "amount_total", "line_count", "note",
+                                  "priority", "deadline", "customer_country_code"])  # fmt: skip
+def test_mapped_reads_what_each_record_reads(env, data, name):
+    """In one pass over the cache: stored, computed, related and empty values."""
+    orders = data["orders"]
+    env.flush_all()
+    env.invalidate_all()
+    values = orders.mapped(name)  # nothing cached
+    assert values == orders.mapped(name)  # all of it cached
+    env.invalidate_all()
+    assert orders[2][name] == values[2]  # (some of it cached)
+    assert orders.mapped(name) == values
+    env.invalidate_all()
+    assert _one_by_one(orders, name) == values
+    assert [type(value) for value in values] == [type(v) for v in _one_by_one(orders, name)]
+
+
+def test_mapped_of_unwritten_and_new_records(env, data):
+    order, line = data["orders"][0], data["orders"][0].line_ids[0]
+    line.quantity = 7  # not written yet; its subtotal is not computed yet
+    assert order.line_ids.mapped("subtotal") == _one_by_one(order.line_ids, "subtotal")
+    assert order.line_ids.mapped("subtotal")[0] == 17.5
+    draft = env["shop.order"].new({"line_ids": [("update", line.id, {"price": 3})]}, origin=order)
+    assert draft.line_ids.mapped("subtotal") == [21.0, 10.0]
+    assert draft.line_ids.mapped("product") == ["Pen", "Ink"]
+    assert env["shop.order"].mapped("name") == []
+    assert order.line_ids.mapped("id") == order.line_ids.ids
+
+
+def test_the_lines_of_a_form_come_without_who_wrote_them(env, data):
+    order = data["orders"][0]
+    env.flush_all()
+    env.invalidate_all()
+    with assert_query_count(env.cr, 1):
+        assert order.line_ids.mapped("product") == ["Pen", "Ink"]
+        assert order.line_ids.mapped("subtotal") == [2.5, 10.0]
+    with assert_query_count(env.cr, 1):  # all lines at once, when asked for
+        assert all(line.create_date and line.write_date for line in order.line_ids)

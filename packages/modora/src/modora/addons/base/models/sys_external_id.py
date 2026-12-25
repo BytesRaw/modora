@@ -3,10 +3,13 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from typing import Any
 
 from modora import ui, view
 from modora.orm import api, fields, models
+
+_NAMING = frozenset({"module", "name", "model", "res_id"})
 
 
 class SysExternalId(models.Model):
@@ -27,6 +30,35 @@ class SysExternalId(models.Model):
         "module", "name", message="External ids must be unique per module."
     )
     _model_res_index = models.Index("model", "res_id")
+
+    # groups are found by external id in the access snapshot: it must reload
+    def create(self, vals_list: Any) -> Any:
+        records = super().create(vals_list)
+        records._groups_renamed()
+        return records
+
+    def write(self, vals: Mapping[str, Any]) -> bool:
+        if _NAMING.isdisjoint(vals):
+            return super().write(vals)
+        self._groups_renamed()
+        result = super().write(vals)
+        self._groups_renamed()
+        return result
+
+    def unlink(self) -> bool:
+        named = self._groups_renamed()
+        result = super().unlink()
+        if named:
+            self.env["sys.access"]._access_changed()
+        return result
+
+    @api.private
+    def _groups_renamed(self) -> bool:
+        """Whether some of these name a group; the access rules are then read afresh."""
+        named = any(xid.model == "auth.group" for xid in self.sudo())
+        if named:
+            self.env["sys.access"]._access_changed()
+        return named
 
     @api.readonly
     def action_open_record(self) -> dict[str, Any]:

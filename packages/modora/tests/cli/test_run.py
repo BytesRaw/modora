@@ -103,13 +103,16 @@ def test_run_options(cli, db_urls, monkeypatch):
 
     served = []
     monkeypatch.setattr(
-        modora.http.serve, "serve", lambda config, server: served.append((config, server))
+        modora.http.serve,
+        "serve",
+        lambda config, server, replace: served.append((config, server, replace)),
     )
     url = db_urls("fresh")
     result = cli("run", "-d", url, "-i", "base", "--port", "9999", "--workers", "3",
                  "--server", "uvicorn", "--dev", "debug")  # fmt: skip
     assert "admin login: admin, password: " in result.output  # -i created the database
-    config, server = served[0]
+    config, server, replace = served[0]
+    assert replace  # no job threads: the process may turn into the supervisor
     assert (config.db_url, config.http_port, config.workers, server) == (url, 9999, 3, "uvicorn")
     assert config.dev == ("debug",)
     loader = Loader(url)
@@ -122,7 +125,7 @@ def test_run_takes_the_admin_password_from_the_environment(cli, db_urls, monkeyp
     """A container creates its database with `modora run -i …` and MODORA_ADMIN_PASSWORD."""
     import modora.http.serve
 
-    monkeypatch.setattr(modora.http.serve, "serve", lambda config, server: None)
+    monkeypatch.setattr(modora.http.serve, "serve", lambda config, server, replace: None)
     monkeypatch.setenv("MODORA_ADMIN_PASSWORD", "from-env")
     url = db_urls("envpw")
     assert "password" not in cli("run", "-d", url, "-i", "base").output
@@ -168,6 +171,13 @@ def test_run_serves_rpc(cli, db_urls, tmp_path: Path):
                 output = process.stdout.read().decode() if finished else ""  # type: ignore[union-attr]
                 pytest.fail(f"the server did not start: {output}")
             time.sleep(0.2)
+        if sys.platform == "linux":
+            # the process that was started watches the workers now, without the framework
+            command_line = Path(f"/proc/{process.pid}/cmdline").read_bytes().split(b"\0")
+            assert any(part.endswith(b"supervisor.py") for part in command_line)
+            assert b"--port" in command_line
+            maps = Path(f"/proc/{process.pid}/maps").read_text()
+            assert "granian" in maps and "sqlalchemy" not in maps and "psycopg" not in maps
         # ARCHITECTURE §8: curl -s …/rpc/<model>/search_read -H "Authorization: Bearer …"
         status, body = _request(
             f"{base}/rpc/auth.user/search_read",

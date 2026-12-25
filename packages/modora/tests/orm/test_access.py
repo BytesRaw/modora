@@ -159,6 +159,19 @@ def test_a_record_is_checked_once_until_something_is_written(aenv):
     ]
 
 
+def test_mapped_checks_every_record(aenv):
+    env, cleo = aenv["root"], aenv["cleo"]  # she sees the public notes
+    notes = env["test.note"].create([{"name": f"Note {i}", "public": i != 1} for i in range(3)])
+    env.flush_all()
+    assert notes.mapped("name") == ["Note 0", "Note 1", "Note 2"]  # in the cache they share
+    mine = cleo["test.note"]
+    with pytest.raises(AccessError):
+        mine.browse(notes.ids).mapped("name")
+    assert mine.browse((notes[0] | notes[2]).ids).mapped("name") == ["Note 0", "Note 2"]
+    with pytest.raises(AccessError):
+        mine.browse(notes[1].id).mapped("name")
+
+
 def test_create_checks_the_record_rule(aenv):
     root, ann = aenv["root"], aenv["ann"]
     root["sys.access"].search([("name", "=", "own notes")]).write(

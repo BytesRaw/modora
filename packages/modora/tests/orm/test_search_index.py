@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """P13.8: the search index follows the rows and the declaration, on both databases."""
 
+from typing import Any
+
 import pytest
 import sqlalchemy as sa
 
@@ -43,11 +45,11 @@ def names(env: Environment, *words: str) -> list[str]:
     return sorted(env["idx.person"].search(Matches(words)).mapped("name"))
 
 
-def plan(env: Environment, *words: str) -> str:
-    """How the database finds the words."""
+def plan(env: Environment, domain: Any) -> str:
+    """How the database finds the records of the domain."""
     model = env["idx.person"]
     built = Query(model)
-    stmt = built.select([built.table.c.id], Matches(words), order=False)
+    stmt = built.select([built.table.c.id], domain, order=False)
     text = str(stmt.compile(env.cr.connection, compile_kwargs={"literal_binds": True}))
     prefix = "EXPLAIN" if env.cr.dialect == "postgresql" else "EXPLAIN QUERY PLAN"
     if env.cr.dialect == "postgresql":
@@ -90,7 +92,7 @@ def test_the_index_follows_the_rows(make_registry) -> None:
 def test_the_index_is_used(make_registry) -> None:
     registry = make_registry(PersonV1)
     with registry.environment() as env:
-        found = plan(env, "schmidt@")
+        found = plan(env, Matches(("schmidt@",)))
         assert "idx_person__search" in found, found
 
 
@@ -106,7 +108,7 @@ def test_the_index_follows_the_declaration(make_registry) -> None:
         assert names(env, "zebra") == ["Ann"]
         env["idx.person"].create({"name": "Bea", "code": "yacht"})
         assert names(env, "yacht") == ["Bea"]
-        assert "idx_person__search" in plan(env, "yacht")
+        assert "idx_person__search" in plan(env, Matches(("yacht",)))
     with second.cursor() as cr:  # a module that added the field goes away
         drop_columns(cr, "idx_person", ["email", "note", "active"])
     third = make_registry(PersonV3)
@@ -131,3 +133,63 @@ def test_only_plain_text_columns(database, fields_) -> None:
 
     with pytest.raises(TypeError, match="_search_fields"):
         Registry(database, [Wrong])
+
+
+class Visit(models.Model):
+    _name = "idx.visit"
+
+    person_id = fields.Many2one("idx.person")
+
+
+def test_a_filter_on_a_search_field_uses_the_index(make_registry) -> None:
+    registry = make_registry(PersonV1, Visit)
+    with registry.environment() as env:
+        if env.cr.dialect != "postgresql":
+            pytest.skip("the index of SQLite is a table of its own")
+
+        def asks_index(model: str, *domain) -> bool:
+            """Whether the query asks for the joined text, as the index has it."""
+            built = Query(env[model])
+            stmt = built.select([built.table.c.id], list(domain), order=False)
+            return "|| ' '" in str(stmt.compile(env.cr.connection))
+
+        assert asks_index("idx.person", ("name", "ilike", "schmidt"))
+        assert asks_index("idx.person", ("email", "like", "schmidt"))
+        assert asks_index("idx.visit", ("person_id.name", "ilike", "schmidt"))
+        assert asks_index("idx.visit", ("person_id", "ilike", "schmidt"))
+        # what the index cannot help with is asked as before
+        assert not asks_index("idx.person", ("name", "ilike", "sc"))
+        assert not asks_index("idx.person", ("name", "ilike", "a-b c"))
+        assert not asks_index("idx.person", ("name", "not ilike", "schmidt"))
+        assert not asks_index("idx.person", ("code", "ilike", "schmidt"))
+        found = plan(env, [("name", "ilike", "schmidt")])
+        assert "idx_person__search" in found, found
+
+
+def test_a_filter_on_a_search_field_finds_that_field_only(make_registry) -> None:
+    registry = make_registry(PersonV1, Visit)
+    with registry.environment() as env:
+        person = env["idx.person"]
+        ann, bob, eve = person.create(
+            [{"name": "Ann Meyer", "email": "ann@example.com"},
+             {"name": "Bob 100%_\\ Zoë", "email": "meyer@example.com"},
+             {"name": "Eve"}]
+        )  # fmt: skip
+
+        def found(*domain) -> list[str]:
+            return sorted(person.search(list(domain)).mapped("name"))
+
+        assert found(("name", "ilike", "MEYER")) == ["Ann Meyer"]  # not Bob, by the email
+        assert found(("email", "ilike", "meyer")) == [bob.name]
+        assert found(("name", "ilike", "00%_\\")) == [bob.name]
+        assert found(("name", "ilike", "ann m")) == ["Ann Meyer"]
+        assert found(("name", "ilike", "ann ann@")) == []  # not across two fields
+        assert found(("email", "not ilike", "meyer")) == ["Ann Meyer", "Eve"]
+        assert found("!", ("email", "ilike", "meyer")) == ["Ann Meyer", "Eve"]
+        assert found("|", ("name", "ilike", "eve"), ("email", "ilike", "meyer")) == [
+            bob.name, "Eve",
+        ]  # fmt: skip
+        assert [row[1] for row in person.name_search("meyer")] == ["Ann Meyer"]
+        visits = env["idx.visit"].create([{"person_id": ann.id}, {"person_id": eve.id}, {}])
+        assert env["idx.visit"].search([("person_id", "ilike", "meyer")]) == visits[0]
+        assert env["idx.visit"].search([("person_id", "not ilike", "meyer")]) == visits[1:]

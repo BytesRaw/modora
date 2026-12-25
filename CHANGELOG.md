@@ -27,6 +27,14 @@ public APIs and a patch version (0.x.y) only fixes bugs.
 - Order lines of the shop have a form with notes and planned deliveries (`shop.delivery`).
 
 ### Changed
+- **Searches by name use the search index** on PostgreSQL: `ilike` and `like` on a field of
+  `_search_fields`, which includes the autocomplete of relation fields, no longer read the whole
+  table (83 to 15 ms with 50,000 contacts).
+- Asking whether a user is in a group needs no queries (`has_group`, fields with `groups=`), which
+  halves the time of the request each page load makes.
+- Records with many lines open, change and save with about a quarter less work.
+- `modora run` takes less memory: the process that watches the workers no longer loads the framework
+  (without `job_workers`), and memory is given back after large imports, exports and jobs.
 - A Many2many field with a list and no `widget` shows that list; it used to show tags.
 - A list of lines without `editable` opens its lines in their form; it used to edit them in place
   like the others. Add `editable="bottom"` to keep that.
@@ -36,6 +44,8 @@ public APIs and a patch version (0.x.y) only fixes bugs.
   succeeded or failed. The form's other buttons, Save and the pager wait with them.
 
 ### Fixed
+- Users who changed their own groups kept the rights of the old ones until the end of the same
+  request.
 - Buttons in a settings page did nothing: *Send a test email* sends it, and shows the result.
 - A button pressed on a record that was not saved yet left the form with the values of a new record;
   it now shows the record it saved.

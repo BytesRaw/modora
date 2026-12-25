@@ -426,7 +426,7 @@ class BaseModel(ClientMethods):
         field = records._fields[last]
         if field.relational:
             return records._mapped_relational(last)
-        return [field.__get__(record) for record in records]
+        return field.values_of(records)
 
     def _mapped_relational(self, name: str) -> BaseModel:
         field = self._fields[name]
@@ -561,17 +561,22 @@ class BaseModel(ClientMethods):
         key = ("readable", self._name, env.uid, env.audience)
         env.transaction.access_cache.setdefault(key, set()).update(found)
 
+    def _verified_ids(self) -> set[int]:
+        """The records of the model the user was found to be allowed to read."""
+        env = self.env
+        key = ("readable", self._name, env.uid, env.audience)
+        verified = env.transaction.access_cache.get(key)
+        if verified is None:
+            verified = env.transaction.access_cache[key] = set()
+        return verified
+
     def _check_readable(self, id_: int) -> None:
         """Raise unless the (non-superuser) user may read record ``id_``.
 
         Cached values are shared by every environment of the transaction, so reads check the
         record rules once per record and user, in batches over the prefetch set.
         """
-        env = self.env
-        key = ("readable", self._name, env.uid, env.audience)
-        verified = env.transaction.access_cache.get(key)
-        if verified is None:
-            verified = env.transaction.access_cache[key] = set()
+        verified = self._verified_ids()
         if id_ in verified:
             return
         allowed, rule = self._access_info("read")
@@ -641,11 +646,8 @@ class BaseModel(ClientMethods):
         if key not in cache:
             access = env(su=True)["sys.access"]
             group_ids = access._user_group_ids(env.uid)
-            wanted: set[int] = set()
-            for xml_id in groups.split(","):
-                group = env.ref(xml_id.strip(), raise_if_not_found=False)
-                if group:
-                    wanted.add(group.id)
+            found = (access._group_id(xml_id.strip()) for xml_id in groups.split(","))
+            wanted = {group_id for group_id in found if group_id is not None}
             cache[key] = bool(wanted & group_ids) and all(
                 wanted & access._user_group_ids(uid) for uid in env.audience
             )
@@ -750,7 +752,8 @@ class BaseModel(ClientMethods):
 
     def _read_one2many(self, field: f.Field[Any]) -> None:
         """Load the children of ``self`` in ``field``. For a few parents (a form, a page) their
-        prefetchable columns come in the same query, since they are nearly always read next;
+        prefetchable columns come in the same query, since they are nearly always read next
+        (who wrote them and when is not, and waits until it is asked for);
         for many parents (batch computations) the children are usually cached already, so only
         their ids are read."""
         real = [i for i in self._ids if type(i) is int]
@@ -769,7 +772,7 @@ class BaseModel(ClientMethods):
         table = query.table
         prefetch = [
             x for x in comodel._fields.values()
-            if x.column and x.prefetch and x.name != inverse
+            if x.column and x.prefetch and x.name != inverse and x.name not in MAGIC_FIELDS
         ] if len(real) <= ONE2MANY_PREFETCH_PARENTS else []  # fmt: skip
         stmt = query.select(
             [table.c.id, table.c[inverse], *(table.c[x.name] for x in prefetch)], node
@@ -779,6 +782,7 @@ class BaseModel(ClientMethods):
         inverse_cache = transaction.cache[comodel._fields[inverse]]
         rows: Any = self.env.cr.execute(stmt).all()
         comodel._mark_seen(row[0] for row in rows)
+        child_ids = [row[0] for row in rows]
         for row in rows:
             child_id, parent_id = row[0], row[1]
             children[parent_id].append(child_id)
@@ -786,16 +790,18 @@ class BaseModel(ClientMethods):
         for index, column in enumerate(prefetch, 2):
             column_cache = transaction.cache[column]
             pending = transaction.tocompute.get(column, ())
-            convert = (
-                column.convert_from_column
-                if column.per_company
-                or type(column).convert_from_column is not f.Field.convert_from_column
-                else None
-            )
-            for row in rows:  # never overwrite cached (possibly dirty) or pending values
-                if row[0] not in column_cache and row[0] not in pending:
-                    value = row[index]
-                    column_cache[row[0]] = convert(value) if convert is not None else value
+            values = [row[index] for row in rows]
+            if column.per_company or (
+                type(column).convert_from_column is not f.Field.convert_from_column
+            ):
+                values = list(map(column.convert_from_column, values))
+            if not column_cache and not pending:
+                column_cache.update(zip(child_ids, values, strict=True))
+                continue
+            for id_, value in zip(child_ids, values, strict=True):
+                # never overwrite cached (possibly dirty) or pending values
+                if id_ not in column_cache and id_ not in pending:
+                    column_cache[id_] = value
         cache = transaction.cache[field]
         for id_, ids in children.items():
             cache.setdefault(id_, tuple(ids))

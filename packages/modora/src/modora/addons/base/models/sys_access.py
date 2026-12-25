@@ -58,6 +58,8 @@ class AccessSnapshot:
 
     rules: dict[str, list[tuple[int | None, str, str | None]]]
     implied: dict[int, frozenset[int]]
+    names: dict[str, int] = field(default_factory=dict)
+    """The groups by external id (``module.name``)."""
     users: dict[int, frozenset[int]] = field(default_factory=dict)
     lock: threading.Lock = field(default_factory=threading.Lock)
 
@@ -212,7 +214,14 @@ class SysAccess(models.Model):
                         seen.add(nxt)
                         todo.append(nxt)
             closure[start] = frozenset(seen)
-        return AccessSnapshot(rules, closure)
+        xids, groups = self.env["sys.external_id"]._sa_table, self.env["auth.group"]._sa_table
+        found: Any = self.env.cr.execute(
+            sa.select(xids.c.module, xids.c.name, xids.c.res_id)
+            .join(groups, groups.c.id == xids.c.res_id)
+            .where(xids.c.model == "auth.group")
+        ).all()
+        names = {f"{module}.{name}": group_id for module, name, group_id in found}
+        return AccessSnapshot(rules, closure, names)
 
     @api.private
     def _access_changed(self) -> None:
@@ -289,6 +298,13 @@ class SysAccess(models.Model):
                              "description": f"{verb} access rule {rule.name!r}",
                              "values": changed})  # fmt: skip
         audit(self.env, *rows)
+
+    @api.private
+    def _group_id(self, xml_id: str) -> int | None:
+        """The id of the group with external id ``module.name`` (from the snapshot)."""
+        if "." not in xml_id:
+            raise ValueError(f"external id must be 'module.name': {xml_id!r}")
+        return self._snapshot().names.get(xml_id)
 
     @api.private
     def _user_group_ids(self, uid: int) -> set[int]:

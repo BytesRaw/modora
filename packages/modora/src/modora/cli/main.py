@@ -694,7 +694,7 @@ def run(
     typer.echo(f"serving on http://{config.http_host}:{config.http_port} ({server})", err=True)
     runner = start_job_workers(config, url) if config.job_workers else None
     try:
-        serve(config, server=server)  # type: ignore[arg-type]
+        serve(config, server=server, replace=runner is None)  # type: ignore[arg-type]
     finally:
         if runner is not None:
             runner.stop()

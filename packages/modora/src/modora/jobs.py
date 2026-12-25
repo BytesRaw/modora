@@ -49,6 +49,7 @@ from modora.exceptions import AccessError, UserError
 from modora.modules.loader import DatabaseOutdated
 from modora.orm import SUPERUSER_ID, Environment
 from modora.orm.fields import Datetime
+from modora.tools.memory import FreeMemory
 
 if TYPE_CHECKING:
     from modora.modules import Registries
@@ -214,6 +215,7 @@ class JobRunner:
         self._stop = threading.Event()
         self._work = threading.Condition()
         self._last_recovery: dict[int, float] = {}
+        self._memory = FreeMemory()
         error_log.install()
 
     # ------------------------------------------------------------ steps
@@ -261,6 +263,7 @@ class JobRunner:
         Serialization failures and lock timeouts run the job again at once (up to 5 times,
         with random backoff), like HTTP requests; other errors are recorded on the job.
         """
+        started = time.monotonic()
         cr = registry.cursor(immediate=True)
         try:
             attempt = 0
@@ -287,6 +290,7 @@ class JobRunner:
                     return state
         finally:
             cr.close()
+            self._memory.after(seconds=time.monotonic() - started)
 
     def schedule_crons(self, registry: Registry) -> int:
         """Queue the due crons of a database; returns how many."""
