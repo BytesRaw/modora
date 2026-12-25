@@ -398,8 +398,10 @@ def show(summary: dict[str, Any]) -> None:
 class Person:
     """Somebody at work: signs in, then one action after the other."""
 
-    PAUSE = 3.0
-    """A page reads its screen again at most this often for the changes of others."""
+    PAUSE, LONGEST_SHOWN, LONGEST = 3.0, 15.0, 60.0
+    """A page reads its screen again at most this often for the changes of others: at first,
+    and in a steady stream of changes of records on the screen and of other records (the rules
+    of ``frontend/packages/core/src/live.ts``)."""
 
     def __init__(self, number: int, url: str, options: argparse.Namespace, out: Results) -> None:
         self.login = f"s{number}"
@@ -420,8 +422,11 @@ class Person:
         self.model = ""
         self.record: int | None = None
         self.screen: Callable[[], Awaitable[Any]] | None = None
+        self.shown: set[int] = set()  # the records a list or board shows
         self._refreshing: asyncio.TimerHandle | None = None
         self._refreshed = 0.0
+        self._pause = self.PAUSE
+        self._steps_read = float("-inf")
         self._tasks: set[asyncio.Task[Any]] = set()
 
     # ------------------------------------------------------------ requests
@@ -457,6 +462,8 @@ class Person:
     def show(self, model: str, screen: Callable[[], Awaitable[Any]] | None,
              record: int | None = None) -> None:  # fmt: skip
         """The page shows something else now, and follows it."""
+        if model != self.model:
+            self._refreshed, self._pause = 0.0, self.PAUSE
         self.model, self.screen, self.record = model, screen, record
         if self._refreshing is not None:
             self._refreshing.cancel()
@@ -473,7 +480,7 @@ class Person:
         now = time.time()
         for sent in re.findall(r"load-at:(\d+)", text):
             self.out.time("arrival", now - int(sent) / 1000)
-        if '"records/changed"' not in text or self.screen is None or self._refreshing is not None:
+        if '"records/changed"' not in text or self.screen is None:
             return
         for message in json.loads(text)["messages"]:
             change = message["payload"]
@@ -483,14 +490,25 @@ class Person:
                 continue
             if self.record is not None and change["ids"] and self.record not in change["ids"]:
                 continue
+            on_screen = (
+                self.record is not None or not change["ids"]
+                or not self.shown.isdisjoint(change["ids"])
+            )  # fmt: skip
+            pause = min(self._pause, self.LONGEST_SHOWN) if on_screen else self._pause
             loop = asyncio.get_running_loop()
-            wait = max(self.PAUSE - (loop.time() - self._refreshed), 0.1 + self.rng.random() / 2)
-            self._refreshing = loop.call_later(wait, self._refresh)
-            return
+            at = max(self._refreshed + pause, loop.time() + 0.1 + self.rng.random() / 2)
+            if self._refreshing is not None:
+                if self._refreshing.when() <= at:
+                    continue
+                self._refreshing.cancel()
+            self._refreshing = loop.call_at(at, self._refresh)
 
     def _refresh(self) -> None:
         self._refreshing = None
-        self._refreshed = asyncio.get_running_loop().time()
+        now = asyncio.get_running_loop().time()
+        steady = now - self._refreshed < 2 * self._pause
+        self._pause = min(2 * self._pause, self.LONGEST) if steady else self.PAUSE
+        self._refreshed = now
         if self.screen is not None:
             task = asyncio.create_task(self.measured("refresh", self.screen()))
             self._tasks.add(task)
@@ -574,6 +592,7 @@ class Person:
     def _keep(self, model: str, answer: bytes) -> None:
         """What a list showed is what is opened next."""
         ids = [row["id"] for row in json.loads(answer)["records"]]
+        self.shown = set(ids)
         if ids:
             setattr(self, "orders" if model == "shop.order" else "contacts", ids)
 
@@ -608,7 +627,9 @@ class Person:
                 self.raw(model, "message_fetch", ids=[id_])]  # fmt: skip
         if model == "crm.deal":
             more.append(self.raw(model, "record_access", ids=[id_]))
-            more.append(self.raw("crm.pipeline.stage", "name_search", "", limit=30))
+            if time.monotonic() - self._steps_read > 60:  # the page keeps them for a minute
+                self._steps_read = time.monotonic()
+                more.append(self.raw("crm.pipeline.stage", "name_search", "", limit=30))
         answer, *_ = await together(read(), *more)
         return json.loads(answer)[0]
 
@@ -666,17 +687,15 @@ class Person:
 
     async def _board(self) -> None:
         board = [["is_current", "=", True]]
-        _lanes, *columns = await together(
-            self.raw("crm.deal", "read_group_spec", board, ["stage_id"],
-                     ["__count", "value:sum", "weighted_value:sum"], lanes=True),
-            *(self.call("crm.deal", "search_read_spec", DEAL_CARD, limit=40, count_limit=0,
-                        domain=[*board, ["stage_id", "=", stage]]) for stage in self.stages),
+        answer = await self.call(
+            "crm.deal", "read_board", DEAL_CARD, board, ["stage_id"],
+            ["__count", "value:sum", "weighted_value:sum"], limit=40, order=None, folded=[],
         )  # fmt: skip
         self.cards = {
-            row["id"]: stage
-            for stage, column in zip(self.stages, columns, strict=True)
-            for row in column["records"]
-        }
+            row["id"]: column["value"]
+            for column in answer["columns"] for row in column["records"]
+        }  # fmt: skip
+        self.shown = set(self.cards)
 
     async def do_board(self, kind: str) -> None:
         self.show("crm.deal", self._board)

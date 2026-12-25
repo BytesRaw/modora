@@ -325,3 +325,46 @@ jobs:
             bench-results.json
             ab-results.json
           retention-days: 90
+
+  # A small version of the workload of release 0.3 (ARCHITECTURE §12.1): 50 people for two
+  # minutes on one runner, which fails at three times a target or more than 0.1% errors.
+  load:
+    name: 50 people at work (PostgreSQL)
+    runs-on: ubuntu-latest
+    needs: test
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: modora
+          POSTGRES_PASSWORD: modora
+          POSTGRES_DB: modora
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U modora" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      MODORA_DB_URL: postgresql://modora:modora@localhost:5432/modora_load
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.0
+        with:
+          python-version: "3.14"
+      - run: uv sync --frozen --group bench
+      - name: a database with 2,000 orders, 20,000 deals and 40,000 contacts
+        run: >-
+          uv run --frozen --group bench python tools/bench/load.py prepare "$MODORA_DB_URL"
+          --orders 2000 --deals 20000 --people 50
+      - name: 50 people for two minutes
+        run: |
+          uv run --frozen --group bench modora run --no-build --workers 2 > server.log 2>&1 &
+          timeout 60 sh -c 'until curl -fs localhost:8069/web/ready; do sleep 1; done'
+          uv run --frozen --group bench python tools/bench/load.py run --url http://localhost:8069 \
+            --people 50 --ramp 20 --settle 10 --seconds 120 --limit 3 --json load-results.json
+      - if: failure()
+        run: tail -n 100 server.log
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: load-results-${{ github.sha }}
+          path: load-results.json
+          retention-days: 90

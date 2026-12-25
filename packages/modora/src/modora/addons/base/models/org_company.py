@@ -3,9 +3,11 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from typing import Any
 
 from modora import ui, view
+from modora.addons.base.models.sys_access import access_changed
 from modora.exceptions import ValidationError
 from modora.orm import api, fields, models
 
@@ -31,6 +33,23 @@ class OrgCompany(models.Model):
                                   help="Working hours for deadlines and service levels.")  # fmt: skip
 
     _name_unique = models.UniqueIndex("name", message="Another company already has this name.")
+
+    # which companies a user may choose is kept between requests (``auth.user._companies_of``)
+    def create(self, vals_list: Any) -> Any:
+        companies = super().create(vals_list)
+        access_changed(self.env)
+        return companies
+
+    def write(self, vals: Mapping[str, Any]) -> bool:
+        result = super().write(vals)
+        if "active" in vals or "user_ids" in vals:
+            access_changed(self.env)
+        return result
+
+    def unlink(self) -> bool:
+        result = super().unlink()
+        access_changed(self.env)
+        return result
 
     @api.constrains("parent_id")
     def _check_parent(self) -> None:

@@ -148,6 +148,7 @@ def test_unreadable_models_refuse_every_read(demo, env):
             ("read_group", {"args": [[], []]}),
             ("read_group_spec", {"args": [[], []]}),
             ("search_read_spec", {"kwargs": {"spec": {"id": {}}}}),
+            ("read_board", {"args": [{"id": {}}, [], ["id"]]}),
             ("name_search", {"args": [""]}),
             ("read", {"ids": [record_id], "args": [["id"]]}),
             ("read_spec", {"ids": [record_id], "args": [{"id": {}}]}),
@@ -283,6 +284,8 @@ def test_hidden_fields_cannot_be_read_searched_grouped_or_sorted(demo, env):
             _call(demo, model, "read_group", args=[[], []], kwargs={"aggregates": [f"{name}:max"]})
         )
         _refused(_call(demo, model, "search_read_spec", kwargs={"spec": {name: {}}}))
+        _refused(_call(demo, model, "read_board", args=[{name: {}}, [], ["id"]]))
+        _refused(_call(demo, model, "read_board", args=[{"id": {}}, [], [name]]))
         _refused(_call(demo, model, "export_data", ids=[record_id], args=[[name]]))
         _refused(demo.get(f"/api/v1/{model}/{record_id}", params={"fields": name}))
         _refused(demo.get(f"/api/v1/{model}", params={"order": name}))

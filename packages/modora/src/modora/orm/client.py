@@ -181,6 +181,16 @@ def _binary_sizes(records: Any, field: Any) -> dict[int, int]:
     return sizes
 
 
+def _group_conditions(spec: str, value: Any) -> list[Any]:
+    """What selects the records of a group: ``value`` is the one of ``spec`` (``date:month``)."""
+    name, _, granularity = spec.partition(":")
+    if isinstance(value, dict):
+        value = value["id"]
+    if granularity and value is not None:
+        return [(name, ">=", value), (name, "<", _period_end(value, granularity))]
+    return [(name, "=", value if value is not None else False)]
+
+
 def _period_end(start: date, granularity: str) -> date:
     if granularity == "day":
         return start + timedelta(days=1)
@@ -964,20 +974,64 @@ class ClientMethods:
         for group in groups:
             conditions = list(domain)
             for spec in groupby:
-                name, _, granularity = spec.partition(":")
-                value = group[spec]
-                if isinstance(value, dict):
-                    value = value["id"]
-                if granularity and value is not None:
-                    conditions += [
-                        (name, ">=", value),
-                        (name, "<", _period_end(value, granularity)),
-                    ]
-                else:
-                    conditions.append((name, "=", value if value is not None else False))
+                conditions += _group_conditions(spec, group[spec])
             group["__domain"] = conditions
         if limit is not None and (len(groups) == limit or offset):
             length = len(self.read_group(domain, groupby, ["__count"]))
         else:
             length = offset + len(groups)
         return {"groups": groups, "length": length}
+
+    @api.readonly
+    def read_board(
+        self,
+        spec: Mapping[str, Any],
+        domain: Any,
+        groupby: Sequence[str],
+        aggregates: Sequence[str] = ("__count",),
+        limit: int = 40,
+        order: str | None = None,
+        folded: Sequence[Any] = (),
+    ) -> dict[str, Any]:
+        """A board in one request: the groups of :meth:`read_group_spec` with lanes, and under
+        ``"columns"`` the first ``limit`` records of each value of the first field, as
+        ``{"value": id or value, "records": [...]}`` read with ``spec``. Columns without records
+        and those whose value is in ``folded`` are left out."""
+        if type(limit) is not int or not 0 < limit <= 1000 or not groupby:
+            raise ValueError("a board needs a field to group by and a limit from 1 to 1000")
+        names = _spec_names(self, spec)
+        self.check_access("read")
+        self._check_field_access(names, "read")
+        domain = list(domain or [])
+        result = self.read_group_spec(domain, groupby, aggregates, lanes=True)
+        first = groupby[0]
+        shown: dict[Any, list[Any]] = {}
+        for group in result["groups"]:
+            value = group[first]["id"] if isinstance(group[first], dict) else group[first]
+            if group.get("__count", 1) and value not in folded:
+                shown.setdefault(value, [*domain, *_group_conditions(first, value)])
+        if not shown:
+            return {**result, "columns": []}
+        columns = [
+            self._fields[n] for n in names
+            if n != "id" and self._fields[n].column and self._fields[n].type != "binary"
+        ]  # fmt: skip
+        columns += [self._fields[n] for n in self._columns_behind(names)]
+        model: Any = self
+        parts = []
+        for index, conditions in enumerate(shown.values()):
+            query = Query(model)
+            selected = [query.table.c.id, *(query.table.c[x.name] for x in columns)]
+            cards = query.select(selected, self._search_node(conditions), order, limit).subquery()
+            place = sa.func.row_number().over()
+            parts.append(sa.select(sa.literal(index).label("part"), place.label("place"), cards))
+        rows: Any = self.env.cr.execute(sa.union_all(*parts)).all()
+        rows = sorted(rows, key=lambda row: (row[0], row[1]))
+        records = self._from_rows(columns, [row[2:] for row in rows])
+        read = records.read_spec(spec)
+        found: list[list[Any]] = [[] for _part in parts]
+        for row, values in zip(rows, read, strict=True):
+            found[row[0]].append(values)
+        return {**result, "columns": [
+            {"value": value, "records": cards} for value, cards in zip(shown, found, strict=True)
+        ]}  # fmt: skip

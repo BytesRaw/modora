@@ -9,42 +9,66 @@
  * word is forgotten when it stops repeating `here`.
  */
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { bus } from "./bus";
 import { call, PAGE } from "./rpc";
 import { recordsChanged } from "./screen";
 
-/** Views reload at most this often for the changes of others. */
-const PAUSE = 3_000;
+/** Views reload at most this often for the changes of others: the shortest pause, the longest
+ * while others change records on the screen, and the longest for changes of other records (they
+ * may still move a total or bring a new row). */
+export const PAUSE = 3_000;
+export const LONGEST_SHOWN = 15_000;
+export const LONGEST = 60_000;
 
-/** Reload what shows records of `model` when others change them. */
-export function useFollowRecords(model: string): void {
+/** The pause after a reload that came `since` the one before, which had kept `pause`: twice as
+ * long while changes keep coming, short again after a quiet time. With many people at work a
+ * page would otherwise reload all the time, and all pages together for each of them. */
+export function nextPause(pause: number, since: number): number {
+  return since < 2 * pause ? Math.min(2 * pause, LONGEST) : PAUSE;
+}
+
+/** Reload what shows records of `model` when others change them. `shown`: the ids on the screen. */
+export function useFollowRecords(model: string, shown?: () => Set<number>): void {
+  const showing = useRef(shown);
+  showing.current = shown;
   useEffect(() => {
     if (!model) return;
     let timer: ReturnType<typeof setTimeout> | null = null;
+    let due = 0;
     let last = 0;
+    let pause = PAUSE;
     let ids: Set<number> | null = new Set(); // null: too many to know
     const tell = () => {
       timer = null;
       if (document.hidden) return; // told when the page is looked at again
+      pause = nextPause(pause, Date.now() - last);
       last = Date.now();
       const changed = ids;
       ids = new Set();
       recordsChanged([model], changed ? [...changed] : null);
     };
-    const wait = () => {
+    const wait = (seen: boolean) => {
       // a little apart, so the pages of many users do not all ask at the same moment
-      timer ??= setTimeout(tell, Math.max(PAUSE - (Date.now() - last), 100 + Math.random() * 500));
+      const at = Math.max(last + (seen ? Math.min(pause, LONGEST_SHOWN) : pause), Date.now() + 100 + Math.random() * 500);
+      if (timer && due <= at) return;
+      if (timer) clearTimeout(timer);
+      due = at;
+      timer = setTimeout(tell, at - Date.now());
     };
     const stop = bus.subscribe(`records:${model}`, (message) => {
       const change = message.payload as { ids: number[] | null; client: string | null };
       if (change.client === PAGE) return;
       if (change.ids && ids) for (const id of change.ids) ids.add(id);
       else ids = null;
-      wait();
+      const on = showing.current?.();
+      wait(!on || !change.ids || change.ids.some((id) => on.has(id)));
     });
     const seen = () => {
-      if (!document.hidden && (ids === null || ids.size)) wait();
+      if (!document.hidden && (ids === null || ids.size)) {
+        last = 0; // looked at again: now
+        wait(true);
+      }
     };
     document.addEventListener("visibilitychange", seen);
     return () => {

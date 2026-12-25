@@ -54,6 +54,7 @@ from modora.addons.base.models.sys_view import SysView
 
 MODELS = [
     SysAudit,
+    SysAccess,
     AuthGroup,
     AuthUser,
     SysSession,
@@ -64,7 +65,6 @@ MODELS = [
     AuthPasskey,
     AuthOidcProvider,
     AuthOidcIdentity,
-    SysAccess,
     AuthRights,
     OrgCompany,
     OrgSchedule,

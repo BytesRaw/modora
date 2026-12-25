@@ -29,7 +29,8 @@ interface Options {
   fields: Fields;
 }
 
-const keyOf = (value: unknown) => JSON.stringify(value && typeof value === "object" ? ((value as { id?: number }).id ?? value) : value || null);
+/** What tells a column from the others: its value, a Many2one by id. */
+export const columnKey = (value: unknown) => JSON.stringify(value && typeof value === "object" ? ((value as { id?: number }).id ?? value) : value || null);
 
 /** The groups of `read_group_spec` by the column's field, and by `progress` when given, as
  * columns. Every value of a selection has its column, in the selection's order, so a card can
@@ -38,7 +39,7 @@ export function boardColumns(groups: Values[], { domain, groupBy, progress, sums
   const columns = new Map<string, BoardColumn>();
   const selection = fields[groupBy]?.selection;
   const column = (value: unknown, of: unknown[]): BoardColumn => {
-    const key = keyOf(value);
+    const key = columnKey(value);
     let found = columns.get(key);
     if (!found) {
       found = { key, value, label: groupLabel(fields, groupBy, value), domain: of, count: 0, sums: sums.map(() => 0), parts: [] };

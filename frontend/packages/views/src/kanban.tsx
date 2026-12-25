@@ -23,7 +23,7 @@ import {
 } from "react";
 import { readSpec } from "./arch";
 import { Field } from "./field";
-import { boardColumns, type BoardColumn } from "./kanban-data";
+import { boardColumns, type BoardColumn, columnKey } from "./kanban-data";
 import { QuickCreate } from "./quick-create";
 import { useRunning } from "./running";
 
@@ -355,36 +355,48 @@ function CardShell({
   );
 }
 
-/** The cards of a column (or of the whole board), a page at a time. `count`: how many there
- * are, when the caller knows: no page asks again. */
-function Cards({ props, domain, column, count }: { props: KanbanViewProps; domain: unknown[]; column?: number; count?: number }) {
-  const { model, arch, fields, models, context, onOpen } = props;
-  const session = useSession();
+const NONE: Values[] = [];
+
+/** What a card shows, and how many come at a time. */
+function useCardSpec({ arch, fields, models }: KanbanViewProps) {
   const spec = useMemo(() => {
     const read = readSpec(arch, fields, models);
     // the card's name, for screen readers
     return "display_name" in read || !fields.display_name ? read : { ...read, display_name: {} };
   }, [arch, fields, models]);
-  const limit = Number(arch.attrs.limit ?? 40);
+  return { spec, limit: Number(arch.attrs.limit ?? 40) };
+}
+
+/** The cards of a column (or of the whole board), a page at a time. `count`: how many there
+ * are, when the caller knows: no page asks again. `first`: the first page, when it came with
+ * the board. */
+function Cards({ props, domain, column, count, first }: { props: KanbanViewProps; domain: unknown[]; column?: number; count?: number; first?: Values[] }) {
+  const { model, arch, context, onOpen } = props;
+  const session = useSession();
+  const { spec, limit } = useCardSpec(props);
+  const [more, setMore] = useState(false);
+  const before = first ? 1 : 0;
   const query = useInfiniteQuery({
-    queryKey: ["records", model, "kanban", domain, spec, context, limit],
-    initialPageParam: 0,
+    enabled: !first || more,
+    queryKey: ["records", model, "kanban", domain, spec, context, limit, before],
+    initialPageParam: before * limit,
     queryFn: ({ pageParam: offset }) =>
       call<{ length: number; records: Values[] }>(model, "search_read_spec", {
         args: [spec],
         kwargs: { domain, limit, offset, order: arch.attrs.default_order ?? null, count_limit: count === undefined ? 10000 : 0 },
         context,
       }),
-    getNextPageParam: (_last, pages) => pages.length * limit,
+    getNextPageParam: (_last, pages) => (before + pages.length) * limit,
   });
   // a card that moved between two pages while they loaded is shown once
   const records = useMemo(() => {
     const seen = new Map<number, Values>();
+    for (const record of first ?? []) seen.set(record.id, record);
     for (const page of query.data?.pages ?? []) for (const record of page.records) seen.set(record.id, record);
     return [...seen.values()];
-  }, [query.data]);
+  }, [first, query.data]);
   const total = count ?? query.data?.pages[0]?.length ?? 0;
-  const full = (query.data?.pages.at(-1)?.records.length ?? 0) < limit;
+  const full = (query.data?.pages.at(-1)?.records ?? first ?? []).length < limit;
   const rest = full ? 0 : Math.max(0, total - records.length);
   return (
     <div className="md-cards">
@@ -398,10 +410,10 @@ function Cards({ props, domain, column, count }: { props: KanbanViewProps; domai
           onOpen={() => onOpen(record.id, records.map((r) => r.id))}
         />
       ))}
-      {query.isLoading ? <SkeletonCards count={column === undefined ? 8 : 3} /> : null}
+      {query.isLoading && !first ? <SkeletonCards count={column === undefined ? 8 : 3} /> : null}
       {!query.isLoading && records.length === 0 ? <p className="md-empty">No records</p> : null}
       {rest > 0 ? (
-        <Button variant="quiet" className="md-more" loading={query.isFetchingNextPage} onClick={() => query.fetchNextPage()}>
+        <Button variant="quiet" className="md-more" loading={query.isFetchingNextPage || (more && query.isLoading)} onClick={() => (first && !more ? setMore(true) : query.fetchNextPage())}>
           Show {Math.min(rest, limit)} more of {rest.toLocaleString()}
         </Button>
       ) : null}
@@ -423,13 +435,19 @@ export function KanbanView(props: KanbanViewProps) {
   const progress = (props.arch.attrs.progress as string | undefined) === name ? undefined : (props.arch.attrs.progress as string | undefined);
   const totals = props.arch.attrs.sum as string | string[] | undefined;
   const sums = useMemo(() => (Array.isArray(totals) ? totals : totals ? [totals] : []), [totals]);
-  // the whole board's counts, totals and progress in one query
+  // the whole board in one request: counts, totals, progress and the first cards
   const levels = progress ? [groupBy, progress] : [groupBy];
+  const [folded, setFolded] = useUserSetting<string[]>(`folded:${model}:${props.viewId ?? 0}:${groupBy ?? ""}`, []);
+  const { spec, limit } = useCardSpec(props);
   const groups = useQuery({
     enabled: Boolean(groupBy),
-    queryKey: ["records", model, "kanban-groups", domain, levels, sums, context],
+    queryKey: ["records", model, "kanban-groups", domain, levels, sums, spec, limit, context],
     queryFn: () =>
-      call<{ groups: Values[] }>(model, "read_group_spec", { args: [domain, levels, ["__count", ...sums.map((name) => `${name}:sum`)]], kwargs: { lanes: true }, context }),
+      call<{ groups: Values[]; columns: { value: unknown; records: Values[] }[] }>(model, "read_board", {
+        args: [spec, domain, levels, ["__count", ...sums.map((name) => `${name}:sum`)]],
+        kwargs: { limit, order: props.arch.attrs.default_order ?? null, folded: folded.map((key) => JSON.parse(key)) },
+        context,
+      }),
   });
   const movable =
     props.access?.write !== false &&
@@ -438,7 +456,8 @@ export function KanbanView(props: KanbanViewProps) {
     () => (groups.data && groupBy ? boardColumns(groups.data.groups, { domain, groupBy, progress, sums, fields }) : []),
     [groups.data, groupBy, fields, domain, progress, sums],
   );
-  const [folded, setFolded] = useUserSetting<string[]>(`folded:${model}:${props.viewId ?? 0}:${groupBy ?? ""}`, []);
+  // the first cards by column; a column unfolded since then reads its own
+  const cards = useMemo(() => new Map((groups.data?.columns ?? []).map(({ value, records }) => [columnKey(value), records])), [groups.data]);
   // a card made in a column gets the column's value
   const creatable = props.access?.create !== false && props.arch.attrs.create !== false && props.arch.attrs.quick_create !== false && !field?.readonly && !groupBy?.includes(":") && (field?.type === "many2one" || field?.type === "selection");
   const [making, setMaking] = useState<string | null>(null);
@@ -651,7 +670,7 @@ export function KanbanView(props: KanbanViewProps) {
                 />
               </div>
             ) : null}
-            <Cards props={props} domain={column.domain} column={index} count={column.count} />
+            <Cards props={props} domain={column.domain} column={index} count={column.count} first={column.count ? cards.get(column.key) : NONE} />
           </section>
         ))}
         {help}

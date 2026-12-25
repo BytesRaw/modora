@@ -57,11 +57,8 @@ def checked_context(env: Any, context: Mapping[str, Any] | None) -> dict[str, An
     if companies is not None:
         if not isinstance(companies, list) or not all(type(c) is int for c in companies):
             raise BadRequest("allowed_company_ids must be a list of company ids")
-        if not env.su:
-            user = env(su=True)["auth.user"].browse(env.uid)
-            allowed = set(user.company_ids.ids)
-            if not set(companies) <= allowed:
-                raise AccessError("You are not allowed to access these companies.")
+        if not env.su and not env["auth.user"]._companies_of(env.uid).issuperset(companies):
+            raise AccessError("You are not allowed to access these companies.")
     return result
 
 

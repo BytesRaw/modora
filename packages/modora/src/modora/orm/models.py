@@ -522,34 +522,38 @@ class BaseModel(ClientMethods):
         real = [i for i in self._ids if type(i) is int]
         if rule is None or not real:
             return
-        if operation == "read":
-            seen = self._seen()
-            real = [i for i in real if i not in seen]
-            if not real:
-                return
+        # under one rule for both, what was read needs no other check
+        same = rule == self._access_info("read")[1]
+        operation_seen = "read" if same else operation
+        seen = self._seen(operation_seen)
+        real = [i for i in real if i not in seen]
+        if not real:
+            return
         query = Query(self)
         stmt = query.select(
             [query.table.c.id], And((parse([("id", "in", real)]), rule)), order=False
         )
         permitted = set(self.env.cr.execute(stmt).scalars().all())
-        if operation == "read":
+        if operation_seen == "read":
             self._mark_seen(permitted)
+        else:
+            seen.update(permitted)
         if len(permitted) < len(set(real)):
             raise AccessError(
                 f"You are not allowed to {operation} some '{self._description or self._name}' "
                 f"records ({sorted(set(real) - permitted)[:10]})."
             )
 
-    def _seen(self) -> set[int]:
-        """Records of the model that a query of this transaction found under the user's read
-        rule, as long as nothing was written since."""
+    def _seen(self, operation: str = "read") -> set[int]:
+        """Records of the model that a query of this transaction found under the user's rule
+        for ``operation``, as long as nothing was written since."""
         env = self.env
         cache = env.transaction.access_cache
         changes, by_user = cache.get(("seen",), (None, {}))
         if changes != env.cr.changes:
             by_user = {}
             cache[("seen",)] = (env.cr.changes, by_user)
-        return by_user.setdefault((self._name, env.uid, env.audience), set())
+        return by_user.setdefault((self._name, env.uid, env.audience, operation), set())
 
     def _mark_seen(self, ids: Iterable[int]) -> None:
         """A query found ``ids`` under the user's read rule: they need no other check."""
@@ -1743,13 +1747,17 @@ class BaseModel(ClientMethods):
         stored += [self._fields[n] for n in self._columns_behind(names)]
         if stored:  # fetch only what the cache lacks (search_read has just cached the rows)
             caches = self.env.transaction.cache
-            field_caches = [caches.get(field) or {} for field in stored]
-            missing = [
-                i for i in self._ids
-                if type(i) is int and any(i not in cache for cache in field_caches)
-            ]  # fmt: skip
+            real = [i for i in self._ids if type(i) is int]
+            missing: dict[int, None] = {}
+            lacking = []  # (a search has cached the columns, not the tags)
+            for field in stored:
+                cache = caches.get(field) or {}
+                without = [i for i in real if i not in cache]
+                if without:
+                    lacking.append(field)
+                    missing.update(dict.fromkeys(without))
             if missing:
-                self.browse(missing)._fetch_fields(stored)
+                self.browse(i for i in real if i in missing)._fetch_fields(lacking)
         self.check_access("read")  # of those the queries above did not find under the rule
         result = []
         for record in self:
@@ -1833,17 +1841,8 @@ class BaseModel(ClientMethods):
         query = Query(self)
         selected = [query.table.c.id, *(query.table.c[x.name] for x in columns)]
         stmt = query.select(selected, self._search_node(domain), order, limit, offset)
-        transaction = self.env.transaction
-        caches = [transaction.cache[x] for x in columns]
-        ids = []
-        for row in self.env.cr.execute(stmt).all():
-            id_ = row[0]
-            ids.append(id_)
-            for field, cache, value in zip(columns, caches, row[1:], strict=True):
-                if id_ not in cache:
-                    cache[id_] = field.convert_from_column(value)
-        self._mark_seen(ids)
-        records = self._browse(self.env, tuple(ids), tuple(ids))
+        records = self._from_rows(columns, self.env.cr.execute(stmt).all())
+        ids = records._ids
         others = [
             self._fields[n]
             for n in field_names
@@ -1852,6 +1851,20 @@ class BaseModel(ClientMethods):
         if others and ids:
             records._fetch_fields(others)
         return records
+
+    def _from_rows(self, columns: Sequence[f.Field[Any]], rows: Iterable[Sequence[Any]]) -> Self:
+        """The records of ``rows``, each an id and the values of ``columns``, which are cached."""
+        cache = self.env.transaction.cache
+        caches = [cache[x] for x in columns]
+        ids = []
+        for row in rows:
+            id_ = row[0]
+            ids.append(id_)
+            for field, values, value in zip(columns, caches, row[1:], strict=True):
+                if id_ not in values:
+                    values[id_] = field.convert_from_column(value)
+        self._mark_seen(ids)
+        return self._browse(self.env, tuple(ids), tuple(ids))
 
     @api.readonly
     def search_read(

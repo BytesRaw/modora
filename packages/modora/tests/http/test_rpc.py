@@ -109,6 +109,37 @@ def test_context(client, login, rpc, env):
     assert with_archived > rpc(client, "auth.user", "search_count", args=[[]])
 
 
+def test_the_companies_a_user_may_choose_are_current(client, login, env):
+    """They are kept between requests (P20.6): every way to change them counts at once."""
+    login(client)
+    user = env["auth.user"].search([("login", "=", "demo")])
+
+    def allowed(company) -> bool:
+        env.cr.commit()
+        env.invalidate_all()
+        response = client.post(
+            "/rpc/web.order/search_count",
+            json={"args": [[]], "context": {"allowed_company_ids": [company.id]}},
+        )
+        assert response.status_code in (200, 403)
+        return response.status_code == 200
+
+    company = env["org.company"].create({"name": "Second Co"})
+    assert not allowed(company)
+    user.company_ids += company
+    assert allowed(company)
+    user.write({"company_ids": [("unlink", company.id, 0)]})
+    assert not allowed(company)
+    company.user_ids += user  # from the other side
+    assert allowed(company)
+    company.active = False
+    assert not allowed(company)
+    company.active = True
+    assert allowed(company)
+    company.user_ids -= user
+    assert not allowed(company)
+
+
 def test_x2many_commands_over_rpc(client, login, rpc, env):
     login(client)
     [order_id] = rpc(

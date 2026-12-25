@@ -40,6 +40,7 @@ import { ListView } from "./list";
 import { PivotView } from "./pivot";
 import { type Favorite, SearchView, type SearchState } from "./search";
 import { RecordServicesProvider } from "./services";
+import { shownIds } from "./shown";
 
 /** A breadcrumb before the action's own: an action or record opened earlier. */
 export interface Breadcrumb {
@@ -133,7 +134,7 @@ export function ActionView({ action, breadcrumbs = [], view, recordId, onNavigat
   }, [action.name, model, openId, title]);
   useEffect(() => () => screen.set({}), []);
   // lists and kanbans reload when others, or Ora, changed records of the model
-  useFollowRecords(model);
+  useFollowRecords(model, () => shownIds(client, model, openId));
   const others = usePresence(model, openId, session.uid);
   useEffect(
     () => onRecordsChanged((models) => {

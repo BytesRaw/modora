@@ -19,6 +19,7 @@ from collections.abc import Mapping
 from typing import Any
 
 from modora import ui, view
+from modora.addons.base.models.sys_access import access_changed, shared
 from modora.addons.base.models.sys_audit import audit
 from modora.exceptions import AccessError, ValidationError
 from modora.orm import api, fields, models
@@ -51,7 +52,7 @@ class AuthGroup(models.Model):
     # memberships and implied groups decide access: the access snapshot must reload
     def create(self, vals_list: Any) -> Any:
         groups = super().create(vals_list)
-        _access_changed(self.env)
+        access_changed(self.env)
         audit(self.env, *(
             {"event": "group", "model": self._name, "res_id": group.id,
              "description": f"Created group {group.full_name!r}"}
@@ -62,11 +63,11 @@ class AuthGroup(models.Model):
     def write(self, vals: Mapping[str, Any]) -> bool:
         if "implied_ids" not in vals and "user_ids" not in vals:
             return super().write(vals)
-        _access_changed(self.env)
+        access_changed(self.env)
         groups = self.sudo()
         before = {g.id: (set(g.user_ids.ids), set(g.implied_ids.ids)) for g in groups}
         result = super().write(vals)
-        _access_changed(self.env)  # again: checking the rights to write read the old state
+        access_changed(self.env)  # again: checking the rights to write read the old state
         rows = []
         for group in groups:
             users, implied = before[group.id]
@@ -85,14 +86,14 @@ class AuthGroup(models.Model):
         return result
 
     def unlink(self) -> bool:
-        _access_changed(self.env)
+        access_changed(self.env)
         audit(self.env, *(
             {"event": "group", "model": self._name, "res_id": group.id,
              "description": f"Deleted group {group.full_name!r}"}
             for group in self.sudo()
         ))  # fmt: skip
         result = super().unlink()
-        _access_changed(self.env)
+        access_changed(self.env)
         return result
 
     @api.depends("name", "category")
@@ -147,11 +148,8 @@ class AuthGroup(models.Model):
         return ui.search(ui.field("name"), ui.field("category"), ui.group_by("category"))
 
 
-def _access_changed(env: Any) -> None:
-    if "sys.access" in env.registry:
-        env["sys.access"].sudo()._access_changed()
-
-
+#: Fields of a user that decide what it may see and do.
+_ACCESS_FIELDS = frozenset({"group_ids", "company_ids", "active"})
 #: Fields of a user that authenticated requests carry (see ``sys_session.Credential``).
 _CREDENTIAL_FIELDS = frozenset({"active", "lang", "tz", "company_id"})
 
@@ -267,21 +265,31 @@ class AuthUser(models.Model):
         access = self.env["sys.access"].sudo()
         return access._group_id(xml_id) in access._groups_of_users(self.ids)[self.id]
 
+    @api.private
+    def _companies_of(self, uid: int) -> frozenset[int]:
+        """The companies user ``uid`` may choose, which every request asks: kept until the
+        access stamp changes."""
+
+        def load() -> frozenset[int]:
+            return frozenset(self.sudo().browse(uid).company_ids.ids)
+
+        return shared(self.env, f"auth.user.companies.{uid}", load)
+
     # ------------------------------------------------------------ passwords
     def create(self, vals_list: Any) -> Any:
         secrets = [vals.get("password") for vals in vals_list]
         if any(secrets):
             vals_list = [{k: v for k, v in vals.items() if k != "password"} for vals in vals_list]
         users = super().create(vals_list)
-        _access_changed(self.env)
+        access_changed(self.env)
         for user, secret in zip(users, secrets, strict=True):
             if secret:
                 user._set_password(secret)
         return users
 
     def write(self, vals: Mapping[str, Any]) -> bool:
-        if "group_ids" in vals or "active" in vals:
-            _access_changed(self.env)
+        if not _ACCESS_FIELDS.isdisjoint(vals):
+            access_changed(self.env)
         if not _CREDENTIAL_FIELDS.isdisjoint(vals):
             _credentials_changed(self.env)
         groups_before = (
@@ -296,8 +304,8 @@ class AuthUser(models.Model):
             self.check_access("write")
             result = super().write(others) if others else True
             self._set_password(vals["password"])
-        if "group_ids" in vals or "active" in vals:
-            _access_changed(self.env)  # again: checking the rights to write read the old state
+        if not _ACCESS_FIELDS.isdisjoint(vals):
+            access_changed(self.env)  # again: checking the rights to write read the old state
         if "company_ids" in vals and "sys.session" in self.env.registry:
             self._forget_companies()
         if groups_before is not None:

@@ -85,6 +85,12 @@ def read_stamp(cr: Any) -> int:
     return int(value or 0)
 
 
+def access_changed(env: Any) -> None:
+    """Rights, groups or companies of users changed (:meth:`SysAccess._access_changed`)."""
+    if "sys.access" in env.registry:
+        env["sys.access"].sudo()._access_changed()
+
+
 def shared[T](env: Any, name: str, load: Callable[[], T]) -> T:
     """What ``load()`` makes of configuration records, kept for the transactions of a process
     until the access stamp changes. Whatever changes those records calls

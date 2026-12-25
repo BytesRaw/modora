@@ -37,6 +37,7 @@ function RecordSteps(props: FieldProps) {
   const records = useQuery({
     queryKey: ["records", model, "steps", domain, context],
     queryFn: () => call<[number, string][]>(model, "name_search", { kwargs: { name: "", domain, limit: MAX_STEPS }, context }),
+    staleTime: 60_000, // the same steps for record after record
   });
   const steps: Step[] = (records.data ?? []).map(([id, name]) => ({ value: String(id), label: name }));
   // archived, or of another domain: the record's own value is always a step

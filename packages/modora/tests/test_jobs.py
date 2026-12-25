@@ -259,6 +259,8 @@ def test_lost_jobs_are_requeued(registry, runner):
 @pytest.mark.pg
 def test_jobs_of_a_lost_server_are_requeued(registry, runner, monkeypatch):
     """The lock of a worker goes with its connection, long before the time limit of its jobs."""
+    if registry.database.dialect != "postgresql":
+        pytest.skip("PostgreSQL only")
     _record, job_id = _queue(registry, 1, queue="gone")
     lost, other = _queue_runner(runner, "gone"), _queue_runner(runner, "gone")
     db = lost.registry(registry.database)

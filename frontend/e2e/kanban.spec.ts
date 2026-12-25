@@ -188,7 +188,7 @@ test("a column pages, folds for good, and takes a new card by its name", async (
   const asked: string[] = [];
   page.on("request", (request) => {
     const method = /\/rpc\/contact\.contact\/(\w+)/.exec(request.url())?.[1];
-    if (method === "read_group_spec" || method === "search_read_spec") asked.push(method);
+    if (method && ["read_board", "read_group_spec", "search_read_spec"].includes(method)) asked.push(method);
   });
   try {
     await page.goto("/web/contacts?view=kanban");
@@ -202,8 +202,8 @@ test("a column pages, folds for good, and takes a new card by its name", async (
     const first = column(page, `${mark} A`);
     await expect(first.locator(".md-group-count")).toHaveText("90");
     await expect(first.locator(".md-card")).toHaveCount(40);
-    // one query for the columns, one page for each
-    expect(asked.sort()).toEqual(["read_group_spec", "search_read_spec", "search_read_spec"]);
+    // the columns and the first page of each in one request
+    expect(asked).toEqual(["read_board"]);
 
     await first.getByRole("button", { name: "Show 40 more of 50" }).click();
     await expect(first.locator(".md-card")).toHaveCount(80);

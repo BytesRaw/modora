@@ -122,7 +122,8 @@ class SysBus(models.Model):
             record.check_access("read")
         except (AccessError, MissingError):
             return False
-        return bool(record.exists())
+        # under a record rule the check has just found it
+        return record._access_info("read")[1] is not None or bool(record.exists())
 
     def announce(self, model: str, res_id: int, state: str) -> bool:
         """Tell who else has a record open what this page does with it: ``open`` (they answer

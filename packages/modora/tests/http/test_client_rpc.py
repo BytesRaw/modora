@@ -413,3 +413,35 @@ def test_record_details_say_who_and_when(client, login, rpc, env):
     hidden = env["sys.config"].search([], limit=1)
     response = client.post("/rpc/sys.config/record_details", json={"ids": [hidden.id]})
     assert response.status_code == 403
+
+
+def test_a_board_is_one_request(env, shop):
+    """P20.6: the groups and the first cards of every column, in a query for all the cards."""
+    orders = env["web.order"]
+    orders.create([{"name": f"SPEC-B{n}", "amount": n, "state": "done"} for n in range(4)])
+    domain = [("name", "=like", "SPEC-%")]
+    spec = {"name": {}, "amount": {}, "partner_id": {"fields": {"display_name": {}}}}
+    groups = orders.read_group_spec(domain, ["state"], ["__count", "amount:sum"], lanes=True)
+    env.invalidate_all()
+    with assert_query_count(env, 3, exact=False):  # groups, cards, the names of the partners
+        board = orders.read_board(
+            spec, domain, ["state"], ["__count", "amount:sum"], limit=3, order="amount desc, id"
+        )
+    assert board["groups"] == groups["groups"]
+    assert {column["value"] for column in board["columns"]} == {"draft", "done"}
+    for column in board["columns"]:
+        page = orders.search_read_spec(
+            spec, [*domain, ("state", "=", column["value"])], limit=3, order="amount desc, id"
+        )
+        assert column["records"] == page["records"]
+    folded = orders.read_board(spec, domain, ["state"], folded=["done"])
+    assert [column["value"] for column in folded["columns"]] == ["draft"]
+    by_partner = orders.read_board({"id": {}}, domain, ["partner_id"])["columns"]
+    assert {column["value"] for column in by_partner} == {
+        order.partner_id.id or None for order in orders.search(domain)
+    }
+    by_month = orders.read_board({"id": {}}, domain, ["date:month", "state"])["columns"]
+    assert sum(len(column["records"]) for column in by_month) == orders.search_count(domain)
+    assert orders.read_board(spec, [("name", "=", "nothing")], ["state"])["columns"] == []
+    with pytest.raises(ValueError, match="a board needs"):
+        orders.read_board(spec, domain, ["state"], limit=0)

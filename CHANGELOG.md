@@ -40,6 +40,8 @@ public APIs and a patch version (0.x.y) only fixes bugs.
   server, PostgreSQL and a bucket, and the guides say how to upgrade them while people work and
   what happens when one disappears. `modora db init --if-needed` leaves an initialized database as
   it is. With `stop_delay` a server that stops tells the proxy first.
+- `read_board` returns a board in one call: its columns with counts and sums, and the first cards of
+  each (P20.6).
 - `tools/bench/load.py` plays 500 people at work against any address (P20.1).
 
 ### Changed
@@ -57,6 +59,12 @@ public APIs and a patch version (0.x.y) only fixes bugs.
   seconds, where it waited for 30 and failed.
 - A request that keeps meeting other people's changes is answered 409 with a message to try again,
   where it was an internal error (500).
+- A database that does not answer gives 503 with a message to try again, where it was an internal
+  error (500).
+- A page reloads less often while many others change records: at most every 15 seconds for records
+  on the screen and every minute for others, after the first ones, where it was every 3 seconds.
+- Opening a board takes one request instead of one per column and one more, and every request one or
+  two queries less.
 - Asking whether a user is in a group needs no queries (`has_group`, fields with `groups=`), which
   halves the time of the request each page load makes.
 - Records with many lines open, change and save with about a quarter less work.
