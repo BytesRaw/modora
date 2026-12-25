@@ -69,6 +69,26 @@ describe("what is sent of lines", () => {
   });
 });
 
+describe("many lines", () => {
+  it("sends the touched ones, whether the others were read or not", () => {
+    const rows = [{ id: 4, product: "Pen" }, changedRow({ id: 5, product: "Ink" }, { product: "Red ink" }), 6, 7];
+    expect(toWrite(rows, "one2many", LINES, MODELS, true)).toEqual([["update", 5, { product: "Red ink" }]]);
+    // linked records: a saved record has them, a new one gets them
+    expect(toWrite(rows, "many2many", LINES, MODELS, true)).toEqual([["update", 5, { product: "Red ink" }]]);
+    expect(toWrite(rows, "many2many", LINES, MODELS)).toEqual([["link", 4, null], ["update", 5, { product: "Red ink" }], ["link", 6, null], ["link", 7, null]]);
+    expect(toWrite([{ id: 4 }, 6], "many2many", LINES, MODELS, true)).toEqual([["set", 0, [4, 6]]]);
+  });
+
+  it("asks for the totals of the form's own lines, and for the first of them", () => {
+    const list = node("list", { limit: 40 }, [field("sequence", { widget: "handle" }), field("subtotal", { sum: "Total" }), field("product", { sum: "no number" }), field("part_ids", {}, [node("list", {}, [field("weight", { avg: "Mean" })])])]);
+    const order: Fields = { line_ids: info("one2many", { relation: "x.line" }) };
+    const models = { ...MODELS, "x.line": { ...LINES, sequence: info("integer") } };
+    const spec = readSpec(node("form", {}, [field("line_ids", {}, [list])]), order, models).line_ids;
+    expect(spec).toMatchObject({ limit: 40, rest: true, totals: ["sequence:max", "subtotal:sum"] });
+    expect(spec.fields?.part_ids).not.toHaveProperty("totals");
+  });
+});
+
 describe("the views of lines", () => {
   const list = node("list", {}, [field("product"), field("part_ids")]);
   const board = node("kanban", {}, [node("div", {}, [field("quantity")]), field("part_ids", {}, [node("list", {}, [field("weight")])])]);
@@ -93,7 +113,7 @@ describe("the views of lines", () => {
     const cards = node("kanban", {}, [field("name")]);
     cards.children.push(field("child_ids", { mode: "kanban" }, [cards]));
     const spec = readSpec(node("form", {}, [field("child_ids", { mode: "kanban" }, [cards])]), people, { "x.person": people });
-    expect(spec).toEqual({ child_ids: { fields: { name: {}, child_ids: { fields: { display_name: {} } } } } });
+    expect(spec).toEqual({ child_ids: { fields: { name: {}, child_ids: { fields: { display_name: {} } } }, limit: 80, rest: true } });
   });
 });
 

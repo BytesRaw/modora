@@ -19,6 +19,10 @@
       # [{"id": 7, "name": "SO7", "customer_id": {"id": 3, "display_name": "Alice"},
       #   "line_ids": [{"id": 12, "product": "Pen", "subtotal": 7.5}, …]}]
 
+  Lines may be many: with ``"rest": true`` those after the ``limit`` come as their ids, to be
+  read when they are looked at, and ``"totals": ["subtotal:sum"]`` (``sum``, ``avg``, ``min``,
+  ``max``) counts every line of a record; they are in ``"__totals"``, by field.
+
   A relational field without ``"fields"`` reads as in ``read()`` (an id, a list of ids); a
   binary field with ``{"size": true}`` reads as the size of its content in bytes (``None``
   when empty), without loading the content;
@@ -33,7 +37,7 @@
 from __future__ import annotations
 
 import itertools
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from datetime import date, timedelta
 from typing import TYPE_CHECKING, Any, ClassVar
 
@@ -63,6 +67,14 @@ _FIELD_ATTRIBUTES = (
     "relation", "relation_field", "selection", "digits", "size", "related", "groups",
 )  # fmt: skip
 _X2MANY = frozenset({"one2many", "many2many"})
+_NUMBERS = frozenset({"integer", "float", "monetary"})
+#: What totals of lines may be, over their values (None left out).
+_TOTALS: dict[str, Callable[[list[Any]], Any]] = {
+    "sum": sum,
+    "avg": lambda values: sum(values) / len(values) if values else None,
+    "min": lambda values: min(values, default=None),
+    "max": lambda values: max(values, default=None),
+}
 _NOT_GROUPABLE = frozenset({"text", "html", "binary", "json", "one2many", "many2many"})
 
 
@@ -123,6 +135,8 @@ _LIST_MAX = 7
 WRITTEN = ("write_date", "write_uid")
 VERSION = "__version"
 """Name in a read specification that asks for the version of the records (:meth:`save`)."""
+TOTALS = "__totals"
+"""Name of the totals of a record's lines among the values it was read with."""
 
 
 def _spec_names(model: Any, spec: Mapping[str, Any]) -> list[str]:
@@ -588,6 +602,11 @@ class ClientMethods:
                 for row in rows:
                     row[name] = by_id.get(row[name]) if row[name] else None
                 continue
+            if sub.get("totals"):
+                every = [i for row in rows for i in row[name]]
+                for row in rows:
+                    lines = comodel.browse(row[name]).with_prefetch(every)
+                    row.setdefault(TOTALS, {})[name] = lines._line_totals(sub["totals"])
             limit = sub.get("limit")
             if limit is not None and (not isinstance(limit, int) or limit < 0):
                 raise ValueError(f"invalid limit for {self._name}.{name}")
@@ -597,12 +616,13 @@ class ClientMethods:
                 ranked = comodel.search([("id", "in", every)], order=sub["order"]).ids
                 rank = {id_: index for index, id_ in enumerate(ranked)}
                 lists = [sorted(ids, key=lambda i: rank.get(i, len(rank))) for ids in lists]
+            rest = [ids[limit:] if sub.get("rest") and limit is not None else [] for ids in lists]
             if limit is not None:
                 lists = [ids[:limit] for ids in lists]
             every = list(dict.fromkeys(i for ids in lists for i in ids))
             by_id = {r["id"]: r for r in comodel.browse(every).read_spec(sub["fields"])}
-            for row, ids in zip(rows, lists, strict=True):
-                row[name] = [by_id[i] for i in ids if i in by_id]
+            for row, ids, unread in zip(rows, lists, rest, strict=True):
+                row[name] = [*(by_id[i] for i in ids if i in by_id), *unread]
         if versioned:
             versions = self._versions()
             for row in rows:
@@ -610,6 +630,23 @@ class ClientMethods:
                     del row[name]
                 row[VERSION] = versions.get(row["id"])
         return rows
+
+    @api.private
+    def _line_totals(self, totals: Sequence[str]) -> dict[str, float | None]:
+        """``{"subtotal:sum": 120.5}``: aggregates of these records, unsaved values included.
+        The lines of a record come with their columns in one query, so this rarely needs one."""
+        lines: Any = self
+        lines.check_access("read")
+        result: dict[str, float | None] = {}
+        for total in totals:
+            name, _, function = str(total).partition(":")
+            field = lines._fields.get(name)
+            if field is None or field.type not in _NUMBERS or function not in _TOTALS:
+                raise ValueError(f"invalid total {lines._name}.{total}")
+            lines._check_field_access([name], "read")
+            value = _TOTALS[function]([v for v in lines.mapped(name) if v is not None])
+            result[total] = round(value, 9) if value else value  # no noise of adding up floats
+        return result
 
     @api.private
     def _load_names(

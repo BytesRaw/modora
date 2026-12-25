@@ -15,7 +15,7 @@ export interface RecordCardsProps<R> extends RecordRows<R> {
   nameOf: (row: R) => string;
 }
 
-export function RecordCards<R>({ label, rows, rowKey, card, nameOf, onMove, onRemove, onOpen, onAdd, addLabel = "Add a line", readOnly = false, rowName = "line", empty, className }: RecordCardsProps<R>) {
+export function RecordCards<R>({ label, rows, rowKey, card, nameOf, onMove, onRemove, onOpen, onAdd, addLabel = "Add a line", readOnly = false, rowName = "line", before = 0, count = rows.length, empty, className }: RecordCardsProps<R>) {
   const list = useRef<HTMLUListElement>(null);
   const [dragging, setDragging] = useState<number | null>(null);
   const [target, setTarget] = useState<number | null>(null);
@@ -35,7 +35,7 @@ export function RecordCards<R>({ label, rows, rowKey, card, nameOf, onMove, onRe
   const move = (from: number, to: number) => {
     if (from === to || to < 0 || to >= rows.length) return;
     onMove?.(from, to);
-    setAnnounce(`${capital(rowName)} moved to position ${to + 1} of ${rows.length}.`);
+    setAnnounce(`${capital(rowName)} moved to position ${before + to + 1} of ${count}.`);
     requestAnimationFrame(() => list.current?.querySelectorAll<HTMLElement>(".md-drag-handle")[to]?.focus());
   };
   const rest = () => {
@@ -51,7 +51,7 @@ export function RecordCards<R>({ label, rows, rowKey, card, nameOf, onMove, onRe
             <article
               className={cx("md-card md-line-card", dragging === index && "md-card-lifted", dragging !== null && dragging !== index && target === index && "md-card-target")}
               tabIndex={onOpen ? 0 : undefined}
-              aria-label={`${capital(rowName)} ${index + 1}: ${nameOf(row)}`}
+              aria-label={`${capital(rowName)} ${before + index + 1}: ${nameOf(row)}`}
               onClick={onOpen ? (event) => !(event.target as HTMLElement).closest("a, button") && onOpen(row, index) : undefined}
               onKeyDown={(event) => {
                 if (event.key !== "Enter" || event.target !== event.currentTarget || !onOpen) return;
@@ -64,7 +64,7 @@ export function RecordCards<R>({ label, rows, rowKey, card, nameOf, onMove, onRe
                 <div className="md-line-card-tools">
                   {movable ? (
                     <DragHandle
-                      label={`Move ${rowName} ${index + 1}`}
+                      label={`Move ${rowName} ${before + index + 1}`}
                       onKeyMove={(delta) => move(index, index + delta)}
                       onDragStart={() => {
                         setDragging(index);
@@ -80,7 +80,7 @@ export function RecordCards<R>({ label, rows, rowKey, card, nameOf, onMove, onRe
                     />
                   ) : null}
                   {onRemove && !readOnly ? (
-                    <button type="button" className="md-icon-btn md-icon-btn-danger" aria-label={`Delete ${rowName} ${index + 1}`} title="Delete" onClick={() => onRemove(row, index)}>
+                    <button type="button" className="md-icon-btn md-icon-btn-danger" aria-label={`Delete ${rowName} ${before + index + 1}`} title="Delete" onClick={() => onRemove(row, index)}>
                       <TrashIcon size={18} />
                     </button>
                   ) : null}

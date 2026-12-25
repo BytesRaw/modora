@@ -14,6 +14,8 @@ export interface Column<R> {
   cell: (row: R, index: number) => ReactNode;
   align?: "start" | "end";
   width?: string;
+  /** Under the column, over all rows. */
+  total?: ReactNode;
 }
 
 /** What the rows of a table and the cards of a board have in common. */
@@ -30,6 +32,9 @@ export interface RecordRows<R> {
   readOnly?: boolean;
   /** What a row is called in announcements and button labels ("line"). */
   rowName?: string;
+  /** With only a page of the rows here: how many come before them, and how many there are. */
+  before?: number;
+  count?: number;
   empty?: ReactNode;
   className?: string;
 }
@@ -53,6 +58,8 @@ export function RecordTable<R>({
   addLabel = "Add a line",
   readOnly = false,
   rowName = "line",
+  before = 0,
+  count = rows.length,
   empty,
   className,
 }: RecordTableProps<R>) {
@@ -75,7 +82,7 @@ export function RecordTable<R>({
   const move = (from: number, to: number) => {
     if (from === to || to < 0 || to >= rows.length) return;
     onMove?.(from, to);
-    setAnnounce(`${capital(rowName)} moved to position ${to + 1} of ${rows.length}.`);
+    setAnnounce(`${capital(rowName)} moved to position ${before + to + 1} of ${count}.`);
     requestAnimationFrame(() => body.current?.querySelectorAll<HTMLElement>(".md-drag-handle")[to]?.focus());
   };
 
@@ -103,7 +110,7 @@ export function RecordTable<R>({
               {movable ? (
                 <td className="md-col-handle">
                   <DragHandle
-                    label={`Move ${rowName} ${index + 1}`}
+                    label={`Move ${rowName} ${before + index + 1}`}
                     onKeyMove={(delta) => move(index, index + delta)}
                     onDragStart={() => {
                       setDragging(index);
@@ -131,7 +138,7 @@ export function RecordTable<R>({
               {removable || onOpen ? (
                 <td className="md-col-actions">
                   {onOpen ? (
-                    <button type="button" className="md-icon-btn md-row-opener" aria-label={`Open ${rowName} ${index + 1}`} title="Open" onClick={() => onOpen(row, index)}>
+                    <button type="button" className="md-icon-btn md-row-opener" aria-label={`Open ${rowName} ${before + index + 1}`} title="Open" onClick={() => onOpen(row, index)}>
                       <ExternalIcon size={18} />
                     </button>
                   ) : null}
@@ -139,7 +146,7 @@ export function RecordTable<R>({
                     <button
                       type="button"
                       className="md-icon-btn md-icon-btn-danger md-row-remove"
-                      aria-label={`Delete ${rowName} ${index + 1}`}
+                      aria-label={`Delete ${rowName} ${before + index + 1}`}
                       title="Delete"
                       onClick={() => onRemove?.(row, index)}
                     >
@@ -151,6 +158,19 @@ export function RecordTable<R>({
             </tr>
           ))}
         </tbody>
+        {rows.length && columns.some((column) => column.total !== undefined) ? (
+          <tfoot>
+            <tr>
+              {movable ? <td /> : null}
+              {columns.map((column) => (
+                <td key={column.key} className={column.align === "end" ? "md-num" : undefined}>
+                  {column.total}
+                </td>
+              ))}
+              {removable || onOpen ? <td /> : null}
+            </tr>
+          </tfoot>
+        ) : null}
       </table>
       {!rows.length && empty ? <div className="md-record-table-empty">{empty}</div> : null}
       {onAdd && !readOnly ? (

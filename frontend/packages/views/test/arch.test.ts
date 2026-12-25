@@ -49,7 +49,7 @@ describe("arch helpers", () => {
       partner_id: { fields: { display_name: {} } },
       tag_ids: { fields: { display_name: {} } },
       image: { size: true }, // a binary field: its size, not its content
-      line_ids: { fields: { product: {}, price: {} } },
+      line_ids: { fields: { product: {}, price: {} }, limit: 80, rest: true },
       state: {},
       display_name: {},
     });

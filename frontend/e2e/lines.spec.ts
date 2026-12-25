@@ -140,12 +140,12 @@ test("people of a company are added and changed in the form of a contact", async
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel("Name", { exact: true }).fill("Ada Quay");
   await dialog.getByRole("button", { name: "Done, add another" }).click();
-  await expect(people.locator("tbody tr")).toHaveCount(1);
+  await expect(people.locator("article")).toHaveCount(1); // behind the dialog: no role there
   await dialog.getByLabel("Name", { exact: true }).fill("Bo Pier");
   await dialog.getByRole("button", { name: "Done", exact: true }).click();
-  await expect(people.locator("tbody tr")).toHaveCount(2);
-  // a click on the row opens it: this list is not edited in place
-  await people.getByRole("cell", { name: "Bo Pier" }).click();
+  await expect(people.getByRole("article")).toHaveCount(2);
+  // a click on the card opens it
+  await people.getByRole("article", { name: "Line 2: Bo Pier" }).click();
   await dialog.getByLabel("Name", { exact: true }).fill("Bo Pierson");
   await dialog.getByRole("button", { name: "Done", exact: true }).click();
   await page.getByRole("button", { name: "Save" }).click();
@@ -247,6 +247,51 @@ test("a card is moved with the mouse, and opened with the keyboard", async ({ pa
   await rpc(page.request, "shop.order", "unlink", [], [id]);
 });
 
+test("an order of 200 lines is read by page, and saves the one line that changed", async ({ page }) => {
+  const id = await orderOf(page, Array.from({ length: 200 }, (_, i) => `P${i + 1}`));
+  await page.goto(`/web/shop.action_orders/${id}`);
+  const lines = page.locator("[data-field='line_ids']");
+  await expect(lineRows(page)).toHaveCount(80);
+  await expect(lines.locator("tfoot")).toContainText("2,000.00");
+  const pager = lines.getByRole("group", { name: "Pager" });
+  await expect(pager).toContainText("1-80/ 200");
+  await pager.getByRole("button", { name: "Next page" }).click();
+  await expect(lineRows(page).first().getByLabel("Product")).toHaveValue("P81");
+  await pager.getByRole("button", { name: "Next page" }).click();
+  await expect(lineRows(page)).toHaveCount(40);
+  // looking is not a change
+  await expect(page.getByRole("region", { name: "Unsaved changes" })).toHaveCount(0);
+
+  const row = lineRows(page).nth(9);
+  await expect(row.getByLabel("Product")).toHaveValue("P170");
+  await row.getByLabel("Quantity").fill("11");
+  await row.getByLabel("Quantity").press("Tab");
+  // the totals count every line, with the change that is not saved
+  await expect(lines.locator("tfoot")).toContainText("2,100.00");
+  await expect(page.locator("#f-amount_total").first()).toContainText("2,100.00");
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/many-lines.png`, fullPage: true });
+  const [line] = await rpc(page.request, "shop.order.line", "search", [[["order_id", "=", id], ["product", "=", "P170"]]]);
+  expect(await commandsOf(page)).toEqual([["update", line, expect.objectContaining({ quantity: 11 })]]);
+
+  // a new line goes after all of them, on the last page, from wherever it is added
+  await pager.getByRole("button", { name: "Previous page" }).click();
+  await expect(lineRows(page).first().getByLabel("Product")).toHaveValue("P81");
+  await lines.getByRole("button", { name: "Add a line" }).click();
+  await expect(pager).toContainText("161-201/ 201");
+  await lineRows(page).last().getByLabel("Product").fill("Last");
+  await lineRows(page).last().getByLabel("Product").press("Tab");
+  // moving writes the two lines that change places
+  await lines.getByRole("button", { name: "Move line 162" }).focus();
+  await page.keyboard.press("Alt+ArrowUp");
+  await expect(lineRows(page).first().getByLabel("Product")).toHaveValue("P162");
+  const commands = await commandsOf(page);
+  expect(commands.map(([op]) => op).sort()).toEqual(["create", "update", "update"]);
+  const products = await productsOf(page, id);
+  expect([products[160], products[161], products[169], products.at(-1)]).toEqual(["P162 1", "P161 1", "P170 11", "Last 1"]);
+  expect(products).toHaveLength(201);
+  await rpc(page.request, "shop.order", "unlink", [], [id]);
+});
+
 test.describe("on a phone", () => {
   test.use({ viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true });
 
@@ -280,12 +325,12 @@ test.describe("on a phone", () => {
   });
 
   test("a list without a board shows its columns on cards", async ({ page }) => {
-    const [id] = await rpc(page.request, "contact.contact", "create", [[{ name: "Card Works", is_company: true, address_ids: [["create", 0, { street: "1 Quay", city: "Porto" }]] }]]);
+    const [id] = await rpc(page.request, "contact.contact", "create", [[{ name: "Card Works", is_company: true, bank_ids: [["create", 0, { acc_number: "123456", bank_name: "Quay Bank" }]] }]]);
     await page.goto(`/web/contacts/${id}`);
-    await page.getByRole("tab", { name: "Addresses" }).tap();
-    const lines = page.locator("[data-field='address_ids']");
-    await expect(lines.getByRole("article")).toContainText("1 Quay");
-    await expect(lines.getByRole("article")).toContainText("City");
+    await page.getByRole("tab", { name: "Bank accounts" }).tap();
+    const lines = page.locator("[data-field='bank_ids']");
+    await expect(lines.getByRole("article")).toContainText("123456");
+    await expect(lines.getByRole("article")).toContainText("Quay Bank");
     if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/cards-phone.png` });
     await rpc(page.request, "contact.contact", "unlink", [], [id]);
   });

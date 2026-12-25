@@ -6,13 +6,13 @@
 import { type Action, type ArchNode, call, type Fields, registry, today, useSession, useUserSetting } from "@modora/core";
 import { evalFlag, type Scope } from "@modora/expr";
 import { type FieldProps, formatValue, type LineParent, normalize, type Row, widgetFor } from "@modora/fields";
-import { Button, KanbanIcon, ListIcon, RecordCards, RecordTable, SegmentedControl, useMedia, useToast } from "@modora/ui";
-import { type ComponentType, type SyntheticEvent, useMemo, useRef, useState } from "react";
-import { bothSpecs, fieldNodes, lineViews, readSpec, type Spec, unsavedValues, writeValues } from "./arch";
+import { Button, KanbanIcon, ListIcon, RecordCards, RecordTable, SegmentedControl, Skeleton, useMedia, useToast } from "@modora/ui";
+import { type ComponentType, type SyntheticEvent, useEffect, useMemo, useRef, useState } from "react";
+import { bothSpecs, fieldNodes, linesAtOnce, lineViews, readSpec, type Spec, unsavedValues, writeValues } from "./arch";
 import { CardLayout } from "./kanban";
 import { type LineAnswer, LineDialog } from "./line";
 import { changedRow, editedNames, sameLine } from "./line-record";
-import { isEmpty } from "./list";
+import { isEmpty, Pager } from "./list";
 import { askChange, blanks, onchangeNames, type Values } from "./record";
 import { useRunning } from "./running";
 
@@ -27,17 +27,32 @@ export function formOfColumns(view: ArchNode): ArchNode {
   return { tag: "form", attrs: {}, children: [{ tag: "sheet", attrs: {}, children: [group] }] };
 }
 
+/** A line of the field's value: a row, or only its id until it is looked at. */
+type Line = Row | number;
+
+const isLine = (line: Line, row: Row) => (typeof line === "number" ? line === row.id : sameLine(line, row));
+const isRemoved = (line: Line) => typeof line !== "number" && line.__state === "removed";
+
 /** The lines of a field and what can be done to them. */
 export interface Lines {
   model: string;
   fields: Fields;
-  /** Those shown: a removed one is kept aside until the record is saved. */
-  rows: Row[];
+  /** Those on the page shown; null while they are read. */
+  rows: Row[] | null;
+  /** How many there are, without the removed ones (kept aside until the record is saved). */
+  count: number;
+  page: { offset: number; limit: number };
+  goTo: (offset: number, limit: number) => void;
+  /** Why the page could not be read. */
+  error: string | null;
+  /** The totals over every line, as they are now (`subtotal:sum`). */
+  totals: Record<string, number | null>;
   spec: Spec;
   handle?: string;
   scope: (row: Row) => Scope;
   update: (row: Row, changes: Values) => void;
   remove: (row: Row) => void;
+  /** Moves a line within the page. */
   move: (from: number, to: number) => void;
   /** Adds an empty line, with its defaults. */
   add: () => void;
@@ -54,27 +69,65 @@ function useLines(props: FieldProps, views: ArchNode[]): Lines {
   const model = field.relation ?? "";
   const fields = models[model] ?? NO_FIELDS;
   const session = useSession();
-  const all: Row[] = (Array.isArray(value) ? value : []).filter((row: Row) => row && typeof row === "object");
+  const all: Line[] = (Array.isArray(value) ? value : []).filter((line: Line) => typeof line === "number" || (line && typeof line === "object"));
   // edits follow each other faster than renders: each starts from the last
   const latest = useRef(all);
   latest.current = all;
-  const spec = useMemo(() => views.map((view) => readSpec(view, fields, models)).reduce(bothSpecs, {}), [views, fields, models]);
+  const spec = useMemo(() => views.map((view) => readSpec(view, fields, models, [NO_FORM])).reduce(bothSpecs, {}), [views, fields, models]);
   const names = onchangeNames(spec, fields);
   const handle = useMemo(() => views.flatMap(fieldNodes).find((node) => node.attrs.widget === "handle" && fields[node.attrs.name])?.attrs.name as string | undefined, [views, fields]);
   const edits = useRef(new Map<string, number>()); // "line field" → the count of its last edit
   const count = useRef(0);
-  const visible = all.filter((row) => row.__state !== "removed");
   const parentValues = record.scope.values ?? {};
+  const totals = (record.values.__totals?.[name] ?? {}) as Record<string, number | null>;
 
-  const set = (rows: Row[]) => {
-    latest.current = rows;
-    onChange(rows);
+  // the lines past those read with the record are read when their page shows, and kept beside
+  // the value: reading is not a change of the record
+  const size = linesAtOnce(views);
+  const [page, setPage] = useState({ offset: 0, limit: size });
+  const reads = record.link?.reads ?? 0;
+  const [kept, setKept] = useState<{ reads: number; rows: Map<number, Row> }>({ reads, rows: new Map() });
+  const read = kept.reads === reads ? kept.rows : NO_ROWS;
+  const [error, setError] = useState<string | null>(null);
+  const visible = all.filter((line) => !isRemoved(line));
+  const last = Math.max(0, Math.ceil(visible.length / page.limit) - 1) * page.limit;
+  const offset = Math.min(page.offset, last);
+  /** A line with all it shows; undefined when it is not read. */
+  const whole = (line: Line): Row | undefined => {
+    if (typeof line === "number") return read.get(line);
+    if (!line.__partial) return line;
+    const found = read.get(line.id);
+    return found && { ...found, ...line };
+  };
+  const shown = visible.slice(offset, offset + page.limit);
+  const rows = shown.map(whole);
+  const missing = shown.flatMap((line, i) => (rows[i] ? [] : [typeof line === "number" ? line : line.id]));
+  const wanted = missing.join();
+  useEffect(() => {
+    if (!wanted) return;
+    let live = true;
+    call<Row[]>(model, "read_spec", { ids: wanted.split(",").map(Number), args: [spec], context })
+      .then((found) => {
+        if (!live) return;
+        setError(null);
+        setKept((now) => ({ reads, rows: new Map([...(now.reads === reads ? now.rows : []), ...found.map((row): [number, Row] => [row.id, row])]) }));
+      })
+      .catch((err) => live && setError(err instanceof Error ? err.message : String(err)));
+    return () => {
+      live = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [wanted, reads, model]);
+
+  const set = (lines: Line[]) => {
+    latest.current = lines;
+    onChange(lines);
   };
   const parentFor = (row: Row): LineParent | undefined => {
     const own = models[record.model];
     if (!field.relation_field || !own) return undefined;
     // a line that exists takes its place among the others; a new one joins them
-    const others = { ...record.values, [name]: latest.current.filter((other) => other.id || !sameLine(other, row)) };
+    const others = { ...record.values, [name]: latest.current.filter((other) => typeof other === "number" || other.id || !sameLine(other, row)) };
     const values = unsavedValues(record.id, others, Object.keys(record.values).filter((n) => own[n]?.type !== "binary"), own, models);
     return { field: field.relation_field, id: record.id, values, ...(record.link?.parent ? { parent: record.link.parent } : {}) };
   };
@@ -86,8 +139,8 @@ function useLines(props: FieldProps, views: ArchNode[]): Lines {
     const given = changed.length ? unsavedValues(row.id || null, row, names, fields, models, changed[0]) : writeValues(row, editedNames(row, fields), fields, models);
     const line = { model, id: row.id || null, fields, models, spec, context, parent: parentFor(row) };
     const work = askChange(line, given, changed, changed.length ? row : {}).then((found) => {
-      const now = latest.current.find((other) => sameLine(other, row));
-      if (!now || now.__state === "removed") return;
+      const now = latest.current.find((other) => isLine(other, row));
+      if (!now || typeof now === "number" || now.__state === "removed") return;
       for (const column of Object.keys(found)) {
         if (changed.includes(column) || column === handle || (edits.current.get(key(row, column)) ?? 0) > started) delete found[column];
       }
@@ -97,27 +150,44 @@ function useLines(props: FieldProps, views: ArchNode[]): Lines {
     if (record.link) record.link.pending(work);
     else void work.catch(() => undefined);
   };
+  const placeOf = (line: Line): number | undefined => {
+    const place = handle ? whole(line)?.[handle] : undefined;
+    return typeof place === "number" ? place : undefined;
+  };
   const blank = (): Row => {
     const row: Row = { id: 0, __key: `new_${++newKey}`, __state: "new", __changes: [] };
     if (handle) {
-      row[handle] = Math.max(0, ...latest.current.filter((other) => other.__state !== "removed").map((other) => (typeof other[handle] === "number" ? other[handle] : 0))) + 1;
+      // after the last line, which may not be read
+      const places = latest.current.filter((line) => !isRemoved(line)).map((line) => placeOf(line) ?? 0);
+      row[handle] = places.reduce((most, place) => Math.max(most, place), totals[`${handle}:max`] ?? 0) + 1;
       row.__changes = [handle];
     }
     return row;
   };
+  const toEnd = (lines: Line[]) => setPage((now) => ({ ...now, offset: Math.floor((lines.filter((line) => !isRemoved(line)).length - 1) / now.limit) * now.limit }));
+  const append = (row: Row) => {
+    const lines = [...latest.current, row];
+    set(lines);
+    toEnd(lines);
+  };
   return {
     model,
     fields,
-    rows: visible,
+    rows: missing.length ? null : (rows as Row[]),
+    count: visible.length,
+    page: { offset, limit: page.limit },
+    goTo: (offset, limit) => setPage({ offset, limit }),
+    error,
+    totals,
     spec,
     handle,
     parentFor,
     blank,
     scope: (row) => ({ ...record.scope, values: normalize(row), parent: parentValues, uid: session.uid, today: today(session.tz) }),
     update: (row, changes) => {
-      const now = latest.current.find((other) => sameLine(other, row));
+      const now = latest.current.find((other) => isLine(other, row));
       if (!now) return;
-      const next = changedRow(now, changes);
+      const next = changedRow(whole(now) ?? row, changes);
       count.current += 1;
       for (const column of Object.keys(changes)) edits.current.set(key(row, column), count.current);
       set(latest.current.map((other) => (other === now ? next : other)));
@@ -127,17 +197,34 @@ function useLines(props: FieldProps, views: ArchNode[]): Lines {
     remove: (row) =>
       set(
         row.__state === "new"
-          ? latest.current.filter((other) => !sameLine(other, row))
-          : latest.current.map((other) => (sameLine(other, row) ? { ...other, __state: "removed" as const } : other)),
+          ? latest.current.filter((other) => !isLine(other, row))
+          : latest.current.map((other) => (isLine(other, row) ? { ...row, __state: "removed" as const } : other)),
       ),
-    /** The visible lines get ascending sequence numbers, only the changed ones are written. */
     move: (from, to) => {
       if (!handle) return;
-      const order = [...visible];
-      const [moved] = order.splice(from, 1);
-      order.splice(to, 0, moved);
-      const base = Math.min(...order.map((row) => (typeof row[handle] === "number" ? row[handle] : 0)), 0);
-      set([...order.map((row, i) => (row[handle] === base + i + 1 ? row : changedRow(row, { [handle]: base + i + 1 }))), ...latest.current.filter((row) => row.__state === "removed")]);
+      const lines = latest.current.filter((line) => !isRemoved(line));
+      const [low, high] = [Math.min(from, to) + offset, Math.max(from, to) + offset];
+      const places = lines.slice(low, high + 1).map(placeOf);
+      const order = [...lines];
+      const [moved] = order.splice(from + offset, 1);
+      order.splice(to + offset, 0, moved);
+      const put = (line: Line, place: number): Line => {
+        const row = whole(line);
+        if (row) return row[handle] === place ? line : changedRow(row, { [handle]: place });
+        return { ...changedRow(typeof line === "number" ? { id: line } : line, { [handle]: place }), __partial: true };
+      };
+      if (places.every((place, i) => place !== undefined && (i === 0 || place > (places[i - 1] ?? 0)))) {
+        // the lines between the two places take each other's numbers: no other line is written
+        for (let i = low; i <= high; i++) order[i] = put(order[i], places[i - low] as number);
+      } else {
+        // numbers that say no order (all equal): new ones from here, until the rest is after them
+        let next = (places[0] ?? 0) + (low ? 1 : 0);
+        for (let i = low; i < order.length; i++, next++) {
+          if (i > high && (placeOf(order[i]) ?? next - 1) >= next) break;
+          order[i] = put(order[i], next);
+        }
+      }
+      set([...order, ...latest.current.filter(isRemoved)]);
     },
     add: () => {
       const row = blank();
@@ -145,13 +232,17 @@ function useLines(props: FieldProps, views: ArchNode[]): Lines {
         // null, not false: a required column left so takes the server's default
         if (!(column in row)) row[column] = empty === false && fields[column]?.type !== "boolean" ? null : empty;
       }
-      set([...latest.current, row]);
+      append(row);
       follow(row, []);
     },
-    put: (row) => set(latest.current.some((other) => sameLine(other, row)) ? latest.current.map((other) => (sameLine(other, row) ? row : other)) : [...latest.current, row]),
+    put: (row) => {
+      if (latest.current.some((other) => isLine(other, row))) set(latest.current.map((other) => (isLine(other, row) ? row : other)));
+      else append(row);
+    },
   };
 }
 
+const NO_ROWS = new Map<number, Row>();
 const NO_FIELDS: Fields = {};
 
 const stop = (event: SyntheticEvent) => event.stopPropagation();
@@ -172,7 +263,7 @@ export function LinesField(props: FieldProps) {
   if (mode !== "form") return <span className="md-readout">{formatValue(field, value)}</span>;
   // cards read better than a table on a phone: the board, or the columns of the list as cards
   const view = phone ? (views.find((one) => one.tag === "kanban") ?? views[0]) : (views.find((one) => one.tag === chosen) ?? views[0]);
-  if (!view) return <span className="md-readout md-readout-field">{lines.rows.length} records</span>;
+  if (!view) return <span className="md-readout md-readout-field">{lines.count} records</span>;
 
   const label = String(attrs.string ?? field.string ?? name);
   const inPlace = view.tag === "list" && Boolean(view.attrs.editable) && !phone;
@@ -193,9 +284,11 @@ export function LinesField(props: FieldProps) {
   const columns = fieldNodes(view).filter((one) => lines.fields[one.attrs.name] && one.attrs.widget !== "handle" && !evalFlag(one.attrs.column_invisible, record.scope));
   const common = {
     label,
-    rows: lines.rows,
+    rows: lines.rows ?? [],
     rowKey: (row: Row) => row.id || (row.__key as string),
     rowName: "line",
+    before: lines.page.offset,
+    count: lines.count,
     readOnly: readonly,
     onMove: may("edit") && lines.handle ? lines.move : undefined,
     onRemove: may("delete") ? lines.remove : undefined,
@@ -206,23 +299,42 @@ export function LinesField(props: FieldProps) {
   };
   const cell = (column: ArchNode, row: Row, editable = false) => <LineCell node={column} row={row} lines={lines} field={props} editable={editable} />;
   const headerOf = (column: ArchNode) => column.attrs.string ?? lines.fields[column.attrs.name].string;
+  const paged = lines.count > linesAtOnce(views);
+  // the totals of the list's columns, also under the board of the same lines
+  const totalLabel = (column: ArchNode) => (typeof (column.attrs.sum ?? column.attrs.avg) === "string" ? String(column.attrs.sum ?? column.attrs.avg) : undefined);
+  const totalOf = (column: ArchNode) => {
+    const total = column.attrs.sum || column.attrs.avg ? lines.totals[`${column.attrs.name}:${column.attrs.sum ? "sum" : "avg"}`] : undefined;
+    return typeof total === "number" ? <span title={totalLabel(column)}>{formatValue(lines.fields[column.attrs.name], total)}</span> : undefined;
+  };
+  const summed = (subviews.list ? fieldNodes(subviews.list) : []).filter((column) => lines.fields[column.attrs.name] && lines.count > 0 && totalOf(column));
   const nameOf = (row: Row) => {
-    const [first] = columns;
-    return String(row.display_name || (first && formatValue(lines.fields[first.attrs.name], row[first.attrs.name])) || "new");
+    // what its card begins with; the full name would repeat the record around it
+    const first = columns.find((column) => lines.fields[column.attrs.name].type !== "binary" && !isEmpty(row[column.attrs.name]));
+    return String((first && formatValue(lines.fields[first.attrs.name], row[first.attrs.name])) || row.display_name || "new");
   };
   return (
     <div data-field={name}>
-      {views.length > 1 && !phone ? (
-        <SegmentedControl
-          size="sm"
-          className="md-lines-switch"
-          label={`View of ${label}`}
-          value={view.tag}
-          options={views.map((one) => ({ value: one.tag, iconOnly: true, ...SWITCH[one.tag as keyof typeof SWITCH] }))}
-          onChange={(tag) => choose(tag === views[0].tag ? null : tag)}
-        />
+      {paged || (views.length > 1 && !phone) ? (
+        <div className="md-lines-tools">
+          {paged ? <Pager offset={lines.page.offset} limit={lines.page.limit} length={lines.count} onChange={lines.goTo} /> : null}
+          {views.length > 1 && !phone ? (
+            <SegmentedControl
+              size="sm"
+              label={`View of ${label}`}
+              value={view.tag}
+              options={views.map((one) => ({ value: one.tag, iconOnly: true, ...SWITCH[one.tag as keyof typeof SWITCH] }))}
+              onChange={(tag) => choose(tag === views[0].tag ? null : tag)}
+            />
+          ) : null}
+        </div>
       ) : null}
-      {view.tag === "kanban" ? (
+      {lines.error ? (
+        <div className="md-error" role="alert">
+          {lines.error}
+        </div>
+      ) : lines.rows === null ? (
+        <Skeleton lines={8} label="Loading lines" />
+      ) : view.tag === "kanban" ? (
         <RecordCards<Row>
           {...common}
           nameOf={nameOf}
@@ -270,9 +382,20 @@ export function LinesField(props: FieldProps) {
             header: headerOf(column),
             align: ["integer", "float", "monetary"].includes(lines.fields[column.attrs.name].type) ? "end" : "start",
             cell: (row: Row) => cell(column, row, inPlace && may("edit")),
+            total: totalOf(column),
           }))}
         />
       )}
+      {(phone || view.tag === "kanban") && summed.length ? (
+        <dl className="md-lines-totals">
+          {summed.map((column) => (
+            <div key={column.attrs.name}>
+              <dt>{totalLabel(column) ?? headerOf(column)}</dt>
+              <dd>{totalOf(column)}</dd>
+            </div>
+          ))}
+        </dl>
+      ) : null}
       {opened ? (
         // events of the dialog's form are not those of the form around the lines
         <div className="md-contents" onSubmit={stop} onInput={stop} onBlur={stop} onKeyDown={stop}>
@@ -289,7 +412,7 @@ export function LinesField(props: FieldProps) {
             parent={lines.parentFor(opened)}
             parentValues={record.scope.values ?? {}}
             readonly={!(opened.__state === "new" ? may("create") || may("edit") : may("edit")) || (form.attrs.edit === false && Boolean(opened.id))}
-            removable={may("delete") && lines.rows.some((row) => sameLine(row, opened))}
+            removable={may("delete") && Boolean(lines.rows?.some((row) => sameLine(row, opened)))}
             onAnswer={answer}
             onClose={() => setOpened(null)}
           />

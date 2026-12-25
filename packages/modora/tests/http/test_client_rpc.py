@@ -6,6 +6,7 @@ from datetime import date
 
 import pytest
 
+from modora.exceptions import AccessError
 from modora.orm import Command
 from modora.tests import assert_query_count
 from modora.tools.tabular import read_table
@@ -130,6 +131,71 @@ def test_read_spec(env, shop):
     assert shop[:1].read_spec({"id": {}}) == [{"id": shop[0].id}]
     with pytest.raises(ValueError, match="invalid field"):
         shop.read_spec({"nope": {}})
+
+
+def test_many_lines_are_read_by_page(env, shop):
+    """The first lines, the ids of the rest and totals over all of them: the same queries for an
+    order of 5 lines and of 5,000."""
+    orders = env["web.order"].create(
+        [
+            {"name": f"Many {count}", "line_ids": [
+                ("create", 0, {"product": f"p{n}", "price": 0.1, "sequence": n})
+                for n in range(count)]}
+            for count in (5, 5000)
+        ]
+    )  # fmt: skip
+    totals = ["subtotal:sum", "price:avg", "sequence:max"]
+    lines = {"product": {}, "subtotal": {}}
+    spec = {
+        "name": {},
+        "line_ids": {"fields": lines, "limit": 80, "rest": True, "totals": totals},
+    }
+    env.flush_all()
+    found = []
+    for order in orders:
+        env.invalidate_all()
+        with assert_query_count(env, 2):  # the order, its lines
+            [row] = order.read_spec(spec)
+        found.append(row)
+    few, many = found
+    assert few["__totals"] == {
+        "line_ids": {"subtotal:sum": 0.5, "price:avg": 0.1, "sequence:max": 4}
+    }
+    assert many["__totals"]["line_ids"] == {
+        "subtotal:sum": 500, "price:avg": 0.1, "sequence:max": 4999,
+    }  # fmt: skip
+    ids = orders[1].line_ids.ids
+    assert [line["id"] for line in many["line_ids"][:80]] == ids[:80]
+    assert many["line_ids"][80:] == ids[80:]
+    env.invalidate_all()
+    with assert_query_count(env, 2):
+        assert orders.read_spec(spec) == found
+    empty = orders.browse().create({"name": "None"})
+    assert empty.read_spec(spec)[0]["__totals"]["line_ids"]["subtotal:sum"] == 0
+    with pytest.raises(ValueError, match="invalid total"):
+        orders.read_spec({"line_ids": {"fields": {}, "totals": ["product:sum"]}})
+
+    # a form sends the lines it touched: the totals count the others too
+    changes = [("update", ids[200], {"price": 5}), ("delete", ids[0]),
+               ("create", 0, {"product": "new", "price": 1})]  # fmt: skip
+    answer = orders[1].onchange(
+        {"line_ids": changes}, "line_ids", ["line_ids"], totals={"line_ids": totals[:1]}
+    )
+    assert answer["totals"] == {"line_ids": {"subtotal:sum": 505.8}}
+    assert orders[1].line_ids.ids == ids
+    with pytest.raises(ValueError, match="no lines"):
+        orders[1].onchange({}, "name", ["name"], totals={"name": ["id:sum"]})
+
+    # totals tell nothing of lines the user may not read
+    try:
+        env["sys.access"].search([("model", "=", "web.order.line")]).unlink()
+        env.flush_all()
+        order = orders[1].with_user(env.ref("base.user_demo"))
+        with pytest.raises(AccessError):
+            order.onchange({"name": "A"}, "name", ["name"], totals={"line_ids": totals[:1]})
+    finally:
+        env.cr.rollback()
+        env.invalidate_all()
 
 
 def test_search_read_spec(env, shop):

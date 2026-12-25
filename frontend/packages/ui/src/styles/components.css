@@ -2304,9 +2304,34 @@ button.md-relation-link {
   text-align: right;
   text-overflow: ellipsis;
 }
-.md-lines-switch {
-  width: fit-content;
-  margin: 0 0 var(--md-space-2) auto;
+.md-lines-tools {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--md-space-2);
+  margin-bottom: var(--md-space-2);
+}
+.md-lines-totals {
+  display: grid;
+  gap: 2px;
+  margin: var(--md-space-2) 0 0;
+  padding: var(--md-space-2) 14px;
+  border-top: 1px solid var(--md-line);
+}
+.md-lines-totals > div {
+  display: flex;
+  justify-content: space-between;
+}
+.md-lines-totals dt {
+  color: var(--md-muted);
+}
+.md-lines-totals dd {
+  margin: 0;
+  font-weight: 650;
+}
+.md-record-table tfoot td {
+  height: 40px;
+  font-weight: 650;
 }
 
 /* a line in its form, over the form of its record */

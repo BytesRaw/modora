@@ -5,8 +5,30 @@ import type { ArchNode, Fields } from "@modora/core";
 import { isTree, type Tree, variables } from "@modora/expr";
 import type { Row } from "@modora/fields";
 
-/** What `read_spec` reads: related fields of relations, or only the size of a file field. */
-export type Spec = Record<string, { fields?: Spec; limit?: number; order?: string; size?: boolean }>;
+/** What `read_spec` reads: related fields of relations, or only the size of a file field.
+ * Lines past the `limit` come as ids (`rest`), and `totals` count all of them. */
+export type Spec = Record<string, { fields?: Spec; limit?: number; rest?: boolean; totals?: string[]; order?: string; size?: boolean }>;
+
+/** Lines read with their record and shown at once. */
+export const LINES = 80;
+
+/** How many lines show at once: the `limit` of the list. */
+export function linesAtOnce(views: ArchNode[]): number {
+  return Number(views.find((view) => view.tag === "list")?.attrs.limit) || LINES;
+}
+
+/** The totals under the columns of lines (`sum` and `avg`), and the last place among them. */
+export function lineTotals(views: ArchNode[], fields: Fields): string[] {
+  const totals = new Set<string>();
+  for (const node of views.flatMap(fieldNodes)) {
+    const name = node.attrs.name as string;
+    if (!["integer", "float", "monetary"].includes(fields[name]?.type)) continue;
+    if (node.attrs.sum) totals.add(`${name}:sum`);
+    if (node.attrs.avg) totals.add(`${name}:avg`);
+    if (node.attrs.widget === "handle") totals.add(`${name}:max`);
+  }
+  return [...totals];
+}
 
 const RESERVED = new Set(["id", "uid", "today", "self"]);
 /** Attributes that may hold an expression tree (ARCHITECTURE §6.5). */
@@ -81,7 +103,10 @@ function entry(name: string, fields: Fields, node: ArchNode | null, models: Reco
     const views = node ? lineViews(node).filter((view) => !within.includes(view)) : [];
     const comodel = models[info.relation ?? ""];
     if (views.length && comodel && node?.attrs.widget !== "many2many_tags") {
-      return { fields: views.map((view) => readSpec(view, comodel, models, within)).reduce(bothSpecs) };
+      const read = { fields: views.map((view) => readSpec(view, comodel, models, within)).reduce(bothSpecs), limit: linesAtOnce(views), rest: true };
+      // totals show under the lines of the form's record, not in the cells of a list
+      const totals = within.length === 1 ? lineTotals(views, comodel) : [];
+      return totals.length ? { ...read, totals } : read;
     }
     // tags in their colours: `options.color_field` names the comodel's colour field
     const colour = node?.attrs.options?.color_field;
@@ -123,8 +148,9 @@ export function readSpec(arch: ArchNode, fields: Fields, models: Record<string, 
   return spec;
 }
 
-/** A client value → the value `write()`/`create()` take (commands for x2many fields). */
-export function toWrite(value: unknown, type: string, comodel: Fields | undefined, models: Record<string, Fields>): unknown {
+/** A client value → the value `write()`/`create()` take (commands for x2many fields). `saved`:
+ * the record exists, so it has the lines nobody touched. */
+export function toWrite(value: unknown, type: string, comodel: Fields | undefined, models: Record<string, Fields>, saved = false): unknown {
   // a binary is sent only when replaced (base64 text) or removed (false); a size is not a value
   if (type === "binary") return typeof value === "string" || value === false ? value : undefined;
   if (type === "many2one") {
@@ -138,10 +164,12 @@ export function toWrite(value: unknown, type: string, comodel: Fields | undefine
     }
     const commands: unknown[] = [];
     for (const row of rows) {
-      if (row.__state === "removed") commands.push([type === "one2many" ? "delete" : "unlink", row.id, null]);
+      if (typeof row === "number") {
+        if (type === "many2many" && !saved) commands.push(["link", row, null]);
+      } else if (row.__state === "removed") commands.push([type === "one2many" ? "delete" : "unlink", row.id, null]);
       else if (row.__state === "new") commands.push(["create", 0, rowValues(row, comodel, models)]);
       else if (row.__state === "changed") commands.push(["update", row.id, rowValues(row, comodel, models)]);
-      else if (type === "many2many" && row.__state === undefined) commands.push(["link", row.id, null]);
+      else if (type === "many2many" && !saved && row.__state === undefined) commands.push(["link", row.id, null]);
     }
     return commands;
   }
@@ -150,12 +178,12 @@ export function toWrite(value: unknown, type: string, comodel: Fields | undefine
 
 /** The fields `names` of a record's values as `write()` takes them; those that are computed
  * or protected are left out, the server sets them. */
-export function writeValues(values: Record<string, unknown>, names: Iterable<string>, fields: Fields, models: Record<string, Fields>): Record<string, unknown> {
+export function writeValues(values: Record<string, unknown>, names: Iterable<string>, fields: Fields, models: Record<string, Fields>, saved = false): Record<string, unknown> {
   const result: Record<string, unknown> = {};
   for (const name of names) {
     const info = fields[name];
     if (!info || info.readonly || name === "id" || name === "display_name") continue;
-    result[name] = toWrite(values[name], info.type, models[info.relation ?? ""], models);
+    result[name] = toWrite(values[name], info.type, models[info.relation ?? ""], models, saved);
   }
   return result;
 }
@@ -164,7 +192,7 @@ export function writeValues(values: Record<string, unknown>, names: Iterable<str
  * one that were not touched are left out, the server has them. */
 export function unsavedValues(id: number | null, values: Record<string, unknown>, names: string[], fields: Fields, models: Record<string, Fields>, changed?: string): Record<string, unknown> {
   const sent = (name: string) => fields[name]?.type !== "one2many" || name === changed || (values[name] as Row[] | undefined)?.some((row) => row?.__state);
-  return writeValues(values, id ? names.filter(sent) : names, fields, models);
+  return writeValues(values, id ? names.filter(sent) : names, fields, models, Boolean(id));
 }
 
 function rowValues(row: Row, fields: Fields | undefined, models: Record<string, Fields>) {
@@ -176,7 +204,7 @@ function rowValues(row: Row, fields: Fields | undefined, models: Record<string, 
     if (!info || info.readonly) continue;
     // a column left empty on a new row: the server's default, if it has one
     if (row.__state === "new" && value === null && info.required) continue;
-    values[name] = toWrite(value, info.type, models[info.relation ?? ""], models);
+    values[name] = toWrite(value, info.type, models[info.relation ?? ""], models, row.__state === "changed");
   }
   return values;
 }

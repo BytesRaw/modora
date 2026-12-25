@@ -50,6 +50,14 @@ export interface FormRecord {
   link: RecordLink;
 }
 
+/** The totals of a record's lines, by field, among its values (`{"subtotal:sum": 120}`). */
+export const TOTALS = "__totals";
+
+/** Whether a change of a field is worth a question: it changes others, or a total shown. */
+export function asksChange(name: string, fields: Fields, spec: Spec): boolean {
+  return Boolean(fields[name]?.on_change || spec[name]?.totals?.some((total) => !total.endsWith(":max")));
+}
+
 /** The version of the records, asked with the fields; the server checks it when saving. */
 const VERSION = "__version";
 
@@ -93,12 +101,15 @@ export async function askChange(
   current: Values = {},
 ): Promise<Values> {
   const { model, id, fields, models, spec, context, parent } = of;
-  const result = await call<{ value: Values }>(model, "onchange", {
+  const totals = Object.fromEntries(Object.entries(spec).flatMap(([name, { totals }]) => (totals ? [[name, totals]] : [])));
+  const counted = Object.keys(totals).length > 0;
+  const result = await call<{ value: Values; totals?: Values }>(model, "onchange", {
     ids: id ? [id] : [],
-    args: [values, changed, onchangeNames(spec, fields), ...(parent ? [parent] : [])],
+    args: [values, changed, onchangeNames(spec, fields), ...(parent || counted ? [parent ?? null] : []), ...(counted ? [totals] : [])],
     context,
   });
   const found = await withNames(result.value, fields, current, { spec, models });
+  if (result.totals) found[TOTALS] = result.totals;
   // computed fields come always: only those that are another than shown are a change
   return Object.fromEntries(Object.entries(found).filter(([name, value]) => !(name in current) || JSON.stringify(value ?? null) !== JSON.stringify(current[name] ?? null)));
 }
@@ -190,6 +201,7 @@ export function useFormRecord(options: {
   const loads = useRef(0); // only the latest load applies
   const changes = useRef(new Set<Promise<unknown>>()); // onchange calls in flight: save waits
   const version = useRef<string | null>(null); // of the record as the form knows it
+  const [reads, setReads] = useState(0);
   const [stale, setStale] = useState(false);
   const staleRef = useRef(stale);
   staleRef.current = stale;
@@ -207,7 +219,10 @@ export function useFormRecord(options: {
   /** `row`, with the values of `names` the user has edited taken from the form. */
   const keepEdits = (row: Values, names: Iterable<string>): Values => {
     const merged = { ...row };
-    for (const name of names) merged[name] = valuesRef.current[name];
+    for (const name of names) {
+      merged[name] = valuesRef.current[name];
+      if (fields[name]?.type.endsWith("2many") && TOTALS in valuesRef.current) merged[TOTALS] = valuesRef.current[TOTALS];
+    }
     return merged;
   };
 
@@ -217,6 +232,7 @@ export function useFormRecord(options: {
     setStale(false);
     setConflict(null);
     asked.current.clear();
+    setReads((count) => count + 1);
     return row;
   };
 
@@ -271,7 +287,7 @@ export function useFormRecord(options: {
         // what was typed before the defaults arrived stays
         setValues(keepEdits(defaults, editedAt.current.keys()));
         setSaved({});
-        dirtyRef.current = new Set(Object.keys(defaults));
+        dirtyRef.current = new Set(Object.keys(defaults).filter((name) => name !== TOTALS));
         setDirty(dirtyRef.current);
       }
       setRecordId(id);
@@ -322,7 +338,7 @@ export function useFormRecord(options: {
       setValues(next);
       dirtyRef.current = new Set(dirtyRef.current).add(name);
       setDirty(dirtyRef.current);
-      if (!fields[name]?.on_change) return;
+      if (!asksChange(name, fields, spec)) return;
       const started = edits.current;
       const given = unsavedValues(recordId, next, onchangeNames(spec, fields), fields, models, name);
       if (fields[name].type === "one2many") {
@@ -341,7 +357,7 @@ export function useFormRecord(options: {
           // the refs too: a save waiting for this call sends what it changed
           valuesRef.current = { ...valuesRef.current, ...changed };
           setValues(valuesRef.current);
-          dirtyRef.current = new Set([...dirtyRef.current, ...Object.keys(changed)]);
+          dirtyRef.current = new Set([...dirtyRef.current, ...Object.keys(changed).filter((other) => other !== TOTALS)]);
           setDirty(dirtyRef.current);
         })
         .catch((err) => setError(err instanceof Error ? err.message : String(err)));
@@ -359,7 +375,7 @@ export function useFormRecord(options: {
     if (recordId && names.size === 0) return recordId;
     try {
       const started = edits.current;
-      const payload = writeValues(valuesRef.current, names, fields, models);
+      const payload = writeValues(valuesRef.current, names, fields, models, recordId !== null);
       const [found] = await call<Values[]>(model, "save", {
         ids: recordId ? [recordId] : [],
         args: [payload, { ...spec, [VERSION]: {} }, ...(recordId && version.current ? [version.current] : [])],
@@ -446,7 +462,7 @@ export function useFormRecord(options: {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [model, recordId, contextKey]);
 
-  const link = useMemo<RecordLink>(() => ({ pending, reload }), [pending, reload]);
+  const link = useMemo<RecordLink>(() => ({ pending, reload, reads }), [pending, reload, reads]);
 
   const scope: Scope = useMemo(
     () => ({

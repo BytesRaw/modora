@@ -10,6 +10,8 @@ export interface Row {
   __state?: "new" | "changed" | "removed";
   /** The fields edited since the row was read: only these are saved (without it, all are). */
   __changes?: string[];
+  /** Only what changed of the row is here: the rest of it was not read. */
+  __partial?: boolean;
   /** The row has the values its form shows, not only those of the list. */
   __form?: boolean;
   [field: string]: any;
@@ -32,6 +34,8 @@ export interface RecordLink {
   pending: (work: Promise<unknown>) => void;
   /** Read the saved record again (what the user edited stays). */
   reload: () => Promise<void>;
+  /** How many times the record was read: what was read beside it before is out of date. */
+  reads: number;
   /** Open what a button of a line answers. */
   onAction?: (action: Action | string) => unknown;
 }

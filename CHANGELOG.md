@@ -18,6 +18,10 @@ public APIs and a patch version (0.x.y) only fixes bugs.
 - **Boards of lines** (P19.4): lines show as cards too, with a switch when `mode` names a list and a
   board, kept per user and field. They are added, changed, moved and removed as in the list, by
   mouse, touch and keyboard. On phones lines are always cards.
+- **Many lines** (P19.5): a form reads the first 80 lines (or the `limit` of their list) and shows the
+  rest by page. `sum` and `avg` columns of lines have their total under them, over every line and
+  with unsaved changes. In `read_spec` a One2many or Many2many takes `"rest": true` (the lines after
+  the `limit` come as ids) and `"totals": ["subtotal:sum"]`, and `onchange` takes `totals`.
 - Order lines of the shop have a form with notes and planned deliveries (`shop.delivery`).
 
 ### Changed

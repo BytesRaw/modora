@@ -326,6 +326,10 @@ floats at the bottom while there are unsaved changes.
   is kept. A board shows a card per line, laid out by the `ui.kanban` view; lines move by their
   handle there too when one of the views has the `handle` field. On phones lines are always
   cards: the board, or the columns of the list one below the other.
+* **Many lines** show 80 at a time with a pager, or as many as the `limit` of their list. The rest
+  are read when their page shows, so a record of thousands of lines opens as fast as a small one.
+  `sum` and `avg` on a numeric column give its total under the lines. Totals come from the server
+  and count every line, with the changes that are not saved yet.
 * A One2many, and a Many2many with views or a `mode`, shows its records as lines; another
   Many2many shows tags. A view in place may use `parent.<field>`; one that is stored may too
   once it says whose lines it shows, `ui.form(..., parent="library.member")`. Opened alone, it

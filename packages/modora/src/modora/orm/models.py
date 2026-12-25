@@ -2163,6 +2163,7 @@ class BaseModel(ClientMethods):
         field_names: str | Sequence[str],
         fields_spec: Sequence[str] | None = None,
         parent: Mapping[str, Any] | None = None,
+        totals: Mapping[str, Sequence[str]] | None = None,
     ) -> dict[str, Any]:
         """Simulate editing a form.
 
@@ -2175,7 +2176,9 @@ class BaseModel(ClientMethods):
 
         ``parent`` is the record a line is edited in, when its changes are not saved yet:
         ``{"field": the line's Many2one to it, "id": its id or None, "values": its changes}``,
-        with a ``parent`` of its own when it is a line itself.
+        with a ``parent`` of its own when it is a line itself. ``totals`` asks for aggregates of
+        all lines of a field as they are now (``{"line_ids": ["subtotal:sum"]}``), answered in
+        ``"totals"``.
         """
         if isinstance(field_names, str):
             field_names = [field_names] if field_names else []
@@ -2230,7 +2233,14 @@ class BaseModel(ClientMethods):
         value = {name: after[name] for name in after if news(name)}
         for name in field_names:
             value.pop(name, None)
-        return {"value": value, "warnings": warnings}
+        result = {"value": value, "warnings": warnings}
+        if totals:
+            for name in totals:
+                if name not in self._fields or not self._fields[name].type.endswith("2many"):
+                    raise ValueError(f"{self._name}.{name} has no lines to add up")
+            self._check_field_access(totals, "read")
+            result["totals"] = {name: record[name]._line_totals(of) for name, of in totals.items()}
+        return result
 
     def _holding(self, parent: Mapping[str, Any]) -> BaseModel:
         """The in-memory record that ``parent`` of :meth:`onchange` describes."""

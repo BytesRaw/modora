@@ -7,7 +7,7 @@ import type { Scope } from "@modora/expr";
 import { type LineParent, normalize, type RecordLink, type Row } from "@modora/fields";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { readSpec, type Spec, unsavedValues, writeValues } from "./arch";
-import { askChange, blanks, type FormRecord, onchangeNames, type Values } from "./record";
+import { askChange, asksChange, blanks, type FormRecord, onchangeNames, TOTALS, type Values } from "./record";
 
 /** Whether two rows are the same line (the row itself changes with every edit). */
 export function sameLine(a: Row, b: Row): boolean {
@@ -109,14 +109,14 @@ export function useLineRecord(options: {
   const apply = (changed: Values) => {
     valuesRef.current = { ...valuesRef.current, ...changed };
     setValues(valuesRef.current);
-    editedRef.current = new Set([...editedRef.current, ...Object.keys(changed)]);
+    editedRef.current = new Set([...editedRef.current, ...Object.keys(changed).filter((name) => name !== TOTALS)]);
     setEdited(editedRef.current);
   };
 
   const update = (name: string, value: unknown) => {
     apply({ [name]: value });
     editedAt.current.set(name, ++count.current);
-    if (!fields[name]?.on_change) return;
+    if (!asksChange(name, fields, spec)) return;
     const started = count.current;
     const next = valuesRef.current;
     pending(
@@ -132,13 +132,13 @@ export function useLineRecord(options: {
 
   const finish = async () => {
     while (changes.current.size) await Promise.allSettled([...changes.current]);
-    const { __state: _state, __changes: _changes, __key: _key, ...found } = valuesRef.current;
+    const { __state: _state, __changes: _changes, __key: _key, [TOTALS]: totals, ...found } = valuesRef.current;
     if (id && !editedRef.current.size) return row; // only looked at
     const changed = Object.fromEntries([...editedRef.current].map((name) => [name, found[name]]));
-    return { ...changedRow({ ...row, ...found }, row.__state === "new" ? found : changed), __form: true };
+    return { ...changedRow({ ...row, ...found }, row.__state === "new" ? found : changed), __form: true, ...(totals ? { [TOTALS]: totals } : {}) };
   };
 
-  const link = useMemo<RecordLink>(() => ({ parent, pending, reload: async () => undefined }), [parent, pending]);
+  const link = useMemo<RecordLink>(() => ({ parent, pending, reload: async () => undefined, reads: 0 }), [parent, pending]);
   const scope: Scope = useMemo(
     () => ({ values: { ...normalize(values), id: id ?? false }, parent: parentValues, context, uid: session.uid, today: today(session.tz) }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
