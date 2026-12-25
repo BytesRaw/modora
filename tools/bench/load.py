@@ -332,6 +332,13 @@ class Results:
     times: dict[str, list[float]] = field(default_factory=lambda: collections.defaultdict(list))
     requests: int = 0
     errors: collections.Counter[str] = field(default_factory=collections.Counter)
+    first: list[str] = field(default_factory=list)
+    """Actions to do before chance decides: one of each when measuring starts, or a short run
+    may have none of the rare ones."""
+    working: int = 0
+    """People who have signed in."""
+    refused: int = 0
+    """Sign-ins that failed and were tried again."""
 
     def request(self) -> None:
         self.requests += self.on
@@ -370,6 +377,8 @@ def verdict(summary: dict[str, Any], limit: float) -> list[str]:
     found = []
     if summary["error_rate"] > MAX_ERRORS:
         found.append(f"{summary['error_rate']:.2%} errors (at most {MAX_ERRORS:.1%})")
+    if summary["away"]:
+        found.append(f"{summary['away']} people had not signed in when measuring started")
     for row in summary["actions"].values():
         if row["p95"] > limit * row["target"]:
             found.append(f"{row['label']}: p95 {row['p95']:.0f} ms, target {row['target']:.0f} ms")
@@ -390,6 +399,8 @@ def show(summary: dict[str, Any]) -> None:
           f"({summary['error_rate']:.3%})")  # fmt: skip
     for reason, count in summary["reasons"].items():
         print(f"  {count} x {reason}")
+    if summary["refused_sign_ins"]:
+        print(f"{summary['refused_sign_ins']} sign-ins failed and were tried again")
 
 
 # ---------------------------------------------------------------- a person
@@ -549,8 +560,10 @@ class Person:
                 await self.sign_in()
                 break
             except Failed as exc:
+                self.out.refused += 1
                 print(f"{self.login} cannot sign in: {exc}", file=sys.stderr)
                 await asyncio.sleep(5)
+        self.out.working += 1
         live = asyncio.create_task(self.live.run())
         kinds = list(ACTIONS)
         weights = [action.weight for action in ACTIONS.values()]
@@ -565,6 +578,8 @@ class Person:
                     beat = time.monotonic() + 60
                     self.live.present()
                 kind = self.rng.choices(kinds, weights)[0]
+                if self.out.first:
+                    kind = self.out.first.pop()
                 with suppress(Failed):  # counted; the person goes on
                     await getattr(self, f"do_{kind}")(kind)
         finally:
@@ -819,6 +834,8 @@ async def play(options: argparse.Namespace) -> dict[str, Any]:
     cpu = time.process_time()
     try:
         await asyncio.sleep(options.ramp + options.settle)
+        away = len(people) - out.working
+        out.first = list(ACTIONS)
         out.on, started, cpu = True, loop.time(), time.process_time()
         while (left := started + options.seconds - loop.time()) > 0:
             await asyncio.sleep(min(left, 60))
@@ -836,6 +853,7 @@ async def play(options: argparse.Namespace) -> dict[str, Any]:
         await asyncio.gather(*tasks, return_exceptions=True)
     summary = out.summary(elapsed)
     # a client that is itself busy measures its own waiting
+    summary.update(away=away, refused_sign_ins=out.refused)
     summary["client_cpu"] = round((time.process_time() - cpu) / elapsed, 2)
     return summary
 
