@@ -915,6 +915,10 @@ def prepare(options: argparse.Namespace) -> int:
         cr.commit()
     with database.engine.connect().execution_options(isolation_level="AUTOCOMMIT") as conn:
         conn.execute(sql("VACUUM ANALYZE"))
+        # what docs/deployment.md says for a server with SSDs, for this database alone
+        name = conn.dialect.identifier_preparer.quote(database.name)
+        for setting in ("random_page_cost = 1.1", "work_mem = '16MB'"):
+            conn.execute(sql("ALTER DATABASE " + name + " SET " + setting))
     database.dispose()
     print(f"ready in {time.perf_counter() - start:.0f} s: s0 … s{options.people - 1}")
     return 0

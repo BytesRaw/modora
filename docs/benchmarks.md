@@ -264,6 +264,67 @@ far beyond what it can do: requests queue until they time out. Two reasons show 
   with 100 people, and grow with the square of the number of people: everybody's change reaches
   everybody's list.
 
+### Cheaper requests (PLAN P20.6)
+
+The same workload on the same server, before and after (2026-12-25/26). **CPU of one action**, of
+the web server and of PostgreSQL together, one person alone, median of three rounds in turn:
+
+| Action | Requests | CPU before | after |
+|---|---:|---:|---:|
+| open the board of deals | 5 → 1 | 354 ms | 180 ms |
+| open a dashboard | 10 | 497 ms | 330 ms |
+| save a change (opens the record first) | 4 | 195 ms | 171 ms |
+| move a deal on the board | 1 | 160 ms | 118 ms |
+| open a record | 3.3 → 3.2 | 121 ms | 104 ms |
+| create an order or a contact | 1 | 109 ms | 72 ms |
+| open a list | 1 | 57 ms | 31 ms |
+| **an action of the workload, on average** | | **128 ms** | **99 ms** |
+
+Rounds differ by up to a third on this shared server; searches, 60 at a time in two rounds, went
+from 48 and 79 ms to 41 and 42, and messages did not change. **100 people for a minute**, an action
+every 10 seconds each, on two web servers of 2 processes beside PostgreSQL and the load (median /
+95th percentile; other work on the machine shows in the slowest moments of both):
+
+| Action | Target (95%) | before | after |
+|---|---:|---:|---:|
+| open a list | 400 ms | 196 ms / 1.1 s | 68 ms / 281 ms |
+| search a list or a customer | 400 ms | 410 ms / 1.4 s | 69 ms / 394 ms |
+| open a record | 400 ms | 424 ms / 1.5 s | 149 ms / 735 ms |
+| save a change | 500 ms | 281 ms / 955 ms | 113 ms / 510 ms |
+| create an order or a contact | 600 ms | 472 ms / 1.3 s | 116 ms / 841 ms |
+| open the board of deals | 800 ms | 636 ms / 1.7 s | 344 ms / 735 ms |
+| move a deal on the board | 500 ms | 394 ms / 2.1 s | 256 ms / 1.6 s |
+| open a room | 400 ms | 280 ms / 1.1 s | 115 ms / 1.1 s |
+| write a message | 400 ms | 228 ms / 976 ms | 82 ms / 1.1 s |
+| open a dashboard | 1.5 s | 1.5 s / 2.7 s | 368 ms / 1.9 s |
+| load the page | 1.0 s | 538 ms / 937 ms | 220 ms / 1.2 s |
+| a page reads its screen again | 1.5 s | 370 ms / 2.0 s | 90 ms / 772 ms |
+| a message reaches a page | 1.0 s | 265 ms / 1.6 s | 90 ms / 986 ms |
+| requests in the minute; of these, screens read again | | 3,688; 904 | 1,958; 442 |
+
+What was changed, and what each change does:
+
+| Change | Measured |
+|---|---|
+| A board is one request (`read_board`): groups and the cards of all columns, one query each | 39 → 11 queries; 218 → 91 ms of CPU in the web server |
+| The companies a user may choose are kept between requests, behind the access stamp | 1 query less in every request (of 3 to 9) |
+| A list with tags or other lists of records reads its rows once | a page of contacts 7 → 5 queries |
+| A record rule is checked once per transaction when reading and writing have the same one | moving a deal 24.5 → 20.7 queries |
+| Pages reload after longer pauses while others keep changing records (3 s, then up to 15 s for records on the screen and 60 s for others) | in a steady stream of changes of other records at most 9 reloads in 5 minutes, before about 100 |
+| `random_page_cost = 1.1` for a database on SSDs, as [Deployment](deployment.md#postgresql) says | the cards of a board 48 → 20 ms in PostgreSQL |
+
+**Free-threaded Python 3.15** was measured again (`bench_threads_orm.py`, PostgreSQL 18, two
+rounds, requests per second):
+
+| Build | 1 thread | 4 threads |
+|---|---:|---:|
+| 3.14 (GIL) | 25.1 / 26.9 | 39.9 / 34.6 |
+| 3.15t (free-threaded) | 19.6 / 23.1 | 28.1 / 20.5 |
+
+It is slower in one thread and in four, and the dependencies are not ready: lxml 6.2 turns the GIL
+back on when it loads (the numbers are with `PYTHON_GIL=0`), and Typst, orjson and psycopg's C
+driver have no wheels for it. Process workers on the GIL build stay the default.
+
 ## Discuss (PLAN P17.8)
 
 ```bash

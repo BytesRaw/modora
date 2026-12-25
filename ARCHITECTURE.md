@@ -1085,6 +1085,8 @@ Measured 2026-11-27 on the development machine (Windows 11, Python 3.14.6, SQLit
 | An order of 1,000 lines, CPU per request: opened / one line changed on screen / saved | 33 / 35 / 49 → **24 / 28 / 38 ms** | `mapped` in one pass over the cache, children cached column by column, without who wrote them |
 | Memory of `modora run` with one worker (sum of RSS): after start / after three lists of 10,000 rows and imports of 5,000 | 178 / 216 → **136 / 156 MB** | The supervising process without the framework; `malloc_trim` after heavy work (`MALLOC_ARENA_MAX` and a lower trim threshold changed nothing) |
 | 8 keep-alive clients on 4 workers: connections as they fall / exactly two per worker (three pairs) | 178–206 / 172–200 req/s, p95 78–100 / 75–106 ms | No gain from an even spread: nothing built. On the shared test server even a fixed piece of CPU work takes up to 2× its median in the slowest 5% |
+| The workload of §12.1, CPU per action (web server + PostgreSQL, one person): before P20.6 / after | 128 / **99 ms**; the board 354 / **180 ms** and 39 / **11 queries** | `read_board`, companies behind the access stamp, one rule check per transaction, longer pauses between reloads |
+| Shop list + form reads on PostgreSQL 18, 1 / 4 threads: 3.14 with the GIL / 3.15t | 25–27 / 35–40 req/s against **20–23 / 21–28** | Process workers stay the default (P20.6) |
 
 ### 12.1 The workload: 500 people
 What release 0.3 is measured with (P20). `tools/bench/load.py` plays it against any address.
