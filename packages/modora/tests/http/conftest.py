@@ -126,7 +126,7 @@ WEBSHOP = {
         from modora.http import Controller, request, route
 
         ATTEMPTS = {}
-        SERVICE = {"answers": threading.Event(), "waiting": 0}
+        SERVICE = {"answers": threading.Event(), "waiting": 0, "lock": threading.Lock()}
 
 
         class Shop(Controller):
@@ -159,9 +159,11 @@ WEBSHOP = {
             def service(self, name, conflict=False):
                 order = request.env["web.order"].create({"name": name})
                 with request.env.cr.outside():
-                    SERVICE["waiting"] += 1
+                    with SERVICE["lock"]:
+                        SERVICE["waiting"] += 1
                     answered = SERVICE["answers"].wait(20)
-                    SERVICE["waiting"] -= 1
+                    with SERVICE["lock"]:
+                        SERVICE["waiting"] -= 1
                 order.notes = f"answered: {answered}"
                 if conflict:
                     raise SerializationFailure("concurrent update")

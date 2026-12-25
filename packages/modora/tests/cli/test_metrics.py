@@ -9,6 +9,7 @@ import signal
 import socket
 import subprocess
 import sys
+import sysconfig
 import time
 import urllib.error
 import urllib.request
@@ -77,7 +78,7 @@ def test_two_worker_processes_are_added_up(cli, db_urls, tmp_path: Path):
         # both workers had a share of them, unless they are threads of one process
         files = {path.stem.split("-")[0]: path.read_bytes() for path in folder.glob("*.metrics")}
         assert all(route.encode() in data for data in files.values())
-        threads = not getattr(sys, "_is_gil_enabled", lambda: True)()
+        threads = bool(sysconfig.get_config_var("Py_GIL_DISABLED"))
         assert len(files) == (1 if threads else 2)
         assert text.count("modora_process_memory_bytes{") == len(files)
         if threads or sys.platform != "linux":
