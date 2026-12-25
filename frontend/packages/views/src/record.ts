@@ -3,11 +3,11 @@
 
 import { type Access, type ArchNode, call, type Fields, FULL_ACCESS, onRecordsChanged, RpcError, useSession, today } from "@modora/core";
 import type { Scope } from "@modora/expr";
-import { normalize, type Row } from "@modora/fields";
+import { type LineParent, normalize, type RecordLink, type Row } from "@modora/fields";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { readSpec, type Spec, toWrite } from "./arch";
+import { readSpec, type Spec, unsavedValues, writeValues } from "./arch";
 
-type Values = Record<string, any>;
+export type Values = Record<string, any>;
 
 export interface Rights {
   write: boolean;
@@ -46,6 +46,8 @@ export interface FormRecord {
   /** Answer a conflict: save the user's fields over the newer version (`mine`: the record's
    * id once saved), take the newer version instead (`theirs`), or go on editing (`null`). */
   resolve: (choice: "mine" | "theirs" | null) => Promise<number | null>;
+  /** What the lines shown in the form ask of it. */
+  link: RecordLink;
 }
 
 /** The version of the records, asked with the fields; the server checks it when saving. */
@@ -53,7 +55,7 @@ const VERSION = "__version";
 
 /** The fields `onchange` computes and returns: those of the spec but the display name and
  * file contents (which the form never holds, only their size). */
-function onchangeNames(spec: Spec, fields: Fields): string[] {
+export function onchangeNames(spec: Spec, fields: Fields): string[] {
   return Object.keys(spec).filter((name) => name !== "display_name" && fields[name]?.type !== "binary");
 }
 
@@ -79,6 +81,26 @@ async function defaultRows(value: unknown[], info: Fields[string], name: string,
     }),
   );
   return [...read, ...rows];
+}
+
+/** What a change of a form's record (or a line) brings with it, asked of the server: the values
+ * of `spec` that `changed` changes, given the unsaved `values`. With no `changed`: the
+ * defaults of a new record, or what the values already change on a saved one. */
+export async function askChange(
+  of: { model: string; id: number | null; fields: Fields; models: Record<string, Fields>; spec: Spec; context: Record<string, unknown>; parent?: LineParent },
+  values: Record<string, unknown>,
+  changed: string[],
+  current: Values = {},
+): Promise<Values> {
+  const { model, id, fields, models, spec, context, parent } = of;
+  const result = await call<{ value: Values }>(model, "onchange", {
+    ids: id ? [id] : [],
+    args: [values, changed, onchangeNames(spec, fields), ...(parent ? [parent] : [])],
+    context,
+  });
+  const found = await withNames(result.value, fields, current, { spec, models });
+  // computed fields come always: only those that are another than shown are a change
+  return Object.fromEntries(Object.entries(found).filter(([name, value]) => !(name in current) || JSON.stringify(value ?? null) !== JSON.stringify(current[name] ?? null)));
 }
 
 /** Many2one values that onchange returned as ids → `{id, display_name}`. */
@@ -118,6 +140,14 @@ async function withNames(values: Values, fields: Fields, current: Values, relate
   }
   await Promise.all(pending);
   return result;
+}
+
+/** An empty value for each of `names` a new record has no default for. */
+export function blanks(values: Values, names: string[], fields: Fields): Values {
+  for (const name of names) {
+    if (!(name in values)) values[name] = fields[name]?.type.endsWith("2many") ? [] : false;
+  }
+  return values;
 }
 
 export function useFormRecord(options: {
@@ -186,6 +216,7 @@ export function useFormRecord(options: {
     version.current = typeof found === "string" ? found : null;
     setStale(false);
     setConflict(null);
+    asked.current.clear();
     return row;
   };
 
@@ -234,18 +265,9 @@ export function useFormRecord(options: {
         setSaved(row);
       } else {
         const names = onchangeNames(spec, fields);
-        const result = await call<{ value: Values }>(model, "onchange", {
-          args: [{}, [], names],
-          context,
-        });
-        const defaults = await withNames(result.value, fields, {}, { spec, models });
+        const defaults = await askChange({ model, id: null, fields, models, spec, context }, {}, []);
         if (seq !== loads.current) return;
-        for (const name of names) {
-          if (!(name in defaults)) {
-            const type = fields[name]?.type;
-            defaults[name] = type === "one2many" || type === "many2many" ? [] : false;
-          }
-        }
+        blanks(defaults, names, fields);
         // what was typed before the defaults arrived stays
         setValues(keepEdits(defaults, editedAt.current.keys()));
         setSaved({});
@@ -285,19 +307,12 @@ export function useFormRecord(options: {
     load(id);
   }, [load, id]);
 
-  const writeValues = useCallback(
-    (current: Values, names: Iterable<string>) => {
-      const result: Values = {};
-      for (const name of names) {
-        const info = fields[name];
-        if (!info || name === "id" || name === "display_name") continue;
-        if (info.readonly) continue; // computed or protected: the server sets it
-        result[name] = toWrite(current[name], info.type, models[info.relation ?? ""], models);
-      }
-      return result;
-    },
-    [fields, models],
-  );
+  const pending = useCallback((work: Promise<unknown>) => {
+    const tracked: Promise<unknown> = work.catch(() => undefined).finally(() => changes.current.delete(tracked));
+    changes.current.add(tracked);
+  }, []);
+  // what the server last computed for the lines of a field: edits that write the same do not ask
+  const asked = useRef(new Map<string, string>());
 
   const update = useCallback(
     (name: string, value: unknown) => {
@@ -308,15 +323,15 @@ export function useFormRecord(options: {
       dirtyRef.current = new Set(dirtyRef.current).add(name);
       setDirty(dirtyRef.current);
       if (!fields[name]?.on_change) return;
-      const names = onchangeNames(spec, fields);
       const started = edits.current;
-      const change = call<{ value: Values; warnings?: string[] }>(model, "onchange", {
-        ids: recordId ? [recordId] : [],
-        args: [writeValues(next, names.filter((n) => fields[n]?.type !== "one2many")), [name], names],
-        context,
-      })
-        .then(async (result) => {
-          const changed = await withNames(result.value, fields, valuesRef.current, { spec, models });
+      const given = unsavedValues(recordId, next, onchangeNames(spec, fields), fields, models, name);
+      if (fields[name].type === "one2many") {
+        const sent = JSON.stringify(given[name] ?? null);
+        if (asked.current.get(name) === sent) return;
+        asked.current.set(name, sent);
+      }
+      const change = askChange({ model, id: recordId, fields, models, spec, context }, given, [name], next)
+        .then((changed) => {
           delete changed[name];
           // what was entered while it computed stays, and so does what is being typed
           for (const other of Object.keys(changed)) {
@@ -329,12 +344,11 @@ export function useFormRecord(options: {
           dirtyRef.current = new Set([...dirtyRef.current, ...Object.keys(changed)]);
           setDirty(dirtyRef.current);
         })
-        .catch((err) => setError(err instanceof Error ? err.message : String(err)))
-        .finally(() => changes.current.delete(change));
-      changes.current.add(change);
+        .catch((err) => setError(err instanceof Error ? err.message : String(err)));
+      pending(change);
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [fields, model, recordId, spec, writeValues, contextKey],
+    [fields, models, model, recordId, spec, contextKey, pending],
   );
 
   const save = useCallback(async (): Promise<number | null> => {
@@ -345,7 +359,7 @@ export function useFormRecord(options: {
     if (recordId && names.size === 0) return recordId;
     try {
       const started = edits.current;
-      const payload = writeValues(valuesRef.current, names);
+      const payload = writeValues(valuesRef.current, names, fields, models);
       const [found] = await call<Values[]>(model, "save", {
         ids: recordId ? [recordId] : [],
         args: [payload, { ...spec, [VERSION]: {} }, ...(recordId && version.current ? [version.current] : [])],
@@ -382,7 +396,7 @@ export function useFormRecord(options: {
       return null;
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [model, recordId, spec, writeValues, contextKey, loadRights]);
+  }, [model, recordId, spec, fields, models, contextKey, loadRights]);
 
   const resolve = useCallback(
     async (choice: "mine" | "theirs" | null) => {
@@ -420,6 +434,8 @@ export function useFormRecord(options: {
       return;
     }
     setValues(saved);
+    valuesRef.current = saved;
+    asked.current.clear();
     dirtyRef.current = new Set();
     setDirty(dirtyRef.current);
     setError(null);
@@ -429,6 +445,8 @@ export function useFormRecord(options: {
     if (recordId) await call(model, "unlink", { ids: [recordId], context });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [model, recordId, contextKey]);
+
+  const link = useMemo<RecordLink>(() => ({ pending, reload }), [pending, reload]);
 
   const scope: Scope = useMemo(
     () => ({
@@ -462,5 +480,6 @@ export function useFormRecord(options: {
     typing,
     conflict,
     resolve,
+    link,
   };
 }

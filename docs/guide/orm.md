@@ -434,6 +434,9 @@ def _onchange_book(self):
         return {"warning": {"title": "Lost book", "message": "This book is marked lost."}}
 ```
 
+A line of a record sees the record it is in as it stands in the form, changes that are not saved
+yet included: `self.loan_id.member_id` works in a line's method before the loan exists.
+
 A new form begins with the fields' defaults. Defaults of One2many fields are commands and show as
 new rows: `{"line_ids": [Command.create({"book_id": 7})]}`.
 

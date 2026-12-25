@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
-/** Widgets of Many2one, Many2many and One2many fields, on the component library. */
+/** Widgets of Many2one and Many2many fields, on the component library. The lines of One2many
+ * fields open in forms and boards: their widget is with the views (`@modora/views`). */
 
-import { type ArchNode, call, registry } from "@modora/core";
-import { evalFlag, type Scope } from "@modora/expr";
+import { call } from "@modora/core";
 import {
   Avatar,
   Combobox,
@@ -12,14 +12,11 @@ import {
   IconButton,
   PencilIcon,
   PlusIcon,
-  RecordTable,
   SearchIcon,
   TagInput,
   tone,
 } from "@modora/ui";
-import { type ComponentType, useRef } from "react";
 import { labelOf } from "./basic";
-import { formatValue } from "./format";
 import { type NamedRecord, useRecordServices } from "./services";
 import type { FieldProps, Row } from "./types";
 
@@ -192,169 +189,6 @@ export function Many2manyTagsField(props: FieldProps) {
       onAdd={(option) => add([{ id: Number(option.key), display_name: option.label }])}
       onRemove={(key) => onChange(tags.filter((tag) => tag.id !== key))}
     />
-  );
-}
-
-let newKey = 0;
-
-function columnsOf(list: ArchNode | undefined): ArchNode[] {
-  return (list?.children ?? []).filter((node) => node.tag === "field");
-}
-
-/** Default values of a new line (`default_get` of the comodel), Many2one values with names. */
-async function lineDefaults(
-  model: string,
-  fields: Record<string, { type: string; relation?: string }>,
-  names: string[],
-  context: Record<string, unknown>,
-): Promise<Record<string, unknown>> {
-  if (!model || !names.length) return {};
-  const values = await call<Record<string, unknown>>(model, "default_get", { args: [names], context });
-  const result: Record<string, unknown> = {};
-  for (const [name, value] of Object.entries(values ?? {})) {
-    const info = fields[name];
-    if (!info || info.type.endsWith("2many") || value === null || value === undefined) continue;
-    if (info.type === "many2one") {
-      if (typeof value !== "number" || !info.relation) continue;
-      const [found] = await call<{ id: number; display_name: string }[]>(info.relation, "read", {
-        ids: [value],
-        args: [["display_name"]],
-      });
-      if (found) result[name] = { id: found.id, display_name: found.display_name };
-    } else {
-      result[name] = value;
-    }
-  }
-  return result;
-}
-
-/** One2many (or a Many2many without the tags widget) as an editable table of its list
- * subview: rows are added, edited in place, removed and, with a `handle` column, moved by
- * dragging or with the keyboard; saved as commands. */
-export function X2manyListField(props: FieldProps) {
-  const { value, readonly, onChange, field, models, subviews, record, name, mode, context } = props;
-  const rows: Row[] = (Array.isArray(value) ? value : []).filter((row: Row) => row && typeof row === "object");
-  const latest = useRef(rows);
-  latest.current = rows;
-  const fields = models[field.relation ?? ""] ?? {};
-  const list = subviews.list;
-  const columns = columnsOf(list).filter(
-    (node) => fields[node.attrs.name] && !evalFlag(node.attrs.column_invisible, record.scope),
-  );
-  if (mode !== "form") return <span className="md-readout">{formatValue(field, value)}</span>;
-  if (!list) {
-    return <span className="md-readout md-readout-field">{rows.filter((r) => r.__state !== "removed").length} records</span>;
-  }
-  const label = labelOf(props);
-  const handle = columns.find((column) => column.attrs.widget === "handle")?.attrs.name as string | undefined;
-  const shown = columns.filter((column) => column.attrs.widget !== "handle");
-  const editable = !readonly;
-  const changed = (row: Row, changes: Record<string, unknown>): Row => ({
-    ...row,
-    ...changes,
-    __state: row.__state === "new" ? "new" : "changed",
-  });
-  const update = (row: Row, changes: Record<string, unknown>) =>
-    onChange(rows.map((r) => (r === row ? changed(r, changes) : r)));
-  const remove = (row: Row) =>
-    onChange(
-      row.__state === "new" ? rows.filter((r) => r !== row) : rows.map((r) => (r === row ? { ...r, __state: "removed" } : r)),
-    );
-  const visible = rows.filter((row) => row.__state !== "removed");
-  /** Moves a line: the visible lines get ascending sequence numbers, only the changed ones
-   * are written. */
-  const move = (from: number, to: number) => {
-    if (!handle) return;
-    const order = [...visible];
-    const [moved] = order.splice(from, 1);
-    order.splice(to, 0, moved);
-    const base = Math.min(...order.map((row) => (typeof row[handle] === "number" ? row[handle] : 0)), 0);
-    const renumbered = new Map(order.map((row, i) => [row, base + i + 1]));
-    const removed = rows.filter((row) => row.__state === "removed");
-    onChange([
-      ...order.map((row) => (row[handle] === renumbered.get(row) ? row : changed(row, { [handle]: renumbered.get(row) }))),
-      ...removed,
-    ]);
-  };
-  const add = () => {
-    const key = `new_${++newKey}`;
-    const blank: Row = { id: 0, __key: key, __state: "new" };
-    for (const column of columns) {
-      const info = fields[column.attrs.name];
-      blank[column.attrs.name] = info.type.endsWith("2many") ? [] : info.type === "boolean" ? false : null;
-    }
-    if (handle) {
-      const last = Math.max(0, ...visible.map((row) => (typeof row[handle] === "number" ? row[handle] : 0)));
-      blank[handle] = last + 1;
-    }
-    onChange([...rows, blank]);
-    // then the comodel's defaults, for the cells still empty
-    lineDefaults(field.relation ?? "", fields, Object.keys(blank).filter((n) => !n.startsWith("__") && n !== "id"), context)
-      .then((defaults) => {
-        if (!Object.keys(defaults).length) return;
-        onChange(
-          latest.current.map((row) => {
-            if (row.__key !== key) return row;
-            const filled = { ...row };
-            for (const [fieldName, fieldValue] of Object.entries(defaults)) {
-              if (filled[fieldName] === null || filled[fieldName] === undefined) filled[fieldName] = fieldValue;
-            }
-            return filled;
-          }),
-        );
-      })
-      .catch(() => undefined);
-  };
-  const parent = record.scope.values ?? {};
-  return (
-    <div data-field={name}>
-      <RecordTable<Row>
-        label={label}
-        rows={visible}
-        rowKey={(row) => row.id || (row.__key as string)}
-        rowName="line"
-        readOnly={!editable}
-        onMove={editable && handle ? move : undefined}
-        onRemove={editable ? (row) => remove(row) : undefined}
-        onAdd={editable ? add : undefined}
-        addLabel="Add a line"
-        columns={shown.map((column) => {
-          const info = fields[column.attrs.name];
-          const numeric = ["integer", "float", "monetary"].includes(info.type);
-          return {
-            key: column.attrs.name,
-            header: column.attrs.string ?? info.string,
-            align: numeric ? "end" : "start",
-            cell: (row: Row) => {
-              const scope: Scope = { ...record.scope, values: normalize(row), parent };
-              if (evalFlag(column.attrs.invisible, scope)) return null;
-              const cellReadonly = !editable || info.readonly || evalFlag(column.attrs.readonly, scope);
-              const Widget = (registry.fields.get(column.attrs.widget) ??
-                registry.fields.get(info.type) ??
-                registry.fields.get("char")) as ComponentType<FieldProps>;
-              return (
-                <Widget
-                  {...props}
-                  name={column.attrs.name}
-                  value={row[column.attrs.name]}
-                  field={info}
-                  attrs={column.attrs}
-                  readonly={cellReadonly}
-                  required={info.required}
-                  invalid={false}
-                  mode="list"
-                  record={{ model: field.relation ?? "", id: row.id || null, values: row, scope }}
-                  subviews={{}}
-                  domain={[]}
-                  context={{}}
-                  onChange={(next: unknown) => update(row, { [column.attrs.name]: next })}
-                />
-              );
-            },
-          };
-        })}
-      />
-    </div>
   );
 }
 

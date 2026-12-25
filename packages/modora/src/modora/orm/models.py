@@ -2127,9 +2127,8 @@ class BaseModel(ClientMethods):
     ) -> tuple[Any, ...]:
         """The new value of x2many ``field`` on in-memory record ``self`` after ``commands``."""
         comodel = self.env[field.comodel_name]
-        cache = self.env.transaction.cache.get(field, {})
-        id_ = self._ids[0] if self._ids else None
-        ids = list(cache.get(id_, ())) if id_ is not None else []
+        # a record edited in a form: the commands change the lines it has in the database
+        ids: list[Any] = list(self[field.name]._ids) if self._ids else []
         inverse = field.inverse_name if field.type == "one2many" else None
         for op, rid, payload in commands:
             if op == "create":
@@ -2163,13 +2162,20 @@ class BaseModel(ClientMethods):
         values: Mapping[str, Any],
         field_names: str | Sequence[str],
         fields_spec: Sequence[str] | None = None,
+        parent: Mapping[str, Any] | None = None,
     ) -> dict[str, Any]:
         """Simulate editing a form.
 
         ``values`` are the form's current values, ``field_names`` the fields the user just
-        changed (empty for a new form, which then gets defaults). Returns
-        ``{"value": {changed fields}, "warnings": [...]}`` for the fields in ``fields_spec``;
+        changed (empty for a new form, which then gets defaults, and to ask what else unsaved
+        ``values`` of a record change). Returns
+        ``{"value": {changed fields}, "warnings": [...]}`` for the fields in ``fields_spec``
+        (read-only ones also unchanged, when ``values`` does not tell what the form shows);
         rows of a One2many that do not exist yet are given by their values, others by id.
+
+        ``parent`` is the record a line is edited in, when its changes are not saved yet:
+        ``{"field": the line's Many2one to it, "id": its id or None, "values": its changes}``,
+        with a ``parent`` of its own when it is a line itself.
         """
         if isinstance(field_names, str):
             field_names = [field_names] if field_names else []
@@ -2180,8 +2186,14 @@ class BaseModel(ClientMethods):
         start = dict(values)
         if not field_names and origin is None:
             start = {**self.default_get([n for n in self._fields if n not in values]), **start}
+        if parent is not None:
+            holder = self._holding(parent)
+            start[parent["field"]] = holder
+            names = [name for name in names if name != parent["field"]]
         # the form as the client knew it, then the user's change on top of it
         record = self.new({k: v for k, v in start.items() if k not in field_names}, origin=origin)
+        if parent is not None:
+            record._join_lines(self._fields[parent["field"]])
 
         def snapshot() -> dict[str, Any]:
             result = {}
@@ -2197,19 +2209,60 @@ class BaseModel(ClientMethods):
         if changes:
             record._update_new_records(changes)
         warnings: list[Any] = []
-        changed = list(field_names) or list(start)
+        # a new form: also what its defaults change; a record with unsaved values: nothing more
+        changed = list(field_names) or (list(start) if origin is None else [])
         for name in changed:
             for method_name in self.pool.onchange_methods.get(self._name, {}).get(name, ()):
                 result = getattr(record, method_name)()
                 if isinstance(result, Mapping) and result.get("warning"):
                     warnings.append(result["warning"])
         after = snapshot()
-        value = {
-            name: after[name] for name in after if name not in before or before[name] != after[name]
-        }
+
+        def news(name: str) -> bool:
+            # computed fields always: the form does not send what it shows of them, which may
+            # come from a change taken back since
+            field = self._fields[name]
+            unsent = (
+                field.readonly and name not in start and field.type not in ("one2many", "many2many")
+            )
+            return unsent or name not in before or before[name] != after[name]
+
+        value = {name: after[name] for name in after if news(name)}
         for name in field_names:
             value.pop(name, None)
         return {"value": value, "warnings": warnings}
+
+    def _holding(self, parent: Mapping[str, Any]) -> BaseModel:
+        """The in-memory record that ``parent`` of :meth:`onchange` describes."""
+        field = self._fields.get(str(parent.get("field")))
+        if field is None or field.type != "many2one":
+            raise ValueError(f"the parent of a line of {self._name} is given by a Many2one field")
+        comodel = self.env[field.comodel_name]
+        values = dict(parent.get("values") or {})
+        if parent.get("parent") is not None:
+            values[parent["parent"]["field"]] = comodel._holding(parent["parent"])
+        origin = comodel.browse(parent["id"]) if parent.get("id") else None
+        return comodel.new(values, origin=origin)
+
+    def _join_lines(self, field: f.Field[Any]) -> None:
+        """Put this in-memory line among those of the record its Many2one ``field`` holds: in
+        the place of the line it is a new version of, or after them."""
+        holder = self[field.name]
+        (id_,) = self._ids
+        origin = getattr(id_, "origin", None)
+        for many in self.pool.inverse_one2many.get(field, ()):
+            known = [line for line in holder[many.name]._ids if line is not id_]
+            place = next(
+                (i for i, line in enumerate(known)
+                 if origin is not None and getattr(line, "origin", line) == origin), None
+            )  # fmt: skip
+            if place is None:
+                known.append(id_)
+            else:
+                known[place] = id_
+            lines = tuple(known)
+            self.env.transaction.cache[many][holder._ids[0]] = lines
+            holder._modified([many.name])
 
     # ================================================================ transient models
     @api.private

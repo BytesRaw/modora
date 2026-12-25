@@ -49,6 +49,12 @@ def test_onchanges(env):
         ["state_id"],
     )
     assert result["value"] == {"state_id": None}
+    # a company is its own group: by its id once it has one, which is not that of the draft
+    values = {"name": "Quay", "is_company": True}
+    result = env["contact.contact"].onchange(values, ["is_company"], ["root_company_id"])
+    assert result["value"] == {"root_company_id": None}
+    result = company.onchange(values, ["name"], ["root_company_id"])
+    assert result["value"] == {"root_company_id": company.id}
 
 
 def test_company_cannot_belong_to_itself(env):

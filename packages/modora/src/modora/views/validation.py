@@ -61,11 +61,12 @@ _NAMED = {
 }
 
 _ATTRS: dict[str, set[str]] = {
-    "list": {"string", "editable", "default_order", "create", "delete", "limit", "class"},
-    "form": {"string", "create", "edit", "delete", "class", "settings"},
+    "list": {"string", "editable", "default_order", "create", "delete", "limit", "class",
+             "parent"},
+    "form": {"string", "create", "edit", "delete", "class", "settings", "parent"},
     "search": {"string"},
     "kanban": {"string", "default_group_by", "default_order", "quick_create", "create", "limit",
-               "progress", "sum", "class"},
+               "progress", "sum", "class", "parent"},
     "pivot": {"string", "default_order"},
     "graph": {"string", "type", "stacked", "cumulative"},
     "calendar": {"string", "date_start", "date_stop", "all_day", "color", "mode", "create",
@@ -196,6 +197,11 @@ class _Validator:
         if arch.tag != view_type:
             raise self.fail(path, f"a {view_type} view must start with <{view_type}>")
         self.attributes(arch, view_type, model, path)
+        if (parent := arch.attrs.get("parent")) is not None:
+            holder = self.parent_model or model.pool.models.get(parent)
+            if holder is None or holder._name != parent:
+                raise self.fail(path, f"parent: the lines are not of a record of {parent!r}")
+            self.parent_model = holder  # a view of its own whose records are lines
         names: dict[tuple[str, str], str] = {}
         for child in arch.children:
             self.node(child, arch, model, view_type, f"{path} > {_label(child)}", names)
@@ -283,7 +289,11 @@ class _Validator:
         for name in variables(tree):
             if name.startswith("parent."):
                 if self.parent_model is None:
-                    raise self.fail(path, f"{attr}: parent.* is only known in subviews")
+                    raise self.fail(
+                        path,
+                        f"{attr}: parent.* is only known in "
+                        "subviews, and in views that say of what: parent=<model>",
+                    )
                 self.field(self.parent_model, name[7:], path)
             elif name in ("uid", "today") or (name == "self" and view_type == "search"):
                 continue

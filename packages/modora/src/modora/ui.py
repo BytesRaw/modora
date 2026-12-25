@@ -155,7 +155,8 @@ def list(*children: Node, **attrs: Any) -> Node:
     """A list view: ``field`` columns and ``button`` actions on each row.
 
     Attributes: ``string``, ``editable`` (``"top"``/``"bottom"``: edit rows in place),
-    ``default_order``, ``create``, ``delete``, ``limit``.
+    ``default_order``, ``create``, ``delete``, ``limit``, ``parent`` (for a view of lines: the
+    model of the records that have them, so conditions may use ``parent.<field>``).
     """
     return Node("list", attrs, children)
 
@@ -166,7 +167,8 @@ def form(*children: Node, **attrs: Any) -> Node:
     Attributes: ``string`` (the title of a new record, by default "New"), ``create`` (``False``:
     a new record has no save bar, only the form's own buttons), ``edit``, ``delete``,
     ``settings`` (a settings page: always a new record of a transient model, applied by its ``execute`` method on save, with
-    the sheet's titled groups as sections).
+    the sheet's titled groups as sections) and ``parent`` (the form of a line: the model of the
+    record it is in, so conditions may use ``parent.<field>``; opened alone they see nothing).
     """
     return Node("form", attrs, children)
 

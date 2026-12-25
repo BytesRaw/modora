@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import type { ArchNode, FieldInfo, Fields } from "@modora/core";
+import type { Action, ArchNode, FieldInfo, Fields } from "@modora/core";
 import type { Scope } from "@modora/expr";
 
 /** A row of an x2many value being edited: read values plus the client's change state. */
@@ -8,7 +8,32 @@ export interface Row {
   /** Stable key for new rows (their id is 0). */
   __key?: string;
   __state?: "new" | "changed" | "removed";
+  /** The fields edited since the row was read: only these are saved (without it, all are). */
+  __changes?: string[];
+  /** The row has the values its form shows, not only those of the list. */
+  __form?: boolean;
   [field: string]: any;
+}
+
+/** The record a line is edited in, as `onchange` takes it: `field` is the line's Many2one to
+ * it, `values` its changes that are not saved yet. */
+export interface LineParent {
+  field: string;
+  id: number | null;
+  values: Record<string, unknown>;
+  parent?: LineParent;
+}
+
+/** What a form lets the widgets of its lines do. */
+export interface RecordLink {
+  /** The form's record is a line itself, of this one. */
+  parent?: LineParent;
+  /** Something that changes the record is on its way: a save waits for it. */
+  pending: (work: Promise<unknown>) => void;
+  /** Read the saved record again (what the user edited stays). */
+  reload: () => Promise<void>;
+  /** Open what a button of a line answers. */
+  onAction?: (action: Action | string) => unknown;
 }
 
 export interface RecordData {
@@ -17,6 +42,8 @@ export interface RecordData {
   values: Record<string, any>;
   /** Expression scope of the record (normalized values, context, uid, today). */
   scope: Scope;
+  /** The form that shows the record, if one does. */
+  link?: RecordLink;
 }
 
 /** What every field widget receives (`registry.fields.add(name, Widget)`). */

@@ -11,9 +11,17 @@ public APIs and a patch version (0.x.y) only fixes bugs.
   (`views={"list": "shop.line_list"}`) beside those written in place, and `mode="list,kanban"` says
   which show. Without either it has the related model's own views, where it used to show only a
   number of records. `get_views` returns them all in one call.
+- **A line in its form** (P19.3): a line opens in the form of its model, over the form of its
+  record, with its tabs, conditions and lines of its own. Nothing is written until the record is
+  saved, in one call. A stored view of lines may use `parent.<field>` once it names the model
+  (`ui.form(..., parent="shop.order")`), and `onchange` takes the unsaved `parent` of a line.
+- Order lines of the shop have a form with notes and planned deliveries (`shop.delivery`).
 
 ### Changed
 - A Many2many field with a list and no `widget` shows that list; it used to show tags.
+- A list of lines without `editable` opens its lines in their form; it used to edit them in place
+  like the others. Add `editable="bottom"` to keep that.
+- Only the fields of a line that were changed are written, where all its columns used to be.
 - **Buttons wait for their call** (P19.1): a button of a form, a related-record button and a button
   on a card show that they are running, and take no other click until the call has ended, whether it
   succeeded or failed. The form's other buttons, Save and the pager wait with them.
@@ -22,6 +30,10 @@ public APIs and a patch version (0.x.y) only fixes bugs.
 - Buttons in a settings page did nothing: *Send a test email* sends it, and shows the result.
 - A button pressed on a record that was not saved yet left the form with the values of a new record;
   it now shows the record it saved.
+- The line's `onchange` runs when it is edited in place, and the totals of its record follow before
+  it is saved. They stayed as they were until the save.
+- A computed field goes back to its value when the change it came from is taken back.
+- A line added in place has the defaults of its yes/no fields.
 - A button on a kanban card says what went wrong, and the board shows what it changed.
 
 ## [0.2.0] - 2026-12-24

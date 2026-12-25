@@ -42,7 +42,8 @@ if (pgUrl) {
   const separator = pgUrl.includes("?") ? "&" : "?";
   db = `${pgUrl}${separator}options=-csearch_path%3D${process.env.MODORA_E2E_SCHEMA_READY}`;
 } else {
-  db = `sqlite:///${join(temporary("modora-e2e-"), "e2e.db")}`;
+  // one folder for the run: the workers read this file too
+  db = `sqlite:///${join((process.env.MODORA_E2E_FOLDER ??= temporary("modora-e2e-")), "e2e.db")}`;
 }
 const modora = "uv run --project .. modora";
 // emails go to files in a temporary data folder, which the tests may read, and answers to them

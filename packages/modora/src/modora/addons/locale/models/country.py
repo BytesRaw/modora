@@ -41,7 +41,8 @@ class Country(models.Model):
                 ui.notebook(
                     ui.page("States",
                             ui.field("state_ids", ui.list(ui.field("name"), ui.field("code"),
-                                                          ui.field("type")), nolabel=True),
+                                                          ui.field("type"), editable="bottom"),
+                                     nolabel=True),
                             name="states"),
                 ),
             )

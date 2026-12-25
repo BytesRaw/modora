@@ -3,7 +3,7 @@
 
 import { type ArchNode, type Fields, registry } from "@modora/core";
 import { evalAttr, evalFlag, type Scope } from "@modora/expr";
-import { type FieldProps, showsLines, widgetFor } from "@modora/fields";
+import { type FieldProps, type RecordLink, showsLines, widgetFor } from "@modora/fields";
 import { type ComponentType, useSyncExternalStore } from "react";
 import { subviewsOf } from "./arch";
 
@@ -22,6 +22,9 @@ export function Field(props: {
   scope: Scope;
   mode: "form" | "list" | "kanban";
   readonly?: boolean;
+  invalid?: boolean;
+  /** What the form around the field does for the lines in it. */
+  link?: RecordLink;
   onChange?: (name: string, value: unknown) => void;
 }) {
   useWidgets();
@@ -43,8 +46,9 @@ export function Field(props: {
       attrs={node.attrs}
       readonly={readonly}
       required={required}
+      invalid={props.invalid}
       mode={props.mode}
-      record={{ model: props.model, id: props.id, values, scope }}
+      record={{ model: props.model, id: props.id, values, scope, link: props.link }}
       onChange={(value: unknown) => onChange?.(name, value)}
       domain={Array.isArray(domain) ? domain : []}
       context={context && typeof context === "object" && !Array.isArray(context) ? (context as Record<string, unknown>) : {}}

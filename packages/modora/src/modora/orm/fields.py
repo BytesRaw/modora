@@ -1193,7 +1193,11 @@ class Many2one(_Relational):
         )
 
     def convert_to_read(self, value: Any, record: BaseModel) -> Any:
-        return value.id if value else None
+        if not value:
+            return None
+        id_ = value.id
+        # a record in memory has no id to tell: the one it was made from, if any
+        return id_ if type(id_) is int else getattr(id_, "origin", None)
 
     def convert_to_write(self, value: Any, record: BaseModel) -> Any:
         return value.id if value else None

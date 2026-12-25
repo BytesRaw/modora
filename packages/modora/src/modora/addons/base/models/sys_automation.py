@@ -313,6 +313,7 @@ class SysAutomationRule(models.Model):
                         ui.field("method", invisible="kind != 'call_method'"),
                         ui.field("webhook_id", invisible="kind != 'webhook'"),
                         ui.field("script_id", invisible="kind != 'script'"),
+                        editable="bottom",
                     )), name="actions"),
                     ui.page("Runs", ui.field("run_ids", ui.list(
                         ui.field("create_date", string="Date"), ui.field("state", widget="badge"),

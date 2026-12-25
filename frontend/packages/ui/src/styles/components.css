@@ -1835,6 +1835,16 @@ textarea.md-input-control {
   width: 44px;
   padding: 0;
 }
+.md-record-table .md-col-actions-2 {
+  width: 84px;
+}
+.md-record-table td.md-col-actions {
+  text-align: right;
+  white-space: nowrap;
+}
+.md-record-table .md-row-opens {
+  cursor: pointer;
+}
 .md-record-table .md-row-remove {
   opacity: 0;
 }
@@ -2240,6 +2250,44 @@ button.md-relation-link {
 .md-record-dialog .md-sheet {
   box-shadow: none;
   margin: 0;
+}
+
+/* a line in its form, over the form of its record */
+.md-contents {
+  display: contents;
+}
+.md-line-actions {
+  position: sticky;
+  z-index: 3;
+  bottom: -16px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--md-space-2);
+  margin: var(--md-space-3) -24px -16px;
+  padding: 10px 24px 16px;
+  border-radius: 0 0 var(--md-radius-2xl) var(--md-radius-2xl);
+  background: linear-gradient(transparent, var(--md-surface) 12px);
+}
+.md-line-actions .md-line-remove {
+  margin-right: auto;
+}
+@media (max-width: 600px) {
+  .md-line-dialog.md-modal-dialog {
+    inset: 0;
+    max-height: none;
+    border-radius: 0;
+  }
+  .md-line-dialog .md-line-form {
+    display: flex;
+    flex-direction: column;
+    min-height: 100%;
+  }
+  .md-line-actions {
+    margin: auto -18px -16px;
+    border-radius: 0;
+    padding: 12px 18px calc(16px + env(safe-area-inset-bottom));
+  }
 }
 
 /* ================================================================ toggle bar */

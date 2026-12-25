@@ -69,7 +69,7 @@ export interface FormViewProps {
   embedded?: boolean;
 }
 
-interface Ctx {
+export interface Ctx {
   props: FormViewProps;
   record: FormRecord;
   /** The user may not change this record, or the view does not let anyone. */
@@ -81,6 +81,8 @@ interface Ctx {
   running: ArchNode | null;
   /** Something runs or is being saved: no button takes a click. */
   waiting: boolean;
+  /** Fields that have to be filled in. */
+  missing?: Set<string>;
   /** The head of the sheet: the record's title and its related-record buttons. */
   head?: ReactNode;
 }
@@ -107,7 +109,7 @@ function ViewButton({ node, ctx, fallback }: { node: ArchNode; ctx: Ctx; fallbac
 }
 
 /** The related-record buttons of a form (`stat_buttons`): an icon, a count and a label. */
-function StatButtons({ node, ctx }: { node: ArchNode; ctx: Ctx }) {
+export function StatButtons({ node, ctx }: { node: ArchNode; ctx: Ctx }) {
   const { record } = ctx;
   if (evalFlag(node.attrs.invisible, record.scope)) return null;
   const shown = node.children.filter((child) => child.tag === "stat_button" && !evalFlag(child.attrs.invisible, record.scope));
@@ -135,7 +137,7 @@ function StatButtons({ node, ctx }: { node: ArchNode; ctx: Ctx }) {
 }
 
 /** The `stat_buttons` node of a form's sheet, if any. */
-function statButtonsOf(arch: ArchNode): ArchNode | undefined {
+export function statButtonsOf(arch: ArchNode): ArchNode | undefined {
   const sheet = arch.children.find((node) => node.tag === "sheet");
   return sheet?.children.find((node) => node.tag === "stat_buttons");
 }
@@ -212,6 +214,8 @@ function renderField(node: ArchNode, ctx: Ctx) {
       scope={record.scope}
       mode="form"
       readonly={ctx.readonly}
+      invalid={ctx.missing?.has(name)}
+      link={{ ...record.link, onAction: props.onAction }}
       onChange={record.update}
     />
   );
@@ -290,7 +294,7 @@ function Notebook({ node, ctx }: { node: ArchNode; ctx: Ctx }) {
   );
 }
 
-function renderNode(node: ArchNode, ctx: Ctx, key: number): ReactNode {
+export function renderNode(node: ArchNode, ctx: Ctx, key: number): ReactNode {
   if (evalFlag(node.attrs.invisible, ctx.record.scope)) return null;
   switch (node.tag) {
     case "field":
@@ -419,7 +423,7 @@ function SettingsForm(props: FormViewProps) {
 /** The question a button's `confirm` text asks: "Question? What follows." is split into the
  * title and the message; a plain statement becomes the message under "<Label>?". Words of
  * destruction (deleted, erased, cannot be undone) make it a danger question. */
-function buttonQuestion(node: ArchNode): ConfirmOptions {
+export function buttonQuestion(node: ArchNode): ConfirmOptions {
   const text = String(node.attrs.confirm).trim();
   const label = String(node.attrs.string ?? "Confirm");
   const ask = text.indexOf("?");

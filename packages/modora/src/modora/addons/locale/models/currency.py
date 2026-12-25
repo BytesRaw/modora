@@ -191,8 +191,8 @@ class Currency(models.Model):
                 ),
                 ui.notebook(
                     ui.page("Rates",
-                            ui.field("rate_ids", ui.list(ui.field("date"), ui.field("rate")),
-                                     nolabel=True),
+                            ui.field("rate_ids", ui.list(ui.field("date"), ui.field("rate"),
+                                                         editable="bottom"), nolabel=True),
                             name="rates"),
                 ),
             )

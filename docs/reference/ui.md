@@ -66,6 +66,7 @@ library.book_form: form > sheet > group[main] > field[nope]: library.book has no
 | `default_order` | Order of the rows: `"date desc, id desc"`. |
 | `create`, `delete` | `False` hides the buttons. |
 | `limit` | Records per page (default 80). |
+| `parent` | For a stored view of lines: the model of the records that have them, for conditions on `parent.<field>`. |
 
 In a list, a `field` also takes `sum` or `avg` (the label of a total under the column),
 `optional` (`"show"` or `"hide"`: the user may toggle the column) and `column_invisible` (an
@@ -323,8 +324,13 @@ floats at the bottom while there are unsaved changes.
 * **`mode`** says which of `list` and `kanban` show the records, the first at once:
   `mode="list,kanban"`. Without it, the list.
 * A One2many, and a Many2many with views or a `mode`, shows its records as lines; another
-  Many2many shows tags. A view in place may use `parent.<field>`, a named one may not: it is
-  also opened alone.
+  Many2many shows tags. A view in place may use `parent.<field>`; one that is stored may too
+  once it says whose lines it shows, `ui.form(..., parent="library.member")`. Opened alone, it
+  has no parent: `parent.<field>` is then empty.
+* **A line opens in its form**, over the form of its record (a page of its own on phones): with a
+  click on the row, or, when the list has `editable`, with the button at the end of the row. A
+  model without a form gets one with the list's columns. The form may have tabs, conditions and
+  lines of its own. What is changed there is kept with the record, and saved or discarded with it.
 * **`domain`** limits the records offered by a relational field; **`context`** is passed to
   the calls it makes (`{"default_author_id": …}` sets defaults of records created from it).
 * **`options`** is an object of widget settings (below).
@@ -444,7 +450,7 @@ A field is shown by the widget named in `widget=`, else by the one for its type.
 | `many2one` | Many2one: search while typing; create the typed name, create and edit it in a dialog, search more in a dialog; open the record in a dialog | `no_create: true` leaves out creating, `no_quick_create: true` only the one-step "Create", `no_open: true` the open button |
 | `many2one_avatar` | Many2one with the record's picture, or its initials | `image`: the comodel's image field (without it, initials only) |
 | `many2many_tags` (default for Many2many) | Many2many as tags: search, create and search more as for `many2one`; Backspace in the empty input removes the last tag | `color_field`: the comodel's Integer field holding each tag's colour |
-| `one2many`, `many2many_list` | x2many as an inline list (its `ui.list` subview); with a `handle` column, lines are moved by dragging (mouse or touch) or with the keyboard (Space lifts a line, the arrow keys move it, Space drops it; Alt+arrow moves it at once) | |
+| `one2many`, `many2many_list` | x2many as a list of lines (its `ui.list` subview), edited in place with `editable` and else in their form; with a `handle` column, lines are moved by dragging (mouse or touch) or with the keyboard (Space lifts a line, the arrow keys move it, Space drops it; Alt+arrow moves it at once) | |
 | `statusbar` | Selection, in a form header | `visible`: the keys to show; `clickable: true` lets the user change the state |
 | `badge` | Selection or Char, as a coloured badge | |
 | `priority` | Selection or Integer, as stars | `max` for an Integer (default 3) |

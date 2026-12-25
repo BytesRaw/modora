@@ -67,11 +67,25 @@ class BasketLine(models.Model):
     quantity = fields.Float(default=1)
     price = fields.Float()
     amount = fields.Float(compute="_compute_amount", store=True)
+    label = fields.Char(compute="_compute_label")
+    part_ids = fields.One2many("cat.basket.part", "line_id")
+    weight = fields.Float(compute="_compute_weight")
 
     @api.depends("quantity", "price")
     def _compute_amount(self):
         for line in self:
             line.amount = line.quantity * line.price
+
+    @api.depends("basket_id.name", "basket_id.line_ids", "quantity")
+    def _compute_label(self):
+        for line in self:
+            count = len(line.basket_id.line_ids)
+            line.label = f"{line.basket_id.name or ''}/{count} x{line.quantity:g}"
+
+    @api.depends("part_ids.weight")
+    def _compute_weight(self):
+        for line in self:
+            line.weight = sum(line.part_ids.mapped("weight"))
 
     @api.onchange("product_id")
     def _onchange_product(self):
@@ -79,9 +93,22 @@ class BasketLine(models.Model):
             self.price = self.product_id.price
 
 
+class BasketPart(models.Model):
+    _name = "cat.basket.part"
+
+    line_id = fields.Many2one("cat.basket.line", ondelete="cascade")
+    weight = fields.Float()
+    basket = fields.Char(compute="_compute_basket")
+
+    @api.depends("line_id.basket_id.name")
+    def _compute_basket(self):
+        for part in self:
+            part.basket = part.line_id.basket_id.name
+
+
 @pytest.fixture
 def cenv(make_registry):
-    registry = make_registry(Product, Basket, BasketLine)
+    registry = make_registry(Product, Basket, BasketLine, BasketPart)
     cr = registry.cursor()
     try:
         yield Environment(cr, 1, {}, su=True)
@@ -174,6 +201,65 @@ def test_onchange_gives_the_rows_of_defaults(cenv):
         "line_ids": [{"product_id": pen.id, "quantity": 2, "price": 3, "amount": 6}],
         "total": 6,
     }
+
+
+def test_onchange_sees_every_line(cenv):
+    """Only the lines the user touched are sent: the others come from the record."""
+    basket = cenv["cat.basket"].create(
+        {"line_ids": [Command.create({"quantity": n, "price": 10}) for n in (1, 2, 3)]}
+    )
+    first, second, third = basket.line_ids.ids
+    changes = [
+        Command.update(second, {"quantity": 5}),
+        Command.delete(third),
+        Command.create({"quantity": 1, "price": 7}),
+    ]
+    assert basket.onchange({"line_ids": changes}, "line_ids", ["total"])["value"] == {"total": 67}
+    # lines changed before count too when another field changes
+    result = basket.onchange({"line_ids": changes, "name": "B"}, "name", ["total"])
+    assert result["value"] == {"total": 67}
+    # a change taken back: the total of the form is that of the record again
+    result = basket.onchange(
+        {"line_ids": [Command.set([first, second, third])]}, "line_ids", ["total"]
+    )
+    assert result["value"] == {"total": 60}
+    assert basket.new({"line_ids": changes}, origin=basket).total == 67
+    assert basket.line_ids.ids == [first, second, third]
+
+
+def test_onchange_of_a_line_knows_its_unsaved_parent(cenv):
+    basket = cenv["cat.basket"].create(
+        {"name": "Old", "line_ids": [Command.create({"quantity": 1, "price": 10})]}
+    )
+    line = basket.line_ids
+    names = ["label", "amount", "basket_id"]
+    parent = {
+        "field": "basket_id",
+        "id": basket.id,
+        "values": {"name": "New", "line_ids": [Command.create({"quantity": 9, "price": 1})]},
+    }
+    # a saved line of a saved parent with changes that are not saved
+    found = line.onchange({"quantity": 3}, "quantity", names, parent)["value"]
+    assert found == {"label": "New/2 x3", "amount": 30}
+    # a new line, of a parent that does not exist yet
+    fresh = {"field": "basket_id", "id": None, "values": {"name": "Fresh"}}
+    found = line.browse().onchange({}, [], names, fresh)["value"]
+    assert found == {"label": "Fresh/1 x1", "amount": 0}
+    # a line of a line
+    part = cenv["cat.basket.part"].onchange(
+        {"weight": 2}, "weight", ["basket"],
+        {"field": "line_id", "id": line.id, "values": {}, "parent": parent},
+    )  # fmt: skip
+    assert part["value"] == {"basket": "New"}
+    part = cenv["cat.basket.part"].onchange(
+        {}, [], ["basket"], {"field": "line_id", "id": None, "values": {}, "parent": parent}
+    )
+    assert part["value"] == {"basket": "New"}
+    weights = [Command.create({"weight": 2}), Command.create({"weight": 3})]
+    found = line.onchange({"part_ids": weights}, "part_ids", ["weight"], parent)["value"]
+    assert found == {"weight": 5}
+    with pytest.raises(ValueError, match="parent"):
+        line.onchange({}, [], names, {"field": "quantity", "values": {}})
 
 
 def test_onchange_existing_record(cenv):

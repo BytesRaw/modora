@@ -131,10 +131,30 @@ export function toWrite(value: unknown, type: string, comodel: Fields | undefine
   return value === undefined ? false : value;
 }
 
+/** The fields `names` of a record's values as `write()` takes them; those that are computed
+ * or protected are left out, the server sets them. */
+export function writeValues(values: Record<string, unknown>, names: Iterable<string>, fields: Fields, models: Record<string, Fields>): Record<string, unknown> {
+  const result: Record<string, unknown> = {};
+  for (const name of names) {
+    const info = fields[name];
+    if (!info || info.readonly || name === "id" || name === "display_name") continue;
+    result[name] = toWrite(values[name], info.type, models[info.relation ?? ""], models);
+  }
+  return result;
+}
+
+/** The unsaved values of a record for `onchange` after a change of `changed`: lines of a saved
+ * one that were not touched are left out, the server has them. */
+export function unsavedValues(id: number | null, values: Record<string, unknown>, names: string[], fields: Fields, models: Record<string, Fields>, changed?: string): Record<string, unknown> {
+  const sent = (name: string) => fields[name]?.type !== "one2many" || name === changed || (values[name] as Row[] | undefined)?.some((row) => row?.__state);
+  return writeValues(values, id ? names.filter(sent) : names, fields, models);
+}
+
 function rowValues(row: Row, fields: Fields | undefined, models: Record<string, Fields>) {
   const values: Record<string, unknown> = {};
   for (const [name, value] of Object.entries(row)) {
     if (name === "id" || name.startsWith("__") || name === "display_name") continue;
+    if (row.__state === "changed" && row.__changes && !row.__changes.includes(name)) continue;
     const info = fields?.[name];
     if (!info || info.readonly) continue;
     // a column left empty on a new row: the server's default, if it has one

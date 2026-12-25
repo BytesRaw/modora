@@ -264,6 +264,16 @@ def test_expressions(registry: Registry) -> None:
     fails(registry, ui.form(ui.field("name", invisible="state ==")), "invisible: invalid expr")
     fails(registry, ui.form(ui.field("name", invisible="nope")), "shop.order has no field 'nope'")
     fails(registry, ui.form(ui.field("name", invisible="parent.x")), "only known in subviews")
+    # a view of lines that stands alone names the model that has them
+    lines = registry.models["shop.order.line"]
+    condition = ui.field("product", readonly="parent.state == 'done'")
+    validate(ui.form(condition, parent="shop.order"), lines)
+    with pytest.raises(ViewError, match="has no field 'nope'"):
+        validate(ui.form(ui.field("product", invisible="parent.nope"), parent="shop.order"), lines)
+    with pytest.raises(ViewError, match="the lines are not of a record"):
+        validate(ui.form(condition, parent="shop.nope"), lines)
+    fails(registry, ui.form(ui.field("line_ids", ui.list(condition, parent="shop.order.line"))),
+          "the lines are not of a record")  # fmt: skip
     fails(
         registry,
         ui.form(ui.field("line_ids", ui.list(ui.field("product", invisible="parent.nope")))),

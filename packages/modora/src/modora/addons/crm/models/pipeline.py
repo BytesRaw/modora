@@ -126,6 +126,7 @@ class CrmPipeline(models.Model):
             ui.notebook(ui.page("Stages", ui.field("stage_ids", ui.list(
                 ui.field("sequence", widget="handle"), ui.field("name"), ui.field("kind"),
                 ui.field("probability"), ui.field("forecast_category"), ui.field("stale_days"),
+                editable="bottom",
             ), nolabel=True), name="stages")),
         ))  # fmt: skip
 

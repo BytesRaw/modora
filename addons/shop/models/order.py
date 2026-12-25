@@ -334,9 +334,42 @@ class ShopOrderLine(models.Model):
         compute="_compute_subtotal", store=True, currency_field="currency_id"
     )
 
+    note = fields.Text(string="Notes")
+    delivery_ids = fields.One2many("shop.delivery", "line_id", string="Deliveries", copy=False)
+    quantity_unplanned = fields.Float(string="Not planned yet", digits=(16, 2),
+                                      compute="_compute_quantity_unplanned")  # fmt: skip
+
     _quantity_positive = models.Constraint("quantity >= 0", "The quantity cannot be negative.")
 
     @api.depends("quantity", "price")
     def _compute_subtotal(self) -> None:
         for line in self:
             line.subtotal = (line.quantity or 0.0) * (line.price or 0.0)
+
+    @api.depends("quantity", "delivery_ids.quantity")
+    def _compute_quantity_unplanned(self) -> None:
+        for line in self:
+            line.quantity_unplanned = line.quantity - sum(line.delivery_ids.mapped("quantity"))
+
+    @view(id="order_line_form", type="form")
+    def _view_form(self) -> Any:
+        return ui.form(
+            ui.sheet(
+                ui.group(
+                    ui.group(ui.field("product"), ui.field("quantity")),
+                    ui.group(ui.field("price"), ui.field("subtotal")),
+                ),
+                ui.notebook(
+                    ui.page("Deliveries",
+                        ui.group(ui.field("quantity_unplanned")),
+                        ui.field("delivery_ids",
+                            ui.list(ui.field("date"), ui.field("quantity"), ui.field("note"),
+                                    editable="bottom"),
+                            nolabel=True),
+                        name="deliveries", invisible="not parent.customer_id"),
+                    ui.page("Notes", ui.field("note", nolabel=True), name="notes"),
+                ),
+            ),
+            string="Order line",
+            parent="shop.order",  # for conditions on the order it is edited in
+        )  # fmt: skip

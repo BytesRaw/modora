@@ -21,7 +21,7 @@ import {
   TextField,
 } from "./basic";
 import { BinaryField, ImageField } from "./binary";
-import { Many2manyTagsField, Many2oneField, X2manyListField } from "./relational";
+import { Many2manyTagsField, Many2oneField } from "./relational";
 import { ScriptField, ScriptVersionsField } from "./script";
 import { StatusbarField } from "./status";
 import type { FieldProps } from "./types";
@@ -48,10 +48,8 @@ const builtins: Record<string, (props: FieldProps) => unknown> = {
   image: ImageField,
   many2one: Many2oneField,
   many2one_avatar: Many2oneField,
-  one2many: X2manyListField,
   many2many: Many2manyTagsField,
   many2many_tags: Many2manyTagsField,
-  many2many_list: X2manyListField,
   statusbar: StatusbarField,
   badge: BadgeField,
   priority: PriorityField,

@@ -16,6 +16,7 @@ export * from "./form";
 export * from "./graph";
 export * from "./kanban";
 export * from "./list";
+export * from "./lines";
 export * from "./pivot";
 export * from "./record";
 export * from "./search";

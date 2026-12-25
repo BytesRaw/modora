@@ -6,7 +6,7 @@
 
 import { type KeyboardEvent, type PointerEvent, type ReactNode, useRef, useState } from "react";
 import { cx } from "./cx";
-import { GripIcon, PlusIcon, TrashIcon } from "./icons";
+import { ExternalIcon, GripIcon, PlusIcon, TrashIcon } from "./icons";
 
 export interface Column<R> {
   key: string;
@@ -24,6 +24,9 @@ export interface RecordTableProps<R> {
   /** Rows can be reordered: called with the row's old and new index. */
   onMove?: (from: number, to: number) => void;
   onRemove?: (row: R, index: number) => void;
+  /** Rows open: from a button at their end, with `openRow` also by a click anywhere. */
+  onOpen?: (row: R, index: number) => void;
+  openRow?: boolean;
   onAdd?: () => void;
   addLabel?: string;
   readOnly?: boolean;
@@ -40,6 +43,8 @@ export function RecordTable<R>({
   columns,
   onMove,
   onRemove,
+  onOpen,
+  openRow = false,
   onAdd,
   addLabel = "Add a line",
   readOnly = false,
@@ -52,6 +57,7 @@ export function RecordTable<R>({
   const [target, setTarget] = useState<number | null>(null);
   const [announce, setAnnounce] = useState("");
   const movable = Boolean(onMove) && !readOnly;
+  const removable = Boolean(onRemove) && !readOnly;
 
   const rowAt = (clientY: number): number => {
     const items = Array.from(body.current?.querySelectorAll<HTMLTableRowElement>(":scope > tr") ?? []);
@@ -80,14 +86,15 @@ export function RecordTable<R>({
                 {column.header}
               </th>
             ))}
-            {onRemove && !readOnly ? <th className="md-col-actions" aria-label="Actions" /> : null}
+            {removable || onOpen ? <th className={cx("md-col-actions", removable && onOpen && "md-col-actions-2")} aria-label="Actions" /> : null}
           </tr>
         </thead>
         <tbody ref={body}>
           {rows.map((row, index) => (
             <tr
               key={rowKey(row)}
-              className={cx(dragging === index && "md-row-moving", target === index && dragging !== null && dragging !== index && "md-row-target")}
+              onClick={onOpen && openRow ? (event) => !(event.target as HTMLElement).closest("a, button, input, .md-col-handle, .md-col-actions") && onOpen(row, index) : undefined}
+              className={cx(onOpen && openRow && "md-row-opens", dragging === index && "md-row-moving", target === index && dragging !== null && dragging !== index && "md-row-target")}
             >
               {movable ? (
                 <td className="md-col-handle">
@@ -117,17 +124,24 @@ export function RecordTable<R>({
                   {column.cell(row, index)}
                 </td>
               ))}
-              {onRemove && !readOnly ? (
+              {removable || onOpen ? (
                 <td className="md-col-actions">
-                  <button
-                    type="button"
-                    className="md-icon-btn md-icon-btn-danger md-row-remove"
-                    aria-label={`Delete ${rowName} ${index + 1}`}
-                    title="Delete"
-                    onClick={() => onRemove(row, index)}
-                  >
-                    <TrashIcon size={18} />
-                  </button>
+                  {onOpen ? (
+                    <button type="button" className="md-icon-btn md-row-opener" aria-label={`Open ${rowName} ${index + 1}`} title="Open" onClick={() => onOpen(row, index)}>
+                      <ExternalIcon size={18} />
+                    </button>
+                  ) : null}
+                  {removable ? (
+                    <button
+                      type="button"
+                      className="md-icon-btn md-icon-btn-danger md-row-remove"
+                      aria-label={`Delete ${rowName} ${index + 1}`}
+                      title="Delete"
+                      onClick={() => onRemove?.(row, index)}
+                    >
+                      <TrashIcon size={18} />
+                    </button>
+                  ) : null}
                 </td>
               ) : null}
             </tr>

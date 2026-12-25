@@ -136,7 +136,9 @@ def test_a_meeting_the_customer_accepts_shows_on_the_deal(env, people, customer)
     assert deal.next_meeting_reply == "accepted"
     # a form being edited knows them too, and a new one has none
     shown = ["meeting_count", "next_meeting", "activity_state"]
-    assert deal.onchange({"name": "Edited"}, ["name"], shown)["value"] == {}
+    assert deal.onchange({"name": "Edited"}, ["name"], shown)["value"] == {
+        "meeting_count": 1, "next_meeting": event.start, "activity_state": None,
+    }  # fmt: skip
     deal.activity_schedule("Call", fields.Date.today())
     env.invalidate_all()
     draft = env["crm.deal"].new({"name": "Edited"}, origin=deal)

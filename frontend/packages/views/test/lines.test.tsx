@@ -1,0 +1,124 @@
+// SPDX-License-Identifier: Apache-2.0
+/** Lines of a record: in their form, in place, and what of them is sent (PLAN P19.3). */
+import type { ArchNode, Fields } from "@modora/core";
+import type { Row } from "@modora/fields";
+import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+const calls: { model: string; method: string; ids?: number[]; args: any[] }[] = [];
+let answers: Record<string, unknown> = {};
+vi.mock("@modora/core", async (original) => ({
+  ...(await original<typeof import("@modora/core")>()),
+  call: vi.fn(async (model: string, method: string, { ids, args = [] }: { ids?: number[]; args?: any[] } = {}) => {
+    calls.push({ model, method, ids, args });
+    return answers[method];
+  }),
+  useSession: () => ({ uid: 2, tz: null }),
+}));
+
+const { toWrite, unsavedValues } = await import("../src/arch");
+const { missingFields } = await import("../src/line");
+const { changedRow, useLineRecord } = await import("../src/line-record");
+const { formOfList } = await import("../src/lines");
+
+const info = (type: string, extra: Record<string, unknown> = {}) =>
+  ({ type, string: type, help: null, required: false, readonly: false, store: true, sortable: true, groupable: true, ...extra }) as Fields[string];
+const node = (tag: string, attrs: Record<string, unknown> = {}, children: ArchNode[] = []): ArchNode => ({ tag, attrs, children });
+const field = (name: string, attrs: Record<string, unknown> = {}, children: ArchNode[] = []) => node("field", { name, ...attrs }, children);
+
+const PARTS: Fields = { weight: info("float") };
+const LINES: Fields = {
+  product: info("char", { string: "Product", required: true }),
+  quantity: info("float", { on_change: true }),
+  subtotal: info("float", { readonly: true }),
+  note: info("text"),
+  part_ids: info("one2many", { relation: "x.part", relation_field: "line_id" }),
+};
+const MODELS = { "x.line": LINES, "x.part": PARTS };
+const FORM = node("form", {}, [field("product"), field("quantity"), field("note"), field("part_ids", {}, [node("list", {}, [field("weight")])])]);
+const PARENT = { field: "order_id", id: 3, values: { name: "New" } };
+
+beforeEach(() => {
+  calls.length = 0;
+  answers = {};
+});
+afterEach(cleanup);
+
+const open = (row: Row) =>
+  renderHook(() =>
+    useLineRecord({ model: "x.line", row, arch: FORM, fields: LINES, models: MODELS, context: {}, shown: { product: {}, quantity: {}, subtotal: {} }, parent: PARENT, parentValues: { name: "New" } }),
+  );
+
+describe("what is sent of lines", () => {
+  it("writes only the fields of a line that were changed", () => {
+    const row: Row = { id: 4, product: "Pen", quantity: 1, note: "n" };
+    expect(toWrite([changedRow(row, { quantity: 2 }), { id: 5, product: "Ink" }], "one2many", LINES, MODELS)).toEqual([["update", 4, { quantity: 2 }]]);
+    // a row that does not say what changed is written whole, as before
+    expect(toWrite([{ ...row, __state: "changed" }], "one2many", LINES, MODELS)).toEqual([["update", 4, { product: "Pen", quantity: 1, note: "n" }]]);
+  });
+
+  it("leaves untouched lines of a saved record to the server", () => {
+    const order: Fields = { name: info("char"), line_ids: info("one2many", { relation: "x.line" }), total: info("float", { readonly: true }) };
+    const values = { name: "A", total: 5, line_ids: [{ id: 4, product: "Pen" }] as Row[] };
+    const names = Object.keys(order);
+    expect(unsavedValues(3, values, names, order, MODELS)).toEqual({ name: "A" });
+    // a change taken back is told
+    expect(unsavedValues(3, values, names, order, MODELS, "line_ids")).toEqual({ name: "A", line_ids: [["set", 0, [4]]] });
+    values.line_ids = [changedRow(values.line_ids[0], { product: "Ink" })];
+    expect(unsavedValues(3, values, names, order, MODELS)).toEqual({ name: "A", line_ids: [["update", 4, { product: "Ink" }]] });
+  });
+});
+
+describe("a line in its form", () => {
+  it("reads what the list does not show, and keeps the changes made in the list", async () => {
+    answers = {
+      read_spec: [{ id: 4, product: "Pen", quantity: 1, subtotal: 10, note: "Blue", part_ids: [{ id: 9, weight: 2 }] }],
+      onchange: { value: { subtotal: 70 } },
+    };
+    const { result } = open(changedRow({ id: 4, product: "Pen", quantity: 1, subtotal: 10 }, { quantity: 7 }));
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(result.current.values).toMatchObject({ product: "Pen", quantity: 7, subtotal: 70, note: "Blue" });
+    expect(calls.find((c) => c.method === "onchange")?.args).toEqual([{ quantity: 7 }, [], ["subtotal"], PARENT]);
+    expect(result.current.scope.parent).toEqual({ name: "New" });
+
+    act(() => result.current.update("part_ids", [changedRow({ id: 9, weight: 2 }, { weight: 3 })]));
+    const row = await result.current.finish();
+    expect(toWrite([row], "one2many", LINES, MODELS)).toEqual([["update", 4, { quantity: 7, part_ids: [["update", 9, { weight: 3 }]] }]]);
+    expect(row.note).toBe("Blue");
+  });
+
+  it("gives back the same line when it was only looked at", async () => {
+    answers = { read_spec: [{ id: 4, product: "Pen", quantity: 1, subtotal: 10, note: false, part_ids: [] }] };
+    const line: Row = { id: 4, product: "Pen", quantity: 1, subtotal: 10 };
+    const { result } = open(line);
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(await result.current.finish()).toBe(line);
+  });
+
+  it("finishes a new line with what its last edit computes", async () => {
+    answers = { onchange: { value: { quantity: 1, subtotal: 0 } } };
+    const { result } = open({ id: 0, __key: "new_1", __state: "new", __changes: [] });
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(calls[0]).toMatchObject({ method: "onchange", ids: [], args: [{}, [], expect.any(Array), PARENT] });
+    act(() => result.current.update("product", "Desk"));
+    answers = { onchange: { value: { subtotal: 90 } } };
+    act(() => result.current.update("quantity", 3));
+    const row = await act(() => result.current.finish());
+    expect(row).toMatchObject({ __key: "new_1", __state: "new", product: "Desk", quantity: 3, subtotal: 90 });
+    expect(toWrite([row], "one2many", LINES, MODELS)).toEqual([["create", 0, { product: "Desk", quantity: 3, note: false, part_ids: [["set", 0, []]] }]]);
+  });
+
+  it("asks for what is required, where it shows", () => {
+    const scope = { values: { quantity: 0 }, parent: { state: "draft" } };
+    const required = { op: "==", args: [{ var: "parent.state" }, { lit: "draft" }] };
+    const form = node("form", {}, [node("sheet", {}, [field("product"), field("quantity", { required }), field("note", { required })]), node("group", { invisible: true }, [field("product")])]);
+    expect(missingFields(form, LINES, { product: "", quantity: 0, note: null }, scope)).toEqual(["product", "note"]);
+    expect(missingFields(form, LINES, { product: "Pen", quantity: 0, note: null }, { ...scope, parent: { state: "done" } })).toEqual([]);
+  });
+
+  it("is made from the list when its model has none", () => {
+    const list = node("list", { editable: "bottom" }, [field("sequence", { widget: "handle" }), field("product"), field("note", { column_invisible: true })]);
+    const [sheet] = formOfList(list).children;
+    expect(sheet.children[0].children.map((child) => child.attrs.name)).toEqual(["product"]);
+  });
+});

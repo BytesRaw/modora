@@ -127,7 +127,7 @@ class CrmTarget(models.Model):
                          name="what"),
             ),
             ui.notebook(ui.page("Months", ui.field("month_ids", ui.list(
-                ui.field("date"), ui.field("amount", sum="Total"),
+                ui.field("date"), ui.field("amount", sum="Total"), editable="bottom",
             ), nolabel=True), name="months")),
         ))  # fmt: skip
 
