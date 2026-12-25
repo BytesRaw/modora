@@ -15,7 +15,7 @@ from modora.exceptions import UserError, ValidationError
 from modora.orm import Environment, fields
 from modora.tests import assert_query_count
 
-TODAY = date.today()
+TODAY = fields.Date.today()
 
 
 def month(ahead: int = 0, day: int = 1) -> date:

@@ -4,16 +4,16 @@ what there is to do about them, and the top bar's counter of activities due."""
 
 from __future__ import annotations
 
-from datetime import date, timedelta
+from datetime import timedelta
 
 import pytest
 
 from modora.exceptions import AccessError
-from modora.orm import Environment
+from modora.orm import Environment, fields
 from modora.tests import assert_query_count
 from modora.views import ViewError, validate
 
-TODAY = date.today()
+TODAY = fields.Date.today()
 
 
 @pytest.fixture(scope="module")
@@ -175,3 +175,17 @@ def test_views(env):
         validate(ui.activity(), type(env["contact.tag"]), "activity")
     with pytest.raises(ValueError, match="has no activities"):
         env["contact.tag"].get_views([[None, "activity"]])
+
+
+def test_today_is_the_same_day_everywhere(env, people, monkeypatch):
+    """The state of an activity and its notice go by one calendar (UTC), whatever the time zone
+    of the server: around midnight the server's own date is another one."""
+    _late, _now, later, *_ = people
+    activity = env["mail.activity"].search([("res_id", "=", later.id)])
+    day = activity.date_deadline
+    monkeypatch.setattr(fields.Date, "today", staticmethod(lambda *_: day))
+    env.invalidate_all()
+    assert activity.state == "today" and later.activity_state == "today"
+    assert env["contact.contact"].search([("activity_state", "=", "today")]) == later
+    env["mail.activity"]._cron_due()
+    assert activity.due_notified

@@ -210,10 +210,10 @@ def test_a_gate_says_what_each_deal_needs(env, stages):
     })  # fmt: skip
     contact = env["contact.contact"].create({"name": "Ann"})
     ready = env["crm.deal"].create({"name": "Ready", "contact_id": contact.id, "amount": 5,
-                                    "expected_close": date.today()})  # fmt: skip
+                                    "expected_close": fields.Date.today()})  # fmt: skip
     ready.write({"stage_id": stages.proposal.id})
     bare = env["crm.deal"].create([{"name": "Bare"}, {"name": "Poor", "contact_id": contact.id,
-                                                      "expected_close": date.today()}])  # fmt: skip
+                                                      "expected_close": fields.Date.today()}])  # fmt: skip
     with pytest.raises(ValidationError) as refused:
         bare.write({"stage_id": stages.proposal.id})
     assert str(refused.value).split("\n") == [
@@ -311,9 +311,9 @@ def test_the_names_of_what_a_deal_links_to_are_one_query(env, stages, people):
 
 
 def test_the_card_tells_what_is_next(env):
-    deal = env["crm.deal"].create({"name": "Next", "expected_close": date.today()})
-    deal.activity_schedule("Call back", date.today() - timedelta(days=1))
-    deal.activity_schedule("Send the offer", date.today() + timedelta(days=1))
+    deal = env["crm.deal"].create({"name": "Next", "expected_close": fields.Date.today()})
+    deal.activity_schedule("Call back", fields.Date.today() - timedelta(days=1))
+    deal.activity_schedule("Send the offer", fields.Date.today() + timedelta(days=1))
     assert (deal.activity_summary, deal.activity_state) == ("Call back", "overdue")
     assert env["crm.deal"].search([("closes_this_month", "=", True)]) == deal
 

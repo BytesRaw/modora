@@ -79,6 +79,8 @@ public APIs and a patch version (0.x.y) only fixes bugs.
   succeeded or failed. The form's other buttons, Save and the pager wait with them.
 
 ### Fixed
+- Activities, their notices, reminder emails and the assistant go by the same day as date fields
+  (UTC). On a server in another time zone they were a day apart around midnight.
 - What was typed quickly in a new line, or in the form of a line, could be replaced by a default or a
   computed value that arrived before the field was left.
 - Users who changed their own groups kept the rights of the old ones until the end of the same

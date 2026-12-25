@@ -13,7 +13,6 @@ import email.utils
 import html
 from collections import defaultdict
 from collections.abc import Iterable, Mapping
-from datetime import date
 from email.message import EmailMessage
 from typing import Any
 
@@ -233,7 +232,7 @@ class MailInbox(models.Model):
         """Send the daily digest: one email per user who chose it and has pending items, at
         most once a day. Returns how many emails were sent."""
         su = self.sudo()
-        today = date.today()
+        today = fields.Date.today()
         pending = su.search([("email_state", "=", "pending")], order="user_id, date, id")
         by_user: dict[Any, list[Any]] = defaultdict(list)
         for item in pending:

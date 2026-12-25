@@ -17,7 +17,6 @@ from __future__ import annotations
 
 import inspect
 from collections.abc import Callable, Iterator, Mapping
-from datetime import date
 from typing import Any
 from urllib.parse import quote
 
@@ -42,7 +41,7 @@ from modora.addons.ai.tools import (
 from modora.addons.base.models.sys_settings import is_secret
 from modora.exceptions import AccessError, UserError
 from modora.http.server import READ_METHODS, check_api_scope
-from modora.orm import api
+from modora.orm import api, fields
 from modora.tools.html import html_to_text
 from modora.views import expressions
 
@@ -91,7 +90,7 @@ def _shown_nodes(node: Mapping[str, Any], hides: Callable[[Any], bool]) -> Itera
 def _hides(env: Any, values: Mapping[str, Any] | None) -> Callable[[Any], bool]:
     """Whether an ``invisible`` holds for a record's ``values`` (``None``: it is not known,
     so only what is always invisible is)."""
-    today = date.today().isoformat()
+    today = fields.Date.today().isoformat()
 
     def hides(condition: Any) -> bool:
         if not isinstance(condition, Mapping):
@@ -407,7 +406,7 @@ def _choices(env: Any, field: Any, domain: Any, values: dict[str, Any]) -> list[
         return None
     if isinstance(domain, Mapping):
         values = {n: _linked(v) if isinstance(v, list) else v for n, v in values.items()}
-        today = date.today().isoformat()
+        today = fields.Date.today().isoformat()
         domain = expressions.evaluate(domain, values, context=dict(env.context), uid=env.uid,
                                       today=today)  # fmt: skip
     found = call(env, field.comodel_name, "name_search", kwargs={

@@ -112,7 +112,7 @@ class MailActivity(models.Model):
 
     @api.depends("date_deadline")
     def _compute_state(self) -> None:
-        today = date.today()
+        today = fields.Date.today()
         for activity in self:
             activity.state = activity_state(activity.date_deadline, today)
 
@@ -160,7 +160,7 @@ class MailActivity(models.Model):
             paths.update({(model, i): f"/web/{ref}/{i}" for i in readable.ids})
         labels = {model: self.env[model]._description or model for model in by_model
                   if model in self.env}  # fmt: skip
-        today = date.today()
+        today = fields.Date.today()
         rows = []
         for a in activities:
             key = (a.res_model, a.res_id)
@@ -184,7 +184,7 @@ class MailActivity(models.Model):
     @api.tool(confirm=True, listed=True)
     def action_tomorrow(self) -> bool:
         """Move the activities to tomorrow."""
-        self.write({"date_deadline": date.today() + timedelta(days=1)})
+        self.write({"date_deadline": fields.Date.today() + timedelta(days=1)})
         return True
 
     @api.tool(confirm=True, listed=True)

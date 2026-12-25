@@ -12,7 +12,7 @@ import pytest
 import modora.addons
 from modora.exceptions import AccessError
 from modora.modules.discovery import forget_addons
-from modora.orm import Environment
+from modora.orm import Environment, fields
 from modora.tests import run_jobs
 from modora.tests.smtp import SmtpSink
 
@@ -159,12 +159,12 @@ def test_followers_assignments_and_due_activities(env, users):
 def test_my_activities_for_the_bell(env, users):
     """P16.9: the bell's Activities tab: the user's activities soonest first with the record's
     name and address; names only of records the user may read; Tomorrow moves the date."""
-    from datetime import date, timedelta
+    from datetime import timedelta
 
     admin, demo = users
     mine = env["ibx.task"].with_user(demo).create({"name": "Paint the fence"})
     other = env["ibx.task"].with_user(admin).create({"name": "Secret budget"})
-    today = date.today()
+    today = fields.Date.today()
     mine.with_user(demo).activity_schedule("Buy paint", today.isoformat(), user_id=demo.id)
     mine.with_user(demo).activity_schedule("Call the painter", "2000-01-01", user_id=demo.id)
     mine.with_user(demo).activity_schedule("For the admin", today.isoformat(), user_id=admin.id)
