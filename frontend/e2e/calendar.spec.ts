@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 /** PLAN P13.3: the calendar of the shop's orders: moved by mouse and keyboard, made from a day. */
 import { expect, type Locator, type Page, test } from "@playwright/test";
+import { rpc } from "./rpc";
 
 const label = (day: Date) => new Intl.DateTimeFormat("en-US", { weekday: "long", month: "long", day: "numeric" }).format(day);
 const short = (day: Date) => new Intl.DateTimeFormat("en-US", { weekday: "short", month: "short", day: "numeric" }).format(day);
@@ -13,6 +14,10 @@ async function openCalendar(page: Page) {
   await page.getByLabel("Login").fill("admin");
   await page.getByLabel("Password").fill("admin");
   await page.getByRole("button", { name: "Log in" }).click();
+  await expect(page.locator(".md-navbar")).toBeVisible();
+  // the demo orders are of the moment they were made: late in the evening they would end tomorrow
+  const noon = new Date(new Date().setHours(12, 0, 0, 0)).toISOString().slice(0, 19);
+  await rpc(page.request, "shop.order", "write", [{ date: noon }], await rpc(page.request, "shop.order", "search", [[]]));
   await page.locator(".md-app-tile", { hasText: "Shop" }).click();
   await expect(page.locator("tr.md-record").first()).toBeVisible();
   await page.locator(".md-switcher").getByRole("radio", { name: "Calendar" }).click();
@@ -85,8 +90,5 @@ test("orders move to other days and are made from a day", async ({ page }) => {
   await expect(page.locator(".md-cal-event", { hasText: made })).toHaveAttribute("aria-label", new RegExp(short(other)));
 
   // the other tests count the demo orders: this one goes again
-  const info = await (await page.request.get("/web/session/info")).json();
-  const send = async (method: string, args: unknown[], ids: number[] = []) =>
-    (await page.request.post(`/rpc/shop.order/${method}`, { headers: { "X-CSRF-Token": info.csrf_token }, data: { ids, args, kwargs: {}, context: {} } })).json();
-  await send("unlink", [], await send("search", [[["name", "=", made]]]));
+  await rpc(page.request, "shop.order", "unlink", [], await rpc(page.request, "shop.order", "search", [[["name", "=", made]]]));
 });

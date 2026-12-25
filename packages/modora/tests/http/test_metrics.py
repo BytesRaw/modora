@@ -88,6 +88,11 @@ def test_live_connections_and_waits(measured, login, databases, monkeypatch):
         assert ws.receive_json()["event"] == "subscribed"
         assert read(measured)["modora_live_connections"] == 1
     database = databases["one"].database
+    # PostgreSQL: the listener for live connections gives its own back a moment later
+    deadline = time.monotonic() + 10
+    while database.engine.pool.checkedout():
+        assert time.monotonic() < deadline, "a connection is still in use"
+        time.sleep(0.01)
     monkeypatch.setattr(database.engine.pool, "_timeout", 0.1)
     taken = []
     with suppress(PoolFull):
