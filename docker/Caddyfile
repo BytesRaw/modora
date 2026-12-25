@@ -1,0 +1,22 @@
+# SPDX-License-Identifier: Apache-2.0
+#
+# The proxy of docker/compose.cluster.yaml. With MODORA_SITE=acme.example.com it gets a
+# certificate for that name by itself and serves HTTPS; without it, plain HTTP on port 80.
+{$MODORA_SITE::80} {
+	# the numbers of each server are asked for directly, not through the proxy
+	respond /web/metrics 404
+
+	reverse_proxy web1:8069 web2:8069 {
+		lb_policy least_conn
+		# a server that is stopping, starting, or on another version than the database gets no
+		# requests; one that refuses a connection is passed over at once
+		health_uri /web/ready
+		health_interval 2s
+		health_timeout 2s
+		fail_duration 5s
+		lb_try_duration 10s
+		transport http {
+			dial_timeout 1s
+		}
+	}
+}

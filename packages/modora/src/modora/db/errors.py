@@ -70,6 +70,10 @@ class ConnectionLost(OperationalError):
     its connections. Whether the transaction committed is unknown unless nothing was sent yet."""
 
 
+class Unreachable(ConnectionLost):
+    """No connection to the database could be made: nothing was done."""
+
+
 class PoolFull(OperationalError):
     """Every connection of the pool stayed in use for as long as one may wait."""
 

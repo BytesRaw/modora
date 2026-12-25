@@ -39,7 +39,7 @@ match `dbfilter`.
 
 | Command | Effect |
 |---|---|
-| `modora db init [name] [-i module …] [--with-demo] [--admin-password PW]` | Create the database if needed, install `base` (and the given modules), set the `admin` password (`MODORA_ADMIN_PASSWORD`, else a random one, printed). |
+| `modora db init [name] [-i module …] [--with-demo] [--admin-password PW] [--if-needed]` | Create the database if needed, install `base` (and the given modules), set the `admin` password (`MODORA_ADMIN_PASSWORD`, else a random one, printed). `--if-needed` leaves an initialized database as it is, for scripts that run at each start. |
 | `modora db dump <archive.zip> [name]` | Write the database and its file store to a portable archive. |
 | `modora db load <archive.zip> [name]` | Restore an archive into a new or empty database, SQLite or PostgreSQL, whatever it was dumped from. The modules' code must be available. |
 | `modora db duplicate <target> [name]` | Copy a database and its file store; the copy gets a new `database.uuid`. |
@@ -173,6 +173,7 @@ dbfilter = ^acme$
 | `http_host` | `127.0.0.1` | Interface to bind. |
 | `http_port` | `8069` | HTTP port. |
 | `workers` | `0` | HTTP worker processes (0: one process). |
+| `stop_delay` | `0` | Seconds `modora run` serves on after a stop signal while `/web/ready` answers `503`, so that a proxy in front of [several servers](../deployment.md#several-servers) sends requests elsewhere first. A second signal stops at once. |
 | `job_workers` | `0` | Job worker threads started by `modora run`. |
 | `dbfilter` | `.*` | Regular expression the database names served must match in full. `%h` is the requested host name, `%d` its first label (`^%d$` serves `acme.example.com` from the database `acme`). |
 | `list_db` | `true` | Allow listing databases over HTTP. |

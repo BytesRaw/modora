@@ -1,0 +1,122 @@
+# SPDX-License-Identifier: Apache-2.0
+#
+# Modora on several servers: two web servers behind a proxy, a job server, PostgreSQL and a
+# bucket for the files (docs/docker.md, "Several web servers"). On one machine it shows how the
+# parts fit; in production each service goes to a machine of its own, with the same settings.
+# Put the secrets in a `.env` file next to this one:
+#
+#   POSTGRES_PASSWORD=a-long-random-password      (letters, digits, - and _ only: it goes in a URL)
+#   MODORA_ADMIN_PASSWORD=the-first-admin-password
+#   MODORA_S3_SECRET_KEY=another-long-random-password
+#   MODORA_SITE=acme.example.com                  (the proxy gets its certificate; empty: HTTP)
+#
+# then `docker compose -f compose.cluster.yaml up -d`.
+
+name: modora-cluster
+
+x-modora: &modora
+  image: ${MODORA_IMAGE:-ghcr.io/bytesraw/modora:latest}
+  restart: unless-stopped
+  stop_grace_period: 40s   # requests and jobs that run are finished first
+  environment: &environment
+    MODORA_DB_URL: postgresql://modora:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@db:5432/modora
+    MODORA_DBFILTER: ^modora$
+    MODORA_LIST_DB: "false"
+    MODORA_PROXY_MODE: "true"
+    MODORA_WORKERS: "2"
+    MODORA_STOP_DELAY: "5"   # a server that stops tells the proxy first (/web/ready)
+    # what every server has to reach: the database above and the files
+    MODORA_FILE_STORE: s3://modora/files
+    MODORA_S3_ENDPOINT: http://s3:8333
+    MODORA_S3_ACCESS_KEY: modora
+    MODORA_S3_SECRET_KEY: ${MODORA_S3_SECRET_KEY:?set MODORA_S3_SECRET_KEY in .env}
+  depends_on: &ready
+    setup:
+      condition: service_completed_successfully
+
+services:
+  proxy:
+    image: caddy:2
+    restart: unless-stopped
+    environment:
+      MODORA_SITE: ${MODORA_SITE:-:80}
+    ports:
+      - "${MODORA_HTTP_PORT:-80}:80"
+      - "${MODORA_HTTPS_PORT:-443}:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - proxy-data:/data
+    depends_on: [web1, web2]
+
+  web1:
+    <<: *modora
+    command: ["run"]
+
+  web2:
+    <<: *modora
+    command: ["run"]
+
+  jobs:
+    <<: *modora
+    command: ["jobs", "--concurrency", "4"]
+    healthcheck:
+      disable: true
+
+  # the first start: the bucket, the database and its modules (repeat -i for more); later starts
+  # find both and end at once
+  setup:
+    <<: *modora
+    restart: "no"
+    entrypoint: ["sh", "-ec"]
+    command:
+      - modora filestore create && modora db init --if-needed -i contact -i discuss
+    environment:
+      <<: *environment
+      MODORA_ADMIN_PASSWORD: ${MODORA_ADMIN_PASSWORD:?set MODORA_ADMIN_PASSWORD in .env}
+    healthcheck:
+      disable: true
+    depends_on:
+      db:
+        condition: service_healthy
+      s3:
+        condition: service_healthy
+
+  db:
+    image: postgres:18
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: modora
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: postgres
+    # sized for a small server; see "PostgreSQL" in docs/deployment.md
+    command: >-
+      postgres -c shared_buffers=512MB -c effective_cache_size=1536MB -c max_connections=100
+    volumes:
+      - postgres-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "modora", "-d", "postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  # any S3-compatible service does; this one is a single server, without a second copy
+  s3:
+    image: chrislusf/seaweedfs:4.59
+    restart: unless-stopped
+    command: ["server", "-s3", "-dir=/data", "-master.volumeSizeLimitMB=1024", "-volume.max=0"]
+    environment:
+      AWS_ACCESS_KEY_ID: modora
+      AWS_SECRET_ACCESS_KEY: ${MODORA_S3_SECRET_KEY}
+    volumes:
+      - s3-data:/data
+    healthcheck:
+      # refused until the service listens; without a signature it answers 403
+      test: ["CMD-SHELL", "wget -S -q -O /dev/null http://127.0.0.1:8333/ 2>&1 | grep -q 'HTTP/1.1'"]
+      interval: 3s
+      timeout: 5s
+      retries: 30
+
+volumes:
+  postgres-data:
+  proxy-data:
+  s3-data:

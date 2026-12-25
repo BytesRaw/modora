@@ -20,7 +20,10 @@ queues a job (:class:`modora.addons.base.models.sys_job.SysJob`). ``modora jobs`
 * **wake:** on PostgreSQL ``NOTIFY sys_job`` (sent when a transaction that queued jobs commits)
   wakes the workers at once; on SQLite they poll every second;
 * **crons:** the dispatcher queues a job for every due ``sys.cron`` on each wake;
-* **lost workers:** jobs ``started`` longer ago than ``timeout`` are queued again.
+* **lost workers:** a worker holds a lock in the database for as long as it is connected
+  (PostgreSQL). The jobs of a worker whose lock is gone are queued again within half a minute;
+  those of a worker without a lock (SQLite, ``--once``) when they started longer ago than
+  ``timeout``.
 
 Tests run the jobs a transaction queued with :func:`modora.tests.run_jobs`, inside that
 transaction.
@@ -35,6 +38,7 @@ import socket
 import threading
 import time
 import traceback
+import uuid
 from collections.abc import Iterable, Mapping, Sequence
 from datetime import timedelta
 from typing import TYPE_CHECKING, Any
@@ -44,7 +48,7 @@ import sqlalchemy as sa
 from modora import error_log
 from modora.db import Cursor, Database
 from modora.db.errors import is_retryable
-from modora.db.listen import Listener
+from modora.db.listen import Listener, is_alive
 from modora.exceptions import AccessError, UserError
 from modora.modules.loader import DatabaseOutdated
 from modora.orm import SUPERUSER_ID, Environment
@@ -63,6 +67,10 @@ _logger = logging.getLogger(__name__)
 WORKER = f"{socket.gethostname()}:{os.getpid()}"
 MAX_DELAY = 3600
 CONFLICT_RETRIES = 5
+RECOVER_EVERY = 15.0
+"""Seconds between two looks for jobs whose worker is gone."""
+GONE_AFTER = 10.0
+"""A worker is gone when its lock is free for as long as this."""
 
 
 class RetryableJobError(Exception):
@@ -212,6 +220,10 @@ class JobRunner:
         self.queues = sorted(set(queues)) if queues else None
         self.poll_interval = poll_interval
         self.timeout = timeout
+        self.name = f"{WORKER}:{uuid.uuid4().hex[:8]}"
+        """The runner's name while it serves and holds the lock of that name."""
+        self._listeners: dict[int, Listener] = {}
+        self._gone: dict[int, dict[str, float]] = {}
         self._stop = threading.Event()
         self._work = threading.Condition()
         self._last_recovery: dict[int, float] = {}
@@ -221,6 +233,11 @@ class JobRunner:
     # ------------------------------------------------------------ steps
     def registry(self, target: str | Database) -> Registry:
         return self.registries.get(target)
+
+    def _worker_of(self, registry: Registry) -> str:
+        """The name a job is claimed with: the runner's own once others can see it is alive."""
+        listener = self._listeners.get(id(registry.database))
+        return self.name if listener is not None and listener.holds else WORKER
 
     def claim(self, registry: Registry) -> int | None:
         """Mark the next due job ``started`` and commit; returns its id."""
@@ -242,7 +259,9 @@ class JobRunner:
         stmt = (
             sa.update(table)
             .where(table.c.id == candidate, table.c.state == "pending")
-            .values(state="started", date_started=now, worker=WORKER, write_date=now)
+            .values(
+                state="started", date_started=now, worker=self._worker_of(registry), write_date=now
+            )
             .returning(table.c.id)
         )
         cr = registry.cursor(immediate=True)
@@ -270,6 +289,9 @@ class JobRunner:
             attempt = 0
             while True:
                 try:
+                    if attempt and not self._still_ours(cr, registry, job_id):
+                        _logger.warning("job %s was given to another worker", job_id)
+                        return "lost"
                     perform(cr, job_id)
                     cr.commit()
                     _logger.debug("job %s done", job_id)
@@ -296,6 +318,14 @@ class JobRunner:
             cr.close()
             self._memory.after(seconds=time.monotonic() - started)
 
+    def _still_ours(self, cr: Cursor, registry: Registry, job_id: int) -> bool:
+        """Whether nobody took this runner for lost and queued the job again."""
+        table = registry["sys.job"]._sa_table
+        row = cr.execute(
+            sa.select(table.c.state, table.c.worker).where(table.c.id == job_id)
+        ).first()
+        return row is not None and row.state == "started" and row.worker in (self.name, WORKER)
+
     def schedule_crons(self, registry: Registry) -> int:
         """Queue the due crons of a database; returns how many."""
         if "sys.cron" not in registry:
@@ -309,15 +339,27 @@ class JobRunner:
             raise
 
     def recover(self, registry: Registry) -> int:
-        """Queue again the jobs started longer than ``timeout`` ago (their worker is gone)."""
+        """Queue again the jobs of workers that are gone: those whose lock was free at two
+        looks at least :data:`GONE_AFTER` seconds apart, and those without a lock whose job
+        started longer than ``timeout`` ago. Returns how many jobs."""
         if "sys.job" not in registry:
             return 0
         table = registry["sys.job"]._sa_table
         limit = Datetime.now() - timedelta(seconds=self.timeout)
         with registry.cursor(immediate=True) as cr:
+            gone, alive = self._workers(cr, registry)
             result = cr.execute(
                 sa.update(table)
-                .where(table.c.state == "started", table.c.date_started < limit)
+                .where(
+                    table.c.state == "started",
+                    sa.or_(
+                        table.c.worker.in_(gone),
+                        sa.and_(
+                            table.c.date_started < limit,
+                            sa.func.coalesce(table.c.worker, "").not_in(alive),
+                        ),
+                    ),
+                )
                 .values(
                     state="pending",
                     retry=table.c.retry + 1,
@@ -328,6 +370,22 @@ class JobRunner:
         if count:
             _logger.warning("requeued %d jobs of lost workers", count)
         return count
+
+    def _workers(self, cr: Cursor, registry: Registry) -> tuple[list[str], list[str]]:
+        """The workers with started jobs that are gone, and those that are certainly there."""
+        if cr.dialect != "postgresql":
+            return [], []
+        table = registry["sys.job"]._sa_table
+        stmt = sa.select(table.c.worker).where(table.c.state == "started").distinct()
+        named = [name for name in cr.execute(stmt).scalars() if name and name.count(":") >= 2]
+        alive = [name for name in named if name == self.name or is_alive(cr, name)]
+        now = time.monotonic()
+        free = set(named).difference(alive)
+        # (a connection that broke for a moment is not a worker that is gone)
+        before = self._gone.get(id(registry.database), {})
+        free_since = {name: before.get(name, now) for name in free}
+        self._gone[id(registry.database)] = free_since
+        return [name for name, since in free_since.items() if now - since >= GONE_AFTER], alive
 
     def run_pending(self, limit: int | None = None) -> int:
         """Queue due crons, then run due jobs until none is left (or ``limit`` ran), in this
@@ -371,16 +429,20 @@ class JobRunner:
         """Run until :meth:`stop`: worker threads plus this thread, which listens for new
         jobs, queues due crons and recovers lost jobs."""
         self._stop.clear()
+        listeners = [
+            Listener(self.registry(target).database, "sys_job", interval=self.poll_interval,
+                     alive=self.name)
+            for target in self.targets
+        ]  # fmt: skip
+        for listener in listeners:
+            listener.open()
+            self._listeners[id(listener.database)] = listener
         threads = [
             threading.Thread(target=self._worker, name=f"modora-job-{n}", daemon=True)
             for n in range(self.concurrency)
         ]
         for thread in threads:
             thread.start()
-        listeners = [
-            Listener(self.registry(target).database, "sys_job", interval=self.poll_interval)
-            for target in self.targets
-        ]
         try:
             while not self._stop.is_set():
                 for target in self.targets:
@@ -400,17 +462,18 @@ class JobRunner:
                     if self._stop.is_set():
                         break
         finally:
-            for listener in listeners:
-                listener.close()
             self._stop.set()
             self._wake()
             for thread in threads:
                 thread.join(timeout=30)
+            self._listeners.clear()
+            for listener in listeners:  # last: others may take what still runs from now on
+                listener.close()
 
     def _maybe_recover(self, registry: Registry) -> None:
         now = time.monotonic()
         key = id(registry.database)
-        if now - self._last_recovery.get(key, -60.0) >= 60:
+        if now - self._last_recovery.get(key, -RECOVER_EVERY) >= RECOVER_EVERY:
             self._last_recovery[key] = now
             self.recover(registry)
 

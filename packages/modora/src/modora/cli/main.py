@@ -206,6 +206,9 @@ def db_init(
             help="Password of the admin user (default: a random one, printed).",
         ),
     ] = None,
+    if_needed: Annotated[
+        bool, typer.Option("--if-needed", help="Leave an initialized database as it is.")
+    ] = False,
 ) -> None:
     """Create a database and install the base module (and --install modules)."""
     import secrets
@@ -219,6 +222,11 @@ def db_init(
         if not database_exists(url):
             create_database(url)
         loader = _loader(ctx, config, url)
+        if if_needed:
+            with loader.database.cursor() as cr:
+                if loader.is_initialized(cr):
+                    typer.echo(f"database {loader.database.name} is initialized already")
+                    return
         registry = loader.init(install or [])
         with registry.environment() as env:
             env.ref("base.user_admin").write({"password": password})

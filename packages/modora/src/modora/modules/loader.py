@@ -36,6 +36,7 @@ from modora.modules.discovery import (
     model_definitions,
     resolve_order,
 )
+from modora.modules.manifest import parse_version
 from modora.modules.migrations import STAGES, migration_scripts, run_scripts
 from modora.orm import live
 from modora.orm.environment import SUPERUSER_ID, Environment
@@ -50,6 +51,7 @@ if TYPE_CHECKING:
     from modora.config import Config
 
 __all__ = [
+    "DatabaseNewer",
     "DatabaseNotInitialized",
     "DatabaseOutdated",
     "Loader",
@@ -92,7 +94,7 @@ class DatabaseNotInitialized(ModuleError):
 
 class DatabaseOutdated(ModuleError):
     """The code of the installed modules is newer than the database: it needs tables or columns
-    that ``modora module upgrade`` creates."""
+    that ``modora module upgrade`` creates. Or it is older (:class:`DatabaseNewer`)."""
 
     def __init__(self, database: str, missing: Sequence[str], sequence: int) -> None:
         self.missing = tuple(missing)
@@ -101,6 +103,18 @@ class DatabaseOutdated(ModuleError):
         super().__init__(
             f"database {database!r} is older than the installed code (missing: {shown}): "
             "run `modora module upgrade`"
+        )
+
+
+class DatabaseNewer(DatabaseOutdated):
+    """Another server upgraded the database with newer code than this one's: it would write
+    records without what the new version needs."""
+
+    def __init__(self, database: str, newer: Sequence[str], sequence: int) -> None:
+        super().__init__(database, (), sequence)
+        self.args = (
+            f"database {database!r} was upgraded by newer code ({', '.join(newer)}): update the "
+            "modules of this server and start it again",
         )
 
 
@@ -243,6 +257,14 @@ class Loader:
                 reason = self.addons[name].manifest.incompatible if name in self.addons else None
                 if reason:  # it may work: only installing and upgrading refuse it
                     _logger.warning("%s", reason)
+            newer = [
+                f"{name} {row.version}, here {self.addons[name].manifest.version}"
+                for name, row in rows.items()
+                if name in self.addons and row.version
+                and parse_version(row.version) > self.addons[name].manifest.version_info
+            ]  # fmt: skip
+            if newer:
+                raise DatabaseNewer(self.database.name, newer, sequence)
             registry = self.build_registry(rows)
             registry.sequence = sequence
             missing = missing_schema(registry, cr)

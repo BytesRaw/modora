@@ -4,7 +4,7 @@
 Controllers raise :class:`HTTPError` subclasses (``raise NotFound()``) or ORM errors; the
 server turns both into responses with :func:`describe`: ``AccessError`` → 403,
 ``MissingError`` → 404, ``ConflictError`` → 409, ``ValidationError`` → 422, other ``UserError`` → 400, database
-integrity errors → 409, anything else → 500 (logged, details hidden).
+integrity errors → 409, a database or file store that does not answer → 503, anything else → 500 (logged, details hidden).
 """
 
 from __future__ import annotations
@@ -156,6 +156,12 @@ def describe(exc: BaseException) -> ErrorInfo:
     if isinstance(exc, db_errors.PoolFull):
         message = "The server is busy. Try again in a moment."
         return ErrorInfo(503, "ServiceUnavailable", message, {"Retry-After": "2"}, True)
+    if isinstance(exc, db_errors.Unreachable):
+        message = "The database cannot be reached right now. Try again in a moment."
+        return ErrorInfo(503, "ServiceUnavailable", message, {"Retry-After": "5"}, False)
+    if isinstance(exc, db_errors.ConnectionLost):  # when it broke says whether it was saved
+        message = "The connection to the database broke. See what was saved, then try again."
+        return ErrorInfo(503, "ServiceUnavailable", message, {}, False)
     if isinstance(exc, StoreError):  # logged: somebody has to look at it
         message = "Files cannot be read or stored right now. Try again in a moment."
         return ErrorInfo(503, "ServiceUnavailable", message, {"Retry-After": "10"}, False)

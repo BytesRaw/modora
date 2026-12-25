@@ -116,6 +116,12 @@ OPTIONS: tuple[Option, ...] = (
     Option("http_host", str, "127.0.0.1", "HTTP interface to bind"),
     Option("http_port", int, 8069, "HTTP port"),
     Option("workers", int, 0, "HTTP worker processes (0: single process)"),
+    Option(
+        "stop_delay",
+        int,
+        0,
+        "seconds to serve on after a stop signal while /web/ready says 503 to the proxy",
+    ),
     Option("job_workers", int, 0, "job worker processes started by `modora run`"),
     Option("dbfilter", str, ".*", "regular expression of database names served"),
     Option("list_db", bool, True, "allow listing databases over HTTP"),

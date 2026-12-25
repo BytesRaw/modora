@@ -416,3 +416,14 @@ def test_a_full_pool_is_reported_quickly(db_kind: str, database: Database) -> No
         assert len(waits) == 1
     finally:
         small.dispose()
+
+
+def test_a_database_that_does_not_answer_is_said_so() -> None:
+    from modora.http.errors import describe
+
+    away = Database("postgresql://nobody:secret@127.0.0.1:9/away?connect_timeout=2")
+    with pytest.raises(errors.Unreachable) as refused:
+        away.cursor()
+    info = describe(refused.value)
+    assert (info.status, info.headers) == (503, {"Retry-After": "5"})
+    assert "127.0.0.1" not in info.message

@@ -38,6 +38,9 @@ def test_init_and_drop(cli, db_urls):
     again = cli("db", "init", "-d", url, ok=False)
     assert again.exit_code == 1
     assert "already initialized" in again.output
+    kept = cli("db", "init", "-d", url, "--if-needed", "--admin-password", "another")
+    assert "initialized already" in kept.output
+    assert _count(url, "auth.user") == 4
     refused = cli("db", "drop", "-d", url, input="n\n", ok=False)
     assert refused.exit_code == 1
     assert database_exists(url)

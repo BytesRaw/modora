@@ -51,7 +51,12 @@ class SysError(models.Model):
             elif error.source == "job":
                 text = ("The job stopped trying. Once the cause is gone, start it again in "
                         "Technical, Jobs.")  # fmt: skip
-            elif error.kind in ("OperationalError", "ConnectionLost", "TimeoutError"):
+            elif error.kind in (
+                "OperationalError",
+                "ConnectionLost",
+                "Unreachable",
+                "TimeoutError",
+            ):
                 text = "The database or another server did not answer. See if it runs."
             else:
                 text = "Nothing was saved. Doing the same again will probably fail again."

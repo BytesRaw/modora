@@ -74,6 +74,47 @@ modules installed and serve at once.
 Since the password goes into the database URL, keep it to letters, digits, `-` and `_`, or
 percent-encode the other characters.
 
+## Several web servers
+
+`docker/compose.cluster.yaml` runs two web servers behind a proxy ([Caddy](https://caddyserver.com)),
+a job server, PostgreSQL and an S3-compatible service for the files. Copy it and
+`docker/Caddyfile` to a folder with this `.env`:
+
+```bash
+POSTGRES_PASSWORD=a-long-random-password
+MODORA_ADMIN_PASSWORD=the-first-admin-password
+MODORA_S3_SECRET_KEY=another-long-random-password
+MODORA_SITE=acme.example.com        # the proxy gets a certificate for it; without it, HTTP
+```
+
+```bash
+docker compose -f compose.cluster.yaml up -d
+```
+
+```{literalinclude} ../docker/compose.cluster.yaml
+:language: yaml
+:start-at: "name: modora-cluster"
+```
+
+On one machine the two web servers let you restart or upgrade one while people work on the other.
+To survive the loss of a machine, put each service on its own (or in your orchestrator) with the
+same settings, and use a PostgreSQL with a standby and a bucket that keeps copies.
+[Several servers](deployment.md#several-servers) says what every server needs and what happens when
+one disappears.
+
+To upgrade while people work:
+
+```bash
+alias dc="docker compose -f compose.cluster.yaml"
+dc pull web1 web2 jobs
+dc up -d --no-deps web2                              # the new code, not used until it is ready
+dc run --rm --no-deps web2 module upgrade
+dc up -d --no-deps web1 jobs
+```
+
+`docker/cluster_smoke.py` tests this file: it signs in on one server and works on the other, stops
+and kills servers while records are saved and jobs run, and checks that nothing is lost.
+
 ## Configuration
 
 Every [option](reference/cli.md#configuration) can be set with a `MODORA_<NAME>` environment

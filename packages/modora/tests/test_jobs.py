@@ -5,13 +5,16 @@ from __future__ import annotations
 
 import textwrap
 import threading
+import time
 from datetime import datetime, timedelta
 from pathlib import Path
 
 import pytest
 
 import modora.addons
+from modora import jobs
 from modora.addons.base.models.sys_cron import add_interval, next_call
+from modora.db.listen import Listener
 from modora.jobs import JobRunner, backoff
 from modora.modules import Registries
 from modora.modules.discovery import forget_addons
@@ -250,6 +253,30 @@ def test_lost_jobs_are_requeued(registry, runner):
         job = env["sys.job"].browse(job_id)
         assert (job.state, job.retry) == ("pending", 1)
     assert runner.run_pending() >= 1
+    assert _job_states(registry, [job_id]) == ["done"]
+
+
+@pytest.mark.pg
+def test_jobs_of_a_lost_server_are_requeued(registry, runner, monkeypatch):
+    """The lock of a worker goes with its connection, long before the time limit of its jobs."""
+    _record, job_id = _queue(registry, 1, queue="gone")
+    lost, other = _queue_runner(runner, "gone"), _queue_runner(runner, "gone")
+    db = lost.registry(registry.database)
+    listener = Listener(db.database, "sys_job", alive=lost.name)
+    listener.open()
+    assert listener.holds
+    lost._listeners[id(db.database)] = listener
+    assert lost.claim(db) == job_id
+    monkeypatch.setattr(jobs, "GONE_AFTER", 0.2)
+    assert other.recover(db) == 0
+    time.sleep(0.3)
+    assert other.recover(db) == 0  # it is alive, however long this takes
+    listener.close()
+    assert other.recover(db) == 0  # a connection may break for a moment
+    time.sleep(0.3)
+    assert other.recover(db) == 1
+    assert _job_states(registry, [job_id]) == ["pending"]
+    assert other.run_pending() >= 1
     assert _job_states(registry, [job_id]) == ["done"]
 
 

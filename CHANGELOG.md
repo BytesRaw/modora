@@ -36,6 +36,10 @@ public APIs and a patch version (0.x.y) only fixes bugs.
   in an S3-compatible service. Downloads go through the server or, with `file_downloads = signed`,
   to an address of the bucket that works for a minute. `modora filestore copy` moves a store and
   `modora filestore check` compares every file with its hash.
+- **Several web servers** (P20.5): `docker/compose.cluster.yaml` runs two behind a proxy with a job
+  server, PostgreSQL and a bucket, and the guides say how to upgrade them while people work and
+  what happens when one disappears. `modora db init --if-needed` leaves an initialized database as
+  it is. With `stop_delay` a server that stops tells the proxy first.
 - `tools/bench/load.py` plays 500 people at work against any address (P20.1).
 
 ### Changed
@@ -45,6 +49,10 @@ public APIs and a patch version (0.x.y) only fixes bugs.
 - Emails, webhooks, sign-in providers, reading a mailbox and Ora no longer keep a database
   connection while they wait. What was done before the call is committed first: each email is
   marked as sent as soon as it has left, and a job that failed halfway does not send it again.
+- The jobs of a job server that died run again within half a minute on PostgreSQL, where it took an
+  hour.
+- A server whose modules are older than the database (another server upgraded it) answers 503
+  instead of working with the old code.
 - A request that finds no free database connection is answered 503 with `Retry-After` after 3
   seconds, where it waited for 30 and failed.
 - A request that keeps meeting other people's changes is answered 409 with a message to try again,

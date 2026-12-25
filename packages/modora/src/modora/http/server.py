@@ -31,6 +31,7 @@ import time
 import traceback
 from collections.abc import AsyncIterator, Mapping
 from contextlib import asynccontextmanager, suppress
+from pathlib import Path
 from typing import TYPE_CHECKING, Any, Protocol
 
 import anyio
@@ -73,9 +74,15 @@ from modora.http.request import (
 )
 from modora.http.responses import JSON_TYPE, RawJSON, dumps, json_response
 from modora.http.routing import Endpoint, RouteMap
-from modora.http.supervisor import CONFIG_ENV, METRICS_ENV
+from modora.http.supervisor import CONFIG_ENV, METRICS_ENV, STOPPING_ENV
 from modora.metrics import Metrics, count_jobs, render
-from modora.modules import DatabaseNotInitialized, DatabaseOutdated, Registries, read_signals
+from modora.modules import (
+    DatabaseNewer,
+    DatabaseNotInitialized,
+    DatabaseOutdated,
+    Registries,
+    read_signals,
+)
 from modora.orm import live
 from modora.tools import json as fast_json
 from modora.tools.memory import FreeMemory
@@ -214,6 +221,8 @@ class Server:
         if self.config.metrics_token:
             self.metrics = Metrics(os.environ.get(METRICS_ENV))
             self.registries.on_open = self.metrics.watch
+        stopping = os.environ.get(STOPPING_ENV)
+        self._stopping = Path(stopping) if stopping else None
         self._threads = anyio.CapacityLimiter(THREADS)
         self.debug = "debug" in self.config.dev
         error_log.install()
@@ -276,6 +285,12 @@ class Server:
             return registry
         except DatabaseNotInitialized:
             raise NotFound(f"Database {name!r} is not initialized") from None
+        except DatabaseNewer:
+            raise ServiceUnavailable(
+                f"Database {name!r} is newer than the server: an administrator has to update "
+                "the server",
+                headers={"Retry-After": "60"},
+            ) from None
         except DatabaseOutdated:
             raise ServiceUnavailable(
                 f"Database {name!r} is older than the server: an administrator has to run "
@@ -284,9 +299,11 @@ class Server:
             ) from None
 
     def check_ready(self, http: HTTPConnection) -> None:
-        """Raise :class:`ServiceUnavailable` when the request's database cannot serve: not
-        reachable, not initialized or older than the code. Without a chosen database, the
-        database server must answer."""
+        """Raise :class:`ServiceUnavailable` when the server is about to stop or the request's
+        database cannot serve: not reachable, not initialized or older than the code. Without a
+        chosen database, the database server must answer."""
+        if self._stopping is not None and self._stopping.exists():
+            raise ServiceUnavailable("This server is stopping")
         try:
             name = self.select_database(http, self.databases.names())
             if name is not None:

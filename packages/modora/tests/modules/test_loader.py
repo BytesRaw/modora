@@ -4,15 +4,19 @@
 import importlib
 
 import pytest
+from starlette.testclient import TestClient
 
 from modora.modules import (
+    DatabaseNewer,
     DatabaseNotInitialized,
     DatabaseOutdated,
     ModuleError,
     Registries,
     read_sequence,
 )
+from modora.modules.loader import _bump_sequence
 from modora.orm import SUPERUSER_ID
+from modora.tools import sql
 
 LIBRARY_MODELS = """
 from modora import fields, models
@@ -315,11 +319,35 @@ class Thing(models.Model):
 """
 
 
+def test_a_server_older_than_the_database_stops_serving_it(make_loader, write_addon, addons_dir):
+    """Of several servers, one is still on the old code when another has upgraded."""
+    from modora.config import Config
+    from modora.http import Server, StaticDatabases
+
+    model = {"__init__.py": MODEL.format(name="sig.thing")}
+    write_addon("sig", {"depends": ["base"], "version": "1.9.0"}, model)
+    old = make_loader()
+    old.init(["sig"])
+    registries = Registries(addons_path=[addons_dir])
+    server = Server(
+        Config.load({"addons_path": [str(addons_dir)]}, environ={}),
+        databases=StaticDatabases({"db": old.database}, default="db"), registries=registries,
+    )  # fmt: skip
+    client = TestClient(server.app())
+    assert client.get("/web/ready").status_code == 200
+    with old.database.cursor() as cr:  # what an upgrade by newer code leaves
+        cr.execute(sql("UPDATE sys_module SET version = '1.10.0' WHERE name = 'sig'"))
+        _bump_sequence(cr)
+    with pytest.raises(DatabaseNewer, match=r"newer code \(sig 1\.10\.0, here 1\.9\.0\)"):
+        old.registry()
+    response = client.get("/web/ready")
+    assert response.status_code == 503
+    assert "is newer than the server" in response.json()["error"]["message"]
+
+
 def test_a_database_older_than_the_code_waits_for_its_upgrade(
     make_loader, write_addon, addons_dir, tmp_path, caplog
 ):
-    from starlette.testclient import TestClient
-
     from modora.config import Config
     from modora.http import Server, StaticDatabases
     from modora.jobs import JobRunner
@@ -375,8 +403,6 @@ class Ping(Controller):
 
 
 def _http_server(loader, addons_dir, tmp_path):
-    from starlette.testclient import TestClient
-
     from modora.config import Config
     from modora.http.server import Server, StaticDatabases
 

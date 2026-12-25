@@ -136,7 +136,8 @@ class Database:
 
     def connect(self) -> Connection:
         """A connection of the pool; raises :class:`~modora.db.errors.PoolFull` when none
-        becomes free in time."""
+        becomes free in time and :class:`~modora.db.errors.Unreachable` when the database does
+        not answer."""
         pool = self.engine.pool
         full = isinstance(pool, QueuePool) and pool.checkedout() >= self.capacity
         started = time.perf_counter() if full else 0.0
@@ -149,6 +150,8 @@ class Database:
             raise errors.PoolFull(
                 f"all {self.capacity} connections to {self.name} are in use"
             ) from None
+        except sa_exc.OperationalError as exc:
+            raise errors.Unreachable(str(exc.orig).strip(), orig=exc.orig) from None
         finally:
             if full and self.on_wait is not None:
                 self.on_wait(time.perf_counter() - started, got)

@@ -85,6 +85,8 @@ log_level = info
 * `data_dir`: the file store (`<data_dir>/filestore/<database>/`) and other runtime files.
   It must be writable by the service and shared by every server process of the database.
 
+With more than one web server, see [Several servers](#several-servers).
+
 [Every option](reference/cli.md#configuration) can also be set with a `MODORA_<NAME>`
 environment variable.
 
@@ -353,6 +355,66 @@ env.cr.commit()
 ```
 
 Emails are sent by job workers, so mail needs a running `modora jobs` (or `job_workers`).
+
+## Several servers
+
+A second web server lets more people work at the same time, and lets the others go on when one of
+them stops. Servers have nothing to tell each other: sessions, jobs, scheduled actions, live
+messages and the counting of failed sign-ins go through PostgreSQL. Each server needs
+
+* the **same code**: the same versions of Modora and of every module;
+* the **same configuration**: `db_url`, `dbfilter` and the options of the file store;
+* the **same files**: [a bucket](#files-in-a-bucket), or a `data_dir` on a network file system that
+  all of them mount;
+* a **clock** set by NTP;
+* its share of PostgreSQL's connections ([Database connections](#database-connections)).
+
+Job workers run on any of them or on servers of their own. The proxy may send each request to
+another server: nothing has to stick. It should
+
+* ask `GET /web/ready` of every server every few seconds, and send requests only to those that
+  answer 200;
+* try the next server when one refuses the connection, but never send a `POST` again that a server
+  has already received.
+
+Set `stop_delay` to a little more than twice the interval of these questions (5 seconds with one
+every 2): a server that is told to stop says so at `/web/ready` and serves on for that long, so no
+request reaches it when it closes. With systemd, add `KillMode=mixed` to the service, which leaves
+stopping the worker processes to Modora.
+
+[`docker/Caddyfile`](https://github.com/BytesRaw/modora/blob/main/docker/Caddyfile) does both, and
+[Docker](docker.md#several-web-servers) shows the whole setup in one file.
+
+### When a server disappears
+
+| What stops | What happens |
+|---|---|
+| A web server that is stopped (`SIGTERM`) | With `stop_delay` it first leaves the proxy's rotation; it finishes the requests it has. Pages connect to another server by themselves. |
+| A web server that dies | The requests it was working on fail, and none of them is half saved: each is one transaction. The proxy leaves it out within seconds. |
+| A job server that is stopped | It finishes the jobs it is running for up to 30 seconds. |
+| A job server that dies | PostgreSQL sees its connection close and other workers run its jobs again, from their start, within half a minute (up to a minute when the machine vanished without closing it). What such a job had written is rolled back. A job that calls another service may call it twice, see [Calling another service](guide/services.md#calling-another-service). |
+| PostgreSQL | Nobody can work: requests are answered `503` until it is back, and then go on without a restart. For more than that, use a standby and an address that follows the primary. |
+| The bucket | Files cannot be read or stored (`503`); everything else works. |
+
+Keep one server more than the load needs, or the loss of one slows down everybody.
+
+### Upgrades with several servers
+
+Raise the `version` of a module whenever its models change: a server tells by it that the database
+is newer than its own code, and stops serving it (`/web/ready` answers `503`) instead of writing
+records the new version cannot use. With two web servers, `web1` and `web2`:
+
+1. Back up, and see what will happen: `modora module upgrade --dry-run`.
+2. Install the new code on `web2` and restart it. If the upgrade adds tables or columns it is not
+   ready until step 3. Everybody works on `web1`.
+3. On `web2`, run `modora module upgrade`. It is one transaction. While it runs, requests that need
+   a table it changes wait, and are refused when that takes long, so do large upgrades when few
+   people work.
+4. `web2` is ready within seconds and `web1` is not any more.
+5. Install the new code on `web1` and on the job servers and restart them.
+
+New code that needs no upgrade (the dry run shows nothing to do) only needs the servers restarted
+one after the other.
 
 ## Files in a bucket
 

@@ -13,6 +13,7 @@ from modora.modules.discovery import (
     setup_addons_path,
 )
 from modora.modules.loader import (
+    DatabaseNewer,
     DatabaseNotInitialized,
     DatabaseOutdated,
     Loader,
@@ -30,6 +31,7 @@ __all__ = [
     "Addon",
     "DataError",
     "DataLoader",
+    "DatabaseNewer",
     "DatabaseNotInitialized",
     "DatabaseOutdated",
     "Loader",

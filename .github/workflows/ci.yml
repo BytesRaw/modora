@@ -226,7 +226,8 @@ jobs:
       - run: uv run --frozen python tools/check_licenses.py --verbose
 
   # The container image (Dockerfile) with docker/compose.yaml: PostgreSQL, HTTP and job worker
-  # services, sign-in, a job, restart and stop (docker/smoke.sh).
+  # services, sign-in, a job, restart and stop (docker/smoke.sh). Then two web servers with
+  # docker/compose.cluster.yaml, stopped and killed while people save (docker/cluster_smoke.py).
   docker:
     name: container image (build, compose smoke test)
     runs-on: ubuntu-latest
@@ -241,6 +242,7 @@ jobs:
           cache-from: type=gha,scope=modora-image
           cache-to: type=gha,scope=modora-image,mode=max
       - run: docker/smoke.sh modora:ci
+      - run: python3 docker/cluster_smoke.py modora:ci
 
   # Native speedups (packages/modora-speedups, PLAN P9.3): wheels for each OS, then the shared
   # tests of the Rust and Python implementations against the built wheel.
