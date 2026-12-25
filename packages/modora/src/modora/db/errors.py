@@ -23,6 +23,7 @@ __all__ = [
     "LockNotAvailable",
     "NotNullViolation",
     "OperationalError",
+    "PoolFull",
     "ProgrammingError",
     "SerializationFailure",
     "UniqueViolation",
@@ -67,6 +68,10 @@ class OperationalError(DatabaseError):
 class ConnectionLost(OperationalError):
     """The connection to the database broke (e.g. the server restarted); the pool has replaced
     its connections. Whether the transaction committed is unknown unless nothing was sent yet."""
+
+
+class PoolFull(OperationalError):
+    """Every connection of the pool stayed in use for as long as one may wait."""
 
 
 class SerializationFailure(OperationalError):

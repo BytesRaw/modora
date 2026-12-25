@@ -39,6 +39,7 @@ from email.message import EmailMessage, Message
 from typing import Any
 
 from modora import ui, view
+from modora.db import check_outside
 from modora.exceptions import ValidationError
 from modora.orm import api, fields, models
 from modora.orm.duplicates import records_by_key
@@ -49,6 +50,8 @@ _logger = logging.getLogger(__name__)
 TIMEOUT = 30
 FETCH_BATCH = 50
 """Emails read from IMAP per run (the next run reads the rest)."""
+FETCH_BYTES = 32 * 1024 * 1024
+"""They are in memory until processed: a run stops reading once it has this much."""
 BOUNCE_SENDERS = ("mailer-daemon", "postmaster")
 RECIPIENT_HEADERS = ("To", "Cc", "Delivered-To", "X-Original-To", "Resent-To")
 
@@ -331,44 +334,61 @@ class MailRoute(models.Model):
     @api.private
     def _cron_fetch(self) -> int:
         """Read unseen emails from the IMAP mailbox (``mail.imap_*``) and process them; they
-        are marked seen once the transaction commits. Returns how many were read."""
+        are marked seen once that is committed. Returns how many were read."""
         config = self.env["sys.config"].sudo()
-        host = config.get_param("mail.imap_host")
-        if not host:
+        settings = {key: config.get_param(key) for key in _IMAP_KEYS}
+        if not settings["mail.imap_host"]:
             return 0
-        client = _imap_connect(config)
-        try:
-            client.select(config.get_param("mail.imap_folder") or "INBOX")
-            _typ, data = client.uid("search", None, "UNSEEN")  # type: ignore[arg-type]
-            uids = [uid.decode() for uid in (data[0] or b"").split()][:FETCH_BATCH]
-            done: list[str] = []
-            for uid in uids:
-                _typ, parts = client.uid("fetch", uid, "(RFC822)")
-                raw = next((part[1] for part in parts if isinstance(part, tuple)), None)
-                if raw is None:
-                    continue
-                try:
-                    with self.env.cr.savepoint():
-                        self.sudo()._receive(raw, source="imap")
-                except Exception:
-                    _logger.exception("could not process email %s from IMAP", uid)
-                done.append(uid)
-        finally:
-            with contextlib.suppress(OSError, imaplib.IMAP4.error):
-                client.logout()
-        if done:
-            settings = {key: config.get_param(key) for key in _IMAP_KEYS}
-            self.env.cr.postcommit.add(lambda: _imap_mark_seen(settings, done))
-        return len(done)
+        cr = self.env.cr
+        with cr.outside():
+            emails = _imap_read(settings)
+        for uid, raw in emails:
+            try:
+                with cr.savepoint():
+                    self.sudo()._receive(raw, source="imap")
+            except Exception:
+                _logger.exception("could not process email %s from IMAP", uid)
+        if emails:
+            done = [uid for uid, _raw in emails]
+            if cr.checkpoint():
+                with cr.outside():
+                    _imap_mark_seen(settings, done)
+            else:
+                cr.postcommit.add(lambda: _imap_mark_seen(settings, done))
+        return len(emails)
 
 
 _IMAP_KEYS = ("mail.imap_host", "mail.imap_port", "mail.imap_encryption", "mail.imap_user",
               "mail.imap_password", "mail.imap_folder")  # fmt: skip
 
 
-def _imap_connect(config: Any) -> imaplib.IMAP4:
-    get = config.get_param if hasattr(config, "get_param") else config.get
-    host = get("mail.imap_host")
+def _imap_read(settings: dict[str, Any]) -> list[tuple[str, bytes]]:
+    """The first unseen emails of the mailbox, as ``(uid, raw email)``."""
+    check_outside("the IMAP server")
+    client = _imap_connect(settings)
+    try:
+        client.select(settings.get("mail.imap_folder") or "INBOX")
+        _typ, data = client.uid("search", None, "UNSEEN")  # type: ignore[arg-type]
+        found = []
+        size = 0
+        for uid in [uid.decode() for uid in (data[0] or b"").split()][:FETCH_BATCH]:
+            _typ, parts = client.uid("fetch", uid, "(RFC822)")
+            raw = next((part[1] for part in parts if isinstance(part, tuple)), None)
+            if raw is None:
+                continue
+            found.append((uid, bytes(raw)))
+            size += len(raw)
+            if size >= FETCH_BYTES:
+                break
+        return found
+    finally:
+        with contextlib.suppress(OSError, imaplib.IMAP4.error):
+            client.logout()
+
+
+def _imap_connect(settings: dict[str, Any]) -> imaplib.IMAP4:
+    get = settings.get
+    host = get("mail.imap_host") or ""
     encryption = (get("mail.imap_encryption") or "ssl").lower()
     port = int(get("mail.imap_port") or (993 if encryption == "ssl" else 143))
     if encryption == "ssl":

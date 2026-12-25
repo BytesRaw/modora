@@ -21,8 +21,8 @@ A page says ``{"presence": "online"}`` or ``"away"`` when that changes and every
 messages after that id still in the bus are sent first, so a client that reconnects misses
 nothing; without it (or ``null``) the connection starts from now. A message may come twice and
 after one with a higher id: clients skip the ids they have seen. Errors close the connection
-with code 4401 (not authenticated), 4403 (forbidden), 4404 (no database) or 4400 (malformed
-frame).
+with code 4401 (not authenticated), 4403 (forbidden), 4404 (no database), 4400 (malformed
+frame) or 1013 (all database connections are in use: try again).
 """
 
 from __future__ import annotations
@@ -36,6 +36,7 @@ from urllib.parse import urlsplit
 from starlette.concurrency import run_in_threadpool
 from starlette.websockets import WebSocket, WebSocketDisconnect
 
+from modora.db.errors import PoolFull
 from modora.http.errors import HTTPError, NotFound, Unauthorized
 from modora.http.request import SESSION_COOKIE
 from modora.tools import json as fast_json
@@ -129,8 +130,14 @@ async def serve_websocket(server: Server, ws: WebSocket) -> None:
     except HTTPError as exc:
         await ws.close(code=4401 if exc.status == 401 else 4403, reason=str(exc))
         return
+    except PoolFull:
+        await ws.close(code=1013, reason="Try again later")
+        return
 
     await ws.accept()
+    metrics = server.metrics
+    if metrics is not None:
+        metrics.add("modora_live_connections")
     loop = asyncio.get_running_loop()
     queue: asyncio.Queue[list[dict[str, Any]]] = asyncio.Queue()
 
@@ -187,10 +194,14 @@ async def serve_websocket(server: Server, ws: WebSocket) -> None:
         pass
     except _Closed as exc:
         await ws.close(code=exc.code, reason=exc.reason)
+    except PoolFull:
+        await ws.close(code=1013, reason="Try again later")  # the page connects again
     except Exception:
         _logger.exception("bus connection failed")
         await ws.close(code=1011)
     finally:
+        if metrics is not None:
+            metrics.add("modora_live_connections", value=-1)
         subscription.close()
         sender.cancel()
 

@@ -168,14 +168,23 @@ wait on the database.
 
 ### Database connections
 
-Each process keeps a connection pool per database it serves: 5 connections kept open and up
-to 10 more under load. A request uses one connection from start to end, a job worker thread
-one while it runs a job, and each process one to listen for notifications (new jobs, browser
-notifications). At most:
+Each process keeps a connection pool per database it serves: `db_pool_size` connections kept
+open (5) and up to `db_pool_overflow` more under load (10). A request uses one connection while it
+works, a job worker thread one while it runs a job, and each process one to listen for
+notifications (new jobs, browser notifications). While a request or job waits for a mail server, a
+webhook, a sign-in provider or an AI provider it holds none. At most:
 
 ```text
-connections = databases × (HTTP workers + job worker processes) × 15
+connections = databases × (HTTP workers + job worker processes) × (db_pool_size + db_pool_overflow)
 ```
+
+`modora jobs --concurrency N` raises its own limit to `N + 2` when that is more. With several web
+servers, count the workers of all of them.
+
+A request that finds every connection in use waits `db_pool_timeout` seconds (3) and is then
+answered `503` with `Retry-After`, so a server with too much to do says so instead of keeping
+everybody waiting. When `modora_db_connection_refused_total` ([metrics](#metrics)) grows, first
+look for slow queries; a larger pool helps only when PostgreSQL still has free CPU.
 
 Keep PostgreSQL's `max_connections` above that number, with room for maintenance and backup
 sessions. Two web workers and a job process on one database stay under 50; PostgreSQL's
@@ -231,6 +240,25 @@ Worth watching:
 journalctl -u modora --since "1 hour ago" -p warning     # warnings and errors only
 journalctl -u modora --since today | grep -E "ERROR|WARNING|modora.http .*: [45][0-9][0-9]"
 ```
+
+### Metrics
+
+Set `metrics_token` to a long random value and let Prometheus, or any collector that reads its
+text format, ask each server for [`/web/metrics`](reference/http.md#metrics):
+
+```yaml
+scrape_configs:
+  - job_name: modora
+    metrics_path: /web/metrics
+    authorization: { credentials_file: /etc/prometheus/modora-token }
+    static_configs: [{ targets: ["10.0.0.11:8069", "10.0.0.12:8069"] }]
+```
+
+Ask the servers themselves, not the proxy, which would pick one of them, and close the path at the
+proxy: `location = /web/metrics { return 404; }`. Worth an alert: the share of requests with a
+status of 500 or more, the 95th percentile of `modora_http_request_seconds`,
+`modora_db_connection_refused_total`, jobs `waiting` that keep growing, jobs `failed`, and memory
+that only goes up.
 
 ### Secrets
 

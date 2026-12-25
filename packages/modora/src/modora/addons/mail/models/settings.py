@@ -8,11 +8,15 @@ from smtplib import SMTPAuthenticationError, SMTPException, SMTPRecipientsRefuse
 from typing import Any
 
 from modora import ui, view
-from modora.addons.mail.transport import deliver
+from modora.addons.mail.transport import mailer
 from modora.exceptions import AccessError, UserError
 from modora.orm import fields, models
 
 _ENCRYPTION = [("none", "None"), ("starttls", "STARTTLS"), ("ssl", "SSL/TLS")]
+
+
+class _Tried(Exception):
+    """Takes the settings of a test email back."""
 
 
 def _explain(exc: Exception) -> str:
@@ -103,20 +107,29 @@ class SysSettingsMail(models.TransientModel):
             raise AccessError("Only administrators send test emails.")
         if not user.email:
             raise UserError("Your user has no email address to send it to. Add one first.")
-        opened = self.execute()
-        transport = self.env["sys.config"].sudo().get_param("mail.transport") or "smtp"
-        if transport == "none":
-            raise UserError("Emails are not sent: choose how under *Outgoing* first.")
-        message = self.env["mail.message"].sudo()._test_email(user.email)
+        # the settings are tried first and stay as they were when no email leaves with them
+        cr = self.env.cr
         try:
-            deliver(self.env, message)
+            with cr.savepoint():
+                self.execute()
+                transport = self.env["sys.config"].sudo().get_param("mail.transport") or "smtp"
+                if transport == "none":
+                    raise UserError("Emails are not sent: choose how under *Outgoing* first.")
+                message = self.env["mail.message"].sudo()._test_email(user.email)
+                send, address = mailer(self.env), user.email
+                raise _Tried
+        except _Tried:
+            pass
+        try:
+            with cr.outside():
+                send(message)
         except (OSError, SMTPException) as exc:
-            # the settings stay as they were: the transaction goes with the error
             raise UserError(_explain(exc)) from exc
+        opened = self.execute()
         when = fields.Datetime.now().strftime("%H:%M:%S UTC")
         self.mail_test_result = (
             f"Written to a file in the data folder at {when}." if transport == "file" else
-            f"Sent to {user.email} at {when}. If it does not arrive, look in the spam folder."
+            f"Sent to {address} at {when}. If it does not arrive, look in the spam folder."
         )  # fmt: skip
         return opened
 

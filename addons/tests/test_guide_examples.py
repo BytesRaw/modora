@@ -182,6 +182,7 @@ MODELS: list[tuple[str, str | None]] = [
     ("services.md: _duplicate_keys =", None),
     ("services.md: def _cron_send_reminders", "library.loan"),
     ("services.md: _audit = True", None),
+    ("services.md: def _send_to_carrier", "library.loan"),
     ("services.md: def report_loan", None),
     ("ai.md: def action_send_reminder", None),
     ("ai.md: class Toolbox", None),
@@ -501,6 +502,8 @@ STATEMENTS: dict[str, tuple[Callable[[dict[str, Any], Any], None] | None, Check]
 }  # fmt: skip
 #: Examples shown for what they raise.
 RAISES = {"services.md: is already lent": UserError}
+#: Scripts that call another service with no database open.
+OUTSIDE = ["ai.md: make_provider("]
 TESTS = ["testing.md: class TestLoan", "testing.md: def test_list_reads_are_batched",
          "testing.md: def test_reminder_is_sent"]  # fmt: skip
 ELSEWHERE = ["testing.md: install_modules"]
@@ -516,7 +519,8 @@ def test_statements(name: str, names, monkeypatch) -> None:
         with pytest.raises(RAISES[name]):
             exec(compile(code, name, "exec"), names)
         return
-    exec(compile(code, name, "exec"), names)
+    with names["env"].cr.outside() if name in OUTSIDE else nullcontext():
+        exec(compile(code, name, "exec"), names)
     assert check(names), f"{name}: the example ran, and did not do what it says"
     names["env"].flush_all()
 

@@ -61,6 +61,8 @@ class Option:
     type: type
     default: Any
     help: str
+    secret: bool = False
+    """Not shown by ``modora config``."""
 
     @property
     def env_var(self) -> str:
@@ -82,6 +84,14 @@ class Option:
 
 OPTIONS: tuple[Option, ...] = (
     Option("db_url", str, "sqlite:///modora.db", "database URL (sqlite:///… or postgresql://…)"),
+    Option("db_pool_size", int, 5, "connections each process keeps open to a database"),
+    Option("db_pool_overflow", int, 10, "connections a process adds to them under load"),
+    Option(
+        "db_pool_timeout",
+        int,
+        3,
+        "seconds a request waits for a connection when all are in use (then: 503)",
+    ),
     Option("addons_path", tuple, (), "extra folders containing addons, comma-separated"),
     Option("data_dir", str, ".modora", "directory for the file store and other runtime data"),
     Option("http_host", str, "127.0.0.1", "HTTP interface to bind"),
@@ -101,6 +111,13 @@ OPTIONS: tuple[Option, ...] = (
     ),
     Option("log_level", str, "info", "debug, info, warning, error or critical"),
     Option("log_slow_ms", int, 2000, "log HTTP requests slower than this, in ms (0: never)"),
+    Option(
+        "metrics_token",
+        str,
+        "",
+        "serve /web/metrics to who sends this token (empty: not served)",
+        secret=True,
+    ),
     Option("dev", tuple, (), "developer features, comma-separated: reload, debug"),
 )
 _BY_NAME: dict[str, Option] = {option.name: option for option in OPTIONS}
@@ -189,6 +206,14 @@ class Config(Mapping[str, Any]):
         if unknown:
             raise ConfigError(f"{path}: unknown option(s) {', '.join(unknown)}")
         return values
+
+    def pool(self) -> dict[str, Any]:
+        """The connection pool settings, as :class:`modora.db.Database` takes them."""
+        return {
+            "pool_size": max(1, int(self.db_pool_size)),
+            "max_overflow": max(0, int(self.db_pool_overflow)),
+            "pool_timeout": max(0, int(self.db_pool_timeout)),
+        }
 
     def source(self, name: str) -> Source:
         """Where the value of ``name`` came from."""

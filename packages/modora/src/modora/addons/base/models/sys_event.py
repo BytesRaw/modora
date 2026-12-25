@@ -22,7 +22,6 @@ import secrets
 import time
 import urllib.error
 import urllib.request
-from collections import defaultdict
 from datetime import timedelta
 from typing import Any
 from urllib.parse import quote, urlsplit
@@ -30,6 +29,7 @@ from urllib.parse import quote, urlsplit
 import sqlalchemy as sa
 
 from modora import ui, view
+from modora.db import check_outside
 from modora.exceptions import UserError, ValidationError
 from modora.orm import api, fields, models
 from modora.orm import events as ev
@@ -81,6 +81,7 @@ def retry_delay(attempts: int) -> int:
 def post(url: str, body: bytes, headers: dict[str, str], timeout: float) -> tuple[int, str]:
     """POST ``body``; returns the HTTP status and the start of the response (raises
     ``OSError`` when the server cannot be reached)."""
+    check_outside("a webhook")
     req = urllib.request.Request(url, data=body, headers=headers, method="POST")
     try:
         with urllib.request.urlopen(req, timeout=timeout) as response:
@@ -460,10 +461,9 @@ class SysWebhookDelivery(models.Model):
 
     @api.private
     def _send(self) -> int:
-        """POST the pending deliveries; failures are tried again later (a job per delay) or,
+        """POST the pending deliveries; failures are tried again later (a job each) or,
         after the webhook's ``max_attempts``, marked failed. Returns how many were sent."""
         sent = 0
-        retry: dict[Any, list[int]] = defaultdict(list)
         for delivery in self.sudo().filtered(lambda d: d.state == "pending"):
             hook = delivery.webhook_id
             body = fast_json.dumps(
@@ -474,10 +474,12 @@ class SysWebhookDelivery(models.Model):
                 SIGNATURE_HEADER: sign(hook.secret or "", body),
                 "Modora-Delivery": str(delivery.id),
             }  # fmt: skip
+            url, timeout = hook.url, float(hook.timeout or 10)
             started = time.monotonic()
             status: int | None = None
             try:
-                status, text = post(hook.url, body, headers, float(hook.timeout or 10))
+                with self.env.cr.outside():
+                    status, text = post(url, body, headers, timeout)
                 error = "" if 200 <= status < 300 else f"HTTP {status}: {text[:500]}"
             except (OSError, ValueError) as exc:
                 error = str(getattr(exc, "reason", None) or exc) or type(exc).__name__
@@ -495,12 +497,11 @@ class SysWebhookDelivery(models.Model):
             else:
                 when = now + timedelta(seconds=retry_delay(attempts))
                 vals["next_try"] = when
-                retry[when].append(delivery.id)
+                delivery.with_delay(
+                    eta=when, priority=10, description="Send webhooks (retry)"
+                )._send()
             delivery.write(vals)
-        for when, ids in retry.items():
-            self.sudo().browse(ids).with_delay(
-                eta=when, priority=10, description="Send webhooks (retry)"
-            )._send()
+            self.env.cr.checkpoint()  # a later failure does not send it again
         return sent
 
     def action_retry(self) -> bool:

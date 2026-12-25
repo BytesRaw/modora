@@ -25,11 +25,26 @@ public APIs and a patch version (0.x.y) only fixes bugs.
 - The people and addresses of a contact show as cards, with a switch to the list (P19.6), and a new
   guide, *Lines of a record*, builds a module with lines.
 - Order lines of the shop have a form with notes and planned deliveries (`shop.delivery`).
+- **Metrics** (P20.2): with the option `metrics_token`, `/web/metrics` reports requests, queries,
+  database connections, jobs, live connections and memory of all worker processes in the
+  Prometheus format.
+- **Database connections** (P20.3): the options `db_pool_size`, `db_pool_overflow` and
+  `db_pool_timeout`, and `cr.outside()` for code that calls another service: it gives the
+  connection back while the service answers. `cr.checkpoint()` commits a step that must not be
+  done twice. The test fixtures fail a test that holds a connection during such a call.
+- `tools/bench/load.py` plays 500 people at work against any address (P20.1).
 
 ### Changed
 - **Searches by name use the search index** on PostgreSQL: `ilike` and `like` on a field of
   `_search_fields`, which includes the autocomplete of relation fields, no longer read the whole
   table (83 to 15 ms with 50,000 contacts).
+- Emails, webhooks, sign-in providers, reading a mailbox and Ora no longer keep a database
+  connection while they wait. What was done before the call is committed first: each email is
+  marked as sent as soon as it has left, and a job that failed halfway does not send it again.
+- A request that finds no free database connection is answered 503 with `Retry-After` after 3
+  seconds, where it waited for 30 and failed.
+- A request that keeps meeting other people's changes is answered 409 with a message to try again,
+  where it was an internal error (500).
 - Asking whether a user is in a group needs no queries (`has_group`, fields with `groups=`), which
   halves the time of the request each page load makes.
 - Records with many lines open, change and save with about a quarter less work.

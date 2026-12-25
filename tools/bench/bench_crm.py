@@ -267,16 +267,22 @@ def _form_spec(env: Any) -> dict[str, Any]:
 # ------------------------------------------------------------ the rows
 
 
-def populate(registry: Any) -> None:
+def populate(
+    registry: Any,
+    deals: int = DEALS,
+    contacts: int = CONTACTS,
+    people: int = SELLERS,
+    unassigned: int = SHARED_OUT,
+) -> None:
     """The people through the ORM, the many rows by copying one that the ORM made."""
     with registry.cursor() as cr:
         env = Environment(cr, SUPERUSER_ID, {}, su=True)
         group = env.ref("crm.group_all").id
         sellers = env["auth.user"].create([
             {"name": f"Seller {i}", "login": f"s{i}", "group_ids": [Command.link(group)]}
-            for i in range(SELLERS)
+            for i in range(people)
         ])  # fmt: skip
-        size = SELLERS // TEAMS
+        size = people // TEAMS
         teams = env["org.team"].create([
             {"name": f"Team {i}", "member_ids": [
                 Command.create({"user_id": user}) for user in sellers.ids[i * size : (i + 1) * size]
@@ -293,7 +299,7 @@ def populate(registry: Any) -> None:
         deal = env["crm.deal"].create({"name": "Deal 0", "contact_id": contact.id, "amount": 100})
         env.flush_all()
 
-        _copy(cr, env["contact.contact"]._sa_table, contact.id, CONTACTS, lambda n, _t: {
+        _copy(cr, env["contact.contact"]._sa_table, contact.id, contacts, lambda n, _t: {
             "name": sa.func.concat("Person ", n),
             "email": sa.func.concat("p", n, "@bench.example"),
             "phone": sa.func.concat("+336", sa.func.lpad(sa.cast(n, sa.Text), 8, "0")),
@@ -309,8 +315,8 @@ def populate(registry: Any) -> None:
         def deal_row(n: Any, table: Any) -> dict[str, Any]:
             # the last tenth is open; of the others a third was won
             at_stage = _mixed(n, 1) % len(opened)
-            kind = sa.case((n > DEALS * 0.9, "open"), (_mixed(n, 2) % 3 == 0, "won"), else_="lost")
-            is_open = n > DEALS * 0.9
+            kind = sa.case((n > deals * 0.9, "open"), (_mixed(n, 2) % 3 == 0, "won"), else_="lost")
+            is_open = n > deals * 0.9
 
             def by_stage(pick: Callable[[Any], Any]) -> Any:
                 return sa.case(
@@ -320,14 +326,14 @@ def populate(registry: Any) -> None:
                     else_=None,
                 )
 
-            began = now - days(sa.cast(DEALS - n, sa.Float) * DAYS / DEALS)
+            began = now - days(sa.cast(deals - n, sa.Float) * DAYS / deals)
             ended = sa.func.least(began + days(5 + _mixed(n, 3) % 90), now)
             expected = sa.cast(now + days(_mixed(n, 4) % 90), sa.Date)
             value = 100 + _mixed(n, 5) % 10_000
-            seller = _mixed(n, 6) % SELLERS
+            seller = _mixed(n, 6) % people
             return {
                 "name": sa.func.concat("Deal ", n),
-                "contact_id": contact.id + 1 + _mixed(n, 7) % CONTACTS,
+                "contact_id": contact.id + 1 + _mixed(n, 7) % contacts,
                 "user_id": _pick(sellers.ids, seller),
                 "team_id": _pick(teams.ids, seller // size),
                 "source_id": _pick(sources.ids, _mixed(n, 8) % 10),
@@ -350,9 +356,9 @@ def populate(registry: Any) -> None:
             }  # fmt: skip
 
         table = env["crm.deal"]._sa_table
-        _copy(cr, table, deal.id, DEALS, deal_row)
+        _copy(cr, table, deal.id, deals, deal_row)
         # those nobody owns yet
-        newest = sa.select(table.c.id).order_by(table.c.id.desc()).limit(SHARED_OUT)
+        newest = sa.select(table.c.id).order_by(table.c.id.desc()).limit(unassigned)
         cr.execute(
             sa.update(table).where(table.c.id.in_(newest)).values(user_id=None, team_id=None)
         )

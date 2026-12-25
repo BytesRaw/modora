@@ -33,6 +33,9 @@ from collections.abc import AsyncIterator, Mapping
 from contextlib import asynccontextmanager, suppress
 from typing import TYPE_CHECKING, Any, Protocol
 
+import anyio
+import anyio.from_thread
+import anyio.to_thread
 from sqlalchemy.exc import SQLAlchemyError
 from starlette.applications import Starlette
 from starlette.concurrency import run_in_threadpool
@@ -51,7 +54,6 @@ from modora.db.errors import ConnectionLost, DatabaseError, is_retryable
 from modora.http.errors import (
     BadRequest,
     Forbidden,
-    HTTPError,
     LengthRequired,
     NotFound,
     PayloadTooLarge,
@@ -71,7 +73,8 @@ from modora.http.request import (
 )
 from modora.http.responses import JSON_TYPE, RawJSON, dumps, json_response
 from modora.http.routing import Endpoint, RouteMap
-from modora.http.supervisor import CONFIG_ENV
+from modora.http.supervisor import CONFIG_ENV, METRICS_ENV
+from modora.metrics import Metrics, count_jobs, render
 from modora.modules import DatabaseNotInitialized, DatabaseOutdated, Registries, read_signals
 from modora.orm import live
 from modora.tools import json as fast_json
@@ -92,6 +95,10 @@ __all__ = [
 _logger = logging.getLogger("modora.http")
 
 MAX_RETRIES = 5
+THREADS = 40
+"""Requests a process handles at a time. One that waits for another service (``cr.outside()``)
+does not count."""
+METRICS_PATH = "/web/metrics"
 PROBE_PATHS = frozenset({"/web/health", "/web/ready"})
 """Routes for load balancers: no database is opened before their handler runs."""
 SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
@@ -200,7 +207,13 @@ class Server:
             addons_path=self.config.addons_path,
             data_dir=self.config.data_dir,
             allow_scripts=self.config.allow_scripts,
+            pool=self.config.pool(),
         )
+        self.metrics: Metrics | None = None
+        if self.config.metrics_token:
+            self.metrics = Metrics(os.environ.get(METRICS_ENV))
+            self.registries.on_open = self.metrics.watch
+        self._threads = anyio.CapacityLimiter(THREADS)
         self.debug = "debug" in self.config.dev
         error_log.install()
         self.slow_seconds = max(0, int(self.config.log_slow_ms)) / 1000
@@ -256,7 +269,10 @@ class Server:
             if registry is not None:
                 return registry
         try:
-            return self.registries.get(target)
+            registry = self.registries.get(target)
+            if self.metrics is not None:
+                self.metrics.serves(name)
+            return registry
         except DatabaseNotInitialized:
             raise NotFound(f"Database {name!r} is not initialized") from None
         except DatabaseOutdated:
@@ -316,6 +332,8 @@ class Server:
         async def lifespan(_app: Starlette) -> AsyncIterator[None]:
             yield
             await run_in_threadpool(error_log.flush)
+            if self.metrics is not None:
+                self.metrics.close()
             self.memory.close()
             self.bus.close()
             self.registries.close()
@@ -335,6 +353,53 @@ class Server:
         await serve_websocket(self, ws)
 
     async def endpoint(self, http: StarletteRequest) -> Response:
+        if http.url.path == METRICS_PATH:
+            return await run_in_threadpool(self._show_metrics, http)
+        if self.metrics is None:
+            return (await self._answer(http))[0]
+        started = time.perf_counter()
+        response, req = await self._answer(http)
+        endpoint = req.endpoint if req is not None else None
+        # the route's pattern; what matches no route counts together, whatever its address
+        self.metrics.request(
+            http.method, endpoint.paths[0] if endpoint is not None else "", response.status_code,
+            time.perf_counter() - started, req.queries if req is not None else 0,
+        )  # fmt: skip
+        return response
+
+    def _show_metrics(self, http: StarletteRequest) -> Response:
+        """``/web/metrics`` for who knows the token (:mod:`modora.metrics`)."""
+        if self.metrics is None:
+            return PlainTextResponse("404 Not Found\n", 404)
+        sent = http.headers.get("authorization", "").encode()
+        if not hmac.compare_digest(sent, f"Bearer {self.config.metrics_token}".encode()):
+            return PlainTextResponse(
+                "401 Unauthorized\n", 401, headers={"WWW-Authenticate": "Bearer"}
+            )
+        numbers = self.metrics.collect()
+        for name in self.metrics.databases():
+            try:
+                self._count_jobs(numbers, name)
+            except (DatabaseError, SQLAlchemyError) as exc:  # the other numbers matter more now
+                _logger.warning("the jobs of %s are not in the metrics: %s", name, exc)
+        return PlainTextResponse(render(numbers), media_type="text/plain; version=0.0.4")
+
+    def _count_jobs(self, numbers: dict[tuple[str, ...], list[float]], name: str) -> None:
+        target = self.databases.target(name)
+        registry = self.registries.peek(target)
+        if registry is not None:
+            count_jobs(numbers, registry.database)
+            return
+        # only another process serves it so far: one connection, closed again
+        database = Database(target, pool_size=1) if isinstance(target, str) else target
+        try:
+            count_jobs(numbers, database)
+        finally:
+            if database is not target:
+                database.dispose()
+
+    async def _answer(self, http: StarletteRequest) -> tuple[Response, Request | None]:
+        """The answer to a request and, when it had a route, the request."""
         endpoint: Endpoint | None = None
         try:
             resolved = self._resolve_known(http)  # no thread hop when everything is known
@@ -342,17 +407,15 @@ class Server:
                 resolved = await run_in_threadpool(self._resolve, http)
             db, registry, endpoint, path_params = resolved
             body, form = await self._read_input(http, endpoint)
-        except HTTPError as exc:
-            return self._error_response(exc, endpoint, http)
         except Exception as exc:
-            _logger.exception("%s %s failed", http.method, http.url.path)
-            return self._error_response(exc, endpoint, http)
+            return self._error_response(exc, endpoint, http), None
         try:
             req = Request(
                 self, http, db=db, registry=registry, endpoint=endpoint, body=body, form=form,
                 path_params=path_params,
             )  # fmt: skip
-            return await run_in_threadpool(self.handle, req)
+            response = await anyio.to_thread.run_sync(self.handle, req, limiter=self._threads)
+            return response, req
         finally:
             if form is not None:
                 await form.close()
@@ -450,6 +513,16 @@ class Server:
         return body, None
 
     # ------------------------------------------------------------ in the worker thread
+    def _outside(self, waits: bool) -> None:
+        """The request of this thread waits for another service, or goes on: another request
+        may run meanwhile."""
+
+        def change() -> None:
+            self._threads.total_tokens += 1 if waits else -1
+
+        with suppress(RuntimeError):  # called without the event loop (a program, a test)
+            anyio.from_thread.run_sync(change)
+
     def handle(self, req: Request) -> Response:
         """Run the endpoint of ``req`` (in a worker thread) and build the response."""
         endpoint = req.endpoint
@@ -503,6 +576,7 @@ class Server:
                 if live.stale(registry, signals):
                     live.sync(registry, cr)  # another process changed custom fields or hooks
                 req.cr = cr
+                cr.releasable, cr.on_outside = True, self._outside
                 # the page asking: it is not told of its own changes (modora.orm.events)
                 cr.client = (req.httprequest.headers.get("x-modora-client") or "")[:64] or None
                 self._authenticate(req, endpoint)
@@ -515,7 +589,8 @@ class Server:
                 cr.commit()
                 return response
             except Exception as exc:
-                if not is_retryable(exc) or attempt >= MAX_RETRIES:
+                # (what was committed before a call to another service is not done twice)
+                if not is_retryable(exc) or attempt >= MAX_RETRIES or cr.checkpoints:
                     raise
                 attempt += 1
                 delay = random.uniform(0, min(0.05 * 2**attempt, 1.0))
@@ -525,6 +600,7 @@ class Server:
                 )  # fmt: skip
                 req._reset()
             finally:
+                req.queries += cr.query_count
                 cr.close()
             time.sleep(delay)
 

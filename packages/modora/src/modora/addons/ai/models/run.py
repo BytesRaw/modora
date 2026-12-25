@@ -119,7 +119,8 @@ class AiRun(models.Model):
         self.ensure_one()
         context = {k: v for k, v in self.env.context.items() if k != "job_final_attempt"}
         agent = Agent(self.env.registry, self.env.uid, context, self.id)
-        return self.env.cr.run_without_transaction(lambda _connection: agent.run())
+        with self.env.cr.outside():
+            return agent.run()
 
     @api.private
     def _resume_when_decided(self) -> None:

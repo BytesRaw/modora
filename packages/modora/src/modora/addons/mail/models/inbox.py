@@ -224,6 +224,7 @@ class MailInbox(models.Model):
                 continue
             deliver(self.env, item._build_email(item.user_id, item.summary))
             item.email_state = "sent"
+            self.env.cr.checkpoint()
             sent += 1
         return sent
 
@@ -248,6 +249,7 @@ class MailInbox(models.Model):
             deliver(self.env, records._build_email(user, subject))
             records.write({"email_state": "sent"})
             user.digest_date = today
+            self.env.cr.checkpoint()
             sent += 1
         return sent
 

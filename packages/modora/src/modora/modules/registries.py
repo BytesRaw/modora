@@ -11,8 +11,9 @@ from __future__ import annotations
 
 import logging
 import threading
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable, Mapping
 from pathlib import Path
+from typing import Any
 
 from modora.db import Database
 from modora.modules.loader import DatabaseOutdated, Loader, read_sequence
@@ -32,10 +33,15 @@ class Registries:
         addons_path: Iterable[str | Path] = (),
         data_dir: str | Path | None = None,
         allow_scripts: bool = False,
+        pool: Mapping[str, Any] | None = None,
     ) -> None:
         self.addons_path = tuple(addons_path)
         self.data_dir = data_dir
         self.allow_scripts = allow_scripts
+        self.pool = dict(pool or {})
+        """Connection pool arguments of the databases opened by URL."""
+        self.on_open: Callable[[Database], None] | None = None
+        """Called with each database when it is opened."""
         self._lock = threading.Lock()
         self._db_locks: dict[str, threading.Lock] = {}
         self._loaders: dict[str, Loader] = {}
@@ -48,6 +54,10 @@ class Registries:
         with self._lock:
             loader = self._loaders.get(key)
             if loader is None:
+                if isinstance(database, str):
+                    database = Database(database, **self.pool)
+                if self.on_open is not None:
+                    self.on_open(database)
                 loader = Loader(database, addons_path=self.addons_path, data_dir=self.data_dir,
                                 allow_scripts=self.allow_scripts)  # fmt: skip
                 self._loaders[key] = loader
@@ -93,6 +103,11 @@ class Registries:
     def _current(loader: Loader, registry: Registry) -> bool:
         with loader.database.cursor() as cr:
             return read_sequence(cr) == registry.sequence
+
+    def databases(self) -> list[Database]:
+        """The databases opened so far."""
+        with self._lock:
+            return [loader.database for loader in self._loaders.values()]
 
     def close(self) -> None:
         """Forget every registry and close their connection pools."""

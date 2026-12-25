@@ -152,6 +152,12 @@ def describe(exc: BaseException) -> ErrorInfo:
         return ErrorInfo(409, "ConflictError", exc.message, {}, True, exc.data)
     if isinstance(exc, UserError):
         return ErrorInfo(400, name, exc.message, {}, True)
+    if isinstance(exc, db_errors.PoolFull):
+        message = "The server is busy. Try again in a moment."
+        return ErrorInfo(503, "ServiceUnavailable", message, {"Retry-After": "2"}, True)
+    if db_errors.is_retryable(exc):  # tried again already, or partly committed (cr.outside)
+        message = "Others are changing the same data right now. Try again in a moment."
+        return ErrorInfo(409, "Conflict", message, {}, True)
     if isinstance(exc, db_errors.IntegrityError):
         message = Conflict.default_message
         if exc.constraint:

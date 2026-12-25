@@ -145,10 +145,8 @@ class AiProvider(models.Model):
 
     @api.private
     def _lock_for_check(self) -> None:
-        """Lock the providers' rows until the transaction ends, so that writing the outcome of
-        a check after the wait for the provider cannot clash with another write (which would
-        run the whole request, and the provider call, again). Raises a :class:`UserError` when
-        another check or a save holds them."""
+        """Raise a :class:`UserError` when a save of the providers is still running: the check
+        would use the values from before it."""
         if self.env.cr.dialect != "postgresql":
             return  # SQLite has one writer at a time anyway
         table = self._sa_table
@@ -158,8 +156,7 @@ class AiProvider(models.Model):
                 self.env.cr.execute(stmt)
         except LockNotAvailable:
             raise UserError(
-                "This provider is busy: a check or a save of it is still running. Try again "
-                "in a moment."
+                "This provider is busy: a save of it is still running. Try again in a moment."
             ) from None
 
     def action_test(self) -> bool:
@@ -172,7 +169,8 @@ class AiProvider(models.Model):
             client = provider._client(check=True)
             if not llm:
                 try:
-                    listed = client.models()
+                    with self.env.cr.outside():
+                        listed = client.models()
                 except ProviderError as error:
                     provider.sudo().last_test = f"Failed: {error}"
                     continue
@@ -209,7 +207,8 @@ class AiProvider(models.Model):
         for provider in self:
             client = provider._client(check=True)
             try:
-                listed = client.models()
+                with self.env.cr.outside():
+                    listed = client.models()
             except ProviderError as error:
                 provider.sudo().last_test = f"Loading the models failed: {error}"
                 continue

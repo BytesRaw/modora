@@ -115,11 +115,15 @@ Granian ─► Starlette ─► Server.endpoint (modora.http.server)
                  result = endpoint(**path, query and body parameters)
                  response = encode(result)                  ← orjson, or DB-built JSON bytes
              # commit; rollback on error; serialization failures and lock timeouts run the
-             # whole request again (5 retries, random backoff)
+             # whole request again (5 retries, random backoff), then answer 409
 ```
 Each request starts by reading the rows of `sys_registry_signal` in its transaction (one query): the registry sequence (modules changed elsewhere: rebuild), the access stamp (§4.9) and the session stamp. A session token or API key is checked in one query (session or key, joined with its user) and the result, a `Credential` (user, language, timezone, session context, expiry), is cached per process while the session stamp is unchanged; changing or deleting a session or an API key, and changing a user's `active`, `lang` or `tz` or deleting a user, bump the stamp at commit. Pushing a session's expiry back (at most hourly) bumps nothing: that entry is read again. Pooled PostgreSQL connections are pinged only after 30 s unused; a request whose first statement finds its connection lost (a database restart) runs again on a new one.
 
-`dbfilter` must match the database name in full; `%h` is replaced by the requested host and `%d` by its first label (`^%d$` serves `acme.example.com` from `acme`). `proxy_mode` trusts `X-Forwarded-For/-Host/-Proto`. Routes with `auth="none"` (health check, database list) run without a database or transaction. Errors become `{"error": {"type", "message", "status"}}` (JSON routes) or plain text (HTTP routes): `AccessError` 403, `MissingError` 404, `ValidationError` 422, other `UserError` 400, integrity errors 409, unexpected errors 500 (logged; the traceback is sent only with `--dev debug`).
+**Connections** (P20.3). Each process has one pool per database: `db_pool_size` (5) connections stay open, `db_pool_overflow` (10) more come and go, and a request waits at most `db_pool_timeout` (3 s) for one; then it is answered 503 with `Retry-After`. A job worker's pool is made large enough for its threads. No connection may wait for somebody else's server. Code that calls one does it inside `with env.cr.outside():`, which commits, gives the connection back, and starts a new transaction afterwards (records are read again); `cr.checkpoint()` commits in between what must not be done twice. Only cursors whose owner allows it (`releasable`: requests and jobs) do so; in a savepoint and in tests nothing is committed. In the block the cursor cannot be used. The clients of outside services (AI providers, SMTP, IMAP, webhooks, OpenID Connect) call `modora.db.check_outside(service)`, which warns (`ConnectionHeld`) when the thread holds a connection. A request or job that has committed part of its work is not run again after a conflict.
+
+**Metrics** (P20.2, `modora.metrics`). With a `metrics_token`, `GET /web/metrics` answers in the Prometheus text format, before a database is chosen: requests and their times by route and status, queries and their time, connections in use, their limit and the waiting for them, jobs by queue and state, live connections, memory per process. Each process counts in a memory-mapped file of its own in a folder that `modora run` makes, so whichever worker is asked adds up all of them, counters of workers that have ended included. Routes are labelled by their pattern and unknown ones as one, so no record, user or database shows in a label.
+
+`dbfilter` must match the database name in full; `%h` is replaced by the requested host and `%d` by its first label (`^%d$` serves `acme.example.com` from `acme`). `proxy_mode` trusts `X-Forwarded-For/-Host/-Proto`. Routes with `auth="none"` (health check, database list) run without a database or transaction. Errors become `{"error": {"type", "message", "status"}}` (JSON routes) or plain text (HTTP routes): `AccessError` 403, `MissingError` 404, `ValidationError` 422, other `UserError` 400, integrity errors and conflicts that remain after the retries 409, unexpected errors 500 (logged; the traceback is sent only with `--dev debug`).
 
 **Logging** (`modora.log.setup_logging`, run by the CLI and by each worker process of `modora run`): standard error, one line per record as `<time> <pid> <LEVEL> <logger> <db> uid=<user>: <message>`, the database and user taken from the thread's request. Unexpected errors log their traceback (`ERROR`), refused requests one `INFO` line with status, type and message, requests slower than `log_slow_ms` a `WARNING`; the client reports uncaught errors, unhandled rejections and render errors of signed-in users to `POST /web/client/error` (logger `modora.client`, clipped, once per message and at most 20 per page; refused RPC calls are not sent again). The HTTP client libraries stay at `WARNING` below `debug`, and finished jobs log at `DEBUG`.
 
@@ -844,7 +848,7 @@ order.activity_schedule("Check payment", "2026-12-01")
 - **Incoming email.** `mail.route._receive(raw)` is the one entry point, fed by the IMAP cron (`_cron_fetch`: unseen emails in batches of 50, each in a savepoint, marked `\Seen` after commit through `cr.postcommit`) and by `POST /mail/inbound` (`auth="public"`, HMAC-SHA256 of the body with `mail.inbound_secret`). An email whose `Message-ID` is already stored is skipped, so retries and re-reads are harmless. Delivery reports (`multipart/report; report-type=delivery-status`, or a `mailer-daemon`/`postmaster` sender) mark the original message `failed` and the failed addresses' contacts `email_bounced`. Replies are matched by the `Message-ID`s in `In-Reply-To`/`References` (outgoing and incoming messages keep theirs in `mail.message.message_id`), then by the reply-to address outgoing emails carry, `reply+<model>-<id>-<sig>@<mail.inbound_domain>`, where `sig` is an HMAC of model and id with a per-database key (`mail.secret`), so a forged address names no thread. `mail.thread._message_receive(msg)` posts it as an `email` message (sender in `email_from`, author the user with that address if any, attachments). An email to a `mail.route` address (exact, or local part on any domain) creates a record through the overridable `_message_new(msg, route)` as the route's owner, and its sender follows it. Each email costs the same queries.
 - **Followers** are `contact.contact` records. A `comment` goes by email to the followers with an address (except the author) and to explicit `recipient_ids`; a `note` never leaves; activities marked done log a `notification`.
 - **Templates.** `mail.template` subjects, bodies (HTML, auto-escaped) and addresses are **minijinja** templates with `object`, `user`, `ctx` and `format_date`, `format_datetime`, `format_amount`, `format_number`. Records are passed as read-only proxies exposing field values (never methods or private fields) as the rendering user, and a fuel limit stops runaway loops. `recipient_field` names the contacts to email, `report` a report attached as PDF.
-- **Sending.** A message with recipients is `outgoing` and queues `mail.message._send()` on the `mail` job queue. Its email has a text and an HTML part and the attachments. Failures are retried by the job queue; the last attempt (`job_final_attempt` in the job's context) marks the message `failed` with the error, and `retry_send()` queues it again. The transport is set per database in `sys.config`: `mail.transport` (`smtp`, `file`: `.eml` files under `<data_dir>/mail/<database>/`, or `none`), `mail.smtp_host`, `mail.smtp_port`, `mail.smtp_encryption` (`none`, `starttls`, `ssl`), `mail.smtp_user`, `mail.smtp_password`, `mail.default_from`. Tests receive email with `modora.tests.smtp.SmtpSink`.
+- **Sending.** A message with recipients is `outgoing` and queues `mail.message._send()` on the `mail` job queue. Its email has a text and an HTML part and the attachments. Each is sent outside the transaction (§3.1) and its state committed at once, so a job that runs again sends none twice. Failures are retried by the job queue; the last attempt (`job_final_attempt` in the job's context) marks the message `failed` with the error, and `retry_send()` queues it again. The transport is set per database in `sys.config`: `mail.transport` (`smtp`, `file`: `.eml` files under `<data_dir>/mail/<database>/`, or `none`), `mail.smtp_host`, `mail.smtp_port`, `mail.smtp_encryption` (`none`, `starttls`, `ssl`), `mail.smtp_user`, `mail.smtp_password`, `mail.default_from`. Tests receive email with `modora.tests.smtp.SmtpSink`.
 
 ### 9.3.1 Agenda
 The built-in `agenda` addon (P13.10), shown to users as **Calendar** (the code keeps `agenda`, since `calendar` is a view type), builds on `mail`; the two standards it speaks are framework tools without a database: `modora.tools.rrule` (recurrence rules, RFC 5545, on local datetimes) and `modora.tools.ics` (reading and writing iCalendar, with `VTIMEZONE`s made from `zoneinfo`).
@@ -1040,6 +1044,7 @@ class TestOrder(TransactionCase):            # each test runs in a transaction t
 ```
 - **`TransactionCase`** (`modora.tests`): the class runs in one transaction rolled back at the end (`setUpClass` may create shared records), each test in a savepoint rolled back after it; `self.env` is a superuser environment; `assertQueryCount(n)`, `run_jobs()` (the jobs the test queued, §9.1) and `ref(xml_id)` help. Tags: `@tagged("slow", "-standard")`; every class is `standard` unless tagged `-standard`.
 - **Where tests run.** The class gets its registry from `modora.tests.case.registry_provider` (a context variable). `modora test -d <db> [-i module] [--tags spec]` creates and initializes the database when missing (with demo data unless `--without-demo`), installs the modules the tags or `-i` name, runs the selected tests of the addons' `tests` packages (`modora/addons/<name>/tests/test_*.py`) on it and exits with 1 on a failure. Under pytest, the `modora.tests.fixtures` plugin gives each addon a fresh database with the addon and its demo data (SQLite, or a PostgreSQL schema with `--db=pg`; `MODORA_ADDONS_PATH` is honoured), so the same classes run in the repository's test suite. The plugin imports a test file inside an addon folder (a package holding `__manifest__.py`) as `modora.addons.<name>.…`, whatever the folders above it are called; pytest would otherwise name it after its folders (`shop.tests.test_order`) and import the addon a second time.
+- **Outside calls.** The fixtures turn `ConnectionHeld` (§3.1) into an error, so a test fails when an email, a webhook or a model is called while a database connection waits.
 - **Tag specs** (`--tags`): comma-separated `[-][tag][/module][:Class[.method]]`. `/shop` runs the standard tests of `shop`, `slow` the classes tagged `slow`, `/shop:TestOrder.test_total` one test (even one tagged `-standard`), `-slow` excludes; without a positive spec the standard tests of every installed module run.
 
 CI runs every addon's tests on PostgreSQL and SQLite, plus benchmark baselines that fail on a regression of more than 20%.
@@ -1080,6 +1085,34 @@ Measured 2026-11-27 on the development machine (Windows 11, Python 3.14.6, SQLit
 | An order of 1,000 lines, CPU per request: opened / one line changed on screen / saved | 33 / 35 / 49 → **24 / 28 / 38 ms** | `mapped` in one pass over the cache, children cached column by column, without who wrote them |
 | Memory of `modora run` with one worker (sum of RSS): after start / after three lists of 10,000 rows and imports of 5,000 | 178 / 216 → **136 / 156 MB** | The supervising process without the framework; `malloc_trim` after heavy work (`MALLOC_ARENA_MAX` and a lower trim threshold changed nothing) |
 | 8 keep-alive clients on 4 workers: connections as they fall / exactly two per worker (three pairs) | 178–206 / 172–200 req/s, p95 78–100 / 75–106 ms | No gain from an even spread: nothing built. On the shared test server even a fixed piece of CPU work takes up to 2× its median in the slowest 5% |
+
+### 12.1 The workload: 500 people
+What release 0.3 is measured with (P20). `tools/bench/load.py` plays it against any address.
+
+**Machines.** Two web servers with 4 vCPU and 8 GB each, one PostgreSQL server with 4 vCPU and 8 GB on SSDs, all in one data centre. The database holds 5,000 orders, 100,000 deals and 200,000 contacts.
+
+**People.** 500 are signed in at the same time. Each has a page open with its live connection (WebSocket) and starts an action every ten seconds on average, so 50 actions a second. Like the web client, a page that shows a list or a board reads it again after somebody else's change. An action is every request the client sends for it.
+
+| Action | Share | Target (p95) |
+|---|---:|---:|
+| open a record | 24% | 400 ms |
+| open a list | 22% | 400 ms |
+| save a change | 13% | 500 ms |
+| search a list or a customer | 12% | 400 ms |
+| open the board of deals | 7% | 800 ms |
+| write a message / open a room | 6% / 4% | 400 ms |
+| create an order or a contact | 4% | 600 ms |
+| move a deal on the board | 4% | 500 ms |
+| open a dashboard | 2% | 1.5 s |
+| load the page | 1.2% | 1 s |
+| print an order (PDF) | 0.6% | 2 s |
+| import 200 contacts | 0.2% | 5 s |
+| a page reads its screen again after a change | | 1.5 s |
+| a message reaches an open page | | 1 s |
+
+**Errors.** At most 0.1% of the requests fail; an answer 409 or 503 counts as failed.
+
+The results are in [`docs/benchmarks.md`](docs/benchmarks.md). The development server has 4 vCPU for the web servers, PostgreSQL and the load together, a third of the processors above, so a run there says less than the target asks.
 
 ### Rust strategy
 - **Now:** use existing Rust/C libraries: Granian, orjson, Typst, minijinja, python-calamine, psycopg-c, lxml, rapidfuzz.

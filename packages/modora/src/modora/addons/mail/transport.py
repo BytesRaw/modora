@@ -20,13 +20,16 @@ from __future__ import annotations
 import smtplib
 import ssl
 import time
+from collections.abc import Callable
 from email.message import EmailMessage
+from functools import partial
 from pathlib import Path
 from typing import Any
 
+from modora.db import check_outside
 from modora.exceptions import UserError
 
-__all__ = ["deliver", "mail_folder"]
+__all__ = ["deliver", "mail_folder", "mailer"]
 
 TIMEOUT = 30
 
@@ -40,17 +43,24 @@ def mail_folder(env: Any) -> Path:
 
 
 def deliver(env: Any, message: EmailMessage) -> None:
-    """Send ``message`` with the transport the database is configured for."""
+    """Send ``message`` with the transport the database is configured for.
+
+    The transaction is committed first where it may be (:meth:`modora.db.Cursor.outside`): no
+    database connection waits for the mail server. Note that an email was sent right after it
+    and commit that (``env.cr.checkpoint()``), so that no later failure sends it again."""
+    send = mailer(env)
+    with env.cr.outside():
+        send(message)
+
+
+def mailer(env: Any) -> Callable[[EmailMessage], None]:
+    """What sends an email as the database is configured now, without using the database."""
     config = env["sys.config"].sudo()
     transport = (config.get_param("mail.transport") or "smtp").lower()
     if transport == "none":
-        return
+        return lambda message: None
     if transport == "file":
-        folder = mail_folder(env)
-        folder.mkdir(parents=True, exist_ok=True)
-        stem = message["Message-ID"].strip("<>").replace("/", "_").replace("@", "_at_")
-        (folder / f"{time.strftime('%Y%m%d-%H%M%S')}-{stem}.eml").write_bytes(bytes(message))
-        return
+        return partial(_write, mail_folder(env))
     if transport != "smtp":
         raise UserError(f"Unknown mail transport {transport!r} (smtp, file or none).")
     host = config.get_param("mail.smtp_host") or "localhost"
@@ -59,6 +69,18 @@ def deliver(env: Any, message: EmailMessage) -> None:
     port = int(config.get_param("mail.smtp_port") or default_port)
     user = config.get_param("mail.smtp_user")
     password = config.get_param("mail.smtp_password")
+    return partial(_send, host, port, encryption, user, password or "")
+
+
+def _write(folder: Path, message: EmailMessage) -> None:
+    folder.mkdir(parents=True, exist_ok=True)
+    stem = message["Message-ID"].strip("<>").replace("/", "_").replace("@", "_at_")
+    (folder / f"{time.strftime('%Y%m%d-%H%M%S')}-{stem}.eml").write_bytes(bytes(message))
+
+
+def _send(host: str, port: int, encryption: str, user: str | None, password: str,
+          message: EmailMessage) -> None:  # fmt: skip
+    check_outside("the mail server")
     context = ssl.create_default_context()
     if encryption == "ssl":
         smtp: smtplib.SMTP = smtplib.SMTP_SSL(host, port, timeout=TIMEOUT, context=context)
@@ -68,7 +90,7 @@ def deliver(env: Any, message: EmailMessage) -> None:
         if encryption == "starttls":
             smtp.starttls(context=context)
         if user:
-            smtp.login(user, password or "")
+            smtp.login(user, password)
         smtp.send_message(message)
     finally:
         try:

@@ -128,7 +128,7 @@ def test_serialization_failures_are_retried(client, login, env):
     names = env["web.order"].search([("name", "like", "retry-a-")]).mapped("name")
     assert names == ["retry-a-3"]
     gave_up = client.post("/shop/retry", json={"key": "retry-b", "failures": 10})
-    assert gave_up.status_code == 500
+    assert gave_up.status_code == 409
     assert not env["web.order"].search([("name", "like", "retry-b-")])
 
 

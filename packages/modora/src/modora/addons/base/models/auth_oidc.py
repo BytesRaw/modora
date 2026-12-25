@@ -21,6 +21,7 @@ import urllib.request
 from typing import Any
 
 from modora import ui, view
+from modora.db import check_outside
 from modora.exceptions import AccessError, UserError
 from modora.orm import api, fields, models
 from modora.tools.signatures import SignatureError, jwt_decode
@@ -33,6 +34,7 @@ def _fetch_json(url: str, data: dict[str, str] | None = None) -> dict[str, Any]:
     """GET (or POST ``data`` as a form) and parse the JSON answer."""
     if not url.startswith(("https://", "http://")):
         raise UserError(f"Not a web address: {url}")
+    check_outside("the sign-in provider")
     body = urllib.parse.urlencode(data).encode() if data is not None else None
     headers = {"Accept": "application/json"}
     if body is not None:
@@ -84,7 +86,8 @@ class AuthOidcProvider(models.Model):
         found = cache.get(key)
         if found and found[0] > time.time():
             return found[1]
-        document = _fetch_json(f"{issuer}/.well-known/openid-configuration")
+        with self.env.cr.outside():
+            document = _fetch_json(f"{issuer}/.well-known/openid-configuration")
         if document.get("issuer", "").rstrip("/") != issuer:
             raise UserError("The provider's discovery document names another issuer.")
         cache[key] = (time.time() + CACHE_SECONDS, document)
@@ -99,7 +102,8 @@ class AuthOidcProvider(models.Model):
         found = cache.get(key)
         if found and found[0] > time.time() and not refresh:
             return found[1]
-        keys = _fetch_json(uri).get("keys") or []
+        with self.env.cr.outside():
+            keys = _fetch_json(uri).get("keys") or []
         cache[key] = (time.time() + CACHE_SECONDS, keys)
         return keys
 
@@ -133,11 +137,14 @@ class AuthOidcProvider(models.Model):
         provider = self.sudo().browse(data.get("provider")).exists()
         if not provider or not provider.active:
             raise AccessError("This sign-in provider is not available.")
-        tokens = _fetch_json(provider._metadata()["token_endpoint"], {
+        endpoint = provider._metadata()["token_endpoint"]
+        form = {
             "grant_type": "authorization_code", "code": code,
             "redirect_uri": data["redirect_uri"], "client_id": provider.client_id,
             "client_secret": provider.client_secret or "", "code_verifier": data["verifier"],
-        })  # fmt: skip
+        }  # fmt: skip
+        with self.env.cr.outside():
+            tokens = _fetch_json(endpoint, form)
         id_token = tokens.get("id_token")
         if not isinstance(id_token, str):
             raise AccessError("The provider sent no ID token.")

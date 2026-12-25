@@ -119,11 +119,14 @@ WEBSHOP = {
                     line.subtotal = line.price
     """,
     "controllers.py": """\
+        import threading
+
         from modora.db.errors import SerializationFailure
         from modora.exceptions import UserError
         from modora.http import Controller, request, route
 
         ATTEMPTS = {}
+        SERVICE = {"answers": threading.Event(), "waiting": 0}
 
 
         class Shop(Controller):
@@ -151,6 +154,18 @@ WEBSHOP = {
                 if ATTEMPTS[key] <= failures:
                     raise SerializationFailure("concurrent update")
                 return ATTEMPTS[key]
+
+            @route("/shop/service", type="json", auth="user")
+            def service(self, name, conflict=False):
+                order = request.env["web.order"].create({"name": name})
+                with request.env.cr.outside():
+                    SERVICE["waiting"] += 1
+                    answered = SERVICE["answers"].wait(20)
+                    SERVICE["waiting"] -= 1
+                order.notes = f"answered: {answered}"
+                if conflict:
+                    raise SerializationFailure("concurrent update")
+                return order.id
 
             @route("/shop/bearer", type="json", auth="bearer", methods=["GET"])
             def bearer(self):

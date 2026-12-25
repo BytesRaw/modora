@@ -162,6 +162,8 @@ def config_cmd(
     for option in OPTIONS:
         value = config[option.name]
         shown = ",".join(value) if isinstance(value, tuple) else value
+        if option.secret and value:
+            shown = "(set)"
         typer.echo(f"{option.name:<{width}} = {shown}    # {config.source(option.name)}")
 
 
@@ -729,6 +731,7 @@ def jobs(
             addons_path=config.addons_path,
             data_dir=config.data_dir,
             allow_scripts=config.allow_scripts,
+            pool=job_pool(config, concurrency),
         )
         ctx.call_on_close(registries.close)
         runner = JobRunner(
@@ -757,6 +760,14 @@ def _serve_jobs(runner: Any) -> None:
             signal.signal(sig, handler)
 
 
+def job_pool(config: Config, concurrency: int) -> dict[str, Any]:
+    """Connections for ``concurrency`` jobs at a time, the scheduler and the listener. A job
+    waits longer for one than a request: nobody is looking at it."""
+    pool = config.pool()
+    needed = concurrency + 2 - pool["pool_size"]
+    return {**pool, "max_overflow": max(pool["max_overflow"], needed), "pool_timeout": 30}
+
+
 def start_job_workers(config: Config, url: str) -> Any:
     """``modora run --job-workers N``: job workers in threads of the serving process."""
     import threading
@@ -765,8 +776,9 @@ def start_job_workers(config: Config, url: str) -> Any:
     from modora.modules import Registries
 
     registries = Registries(
-        addons_path=config.addons_path, data_dir=config.data_dir, allow_scripts=config.allow_scripts
-    )
+        addons_path=config.addons_path, data_dir=config.data_dir,
+        allow_scripts=config.allow_scripts, pool=job_pool(config, int(config.job_workers)),
+    )  # fmt: skip
     runner = JobRunner(registries, [url], concurrency=int(config.job_workers))
     thread = threading.Thread(target=runner.serve, name="modora-jobs", daemon=True)
     thread.start()

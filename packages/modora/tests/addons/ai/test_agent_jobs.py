@@ -42,6 +42,8 @@ def cursors(monkeypatch):
 
 def in_transaction(cr) -> bool:
     """Whether the database connection of ``cr`` is inside a transaction right now."""
+    if cr._conn.closed:  # given back: cr.outside()
+        return False
     connection = cr._conn.connection.dbapi_connection
     if cr.dialect == "sqlite":
         return bool(connection.in_transaction)

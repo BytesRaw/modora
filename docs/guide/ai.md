@@ -38,6 +38,8 @@ print(result.response.text, result.usage)
   `output_schema` (structured output: read `response.output`). `provider.stream(request)`
   yields `TextDelta` and `ToolCallEvent` events, then `Finished` with the response;
   `provider.complete(request)` returns the response.
+  Call them inside [`cr.outside()`](services.md#calling-another-service), so that no database
+  connection waits for the answer (`ai.llm._complete` does it itself).
 * **Usage** counts input, output and cached tokens (`cache_read_tokens`,
   `cache_write_tokens`).
 * **Capabilities** say what a model accepts (`tools`, `images`, `pdf`, `structured_output`,

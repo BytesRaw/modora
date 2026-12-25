@@ -226,7 +226,8 @@ online to others.
 
 With `last`, the messages after that id that are still kept (an hour) come first, so a client
 that reconnects misses nothing. Close codes: `4401` not authenticated, `4403` forbidden,
-`4404` no database, `4400` malformed frame. Clients that cannot use WebSockets poll with
+`4404` no database, `4400` malformed frame, `1013` every database connection is in use (connect
+again in a moment). Clients that cannot use WebSockets poll with
 `POST /rpc/sys.bus/poll` and `{"args": [channels, last]}`.
 
 ## Other endpoints
@@ -241,6 +242,26 @@ that reconnects misses nothing. Close codes: `4401` not authenticated, `4403` fo
 | `GET /web/static/<module>/<path>` | Files of an installed module's `static/` folder. |
 
 Modules add their own routes with [controllers](../guide/modules.md#controllers).
+
+## Metrics
+
+With the option `metrics_token`, `GET /web/metrics` answers in the Prometheus text format to
+requests with `Authorization: Bearer <token>`. Without the option it is a `404`. The numbers of all
+worker processes of a `modora run` are added up; those of a process that was replaced still count.
+
+| Metric | Labels | What it says |
+|---|---|---|
+| `modora_http_requests_total` | `method`, `route`, `status` | Requests answered. `route` is the pattern of the route (`/rpc/{model}/{method}`), empty when no route matched. |
+| `modora_http_request_seconds` | `route` | Histogram of their times, waiting for a free thread included. |
+| `modora_http_queries_total` | `route` | Database queries of the requests: divided by the requests, the queries per request. |
+| `modora_db_connections`, `modora_db_connections_limit` | | Database connections in use, and how many the pools may open. |
+| `modora_db_connection_waits_total`, `modora_db_connection_wait_seconds_total`, `modora_db_connection_refused_total` | | How often every connection was in use when one was needed, the time waited, and how often none became free (`503`). |
+| `modora_live_connections` | | Open connections to `/websocket`. |
+| `modora_jobs` | `queue`, `state` | Jobs `waiting` (due), `scheduled` for later, `running` and `failed`, read from the databases served. Every server of a database shows the same jobs: take the largest, not the sum. |
+| `modora_process_memory_bytes`, `modora_process_cpu_seconds_total` | `pid` | Resident memory and CPU time of each worker process (Linux). |
+
+No label holds anything of a record, a user or a database. Requests to `/web/metrics` are not
+counted.
 
 ## Errors
 

@@ -430,6 +430,33 @@ A failing job is retried after 10 s, 20 s, 40 s … (at most an hour apart); aft
 `modora.jobs.RetryableJobError(seconds=60)` to retry at a chosen time. A job's work and its
 `done` state commit together.
 
+### Calling another service
+
+A process has a limited number of database connections, so none may wait for somebody else's
+server. Call it inside `cr.outside()`, in jobs and in requests alike:
+
+```python
+def _send_to_carrier(self):
+    for loan in self:
+        url, payload = loan.carrier_id.url, loan._carrier_payload()   # 1. read what is needed
+        with self.env.cr.outside():                                    # 2. commits, gives the
+            answer = requests.post(url, json=payload, timeout=10)      #    connection back
+        loan.tracking = answer.json()["tracking"]                      # 3. a new transaction
+        self.env.cr.checkpoint()                                       #    committed at once
+```
+
+* The block commits what was done before it, and cannot use the database. Afterwards records are
+  read again: others may have changed them.
+* What was committed stays when something fails later, and a job runs again from its start. Note
+  what is done and skip it the next time (`checkpoint()` commits it at once), as the `email_state`
+  of messages does.
+* In a savepoint and in tests nothing is committed; the block only checks that the database is not
+  used in it.
+* A client for a service starts with `modora.db.check_outside("the carrier")`, which warns when a
+  connection is held. With the fixtures of `modora.tests` that warning fails the test.
+
+Sending email, webhooks, sign-in providers and Ora work this way already.
+
 Run workers with `modora jobs -d mydb --concurrency 4`, or as threads of the web server with
 `modora run --job-workers 2` ([deployment](../deployment.md#job-workers)). On PostgreSQL
 workers wake up as soon as a job is queued; on SQLite they poll every second.

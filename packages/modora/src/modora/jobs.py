@@ -265,6 +265,7 @@ class JobRunner:
         """
         started = time.monotonic()
         cr = registry.cursor(immediate=True)
+        cr.releasable = True  # a job that calls another service commits first (cr.outside)
         try:
             attempt = 0
             while True:
@@ -274,6 +275,9 @@ class JobRunner:
                     _logger.debug("job %s done", job_id)
                     return "done"
                 except Exception as exc:
+                    if cr.closed:  # it called another service and got no connection back
+                        cr = registry.cursor(immediate=True)
+                        cr.releasable = True
                     cr.rollback()
                     if is_retryable(exc) and attempt < CONFLICT_RETRIES:
                         attempt += 1

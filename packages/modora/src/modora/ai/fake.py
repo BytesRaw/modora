@@ -37,6 +37,7 @@ from modora.ai.types import (
     Usage,
     parse_json_object,
 )
+from modora.db import check_outside
 
 __all__ = ["FakeProvider"]
 
@@ -77,6 +78,7 @@ class FakeProvider(Provider):
 
     def models(self) -> list[ModelInfo]:
         """The models it was given capabilities for, else one ``scripted`` model."""
+        check_outside("the AI provider (fake)")
         named = [model for model in self._capabilities if model != "*"]
         return [ModelInfo(model, model) for model in named or ["scripted"]]
 

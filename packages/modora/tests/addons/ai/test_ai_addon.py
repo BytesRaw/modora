@@ -335,7 +335,7 @@ def test_a_busy_provider_is_not_checked(registry):
             provider.action_test()
         with pytest.raises(UserError, match="This provider is busy"):
             provider.action_load_models()
-        saving.rollback()
+        saving.close()
         checking.rollback()
         provider.action_test()  # free again
         assert provider.last_test.startswith("OK,") or provider.last_test.startswith("Connected")

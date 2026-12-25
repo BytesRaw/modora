@@ -21,6 +21,7 @@ import random
 import time
 import traceback
 from collections.abc import Callable
+from contextlib import nullcontext
 from dataclasses import dataclass
 from typing import Any
 
@@ -247,7 +248,12 @@ class Agent:
         buffer: list[str] = []
         last = time.monotonic()
         response = None
-        for event in client.stream(request):
+        events = client.stream(request)
+        while True:
+            with self.cursor.outside() if self.cursor is not None else nullcontext():
+                event = next(events, None)
+            if event is None:
+                break
             if isinstance(event, TextDelta):
                 buffer.append(event.text)
                 if time.monotonic() - last >= PUSH_INTERVAL:

@@ -135,14 +135,18 @@ class AiLlm(models.Model):
         """Call the model once as the current user: budgets are checked first and the call is
         recorded as an ``ai.run`` (tokens, cost, duration, outcome). Raises
         :class:`UserError` over budget and :class:`ProviderError` when the call fails.
+        A request or job is committed before the call: no connection waits for the answer
+        (:meth:`modora.db.Cursor.outside`).
         ``client``: the :class:`modora.ai.Provider` to call (default: the model's provider's)."""
         self.ensure_one()
         self._check_allowed()
         client = client or self._provider()._client()
         run = self.env["ai.run"]._begin(self, purpose, chat=chat)
+        request = request.with_(model=self.sudo().model_id)
         started = time.monotonic()
         try:
-            response = client.complete(request.with_(model=self.sudo().model_id))
+            with self.env.cr.outside():
+                response = client.complete(request)
         except ProviderError as error:
             run._finish(Usage(), "error", time.monotonic() - started, error=str(error))
             raise

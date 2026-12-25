@@ -56,6 +56,8 @@ def pytest_addoption(parser: pytest.Parser) -> None:
 
 
 def pytest_configure(config: pytest.Config) -> None:
+    # calling another service while holding a database connection fails the test
+    config.addinivalue_line("filterwarnings", "error::modora.db.ConnectionHeld")
     if config.getoption("--db") == "pg" and not os.environ.get(PG_URL_ENV):
         raise pytest.UsageError(f"--db=pg requires {PG_URL_ENV} to be set")
     from modora.config import Config

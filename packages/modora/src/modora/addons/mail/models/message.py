@@ -158,10 +158,12 @@ class MailMessage(models.Model):
                     raise
                 _logger.warning("sending message %s failed: %s", message.id, exc)
                 message.write({"email_state": "failed", "email_error": str(exc)})
+                self.env.cr.checkpoint()
                 continue
             message.write(
                 {"email_state": "sent", "email_error": False, "message_id": built["Message-ID"]}
             )
+            self.env.cr.checkpoint()
             sent += 1
         self._notify_sent()
         return sent

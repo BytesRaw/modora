@@ -38,6 +38,7 @@ from modora.ai.types import (
     collect,
     parse_json_object,
 )
+from modora.db import check_outside
 from modora.tools import json as fast_json
 
 __all__ = ["RETRY_STATUSES", "Provider", "count", "prepare", "server_sent_events"]
@@ -94,10 +95,12 @@ class Provider:
     # ------------------------------------------------------------ public API
     def stream(self, request: Request) -> Iterator[Event]:
         """Call the model and yield :class:`TextDelta` and :class:`ToolCallEvent` as they
-        come, then :class:`Finished` with the whole response."""
+        come, then :class:`Finished` with the whole response. Call it without holding a
+        database connection (:meth:`modora.db.Cursor.outside`)."""
         caps = self.capabilities(request.model)
         prepared = prepare(request, caps, self.protocol)
         hold_text = bool(request.tools) and not caps.tools  # the text may be a tool call
+        check_outside(f"the AI provider ({self.protocol})")
         try:
             for event in self._events(prepared, caps):
                 if isinstance(event, Finished):
@@ -161,6 +164,7 @@ class Provider:
         stream: bool,
         params: Mapping[str, Any] | None = None,
     ) -> httpx.Response:
+        check_outside(f"the AI provider ({self.protocol})")
         attempt = 0
         while True:
             try:

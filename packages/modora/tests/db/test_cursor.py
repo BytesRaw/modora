@@ -1,11 +1,13 @@
 # SPDX-License-Identifier: Apache-2.0
+import contextlib
 from collections.abc import Iterator
 
 import pytest
 import sqlalchemy as sa
 from sqlalchemy import Column, Integer, MetaData, String, Table, insert, select
 
-from modora.db import Cursor, Database, errors
+from modora.db import ConnectionHeld, Cursor, Database, check_outside, errors
+from modora.exceptions import UserError
 from modora.tools import sql
 
 
@@ -335,3 +337,82 @@ def test_write_after_others_wrote_is_retryable(database: Database, items: Table)
         cr.execute(insert(items), {"name": "b", "qty": 2})
         cr.commit()
     assert count(database) == 2
+
+
+# ---------------------------------------------------------------- P20.3: other services
+def test_outside_gives_the_connection_back(database: Database, items: Table) -> None:
+    pool = database.engine.pool
+    calls = []
+    with database.cursor() as cr:
+        cr.releasable, cr.on_outside = True, calls.append
+        cr.execute(insert(items), [{"name": "before", "qty": 1}])
+        with cr.outside():
+            assert pool.checkedout() == 0  # type: ignore[attr-defined]
+            check_outside("a service")  # fine here
+            assert count(database) == 1  # what came before is committed
+            with pytest.raises(RuntimeError, match="cannot be used inside"):
+                cr.execute(sql("SELECT 1"))
+            with cr.outside():  # already
+                pass
+        assert calls == [True, False] and cr.checkpoints == 1
+        cr.execute(insert(items), [{"name": "after", "qty": 1}])
+        cr.rollback()
+        assert cr.checkpoint()
+    assert count(database) == 1
+
+
+def test_outside_keeps_a_transaction_that_is_not_released(database: Database, items: Table) -> None:
+    with database.cursor() as cr:
+        cr.execute(insert(items), [{"name": "a", "qty": 1}])
+        with cr.outside():
+            check_outside("a service")
+            with pytest.raises(RuntimeError, match="cannot be used inside"):
+                cr.execute(sql("SELECT 1"))
+        assert not cr.checkpoint() and cr.checkpoints == 0
+        cr.releasable = True
+        with cr.savepoint(), cr.outside():
+            pass
+        assert not cr.checkpoints
+        cr.rollback()
+    assert count(database) == 0
+
+
+def test_a_connection_held_during_an_outside_call_fails_the_test(cr: Cursor) -> None:
+    """The fixtures of ``modora.tests`` make the warning an error, whatever the client."""
+    from email.message import EmailMessage
+
+    from modora.addons.base.models.auth_oidc import _fetch_json
+    from modora.addons.base.models.sys_event import post
+    from modora.addons.mail.models.route import _imap_read
+    from modora.addons.mail.transport import _send
+    from modora.ai import FakeProvider, Message, Request
+
+    address = "http://127.0.0.1:9/"  # nothing listens there
+    request = Request("fake", [Message.user("Hello")])
+    for call in (
+        lambda: post(address, b"", {}, 1),
+        lambda: _fetch_json(address),
+        lambda: _imap_read({"mail.imap_host": "127.0.0.1", "mail.imap_port": "9"}),
+        lambda: _send("127.0.0.1", 9, "none", None, "", EmailMessage()),
+        lambda: FakeProvider(["Hi"]).complete(request),
+        lambda: FakeProvider(["Hi"]).models(),
+    ):
+        with pytest.raises(ConnectionHeld):
+            call()
+        with cr.outside(), contextlib.suppress(OSError, UserError):
+            call()
+
+
+def test_a_full_pool_is_reported_quickly(db_kind: str, database: Database) -> None:
+    waits = []
+    small = Database(database.url.render_as_string(hide_password=False), schema=database.schema,
+                     pool_size=1, max_overflow=1, pool_timeout=0.1)  # fmt: skip
+    small.on_wait = lambda seconds, got: waits.append((seconds >= 0.1, got))
+    try:
+        with small.cursor(), small.cursor(), pytest.raises(errors.PoolFull):
+            small.cursor()
+        assert waits == [(True, False)]
+        small.cursor().close()
+        assert len(waits) == 1
+    finally:
+        small.dispose()

@@ -79,6 +79,8 @@ class Request:
         """The models the request's API key may use (``None``: all)."""
         self.context: dict[str, Any] = {}
         self.response_headers: dict[str, str] = {}
+        self.queries = 0
+        """The database queries run for the request, those of failed attempts included."""
         self._cookies: list[tuple[str, str | None, dict[str, Any]]] = []
         self._json: Any = _UNSET
 

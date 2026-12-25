@@ -223,6 +223,47 @@ process queued on the per-database registry lock while reading the registry sequ
 fixed (the lock is now taken only to rebuild). To revisit with Python 3.15 and a free-threaded
 lxml.
 
+## 500 people at the same time (PLAN P20.1)
+
+```bash
+uv run --group bench python tools/bench/load.py prepare postgresql://…/modora_load
+uv run python tools/bench/load.py run --url http://localhost:8069 --people 500 --seconds 600
+```
+
+The workload of [ARCHITECTURE §12](../ARCHITECTURE.md#121-the-workload-500-people): each person has
+a page open with its live connection and starts an action every ten seconds. The database holds
+5,000 orders, 100,000 deals and 200,000 contacts.
+
+**Before phase P20** (2026-12-25, version 0.2 and the changes until `533a233`): one web server with
+4 worker processes, PostgreSQL 18 and the load itself together on the shared server of 4 vCPU and
+8 GB described above, which is less than half of the processors the target allows. One minute
+each, after everybody had signed in; times are 95th percentiles:
+
+| Action | Target | 100 people | 500 people |
+|---|---:|---:|---:|
+| open a list | 400 ms | 1.5 s | 15.5 s |
+| search a list or a customer | 400 ms | 1.1 s | 16.8 s |
+| open a record | 400 ms | 1.6 s | 36.5 s |
+| save a change | 500 ms | 1.7 s | 14.1 s |
+| create an order or a contact | 600 ms | 2.2 s | 31.3 s |
+| open the board of deals | 800 ms | 2.1 s | 52.2 s |
+| move a deal on the board | 500 ms | 2.2 s | 17.5 s |
+| open a room / write a message | 400 ms | 2.1 / 1.3 s | 14.8 / 13.1 s |
+| open a dashboard | 1.5 s | 2.4 s | 35.2 s |
+| a page reads its screen again after a change | 1.5 s | 1.6 s | 34.8 s |
+| a message reaches a page | 1.0 s | 2.0 s | 18.8 s |
+| requests per second, and failed | at most 0.1% | 56, none | 81, 3.2% |
+
+With 100 people the server is busy but answers (half of the lists within 0.3 s). With 500 it is
+far beyond what it can do: requests queue until they time out. Two reasons show in the numbers:
+
+- **An action costs 131 ms of CPU** on average, of the web server and PostgreSQL together (a list
+  43 ms, a record 119, a save 193, the board 314, a dashboard 440), measured alone. Fifty a second
+  need 6.5 processors.
+- **Pages that read their screen again** after somebody else's change are as many as the actions
+  with 100 people, and grow with the square of the number of people: everybody's change reaches
+  everybody's list.
+
 ## Discuss (PLAN P17.8)
 
 ```bash

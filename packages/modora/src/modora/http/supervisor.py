@@ -10,9 +10,12 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 
 CONFIG_ENV = "MODORA_SERVER_CONFIG"
 """The environment variable with the resolved configuration, for the worker processes."""
+METRICS_ENV = "MODORA_METRICS_DIR"
+"""The folder in which the worker processes count (``modora.metrics``), if they do."""
 APP_FACTORY = "modora.http.server:create_app"
 
 
@@ -34,10 +37,20 @@ def supervise(host: str, port: int, workers: int, log_level: str) -> None:
 def supervise_configured() -> None:
     """:func:`supervise` with the configuration of :data:`CONFIG_ENV`."""
     config = json.loads(os.environ[CONFIG_ENV])
-    supervise(
-        str(config["http_host"]), int(config["http_port"]), max(1, int(config["workers"])),
-        str(config["log_level"]).lower(),
-    )  # fmt: skip
+    try:
+        supervise(
+            str(config["http_host"]), int(config["http_port"]), max(1, int(config["workers"])),
+            str(config["log_level"]).lower(),
+        )  # fmt: skip
+    finally:
+        remove_metrics()
+
+
+def remove_metrics() -> None:
+    """The server has stopped: remove the folder of :data:`METRICS_ENV`."""
+    folder = os.environ.pop(METRICS_ENV, None)
+    if folder:
+        shutil.rmtree(folder, ignore_errors=True)
 
 
 if __name__ == "__main__":

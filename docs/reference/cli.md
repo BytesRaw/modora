@@ -149,6 +149,9 @@ dbfilter = ^acme$
 | Option | Default | Meaning |
 |---|---|---|
 | `db_url` | `sqlite:///modora.db` | Database URL; names given to `-d` are resolved next to it. |
+| `db_pool_size` | `5` | Connections each process keeps open to a database (PostgreSQL). |
+| `db_pool_overflow` | `10` | Connections a process may add to them under load. |
+| `db_pool_timeout` | `3` | Seconds a request waits for a connection when all of them are in use; then it is answered `503` with `Retry-After`. Jobs wait up to 30 seconds. |
 | `addons_path` | | Extra folders containing modules, comma-separated. |
 | `data_dir` | `.modora` | File store and other runtime data. |
 | `http_host` | `127.0.0.1` | Interface to bind. |
@@ -161,6 +164,8 @@ dbfilter = ^acme$
 | `max_request_size` | `134217728` | Largest request body accepted, in bytes (128 MiB). |
 | `with_demo` | `false` | Load demo data when installing modules. |
 | `log_level` | `info` | `debug`, `info`, `warning`, `error` or `critical`. |
+| `log_slow_ms` | `2000` | Log HTTP requests slower than this many milliseconds (0: never). |
+| `metrics_token` | | Serve [`/web/metrics`](http.md#metrics) to who sends this token (empty: not served). Better set with `MODORA_METRICS_TOKEN`; `modora config` does not show it. |
 | `dev` | | Developer features, comma-separated: `reload`, `debug`. |
 
 Lists (`addons_path`, `dev`) are comma-separated in files and environment variables;
