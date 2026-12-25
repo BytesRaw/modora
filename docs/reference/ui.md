@@ -325,6 +325,11 @@ floats at the bottom while there are unsaved changes.
 on the form's record (or on the row of a list), after saving it. A method may return an
 action for the client to open, or `True`.
 
+While the call runs, the button shows a spinner and takes no other click, and the form's other
+buttons wait too, so a method is not called twice by a double click. When it fails, the message
+shows at the top of the form and the button works again. This is a help for the user, not a lock:
+a method that must not run twice (a payment, a message sent) still checks the record's state.
+
 | Attribute | Meaning |
 |---|---|
 | `type` | `"object"` (default): `name` is a method of the model. `"action"`: `name` is the external id of an action to open. |

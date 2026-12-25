@@ -6,6 +6,17 @@ public APIs and a patch version (0.x.y) only fixes bugs.
 
 ## [Unreleased]
 
+### Changed
+- **Buttons wait for their call** (P19.1): a button of a form, a related-record button and a button
+  on a card show that they are running, and take no other click until the call has ended, whether it
+  succeeded or failed. The form's other buttons, Save and the pager wait with them.
+
+### Fixed
+- Buttons in a settings page did nothing: *Send a test email* sends it, and shows the result.
+- A button pressed on a record that was not saved yet left the form with the values of a new record;
+  it now shows the record it saved.
+- A button on a kanban card says what went wrong, and the board shows what it changed.
+
 ## [0.2.0] - 2026-12-24
 
 The CRM, team chat, a calendar, the assistant Ora, changes made in the browser, and a new look for

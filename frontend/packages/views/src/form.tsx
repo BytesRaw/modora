@@ -37,6 +37,7 @@ import { RecordDetails } from "./details";
 import { useDeveloper, WithDetails } from "./developer";
 import { Field } from "./field";
 import { type FormRecord, useFormRecord } from "./record";
+import { useRunning } from "./running";
 
 export interface FormViewProps {
   model: string;
@@ -76,6 +77,10 @@ interface Ctx {
   /** An administrator turned the developer details on. */
   developer?: boolean;
   runButton: (node: ArchNode) => void;
+  /** The button whose call has not ended yet: it shows so. */
+  running: ArchNode | null;
+  /** Something runs or is being saved: no button takes a click. */
+  waiting: boolean;
   /** The head of the sheet: the record's title and its related-record buttons. */
   head?: ReactNode;
 }
@@ -94,7 +99,7 @@ function ViewButton({ node, ctx, fallback }: { node: ArchNode; ctx: Ctx; fallbac
   // an icon name of the library, or a short text (a symbol) shown before the label
   const Icon = /^[a-z][a-z-]*$/.test(icon) ? iconFor(icon, "doc") : undefined;
   return (
-    <Button variant={variantOf(node, fallback)} icon={Icon} title={node.attrs.help} onClick={() => ctx.runButton(node)}>
+    <Button variant={variantOf(node, fallback)} icon={Icon} title={node.attrs.help} loading={ctx.running === node} disabled={ctx.waiting} onClick={() => ctx.runButton(node)}>
       {icon && !Icon ? <span aria-hidden="true">{icon} </span> : null}
       {node.attrs.string ?? node.attrs.name}
     </Button>
@@ -119,6 +124,8 @@ function StatButtons({ node, ctx }: { node: ArchNode; ctx: Ctx }) {
             value={count ? (typeof value === "number" ? value.toLocaleString() : value === undefined ? null : String(value ?? 0)) : undefined}
             label={child.attrs.string ?? child.attrs.name}
             title={child.attrs.help}
+            loading={ctx.running === child}
+            disabled={ctx.waiting}
             onClick={() => ctx.runButton(child)}
           />
         );
@@ -376,8 +383,9 @@ function SettingsForm(props: FormViewProps) {
       setBusy(false);
     }
   };
+  const { running, runButton } = useFormButtons(props, record, record.save, setNotice);
   if (record.loading && !Object.keys(record.values).length) return <ViewSkeleton kind="form" />;
-  const ctx: Ctx = { props, record, developer, runButton: () => undefined };
+  const ctx: Ctx = { props, record, developer, runButton, running, waiting: busy || running !== null };
   return (
     <form
       className="md-form md-settings"
@@ -390,10 +398,10 @@ function SettingsForm(props: FormViewProps) {
       <div className="md-form-bar md-glass md-capsule">
         <SettingsSections arch={props.arch} />
         <div className="md-form-buttons">
-          <Button type="submit" variant="primary" loading={busy}>
+          <Button type="submit" variant="primary" loading={busy} disabled={running !== null}>
             Save
           </Button>
-          <Button variant="quiet" disabled={busy} onClick={() => record.discard()}>
+          <Button variant="quiet" disabled={ctx.waiting} onClick={() => record.discard()}>
             Discard
           </Button>
         </div>
@@ -418,6 +426,48 @@ function buttonQuestion(node: ArchNode): ConfirmOptions {
   const [title, message] = ask >= 0 ? [text.slice(0, ask + 1), text.slice(ask + 1).trim()] : [`${label}?`, text];
   const danger = /undone|delet|eras|remov/i.test(text);
   return { title, message: message || undefined, confirmLabel: label, tone: danger ? "danger" : "primary" };
+}
+
+/** The buttons of a form: a click saves the record, calls the button's method (or opens its
+ * action) and reads the record again. One at a time: `running` is the button that works, and
+ * no other click is taken until its call has ended. `setNotice` gets what went wrong. */
+function useFormButtons(props: FormViewProps, record: FormRecord, save: () => Promise<number | null>, setNotice: (text: string | null) => void) {
+  const confirm = useConfirm();
+  const { running, run } = useRunning<ArchNode>();
+  const press = async (node: ArchNode) => {
+    setNotice(null);
+    const id = await save();
+    if (!id) return;
+    if (node.attrs.type === "action") {
+      try {
+        if ((await props.onAction?.(node.attrs.name)) === true) await record.reload();
+      } catch (err) {
+        setNotice(err instanceof Error ? err.message : String(err));
+      }
+      return;
+    }
+    const context = evalAttr(node.attrs.context, record.scope);
+    let failure: string | null = null;
+    try {
+      const result = await call<unknown>(props.model, node.attrs.name, {
+        ids: [id],
+        context: { ...props.context, ...(context && typeof context === "object" ? (context as object) : {}) },
+      });
+      if (result && typeof result === "object" && "type" in (result as object)) {
+        await props.onAction?.(result as Action);
+      }
+    } catch (err) {
+      failure = err instanceof Error ? err.message : String(err);
+    } finally {
+      await record.reload();
+    }
+    setNotice(failure); // after the reload, which clears the record's own error
+  };
+  const runButton = async (node: ArchNode) => {
+    if (node.attrs.confirm && !(await confirm(buttonQuestion(node)))) return;
+    await run(node, () => press(node));
+  };
+  return { running, runButton };
 }
 
 export function FormView(props: FormViewProps) {
@@ -456,36 +506,8 @@ function RecordForm(props: FormViewProps) {
     return id;
   };
 
-  const runButton = async (node: ArchNode) => {
-    if (node.attrs.confirm && !(await confirm(buttonQuestion(node)))) return;
-    setNotice(null);
-    const id = await save();
-    if (!id) return;
-    if (node.attrs.type === "action") {
-      try {
-        if ((await props.onAction?.(node.attrs.name)) === true) await record.reload();
-      } catch (err) {
-        setNotice(err instanceof Error ? err.message : String(err));
-      }
-      return;
-    }
-    const context = evalAttr(node.attrs.context, record.scope);
-    let failure: string | null = null;
-    try {
-      const result = await call<unknown>(props.model, node.attrs.name, {
-        ids: [id],
-        context: { ...props.context, ...(context && typeof context === "object" ? (context as object) : {}) },
-      });
-      if (result && typeof result === "object" && "type" in (result as object)) {
-        props.onAction?.(result as Action);
-      }
-    } catch (err) {
-      failure = err instanceof Error ? err.message : String(err);
-    } finally {
-      await record.reload();
-    }
-    setNotice(failure); // after the reload, which clears the record's own error
-  };
+  const { running, runButton } = useFormButtons(props, record, save, setNotice);
+  const waiting = busy || running !== null;
 
   if (record.loading && !Object.keys(record.values).length) return <ViewSkeleton kind="form" />;
   const { embedded } = props;
@@ -493,13 +515,13 @@ function RecordForm(props: FormViewProps) {
   const head = (
     <div className="md-sheet-head">
       {embedded ? null : <h2 className="md-form-title">{title}</h2>}
-      {stats ? <StatButtons node={stats} ctx={{ props, record, runButton }} /> : null}
+      {stats ? <StatButtons node={stats} ctx={{ props, record, runButton, running, waiting }} /> : null}
     </div>
   );
   // `edit=False` is about saved records: such a view may still be the one that creates them
   const readonly = !record.rights.write || (Boolean(record.id) && props.arch.attrs.edit === false);
   const hasSheet = props.arch.children.some((node) => node.tag === "sheet");
-  const ctx: Ctx = { props, record, readonly, developer, runButton, head: hasSheet ? head : undefined };
+  const ctx: Ctx = { props, record, readonly, developer, runButton, running, waiting, head: hasSheet ? head : undefined };
   // `create: false`: a page of buttons, nothing to save on its own
   const unsaved = !readonly && (record.id ? record.dirty : props.arch.attrs.create !== false);
   const discard = () => (record.id ? record.discard() : props.onBack?.());
@@ -579,14 +601,14 @@ function RecordForm(props: FormViewProps) {
   const more: MenuEntry[] =
     record.id && !embedded
       ? [
-          ...made.map((action) => ({ label: action.name, disabled: busy, onSelect: () => void run(action) })),
+          ...made.map((action) => ({ label: action.name, disabled: waiting, onSelect: () => void run(action) })),
           ...(made.length ? [{ type: "separator" as const }] : []),
-          ...(props.access?.create !== false && props.arch.attrs.create !== false ? [{ label: "Duplicate", icon: CopyIcon, disabled: busy, onSelect: () => void duplicate() }] : []),
+          ...(props.access?.create !== false && props.arch.attrs.create !== false ? [{ label: "Duplicate", icon: CopyIcon, disabled: waiting, onSelect: () => void duplicate() }] : []),
           ...(archivable
             ? [
                 record.values.active
-                  ? { label: "Archive", icon: ArchiveIcon, disabled: busy || record.dirty, onSelect: () => void setActive(false) }
-                  : { label: "Restore", icon: RefreshIcon, disabled: busy || record.dirty, onSelect: () => void setActive(true) },
+                  ? { label: "Archive", icon: ArchiveIcon, disabled: waiting || record.dirty, onSelect: () => void setActive(false) }
+                  : { label: "Restore", icon: RefreshIcon, disabled: waiting || record.dirty, onSelect: () => void setActive(true) },
               ]
             : []),
           ...(link ? [{ label: "Copy link", icon: LinkIcon, onSelect: copyLink }] : []),
@@ -616,7 +638,7 @@ function RecordForm(props: FormViewProps) {
           className="md-icon-button"
           aria-label="Previous record"
           title="Previous record"
-          disabled={pager.index === 0 || busy}
+          disabled={pager.index === 0 || waiting}
           onClick={() => move(-1)}
         >
           <ChevronLeftIcon />
@@ -626,7 +648,7 @@ function RecordForm(props: FormViewProps) {
           className="md-icon-button"
           aria-label="Next record"
           title="Next record"
-          disabled={pager.index >= pager.count - 1 || busy}
+          disabled={pager.index >= pager.count - 1 || waiting}
           onClick={() => move(1)}
         >
           <ChevronRightIcon />
@@ -649,10 +671,10 @@ function RecordForm(props: FormViewProps) {
           <span />
           {unsaved ? (
             <div className="md-form-buttons">
-              <Button type="submit" variant="primary" loading={busy}>
+              <Button type="submit" variant="primary" loading={busy && !running} disabled={waiting}>
                 Save
               </Button>
-              <Button variant="quiet" onClick={discard}>
+              <Button variant="quiet" disabled={waiting} onClick={discard}>
                 Discard
               </Button>
             </div>
@@ -683,7 +705,7 @@ function RecordForm(props: FormViewProps) {
               return <Tool key={name} model={props.model} id={record.id as number} label={title} />;
             })}
             {deletable ? (
-              <Button variant="quiet" icon={TrashIcon} className="md-form-delete" onClick={remove}>
+              <Button variant="quiet" icon={TrashIcon} className="md-form-delete" disabled={waiting} onClick={remove}>
                 Delete
               </Button>
             ) : null}
@@ -729,10 +751,10 @@ function RecordForm(props: FormViewProps) {
       {unsaved && !embedded ? (
         <div className="md-save-bar md-glass md-capsule" role="region" aria-label="Unsaved changes">
           <span className="md-save-text">{record.id ? "Unsaved changes" : "New record"}</span>
-          <Button variant="quiet" onClick={discard}>
+          <Button variant="quiet" disabled={waiting} onClick={discard}>
             Discard
           </Button>
-          <Button type="submit" variant="primary" loading={busy}>
+          <Button type="submit" variant="primary" loading={busy && !running} disabled={waiting}>
             Save
           </Button>
         </div>

@@ -28,7 +28,8 @@
   transition:
     background-color var(--md-duration) var(--md-ease),
     transform var(--md-duration) var(--md-ease-spring),
-    box-shadow var(--md-duration) var(--md-ease);
+    box-shadow var(--md-duration) var(--md-ease),
+    opacity var(--md-duration) var(--md-ease);
 }
 .md-btn:hover {
   background: var(--md-fill);
@@ -1912,10 +1913,15 @@ textarea.md-input-control {
   cursor: pointer;
   transition:
     background-color var(--md-duration-fast) var(--md-ease),
-    box-shadow var(--md-duration-fast) var(--md-ease);
+    box-shadow var(--md-duration-fast) var(--md-ease),
+    opacity var(--md-duration) var(--md-ease);
 }
 .md-stat .md-glyph {
   color: var(--md-primary-strong);
+}
+/* as wide as the icon it stands for */
+.md-stat .md-spinner {
+  margin: 3px;
 }
 .md-stat:hover:not(:disabled) {
   background: var(--md-surface);
@@ -1924,6 +1930,10 @@ textarea.md-input-control {
 .md-stat:disabled {
   opacity: 0.55;
   cursor: default;
+}
+.md-stat:disabled[aria-busy="true"] {
+  opacity: 0.8;
+  cursor: progress;
 }
 .md-stat-text {
   display: flex;

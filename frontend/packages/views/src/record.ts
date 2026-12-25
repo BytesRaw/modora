@@ -146,6 +146,7 @@ export function useFormRecord(options: {
   const [loading, setLoading] = useState(!options.initial);
   const [error, setError] = useState<string | null>(null);
   const [recordId, setRecordId] = useState<number | null>(id);
+  const shown = useRef(id); // the record a reload reads: known at once after a save
   const valuesRef = useRef(values);
   valuesRef.current = values;
   const savedRef = useRef(saved);
@@ -194,8 +195,10 @@ export function useFormRecord(options: {
     [model, perRecord, contextKey],
   );
 
-  const load = useCallback(async () => {
+  /** Read a record (the form's own; `null`: the defaults of a new one). */
+  const load = useCallback(async (id: number | null) => {
     const seq = ++loads.current;
+    shown.current = id;
     if (id && given.current) {
       given.current = undefined;
       setRecordId(id);
@@ -256,7 +259,12 @@ export function useFormRecord(options: {
       if (seq === loads.current) setLoading(false);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [model, id, specKey, contextKey, loadRights]);
+  }, [model, specKey, contextKey, loadRights]);
+  // a button that saves a new record reads it again once its call has ended: that record, with
+  // the fields asked for by then, not what its click knew
+  const latest = useRef(load);
+  latest.current = load;
+  const reload = useCallback(() => latest.current(shown.current), []);
 
   // changed elsewhere: reload, keeping the user's edits when Ora did it for them. What others
   // changed waits for the save while the user is editing, so nothing is overwritten unseen.
@@ -264,7 +272,7 @@ export function useFormRecord(options: {
     () => onRecordsChanged((models, ids) => {
       if (!id || !models.includes(model) || (ids && !ids.includes(id))) return;
       if (ids !== undefined && (dirtyRef.current.size || typingRef.current)) setStale(true);
-      else load();
+      else load(id);
     }),
     [id, model, load],
   );
@@ -274,8 +282,8 @@ export function useFormRecord(options: {
       justSaved.current = null; // the form already shows the row save returned
       return;
     }
-    load();
-  }, [load]);
+    load(id);
+  }, [load, id]);
 
   const writeValues = useCallback(
     (current: Values, names: Iterable<string>) => {
@@ -354,6 +362,7 @@ export function useFormRecord(options: {
       dirtyRef.current = new Set(later);
       setDirty(dirtyRef.current);
       if (!recordId) justSaved.current = row.id;
+      shown.current = row.id;
       setRecordId(row.id);
       return row.id as number;
     } catch (err) {
@@ -398,23 +407,23 @@ export function useFormRecord(options: {
     (on: boolean, field?: string) => {
       typingRef.current = on;
       typingIn.current = on ? (field ?? null) : null;
-      if (!on && staleRef.current && !dirtyRef.current.size) load(); // nothing was typed after all
+      if (!on && staleRef.current && !dirtyRef.current.size) reload(); // nothing was typed after all
     },
-    [load],
+    [reload],
   );
 
   const discard = useCallback(() => {
     if (!recordId || stale) {
       dirtyRef.current = new Set();
       setDirty(dirtyRef.current);
-      load();
+      reload();
       return;
     }
     setValues(saved);
     dirtyRef.current = new Set();
     setDirty(dirtyRef.current);
     setError(null);
-  }, [recordId, saved, stale, load]);
+  }, [recordId, saved, stale, reload]);
 
   const remove = useCallback(async () => {
     if (recordId) await call(model, "unlink", { ids: [recordId], context });
@@ -447,7 +456,7 @@ export function useFormRecord(options: {
     update,
     save,
     discard,
-    reload: load,
+    reload,
     remove,
     stale,
     typing,

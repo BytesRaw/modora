@@ -76,6 +76,7 @@ A form shows one record on a sheet: its title, fields in groups, notebook pages,
 buttons of the view. Records with a chatter show it beside the sheet on wide screens and
 below it on narrow ones: messages, team notes and activities. If you may see a record but not
 change it, its form is there to read: the fields cannot be edited and there is nothing to save.
+A button that you click shows that it is working, and the form's buttons wait until it is done.
 
 Others may work on the same records. What they change shows in your open lists and forms by
 itself. Beside the name of a record you see who else has it open. If somebody saves it while you

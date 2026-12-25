@@ -25,6 +25,7 @@ import { readSpec } from "./arch";
 import { Field } from "./field";
 import { boardColumns, type BoardColumn } from "./kanban-data";
 import { QuickCreate } from "./quick-create";
+import { useRunning } from "./running";
 
 type Values = Record<string, any>;
 
@@ -47,6 +48,37 @@ export interface KanbanViewProps {
   onNew?: (values: Values) => void;
 }
 
+/** A button of a card: it calls its method on the card's record, once at a time. */
+function CardButton({ node, record, props }: { node: ArchNode; record: Values; props: KanbanViewProps }) {
+  const client = useQueryClient();
+  const toast = useToast();
+  const { running, run } = useRunning<ArchNode>();
+  const press = async () => {
+    if (node.attrs.type === "action") return;
+    try {
+      await call(props.model, node.attrs.name, { ids: [record.id], context: props.context });
+      await client.invalidateQueries({ queryKey: ["records", props.model] });
+    } catch (err) {
+      toast.show({ message: err instanceof Error ? err.message : String(err), tone: "danger" });
+    }
+  };
+  return (
+    <Button
+      size="sm"
+      variant={/\bbtn-primary\b|\bmd-primary\b/.test(node.attrs.class ?? "") ? "primary" : "plain"}
+      className={node.attrs.class}
+      loading={running !== null}
+      onPointerDown={(event) => event.stopPropagation()}
+      onClick={(event) => {
+        event.stopPropagation();
+        void run(node, press);
+      }}
+    >
+      {node.attrs.string ?? node.attrs.name}
+    </Button>
+  );
+}
+
 function Card({ record, props, scope }: { record: Values; props: KanbanViewProps; scope: Scope }) {
   const render = (node: ArchNode, key: number): ReactNode => {
     if (evalFlag(node.attrs.invisible, scope)) return null;
@@ -58,23 +90,7 @@ function Card({ record, props, scope }: { record: Values; props: KanbanViewProps
       );
     }
     if (node.tag === "button") {
-      return (
-        <Button
-          key={key}
-          size="sm"
-          variant={/\bbtn-primary\b|\bmd-primary\b/.test(node.attrs.class ?? "") ? "primary" : "plain"}
-          className={node.attrs.class}
-          onPointerDown={(event) => event.stopPropagation()}
-          onClick={async (event) => {
-            event.stopPropagation();
-            if (node.attrs.type !== "action") {
-              await call(props.model, node.attrs.name, { ids: [record.id], context: props.context });
-            }
-          }}
-        >
-          {node.attrs.string ?? node.attrs.name}
-        </Button>
-      );
+      return <CardButton key={key} node={node} record={record} props={props} />;
     }
     if (node.tag === "separator") return <hr key={key} />;
     return (

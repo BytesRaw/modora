@@ -12,15 +12,23 @@ export interface StatButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonEle
    * label alone. */
   value?: ReactNode;
   label: string;
+  /** Shows a spinner in place of the icon and blocks clicks while an action runs. */
+  loading?: boolean;
 }
 
-export function StatButton({ icon: Icon, value, label, className, type = "button", ...rest }: StatButtonProps) {
-  const loading = value === null;
+export function StatButton({ icon: Icon, value, label, loading = false, className, disabled, type = "button", ...rest }: StatButtonProps) {
+  const waiting = value === null;
   return (
-    <button type={type} className={cx("md-stat", value === undefined && "md-stat-plain", className)} aria-busy={loading || undefined} {...rest}>
-      {Icon ? <Icon size={22} /> : null}
+    <button
+      type={type}
+      className={cx("md-stat", value === undefined && "md-stat-plain", className)}
+      disabled={disabled || loading}
+      aria-busy={loading || waiting || undefined}
+      {...rest}
+    >
+      {loading ? <span className="md-spinner" aria-hidden="true" /> : Icon ? <Icon size={22} /> : null}
       <span className="md-stat-text">
-        {value !== undefined ? <span className="md-stat-value">{loading ? "–" : value}</span> : null}
+        {value !== undefined ? <span className="md-stat-value">{waiting ? "–" : value}</span> : null}
         <span className="md-stat-label">{label}</span>
       </span>
     </button>

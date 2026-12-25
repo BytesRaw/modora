@@ -16,7 +16,7 @@ Release 0.2 is complete: `modora` 0.2.0 is on PyPI and the container image is at
 
 | Phase | What it delivers | Milestone | Status |
 |---|---|---|---|
-| **P19** Lines with views | One2many fields shown as lists, boards and forms | M14 | todo |
+| **P19** Lines with views | One2many fields shown as lists, boards and forms | M14 | in progress |
 | **P20** Scale out | Several servers, shared files, metrics, a load target | M15 | todo |
 | **P21** Phones | Layouts for phones, an installable app, push notifications | M16 | todo |
 | **P22** Studio | Buttons and actions, the views of lines, more kinds of screens | M17 | todo |
@@ -28,7 +28,7 @@ The phases are done in this order: phones (P21) and the studio (P22) build on th
 ### P19: Lines with views (Milestone M14)
 The server accepts `list`, `form` and `kanban` subviews of a One2many or Many2many field; the client draws only the list. This phase makes the others work and lets a field use views that exist already.
 
-- [ ] **P19.1 Buttons that wait.** A button of a view (header, body, stat button) shows that it is running and takes no second click until its call has ended, whether it succeeded or failed. *Done when:* a Playwright test double-clicks a slow button and the server receives one call, and the button works again after an error.
+- [x] **P19.1 Buttons that wait.** A button of a view (header, body, stat button) shows that it is running and takes no second click until its call has ended, whether it succeeded or failed. *Done when:* a Playwright test double-clicks a slow button and the server receives one call, and the button works again after an error.
 - [ ] **P19.2 Design and views by name.** ARCHITECTURE §6.2 and §6.3 describe the choice of views: `ui.field("line_ids", ui.list(…), ui.kanban(…), ui.form(…), mode="list,kanban")` for views written in place, `views={"list": "shop.line_list", "form": "shop.line_form"}` for views that exist, `mode` for which show and in what order. A view in place wins over a named one, a named one over the comodel's default. The validator checks that a named view exists, is a primary view of that type and belongs to the comodel; extensions and studio changes of a named view apply wherever it is used, and `get_views` returns everything in one call. *Done when:* a wrong name fails the install with the path to the field, uninstalling the module of a named view falls back to the default view, and the query count of `get_views` does not depend on the number of subviews.
 - [ ] **P19.3 A line in its form.** A line opens in its form (a dialog; a full page on phones) to be read, changed or added, with its own tabs, conditions, onchanges and lines of its own. Its changes stay with the parent record and are saved, or discarded, with it in one transaction. A list with `editable` keeps editing in place and opens the form from a button on the row. *Done when:* a new order gets a line with sub-lines through forms and saves in one call, discarding the order leaves nothing behind, and a condition on `parent.<field>` follows the unsaved parent.
 - [ ] **P19.4 Boards of lines, and switching.** Lines as cards, with a switch when `mode` names several views (remembered per user and field). On phones a field without a board shows its list's columns as cards. *Done when:* a line is added, changed, moved and removed from the board and from the list with the same commands saved, by mouse, by touch and by keyboard.
