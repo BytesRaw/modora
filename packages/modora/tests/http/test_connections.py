@@ -3,12 +3,14 @@
 
 from __future__ import annotations
 
+import sysconfig
 import time
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import suppress
 from importlib import import_module
 from typing import Any
 
+import anyio
 import pytest
 
 from modora.db import Database
@@ -42,6 +44,35 @@ def _wait_for(state, count):
         time.sleep(0.01)
 
 
+def test_a_waiting_call_gives_back_its_connection_and_thread(
+    client, login, rpc, server, databases, monkeypatch, service
+):
+    login(client)
+    rpc(client, "web.order", "search_count", args=[[]])
+    database = databases["one"].database
+    monkeypatch.setattr(database.engine.pool, "_timeout", 0.5)
+    monkeypatch.setattr(server, "_threads", anyio.CapacityLimiter(1))
+    taken = take_all(database)
+    taken.pop().close()  # one connection and one thread for all requests
+    try:
+        with ThreadPoolExecutor(1) as pool:
+            call = pool.submit(client.post, "/shop/service", json={"name": "the only one"})
+            try:
+                _wait_for(service, 1)
+                rpc(client, "web.order", "search_count", args=[[]])
+                assert service["waiting"] == 1  # it has no answer yet
+            finally:
+                service["answers"].set()
+            assert call.result().status_code == 200
+    finally:
+        for connection in taken:
+            connection.close()
+
+
+@pytest.mark.skipif(
+    bool(sysconfig.get_config_var("Py_GIL_DISABLED")),
+    reason="40 threads that wrap functions (the test client does) take 300 times as long on 3.14t",
+)
 def test_a_list_opens_while_40_calls_wait_for_a_service(client, login, rpc, env, service):
     login(client)
     arguments = {"kwargs": {"domain": [], "fields": ["name"], "limit": 80}}
