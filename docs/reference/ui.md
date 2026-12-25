@@ -322,7 +322,10 @@ floats at the bottom while there are unsaved changes.
   place wins over a named one, and a type with neither shows the model's default view (the
   first by `priority`, or one made from its fields).
 * **`mode`** says which of `list` and `kanban` show the records, the first at once:
-  `mode="list,kanban"`. Without it, the list.
+  `mode="list,kanban"`. Without it, the list. With both there is a switch, and each user's choice
+  is kept. A board shows a card per line, laid out by the `ui.kanban` view; lines move by their
+  handle there too when one of the views has the `handle` field. On phones lines are always
+  cards: the board, or the columns of the list one below the other.
 * A One2many, and a Many2many with views or a `mode`, shows its records as lines; another
   Many2many shows tags. A view in place may use `parent.<field>`; one that is stored may too
   once it says whose lines it shows, `ui.form(..., parent="library.member")`. Opened alone, it

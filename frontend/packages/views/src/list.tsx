@@ -65,7 +65,7 @@ function groupKey(value: unknown): string {
 }
 
 /** No value: such cells leave no blank line in the cards of phones. */
-function isEmpty(value: unknown): boolean {
+export function isEmpty(value: unknown): boolean {
   return value === false || value === null || value === undefined || value === "" || (Array.isArray(value) && value.length === 0);
 }
 

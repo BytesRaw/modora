@@ -2252,6 +2252,63 @@ button.md-relation-link {
   margin: 0;
 }
 
+/* rows as cards */
+.md-record-cards > ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr));
+  gap: 10px;
+  margin: 0;
+  padding: 4px 0;
+  list-style: none;
+}
+.md-record-cards > ul > li {
+  display: grid;
+  min-width: 0;
+}
+.md-line-card {
+  display: flex;
+  gap: 4px;
+  padding: 10px 6px 10px 14px;
+}
+.md-line-card-body {
+  flex: 1;
+  min-width: 0;
+}
+.md-line-card-tools {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-block: -6px;
+}
+.md-card-target {
+  outline: 2px dashed var(--md-primary);
+  outline-offset: 2px;
+}
+.md-line-card-values {
+  display: grid;
+  gap: 2px;
+  margin: 4px 0 0;
+}
+.md-line-card-values > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+.md-line-card-values dt {
+  color: var(--md-muted);
+}
+.md-line-card-values dd {
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  text-align: right;
+  text-overflow: ellipsis;
+}
+.md-lines-switch {
+  width: fit-content;
+  margin: 0 0 var(--md-space-2) auto;
+}
+
 /* a line in its form, over the form of its record */
 .md-contents {
   display: contents;

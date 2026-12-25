@@ -58,14 +58,30 @@ export function expressionNames(arch: ArchNode): string[] {
   return names;
 }
 
-function entry(name: string, fields: Fields, node: ArchNode | null, models: Record<string, Fields>) {
+/** The views that show the lines of a field (`mode`), the first at once; without it, the list. */
+export function lineViews(node: ArchNode): ArchNode[] {
+  const views = subviewsOf(node);
+  const mode = typeof node.attrs.mode === "string" ? node.attrs.mode.split(",").map((type: string) => type.trim()) : ["list"];
+  const shown = mode.map((type: string) => views[type]).filter((view): view is ArchNode => Boolean(view));
+  return shown.length ? shown : [views.list ?? views.kanban].filter((view): view is ArchNode => Boolean(view));
+}
+
+/** What two views of the same records read, together. */
+export function bothSpecs(a: Spec, b: Spec): Spec {
+  const both = { ...a };
+  for (const [name, sub] of Object.entries(b)) both[name] = a[name]?.fields && sub.fields ? { ...a[name], ...sub, fields: bothSpecs(a[name].fields, sub.fields) } : { ...a[name], ...sub };
+  return both;
+}
+
+function entry(name: string, fields: Fields, node: ArchNode | null, models: Record<string, Fields>, within: ArchNode[]) {
   const info = fields[name];
   if (info.type === "many2one") return { fields: { display_name: {} } };
   if (info.type === "one2many" || info.type === "many2many") {
-    const list = node?.children.find((child) => child.tag === "list");
+    // views may hold each other: one inside itself reads no further
+    const views = node ? lineViews(node).filter((view) => !within.includes(view)) : [];
     const comodel = models[info.relation ?? ""];
-    if (list && comodel && node?.attrs.widget !== "many2many_tags") {
-      return { fields: readSpec(list, comodel, models) };
+    if (views.length && comodel && node?.attrs.widget !== "many2many_tags") {
+      return { fields: views.map((view) => readSpec(view, comodel, models, within)).reduce(bothSpecs) };
     }
     // tags in their colours: `options.color_field` names the comodel's colour field
     const colour = node?.attrs.options?.color_field;
@@ -75,7 +91,8 @@ function entry(name: string, fields: Fields, node: ArchNode | null, models: Reco
 }
 
 /** What to read for a view: its fields, the names its expressions use and `display_name`. */
-export function readSpec(arch: ArchNode, fields: Fields, models: Record<string, Fields>): Spec {
+export function readSpec(arch: ArchNode, fields: Fields, models: Record<string, Fields>, outer: ArchNode[] = []): Spec {
+  const within = [...outer, arch];
   const spec: Spec = {};
   let files = false;
   for (const node of fieldNodes(arch)) {
@@ -84,13 +101,13 @@ export function readSpec(arch: ArchNode, fields: Fields, models: Record<string, 
     files ||= type === "binary";
     if (!type) continue;
     // binary content is fetched from /web/content; the read gives its size in bytes
-    spec[name] = type === "binary" ? { size: true } : entry(name, fields, node, models);
+    spec[name] = type === "binary" ? { size: true } : entry(name, fields, node, models, within);
   }
   // the version of file contents: their addresses change with it, so a changed picture shows
   if (files && fields.write_date && !("write_date" in spec)) spec.write_date = {};
   for (const name of expressionNames(arch)) {
     if (fields[name] && !(name in spec) && fields[name].type !== "binary") {
-      spec[name] = entry(name, fields, null, models);
+      spec[name] = entry(name, fields, null, models, within);
     }
   }
   // the counts of related-record buttons

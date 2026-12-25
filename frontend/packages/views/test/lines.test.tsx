@@ -16,10 +16,10 @@ vi.mock("@modora/core", async (original) => ({
   useSession: () => ({ uid: 2, tz: null }),
 }));
 
-const { toWrite, unsavedValues } = await import("../src/arch");
+const { lineViews, readSpec, toWrite, unsavedValues } = await import("../src/arch");
 const { missingFields } = await import("../src/line");
 const { changedRow, useLineRecord } = await import("../src/line-record");
-const { formOfList } = await import("../src/lines");
+const { formOfColumns } = await import("../src/lines");
 
 const info = (type: string, extra: Record<string, unknown> = {}) =>
   ({ type, string: type, help: null, required: false, readonly: false, store: true, sortable: true, groupable: true, ...extra }) as Fields[string];
@@ -66,6 +66,34 @@ describe("what is sent of lines", () => {
     expect(unsavedValues(3, values, names, order, MODELS, "line_ids")).toEqual({ name: "A", line_ids: [["set", 0, [4]]] });
     values.line_ids = [changedRow(values.line_ids[0], { product: "Ink" })];
     expect(unsavedValues(3, values, names, order, MODELS)).toEqual({ name: "A", line_ids: [["update", 4, { product: "Ink" }]] });
+  });
+});
+
+describe("the views of lines", () => {
+  const list = node("list", {}, [field("product"), field("part_ids")]);
+  const board = node("kanban", {}, [node("div", {}, [field("quantity")]), field("part_ids", {}, [node("list", {}, [field("weight")])])]);
+  const order: Fields = { line_ids: info("one2many", { relation: "x.line" }) };
+
+  it("shows those of `mode`, in its order", () => {
+    const tags = (mode?: string, views = [list, board, FORM]) => lineViews(field("line_ids", mode ? { mode } : {}, views)).map((view) => view.tag);
+    expect(tags()).toEqual(["list"]);
+    expect(tags("kanban,list")).toEqual(["kanban", "list"]);
+    expect(tags("kanban", [list])).toEqual(["list"]);
+    expect(tags(undefined, [board])).toEqual(["kanban"]);
+    expect(tags(undefined, [])).toEqual([]);
+  });
+
+  it("reads what each of them shows, together", () => {
+    const form = node("form", {}, [field("line_ids", { mode: "list,kanban" }, [list, board, FORM])]);
+    expect(readSpec(form, order, MODELS).line_ids.fields).toMatchObject({ product: {}, quantity: {}, part_ids: { fields: { display_name: {}, weight: {} } } });
+  });
+
+  it("stops at a view that holds itself", () => {
+    const people: Fields = { name: info("char"), child_ids: info("one2many", { relation: "x.person" }) };
+    const cards = node("kanban", {}, [field("name")]);
+    cards.children.push(field("child_ids", { mode: "kanban" }, [cards]));
+    const spec = readSpec(node("form", {}, [field("child_ids", { mode: "kanban" }, [cards])]), people, { "x.person": people });
+    expect(spec).toEqual({ child_ids: { fields: { name: {}, child_ids: { fields: { display_name: {} } } } } });
   });
 });
 
@@ -118,7 +146,7 @@ describe("a line in its form", () => {
 
   it("is made from the list when its model has none", () => {
     const list = node("list", { editable: "bottom" }, [field("sequence", { widget: "handle" }), field("product"), field("note", { column_invisible: true })]);
-    const [sheet] = formOfList(list).children;
+    const [sheet] = formOfColumns(list).children;
     expect(sheet.children[0].children.map((child) => child.attrs.name)).toEqual(["product"]);
   });
 });

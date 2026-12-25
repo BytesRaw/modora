@@ -80,9 +80,16 @@ function CardButton({ node, record, props }: { node: ArchNode; record: Values; p
 }
 
 function Card({ record, props, scope }: { record: Values; props: KanbanViewProps; scope: Scope }) {
+  return <CardLayout {...props} record={record} scope={scope} button={(node, key) => <CardButton key={key} node={node} record={record} props={props} />} />;
+}
+
+/** What a card shows of a record: the layout of a kanban view. */
+export function CardLayout(props: { model: string; arch: ArchNode; fields: Fields; models: Record<string, Fields>; record: Values; scope: Scope; button: (node: ArchNode, key: number) => ReactNode }) {
+  const { record, scope } = props;
   const render = (node: ArchNode, key: number): ReactNode => {
     if (evalFlag(node.attrs.invisible, scope)) return null;
     if (node.tag === "field") {
+      if (node.attrs.widget === "handle") return null; // it makes the lines movable
       return (
         <div key={key} className="md-card-field" data-name={node.attrs.name}>
           <Field node={node} model={props.model} id={record.id} values={record} fields={props.fields} models={props.models} scope={scope} mode="kanban" readonly />
@@ -90,7 +97,7 @@ function Card({ record, props, scope }: { record: Values; props: KanbanViewProps
       );
     }
     if (node.tag === "button") {
-      return <CardButton key={key} node={node} record={record} props={props} />;
+      return props.button(node, key);
     }
     if (node.tag === "separator") return <hr key={key} />;
     return (

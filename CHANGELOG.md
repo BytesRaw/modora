@@ -15,6 +15,9 @@ public APIs and a patch version (0.x.y) only fixes bugs.
   record, with its tabs, conditions and lines of its own. Nothing is written until the record is
   saved, in one call. A stored view of lines may use `parent.<field>` once it names the model
   (`ui.form(..., parent="shop.order")`), and `onchange` takes the unsaved `parent` of a line.
+- **Boards of lines** (P19.4): lines show as cards too, with a switch when `mode` names a list and a
+  board, kept per user and field. They are added, changed, moved and removed as in the list, by
+  mouse, touch and keyboard. On phones lines are always cards.
 - Order lines of the shop have a form with notes and planned deliveries (`shop.delivery`).
 
 ### Changed

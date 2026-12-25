@@ -155,15 +155,138 @@ test("people of a company are added and changed in the form of a contact", async
   await rpc(page.request, "contact.contact", "unlink", [], [...company.child_ids.map((person: { id: number }) => person.id), id]);
 });
 
-test("on a phone the form of a line is a full page", async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 780 });
-  await newOrder(page);
-  await page.getByRole("button", { name: "Add a line" }).click();
-  await page.getByRole("button", { name: "Open line 1" }).click();
-  const dialog = page.getByRole("dialog");
-  await expect(dialog.getByLabel("Product")).toBeVisible();
-  await expect.poll(async () => await dialog.boundingBox()).toEqual({ x: 0, y: 0, width: 390, height: 780 });
-  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/line-phone.png` });
-  await dialog.getByRole("button", { name: "Cancel" }).click();
-  await expect(dialog).toHaveCount(0);
+/** An order with the lines A, B and C, whose id is given. */
+async function orderOf(page: Page, products = ["A", "B", "C"]) {
+  const [customer] = await rpc(page.request, "contact.contact", "search", [[["name", "=", "Alice Martin"]]]);
+  const line_ids = products.map((product, i) => ["create", 0, { product, quantity: 1, price: 10, sequence: i + 1 }]);
+  const [id] = await rpc(page.request, "shop.order", "create", [[{ customer_id: customer, line_ids }]]);
+  return id as number;
+}
+
+async function productsOf(page: Page, id: number) {
+  const [order] = await rpc(page.request, "shop.order", "read_spec", [{ line_ids: { fields: { product: {}, quantity: {} } } }], [id]);
+  return order.line_ids.map((line: { product: string; quantity: number }) => `${line.product} ${line.quantity}`);
+}
+
+/** What `Save` sends of the lines, without the ids of new ones. */
+async function commandsOf(page: Page) {
+  const [request] = await Promise.all([page.waitForRequest((one) => one.url().endsWith("/shop.order/save")), page.getByRole("button", { name: "Save" }).click()]);
+  await expect(page.getByRole("region", { name: "Unsaved changes" })).toHaveCount(0);
+  return request.postDataJSON().args[0].line_ids as [string, number, Record<string, unknown> | null][];
+}
+
+test("lines are added, changed, moved and removed on the board as in the list", async ({ page }) => {
+  const sent: Record<string, unknown> = {};
+  for (const view of ["Board", "List"]) {
+    const id = await orderOf(page);
+    await page.goto(`/web/shop.action_orders/${id}`);
+    const lines = page.locator("[data-field='line_ids']");
+    // the choice is the user's, for the lines of every order
+    await lines.getByRole("radio", { name: view }).click();
+    await page.reload();
+    await expect(lines.getByRole("radio", { name: view })).toBeChecked();
+    await expect(lines.getByRole("button", { name: /^Delete line/ })).toHaveCount(3);
+    const [first, second] = await rpc(page.request, "shop.order.line", "search", [[["order_id", "=", id]], 0, null, "id"]);
+
+    const dialog = page.getByRole("dialog");
+    // changed
+    if (view === "Board") await lines.getByRole("article", { name: "Line 1: A" }).click();
+    else await lines.getByRole("button", { name: "Open line 1" }).click();
+    await dialog.getByLabel("Quantity").fill("5");
+    await dialog.getByRole("button", { name: "Done", exact: true }).click();
+    // removed
+    const second_line = lines.getByRole(view === "Board" ? "article" : "row").filter({ has: page.getByRole("button", { name: "Delete line 2" }) });
+    await second_line.hover();
+    await lines.getByRole("button", { name: "Delete line 2" }).click();
+    // moved: the last line (C) to the front, by the keyboard
+    await lines.getByRole("button", { name: "Move line 2" }).focus();
+    await page.keyboard.press("Alt+ArrowUp");
+    await expect(lines.getByRole("button", { name: "Move line 1" })).toBeFocused();
+    // added
+    await lines.getByRole("button", { name: "Add a line" }).click();
+    if (view === "Board") {
+      await dialog.getByLabel("Product").fill("D");
+      await dialog.getByRole("button", { name: "Done", exact: true }).click();
+    } else {
+      await lines.locator("tbody tr").last().getByLabel("Product").fill("D");
+      await lines.locator("tbody tr").last().getByLabel("Product").press("Tab");
+    }
+    const commands = await commandsOf(page);
+    sent[view] = commands.map(([op, line, values]) => {
+      const { product, quantity, sequence } = values ?? {};
+      return [op, line === first ? "A" : line === second ? "B" : line ? "C" : 0, { product, quantity, sequence }];
+    });
+    expect(await productsOf(page, id)).toEqual(["C 1", "A 5", "D 1"]);
+    await rpc(page.request, "shop.order", "unlink", [], [id]);
+  }
+  expect(sent.Board).toEqual(sent.List);
+  expect(sent.List).toHaveLength(4);
+});
+
+test("a card is moved with the mouse, and opened with the keyboard", async ({ page }) => {
+  const id = await orderOf(page);
+  await page.goto(`/web/shop.action_orders/${id}`);
+  const lines = page.locator("[data-field='line_ids']");
+  await lines.getByRole("radio", { name: "Board" }).click();
+  const handle = lines.getByRole("button", { name: "Move line 1" });
+  const goal = await lines.getByRole("article", { name: "Line 3: C" }).boundingBox();
+  await handle.hover();
+  await page.mouse.down();
+  await page.mouse.move((goal?.x ?? 0) + 60, (goal?.y ?? 0) + 20, { steps: 6 });
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/line-board.png` });
+  await page.mouse.up();
+  await expect(lines.getByRole("article", { name: "Line 3: A" })).toBeVisible();
+  await lines.getByRole("article", { name: "Line 1: B" }).focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("dialog").getByLabel("Product")).toHaveValue("B");
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await commandsOf(page);
+  expect(await productsOf(page, id)).toEqual(["B 1", "C 1", "A 1"]);
+  await lines.getByRole("radio", { name: "List" }).click();
+  await rpc(page.request, "shop.order", "unlink", [], [id]);
+});
+
+test.describe("on a phone", () => {
+  test.use({ viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true });
+
+  test("lines are cards, worked by touch, and their form is a full page", async ({ page }) => {
+    const id = await orderOf(page);
+    await page.goto(`/web/shop.action_orders/${id}`);
+    const lines = page.locator("[data-field='line_ids']");
+    await expect(lines.getByRole("table")).toHaveCount(0);
+    await lines.getByRole("article", { name: "Line 1: A" }).tap();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog.getByLabel("Product")).toHaveValue("A");
+    await expect.poll(async () => await dialog.boundingBox()).toEqual({ x: 0, y: 0, width: 390, height: 780 });
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/line-phone.png` });
+    await dialog.getByLabel("Product").fill("Aa");
+    await dialog.getByRole("button", { name: "Done", exact: true }).tap();
+    await lines.getByRole("button", { name: "Delete line 3" }).tap();
+    // a finger on the handle moves the card; anywhere else it scrolls the page
+    const box = (await lines.getByRole("button", { name: "Move line 2" }).boundingBox()) as { x: number; y: number; width: number; height: number };
+    const goal = (await lines.getByRole("article", { name: "Line 1: Aa" }).boundingBox()) as { x: number; y: number };
+    const touch = await page.context().newCDPSession(page);
+    const at = (type: string, x: number, y: number) => touch.send("Input.dispatchTouchEvent", { type: type as "touchStart", touchPoints: type === "touchEnd" ? [] : [{ x, y }] });
+    await at("touchStart", box.x + box.width / 2, box.y + box.height / 2);
+    await at("touchMove", box.x, goal.y + 30);
+    await at("touchMove", box.x, goal.y + 10);
+    await at("touchEnd", 0, 0);
+    await expect(lines.getByRole("article", { name: "Line 1: B" })).toBeVisible();
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/lines-phone.png` });
+    await commandsOf(page);
+    expect(await productsOf(page, id)).toEqual(["B 1", "Aa 1"]);
+    await rpc(page.request, "shop.order", "unlink", [], [id]);
+  });
+
+  test("a list without a board shows its columns on cards", async ({ page }) => {
+    const [id] = await rpc(page.request, "contact.contact", "create", [[{ name: "Card Works", is_company: true, address_ids: [["create", 0, { street: "1 Quay", city: "Porto" }]] }]]);
+    await page.goto(`/web/contacts/${id}`);
+    await page.getByRole("tab", { name: "Addresses" }).tap();
+    const lines = page.locator("[data-field='address_ids']");
+    await expect(lines.getByRole("article")).toContainText("1 Quay");
+    await expect(lines.getByRole("article")).toContainText("City");
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/cards-phone.png` });
+    await rpc(page.request, "contact.contact", "unlink", [], [id]);
+  });
 });

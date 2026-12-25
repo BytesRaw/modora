@@ -16,17 +16,15 @@ export interface Column<R> {
   width?: string;
 }
 
-export interface RecordTableProps<R> {
+/** What the rows of a table and the cards of a board have in common. */
+export interface RecordRows<R> {
   label: string;
   rows: R[];
   rowKey: (row: R) => string | number;
-  columns: Column<R>[];
   /** Rows can be reordered: called with the row's old and new index. */
   onMove?: (from: number, to: number) => void;
   onRemove?: (row: R, index: number) => void;
-  /** Rows open: from a button at their end, with `openRow` also by a click anywhere. */
   onOpen?: (row: R, index: number) => void;
-  openRow?: boolean;
   onAdd?: () => void;
   addLabel?: string;
   readOnly?: boolean;
@@ -34,6 +32,12 @@ export interface RecordTableProps<R> {
   rowName?: string;
   empty?: ReactNode;
   className?: string;
+}
+
+/** Rows open from a button at their end, with `openRow` also by a click anywhere. */
+export interface RecordTableProps<R> extends RecordRows<R> {
+  columns: Column<R>[];
+  openRow?: boolean;
 }
 
 export function RecordTable<R>({
@@ -162,7 +166,7 @@ export function RecordTable<R>({
   );
 }
 
-function capital(text: string): string {
+export function capital(text: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
@@ -171,9 +175,9 @@ export interface DragHandleProps {
   /** Move by the keyboard: -1 up, +1 down. */
   onKeyMove?: (delta: number) => void;
   onDragStart?: () => void;
-  /** The pointer's vertical position while dragging. */
-  onDragMove?: (clientY: number) => void;
-  onDragEnd?: (clientY: number) => void;
+  /** Where the pointer is while dragging. */
+  onDragMove?: (clientY: number, clientX: number) => void;
+  onDragEnd?: (clientY: number, clientX: number) => void;
   onDragCancel?: () => void;
   disabled?: boolean;
 }
@@ -213,11 +217,11 @@ export function DragHandle({ label, onKeyMove, onDragStart, onDragMove, onDragEn
       onKeyDown={onKeyDown}
       onBlur={() => setLifted(false)}
       onPointerDown={onPointerDown}
-      onPointerMove={(event) => pointer.current === event.pointerId && onDragMove?.(event.clientY)}
+      onPointerMove={(event) => pointer.current === event.pointerId && onDragMove?.(event.clientY, event.clientX)}
       onPointerUp={(event) => {
         if (pointer.current !== event.pointerId) return;
         pointer.current = null;
-        onDragEnd?.(event.clientY);
+        onDragEnd?.(event.clientY, event.clientX);
       }}
       onPointerCancel={() => {
         pointer.current = null;

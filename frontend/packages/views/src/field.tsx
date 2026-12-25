@@ -4,7 +4,7 @@
 import { type ArchNode, type Fields, registry } from "@modora/core";
 import { evalAttr, evalFlag, type Scope } from "@modora/expr";
 import { type FieldProps, type RecordLink, showsLines, widgetFor } from "@modora/fields";
-import { type ComponentType, useSyncExternalStore } from "react";
+import { type ComponentType, useMemo, useSyncExternalStore } from "react";
 import { subviewsOf } from "./arch";
 
 /** Re-render when addons register widgets after the first render. */
@@ -31,6 +31,7 @@ export function Field(props: {
   const { node, fields, scope, values, onChange } = props;
   const name = node.attrs.name as string;
   const field = fields[name];
+  const subviews = useMemo(() => subviewsOf(node), [node]);
   if (!field) return null;
   const Widget = widgetFor(showsLines(node, field.type) ? "one2many" : node.attrs.widget, field.type) as ComponentType<FieldProps>;
   const readonly =
@@ -53,7 +54,7 @@ export function Field(props: {
       domain={Array.isArray(domain) ? domain : []}
       context={context && typeof context === "object" && !Array.isArray(context) ? (context as Record<string, unknown>) : {}}
       models={props.models}
-      subviews={subviewsOf(node)}
+      subviews={subviews}
     />
   );
 }

@@ -3,23 +3,26 @@
  * §10). Lines are edited in place (`editable`) or in their form, added, removed and moved; all
  * of it stays in the form of the record, which saves its lines with itself. */
 
-import { type ArchNode, type Fields, registry, useSession, today } from "@modora/core";
+import { type Action, type ArchNode, call, type Fields, registry, today, useSession, useUserSetting } from "@modora/core";
 import { evalFlag, type Scope } from "@modora/expr";
 import { type FieldProps, formatValue, type LineParent, normalize, type Row, widgetFor } from "@modora/fields";
-import { RecordTable } from "@modora/ui";
+import { Button, KanbanIcon, ListIcon, RecordCards, RecordTable, SegmentedControl, useMedia, useToast } from "@modora/ui";
 import { type ComponentType, type SyntheticEvent, useMemo, useRef, useState } from "react";
-import { fieldNodes, readSpec, type Spec, unsavedValues, writeValues } from "./arch";
+import { bothSpecs, fieldNodes, lineViews, readSpec, type Spec, unsavedValues, writeValues } from "./arch";
+import { CardLayout } from "./kanban";
 import { type LineAnswer, LineDialog } from "./line";
 import { changedRow, editedNames, sameLine } from "./line-record";
+import { isEmpty } from "./list";
 import { askChange, blanks, onchangeNames, type Values } from "./record";
+import { useRunning } from "./running";
 
 let newKey = 0;
 
 const NO_FORM: ArchNode = { tag: "form", attrs: {}, children: [] };
 
-/** The form of lines whose model has none: a group of the list's columns. */
-export function formOfList(list: ArchNode): ArchNode {
-  const columns = fieldNodes(list).filter((node) => node.attrs.widget !== "handle" && node.attrs.column_invisible !== true);
+/** The form of lines whose model has none: a group of the fields the list (or board) shows. */
+export function formOfColumns(view: ArchNode): ArchNode {
+  const columns = fieldNodes(view).filter((node) => node.attrs.widget !== "handle" && node.attrs.column_invisible !== true);
   const group: ArchNode = { tag: "group", attrs: {}, children: columns };
   return { tag: "form", attrs: {}, children: [{ tag: "sheet", attrs: {}, children: [group] }] };
 }
@@ -46,7 +49,7 @@ export interface Lines {
   parentFor: (row: Row) => LineParent | undefined;
 }
 
-function useLines(props: FieldProps, list: ArchNode | undefined): Lines {
+function useLines(props: FieldProps, views: ArchNode[]): Lines {
   const { value, onChange, field, models, record, name, context } = props;
   const model = field.relation ?? "";
   const fields = models[model] ?? NO_FIELDS;
@@ -55,9 +58,9 @@ function useLines(props: FieldProps, list: ArchNode | undefined): Lines {
   // edits follow each other faster than renders: each starts from the last
   const latest = useRef(all);
   latest.current = all;
-  const spec = useMemo(() => (list ? readSpec(list, fields, models) : {}), [list, fields, models]);
+  const spec = useMemo(() => views.map((view) => readSpec(view, fields, models)).reduce(bothSpecs, {}), [views, fields, models]);
   const names = onchangeNames(spec, fields);
-  const handle = useMemo(() => (list ? fieldNodes(list) : []).find((node) => node.attrs.widget === "handle" && fields[node.attrs.name])?.attrs.name as string | undefined, [list, fields]);
+  const handle = useMemo(() => views.flatMap(fieldNodes).find((node) => node.attrs.widget === "handle" && fields[node.attrs.name])?.attrs.name as string | undefined, [views, fields]);
   const edits = useRef(new Map<string, number>()); // "line field" → the count of its last edit
   const count = useRef(0);
   const visible = all.filter((row) => row.__state !== "removed");
@@ -153,19 +156,27 @@ const NO_FIELDS: Fields = {};
 
 const stop = (event: SyntheticEvent) => event.stopPropagation();
 
-export function LinesField(props: FieldProps) {
-  const { value, field, readonly, subviews, record, name, mode, context, models } = props;
-  const { list } = subviews;
-  const lines = useLines(props, list);
-  const [opened, setOpened] = useState<Row | null>(null);
-  const form = useMemo(() => subviews.form ?? (list ? formOfList(list) : NO_FORM), [subviews.form, list]);
-  if (mode !== "form") return <span className="md-readout">{formatValue(field, value)}</span>;
-  if (!list) return <span className="md-readout md-readout-field">{lines.rows.length} records</span>;
+const SWITCH = { list: { label: "List", icon: ListIcon }, kanban: { label: "Board", icon: KanbanIcon } };
 
-  const label = String(props.attrs.string ?? field.string ?? name);
-  const inPlace = Boolean(list.attrs.editable);
-  const may = (what: "create" | "edit" | "delete") => !readonly && list.attrs[what] !== false;
-  const columns = fieldNodes(list).filter((node) => lines.fields[node.attrs.name] && node.attrs.widget !== "handle" && !evalFlag(node.attrs.column_invisible, record.scope));
+export function LinesField(props: FieldProps) {
+  const { value, field, readonly, subviews, record, name, mode, context, models, attrs } = props;
+  const node = useMemo<ArchNode>(() => ({ tag: "field", attrs, children: Object.values(subviews).filter((view): view is ArchNode => Boolean(view)) }), [attrs, subviews]);
+  const views = useMemo(() => lineViews(node), [node]);
+  const lines = useLines(props, views);
+  const [opened, setOpened] = useState<Row | null>(null);
+  // how the user looks at these lines, in every record
+  const [chosen, choose] = useUserSetting<string | null>(`lines.${record.model}.${name}`, null);
+  const phone = useMedia("(max-width: 600px)");
+  const columnsFrom = subviews.list ?? views[0];
+  const form = useMemo(() => subviews.form ?? (columnsFrom ? formOfColumns(columnsFrom) : NO_FORM), [subviews.form, columnsFrom]);
+  if (mode !== "form") return <span className="md-readout">{formatValue(field, value)}</span>;
+  // cards read better than a table on a phone: the board, or the columns of the list as cards
+  const view = phone ? (views.find((one) => one.tag === "kanban") ?? views[0]) : (views.find((one) => one.tag === chosen) ?? views[0]);
+  if (!view) return <span className="md-readout md-readout-field">{lines.rows.length} records</span>;
+
+  const label = String(attrs.string ?? field.string ?? name);
+  const inPlace = view.tag === "list" && Boolean(view.attrs.editable) && !phone;
+  const may = (what: "create" | "edit" | "delete") => !readonly && view.attrs[what] !== false;
   const answer = (given: LineAnswer) => {
     const row = opened;
     setOpened(null);
@@ -179,31 +190,89 @@ export function LinesField(props: FieldProps) {
       if (given.another) setOpened(lines.blank());
     }
   };
+  const columns = fieldNodes(view).filter((one) => lines.fields[one.attrs.name] && one.attrs.widget !== "handle" && !evalFlag(one.attrs.column_invisible, record.scope));
+  const common = {
+    label,
+    rows: lines.rows,
+    rowKey: (row: Row) => row.id || (row.__key as string),
+    rowName: "line",
+    readOnly: readonly,
+    onMove: may("edit") && lines.handle ? lines.move : undefined,
+    onRemove: may("delete") ? lines.remove : undefined,
+    // edited in place: the form is worth a button when it is another than the list's columns
+    onOpen: inPlace && !subviews.form ? undefined : setOpened,
+    onAdd: may("create") ? (inPlace ? lines.add : () => setOpened(lines.blank())) : undefined,
+    addLabel: "Add a line",
+  };
+  const cell = (column: ArchNode, row: Row, editable = false) => <LineCell node={column} row={row} lines={lines} field={props} editable={editable} />;
+  const headerOf = (column: ArchNode) => column.attrs.string ?? lines.fields[column.attrs.name].string;
+  const nameOf = (row: Row) => {
+    const [first] = columns;
+    return String(row.display_name || (first && formatValue(lines.fields[first.attrs.name], row[first.attrs.name])) || "new");
+  };
   return (
     <div data-field={name}>
-      <RecordTable<Row>
-        label={label}
-        rows={lines.rows}
-        rowKey={(row) => row.id || (row.__key as string)}
-        rowName="line"
-        readOnly={readonly}
-        onMove={may("edit") && lines.handle ? lines.move : undefined}
-        onRemove={may("delete") ? lines.remove : undefined}
-        // edited in place: the form is worth a button when it is another than the list's columns
-        onOpen={inPlace && !subviews.form ? undefined : setOpened}
-        openRow={!inPlace || !may("edit")}
-        onAdd={may("create") ? (inPlace ? lines.add : () => setOpened(lines.blank())) : undefined}
-        addLabel="Add a line"
-        columns={columns.map((column) => {
-          const info = lines.fields[column.attrs.name];
-          return {
+      {views.length > 1 && !phone ? (
+        <SegmentedControl
+          size="sm"
+          className="md-lines-switch"
+          label={`View of ${label}`}
+          value={view.tag}
+          options={views.map((one) => ({ value: one.tag, iconOnly: true, ...SWITCH[one.tag as keyof typeof SWITCH] }))}
+          onChange={(tag) => choose(tag === views[0].tag ? null : tag)}
+        />
+      ) : null}
+      {view.tag === "kanban" ? (
+        <RecordCards<Row>
+          {...common}
+          nameOf={nameOf}
+          card={(row) => (
+            <CardLayout
+              model={lines.model}
+              arch={view}
+              fields={lines.fields}
+              models={models}
+              record={row}
+              scope={lines.scope(row)}
+              button={(button, key) => <LineButton key={key} node={button} row={row} lines={lines} field={props} />}
+            />
+          )}
+        />
+      ) : phone ? (
+        <RecordCards<Row>
+          {...common}
+          nameOf={nameOf}
+          card={(row) => {
+            const [first, ...others] = columns;
+            return (
+              <>
+                {first ? <div className="md-card-title">{cell(first, row)}</div> : null}
+                <dl className="md-line-card-values">
+                  {others
+                    .filter((column) => !evalFlag(column.attrs.invisible, lines.scope(row)) && !isEmpty(row[column.attrs.name]))
+                    .map((column) => (
+                      <div key={column.attrs.name}>
+                        <dt>{headerOf(column)}</dt>
+                        <dd>{cell(column, row)}</dd>
+                      </div>
+                    ))}
+                </dl>
+              </>
+            );
+          }}
+        />
+      ) : (
+        <RecordTable<Row>
+          {...common}
+          openRow={!inPlace || !may("edit")}
+          columns={columns.map((column) => ({
             key: column.attrs.name,
-            header: column.attrs.string ?? info.string,
-            align: ["integer", "float", "monetary"].includes(info.type) ? "end" : "start",
-            cell: (row: Row) => <LineCell node={column} row={row} lines={lines} field={props} editable={inPlace && may("edit")} />,
-          };
-        })}
-      />
+            header: headerOf(column),
+            align: ["integer", "float", "monetary"].includes(lines.fields[column.attrs.name].type) ? "end" : "start",
+            cell: (row: Row) => cell(column, row, inPlace && may("edit")),
+          }))}
+        />
+      )}
       {opened ? (
         // events of the dialog's form are not those of the form around the lines
         <div className="md-contents" onSubmit={stop} onInput={stop} onBlur={stop} onKeyDown={stop}>
@@ -227,6 +296,28 @@ export function LinesField(props: FieldProps) {
         </div>
       ) : null}
     </div>
+  );
+}
+
+/** A button on the card of a line: it works on the line as it is saved. */
+function LineButton({ node, row, lines, field }: { node: ArchNode; row: Row; lines: Lines; field: FieldProps }) {
+  const toast = useToast();
+  const { running, run } = useRunning<ArchNode>();
+  const { link } = field.record;
+  const press = async () => {
+    if (node.attrs.type === "action") return void link?.onAction?.(node.attrs.name);
+    try {
+      const result = await call<unknown>(lines.model, node.attrs.name, { ids: [row.id], context: field.context });
+      if (result && typeof result === "object" && "type" in result) link?.onAction?.(result as Action);
+      await link?.reload();
+    } catch (err) {
+      toast.show({ message: err instanceof Error ? err.message : String(err), tone: "danger" });
+    }
+  };
+  return (
+    <Button size="sm" className={node.attrs.class} loading={running !== null} disabled={!row.id || Boolean(row.__state)} onClick={() => void run(node, press)}>
+      {node.attrs.string ?? node.attrs.name}
+    </Button>
   );
 }
 
