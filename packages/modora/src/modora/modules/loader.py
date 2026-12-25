@@ -435,7 +435,7 @@ class Loader:
                 self._migrate(env, name, rows[name], "end")
         changed = to_install | to_update
         view_models = {v.model for v in registry.views.values() if v.module in changed}
-        env["sys.view"]._check_models(view_models)
+        env["sys.view"]._check_models(view_models, changed)
         registry.sequence = _bump_sequence(cr)
         live.sync(registry, cr)
         return registry

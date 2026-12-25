@@ -194,3 +194,207 @@ def test_cache_and_errors(make_loader, notes):
             notes_model.get_views([["notes.note_form", "list"]])
         with pytest.raises(ValueError, match="a view id is"):
             notes_model.get_views([[1.5, "form"]])
+
+
+BOOKS_MODELS = """
+from modora import fields, models, ui, view
+
+
+class Shelf(models.Model):
+    _name = "books.shelf"
+    _description = "Shelf"
+
+    name = fields.Char()
+    book_ids = fields.One2many("books.book", "shelf_id")
+    old_ids = fields.One2many("books.book", "old_id")
+    paper_ids = fields.One2many("books.paper", "shelf_id")
+    more_ids = fields.One2many("books.paper", "more_id")
+
+    @view(id="shelf_form", type="form")
+    def _view_form(self):
+        return ui.form(ui.sheet(
+            ui.field("name"),
+            SHOWN
+        ))
+
+
+class Book(models.Model):
+    _name = "books.book"
+    _description = "Book"
+
+    name = fields.Char()
+    pages = fields.Integer()
+    shelf_id = fields.Many2one("books.shelf")
+    old_id = fields.Many2one("books.shelf")
+    paper_ids = fields.One2many("books.paper", "book_id")
+
+    @view(id="book_list", type="list")
+    def _view_list(self):
+        return ui.list(ui.field("name"))
+
+    @view(id="book_form", type="form")
+    def _view_form(self):
+        return ui.form(ui.field("name"), ui.field("paper_ids"))
+
+
+class Paper(models.Model):
+    _name = "books.paper"
+    _description = "Paper"
+
+    name = fields.Char()
+    secret = fields.Char(groups="base.group_admin")
+    shelf_id = fields.Many2one("books.shelf")
+    more_id = fields.Many2one("books.shelf")
+    book_id = fields.Many2one("books.book")
+"""
+
+LISTS_MODELS = """
+from modora import models, ui, view
+
+
+class Book(models.Model):
+    _inherit = "books.book"
+
+    @view(id="book_pages", type="list", priority=50)
+    def _view_pages(self):
+        return ui.list(ui.field("name"), ui.field("pages"))
+"""
+
+
+@pytest.fixture
+def books(write_addon):
+    def write(shown: str):
+        return write_addon(
+            "books",
+            {"depends": ["base"], "data": ["security/sys.access.csv"]},
+            {
+                "__init__.py": "from . import models",
+                "models/__init__.py": "from . import book",
+                "models/book.py": BOOKS_MODELS.replace("SHOWN", shown),
+                "security/sys.access.csv": (
+                    "id,name,model,group_id,operations\n"
+                    "a,A,books.shelf,base.group_user,crud\n"
+                    "b,B,books.book,base.group_user,crud\n"
+                    "c,C,books.paper,base.group_user,crud\n"
+                ),
+            },
+        )
+
+    return write
+
+
+@pytest.fixture
+def lists(write_addon):
+    return write_addon(
+        "lists",
+        {"depends": ["books"]},
+        {
+            "__init__.py": "from . import models",
+            "models/__init__.py": "from . import book",
+            "models/book.py": LISTS_MODELS,
+        },
+    )
+
+
+def described(env, view_type="form"):
+    return env["books.shelf"].get_views([[None, view_type]])
+
+
+def field_node(result, name):
+    sheet = result["views"]["form"]["arch"]["children"][0]
+    return next(node for node in sheet["children"] if node["attrs"].get("name") == name)
+
+
+def columns(view):
+    return [node["attrs"]["name"] for node in view["arch"]["children"]]
+
+
+def test_views_of_lines(make_loader, books, lists):
+    shown = """
+            ui.field("book_ids", ui.list(ui.field("pages")),
+                     views={"list": "books.book_list", "form": "books.book_form"}),
+            ui.field("paper_ids", mode="kanban,list"),
+"""
+    books(shown)
+    loader = make_loader()
+    loader.init()
+    registry = loader.install(["books", "lists"])
+    with registry.environment() as env:
+        user = env.ref("base.user_admin")
+        result = described(env(user=user.id))
+        # in place wins over a name, a name over the default; a paper has no form of its own
+        books_ = field_node(result, "book_ids")
+        assert [child["tag"] for child in books_["children"]] == ["list"]
+        assert books_["attrs"]["views"] == {"form": "books.book_form"}
+        papers = field_node(result, "paper_ids")
+        assert papers["attrs"]["views"] == {
+            "kanban": "books.paper/kanban",
+            "list": "books.paper/list",
+            "form": "books.paper/form",
+        }
+        assert set(result["subviews"]) == {
+            "books.book_form", "books.paper/kanban", "books.paper/list"
+        }  # fmt: skip
+        assert columns(result["subviews"]["books.paper/list"])[0] == "name"
+        assert set(result["models"]) == {"books.shelf", "books.book", "books.paper"}
+        # the lines of a line's form have their views too
+        inner = result["subviews"]["books.book_form"]["arch"]["children"][1]
+        assert inner["attrs"]["views"]["list"] == "books.paper/list"
+
+        # an extension of a view applies wherever the view is used
+        env["sys.view"].create(
+            {"name": "test.more", "model": "books.book", "type": "form", "mode": "extension",
+             "inherit_id": env.ref("books.book_form").id,
+             "arch": {"tag": "inherit", "attrs": {}, "children": [
+                 {"tag": "xpath", "attrs": {"expr": "//field[@name='name'][not(ancestor::field)]",
+                                            "position": "after"},
+                  "children": [{"tag": "field", "attrs": {"name": "pages"}, "children": []}]}]}}
+        )  # fmt: skip
+        assert "pages" in columns(described(env)["subviews"]["books.book_form"])
+
+
+def test_queries_do_not_grow_with_subviews(make_loader, books, lists):
+    few = 'ui.field("book_ids", views={"list": "books.book_list"}), ui.field("paper_ids"),'
+    many = """
+            ui.field("book_ids", views={"list": "books.book_list"}),
+            ui.field("old_ids", views={"list": "books.book_list", "form": "books.book_form"}),
+            ui.field("paper_ids", mode="list,kanban"), ui.field("more_ids", mode="kanban"),
+"""
+    counts = []
+    books(few)
+    loader = make_loader()
+    loader.init()
+    for shown in (few, many):
+        books(shown)
+        registry = (loader.upgrade if counts else loader.install)(["books"])
+        with registry.environment() as env:
+            user = env(user=env.ref("base.user_admin").id)
+            described(user)  # access rights and custom fields are known after this
+            env.registry.cache.pop("views")
+            before = env.cr.query_count
+            described(user)
+            counts.append(env.cr.query_count - before)
+            before = env.cr.query_count
+            described(user)
+            counts.append(env.cr.query_count - before)
+    assert counts[0] == counts[2]
+    assert counts[1] == counts[3]
+
+
+def test_a_named_view_must_exist_and_may_go(make_loader, books, lists):
+    named = 'ui.field("book_ids", views={"list": "lists.book_pages"}),'
+    books(named)
+    loader = make_loader()
+    loader.init()
+    match = (
+        r"books\.shelf_form: form > sheet > field\[book_ids\]: "
+        r"views: there is no view lists\.book_pages"
+    )
+    with pytest.raises(ViewError, match=match):
+        loader.install(["books"])
+    registry = loader.install(["books", "lists"])
+    with registry.environment() as env:
+        assert columns(described(env)["subviews"]["lists.book_pages"]) == ["name", "pages"]
+    registry = loader.uninstall(["lists"])
+    with registry.environment() as env:
+        assert columns(described(env)["subviews"]["lists.book_pages"]) == ["name"]

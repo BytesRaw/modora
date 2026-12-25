@@ -277,11 +277,11 @@ def test_dashboard_of_the_client(env):
     ).to_json()
     demo = env["web.order"].with_user(env.ref("base.user_demo"))
     models = {"web.order": demo._client_model()}
-    shown = demo._client_arch(board, models)["children"]
+    shown = demo._client_arch(board, models, {})["children"]
     names = [child["attrs"]["string"] for child in shown]
     assert "Orders" in names and "Parameters" not in names
     assert "sys.config" not in models
-    whole = env["web.order"]._client_arch(board, models)["children"]
+    whole = env["web.order"]._client_arch(board, models, {})["children"]
     assert [child["attrs"]["string"] for child in whole] == ["Orders", "Users", "Parameters"]
     assert "key" in models["sys.config"]["fields"]
     with assert_query_count(env, 1):

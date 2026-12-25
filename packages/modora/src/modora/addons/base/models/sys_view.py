@@ -17,7 +17,7 @@ from modora.exceptions import ValidationError
 from modora.orm import api, fields, live, models
 from modora.orm.client import VIEW_TYPES
 from modora.views.expressions import compile_arch
-from modora.views.inheritance import ViewRow, combine
+from modora.views.inheritance import ViewRow, combine, named_views
 
 _CACHE = "views"
 _logger = logging.getLogger(__name__)
@@ -85,13 +85,20 @@ class SysView(models.Model):
     # ------------------------------------------------------------ combining
     @api.private
     def _rows(self, model_name: str) -> dict[int, ViewRow]:
+        return self._rows_by_model([model_name])[model_name]
+
+    @api.private
+    def _rows_by_model(self, model_names: Iterable[str]) -> dict[str, dict[int, ViewRow]]:
+        """The active views of several models, first by priority, in one query."""
+        names = sorted(set(model_names))
+        found: dict[str, dict[int, ViewRow]] = {name: {} for name in names}
         rows = self.sudo().search_read(
-            [("model", "=", model_name)],
-            ["name", "type", "arch", "inherit_id", "mode", "priority", "custom"],
+            [("model", "in", names)],
+            ["name", "model", "type", "arch", "inherit_id", "mode", "priority", "custom"],
             order="priority, id",
         )
-        return {
-            row["id"]: ViewRow(
+        for row in rows:
+            found[row["model"]][row["id"]] = ViewRow(
                 row["id"],
                 row["name"],
                 row["type"],
@@ -101,8 +108,15 @@ class SysView(models.Model):
                 row["priority"],
                 bool(row["custom"]),
             )
-            for row in rows
-        }
+        return found
+
+    @api.private
+    def _by_external_id(self) -> dict[str, int]:
+        """The ids of the views by external id (``module.name``)."""
+        rows = self.env["sys.external_id"].sudo().search_read(
+            [("model", "=", "sys.view")], ["module", "name", "res_id"]
+        )  # fmt: skip
+        return {f"{row['module']}.{row['name']}": row["res_id"] for row in rows}
 
     @api.private
     def _client_view(
@@ -110,59 +124,116 @@ class SysView(models.Model):
     ) -> dict[str, Any] | None:
         """``{"id", "model", "arch"}`` for the client (expressions compiled), cached per
         registry and language; ``None`` when the model has no stored view of the type."""
-        lang = self.env.context.get("lang") or ""
-        plain = bool(self.env.context.get(PLAIN))
-        key = (model_name, view_type, view_id, lang, plain)
-        cache: dict[Any, Any] = self.pool.cache.setdefault(_CACHE, {})
-        if key in cache:
-            return cache[key]
-        views = self.sudo()
-        if isinstance(view_id, str):
-            view = views.env.ref(view_id)
-        elif view_id:
-            view = views.browse(view_id).exists()
-        else:
-            view = views.search(
-                [("model", "=", model_name), ("type", "=", view_type), ("mode", "=", "primary")],
-                limit=1,
-            )
-        if not view:
-            result = None
-        else:
-            if (view.model, view.type, view.mode) != (model_name, view_type, "primary"):
+        if view_id is None:
+            return self._client_views([(model_name, view_type, None)])[model_name, view_type, None]
+        cache, variant = self._combined()
+        key = (model_name, view_type, view_id, variant)
+        if key not in cache:
+            views = self.sudo()
+            if isinstance(view_id, str):
+                view = views.env.ref(view_id)
+            else:
+                view = views.browse(view_id).exists()
+            if view and (view.model, view.type, view.mode) != (model_name, view_type, "primary"):
                 raise ValueError(f"view {view.name} is not a primary {view_type} view of "
                                  f"{model_name}")  # fmt: skip
-            rows = self._rows(model_name)
-            if plain:
-                rows = {id_: row for id_, row in rows.items() if not row.custom}
-            broken: list[tuple[ViewRow, str]] = []
-            arch = combine(rows, view.id, self.pool[model_name], broken=broken)
-            for row, reason in broken:  # not noticed yet by _check_models
-                _logger.warning("customization %s left out: %s", row.name, reason)
-            from modora.tools.i18n import registry_catalog, translate_arch
-
-            compiled = translate_arch(compile_arch(arch), registry_catalog(self.pool, lang))
-            result = {"id": view.id, "model": model_name, "arch": compiled}
-        cache[key] = result
-        return result
+            rows = self._rows(model_name) if view else {}
+            cache[key] = self._compiled(model_name, rows, view.id) if view else None
+        return cache[key]
 
     @api.private
-    def _check_models(self, model_names: Iterable[str]) -> None:
+    def _client_views(
+        self, wanted: Iterable[tuple[str, str, str | None]]
+    ) -> dict[tuple[str, str, str | None], dict[str, Any] | None]:
+        """What :meth:`_client_view` gives, for several ``(model, type, external id)`` at
+        once: their number does not change the number of queries. Without an external id, or
+        when that view is gone (its module was uninstalled), it is the model's first primary
+        view of the type."""
+        cache, variant = self._combined()
+        wanted = list(dict.fromkeys(wanted))
+        missing = [key for key in wanted if (*key, variant) not in cache]
+        if missing:
+            ids = self._by_external_id() if any(name for _m, _t, name in missing) else {}
+            views = self._rows_by_model(model for model, _type, _name in missing)
+            for key in missing:
+                model_name, view_type, name = key
+                rows = views[model_name]
+                row = rows.get(ids.get(name, 0)) if name else None
+                if name and (row is None or (row.type, row.mode) != (view_type, "primary")):
+                    _logger.warning(
+                        "there is no %s view %s of %s: the default one is shown",
+                        view_type, name, model_name,
+                    )  # fmt: skip
+                    row = None
+                row = row or next(
+                    (r for r in rows.values() if (r.type, r.mode) == (view_type, "primary")), None
+                )
+                cache[(*key, variant)] = row and self._compiled(model_name, rows, row.id)
+        return {key: cache[(*key, variant)] for key in wanted}
+
+    def _combined(self) -> tuple[dict[Any, Any], tuple[str, bool]]:
+        """The cache of combined views, and what else than the view they depend on."""
+        cache: dict[Any, Any] = self.pool.cache.setdefault(_CACHE, {})
+        return cache, (self.env.context.get("lang") or "", bool(self.env.context.get(PLAIN)))
+
+    def _compiled(self, model_name: str, rows: dict[int, ViewRow], view_id: int) -> dict[str, Any]:
+        from modora.tools.i18n import registry_catalog, translate_arch
+
+        if self.env.context.get(PLAIN):
+            rows = {id_: row for id_, row in rows.items() if not row.custom}
+        broken: list[tuple[ViewRow, str]] = []
+        arch = combine(rows, view_id, self.pool[model_name], broken=broken)
+        for row, reason in broken:  # not noticed yet by _check_models
+            _logger.warning("customization %s left out: %s", row.name, reason)
+        catalog = registry_catalog(self.pool, self.env.context.get("lang") or "")
+        compiled = translate_arch(compile_arch(arch), catalog)
+        return {"id": view_id, "model": model_name, "arch": compiled}
+
+    @api.private
+    def _check_models(self, model_names: Iterable[str], modules: Iterable[str] = ()) -> None:
         """Combine and validate every active primary view of ``model_names`` (after an
         install or upgrade, so a broken extension fails there and not when read), and those
         customized in the client: a customization that no longer fits what the modules define
-        is switched off (:meth:`_switch_off`), never an error."""
+        is switched off (:meth:`_switch_off`), never an error.
+
+        The views named by the fields of ``modules``' views must exist; a name in a view of
+        another module that has gone meanwhile is no error (the default view shows)."""
         customized = self.sudo().search_read([("custom", "=", True)], ["model"])
         broken: list[tuple[ViewRow, str]] = []
-        for model_name in sorted({*model_names, *(row["model"] for row in customized)}):
-            if model_name not in self.pool:
-                continue
-            rows = self._rows(model_name)
+        names = {*model_names, *(row["model"] for row in customized)} & set(self.pool.models)
+        by_model = self._rows_by_model(names)
+        known = self._known_views(by_model, frozenset(modules))
+        for model_name, rows in by_model.items():
             for row in rows.values():
                 if row.mode == "primary":
-                    combine(rows, row.id, self.pool[model_name], broken=broken)
+                    model = self.pool[model_name]
+                    combine(rows, row.id, model, broken=broken, known=known)
         if broken:
             self._switch_off(broken)
+
+    @api.private
+    def _known_views(
+        self, by_model: dict[str, dict[int, ViewRow]], modules: frozenset[str]
+    ) -> dict[str, tuple[str, str, str] | None]:
+        """The views that fields may name: the stored ones, and those named by other modules
+        than ``modules``, whether they exist or not."""
+        known: dict[str, tuple[str, str, str] | None] = {
+            name: None
+            for rows in by_model.values()
+            for row in rows.values()
+            if row.custom or row.name.partition(".")[0] not in modules
+            for name in named_views(row.arch)
+        }
+        if not modules:
+            return known
+        kinds = {
+            row["id"]: (row["model"], row["type"], row["mode"])
+            for row in self.sudo().search_read([], ["model", "type", "mode"])
+        }
+        for name, id_ in self._by_external_id().items():
+            if id_ in kinds:
+                known[name] = kinds[id_]
+        return known
 
     @api.private
     def _switch_off(self, broken: list[tuple[ViewRow, str]]) -> None:

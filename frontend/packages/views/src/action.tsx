@@ -99,6 +99,7 @@ export function ActionView({ action, breadcrumbs = [], view, recordId, onNavigat
   const descriptions = useQuery({
     queryKey: ["views", model, types],
     queryFn: () => loadViews(model, [...new Set([...types, ...(analysis ? ["list"] : []), "form", "search"])]),
+    structuralSharing: false, // views may hold each other
     staleTime: Number.POSITIVE_INFINITY,
   });
   const favorites = useQuery({

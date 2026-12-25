@@ -498,7 +498,7 @@ class SysViewStudio(models.Model):
     _inherit = "sys.view"
 
     @api.private
-    def _check_models(self, model_names: Iterable[str]) -> None:
+    def _check_models(self, model_names: Iterable[str], modules: Iterable[str] = ()) -> None:
         customizations = self.env["studio.customization"].sudo().search([])
         worse = customizations.browse()
         for row in customizations:
@@ -510,7 +510,7 @@ class SysViewStudio(models.Model):
         if worse:
             worse._tell_administrators()
         parent: Any = super()
-        parent._check_models(model_names)
+        parent._check_models(model_names, modules)
 
 
 class AuthUserStudio(models.Model):

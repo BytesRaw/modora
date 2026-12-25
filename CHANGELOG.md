@@ -6,7 +6,14 @@ public APIs and a patch version (0.x.y) only fixes bugs.
 
 ## [Unreleased]
 
+### Added
+- **Views of lines by name** (P19.2): a One2many or Many2many field can use views that exist
+  (`views={"list": "shop.line_list"}`) beside those written in place, and `mode="list,kanban"` says
+  which show. Without either it has the related model's own views, where it used to show only a
+  number of records. `get_views` returns them all in one call.
+
 ### Changed
+- A Many2many field with a list and no `widget` shows that list; it used to show tags.
 - **Buttons wait for their call** (P19.1): a button of a form, a related-record button and a button
   on a card show that they are running, and take no other click until the call has ended, whether it
   succeeded or failed. The form's other buttons, Save and the pager wait with them.

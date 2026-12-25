@@ -4,7 +4,7 @@
  * A field shows with the widget named by its `widget` attribute, else the widget named after
  * its type; an unknown widget falls back to the type's widget. */
 
-import { registry } from "@modora/core";
+import { type ArchNode, registry } from "@modora/core";
 import {
   BadgeField,
   BooleanField,
@@ -62,6 +62,15 @@ const builtins: Record<string, (props: FieldProps) => unknown> = {
 };
 
 for (const [name, widget] of Object.entries(builtins)) registry.fields.add(name, widget);
+
+/** Whether a field node shows its records as lines, with views of their own (as the server's
+ * `shows_lines` says it), not as tags or by a widget of an addon. */
+export function showsLines(node: ArchNode, type: string): boolean {
+  const widget = node.attrs.widget as string | undefined;
+  if (type !== "one2many" && type !== "many2many") return false;
+  if (!widget) return type === "one2many" || node.children.length > 0 || Boolean(node.attrs.mode);
+  return widget === "one2many" || widget === "many2many_list";
+}
 
 /** The widget for a field node: its `widget`, else its type's, else `char`. */
 export function widgetFor(widget: string | undefined, type: string) {

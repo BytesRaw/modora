@@ -90,14 +90,38 @@ export function runMessage(name: string, run: ActionRun): string {
 }
 
 export interface ViewDescription {
+  /** Views of the records of x2many fields, by the keys that the fields' `views` hold. */
+  subviews?: Record<string, { id: number | null; model: string; arch: ArchNode }>;
   views: Record<string, { id: number | null; model: string; arch: ArchNode }>;
   /** `rec_name`: the field a name typed for a new record goes to, if the model has one. */
   models: Record<string, { fields: Fields; access?: Access; rec_name?: string | null; batch_actions?: BatchAction[]; record_actions?: RecordAction[] }>;
 }
 
-export function loadViews(model: string, types: string[]): Promise<ViewDescription> {
-  return call<ViewDescription>(model, "get_views", {
+/** Puts the views that fields name by key (`views: {form: "shop.line_form"}`) among the
+ * fields' children, beside those written in place. A view is one object however often it is
+ * used, so a model whose lines are of the same model makes a circle: walk views field by
+ * field (never through a field's children), and keep them out of structural sharing. */
+export function linkSubviews(description: ViewDescription): ViewDescription {
+  const { views, subviews = {} } = description;
+  const link = (node: ArchNode) => {
+    const keys = node.tag === "field" ? (node.attrs.views as Record<string, string> | undefined) : undefined;
+    for (const child of node.children) link(child);
+    for (const [type, key] of Object.entries(keys ?? {})) {
+      // a view of the model itself that was asked for is not repeated in `subviews`
+      const own = Object.values(views).find((view) => key === `${view.model}/${type}` && view.arch.tag === type);
+      const found = subviews[key] ?? own;
+      if (found) node.children.push(found.arch);
+    }
+  };
+  // the trees are collected first: linking makes them reach each other
+  for (const { arch } of [...Object.values(views), ...Object.values(subviews)]) link(arch);
+  return description;
+}
+
+export async function loadViews(model: string, types: string[]): Promise<ViewDescription> {
+  const description = await call<ViewDescription>(model, "get_views", {
     args: [types.map((type) => [null, type])],
     ...(studioOff() ? { context: { without_customizations: true } } : {}),
   });
+  return linkSubviews(description);
 }

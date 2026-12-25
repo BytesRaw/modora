@@ -297,7 +297,10 @@ def tile(string: str, *children: Node, **attrs: Any) -> Node:
 # ---------------------------------------------------------------- content
 def field(name: str, *children: Node, **attrs: Any) -> Node:
     """A field of the view's model. The children of a One2many or Many2many field are the
-    views (``ui.list``, ``ui.form``, ``ui.kanban``) used to show its records.
+    views (``ui.list``, ``ui.form``, ``ui.kanban``) used to show its records; ``views``
+    names views that exist (``{"form": "shop.line_form"}``), and ``mode`` which of list and
+    kanban show, the first at once (``"list,kanban"``). A view in place wins over a named
+    one, and a type without either shows the default view of the related model.
 
     Common attributes: ``string``, ``widget``, ``options``, ``invisible``, ``readonly``,
     ``required``, ``domain``, ``context``, ``help``, ``placeholder``; ``nolabel`` in forms;

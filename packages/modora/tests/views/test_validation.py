@@ -139,6 +139,46 @@ def test_subviews(registry: Registry) -> None:
     fails(registry, ui.form(ui.field("line_ids", ui.list(), ui.list())), "a second <list>")
 
 
+def test_subviews_by_name(registry: Registry) -> None:
+    known = {
+        "shop.line_list": ("shop.order.line", "list", "primary"),
+        "shop.line_more": ("shop.order.line", "list", "extension"),
+        "shop.order_list": ("shop.order", "list", "primary"),
+        "gone.line_form": None,
+    }
+
+    def check_named(**attrs) -> None:
+        arch = ui.form(ui.sheet(ui.field("line_ids", **attrs)))
+        validate(arch, registry["shop.order"], view="shop.test_view", views=known)
+
+    check_named(views={"list": "shop.line_list"}, mode="list,kanban")
+    check_named(views={"form": "gone.line_form"}, mode="kanban")
+    path = r"shop\.test_view: form > sheet > field\[line_ids\]: "
+    for attrs, message in [
+        ({"views": {"form": "shop.nope"}}, "views: there is no view shop.nope"),
+        ({"views": {"list": "shop.line_more"}}, "views: shop.line_more is an extension"),
+        (
+            {"views": {"list": "shop.order_list"}},
+            "views: shop.order_list is a list view of shop.order, not",
+        ),
+        (
+            {"views": {"form": "shop.line_list"}},
+            "views: shop.line_list is a list view of shop.order.line, not",
+        ),
+        ({"views": {"form": "line_form"}}, "views: 'line_form' is not an external id"),
+        ({"views": {"graph": "shop.line_list"}}, "views: 'graph' is not one of list, form, kanban"),
+        ({"views": "shop.line_list"}, "views is an object"),
+        ({"mode": "list,form"}, "mode is 'list', 'kanban' or both"),
+        ({"mode": "list,list"}, "mode is 'list', 'kanban' or both"),
+        ({"mode": ""}, "mode is 'list', 'kanban' or both"),
+    ]:
+        with pytest.raises(ViewError, match=path + message):
+            check_named(**attrs)
+    fails(registry, ui.form(ui.field("name", mode="list")), "only One2many and Many2many")
+    # without the views at hand, only the shape is checked
+    check(registry, ui.form(ui.field("line_ids", views={"form": "shop.nope"})))
+
+
 def test_attributes(registry: Registry) -> None:
     fails(registry, ui.list(ui.field("name", sumx="T")), "unknown attribute 'sumx' on <field>")
     fails(registry, ui.form(ui.field("name", sum="T")), "unknown attribute 'sum'")

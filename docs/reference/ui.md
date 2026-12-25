@@ -285,7 +285,7 @@ records. Without one, a click lists the records of the view's own model.
 
 | Function | Where | Attributes |
 |---|---|---|
-| `ui.field(name, *subviews, **attrs)` | all (pivots and graphs: only those above) | `string`, `widget`, `options`, `invisible`, `readonly`, `required`, `domain`, `context`, `help`, `placeholder`, plus the per-view ones above |
+| `ui.field(name, *subviews, **attrs)` | all (pivots and graphs: only those above) | `string`, `widget`, `options`, `invisible`, `readonly`, `required`, `domain`, `context`, `help`, `placeholder`, plus the per-view ones above; `views` and `mode` for One2many and Many2many fields in forms and kanban cards |
 | `ui.button(name, **attrs)` | form, list, kanban | `string`, `type`, `class_`, `icon`, `invisible`, `context`, `confirm`, `help` |
 | `ui.header(*children)` | form | `invisible` |
 | `ui.stat_buttons(*buttons)` | form, first in the sheet | `invisible` |
@@ -315,6 +315,16 @@ floats at the bottom while there are unsaved changes.
 * **Relational subviews.** The children of a One2many or Many2many field in a form or kanban
   are the views used to show its records: `ui.field("loan_ids", ui.list(...), ui.form(...))`.
   They are views of the related model, so their fields are that model's.
+* **`views`** names views that exist, by type: `views={"list": "library.loan_list", "form":
+  "library.loan_form"}`. Each is a primary view of the related model; the install fails when it
+  does not exist. Changes that other modules or the studio make to it show here too. A view in
+  place wins over a named one, and a type with neither shows the model's default view (the
+  first by `priority`, or one made from its fields).
+* **`mode`** says which of `list` and `kanban` show the records, the first at once:
+  `mode="list,kanban"`. Without it, the list.
+* A One2many, and a Many2many with views or a `mode`, shows its records as lines; another
+  Many2many shows tags. A view in place may use `parent.<field>`, a named one may not: it is
+  also opened alone.
 * **`domain`** limits the records offered by a relational field; **`context`** is passed to
   the calls it makes (`{"default_author_id": …}` sets defaults of records created from it).
 * **`options`** is an object of widget settings (below).

@@ -21,7 +21,11 @@ if TYPE_CHECKING:
     from modora.orm.models import BaseModel
     from modora.ui import Node
 
-__all__ = ["ViewError", "validate"]
+__all__ = ["KnownViews", "ViewError", "validate"]
+
+KnownViews = Mapping[str, "tuple[str, str, str] | None"]
+"""The stored views by external id: ``(model, type, mode)``, or ``None`` for one that need not
+exist (a field naming it shows the default view then)."""
 
 
 class ViewError(ValueError):
@@ -91,10 +95,10 @@ _ATTRS: dict[str, set[str]] = {
 _FIELD_ATTRS = {"name", "string", "widget", "options", "invisible", "readonly", "required",
                 "domain", "context", "help", "placeholder"}  # fmt: skip
 _FIELD_EXTRA = {
-    "form": {"nolabel", "class"},
+    "form": {"nolabel", "class", "views", "mode"},
     "list": {"sum", "avg", "optional", "column_invisible"},
     "search": {"operator", "filter_domain"},
-    "kanban": {"class"},
+    "kanban": {"class", "views", "mode"},
     "calendar": {"filter"},
     "activity": set(),
 }
@@ -123,6 +127,9 @@ _CHART_TYPES = ("bar", "line", "pie")
 _ROLES = {"pivot": ("row", "column", "measure"), "graph": ("group", "measure")}
 _NUMERIC = {"integer", "float", "monetary"}
 _X2MANY = {"one2many", "many2many"}
+SUBVIEWS = ("list", "form", "kanban")  # what shows the records of an x2many field
+_SWITCHED = ("list", "kanban")  # those a user switches between (a form opens one record)
+_VIEW_ID = re.compile(r"[a-z_][a-z0-9_]*\.[a-z_][a-z0-9_]*\Z")
 _FILTERS = {"many2one", "many2many", "selection", "boolean"}  # calendars filter by these
 
 
@@ -154,8 +161,9 @@ def _check_value(where: str, name: str, value: Any) -> None:
 
 
 class _Validator:
-    def __init__(self, view: str) -> None:
+    def __init__(self, view: str, views: KnownViews | None = None) -> None:
         self.view = view
+        self.views = views
         self.parent_model: type[BaseModel] | None = None  # the record holding a subview
 
     def fail(self, path: str, message: str) -> ViewError:
@@ -215,6 +223,8 @@ class _Validator:
                 continue
             if node.tag == "kanban" and name == "sum" and isinstance(value, list):
                 continue  # several totals: their fields are checked below
+            if node.tag == "field" and name in ("views", "mode"):
+                continue  # checked with the field's subviews
             _check_value(path, name, value)
             if isinstance(value, str) and name in EXPRESSION_ATTRS:
                 self.expression(path, name, value, model, view_type)
@@ -396,17 +406,18 @@ class _Validator:
                 raise self.fail(path, f"{total} needs a numeric field, not a {field.type} field")
         if node.attrs.get("filter") and field.type not in _FILTERS:
             raise self.fail(path, f"filter needs one of {', '.join(sorted(_FILTERS))}")
-        if not node.children:
+        if not (node.children or "views" in node.attrs or "mode" in node.attrs):
             return
         if field.type not in _X2MANY or view_type in ("list", "search", "calendar", "activity"):
             raise self.fail(
                 path, "only One2many and Many2many fields of forms and kanban views hold subviews"
             )
         comodel = model.pool[field.comodel_name]  # type: ignore[attr-defined]
+        self.subview_names(node, comodel, path)
         seen: set[str] = set()
         for sub in node.children:
             sub_path = f"{path} > {sub.tag}"
-            if sub.tag not in ("list", "form", "kanban"):
+            if sub.tag not in SUBVIEWS:
                 raise self.fail(sub_path, "the children of a field are list, form or kanban views")
             if sub.tag in seen:
                 raise self.fail(sub_path, f"a second <{sub.tag}> subview")
@@ -416,6 +427,37 @@ class _Validator:
                 self.check(sub, comodel, sub.tag, sub_path)
             finally:
                 self.parent_model = outer
+
+    def subview_names(self, node: Node, comodel: type[BaseModel], path: str) -> None:
+        """``views`` (stored views by type) and ``mode`` (which show, in order) of a field."""
+        if "mode" in node.attrs:
+            mode = node.attrs["mode"]
+            types = [part.strip() for part in mode.split(",")] if isinstance(mode, str) else []
+            if not types or len(set(types)) != len(types) or not set(types) <= set(_SWITCHED):
+                raise self.fail(path, f"mode is 'list', 'kanban' or both, not {mode!r}")
+        named = node.attrs.get("views", {})
+        if not isinstance(named, Mapping):
+            raise self.fail(path, "views is an object: {'list': 'module.view', 'form': …}")
+        for type_, name in named.items():
+            if type_ not in SUBVIEWS:
+                raise self.fail(path, f"views: {type_!r} is not one of {', '.join(SUBVIEWS)}")
+            if not isinstance(name, str) or not _VIEW_ID.match(name):
+                raise self.fail(path, f"views: {name!r} is not an external id (module.name)")
+            if self.views is None:
+                continue
+            if name not in self.views:
+                raise self.fail(path, f"views: there is no view {name}")
+            found = self.views[name]
+            if found is None:
+                continue
+            if found[2] != "primary":
+                raise self.fail(path, f"views: {name} is an extension of another view")
+            if found[:2] != (comodel._name, type_):
+                raise self.fail(
+                    path,
+                    f"views: {name} is a {found[1]} view of {found[0]}, "
+                    f"not a {type_} view of {comodel._name}",
+                )
 
     def grouped_field(self, node: Node, model: type[BaseModel], view_type: str, path: str) -> None:
         """A field of a pivot or graph view: a grouping (``role`` ``row``, ``column`` or
@@ -449,15 +491,22 @@ class _Validator:
 
 
 def validate(
-    arch: Node, model: type[BaseModel], view_type: str | None = None, *, view: str = ""
+    arch: Node,
+    model: type[BaseModel],
+    view_type: str | None = None,
+    *,
+    view: str = "",
+    views: KnownViews | None = None,
 ) -> None:
     """Check ``arch`` as a view of the registry class ``model``; raise :class:`ViewError`.
 
-    ``view_type`` defaults to the root tag; ``view`` names the view in error messages.
+    ``view_type`` defaults to the root tag; ``view`` names the view in error messages. The
+    views that fields name (``views={"form": …}``) are looked up in ``views``, when given.
     """
     view_type = view_type or arch.tag
     if view_type not in VIEW_TYPES:
         raise ViewError(
             f"{view or model._name}: unknown view type {view_type!r} (use {', '.join(VIEW_TYPES)})"
         )
-    _Validator(view or f"{model._name} {view_type} view").check(arch, model, view_type, view_type)
+    validator = _Validator(view or f"{model._name} {view_type} view", views)
+    validator.check(arch, model, view_type, view_type)

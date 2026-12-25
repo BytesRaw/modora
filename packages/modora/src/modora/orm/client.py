@@ -62,7 +62,17 @@ _FIELD_ATTRIBUTES = (
     "groupable", "on_change",
     "relation", "relation_field", "selection", "digits", "size", "related", "groups",
 )  # fmt: skip
+_X2MANY = frozenset({"one2many", "many2many"})
 _NOT_GROUPABLE = frozenset({"text", "html", "binary", "json", "one2many", "many2many"})
+
+
+def shows_lines(type_: str, attrs: Mapping[str, Any], given: bool) -> bool:
+    """Whether a field node shows its records as lines (with views of their own), not as tags
+    or by a widget of an addon. ``given``: it has views, in place or by name."""
+    widget = attrs.get("widget")
+    if widget is None:
+        return type_ == "one2many" or given or "mode" in attrs
+    return widget in ("one2many", "many2many_list")
 
 
 def placed_fields(arch: Mapping[str, Any]) -> set[tuple[str, str]]:
@@ -281,12 +291,18 @@ class ClientMethods:
         ``{"tag", "attrs", "children"}`` nodes with compiled expressions (ARCHITECTURE §6.5),
         without the fields the user may not read.
 
+        The views that show the records of One2many and Many2many fields come along: those
+        written in place are the field's children; the others, named by the field (``views``) or
+        the default ones of the model, are in ``subviews``, each once, under the keys that the
+        field's ``views`` give by type (ARCHITECTURE §6.3).
+
         A model without a stored view of a type gets one generated from its fields.
         """
         registry = self.env.registry
         stored = self.env["sys.view"] if "sys.view" in registry else None
         models: dict[str, Any] = {self._name: self._client_model()}
         result: dict[str, Any] = {}
+        wanted: dict[str, tuple[str, str, str | None]] = {}
         for item in views:
             if not isinstance(item, list | tuple) or len(item) != 2:
                 raise ValueError("views are [view_id, view_type] pairs")
@@ -307,13 +323,63 @@ class ClientMethods:
                     "arch": self._default_arch(view_type),
                 }
             else:
-                arch = self._client_arch(found["arch"], models)
+                arch = self._client_arch(found["arch"], models, wanted)
                 result[view_type] = {"id": found["id"], "model": self._name, "arch": arch}
         if "list" in result:
             models[self._name]["batch_actions"] = self._client_batch_actions()
         if "list" in result or "form" in result:
             models[self._name]["record_actions"] = self._client_record_actions()
-        return {"views": result, "models": models}
+        # a view of the model itself that was asked for is not repeated
+        own = [f"{self._name}/{type_}" for view_id, type_ in views if view_id is None]
+        subviews = self._client_subviews(wanted, models, own) if stored is not None else {}
+        return {"views": result, "subviews": subviews, "models": models}
+
+    def _client_subviews(
+        self,
+        wanted: dict[str, tuple[str, str, str | None]],
+        models: dict[str, Any],
+        known: Sequence[str],
+    ) -> dict[str, Any]:
+        """The views of ``wanted`` (key → model, type, external id) and those that their own
+        fields need, each once however often it is used, but for the ``known`` ones. A form that
+        no module defines is left out: the client makes one from the list's columns."""
+        result: dict[str, Any] = dict.fromkeys(known)
+        while pending := {key: ask for key, ask in wanted.items() if key not in result}:
+            found = self.env["sys.view"]._client_views(pending.values())
+            for key, ask in pending.items():
+                records, view = self.env[ask[0]], found[ask]
+                if view is not None:
+                    arch = records._client_arch(view["arch"], models, wanted)
+                    result[key] = {"id": view["id"], "model": ask[0], "arch": arch}
+                elif ask[1] == "form":
+                    result[key] = None
+                else:
+                    arch = records._client_arch(records._default_arch(ask[1]), models, wanted)
+                    result[key] = {"id": None, "model": ask[0], "arch": arch}
+        return {key: view for key, view in result.items() if view is not None}
+
+    def _field_views(
+        self, node: Mapping[str, Any], wanted: dict[str, tuple[str, str, str | None]], root: str
+    ) -> dict[str, Any]:
+        """A field node whose ``views`` hold, by type, the keys in ``wanted`` of the views it
+        needs beside those written in place: the ones it names, and in forms, when it shows its
+        records as lines, the default ones of the types in ``mode`` and the form of a line."""
+        attrs = node["attrs"]
+        field: Any = self._fields[attrs["name"]]
+        named: Mapping[str, str] = attrs.get("views") or {}
+        given = {child["tag"] for child in node["children"]}
+        needed = dict.fromkeys(named)
+        if root == "form" and shows_lines(field.type, attrs, bool(given or named)):
+            shown = [part.strip() for part in attrs.get("mode", "list").split(",")]
+            needed.update(dict.fromkeys([*shown, "form"]))
+        keys = {}
+        for type_ in needed:
+            if type_ not in given:
+                name = named.get(type_)
+                keys[type_] = key = name or f"{field.comodel_name}/{type_}"
+                wanted[key] = (field.comodel_name, type_, name)
+        rest = {name: value for name, value in attrs.items() if name != "views"}
+        return {**node, "attrs": {**rest, "views": keys} if keys else rest}
 
     def _client_batch_actions(self) -> list[dict[str, Any]]:
         """The methods marked with ``@api.batch_action`` that lists offer the user."""
@@ -428,19 +494,23 @@ class ClientMethods:
         self,
         arch: Mapping[str, Any],
         models: dict[str, Any],
-        placed: set[tuple[str, str]] | None = None,
+        wanted: dict[str, tuple[str, str, str | None]],
+        whole: tuple[str, set[tuple[str, str]]] | None = None,
     ) -> dict[str, Any]:
         """A copy of ``arch`` without the fields the user may not read (labels included);
-        adds the fields of subview models to ``models``. ``placed``: what the whole view
+        adds the fields of the models it shows to ``models``, and to ``wanted`` the views its
+        fields need (:meth:`_field_views`). ``whole``: the type of the whole view and what it
         names (:func:`placed_fields`), given to the calls for its parts."""
+        if self._name not in models:
+            models[self._name] = self._client_model()
         readable = set(models[self._name]["fields"])
-        if placed is None:
-            placed = placed_fields(arch)
+        whole = whole or (arch["tag"], placed_fields(arch))
+        root, placed = whole
         children = []
         for child in arch["children"]:
             attrs = child["attrs"]
             if child["tag"] in ("kpi", "tile"):
-                children.extend(self._client_tile(child, models))
+                children.extend(self._client_tile(child, models, wanted))
                 continue
             if child["tag"] == "custom_fields":
                 nodes = custom_field_nodes(type(self), arch["tag"], placed)
@@ -455,17 +525,21 @@ class ClientMethods:
                 continue
             if child["tag"] == "stat_button" and attrs.get("count", "id") not in readable:
                 continue
-            if child["tag"] == "field" and child["children"]:
+            if child["tag"] == "field" and self._fields[attrs["name"]].type in _X2MANY:
+                child = self._field_views(child, wanted, root)
                 comodel = self.env[self._fields[attrs["name"]].comodel_name]  # type: ignore[attr-defined]
-                if comodel._name not in models:
-                    models[comodel._name] = comodel._client_model()
-                subviews = [comodel._client_arch(sub, models) for sub in child["children"]]
+                subviews = [comodel._client_arch(sub, models, wanted) for sub in child["children"]]
                 children.append({**child, "children": subviews})
             else:
-                children.append(self._client_arch(child, models, placed))
+                children.append(self._client_arch(child, models, wanted, whole))
         return {**arch, "children": children}
 
-    def _client_tile(self, tile: Mapping[str, Any], models: dict[str, Any]) -> list[dict[str, Any]]:
+    def _client_tile(
+        self,
+        tile: Mapping[str, Any],
+        models: dict[str, Any],
+        wanted: dict[str, tuple[str, str, str | None]],
+    ) -> list[dict[str, Any]]:
         """A number or view of a dashboard, if the user may read what it shows; its model
         is added to ``models``."""
         attrs = tile["attrs"]
@@ -477,7 +551,7 @@ class ClientMethods:
         readable = models[target._name]["fields"]
         if any(attrs[name] not in readable for name in ("measure", "date") if name in attrs):
             return []
-        views = [target._client_arch(view, models) for view in tile["children"]]
+        views = [target._client_arch(view, models, wanted) for view in tile["children"]]
         return [{**tile, "children": views}]
 
     # ------------------------------------------------------------ specification reads

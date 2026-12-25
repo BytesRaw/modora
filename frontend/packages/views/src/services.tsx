@@ -102,6 +102,7 @@ function useDescriptions(model: string, types: string[]) {
   return useQuery({
     queryKey: ["views", model, types],
     queryFn: () => loadViews(model, types),
+    structuralSharing: false, // views may hold each other
     staleTime: Number.POSITIVE_INFINITY,
   });
 }

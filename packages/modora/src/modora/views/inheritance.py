@@ -16,14 +16,14 @@ last the changes made in the client (``custom`` rows).
 from __future__ import annotations
 
 import re
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
 from modora.orm.client import custom_field_nodes, placed_fields
 from modora.tools import json as fast_json
 from modora.ui import POSITIONS, Node
-from modora.views.validation import ViewError, validate
+from modora.views.validation import KnownViews, ViewError, validate
 
 if TYPE_CHECKING:
     from modora.orm.models import BaseModel
@@ -34,6 +34,7 @@ __all__ = [
     "apply_changes",
     "check_changes",
     "combine",
+    "named_views",
     "with_custom_fields",
 ]
 
@@ -217,6 +218,18 @@ class ViewRow:
     """Changes made in the client (:func:`combine` applies them last)."""
 
 
+def named_views(arch: Mapping[str, Any]) -> Iterator[str]:
+    """The external ids of the views that fields of ``arch`` name, in a view or in the changes
+    of an extension."""
+    attrs = arch["attrs"]
+    for holder in (attrs, attrs.get("set") or {}):
+        names = holder.get("views")
+        if isinstance(names, Mapping):
+            yield from (name for name in names.values() if isinstance(name, str))
+    for child in arch["children"]:
+        yield from named_views(child)
+
+
 def with_custom_fields(arch: Node, model: type[BaseModel]) -> Node:
     """``arch`` with the custom fields ``ui.custom_fields()`` stands for in its place, so
     changes made in the client can name them. The placeholders of subviews stay."""
@@ -243,13 +256,14 @@ def combine(
     model: type[BaseModel] | None = None,
     *,
     broken: list[tuple[ViewRow, str]] | None = None,
+    known: KnownViews | None = None,
 ) -> Node:
     """The combined architecture of the primary view ``view_id`` among ``views`` (the active
     views of its model); validated against the registry class ``model`` when given.
 
     The ``custom`` extensions of the view itself come after those of every module. One that
     does not fit never breaks the view: it is left out, and added to ``broken`` with the
-    reason."""
+    reason. The views its fields name must be among ``known``, when given."""
     root = views[view_id]
     if root.mode != "primary":
         raise InheritanceError(f"{root.name}: an extension view is combined with its parent")
@@ -287,9 +301,9 @@ def combine(
         arch = apply_changes(arch, Node.from_json(row.arch), row.name)
     if model is not None:
         try:
-            validate(arch, model, root.type, view=root.name)
+            validate(arch, model, root.type, view=root.name, views=known)
         except ViewError as error:
-            raise _blame(base, root, steps, model) or error from None
+            raise _blame(base, root, steps, model, known) or error from None
     custom = [row for row in views.values() if row.custom and row.inherit_id == view_id]
     if custom and model is not None:
         arch = with_custom_fields(arch, model)
@@ -309,14 +323,18 @@ def combine(
 
 
 def _blame(
-    base: Mapping[str, Any], root: ViewRow, steps: list[ViewRow], model: type[BaseModel]
+    base: Mapping[str, Any],
+    root: ViewRow,
+    steps: list[ViewRow],
+    model: type[BaseModel],
+    known: KnownViews | None,
 ) -> ViewError | None:
     """The error of the first change after which the view no longer validates."""
     arch = Node.from_json(base)
     for row in steps:
         arch = apply_changes(arch, Node.from_json(row.arch), row.name)
         try:
-            validate(arch, model, root.type, view=root.name)
+            validate(arch, model, root.type, view=root.name, views=known)
         except ViewError as error:
             return ViewError(f"{error} (after the changes of {row.name})")
     return None
