@@ -8,7 +8,7 @@ import threading
 import time
 import warnings
 from collections.abc import Callable, Iterator, Mapping, Sequence
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from typing import Any, Protocol, Self
 
 import sqlalchemy as sa
@@ -468,7 +468,8 @@ class Cursor:
                     self.transaction.reset()
 
     def _release(self) -> None:
-        self._conn.info.pop(IMMEDIATE_KEY, None)
+        if not self._conn.invalidated:  # asking a lost connection for its info connects again
+            self._conn.info.pop(IMMEDIATE_KEY, None)
         self._conn.close()
 
     def commit(self) -> None:
@@ -484,9 +485,10 @@ class Cursor:
         try:
             self._conn.commit()
         except sa_exc.DBAPIError as exc:
-            self._restart()
+            with suppress(errors.Unreachable):  # what broke the commit says more
+                self._restart()
             raise errors.translate(exc) from exc
-        self._conn.begin()
+        self._begin()
         self.postcommit.run()
 
     def rollback(self) -> None:
@@ -503,7 +505,16 @@ class Cursor:
         self._conn.rollback()
         if self.transaction is not None:
             self.transaction.reset()
-        self._conn.begin()
+        self._begin()
+
+    def _begin(self) -> None:
+        """Start the next transaction, on a new connection when this one was lost."""
+        try:
+            self._conn.begin()
+        except sa_exc.OperationalError as exc:
+            if not self._conn.invalidated:
+                raise
+            raise errors.Unreachable(str(exc.orig).strip(), orig=exc.orig) from None
 
     def run_without_transaction(self, func: Callable[[Any], Any]) -> Any:
         """Commit, then call ``func(dbapi_connection)`` outside any transaction.

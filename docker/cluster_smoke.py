@@ -22,6 +22,7 @@ import tempfile
 import textwrap
 import threading
 import time
+import traceback
 from pathlib import Path
 from typing import Any
 
@@ -55,8 +56,23 @@ ADDON = {
 }
 
 
+_steps: list[str] = []
+
+
 def step(text: str) -> None:
+    _steps.append(text)
     print(f"\n== {text}", flush=True)
+
+
+def annotate(exc: BaseException) -> None:
+    """In GitHub Actions, the reason on the page of the run: its logs need an account."""
+    if os.environ.get("GITHUB_ACTIONS") != "true":
+        return
+    line = next((f.lineno for f in reversed(traceback.extract_tb(exc.__traceback__))
+                 if f.filename == __file__), 1)  # fmt: skip
+    text = f"{_steps[-1] if _steps else 'before the first step'}\n{type(exc).__name__}: {exc}"
+    text = text[:3000].replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+    print(f"::error file=docker/cluster_smoke.py,line={line}::{text}", flush=True)
 
 
 class Compose:
@@ -344,7 +360,8 @@ def main() -> int:
         compose = Compose(image, Path(folder))
         try:
             check(compose)
-        except BaseException:
+        except BaseException as exc:
+            annotate(exc)
             services = ("setup", "web1", "web2", "jobs", "proxy")
             print(compose("logs", "--no-color", "--tail", "60", *services, check=False))
             raise

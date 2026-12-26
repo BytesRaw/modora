@@ -2,6 +2,7 @@
 import contextlib
 from collections.abc import Iterator
 
+import psycopg
 import pytest
 import sqlalchemy as sa
 from sqlalchemy import Column, Integer, MetaData, String, Table, insert, select
@@ -427,3 +428,32 @@ def test_a_database_that_does_not_answer_is_said_so() -> None:
     info = describe(refused.value)
     assert (info.status, info.headers) == (503, {"Retry-After": "5"})
     assert "127.0.0.1" not in info.message
+
+
+@pytest.mark.pg
+@pytest.mark.parametrize("then", ["close", "rollback", "commit"])
+def test_a_database_that_goes_away_during_a_transaction(
+    pg_url: str, monkeypatch: pytest.MonkeyPatch, then: str
+) -> None:
+    """The connection breaks and no other can be made: the caller hears that it was lost, and
+    the cursor closes without asking the database again."""
+    database, admin = Database(pg_url), Database(pg_url)
+
+    def away(*_: object, **__: object) -> None:
+        raise psycopg.OperationalError("the server is away")
+
+    cr = database.cursor()
+    try:
+        _kill(admin, cr.execute(sql("SELECT pg_backend_pid()")).scalar_one())
+        monkeypatch.setattr(database.engine.dialect, "connect", away)
+        with pytest.raises(errors.ConnectionLost) as lost:
+            cr.commit() if then == "commit" else cr.execute(sql("SELECT 1"))
+        assert not isinstance(lost.value, errors.Unreachable)
+        if then == "rollback":
+            with pytest.raises(errors.Unreachable):
+                cr.rollback()
+    finally:
+        cr.close()
+        database.dispose()
+        admin.dispose()
+    assert cr.closed
