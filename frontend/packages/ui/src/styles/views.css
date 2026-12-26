@@ -758,6 +758,49 @@
   .md-list .md-table thead {
     display: none;
   }
+  /* no columns: the cells of the totals would keep them, and a card would get the first one */
+  .md-list .md-table,
+  .md-list .md-table tbody,
+  .md-list .md-table tfoot,
+  .md-list .md-table tr:not(.md-record),
+  .md-list .md-table .md-empty {
+    display: block;
+  }
+  .md-list .md-table .md-empty {
+    width: auto;
+  }
+  /* the totals: one a line, with the name of its column */
+  .md-list .md-table tfoot tr {
+    padding: 8px 6px 8px 54px;
+    border-top: 1px solid var(--md-line-strong);
+  }
+  .md-list .md-table tfoot td {
+    display: none;
+  }
+  .md-list .md-table tfoot .md-total {
+    height: auto;
+    padding: 2px 0;
+    border: 0;
+  }
+  /* numbers, dates and totals: the name of the column, then the value */
+  .md-list .md-table tfoot .md-total,
+  .md-list .md-record td[data-label]:not([data-empty], :empty) {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .md-list .md-table td[data-label]::before {
+    content: attr(data-label);
+    overflow: hidden;
+    color: var(--md-muted);
+    font-weight: 400;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .md-list .md-record td[data-label] {
+    font-variant-numeric: tabular-nums;
+  }
   .md-list .md-record {
     display: grid;
     grid-template-columns: 48px minmax(0, 1fr);
@@ -783,7 +826,8 @@
   .md-list .md-record td:nth-child(2) {
     font-weight: 650;
   }
-  .md-list .md-record td[data-empty] {
+  .md-list .md-record td[data-empty],
+  .md-list .md-record td:empty {
     display: none;
   }
   .md-list .md-record td:nth-child(n + 3) {

@@ -83,6 +83,8 @@ public APIs and a patch version (0.x.y) only fixes bugs.
   succeeded or failed. The form's other buttons, Save and the pager wait with them.
 
 ### Fixed
+- On phones, lists with totals showed only the boxes to select records. Their cards show all fields
+  again, numbers and dates with the name of their column, and the totals below them.
 - Activities, their notices, reminder emails and the assistant go by the same day as date fields
   (UTC). On a server in another time zone they were a day apart around midnight.
 - What was typed quickly in a new line, or in the form of a line, could be replaced by a default or a

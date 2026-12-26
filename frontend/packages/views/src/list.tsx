@@ -64,6 +64,10 @@ function groupKey(value: unknown): string {
   return JSON.stringify(value && typeof value === "object" ? ((value as { id?: number }).id ?? value) : (value ?? null));
 }
 
+/** Types whose values do not say what they are: in the cards of phones, which have no column
+ * titles, they get the name of their column. */
+const NAMED = new Set(["integer", "float", "monetary", "date", "datetime", "boolean"]);
+
 /** No value: such cells leave no blank line in the cards of phones. */
 export function isEmpty(value: unknown): boolean {
   return value === false || value === null || value === undefined || value === "" || (Array.isArray(value) && value.length === 0);
@@ -119,6 +123,15 @@ function Records(props: ListViewProps & { columns: ArchNode[]; allColumns: ArchN
   const length = query.data?.length ?? 0;
   // rows are edited in place; on phones, where a row is a card, in the form
   const phone = useMedia("(max-width: 600px)");
+  const names = useMemo(
+    () =>
+      new Map(
+        columns
+          .filter((node) => NAMED.has(fields[node.attrs.name]?.type ?? "") && node.attrs.widget !== "handle")
+          .map((node) => [node.attrs.name as string, (node.attrs.string ?? fields[node.attrs.name]?.string) as string]),
+      ),
+    [columns, fields],
+  );
   const inPlace = Boolean(arch.attrs.editable) && !props.pick && !phone;
   const [editing, setEditing] = useState<{ id: number | null; focus?: string; key: number } | null>(null);
   const editor = useRef<RowEditing | null>(null);
@@ -457,6 +470,7 @@ function Records(props: ListViewProps & { columns: ArchNode[]; allColumns: ArchN
                     <td
                       key={cell.id}
                       data-column={cell.column.id === "__select" ? undefined : cell.column.id}
+                      data-label={names.get(cell.column.id)}
                       data-empty={(cell.column.id !== "__select" && isEmpty(row.original[cell.column.id])) || undefined}
                     >
                       {flexRender(cell.column.columnDef.cell, cell.getContext())}
@@ -494,7 +508,7 @@ function Records(props: ListViewProps & { columns: ArchNode[]; allColumns: ArchN
                   const total = values.reduce((a, b) => a + b, 0);
                   const value = node.attrs.sum ? total : total / values.length;
                   return (
-                    <td key={name} className="md-total" title={node.attrs.sum ?? node.attrs.avg}>
+                    <td key={name} className="md-total" title={node.attrs.sum ?? node.attrs.avg} data-label={node.attrs.string ?? fields[name]?.string}>
                       {formatNumber(value, fields[name]?.type === "integer" ? 0 : (fields[name]?.digits?.[1] ?? 2))}
                     </td>
                   );
