@@ -96,7 +96,8 @@ class Listener:
         return self._raw.driver_connection
 
     def open(self) -> None:
-        """Connect now rather than at the first :meth:`wait` (errors are left to that)."""
+        """Connect now, unless connected, rather than at the next :meth:`wait` (errors are
+        left to that): call it before reading, so that nothing committed after is missed."""
         if self.notifies:
             try:
                 self._connection()

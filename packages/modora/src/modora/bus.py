@@ -161,6 +161,9 @@ class BusHub:
                     if self._stopping or not self._subscriptions:
                         self._thread = None
                         return
+                # listen first: a message committed between the read and the first LISTEN (or the
+                # one after a lost connection) would wait for the next poll, seconds later
+                listener.open()
                 try:
                     self.poll()
                 except Exception:

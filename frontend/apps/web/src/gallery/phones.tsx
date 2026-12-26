@@ -6,6 +6,7 @@
  * pictures are taken by `e2e-gallery/phones.spec.ts`. The page goes once P21 is done.
  */
 import "@modora/ui/src/styles/index.css";
+import "@modora/ui/src/styles/phones.css";
 import {
   AppsIcon, applyTheme, Avatar, BuildingIcon, CalendarIcon, ChatIcon, CheckIcon, ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, ClipIcon, CloseIcon,
   CountBadge, FilterIcon, HashIcon, KanbanIcon, ListIcon, LogoutIcon, MailIcon, MoreIcon, Orb, PhoneIcon, PivotIcon, PlusIcon, SearchIcon, SidebarIcon,
@@ -13,7 +14,6 @@ import {
 } from "@modora/ui";
 import { type CSSProperties, type ReactNode, StrictMode, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
-import "./phones.css";
 
 const Tool = ({ label, children, className = "" }: { label: string; children: ReactNode; className?: string }) => (
   <button type="button" className={`ph-tool ${className}`} aria-label={label}>
@@ -476,7 +476,7 @@ const SCREENS: Record<string, () => ReactNode> = {
             {(meetings as [string, string, number][]).map(([at, title, hue]) => (
               <button key={title} type="button" className="ph-row">
                 <small>{at}</small>
-                <i style={{ background: `var(--md-chart-${hue})` }} />
+                <i style={{ "--hue": `var(--md-chart-${hue})` } as CSSProperties} />
                 <span>{title}</span>
               </button>
             ))}

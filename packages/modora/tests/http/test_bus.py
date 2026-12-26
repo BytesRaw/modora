@@ -234,6 +234,31 @@ def test_websocket_tells_who_is_online(client, login, databases):
         env["sys.presence"].search([]).unlink()
 
 
+def test_a_message_sent_as_the_hub_starts_does_not_wait(databases, monkeypatch):
+    """Committed after the first read, before the hub waits: PostgreSQL has to wake it."""
+    registry = databases["one"]
+    if registry.database.dialect != "postgresql":
+        pytest.skip("PostgreSQL only")
+    hub = BusHub(registry.database, interval=20)
+    arrived, sent = threading.Event(), []
+
+    keep_presence = hub._keep_presence
+
+    def between():
+        keep_presence()
+        if not sent:
+            sent.append(True)
+            with registry.environment() as env:
+                env["sys.bus"]._send("test:start", "ping")
+
+    monkeypatch.setattr(hub, "_keep_presence", between)
+    hub.subscribe(["test:start"], lambda _messages: arrived.set())
+    try:
+        assert arrived.wait(8), "the message waited for the next poll"
+    finally:
+        hub.stop()
+
+
 def test_a_revoked_channel_is_heard_no_more(databases):
     registry = databases["one"]
     hub = BusHub(registry.database, interval=30)

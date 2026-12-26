@@ -93,6 +93,8 @@ public APIs and a patch version (0.x.y) only fixes bugs.
 ### Fixed
 - On phones, lists with totals showed only the boxes to select records. Their cards show all fields
   again, numbers and dates with the name of their column, and the totals below them.
+- The first live message after a server started, or after it lost its connection to PostgreSQL,
+  could arrive up to 10 seconds late.
 - On SQLite a request could lose to other writers at every attempt and answer 409. Once it has lost
   it waits for its turn to write.
 - Activities, their notices, reminder emails and the assistant go by the same day as date fields

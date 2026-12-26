@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: Apache-2.0 */
-/* The phone layouts as designed (PLAN P21.1); see phones.tsx. */
+/* The phone layouts as designed (PLAN P21.1), for the page that draws them
+ * (apps/web/src/gallery/phones.tsx) only: not part of index.css. */
 .ph {
   display: flex;
   flex-direction: column;
@@ -465,6 +466,7 @@
   width: 4px;
   height: 28px;
   border-radius: 2px;
+  background: var(--hue);
 }
 
 /* tables */
