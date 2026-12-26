@@ -576,7 +576,9 @@ class Server:
         attempt = refreshes = lost = 0
         while True:
             delay = 0.0
-            cr = registry.cursor()
+            # On SQLite a transaction that read before somebody else committed cannot write any
+            # more: the next attempts wait for their turn to write first, and so cannot lose again
+            cr = registry.cursor(immediate=attempt > 0)
             try:
                 try:
                     signals = read_signals(cr)

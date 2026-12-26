@@ -2,6 +2,7 @@
 """P5.1 + P5.3: database selection, per-database routes, transactions and retries."""
 
 import logging
+import sqlite3
 
 import pytest
 from starlette.testclient import TestClient
@@ -130,6 +131,39 @@ def test_serialization_failures_are_retried(client, login, env):
     gave_up = client.post("/shop/retry", json={"key": "retry-b", "failures": 10})
     assert gave_up.status_code == 409
     assert not env["web.order"].search([("name", "like", "retry-b-")])
+
+
+@pytest.mark.sqlite_only
+def test_a_request_that_lost_to_a_writer_waits_for_its_turn(
+    server, client, login, env, monkeypatch
+):
+    """Somebody else commits after each time the request has read: it must not lose every time."""
+    order = env["web.order"].create({"name": "turn"})
+    env.cr.commit()
+    login(client)
+    registry = server.registry("one")
+    database, cls = registry.database.url.database, registry["web.order"]
+    turns = []
+
+    def write(self, vals):
+        self.search_count([])
+        other = sqlite3.connect(database, timeout=0, isolation_level=None)
+        try:
+            other.execute("UPDATE web_order SET amount = 1 WHERE id = ?", [order.id])
+            turns.append("lost")
+        except sqlite3.OperationalError:  # the request holds the lock: the other one waits
+            turns.append("won")
+        finally:
+            other.close()
+        return real(self, vals)
+
+    real = cls.write
+    monkeypatch.setattr(cls, "write", write)
+    response = client.post(
+        "/rpc/web.order/write", json={"ids": [order.id], "args": [{"name": "turn-2"}]}
+    )
+    assert response.status_code == 200, response.text
+    assert turns == ["lost", "won"]
 
 
 def test_request_size_limit(databases, http_addons, login):

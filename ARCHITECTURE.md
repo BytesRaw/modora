@@ -115,7 +115,8 @@ Granian ─► Starlette ─► Server.endpoint (modora.http.server)
                  result = endpoint(**path, query and body parameters)
                  response = encode(result)                  ← orjson, or DB-built JSON bytes
              # commit; rollback on error; serialization failures and lock timeouts run the
-             # whole request again (5 retries, random backoff), then answer 409
+             # whole request again (5 retries, random backoff), then answer 409; on SQLite a
+             # retry takes the write lock first (BEGIN IMMEDIATE), so it cannot lose again
 ```
 Each request starts by reading the rows of `sys_registry_signal` in its transaction (one query): the registry sequence (modules changed elsewhere: rebuild), the access stamp (§4.9) and the session stamp. A session token or API key is checked in one query (session or key, joined with its user) and the result, a `Credential` (user, language, timezone, session context, expiry), is cached per process while the session stamp is unchanged; changing or deleting a session or an API key, and changing a user's `active`, `lang` or `tz` or deleting a user, bump the stamp at commit. Pushing a session's expiry back (at most hourly) bumps nothing: that entry is read again. Pooled PostgreSQL connections are pinged only after 30 s unused; a request whose first statement finds its connection lost (a database restart) runs again on a new one.
 
