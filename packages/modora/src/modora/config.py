@@ -86,8 +86,8 @@ class Option:
 
 OPTIONS: tuple[Option, ...] = (
     Option("db_url", str, "sqlite:///modora.db", "database URL (sqlite:///… or postgresql://…)"),
-    Option("db_pool_size", int, 5, "connections each process keeps open to a database"),
-    Option("db_pool_overflow", int, 10, "connections a process adds to them under load"),
+    Option("db_pool_size", int, 10, "connections each process keeps open to a database"),
+    Option("db_pool_overflow", int, 5, "connections a process adds to them under load"),
     Option(
         "db_pool_timeout",
         int,

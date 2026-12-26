@@ -40,11 +40,15 @@ public APIs and a patch version (0.x.y) only fixes bugs.
   server, PostgreSQL and a bucket, and the guides say how to upgrade them while people work and
   what happens when one disappears. `modora db init --if-needed` leaves an initialized database as
   it is. With `stop_delay` a server that stops tells the proxy first.
+- The guide to production says how many servers a number of people needs (P20.7), from an hour of
+  work by 80 people.
 - `read_board` returns a board in one call: its columns with counts and sums, and the first cards of
   each (P20.6).
 - `tools/bench/load.py` plays 500 people at work against any address (P20.1).
 
 ### Changed
+- Each process keeps up to 10 connections to a database open and adds 5 under load, where it kept 5
+  and added 10: the maximum is the same, and PostgreSQL does about a sixth less work with many people.
 - **Searches by name use the search index** on PostgreSQL: `ilike` and `like` on a field of
   `_search_fields`, which includes the autocomplete of relation fields, no longer read the whole
   table (83 to 15 ms with 50,000 contacts).

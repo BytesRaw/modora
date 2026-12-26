@@ -154,6 +154,43 @@ Logs go to standard error, so `journalctl -u modora-acme` shows them.
 
 ## Production configuration
 
+### How many servers
+
+Measured with the workload of [the benchmarks](benchmarks.md): people in an ERP, a CRM and a chat at
+the same time, each with a page open and an action every ten seconds. On a shared virtual server
+with AMD EPYC processors, **100 people keep about 1.2 processors (vCPU) of the web servers and
+0.6 of PostgreSQL busy**.
+
+What people notice is not the average but the busy moments. With the processors 40% busy on average
+nearly all targets were met (95% of the lists within 0.25 s and of the records within 0.45 s); at 70%
+about half of them were missed. So plan for **45% at most**:
+
+| People at work at the same time | Web servers together | PostgreSQL |
+|---:|---:|---:|
+| 25 | 1–2 vCPU, all on one server | |
+| 100 | 4 vCPU, all on one server | |
+| 250 | 7 vCPU (2 servers with 4) | 3–4 vCPU |
+| 500 | 13–14 vCPU (2 with 8, or 4 with 4) | 6–8 vCPU |
+
+The rows above 160 people are calculated from smaller runs, not measured. Then correct them with
+your own numbers:
+
+* **People at the same time**, not accounts: the most who work in the same few minutes.
+* **Actions**: twice as many actions need nearly twice the processors. Imports, large reports and
+  Ora come on top; give [job workers](#job-workers) a server of their own when they are many.
+* **Processors differ** by a factor of two and more. Play the workload against your own servers:
+  `tools/bench/load.py run --url https://… --people 100` says which targets are met. It needs a
+  database made by `load.py prepare`: never use one with real data.
+* **Memory**: a web worker used 170 to 180 MB and did not grow in an hour of work. Count 250 MB for
+  each and 500 MB for the system; 4 GB is plenty for 4 workers. Give PostgreSQL enough to keep the
+  tables in daily use in memory, 8 GB to start with.
+* **One server more** than the load needs lets you stop one while people work
+  ([Several servers](#several-servers)).
+
+Watch the CPU of the servers and the 95th percentile of `modora_http_request_seconds`
+([Metrics](#metrics)). When the web servers are busy, add one; they share nothing but PostgreSQL. When
+PostgreSQL is busy, give it more processors, and look for slow queries first.
+
 ### HTTP workers and memory
 
 Each HTTP worker is a process with its own copy of the loaded code and of the registry of
@@ -170,8 +207,10 @@ wait on the database.
 
 ### Database connections
 
-Each process keeps a connection pool per database it serves: `db_pool_size` connections kept
-open (5) and up to `db_pool_overflow` more under load (10). A request uses one connection while it
+Each process keeps a connection pool per database it serves: up to `db_pool_size` connections
+(10) that stay open once they were needed, and `db_pool_overflow` more under load (5) that are
+closed after use. Opening one costs PostgreSQL about as much CPU as an average request, so let the first
+number cover the usual load; lower it on a server with many databases. A request uses one connection while it
 works, a job worker thread one while it runs a job, and each process one to listen for
 notifications (new jobs, browser notifications). While a request or job waits for a mail server, a
 webhook, a sign-in provider or an AI provider it holds none. At most:

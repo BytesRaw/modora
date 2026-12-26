@@ -84,8 +84,8 @@ class Database:
         *,
         schema: str | None = None,
         echo: bool = False,
-        pool_size: int = 5,
-        max_overflow: int = 10,
+        pool_size: int = 10,
+        max_overflow: int = 5,
         pool_timeout: float = 30.0,
     ) -> None:
         sa_url = make_url(url)

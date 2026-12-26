@@ -159,8 +159,8 @@ dbfilter = ^acme$
 | Option | Default | Meaning |
 |---|---|---|
 | `db_url` | `sqlite:///modora.db` | Database URL; names given to `-d` are resolved next to it. |
-| `db_pool_size` | `5` | Connections each process keeps open to a database (PostgreSQL). |
-| `db_pool_overflow` | `10` | Connections a process may add to them under load. |
+| `db_pool_size` | `10` | Connections each process keeps open to a database (PostgreSQL). |
+| `db_pool_overflow` | `5` | Connections a process may add to them under load. |
 | `db_pool_timeout` | `3` | Seconds a request waits for a connection when all of them are in use; then it is answered `503` with `Retry-After`. Jobs wait up to 30 seconds. |
 | `addons_path` | | Extra folders containing modules, comma-separated. |
 | `data_dir` | `.modora` | File store and other runtime data. |

@@ -325,6 +325,57 @@ It is slower in one thread and in four, and the dependencies are not ready: lxml
 back on when it loads (the numbers are with `PYTHON_GIL=0`), and Typst, orjson and psycopg's C
 driver have no wheels for it. Process workers on the GIL build stay the default.
 
+### An hour of work (PLAN P20.7)
+
+80 people for an hour on 2026-12-26 (`c61f938`): two web servers of 2 processes each and a job
+server, beside PostgreSQL and the load on the same shared server of 4 vCPU:
+
+| Action | Count | Target (95%) | median | 95% | 99% |
+|---|---:|---:|---:|---:|---:|
+| open a list | 6,390 | 400 ms | 55 ms | 228 ms | 496 ms |
+| search a list or a customer | 3,581 | 400 ms | 51 ms | 231 ms | 455 ms |
+| open a record | 10,611 | 400 ms | 117 ms | 416 ms | 737 ms |
+| save a change | 3,716 | 500 ms | 87 ms | 278 ms | 484 ms |
+| create an order or a contact | 1,151 | 600 ms | 100 ms | 385 ms | 853 ms |
+| open the board of deals | 2,052 | 800 ms | 211 ms | 580 ms | 1.1 s |
+| move a deal on the board | 1,157 | 500 ms | 148 ms | 497 ms | 906 ms |
+| open a room | 1,052 | 400 ms | 82 ms | 317 ms | 664 ms |
+| write a message | 1,755 | 400 ms | 65 ms | 244 ms | 467 ms |
+| open a dashboard | 578 | 1.5 s | 224 ms | 644 ms | 1.2 s |
+| load the page | 344 | 1.0 s | 147 ms | 510 ms | 1.1 s |
+| print an order (PDF) | 185 | 2.0 s | 149 ms | 540 ms | 933 ms |
+| import 200 contacts | 38 | 5.0 s | 237 ms | 855 ms | 1.7 s |
+| a page reads its screen again | 21,593 | 1.5 s | 60 ms | 429 ms | 780 ms |
+| a message reaches a page | 28,706 | 1.0 s | 77 ms | 313 ms | 629 ms |
+
+- **97,340 requests, 5 failed** (0.005%, the limit is 0.1%): all five were two people who changed
+  the same record, and the second was told so.
+- **Every target is met but one**: a record opens in 416 ms at the 95th percentile, 4% above.
+- **Memory does not grow**: the four web processes with their supervisors used 783 MB after 18
+  minutes and 784 MB after an hour.
+- **CPU**: the web servers used 1.10 processors and the job server 0.03. PostgreSQL, measured in a
+  shorter run of the same load, used 0.49.
+
+**More people** (two minutes each, PostgreSQL's CPU from its control group):
+
+| People | Web servers | PostgreSQL | The machine is busy | Targets |
+|---:|---:|---:|---:|---|
+| 40 | 0.58 processors | | 22% | all met but one (428 ms for 400) |
+| 80 | 0.98 | 0.49 | 36% | all met |
+| 160 | 1.77 | 1.11 | 70% | 6 and 8 of 15 missed in two runs |
+
+**Connections kept open.** With 160 people each process often needed more than the 5 connections it
+kept, and opened about 8 a second for one use each: 22 ms of CPU in PostgreSQL and 15 ms in the
+web server every time. With 10 kept and 5 more under load (the same maximum, and the default since)
+PostgreSQL used 0.88 processors where it used 1.07 to 1.21 in four runs, and the machine was 63% busy
+instead of 71%.
+
+**The target itself, 500 people on two web servers with 4 vCPU and a PostgreSQL server with 4, has
+not been measured**: this server has a third of those processors for everything. By these numbers 500
+people would keep the web servers about 75% and PostgreSQL about 70% busy on processors like these,
+which is where targets were missed here. Expect them to be met with about 14 and 6 vCPU, or on
+processors that are nearly twice as fast.
+
 ## Discuss (PLAN P17.8)
 
 ```bash
