@@ -11,6 +11,9 @@ from modora.orm import fields
 NOUPDATE = True
 
 _now = fields.Datetime.now().replace(second=0)
+#: Minutes since nine o'clock yesterday: what was said then stays on one day, whenever the demo
+#: data are loaded.
+_yesterday = 1440 + (_now.hour - 9) * 60 + _now.minute
 _admin, _demo = ref("base.user_admin"), ref("base.user_demo")
 
 
@@ -38,12 +41,12 @@ RECORDS = [
     record("general_demo", "discuss.member", room_id=ref("discuss.room_general"), user_id=_demo),
     record("room_offers", "discuss.room", name="Offers", kind="private",
            description="Offers being prepared", member_ids=_with(_demo, _admin)),
-    _said("message_welcome", "discuss.room_general", _admin, 2880,
+    _said("message_welcome", "discuss.room_general", _admin, _yesterday + 1440,
           "Welcome! This room is for **news and questions** of the whole team."),
-    _said("message_fair", "discuss.room_general", _demo, 1440,
+    _said("message_fair", "discuss.room_general", _demo, _yesterday,
           "The stand for the trade fair is booked. Still to do:\n- print the leaflets\n"
           "- choose who travels on the first day"),
-    _said("message_leaflets", "discuss.room_general", _admin, 1420,
+    _said("message_leaflets", "discuss.room_general", _admin, _yesterday - 20,
           "I will take care of the leaflets.", reply_to_id=ref("discuss.message_fair")),
     record("reaction_leaflets", "discuss.reaction", message_id=ref("discuss.message_leaflets"),
            user_id=_demo, emoji="👍"),
