@@ -18,7 +18,7 @@ Release 0.2 is complete: `modora` 0.2.0 is on PyPI and the container image is at
 |---|---|---|---|
 | **P19** Lines with views | One2many fields shown as lists, boards and forms | M14 | done |
 | **P20** Scale out | Several servers, shared files, metrics, a load target | M15 | in progress |
-| **P21** Phones | Layouts for phones, an installable app, push notifications | M16 | todo |
+| **P21** Phones | Layouts for phones, an installable app, push notifications | M16 | in progress |
 | **P22** Studio | Buttons and actions, the views of lines, more kinds of screens | M17 | todo |
 | **P23** Calls | Audio, video and screen sharing between a few people | M18 | todo |
 | **P24** Release 0.3 | Upgrades from 0.2, guides, the release | M19 | todo |
@@ -49,7 +49,7 @@ Sessions, jobs, scheduled actions and live messages already go through PostgreSQ
 ### P21: Phones (Milestone M16)
 Today no page is wider than a phone's screen, but the layouts are those of the desktop made narrow: the title is cut by six icons, form actions run off the side, and the calendar shows three days of a week.
 
-- [ ] **P21.1 Design.** ARCHITECTURE §10 gets a section on phones: what each kind of screen shows first, where actions go, sizes of touch targets, gestures and what replaces them for keyboards and screen readers. *Done when:* the section and pictures of each main screen at 360 and 412 pixels are committed.
+- [x] **P21.1 Design.** ARCHITECTURE §10 gets a section on phones: what each kind of screen shows first, where actions go, sizes of touch targets, gestures and what replaces them for keyboards and screen readers. *Done when:* the section and pictures of each main screen at 360 and 412 pixels are committed.
 - [ ] **P21.2 Shell.** The title has room; search, Ora, chat, inbox and profile are reached from a bar at the bottom or one menu. The app's menus stay one tap away. *Done when:* the longest menu name of the built-in apps is readable at 360 pixels and every place of the top bar is reached in at most two taps.
 - [ ] **P21.3 Forms.** The main action and *Save* stay in reach at the bottom, the others are in a menu; status and pager take one line; keyboards fit the field (number, email, phone); fields for photos open the camera. *Done when:* a contact and a deal are created and moved forward with one hand in a Playwright test on a phone's screen, with nothing cut or scrolled sideways.
 - [ ] **P21.4 Lists, boards, calendar, analysis.** Lists as cards with the columns that matter, choosing by long press, filters in a sheet; a board shows one column at a time and moves cards by menu as well as by dragging; the calendar opens on the day or as an agenda; tables of dashboards and pivots fit or scroll visibly. *Done when:* each view type has a test on a phone's screen in Chromium and WebKit.

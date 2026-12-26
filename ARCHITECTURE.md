@@ -1026,6 +1026,44 @@ The look of every screen comes from one place, `packages/ui` (`@modora/ui`): its
 - **Gallery.** `pnpm dev` serves `/web/static/web/dist/gallery.html`, every component in each of its states, in the chosen theme and glass (`?theme=dark&glass=tinted`); it is not part of the build. `pnpm gallery-test` (Playwright, run by CI) compares a screenshot of each gallery section in light and dark, opens the menu, dialog and combobox list, and checks that nothing scrolls sideways at 360 and 720 px. Keyboard behaviour is covered by unit tests (`packages/ui/test/keyboard.test.tsx`).
 - **Screens.** `pnpm screens` (Playwright, run by CI) starts a server on a fresh database and opens every screen of the client (sign-in, home, kanban, list, forms, settings, profile, menus, notifications, Ora, import and export, and the phone layout) in light and dark: in Chromium it compares each with its picture in `e2e-screens/` (times and dates masked) and runs axe, which must find no serious or critical issue; in Firefox and WebKit the same screens must open without errors and without scrolling sideways.
 
+### 10.2 Phones
+How the client is laid out on a phone (P21). The pictures of every main screen at 360 and 412 pixels are in `frontend/e2e-gallery/phones.spec.ts-snapshots/`; the page they are taken from is `phones.html` beside the gallery, and `pnpm gallery-test phones` checks them.
+
+**When.** The *layout* follows the width: up to 600 px a window is a phone's, whatever the device. The *size of targets* and the gestures follow the pointer (`pointer: coarse`), so tablets and touch screens have them in the wide layout too. Nothing is taken away on a phone: what does not fit is in a menu, never missing.
+
+**Where things are.** What is read is at the top, what is pressed is at the bottom, where a thumb reaches it.
+
+- **Top bar**: back on a screen opened from another, else the apps; the title, with all the room that is left, cut only when it is longer than the screen; the search of everything; the user, with the number of what waits for them. The user opens a sheet with the inbox, the chat, Ora, the company, the profile, the theme and signing out: every place of the wide top bar in at most two taps.
+- **Bottom bar**: the first menus of the app (up to three) and the button for all of them, which opens a sheet that ends with all apps. On a record, and while records are chosen, the actions take its place, with the button for the menus kept.
+- **Sheets**: menus, filters, choices and small dialogs come up from the bottom, at most to 56 px below the top, and scroll inside. Forms opened over a page fill the screen.
+
+| Screen | Shows first | Main action | In a sheet |
+|---|---|---|---|
+| Home | the apps, then what addons add | | |
+| List | records as cards: the first column, the status beside it, then up to four columns that have a value | *New* (+) | view, filters and grouping, import, export, columns |
+| Chosen records | the cards with their marks | the first action of the selection | the others |
+| Board | one column: its records and totals; the names of all columns above it | *New* (+) in that column | on a card: open, move to |
+| Record | status and place in the list on one line, related records, then the fields in one column | the form's first button; *Save*, with *Discard*, once something changed | the other buttons, duplicate, print, delete |
+| Calendar | the day with its week above it, or the agenda, as the user left it | *New* (+) at that time | month and week, who is shown |
+| Pivot, tables | the first column stays while the others scroll; a faded edge and a line of text say there are more | | measures, rows and columns |
+| Dashboard | numbers two in a row, then charts and lists over the full width | | |
+| Chat | the last messages | write and send | |
+
+**Sizes.** A target is at least 44 × 44 px and the main action 48 px high; text in fields is 16 px, below which iOS zooms the page. The bars keep the distance the device asks for (`env(safe-area-inset-*)`). A page never scrolls sideways; a table, the names of a board's columns and pictures may, inside themselves, and show that they do.
+
+**Typing.** The bar with *Save* stays above the keyboard and the menus give way to it. A field asks for the keyboard that fits (`inputmode`, `type`, `autocomplete`, `enterkeyhint`): decimal for numbers and amounts, telephone, email, address of a site. A field for a picture offers the camera.
+
+**Gestures** are shortcuts. Each has a button that does the same, so nothing needs one, and a keyboard and a screen reader reach everything:
+
+| Gesture | Does | The same without it |
+|---|---|---|
+| Hold a card in a list | choose it, then others by tapping | *Choose* in the menu of the list; Space on the card |
+| Swipe a board or a day sideways | the next column or day | its name above; arrow keys |
+| Hold and drag a card of a board | move it, also to the next column at the edge | *Move to* on the card |
+| Swipe a sheet down | close it | *Close*, the page behind it, Escape, back |
+
+A swipe that starts at the edge of the screen belongs to the browser. The browser's back closes a sheet before it leaves the page. A sheet is a dialog: it takes the focus, keeps it and gives it back; a change of column, day or number of chosen records is announced. With reduced motion, sheets and columns change without sliding.
+
 ---
 
 ## 11. Testing
