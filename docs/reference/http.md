@@ -119,6 +119,25 @@ curl -s http://localhost:8069/rpc/shop.order/action_confirm -H "$API" -H "$JSON"
   -d '{"ids": [7], "context": {"lang": "fr_FR"}}'
 ```
 
+### Several reads in one request
+
+`POST /rpc` takes a list of calls and answers with a list in the same order. It costs the server
+much less than as many requests, because they share the sign-in, the transaction and what they
+read:
+
+```bash
+curl -s http://localhost:8069/rpc -H "$API" -H "$JSON" -d '{"calls": [
+  {"model": "contact.contact", "method": "search_count"},
+  {"model": "contact.contact", "method": "read", "ids": [42], "args": [["name"]]}]}'
+# [{"result": 128}, {"result": [{"id": 42, "name": "Acme Corp"}]}]
+```
+
+Only methods that read may be called this way (those marked `@api.readonly`, `name_search`,
+`default_get`, `get_views` and the like), at most 50 in a request. They run one after the other. A
+call that is refused has `{"error": {"type", "message", "status"}}` in its place and the others are
+answered; the status of the response is then still 200. In the web client,
+`call(model, method, {together: true})` does this for the calls of one moment.
+
 Methods useful to clients:
 
 | Method | Use |
@@ -220,6 +239,10 @@ saw, and receives messages:
 {"event": "subscribed", "channels": ["user:2", "broadcast"], "last": 1041}
 {"event": "messages", "messages": [{"id": 1042, "channel": "user:2", "type": "notification", "payload": {"title": "Export ready"}}]}
 ```
+
+A page adds `"open": ["record:contact.contact:42"], "client": "<name of the page>"` when it opens a
+record: the others who follow it receive `record/presence`. Only sessions can do this, for records
+their user may read.
 
 `{"presence": "online"}` (or `"away"`), sent again at least every minute or two, shows the user as
 online to others.

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { describe, expect, it, vi } from "vitest";
 import { Bus, type BusMessage, busUrl } from "../src/bus";
+import { PAGE } from "../src/rpc";
 
 class FakeSocket {
   static last: FakeSocket | null = null;
@@ -83,6 +84,34 @@ describe("bus", () => {
     bus.receive({ event: "subscribed", channels: ["user:1", "record:x:1"], last: 1 });
     expect(action).toHaveBeenCalledTimes(1);
     expect(cancelled).not.toHaveBeenCalled();
+  });
+
+  it("says which record the page opens, with the message that follows it", () => {
+    vi.useFakeTimers();
+    const bus = new Bus((url) => new FakeSocket(url) as unknown as WebSocket);
+    bus.subscribe("user:1", () => {});
+    let socket = FakeSocket.last as FakeSocket;
+    socket.open();
+    const said = () => socket.sent.at(-1) as { subscribe: string[]; open?: string[] };
+    expect(said().open).toBeUndefined();
+    const stop = bus.subscribe("record:x:1", () => {}, true);
+    expect(said()).toMatchObject({ subscribe: ["user:1", "record:x:1"], open: ["record:x:1"], client: PAGE });
+    bus.subscribe("other", () => {});
+    expect(said().open).toBeUndefined(); // once
+    // the connection breaks before the server has answered: said again on the next one
+    socket.onclose?.({ code: 1006 });
+    vi.advanceTimersByTime(1000);
+    socket = FakeSocket.last as FakeSocket;
+    socket.open();
+    const again = (socket.sent as { subscribe?: string[]; open?: string[] }[]).find((frame) => frame.subscribe);
+    expect(again?.open).toEqual(["record:x:1"]);
+    bus.receive({ event: "subscribed", channels: ["user:1", "record:x:1", "other"], last: 1 });
+    // left, and opened again: the others hear of it again
+    stop();
+    expect(said().subscribe).toEqual(["user:1", "other"]);
+    bus.subscribe("record:x:1", () => {}, true);
+    expect(said().open).toEqual(["record:x:1"]);
+    vi.useRealTimers();
   });
 
   it("closes when nothing is followed any more", () => {

@@ -49,7 +49,7 @@ export interface ReportAction {
 
 /** The reports printing `model`. */
 export function loadReports(model: string): Promise<ReportAction[]> {
-  return call<ReportAction[]>("sys.action", "load_reports", { args: [model] });
+  return call<ReportAction[]>("sys.action", "load_reports", { args: [model], together: true });
 }
 
 /** The address of a report of records `ids` (`/report/pdf/shop.report_order/7`). */
@@ -60,14 +60,14 @@ export function reportUrl(report: string, ids: number[], format: "pdf" | "html" 
 
 /** The menu tree the user may see. */
 export function loadMenus(): Promise<Menu[]> {
-  return call<Menu[]>("sys.menu", "load_menus", studioOff() ? { context: { without_customizations: true } } : {});
+  return call<Menu[]>("sys.menu", "load_menus", { together: true, ...(studioOff() ? { context: { without_customizations: true } } : {}) });
 }
 
 /** An action by id, `action-<id>`, external id (`module.name`) or path. `activeId` is the
  * record it is opened from (the form before it in the address): a domain or context written
  * as an expression uses it as `active_id`. */
 export function loadAction(ref: number | string, activeId: number | null = null): Promise<Action> {
-  return call<Action>("sys.action", "load_action", { args: activeId === null ? [ref] : [ref, activeId] });
+  return call<Action>("sys.action", "load_action", { args: activeId === null ? [ref] : [ref, activeId], together: true });
 }
 
 /** The view types of an action, in order (`list,form` → `["list", "form"]`). */

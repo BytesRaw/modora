@@ -198,7 +198,7 @@ function Live({ onOpen }: { onOpen: (room: number, message?: number) => void }) 
   );
 
   useEffect(() => {
-    const load = () => call<Record<string, "online" | "away">>("sys.presence", "who").then(presence.set, () => undefined);
+    const load = () => call<Record<string, "online" | "away">>("sys.presence", "who", { together: true }).then(presence.set, () => undefined);
     void load();
     const stop = bus.subscribe("presence", (message) => presence.set({ ...presence.get(), ...(message.payload as object) }));
     const back = bus.onReturn(() => {

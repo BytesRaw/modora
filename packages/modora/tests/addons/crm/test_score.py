@@ -134,3 +134,24 @@ def test_learning_from_100_000_deals(env, stages, sources, pipeline):
     assert time.perf_counter() - start < 60
     found = env["crm.score_model"].search([("pipeline_id", "=", pipeline.id)])
     assert found.won_count + found.lost_count == 100_001 and found.is_ready
+
+
+def test_a_move_in_a_pipeline_does_not_score_the_deal_again(env, stages, monkeypatch):
+    """P20.7: a score follows the pipeline, not the stage."""
+    other = env["crm.pipeline"].create({"name": "Other"})
+    deal = make(env, name="Moved")
+    env.flush_all()
+    scored = []
+    deals = type(env["crm.deal"])
+    fits = deals._fits
+    monkeypatch.setattr(
+        deals, "_fits", lambda self, rules: scored.append(self) or fits(self, rules)
+    )
+    for vals in ({"stage_id": stages.won.id}, {"stage_id": stages.new.id, "pipeline_id": stages.new.pipeline_id.id}):  # fmt: skip
+        deal.write(vals)
+        env.flush_all()
+        assert deal.stage_id.id == vals["stage_id"] and deal.pipeline_id == stages.new.pipeline_id
+    assert not scored
+    deal.write({"stage_id": other._stage().id})
+    env.flush_all()
+    assert deal.pipeline_id == other and scored == [deal]

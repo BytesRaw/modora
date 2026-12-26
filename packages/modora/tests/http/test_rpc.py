@@ -155,3 +155,91 @@ def test_x2many_commands_over_rpc(client, login, rpc, env):
     env.cr.commit()
     env.invalidate_all()
     assert order.line_ids.mapped("product") == ["Ink"]
+
+
+def _together(client, *calls):
+    token = client.get("/web/session/info").json()["csrf_token"]
+    return client.post("/rpc", json={"calls": list(calls)}, headers={"X-CSRF-Token": token})
+
+
+def test_several_reads_in_one_request(client, login, orders):
+    login(client)
+    response = _together(
+        client,
+        {"model": "web.order", "method": "read_spec", "ids": [orders[0].id], "args": [{"name": {}}]},
+        {"model": "web.order", "method": "search_count", "args": [[["name", "like", "RPC-"]]]},
+        {"model": "web.order", "method": "search_read",
+         "kwargs": {"domain": [["name", "=", "RPC-2"]], "fields": ["name"]}},
+        {"model": "web.order", "method": "search", "args": [[["name", "=", "RPC-3"]]]},
+    )  # fmt: skip
+    assert response.status_code == 200
+    assert response.json() == [
+        {"result": [{"id": orders[0].id, "name": "RPC-1"}]},
+        {"result": 3},
+        {"result": [{"id": orders[1].id, "name": "RPC-2"}]},
+        {"result": [orders[2].id]},
+    ]
+
+
+def test_a_refused_call_leaves_the_others_alone(client, login, orders, env, caplog):
+    login(client, "demo", "demo")
+    good = {"model": "web.order", "method": "search_count", "args": [[["name", "like", "RPC-"]]]}
+    with caplog.at_level("INFO", "modora.http"):
+        response = _together(
+            client,
+            good,
+            {"model": "web.order", "method": "read", "ids": [999999], "args": [["name"]]},
+            {"model": "no.model", "method": "read"},
+            {"model": "web.order", "method": "hidden"},
+            {"model": "web.order", "method": "search", "args": [[["nothing", "=", 1]]]},
+            {"model": "web.order", "method": "write", "ids": orders.ids, "args": [{"name": "X"}]},
+            {"model": "web.order", "method": "action_done", "ids": orders.ids},
+            good,
+        )
+    assert response.status_code == 200
+    first, missing, unknown, private, malformed, writes, acts, last = response.json()
+    assert first == last == {"result": 3}
+    assert (missing["error"]["status"], missing["error"]["type"]) == (404, "MissingError")
+    assert unknown["error"]["status"] == private["error"]["status"] == 404
+    assert malformed["error"]["status"] == 400
+    # what may write is a request of its own
+    assert writes["error"]["status"] == acts["error"]["status"] == 400
+    assert "call it on its own" in writes["error"]["message"]
+    env.invalidate_all()
+    assert orders.mapped("name") == ["RPC-1", "RPC-2", "RPC-3"]
+    assert "POST /rpc/web.order/read: 404 MissingError" in caplog.text
+
+
+def test_calls_together_are_checked_like_one(client, login, api_key, orders):
+    count = {"model": "web.order", "method": "search_count"}
+    assert client.post("/rpc", json={"calls": [count]}).status_code == 401
+    login(client)
+    forged = client.post("/rpc", json={"calls": [count]}, headers={"X-CSRF-Token": "forged"})
+    assert forged.status_code == 403
+    assert _together(client, *[count] * 51).status_code == 400
+    assert _together(client, {"model": "web.order"}).status_code == 400
+    assert _together(client).json() == []
+    client.cookies.clear()
+    key = {"Authorization": f"Bearer {api_key('admin')}"}
+    assert client.post("/rpc", json={"calls": [count]}, headers=key).json()[0]["result"] >= 3
+
+
+def test_an_error_of_the_database_ends_the_request(client, login, orders, monkeypatch, server):
+    """Its transaction is of no use to the calls after it."""
+    from modora.db.errors import SerializationFailure
+
+    login(client)
+    cls = server.registry("one")["web.order"]
+    real, tries = cls.search_count, []
+
+    def conflict(self, *args, **kwargs):
+        tries.append(1)
+        if len(tries) == 1:
+            raise SerializationFailure("another transaction was first")
+        return real(self, *args, **kwargs)
+
+    conflict._api_readonly = True
+    monkeypatch.setattr(cls, "search_count", conflict)
+    count = {"model": "web.order", "method": "search_count", "args": [[["name", "like", "RPC-"]]]}
+    assert _together(client, count, count).json() == [{"result": 3}] * 2
+    assert len(tries) == 3  # all of it again

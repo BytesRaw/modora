@@ -40,7 +40,8 @@ from modora.addons.ai.tools import (
 )
 from modora.addons.base.models.sys_settings import is_secret
 from modora.exceptions import AccessError, UserError
-from modora.http.server import READ_METHODS, check_api_scope
+from modora.http.rpc import READ_METHODS
+from modora.http.server import check_api_scope
 from modora.orm import api, fields
 from modora.tools.html import html_to_text
 from modora.views import expressions

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
-/** JSON calls to the server: `/rpc/<model>/<method>` and the session routes (ARCHITECTURE §8). */
+/** JSON calls to the server: `/rpc/<model>/<method>`, `/rpc` for several reads at once, and the
+ * session routes (ARCHITECTURE §8). */
 
 export class RpcError extends Error {
   readonly type: string;
@@ -42,12 +43,19 @@ export async function jsonRequest<T = unknown>(
   method: "GET" | "POST" = "POST",
   keepalive = false,
 ): Promise<T> {
+  const send = () => sendRequest<T>(url, body, method, keepalive);
+  return confirmed(send(), send);
+}
+
+/** The answer of a request, sent again (`again`) once the user has proved who they are when the
+ * server wants that first. */
+async function confirmed<T>(answer: Promise<T>, again: () => Promise<T>): Promise<T> {
   try {
-    return await sendRequest<T>(url, body, method, keepalive);
+    return await answer;
   } catch (error) {
     if (!(error instanceof RpcError) || error.type !== "ConfirmIdentity" || !confirmIdentity) throw error;
     if (!(await confirmIdentity(error.message))) throw error;
-    return sendRequest<T>(url, body, method, keepalive);
+    return again();
   }
 }
 
@@ -89,6 +97,69 @@ export interface CallOptions {
   context?: Record<string, unknown>;
   /** Sent even when the page goes away. */
   keepalive?: boolean;
+  /** One of several reads a page makes at the same time: those of one moment share requests,
+   * which costs the server far less. Only for methods that read (`@api.readonly`). */
+  together?: boolean;
+}
+
+interface CallBody {
+  ids: (number | string)[];
+  args: unknown[];
+  kwargs: Record<string, unknown>;
+  context: Record<string, unknown>;
+}
+
+interface Waiting {
+  model: string;
+  method: string;
+  body: CallBody;
+  resolve: (value: any) => void;
+  reject: (error: unknown) => void;
+}
+
+type Answer = { result: unknown } | { error: { message: string; type: string; status: number; data?: unknown } };
+
+/** The most calls in one request: the server runs them one after the other, so more of them
+ * would keep the first waiting for the last. */
+export const MOST_TOGETHER = 5;
+
+let queue: Waiting[] = [];
+
+const addressOf = (model: string, method: string) => `/rpc/${encodeURIComponent(model)}/${encodeURIComponent(method)}`;
+
+function join<T>(model: string, method: string, body: CallBody): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    if (!queue.length) setTimeout(flush, 0);
+    queue.push({ model, method, body, resolve, reject });
+  });
+}
+
+/** Send the calls that wait, in as few requests as they need, spread evenly. */
+function flush(): void {
+  const calls = queue;
+  queue = [];
+  const requests = Math.ceil(calls.length / MOST_TOGETHER);
+  for (let n = 0; n < requests; n++) void sendTogether(calls.filter((_, at) => at % requests === n));
+}
+
+async function sendTogether(calls: Waiting[]): Promise<void> {
+  const alone = ({ model, method, body, resolve, reject }: Waiting) =>
+    sendRequest(addressOf(model, method), body, "POST", false).then(resolve, reject);
+  if (calls.length === 1) return alone(calls[0]);
+  let answers: Answer[];
+  try {
+    answers = await sendRequest<Answer[]>("/rpc", { calls: calls.map(({ model, method, body }) => ({ model, method, ...body })) }, "POST", false);
+  } catch (error) {
+    // one of them broke the request: the others are not to blame, and reads can be sent again
+    if (error instanceof RpcError && error.status === 500) await Promise.all(calls.map(alone));
+    else for (const { reject } of calls) reject(error);
+    return;
+  }
+  calls.forEach(({ resolve, reject }, at) => {
+    const answer = answers[at];
+    if ("error" in answer) reject(new RpcError(answer.error.message, answer.error.type, answer.error.status, answer.error.data));
+    else resolve(answer.result);
+  });
 }
 
 /** Call a public method of a model: `call("contact.contact", "search_read", {kwargs})`. */
@@ -99,7 +170,9 @@ export function call<T = unknown>(model: string, method: string, options: CallOp
     kwargs: options.kwargs ?? {},
     context: { ...connection.context, ...(options.context ?? {}) },
   };
-  return jsonRequest<T>(`/rpc/${encodeURIComponent(model)}/${encodeURIComponent(method)}`, body, "POST", options.keepalive);
+  const url = addressOf(model, method);
+  if (options.together) return confirmed(join<T>(model, method, body), () => sendRequest<T>(url, body, "POST", false));
+  return jsonRequest<T>(url, body, "POST", options.keepalive);
 }
 
 /** POST JSON and save the file the server answers with (exports). */

@@ -115,10 +115,8 @@ export function usePresence(model: string, id: number | null, uid: number): Pres
       else pages.set(said.client, { uid: said.uid, name: said.name, at: Date.now() });
       if (said.state === "open") say("here");
       show();
-    });
+    }, true); // and says that this page has it open
     const leave = () => pages.size && say("closed", true);
-    // once the bus follows the record, so no answer is missed
-    const ready = bus.whenFollowing(`record:${model}:${id}`, () => say("open"));
     const timer = setInterval(() => {
       if (!pages.size) return; // alone: nothing to repeat
       for (const [client, page] of pages) if (Date.now() - page.at > FORGET) pages.delete(client);
@@ -127,7 +125,6 @@ export function usePresence(model: string, id: number | null, uid: number): Pres
     }, REPEAT);
     window.addEventListener("pagehide", leave);
     return () => {
-      ready();
       stop();
       clearInterval(timer);
       window.removeEventListener("pagehide", leave);

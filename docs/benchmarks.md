@@ -370,11 +370,49 @@ web server every time. With 10 kept and 5 more under load (the same maximum, and
 PostgreSQL used 0.88 processors where it used 1.07 to 1.21 in four runs, and the machine was 63% busy
 instead of 71%.
 
+### Fewer and cheaper requests (PLAN P20.7)
+
+160 people again, before (`50f4dea`) and after, on the same machine and data; a minute each, two runs
+of both (2026-12-26). Milliseconds, median / 95th percentile, **above the target** in bold:
+
+| Action | Target (95%) | before | | after | |
+|---|---:|---:|---:|---:|---:|
+| open a list | 400 | 137 / **420** | 142 / **457** | 65 / 197 | 67 / 262 |
+| search a list or a customer | 400 | 128 / **797** | 159 / **546** | 69 / 220 | 68 / 371 |
+| open a record | 400 | 206 / **683** | 247 / **725** | 129 / 357 | 127 / **521** |
+| save a change | 500 | 168 / 489 | 219 / **683** | 101 / 239 | 86 / 397 |
+| create an order or a contact | 600 | 213 / **977** | 195 / **736** | 100 / 403 | 126 / **856** |
+| open the board of deals | 800 | 414 / **1,202** | 513 / **1,339** | 222 / 494 | 225 / 628 |
+| move a deal on the board | 500 | 232 / **1,257** | 416 / **1,015** | 144 / 321 | 142 / 305 |
+| open a room | 400 | 156 / **433** | 188 / **783** | 81 / **432** | 92 / 359 |
+| write a message | 400 | 138 / **549** | 153 / **464** | 83 / 203 | 111 / 322 |
+| open a dashboard | 1,500 | 482 / 1,017 | 529 / 894 | 280 / 453 | 386 / 524 |
+| load the page | 1,000 | 329 / 684 | 582 / 769 | 201 / 244 | 270 / 648 |
+| a page reads its screen again | 1,500 | 154 / 971 | 206 / 1,042 | 81 / 388 | 94 / 589 |
+| a message reaches a page | 1,000 | 171 / 803 | 202 / 552 | 98 / 249 | 130 / 379 |
+| targets missed, of 15 | | 8 | 9 | 1 | 2 |
+| web servers / PostgreSQL, processors | | 1.93 / 1.25 | 1.96 / 1.27 | 1.64 / 0.85 | 1.65 / 0.85 |
+| instructions a second, billions | | 4.38 | 4.37 | 2.99 | 2.90 |
+| requests | | 3,786 | 3,405 | 2,055 | 2,014 |
+
+The people do the same in both. No request failed. The other two actions, printing and importing,
+came one to six times a run and met their targets.
+Times on this shared server differ from run to run; the instructions the processors executed hardly
+do. What was changed:
+
+| Change | Measured |
+|---|---|
+| The reads of one moment share a request (`POST /rpc`), at most five in each | loading the page 13 → 6 requests, opening an order 3 → 1, a dashboard 22 → 7; CPU to open an order 81 → 54 ms, a deal 145 → 86, a dashboard 618 → 345 |
+| A page that opens a record says so in the message that follows it, not in a request | part of the above |
+| Columns of a board that show all they have are read together, without a limit | the cards of *Won* and *Lost*, 7 and 16 of 30,000 and 60,000 deals: 44 → 0.2 ms in PostgreSQL |
+| The filter *Current* asks for the closing date only, with an index | the sums of the board 34 → 9 ms in PostgreSQL |
+| A deal moved within its pipeline is not scored again | 22 → 15 queries, 89 → 54 ms of CPU in the web server |
+
 **The target itself, 500 people on two web servers with 4 vCPU and a PostgreSQL server with 4, has
 not been measured**: this server has a third of those processors for everything. By these numbers 500
-people would keep the web servers about 75% and PostgreSQL about 70% busy on processors like these,
-which is where targets were missed here. Expect them to be met with about 14 and 6 vCPU, or on
-processors that are nearly twice as fast.
+people would keep both kinds of server about 65% busy on processors like these. That is as busy as
+this server was with 160, where one and two targets were missed. Expect all of them to be met with
+about 12 and 6 vCPU, or on faster processors.
 
 ## Discuss (PLAN P17.8)
 

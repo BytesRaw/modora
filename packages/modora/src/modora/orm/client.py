@@ -1006,10 +1006,12 @@ class ClientMethods:
         result = self.read_group_spec(domain, groupby, aggregates, lanes=True)
         first = groupby[0]
         shown: dict[Any, list[Any]] = {}
+        counts: dict[Any, int] = {}
         for group in result["groups"]:
             value = group[first]["id"] if isinstance(group[first], dict) else group[first]
             if group.get("__count", 1) and value not in folded:
-                shown.setdefault(value, [*domain, *_group_conditions(first, value)])
+                shown.setdefault(value, _group_conditions(first, value))
+                counts[value] = counts.get(value, 0) + group.get("__count", limit + 1)
         if not shown:
             return {**result, "columns": []}
         columns = [
@@ -1019,17 +1021,42 @@ class ClientMethods:
         columns += [self._fields[n] for n in self._columns_behind(names)]
         model: Any = self
         parts = []
-        for index, conditions in enumerate(shown.values()):
+        # Columns that show all they have are read without a limit, together where the field has a
+        # column to tell them apart. With a limit the database goes through a column in its order
+        # until it has enough, which for the few of many it shows is all of it.
+        whole = [value for value in shown if counts[value] <= limit]
+        group_field = self._fields.get(first)
+        alike = [
+            value for value in whole
+            if value is not None and group_field is not None and group_field.column
+            and group_field.type in ("many2one", "selection") and not group_field.per_company
+        ]  # fmt: skip
+        index_of = {value: index for index, value in enumerate(shown)}
+        reads: list[tuple[list[Any], Any, int | None]] = [
+            (conditions, index_of[value], None if value in whole else limit)
+            for value, conditions in shown.items()
+            if value not in alike
+        ]
+        if alike:
+            reads.append(([(first, "in", alike)], alike, None))
+        for conditions, of, most in reads:
             query = Query(model)
             selected = [query.table.c.id, *(query.table.c[x.name] for x in columns)]
-            cards = query.select(selected, self._search_node(conditions), order, limit).subquery()
-            place = sa.func.row_number().over()
-            parts.append(sa.select(sa.literal(index).label("part"), place.label("place"), cards))
+            if of is alike:
+                found_in = {value: index_of[value] for value in alike}
+                selected.insert(0, sa.case(found_in, value=query.table.c[first]).label("part"))
+            else:
+                selected.insert(0, sa.literal(of).label("part"))
+            node = self._search_node([*domain, *conditions])
+            cards = query.select(selected, node, order, most).subquery()
+            rest = [column for column in cards.c if column.name != "part"]
+            place = sa.func.row_number().over().label("place")
+            parts.append(sa.select(cards.c.part, place, *rest))
         rows: Any = self.env.cr.execute(sa.union_all(*parts)).all()
         rows = sorted(rows, key=lambda row: (row[0], row[1]))
         records = self._from_rows(columns, [row[2:] for row in rows])
         read = records.read_spec(spec)
-        found: list[list[Any]] = [[] for _part in parts]
+        found: list[list[Any]] = [[] for _value in shown]
         for row, values in zip(rows, read, strict=True):
             found[row[0]].append(values)
         return {**result, "columns": [

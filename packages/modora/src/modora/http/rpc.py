@@ -6,22 +6,37 @@ optional). The method runs on ``env[model].browse(ids)`` as the authenticated us
 context merged into the user's. Methods whose name starts with ``_``, methods marked
 ``@api.private`` and attributes that are not plain methods are never callable
 (:func:`modora.orm.api.is_public_method`). Recordsets in the result are sent as their ids.
+
+``POST /rpc``: several calls that only read, in one request and one transaction. The body is
+``{"calls": [{"model": ..., "method": ..., "ids": ..., "args": ..., "kwargs": ..., "context":
+...}, ...]}``, the answer a list with ``{"result": ...}`` or ``{"error": {"type", "message",
+"status"}}`` for each call, in order: a refused call leaves the others alone.
 """
 
 from __future__ import annotations
 
 import inspect
-from collections.abc import Mapping
+import logging
+from collections.abc import Callable, Mapping
 from typing import Any
 
 import msgspec
 
+from modora.db.errors import DatabaseError
 from modora.exceptions import AccessError
-from modora.http.errors import BadRequest, NotFound
-from modora.http.responses import RawJSON
+from modora.http.errors import BadRequest, NotFound, describe
+from modora.http.responses import RawJSON, dumps
 from modora.orm import api
 
-__all__ = ["RpcCall", "call_method", "checked_context", "parse_call"]
+__all__ = ["RpcCall", "call_many", "call_method", "checked_context", "parse_call", "parse_calls"]
+
+_logger = logging.getLogger("modora.http")
+
+MAX_CALLS = 50
+"""The calls one ``POST /rpc`` may hold."""
+
+READ_METHODS = frozenset({"fields_get", "name_search", "default_get", "get_views", "onchange"})
+"""Public methods that only read, besides those marked ``@api.readonly``."""
 
 _INTERNAL_CONTEXT_KEYS = frozenset({"session_id", "module_loading"})
 """Context keys a client may not set: whose session it is, and that modules are being loaded
@@ -37,12 +52,43 @@ class RpcCall(msgspec.Struct, forbid_unknown_fields=True):
     context: dict[str, Any] = msgspec.field(default_factory=dict)
 
 
-def parse_call(body: bytes) -> RpcCall:
-    """Validate an RPC body; raises :class:`BadRequest`."""
+class NamedCall(RpcCall, forbid_unknown_fields=True, kw_only=True):
+    """One of several RPC calls."""
+
+    model: str
+    method: str
+
+
+class RpcCalls(msgspec.Struct, forbid_unknown_fields=True):
+    """The body of a request with several calls."""
+
+    calls: list[NamedCall]
+
+
+def _decode(body: bytes, type_: Any) -> Any:
     try:
-        return msgspec.json.decode(body or b"{}", type=RpcCall)
+        return msgspec.json.decode(body or b"{}", type=type_)
     except msgspec.DecodeError as exc:
         raise BadRequest(f"invalid RPC body: {exc}") from None
+
+
+def parse_call(body: bytes) -> RpcCall:
+    """Validate an RPC body; raises :class:`BadRequest`."""
+    return _decode(body, RpcCall)
+
+
+def parse_calls(body: bytes) -> list[NamedCall]:
+    """Validate the body of several calls; raises :class:`BadRequest`."""
+    calls = _decode(body, RpcCalls).calls
+    if len(calls) > MAX_CALLS:
+        raise BadRequest(f"at most {MAX_CALLS} calls in one request")
+    return calls
+
+
+def only_reads(function: Any, method: str) -> bool:
+    """Whether a public method changes nothing: marked ``@api.readonly`` or one of
+    :data:`READ_METHODS`."""
+    return bool(getattr(function, "_api_readonly", False)) or method in READ_METHODS
 
 
 def checked_context(env: Any, context: Mapping[str, Any] | None) -> dict[str, Any]:
@@ -103,3 +149,41 @@ def call_method(
         return getattr(records, method)(*args, **kwargs)
     except ValueError as exc:  # invalid client input: unknown field, malformed domain …
         raise BadRequest(str(exc)) from exc
+
+
+def call_many(
+    env: Any, calls: list[NamedCall], check: Callable[[str, str, Any], None] | None = None
+) -> RawJSON:
+    """The answers of ``calls``, which must only read, as a JSON list. ``check`` is called with
+    the model, method name and function of each first. They share the transaction, and so what
+    was read before; an error of the database ends them all (its transaction is of no use any
+    more), any other is the answer of its call."""
+    answers = []
+    for call in calls:
+        try:
+            function = resolve_method(env, call.model, call.method)
+            if not only_reads(function, call.method):
+                raise BadRequest(f"{call.model}.{call.method} may write: call it on its own")
+            if check is not None:
+                check(call.model, call.method, function)
+            result = call_method(
+                env, call.model, call.method, call.ids, call.args, call.kwargs, call.context
+            )
+            answers.append(b'{"result":' + dumps(result) + b"}")
+        except DatabaseError:
+            raise
+        except Exception as exc:
+            answers.append(dumps({"error": _refused(call, exc)}))
+    return RawJSON(b"[" + b",".join(answers) + b"]")
+
+
+def _refused(call: NamedCall, exc: Exception) -> dict[str, Any]:
+    """What the client is told about a call that failed; logged as a request of its own is."""
+    info = describe(exc)
+    path = f"/rpc/{call.model}/{call.method}"
+    if info.expected:
+        _logger.info("POST %s: %s %s: %s", path, info.status, info.type, info.message)
+    else:
+        _logger.error("POST %s failed", path, exc_info=(type(exc), exc, exc.__traceback__))
+    error = {"type": info.type, "message": info.message, "status": info.status}
+    return error if info.data is None else {**error, "data": info.data}

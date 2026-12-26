@@ -158,19 +158,19 @@ Logs go to standard error, so `journalctl -u modora-acme` shows them.
 
 Measured with the workload of [the benchmarks](benchmarks.md): people in an ERP, a CRM and a chat at
 the same time, each with a page open and an action every ten seconds. On a shared virtual server
-with AMD EPYC processors, **100 people keep about 1.2 processors (vCPU) of the web servers and
-0.6 of PostgreSQL busy**.
+with AMD EPYC processors, **100 people keep about 1.0 processor (vCPU) of the web servers and
+0.5 of PostgreSQL busy**.
 
 What people notice is not the average but the busy moments. With the processors 40% busy on average
-nearly all targets were met (95% of the lists within 0.25 s and of the records within 0.45 s); at 70%
-about half of them were missed. So plan for **45% at most**:
+nearly all targets were met (95% of the lists within 0.25 s and of the records within 0.45 s); at 65%
+one or two of fifteen were missed, at 80% more than half. So plan for **45% at most**:
 
 | People at work at the same time | Web servers together | PostgreSQL |
 |---:|---:|---:|
 | 25 | 1–2 vCPU, all on one server | |
 | 100 | 4 vCPU, all on one server | |
-| 250 | 7 vCPU (2 servers with 4) | 3–4 vCPU |
-| 500 | 13–14 vCPU (2 with 8, or 4 with 4) | 6–8 vCPU |
+| 250 | 6 vCPU (2 servers with 4) | 3–4 vCPU |
+| 500 | 12 vCPU (2 with 8, or 3 with 4) | 6 vCPU |
 
 The rows above 160 people are calculated from smaller runs, not measured. Then correct them with
 your own numbers:

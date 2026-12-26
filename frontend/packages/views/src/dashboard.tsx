@@ -104,7 +104,7 @@ function Kpi(props: TileProps) {
   const [period, previous] = spans ? [spans.current, spans.previous].map((span) => span.map((day) => bound(day, type))) : [null, null];
   const query = useQuery({
     queryKey: ["records", model, "kpi", shown.key, domain, date ?? null, period, previous, context],
-    queryFn: () => call<KpiValues>(model, "aggregate_spec", { args: [shown.key, domain], kwargs: { date: date ?? null, period, previous }, context }),
+    queryFn: () => call<KpiValues>(model, "aggregate_spec", { args: [shown.key, domain], kwargs: { date: date ?? null, period, previous }, context, together: true }),
     refetchInterval: REFRESH,
   });
   const values = query.data;
@@ -182,7 +182,7 @@ function ListTile({ view, model, fields, models, domain, context, scope, opens, 
   const order = (view.attrs.default_order as string | undefined) ?? null;
   const query = useQuery({
     queryKey: ["records", model, "tile", domain, order, limit, spec, context],
-    queryFn: () => call<{ records: Record<string, any>[] }>(model, "search_read_spec", { args: [spec], kwargs: { domain, limit, order, count_limit: 0 }, context }),
+    queryFn: () => call<{ records: Record<string, any>[] }>(model, "search_read_spec", { args: [spec], kwargs: { domain, limit, order, count_limit: 0 }, context, together: true }),
     refetchInterval: REFRESH,
   });
   if (query.error) return <div className="md-error" role="alert">{(query.error as Error).message}</div>;

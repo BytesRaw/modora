@@ -142,6 +142,8 @@ class CrmDeal(models.Model):
 
     # a column of the board: its cards in order, a page at a time
     _board_idx = models.Index("stage_id", "priority", "id")
+    # Of the thousands of deals of a closed stage, the few its column on the board shows
+    _current_idx = models.Index("stage_id", "date_closed")
     # The board's sums and the reports count many deals: what they and the access rules look at
     # is in these indexes, so that they do not read the deals.
     _totals_idx = models.Index("pipeline_id", "stage_id", *SEEN_BY, "value", "weighted_value",
@@ -244,7 +246,8 @@ class CrmDeal(models.Model):
         if operator != "=" or not value:
             raise ValueError("is_current: only = True is supported")
         since = fields.Datetime.now() - timedelta(days=CURRENT_DAYS)
-        return ["|", ("kind", "=", "open"), ("date_closed", ">=", since)]
+        # open deals have no closing date: one column, and so one index, says it all
+        return ["|", ("date_closed", "=", False), ("date_closed", ">=", since)]
 
     @api.model
     @api.private
@@ -257,11 +260,8 @@ class CrmDeal(models.Model):
         ]  # fmt: skip
         if pipelines:
             return stages.search([("pipeline_id", "in", pipelines)])
-        order = {
-            pipeline_id: i for i, pipeline_id in enumerate(self.env["crm.pipeline"].search([]).ids)
-        }
-        found = stages.search([("pipeline_id", "in", list(order))])
-        return found.sorted(lambda s: (order[s.pipeline_id.id], s.sequence, s.id))
+        # stages come in the order of their pipelines
+        return stages.search([("pipeline_id.active", "=", True)])
 
     # ------------------------------------------------------------ defaults
     @api.model
@@ -347,8 +347,7 @@ class CrmDeal(models.Model):
                 vals[flag] = manual
                 if not manual:
                     vals[name] = stage[name]
-            if stage.kind != "open":
-                vals["date_closed"] = vals.get("date_closed") or now
+            vals["date_closed"] = False if stage.kind == "open" else vals.get("date_closed") or now
             # a deal imported with its history got as far as that says
             told = [value["to_stage_id"] for _code, _id, value in vals.get("change_ids") or ()
                     if isinstance(value, dict) and value.get("to_stage_id")]  # fmt: skip
@@ -379,6 +378,8 @@ class CrmDeal(models.Model):
             before = {deal.id: (deal.stage_id.id, deal.date_stage) for deal in moved}
         if moved:
             vals.update(stage_id=stage.id, pipeline_id=stage.pipeline_id.id)
+            if all(deal.pipeline_id == stage.pipeline_id for deal in moved):
+                del vals["pipeline_id"]  # written, it would have the deals scored again
         elif stage:
             vals.pop("stage_id", None)
             vals.pop("pipeline_id", None)
@@ -390,6 +391,10 @@ class CrmDeal(models.Model):
         result = super().write(vals) if vals else True
         if moved:
             moved._enter(stage, vals)
+        if vals.get("date_closed"):
+            still_open = self.filtered(lambda deal: deal.kind == "open")
+            if still_open:
+                still_open._put({"date_closed": False})
         if moved or touched:
             (self if touched else moved)._follow_stage()
         if moved:

@@ -28,9 +28,9 @@ import {
   useToast,
   ViewSkeleton,
 } from "@modora/ui";
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type ComponentType, type ReactNode, useEffect, useState, useSyncExternalStore } from "react";
-import { Chatter } from "./chatter";
+import { Chatter, threadQuery } from "./chatter";
 import { toWrite } from "./arch";
 import { ConflictDialog } from "./conflict";
 import { RecordDetails } from "./details";
@@ -479,8 +479,20 @@ export function FormView(props: FormViewProps) {
   return <RecordForm {...props} />;
 }
 
+/** Ask for the thread of the record a form opens along with the record, in one request, rather
+ * than once the record is there to show it under. */
+function useThread({ model, id, arch, context, embedded }: FormViewProps): void {
+  const client = useQueryClient();
+  const shows = !embedded && arch.children.some((node) => node.tag === "chatter" && !node.attrs.invisible);
+  useEffect(() => {
+    if (id && shows) void client.prefetchQuery(threadQuery({ model, id, context }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [client, model, id, shows]);
+}
+
 function RecordForm(props: FormViewProps) {
   const record = useFormRecord(props);
+  useThread(props);
   const [developer] = useDeveloper();
   const confirm = useConfirm();
   const toast = useToast();

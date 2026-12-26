@@ -283,6 +283,13 @@ def test_the_board_of_a_pipeline_leaves_out_what_closed_long_ago(env, stages):
     assert env["crm.deal"].search([("is_current", "=", True)]) & deals == opened | lately
     context = stages.won.pipeline_id.action_id.context
     assert context["search_defaults"] == ["current"]
+    # an open deal has no closing date, which is how the search finds it
+    [late] = env["crm.deal"].create([{"name": "Given", "date_closed": long_ago.date_closed}])
+    opened.date_closed = long_ago.date_closed
+    assert not late.date_closed and not opened.date_closed
+    assert env["crm.deal"].search([("is_current", "=", True)]) & (deals | late) == (
+        opened | lately | late
+    )
 
 
 def test_the_names_of_what_a_deal_links_to_are_one_query(env, stages, people):
@@ -328,3 +335,21 @@ def test_contacts_show_their_deals(env, people):
     assert (company.deal_count, ann.deal_count) == (2, 1)
     env.invalidate_all()
     assert company.with_user(people.mate).deal_count == 0
+
+
+def test_the_board_of_all_pipelines_has_their_stages_in_order(env, stages):
+    pipelines = env["crm.pipeline"]
+    before = pipelines.search([]).ids
+    make = [{"name": name, "stage_ids": [("create", 0, {"name": f"{name} {n}", "sequence": 9 - n})
+                                         for n in range(3)]} for name in ("Second", "First", "Gone")]  # fmt: skip
+    second, first, gone = pipelines.create(make)
+    second.sequence, first.sequence, gone.active = 9002, 9001, False
+    lanes = env["crm.deal"]._lanes_stage([])
+    assert list(dict.fromkeys(lanes.mapped(lambda s: s.pipeline_id.id))) == [
+        *before, first.id, second.id,
+    ]  # fmt: skip
+    ours = lanes.filtered(lambda s: s.pipeline_id == first and s.name.startswith("First"))
+    assert ours.mapped("name") == ["First 2", "First 1", "First 0"]
+    assert env["crm.deal"]._lanes_stage([("pipeline_id", "=", first.id)]) == lanes.filtered(
+        lambda s: s.pipeline_id == first
+    )

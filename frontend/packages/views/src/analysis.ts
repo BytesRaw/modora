@@ -131,6 +131,7 @@ export async function loadGroups(
     args: [domain, groupby, aggregates],
     kwargs: { limit: MOST_GROUPS },
     context,
+    together: true,
   });
   if (groups.length >= MOST_GROUPS) throw new Error("Too many groups to show. Filter the records, or group them more coarsely.");
   return groups;

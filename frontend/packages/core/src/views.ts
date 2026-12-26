@@ -121,6 +121,7 @@ export function linkSubviews(description: ViewDescription): ViewDescription {
 export async function loadViews(model: string, types: string[]): Promise<ViewDescription> {
   const description = await call<ViewDescription>(model, "get_views", {
     args: [types.map((type) => [null, type])],
+    together: true,
     ...(studioOff() ? { context: { without_customizations: true } } : {}),
   });
   return linkSubviews(description);

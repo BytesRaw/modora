@@ -74,6 +74,7 @@ from modora.http.request import (
 )
 from modora.http.responses import JSON_TYPE, RawJSON, dumps, json_response
 from modora.http.routing import Endpoint, RouteMap
+from modora.http.rpc import only_reads
 from modora.http.supervisor import CONFIG_ENV, METRICS_ENV, STOPPING_ENV
 from modora.metrics import Metrics, count_jobs, render
 from modora.modules import (
@@ -781,15 +782,11 @@ def create_app(config: Config | None = None, *, server: Server | None = None) ->
     return server.app()
 
 
-READ_METHODS = frozenset({"fields_get", "name_search", "default_get", "get_views", "onchange"})
-"""Public methods a read-only API key may call besides those marked ``@api.readonly``."""
-
-
 def check_api_scope(model: str, method: str | None = None, *, write: bool | None = None,
                     function: Any = None) -> None:  # fmt: skip
     """Refuse (:class:`Forbidden`) what the current request's API key may not do: use a model
     outside its allowed models, or, for a read-only key, write (``write=True``, or a method
-    neither marked ``@api.readonly`` nor in :data:`READ_METHODS`)."""
+    that does not only read, :func:`modora.http.rpc.only_reads`)."""
     req = current_request.get()
     if req is None or not req.api_key_auth:
         return
@@ -798,6 +795,6 @@ def check_api_scope(model: str, method: str | None = None, *, write: bool | None
     if not req.api_read_only:
         return
     if write is None:
-        write = not (getattr(function, "_api_readonly", False) or method in READ_METHODS)
+        write = not only_reads(function, method or "")
     if write:
         raise Forbidden("This API key may only read.")

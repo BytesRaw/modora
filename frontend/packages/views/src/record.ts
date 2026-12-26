@@ -237,7 +237,7 @@ export function useFormRecord(options: {
   };
 
   const loadRights = useCallback(
-    async (of: number): Promise<Rights | null> => (perRecord ? call<Rights>(model, "record_access", { ids: [of], context }) : null),
+    async (of: number): Promise<Rights | null> => (perRecord ? call<Rights>(model, "record_access", { ids: [of], context, together: true }) : null),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [model, perRecord, contextKey],
   );
@@ -258,7 +258,7 @@ export function useFormRecord(options: {
     try {
       if (id) {
         const [[found], rights] = await Promise.all([
-          call<Values[]>(model, "read_spec", { ids: [id], args: [{ ...spec, [VERSION]: {} }], context }),
+          call<Values[]>(model, "read_spec", { ids: [id], args: [{ ...spec, [VERSION]: {} }], context, together: true }),
           loadRights(id),
         ]);
         if (seq !== loads.current) return;

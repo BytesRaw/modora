@@ -80,7 +80,7 @@ export function useRooms(enabled = true) {
     queryKey: ROOMS,
     enabled,
     staleTime: Number.POSITIVE_INFINITY,
-    queryFn: () => call<Room[]>("discuss.room", "overview"),
+    queryFn: () => call<Room[]>("discuss.room", "overview", { together: true }),
   });
 }
 

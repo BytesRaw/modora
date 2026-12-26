@@ -99,13 +99,18 @@ function when(date: string | null): string {
   return Number.isNaN(moment.getTime()) ? date : moment.toLocaleString();
 }
 
+/** The query of a record's thread: the form asks for it along with the record. */
+export function threadQuery({ model, id, context }: ChatterProps) {
+  return {
+    queryKey: ["chatter", model, id],
+    queryFn: () => call<ChatterData>(model, "message_fetch", { ids: [id], context, together: true }),
+  };
+}
+
 export function Chatter({ model, id, context }: ChatterProps) {
   const client = useQueryClient();
-  const key = ["chatter", model, id];
-  const query = useQuery({
-    queryKey: key,
-    queryFn: () => call<ChatterData>(model, "message_fetch", { ids: [id], context }),
-  });
+  const { queryKey: key, ...options } = threadQuery({ model, id, context });
+  const query = useQuery({ queryKey: key, ...options });
   const refresh = () => client.invalidateQueries({ queryKey: key });
   const channel = query.data?.channel;
   useEffect(() => {

@@ -2,6 +2,7 @@
 /** PLAN P13.5: the shop's overview: numbers, charts, a pivot and a short list, each asked for
  * once, and the records behind them. */
 import { expect, test } from "@playwright/test";
+import { callsOf } from "./rpc";
 
 test("a dashboard asks once per tile and opens the records behind them", async ({ page }) => {
   page.on("pageerror", (error) => {
@@ -16,8 +17,10 @@ test("a dashboard asks once per tile and opens the records behind them", async (
 
   const asked: string[] = [];
   page.on("request", (request) => {
-    const method = /\/rpc\/shop\.order\/(\w+)/.exec(request.url())?.[1];
-    if (method && ["aggregate_spec", "read_group_spec", "search_read_spec"].includes(method)) asked.push(method);
+    for (const call of callsOf(request)) {
+      const [, method] = call.split("shop.order.");
+      if (["aggregate_spec", "read_group_spec", "search_read_spec"].includes(method)) asked.push(method);
+    }
   });
   await page.getByRole("link", { name: "Overview" }).click();
   await expect(page).toHaveURL(/\/web\/shop-overview$/);

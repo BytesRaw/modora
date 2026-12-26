@@ -5,6 +5,7 @@
  * follows the pointer and the target column is marked.
  */
 import { type APIRequestContext, type Browser, expect, type Locator, type Page, test } from "@playwright/test";
+import { callsOf } from "./rpc";
 
 async function login(page: Page) {
   page.on("pageerror", (error) => {
@@ -187,8 +188,10 @@ test("a column pages, folds for good, and takes a new card by its name", async (
   await rpc(page.request, "contact.contact", "create", [Array.from({ length: 95 }, (_, i) => ({ name: `${mark} ${String(i).padStart(3, "0")}`, industry_id: industries[i < 90 ? 0 : 1] }))]);
   const asked: string[] = [];
   page.on("request", (request) => {
-    const method = /\/rpc\/contact\.contact\/(\w+)/.exec(request.url())?.[1];
-    if (method && ["read_board", "read_group_spec", "search_read_spec"].includes(method)) asked.push(method);
+    for (const call of callsOf(request)) {
+      const [, method] = call.split("contact.contact.");
+      if (["read_board", "read_group_spec", "search_read_spec"].includes(method)) asked.push(method);
+    }
   });
   try {
     await page.goto("/web/contacts?view=kanban");

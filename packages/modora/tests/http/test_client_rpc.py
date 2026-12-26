@@ -415,6 +415,36 @@ def test_record_details_say_who_and_when(client, login, rpc, env):
     assert response.status_code == 403
 
 
+def test_a_board_reads_columns_it_shows_whole_together(env, shop):
+    """P20.7: each column has its records in the board's order, whether it shows some or all."""
+    orders = env["web.order"]
+    partners = env["auth.user"].create(
+        [{"name": f"WHOLE {n}", "login": f"whole-{n}"} for n in range(4)]
+    )
+    for n, partner in enumerate(partners):  # 1, 2, 3 and 4 orders
+        orders.create(
+            [{"name": f"WHOLE-{n}{i}", "amount": (i * 7) % 5, "partner_id": partner.id,
+              "state": "draft" if i % 2 else "done"} for i in range(n + 1)]
+        )  # fmt: skip
+    orders.create([{"name": f"WHOLE-N{i}", "amount": i} for i in range(2)])  # without a partner
+    domain = [("name", "=like", "WHOLE-%")]
+    for order in ("amount desc, id", "name", None):
+        for limit in (1, 2, 3, 10):
+            for groupby in (["partner_id"], ["state"], ["partner_id", "state"], ["date:month"]):
+                name = groupby[0].partition(":")[0]
+                board = orders.read_board({"name": {}}, domain, groupby, limit=limit, order=order)
+                for column in board["columns"]:
+                    leaf = (name, "=", column["value"] or False)
+                    page = orders.search_read_spec(
+                        {"name": {}}, [*domain, leaf], limit=limit, order=order
+                    )
+                    assert column["records"] == page["records"], (order, limit, groupby)
+                every = orders.search(domain).mapped(name) if name == "partner_id" else None
+                if every is not None:
+                    values = [column["value"] for column in board["columns"]]
+                    assert sorted(filter(None, values)) == sorted(every.ids) and None in values
+
+
 def test_a_board_is_one_request(env, shop):
     """P20.6: the groups and the first cards of every column, in a query for all the cards."""
     orders = env["web.order"]

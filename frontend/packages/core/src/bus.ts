@@ -5,11 +5,12 @@
  * `bus.subscribe("user:7", handler)` follows a channel; the connection opens on the first
  * subscription, sends `{"subscribe": [...], "last": id}` whenever the channels change, and
  * reconnects with growing delays, asking for the messages it missed by the last id it saw.
- * `bus.say("online")` tells the server that the page is in use (`sys.presence`), again after
+ * A channel followed with `opening` (a record) also tells the others there that this page has
+ * it open. `bus.say("online")` tells the server that the page is in use (`sys.presence`), again after
  * each reconnection and every minute.
  */
 
-import { connection } from "./rpc";
+import { connection, PAGE } from "./rpc";
 
 export interface BusMessage {
   id: number;
@@ -50,6 +51,9 @@ export class Bus {
   private closed = false;
   private waiting = new Map<() => void, string>();
   private returned = new Set<() => void>();
+  /** Records to tell the others of with the next message, and those told but not confirmed. */
+  private opening = new Set<string>();
+  private told = new Set<string>();
   /** The connection was lost since the server last answered. */
   private lost = false;
   private presence: "online" | "away" | null = null;
@@ -58,8 +62,10 @@ export class Bus {
 
   constructor(private readonly makeSocket: (url: string) => WebSocket = (url) => new WebSocket(url)) {}
 
-  /** Follow `channel`; returns a function that stops following it. */
-  subscribe(channel: string, handler: BusHandler): () => void {
+  /** Follow `channel`; returns a function that stops following it. With `opening`, the others
+   * who follow it hear (`record/presence`) that this page has the record open, once it follows
+   * it itself, so that it misses none of their answers. */
+  subscribe(channel: string, handler: BusHandler, opening = false): () => void {
     let set = this.handlers.get(channel);
     const added = !set;
     if (!set) {
@@ -67,9 +73,10 @@ export class Bus {
       this.handlers.set(channel, set);
     }
     set.add(handler);
+    if (opening) this.opening.add(channel);
     this.closed = false;
     if (!this.socket) this.connect();
-    else if (added) this.sendChannels();
+    else if (added || opening) this.sendChannels();
     return () => {
       const current = this.handlers.get(channel);
       if (!current) return;
@@ -77,6 +84,8 @@ export class Bus {
       if (!current.size) {
         this.handlers.delete(channel);
         this.from.delete(channel);
+        this.opening.delete(channel);
+        this.told.delete(channel);
         if (!this.handlers.size && !this.held) this.close();
         else this.sendChannels();
       }
@@ -134,6 +143,7 @@ export class Bus {
       // a channel followed before goes on where it was: what it missed comes after this frame
       this.from = new Map(frame.channels.map((channel) => [channel, this.from.get(channel) ?? frame.last]));
       this.retries = 0;
+      for (const channel of frame.channels) this.told.delete(channel);
       for (const [action, channel] of [...this.waiting]) {
         if (!frame.channels.includes(channel)) continue;
         this.waiting.delete(action);
@@ -179,6 +189,8 @@ export class Bus {
       if (this.socket !== socket) return;
       this.socket = null;
       this.lost = true;
+      for (const channel of this.told) this.opening.add(channel); // perhaps never heard: again
+      this.told.clear();
       // 4401/4403: not (or no longer) allowed; reconnecting would fail the same way
       if (this.closed || event.code === 4401 || event.code === 4403) return;
       const delay = Math.min(30_000, 500 * 2 ** this.retries++);
@@ -192,7 +204,10 @@ export class Bus {
   private sendChannels(): void {
     const socket = this.socket;
     if (this.held || !socket || socket.readyState !== 1) return;
-    socket.send(JSON.stringify({ subscribe: [...this.handlers.keys()], last: this.last }));
+    const opened = this.opening.size ? { open: [...this.opening], client: PAGE } : {};
+    socket.send(JSON.stringify({ subscribe: [...this.handlers.keys()], last: this.last, ...opened }));
+    for (const channel of this.opening) this.told.add(channel);
+    this.opening.clear();
   }
 
   private sendPresence(): void {

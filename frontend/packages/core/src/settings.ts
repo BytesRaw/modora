@@ -16,7 +16,7 @@ export function useUserSetting<T>(name: string, fallback: T): [T, (value: T | nu
   const client = useQueryClient();
   const query = useQuery({
     queryKey: KEY,
-    queryFn: () => call<Record<string, unknown>>("sys.user_setting", "get_mine").catch(() => ({}) as Record<string, unknown>),
+    queryFn: () => call<Record<string, unknown>>("sys.user_setting", "get_mine", { together: true }).catch(() => ({}) as Record<string, unknown>),
     staleTime: Number.POSITIVE_INFINITY,
   });
   const set = (value: T | null) => {

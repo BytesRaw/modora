@@ -44,9 +44,14 @@ public APIs and a patch version (0.x.y) only fixes bugs.
   work by 80 people.
 - `read_board` returns a board in one call: its columns with counts and sums, and the first cards of
   each (P20.6).
+- `POST /rpc` answers several calls that read in one request (P20.7), and `call(..., {together:
+  true})` in the web client sends the reads of one moment that way.
 - `tools/bench/load.py` plays 500 people at work against any address (P20.1).
 
 ### Changed
+- **The CRM asks less of the database** (P20.7): a board reads *Won* and *Lost* without going through
+  every deal ever closed, and a deal moved within its pipeline is not scored again. An open deal
+  has no closing date any more, also when one is given (`modora module upgrade` clears them).
 - Each process keeps up to 10 connections to a database open and adds 5 under load, where it kept 5
   and added 10: the maximum is the same, and PostgreSQL does about a sixth less work with many people.
 - **Searches by name use the search index** on PostgreSQL: `ilike` and `like` on a field of
@@ -69,6 +74,9 @@ public APIs and a patch version (0.x.y) only fixes bugs.
   on the screen and every minute for others, after the first ones, where it was every 3 seconds.
 - Opening a board takes one request instead of one per column and one more, and every request one or
   two queries less.
+- Opening a record takes one request where it took three or four, a dashboard two for its tiles
+  instead of ten, and loading a page six instead of thirteen. Who has a record open is said over the
+  live connection.
 - Asking whether a user is in a group needs no queries (`has_group`, fields with `groups=`), which
   halves the time of the request each page load makes.
 - Records with many lines open, change and save with about a quarter less work.

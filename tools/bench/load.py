@@ -31,7 +31,7 @@ import ssl
 import sys
 import time
 import uuid
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Sequence
 from contextlib import suppress
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
@@ -43,6 +43,8 @@ PEOPLE = 500
 THINK = 10.0
 """Seconds between the actions of one person (on average)."""
 PASSWORD = "load-test-only"
+TOGETHER = 5
+"""How many calls the client puts in one request (`MOST_TOGETHER` in `rpc.ts`)."""
 MAX_ERRORS = 0.001
 """The share of requests that may fail."""
 TIMEOUT = 60.0
@@ -255,9 +257,13 @@ class Live:
         self._ws: Any = None
 
     def follow(self, channels: list[str]) -> None:
+        """Follow these channels; the others hear of a record among them that was opened."""
         if channels != self.channels:
+            opened = [c for c in channels if c.startswith("record:") and c not in self.channels]
             self.channels = channels
-            self._say({"subscribe": channels, "last": self.last})
+            page = self.browser.headers["X-Modora-Client"]
+            told = {"open": opened, "client": page} if opened else {}
+            self._say({"subscribe": channels, "last": self.last, **told})
 
     def present(self) -> None:
         self._say({"presence": "online"})
@@ -450,6 +456,33 @@ class Person:
         body = {"ids": ids or [], "args": args, "kwargs": kwargs, "context": self.context}
         return await self.send("POST", f"/rpc/{model}/{method}", body)
 
+    async def reads(self, *calls: dict[str, Any]) -> list[Any]:
+        """The answers of what a page reads at one moment, asked for as the client does: up to
+        :data:`TOGETHER` calls in a request, spread evenly."""
+        count = -(-len(calls) // TOGETHER)
+
+        async def ask(some: Sequence[dict[str, Any]]) -> list[Any]:
+            if len(some) == 1:
+                body = dict(some[0])
+                path = f"/rpc/{body.pop('model')}/{body.pop('method')}"
+                return [json.loads(await self.send("POST", path, body))]
+            answers = json.loads(await self.send("POST", "/rpc", {"calls": some}))
+            for call, answer in zip(some, answers, strict=True):
+                if "error" in answer:
+                    text = f"{call['model']}.{call['method']}: {answer['error']['message']}"
+                    self.out.error(text)
+                    raise Failed(text)
+            return [answer["result"] for answer in answers]
+
+        parts = await together(*[ask(calls[n::count]) for n in range(count)])
+        return [parts[at % count][at // count] for at in range(len(calls))]
+
+    def read(self, model: str, method: str, *args: Any, ids: list[int] | None = None,
+             **kwargs: Any) -> dict[str, Any]:  # fmt: skip
+        """One of the calls of :meth:`reads`."""
+        return {"model": model, "method": method, "ids": ids or [], "args": args,
+                "kwargs": kwargs, "context": self.context}  # fmt: skip
+
     async def send(self, method: str, path: str, body: Any = None) -> bytes:
         self.out.request()
         try:
@@ -543,12 +576,12 @@ class Person:
 
     async def _load(self) -> None:
         """What every page load asks for."""
-        rooms, *_ = await together(
-            self.call("discuss.room", "overview"),
-            self.raw("sys.presence", "who"),
-            self.raw("mail.inbox", "load", limit=30),
-            self.raw("mail.activity", "load_mine", limit=100),
-            self.raw("sys.menu", "load_menus"),
+        rooms, *_ = await self.reads(
+            self.read("discuss.room", "overview"),
+            self.read("sys.presence", "who"),
+            self.read("mail.inbox", "load", limit=30),
+            self.read("mail.activity", "load_mine", limit=100),
+            self.read("sys.menu", "load_menus"),
         )
         self.rooms = [room["id"] for room in rooms]
 
@@ -635,18 +668,18 @@ class Person:
         await self._timed(kind, read())
 
     async def _open(self, model: str, id_: int, spec: dict[str, Any]) -> dict[str, Any]:
-        """A form: the record, who else has it open, its messages."""
+        """A form: the record and its messages; who else has it open hears of it."""
         read = lambda: self.raw(model, "read_spec", spec, ids=[id_])  # noqa: E731
         self.show(model, read, id_)
-        more = [self.raw("sys.bus", "announce", model, id_, "open"),
-                self.raw(model, "message_fetch", ids=[id_])]  # fmt: skip
+        calls = [self.read(model, "read_spec", spec, ids=[id_]),
+                 self.read(model, "message_fetch", ids=[id_])]  # fmt: skip
         if model == "crm.deal":
-            more.append(self.raw(model, "record_access", ids=[id_]))
+            calls.append(self.read(model, "record_access", ids=[id_]))
             if time.monotonic() - self._steps_read > 60:  # the page keeps them for a minute
                 self._steps_read = time.monotonic()
-                more.append(self.raw("crm.pipeline.stage", "name_search", "", limit=30))
-        answer, *_ = await together(read(), *more)
-        return json.loads(answer)[0]
+                calls.append(self.read("crm.pipeline.stage", "name_search", "", limit=30))
+        rows, *_ = await self.reads(*calls)
+        return rows[0]
 
     async def _any_order(self) -> int:
         if not self.orders:
@@ -757,22 +790,22 @@ class Person:
         year = str(month.replace(year=month.year - 1))
         kpi: dict[str, Any] = {"date": None, "period": None, "previous": None}
         deal = "crm.deal"
-        await together(
-            self.raw(deal, "aggregate_spec", "value:sum", [["kind", "=", "won"]],
+        await self.reads(
+            self.read(deal, "aggregate_spec", "value:sum", [["kind", "=", "won"]],
                      date="date_closed", **ran),
-            self.raw("crm.win_rate", "aggregate_spec", "rate:avg", [], date="date", **ran),
-            self.raw(deal, "aggregate_spec", "weighted_value:sum", [["kind", "=", "open"]], **kpi),
-            self.raw(deal, "aggregate_spec", "__count", [["is_response_late", "=", True]], **kpi),
-            self.raw(deal, "aggregate_spec", "__count", [["is_stale", "=", True]], **kpi),
-            self.raw("crm.forecast", "read_group_spec", [["is_current", "=", True]], ["date:month"],
+            self.read("crm.win_rate", "aggregate_spec", "rate:avg", [], date="date", **ran),
+            self.read(deal, "aggregate_spec", "weighted_value:sum", [["kind", "=", "open"]], **kpi),
+            self.read(deal, "aggregate_spec", "__count", [["is_response_late", "=", True]], **kpi),
+            self.read(deal, "aggregate_spec", "__count", [["is_stale", "=", True]], **kpi),
+            self.read("crm.forecast", "read_group_spec", [["is_current", "=", True]], ["date:month"],
                      ["__count", "weighted:sum", "commit:sum", "target:sum"], limit=20_000),
-            self.raw(deal, "read_group_spec", [["date_open", ">=", half_year]], ["date_open:month"],
+            self.read(deal, "read_group_spec", [["date_open", ">=", half_year]], ["date_open:month"],
                      ["__count", "value:sum"], limit=20_000),
-            self.raw("crm.funnel", "read_group_spec", [["date", ">=", year]], ["stage_id"],
+            self.read("crm.funnel", "read_group_spec", [["date", ">=", year]], ["stage_id"],
                      ["__count"], limit=20_000),
-            self.raw("crm.win_rate", "read_group_spec", [["date", ">=", year]], ["source_id"],
+            self.read("crm.win_rate", "read_group_spec", [["date", ">=", year]], ["source_id"],
                      ["__count", "rate:sum", "rate:count"], limit=20_000),
-            self.raw(deal, "search_read_spec",
+            self.read(deal, "search_read_spec",
                      {"name": {}, "stage_id": _named(), "expected_close": {}, "value": {},
                       "display_name": {}},
                      domain=[["kind", "=", "open"]], limit=5, order="value desc", count_limit=0),

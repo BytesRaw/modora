@@ -132,10 +132,16 @@ class SysBus(models.Model):
             raise ValueError(f"unknown state {state!r} (use {', '.join(PRESENCE)})")
         if type(res_id) is not int or not self._reads_record(str(model), res_id):
             return False
+        self._announce([f"record:{model}:{res_id}"], state)
+        return True
+
+    @api.private
+    def _announce(self, channels: Iterable[str], state: str) -> None:
+        """Say ``state`` on ``channels`` of records the user is known to read."""
         payload = {"uid": self.env.uid, "name": self.env.user.sudo().display_name, "state": state,
                    "client": self.env.cr.client}  # fmt: skip
-        self._send(f"record:{model}:{res_id}", "record/presence", payload)
-        return True
+        for channel in channels:
+            self._send(channel, "record/presence", payload)
 
     @api.private
     def _fetch(self, channels: Sequence[str], last: int, limit: int = 1000) -> list[dict[str, Any]]:

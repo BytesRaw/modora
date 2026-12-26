@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 /** PLAN P13.1, P13.2: the pivot table and the charts of the demo orders. */
 import { expect, type Page, type Request, test } from "@playwright/test";
+import { callsOf } from "./rpc";
 
-const grouped = (request: Request) => request.url().includes("/read_group_spec");
+const grouped = (request: Request) => callsOf(request).filter((call) => call.endsWith(".read_group_spec"));
 
 async function openOrders(page: Page, view: "Pivot" | "Graph") {
   await page.goto("/web");
@@ -34,7 +35,7 @@ test("pivot: expand, sort, flip, download, open the records", async ({ page }) =
   const first = table.locator('tbody tr[data-level="1"]').first();
   await expect(first.locator("[aria-expanded=false]")).toBeVisible();
   const asked: string[] = [];
-  page.on("request", (request) => grouped(request) && asked.push(request.url()));
+  page.on("request", (request) => asked.push(...grouped(request)));
   await first.locator("[aria-expanded]").click();
   await expect(table.locator('tbody tr[data-level="2"]').first()).toBeVisible();
   expect(asked).toHaveLength(1);

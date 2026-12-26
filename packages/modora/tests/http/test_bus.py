@@ -253,3 +253,52 @@ def test_a_revoked_channel_is_heard_no_more(databases):
         assert hub.revocations == 1
     finally:
         hub.stop()
+
+
+def test_a_page_opens_a_record_as_it_follows_it(client, login, databases):
+    """The others hear of it without a request of its own."""
+    login(client, "demo", "demo")
+    uid = _user_id(databases, "demo")
+    with databases["one"].environment() as env:
+        order = env["web.order"].create({"name": "OPEN-1"})
+        channel = f"record:web.order:{order.id}"
+        name = env["auth.user"].browse(uid).display_name
+    hidden = "record:web.order:999999"
+    with (
+        client.websocket_connect("/websocket") as other,
+        client.websocket_connect("/websocket") as page,
+    ):
+        other.send_json({"subscribe": [channel]})
+        assert other.receive_json()["channels"] == [channel]
+        page.send_json({"subscribe": [channel, hidden, "broadcast"], "client": "page-7",
+                        "open": [channel, hidden, "broadcast"]})  # fmt: skip
+        assert sorted(page.receive_json()["channels"]) == ["broadcast", channel]
+        [message] = other.receive_json()["messages"]
+        assert (message["channel"], message["type"]) == (channel, "record/presence")
+        assert message["payload"] == {"uid": uid, "name": name, "state": "open", "client": "page-7"}
+        # following something else does not say it again
+        before = _count(databases["one"], channel)
+        page.send_json({"subscribe": [channel], "client": "page-7"})
+        while page.receive_json()["event"] != "subscribed":
+            pass
+        assert _count(databases["one"], channel) == before
+    assert _count(databases["one"], hidden) == 0
+    with client.websocket_connect("/websocket") as ws:
+        ws.send_json({"subscribe": [], "open": "record:web.order:1"})
+        with pytest.raises(WebSocketDisconnect) as closed:
+            ws.receive_json()
+        assert closed.value.code == 4400
+
+
+def test_a_session_that_ended_follows_nothing_more(client, login, databases):
+    """The process keeps what a session authenticates; ending it is seen at once."""
+    login(client, "demo", "demo")
+    with client.websocket_connect("/websocket") as ws:
+        ws.send_json({"subscribe": ["broadcast"]})
+        assert ws.receive_json()["event"] == "subscribed"
+        with databases["one"].environment() as env:
+            env["sys.session"].search([("user_id.login", "=", "demo")]).unlink()
+        ws.send_json({"subscribe": ["broadcast"]})
+        with pytest.raises(WebSocketDisconnect) as closed:
+            ws.receive_json()
+        assert closed.value.code == 4401

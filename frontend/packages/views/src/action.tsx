@@ -106,7 +106,7 @@ export function ActionView({ action, breadcrumbs = [], view, recordId, onNavigat
   const favorites = useQuery({
     queryKey: ["favorites", model, action.id],
     queryFn: () =>
-      call<Favorite[]>("sys.saved_search", "get_saved", { args: [model, action.id] }).catch(() => [] as Favorite[]),
+      call<Favorite[]>("sys.saved_search", "get_saved", { args: [model, action.id], together: true }).catch(() => [] as Favorite[]),
     staleTime: Number.POSITIVE_INFINITY,
     enabled: !!model,
   });

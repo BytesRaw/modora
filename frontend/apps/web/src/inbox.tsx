@@ -94,11 +94,11 @@ export function Inbox() {
   const [tab, setTab] = useState<"inbox" | "activities">("inbox");
   const query = useQuery({
     queryKey: KEY,
-    queryFn: () => call<InboxData>("mail.inbox", "load", { kwargs: { limit: 30 } }),
+    queryFn: () => call<InboxData>("mail.inbox", "load", { kwargs: { limit: 30 }, together: true }),
   });
   const activities = useQuery({
     queryKey: ACTIVITIES,
-    queryFn: () => call<MyActivity[]>("mail.activity", "load_mine", { kwargs: { limit: 100 } }),
+    queryFn: () => call<MyActivity[]>("mail.activity", "load_mine", { kwargs: { limit: 100 }, together: true }),
     refetchInterval: 30 * 60_000, // what was planned for tomorrow is due after midnight
   });
   useEffect(
