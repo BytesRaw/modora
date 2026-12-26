@@ -3,7 +3,10 @@
 
 from __future__ import annotations
 
+import uuid
+
 import pytest
+from sqlalchemy import event
 
 pytestmark = pytest.mark.slow  # runs pytest in a subprocess
 
@@ -76,3 +79,34 @@ def test_install_modules_uses_the_configured_addons_path(pytester, monkeypatch):
         "test_install.py",
     )  # fmt: skip
     result.assert_outcomes(passed=1)
+
+
+@pytest.mark.pg
+def test_a_schema_is_dropped_a_few_tables_at_a_time(pg_url):
+    """All its tables in one transaction hold more locks than several test processes have."""
+    from modora.db import Database
+    from modora.tests.fixtures import drop_schema
+    from modora.tools import sql
+
+    schema = f"t_{uuid.uuid4().hex[:16]}"
+    database = Database(pg_url)
+    dropped: list[int] = []
+
+    @event.listens_for(database.engine, "before_cursor_execute")
+    def count(_conn, _cursor, statement, *_):
+        if statement.startswith("DROP TABLE"):
+            dropped.append(statement.count(f"{schema}."))
+
+    try:
+        with database.cursor() as cr:
+            cr.execute(sql(f"CREATE SCHEMA {schema}"))
+            for n in range(7):  # each refers to the one before
+                refers = f", up int REFERENCES {schema}.t{n - 1}" if n else ""
+                cr.execute(sql(f"CREATE TABLE {schema}.t{n} (id int PRIMARY KEY{refers})"))
+        drop_schema(database, schema, at_once=3)
+        assert dropped == [3, 3, 1]
+        with database.cursor() as cr:
+            found = sql("SELECT count(*) FROM pg_namespace WHERE nspname = :schema")
+            assert cr.execute(found, {"schema": schema}).scalar() == 0
+    finally:
+        database.dispose()

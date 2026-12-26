@@ -118,8 +118,7 @@ class _AddonDatabases:
 
             def drop() -> None:
                 db.dispose()
-                with admin.cursor() as cr:
-                    cr.execute(sql(f"DROP SCHEMA {schema} CASCADE"))
+                drop_schema(admin, schema)
                 admin.dispose()
 
             self.cleanups.append(drop)
@@ -263,6 +262,21 @@ def pg_url() -> str:
     return url
 
 
+def drop_schema(database: Database, schema: str, at_once: int = 40) -> None:
+    """Drop a schema of PostgreSQL, a few tables per transaction. A transaction holds a lock on
+    everything it drops until it ends: several test processes that each dropped the hundreds of
+    tables of the built-in addons at once filled the server's lock table."""
+    tables = sql("SELECT tablename FROM pg_tables WHERE schemaname = :schema LIMIT :at_once")
+    while True:
+        with database.cursor() as cr:
+            names = cr.execute(tables, {"schema": schema, "at_once": at_once}).scalars().all()
+            if not names:
+                cr.execute(sql(f"DROP SCHEMA {schema} CASCADE"))
+                return
+            listed = ", ".join(f'{schema}."{name}"' for name in names)
+            cr.execute(sql(f"DROP TABLE {listed} CASCADE"))
+
+
 @pytest.fixture(scope="session")
 def db_url(db_kind: str, tmp_path_factory: pytest.TempPathFactory) -> str:
     """Database URL for the session's backend. SQLite uses a throw-away file."""
@@ -290,8 +304,7 @@ def new_database(
                 yield db
             finally:
                 db.dispose()
-                with admin.cursor() as cr:
-                    cr.execute(sql(f"DROP SCHEMA {schema} CASCADE"))
+                drop_schema(admin, schema)
                 admin.dispose()
         else:
             path: Path = tmp_path_factory.mktemp("db") / "test.db"
