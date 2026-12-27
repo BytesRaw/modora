@@ -54,6 +54,7 @@ async function byThumb(locator: Locator) {
 
 test("every menu of every app can be read, and the page says where it is", async ({ page }) => {
   test.setTimeout(120_000);
+  await expect(page.locator(".md-app-tile").first()).toBeVisible(); // the tiles come in one answer
   await fits(page);
   const apps = await page.locator(".md-app-tile").evaluateAll((all) => all.map((one) => one.getAttribute("href") as string));
   expect(apps.length).toBeGreaterThan(5);
@@ -64,7 +65,7 @@ test("every menu of every app can be read, and the page says where it is", async
     const menu = bar(page).getByRole("button", { name: "Menu", exact: true });
     await menu.tap();
     const sheet = page.getByRole("dialog");
-    await expect(sheet).toBeVisible();
+    await expect(sheet.locator(".md-sidenav-link, .md-sidenav-heading").first()).toBeVisible();
     for (const heading of await sheet.locator(".md-sidenav-heading[aria-expanded=false]").all()) await heading.tap();
     for (const link of await sheet.locator(".md-sidenav-link").all()) {
       await whole(link);
