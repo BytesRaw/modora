@@ -8,7 +8,7 @@ import { BarChartIcon, Button, Checkbox, EmptyState, LineChartIcon, PieChartIcon
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { lazy, Suspense, useEffect, useMemo } from "react";
 import { adds, aggregatesOf, availableMeasures, formatMeasure, groupingsOf, loadGroups, type Measure, measuresOf } from "./analysis";
-import { type AnalysisProps, GroupingChips, MeasureMenu } from "./analysis-bar";
+import { AnalysisBar, type AnalysisProps, GroupingChips, MeasureMenu, WideTable } from "./analysis-bar";
 import { graphPoints, type GraphPoints } from "./graph-data";
 import { specLabel } from "./groups";
 
@@ -74,7 +74,7 @@ export function GraphFigure({ points, state, measure, fields, label, height, onD
   if (!points.labels.length || points.series.every((one) => one.values.every((value) => value === null))) return <EmptyState title="Nothing to show" />;
   if (state.table) {
     return (
-      <div className="md-scroll md-pivot-scroll">
+      <WideTable className="md-scroll md-pivot-scroll">
         <table className="md-table md-pivot" aria-label={label}>
           <thead>
             <tr>
@@ -105,7 +105,7 @@ export function GraphFigure({ points, state, measure, fields, label, height, onD
             ))}
           </tbody>
         </table>
-      </div>
+      </WideTable>
     );
   }
   return (
@@ -137,7 +137,7 @@ export function GraphView(props: AnalysisProps) {
   const name = `${title}: ${measures.map((each) => each.label).join(", ")}${state.groups.length ? ` by ${state.groups.map((spec) => specLabel(fields, spec)).join(" and ")}` : ""}`;
   return (
     <div className="md-analysis">
-      <div className="md-analysis-bar">
+      <AnalysisBar>
         <SegmentedControl label="Chart" value={state.type} options={TYPES} onChange={(type) => change({ type })} />
         <MeasureMenu single={one} available={available} chosen={measures.map((each) => each.key)} onChange={(keys) => change({ measures: keys })} />
         <GroupingChips label="Group by" specs={state.type === "pie" ? state.groups.slice(0, 1) : state.groups} used={state.groups} fields={fields} most={state.type === "pie" ? 1 : 2} onChange={(groups) => change({ groups })} />
@@ -152,7 +152,7 @@ export function GraphView(props: AnalysisProps) {
             Table
           </Button>
         </span>
-      </div>
+      </AnalysisBar>
       {query.error ? (
         <div className="md-error" role="alert">
           {(query.error as Error).message}

@@ -20,4 +20,4 @@ function DiscussTool({ model, id, label }: FormToolProps) {
 registry.screens.add("discuss", lazy(() => import("./screen")));
 registry.formTools.add("discuss", DiscussTool);
 
-export { DiscussButton, DiscussLive, DiscussPanel, useDiscussOpen } from "./live";
+export { closeChat, DiscussButton, DiscussLive, DiscussPanel, openChat, useChatCount, useDiscussOpen } from "./live";

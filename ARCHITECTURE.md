@@ -1027,7 +1027,7 @@ The look of every screen comes from one place, `packages/ui` (`@modora/ui`): its
 - **Screens.** `pnpm screens` (Playwright, run by CI) starts a server on a fresh database and opens every screen of the client (sign-in, home, kanban, list, forms, settings, profile, menus, notifications, Ora, import and export, and the phone layout) in light and dark: in Chromium it compares each with its picture in `e2e-screens/` (times and dates masked) and runs axe, which must find no serious or critical issue; in Firefox and WebKit the same screens must open without errors and without scrolling sideways.
 
 ### 10.2 Phones
-How the client is laid out on a phone (P21). The pictures of every main screen at 360 and 412 pixels are in `frontend/e2e-gallery/phones.spec.ts-snapshots/`; the page they are taken from is `phones.html` beside the gallery, and `pnpm gallery-test phones` checks them.
+How the client is laid out on a phone (P21). The rules are in `packages/ui/src/styles/phone.css`; `frontend/e2e/phone.spec.ts` goes through every kind of screen at 360 pixels in Chromium and WebKit.
 
 **When.** The *layout* follows the width: up to 600 px a window is a phone's, whatever the device. The *size of targets* and the gestures follow the pointer (`pointer: coarse`), so tablets and touch screens have them in the wide layout too. Nothing is taken away on a phone: what does not fit is in a menu, never missing.
 
@@ -1063,6 +1063,25 @@ How the client is laid out on a phone (P21). The pictures of every main screen a
 | Swipe a sheet down | close it | *Close*, the page behind it, Escape, back |
 
 A swipe that starts at the edge of the screen belongs to the browser. The browser's back closes a sheet before it leaves the page. A sheet is a dialog: it takes the focus, keeps it and gives it back; a change of column, day or number of chosen records is announced. With reduced motion, sheets and columns change without sliding.
+
+### 10.3 An installable app
+The client installs from the browser (P21.5): `manifest.webmanifest`, icons and a service worker (`apps/web/src/sw.js`).
+
+- **What the worker keeps** is the program: the page, scripts, styles and Latin letters of one build, listed in it by `vite.config.ts` with a version made of their content. Pages of the client open from there, with or without a connection. Whatever carries records (`/rpc`, `/web/session`, `/web/content`, exports, reports) passes by it: **nothing the server says about records is stored on the device**, so offline Modora opens and says so, but shows no records. The modules of other addons come from the server first and from the last copy without a connection.
+- **Its address** is `/web/sw.js`, because a worker only serves pages below it. The server fills in the reserved segments (`RESERVED_PATHS`), which the worker leaves alone. A route of an addon under `/web/…` that is opened as a page (a download) needs its first segment there; a test compares them with the routes.
+- **A new release** is another version, so the browser fetches it beside the one in use. An open page asks for it every half hour, when it is looked at again, and when the live connection comes back. It moves on by itself while the page is hidden and nothing would be lost (`mayReload`: no unsaved form or text, dialog or field in use), else a bar offers *Update*, which waits while something is unsaved. Code that holds text of the user says so with `useUnsaved(active)` (`@modora/core`). The files of the release before stay until the next one, for pages still open.
+- **Signing out** runs what was registered with `onSignOut`, ends the session, and drops every `modora.*` key of the browser's storage (drafts, records opened, screens), the notifications shown and the count on the icon. Only how the device looks stays (`LOOKS` in `core/src/device.ts`).
+- A server that cannot be reached signs nobody out: the page says so and tries again.
+
+### 10.4 Notifications on devices
+Web Push (P21.6), in `mail`: `modora/tools/webpush.py` encrypts (RFC 8291) and signs (RFC 8292) with `cryptography`, `mail.device` holds the subscriptions.
+
+- **A device belongs to a session** (`ondelete="cascade"`): signing out, a new password or a session that ran out end it. The browser remembers who turned it on, so another user of the same browser does not inherit it. The profile lists the devices, tests and removes them.
+- **Sending.** Code that has news calls `mail.device._tell(records, user_ids)`. A job calls `records._push(user_ids)`, which leaves out what was read or decided meanwhile and gives the rest to `mail.device._send`. Users with a page in use are told a minute later, if it still waits. Users without a device cost one query in all.
+- **What** a user hears of are kinds (`mail.device._push_kinds`, extended by modules): mentions, activities, direct messages (`discuss`), approvals (`ai`). `auth.user.push_off` lists those not wanted, `push_text` how much is said: all, only who, or only that there is something. Nothing is sent in quiet hours; the inbox fills as usual. A room set to *Nothing* sends nothing.
+- **Trust.** A subscription is an address given by a browser that the server will call, so only https addresses of the known push services are taken (`webpush.HOSTS`, more with the parameter `mail.push_hosts`), and redirects are not followed. The service sees where a message goes, not what it says. The worker opens pages of Modora only.
+- **Failures.** 404 and 410 delete the device; 429, 5xx and no answer are tried again, for that device alone, up to five times.
+- The private key (`mail.push_private_key`) is made at first use and never changed: a new one ends every subscription.
 
 ---
 
@@ -1159,7 +1178,7 @@ The results are in [`docs/benchmarks.md`](docs/benchmarks.md). The development s
 
 ### Rust strategy
 - **Now:** use existing Rust/C libraries: Granian, orjson, Typst, minijinja, python-calamine, psycopg-c, lxml, rapidfuzz.
-- **`modora-speedups`** (`packages/modora-speedups`, PyO3 + maturin, optional; P9.3): native code for hot spots that profiling shows, each with a pure-Python twin in `modora.tools._py_speedups` and one shared test suite run against both. It is excluded from the uv workspace, so `uv sync` never needs Rust; the CI `speedups` job builds wheels for Linux, Windows and macOS with `maturin-action` and runs the shared tests against each. `modora.tools.speedups` picks the native function only when the package is installed **and** the function is listed in `NATIVE_FASTER` after measuring (`MODORA_NO_SPEEDUPS=1` forces Python, `MODORA_SPEEDUPS=all` forces native, to compare):
+- **`modora-speedups`** (`packages/modora-speedups`, PyO3 + maturin, optional; P9.3): native code for hot spots that profiling shows, each with a pure-Python twin in `modora.tools._py_speedups` and one shared test suite run against both. It is excluded from the uv workspace, so `uv sync` never needs Rust; the `Speedups` workflow (when the crate, its Python twin or the shared tests change, and once a week; not a part of CI) builds wheels for Linux, Windows and macOS with `maturin-action` and runs the shared tests against each. `modora.tools.speedups` picks the native function only when the package is installed **and** the function is listed in `NATIVE_FASTER` after measuring (`MODORA_NO_SPEEDUPS=1` forces Python, `MODORA_SPEEDUPS=all` forces native, to compare):
 ```python
 from modora.tools.speedups import encode_rows, IMPLEMENTATIONS   # {"encode_rows": "python"}
 ```

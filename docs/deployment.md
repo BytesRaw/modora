@@ -395,6 +395,24 @@ env.cr.commit()
 
 Emails are sent by job workers, so mail needs a running `modora jobs` (or `job_workers`).
 
+## Notifications on devices
+
+Users turn on notifications for a phone or a computer in their profile. There is nothing to set up,
+but it needs:
+
+* **https** and the address of the server in Settings (`web.base_url`), which tells the push services
+  who sends;
+* a running **job worker**;
+* a firewall that lets the job workers reach the push services of the browsers over https:
+  `fcm.googleapis.com` (Chrome, Edge on Android, Opera), `*.push.services.mozilla.com` (Firefox),
+  `*.push.apple.com` (Safari, iPhone) and `*.notify.windows.com` (Edge). Messages are encrypted for
+  the device: the services do not see what they say.
+
+The server signs with a key it makes itself (`mail.push_private_key`). It is in the database and its
+backups. Do not change it: every device would have to be turned on again. **Take it out of a copy**
+of the database that is used for tests (`DELETE FROM mail_device`), or the copy tells people's
+phones too. A browser with a push service of its own needs its host in `mail.push_hosts`.
+
 ## Several servers
 
 A second web server lets more people work at the same time, and lets the others go on when one of

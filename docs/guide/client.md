@@ -155,14 +155,48 @@ fills, and can test the import first without writing anything.
 
 ## Phones
 
-On phones the sidebar becomes a bar at the bottom, dialogs open as sheets from the bottom,
-and every button is at least 44 pixels tall. The lines of a record show as cards, and a line opens
-as a page of its own.
+On a phone, what you read is at the top and what you press is at the bottom.
+
+- **Getting around**: the bar at the bottom holds the first menus of the app and a button for all of
+  them. Your picture at the top right opens the inbox, the chat, Ora, your profile and the theme.
+- **Records**: *Save* and the main action stay at the bottom, above the keyboard; the other actions
+  are behind the three dots. A field for a picture offers the camera.
+- **Lists** show cards. Hold one to choose it, then tap others. View, filters and grouping are in the
+  menu of the list.
+- **Boards** show one column at a time: swipe, or tap a name above. The three dots of a card move it
+  to another column, as dragging does.
+- **The calendar** opens on the day or as an agenda, as you left it.
+- **Wide tables** keep their first column and say how many more there are.
+
+Swiping and holding are shortcuts: every one of them also has a button.
 
 ```{image} ../_static/screens/phone-form-light.png
 :alt: A contact's form on a phone.
 :width: 320px
 ```
+
+## Install it as an app
+
+Modora can sit on your home screen or desktop like any other app, once it is served over https.
+
+- **Android and computers** (Chrome, Edge): *Install the app* in your user menu.
+- **iPhone and iPad**: open the share menu of the browser and choose *Add to Home Screen*.
+
+The program is kept on the device, so it opens at once. Your records are not: without a connection
+Modora says that you are offline, and what you are writing stays on the screen until you can save
+it. When the server has a new version, a bar offers to update; it never interrupts what you are
+writing. Signing out removes everything about you from the device.
+
+## Notifications on your phone
+
+In *My profile*, under *Notifications on your devices*, turn on **This device**. It then tells you
+of mentions, direct messages, activities and what Ora wants you to approve, also while Modora is
+closed. On iPhone and iPad this needs the installed app.
+
+There you also choose what you are told of, how much a notification says (who and what, only who, or
+only that there is something), and see your devices, to test or remove them. Nothing is sent in your
+quiet hours, or while you are using Modora and have seen it there. Signing out ends it for that
+device.
 
 ## Accessibility
 

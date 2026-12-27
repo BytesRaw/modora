@@ -5,7 +5,7 @@
  * followers) and internal notes, refreshed live through the bus channel of the thread.
  */
 
-import { bus, call } from "@modora/core";
+import { bus, call, useUnsaved } from "@modora/core";
 import {
   Avatar,
   Button,
@@ -120,6 +120,7 @@ export function Chatter({ model, id, context }: ChatterProps) {
 
   const [mode, setMode] = useState<"comment" | "note" | "activity" | null>(null);
   const [text, setText] = useState("");
+  useUnsaved(text.trim() !== "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // the activity being edited (null: a new one)

@@ -3,7 +3,7 @@
 
 import { type ArchNode, call, type Fields, useKept } from "@modora/core";
 import { evalAttr, evalFlag, type Scope } from "@modora/expr";
-import { Button, Checkbox, CheckIcon, CloseIcon, FilterIcon, PivotIcon, PlusIcon, SearchIcon, Select, StarIcon, TextInput } from "@modora/ui";
+import { Button, Checkbox, CheckIcon, CloseIcon, Dialog, FilterIcon, PivotIcon, PlusIcon, SearchIcon, Select, StarIcon, TextInput, usePhone } from "@modora/ui";
 import * as Popover from "@radix-ui/react-popover";
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { andDomains, orDomains } from "./arch";
@@ -189,6 +189,102 @@ export function SearchView({ arch, fields, scope, defaults = [], onChange, favor
   const filterable = useMemo(() => filterableFields(fields).length > 0, [fields]);
 
   const hasPanel = Boolean(filters.length || groupBys.length || filterable || groupable.length || favorites);
+  const phone = usePhone();
+  const content = (
+    <>
+      {filters.length || filterable ? (
+        <div className="md-search-column">
+          <h4>
+            <FilterIcon size={16} /> Filters
+          </h4>
+          {filters.map((item, i) => (
+            <div key={item.node.attrs.name}>
+              {i > 0 && filters[i - 1].group !== item.group ? <hr /> : null}
+              <Choice checked={isActiveFilter(item.node.attrs.name)} onClick={() => toggleFilter(item)}>
+                {item.node.attrs.string}
+              </Choice>
+            </div>
+          ))}
+          {filterable ? (
+            <>
+              {filters.length ? <hr /> : null}
+              <button
+                type="button"
+                className="md-search-choice"
+                onClick={() => {
+                  setPanel(false);
+                  setEditing({ facet: null });
+                }}
+              >
+                <span className="md-search-check" aria-hidden="true">
+                  <PlusIcon size={16} />
+                </span>
+                <span className="md-search-choice-label">Custom filter…</span>
+              </button>
+            </>
+          ) : null}
+        </div>
+      ) : null}
+      {groupBys.length || groupable.length ? (
+        <div className="md-search-column">
+          <h4>Group by</h4>
+          {groupBys.map((node) => (
+            <Choice key={node.attrs.name} checked={activeGroups.includes(node.attrs.field)} onClick={() => toggleGroup(node.attrs.field)}>
+              {groupName(node.attrs.field)}
+            </Choice>
+          ))}
+          {ownGroups.map((spec) => {
+            const [name, period] = spec.split(":");
+            return (
+              <div key={name} className="md-own-group">
+                <Choice checked onClick={() => toggleGroup(spec)}>
+                  {fields[name]?.string ?? name}
+                </Choice>
+                {isDate(fields[name]) ? (
+                  <Select
+                    block={false}
+                    aria-label={`Period of ${fields[name]?.string ?? name}`}
+                    value={period ?? "day"}
+                    options={PERIODS}
+                    onChange={(next) => next && changeGroups((specs) => specs.map((s) => (s === spec ? `${name}:${next}` : s)))}
+                  />
+                ) : null}
+              </div>
+            );
+          })}
+          {groupable.length ? (
+            <div className="md-custom-group">
+              <Select
+                aria-label="Custom group"
+                value={null}
+                placeholder="Custom group…"
+                options={groupable.filter(({ value }) => !activeGroups.some((spec) => spec.split(":")[0] === value))}
+                onChange={(name) => name && changeGroups((specs) => [...specs, defaultSpec(fields, name)])}
+              />
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+      {favorites ? (
+        <FavoritesPanel
+          favorites={favorites}
+          active={activeFavorite}
+          onApply={(favorite) =>
+            setFacets((all) =>
+              all.some((f) => f.kind === "favorite" && f.favorite.id === favorite.id) ? [] : [{ kind: "favorite", favorite }],
+            )
+          }
+          current={() => current.current}
+          onSave={(favorite) => setFacets([{ kind: "favorite", favorite }])}
+        />
+      ) : null}
+    </>
+  );
+  const trigger = (
+    <button type="button" className="md-icon-button" aria-label="Filters and grouping" title="Filters and grouping">
+      <FilterIcon />
+    </button>
+  );
   return (
     <div className="md-search" role="search">
       <div className="md-searchbox md-glass md-capsule">
@@ -265,10 +361,25 @@ export function SearchView({ arch, fields, scope, defaults = [], onChange, favor
           }}
         />
         {hasPanel ? (
+          phone ? (
+            <Dialog
+              variant="bottom"
+              className="md-search-sheet"
+              title="Filters and grouping"
+              open={panel}
+              onOpenChange={setPanel}
+              trigger={trigger}
+              actions={
+                <Button variant="primary" onClick={() => setPanel(false)}>
+                  Show the results
+                </Button>
+              }
+            >
+              {content}
+            </Dialog>
+          ) : (
           <Popover.Root open={panel} onOpenChange={setPanel}>
-            <Popover.Trigger className="md-icon-button" aria-label="Filters and grouping" title="Filters and grouping">
-              <FilterIcon />
-            </Popover.Trigger>
+            <Popover.Trigger asChild>{trigger}</Popover.Trigger>
             <Popover.Portal>
               <Popover.Content
                 className="md-glass md-glass-float md-search-panel"
@@ -281,95 +392,11 @@ export function SearchView({ arch, fields, scope, defaults = [], onChange, favor
                   if (document.activeElement && document.activeElement !== document.body) event.preventDefault();
                 }}
               >
-                {filters.length || filterable ? (
-                  <div className="md-search-column">
-                    <h4>
-                      <FilterIcon size={16} /> Filters
-                    </h4>
-                    {filters.map((item, i) => (
-                      <div key={item.node.attrs.name}>
-                        {i > 0 && filters[i - 1].group !== item.group ? <hr /> : null}
-                        <Choice checked={isActiveFilter(item.node.attrs.name)} onClick={() => toggleFilter(item)}>
-                          {item.node.attrs.string}
-                        </Choice>
-                      </div>
-                    ))}
-                    {filterable ? (
-                      <>
-                        {filters.length ? <hr /> : null}
-                        <button
-                          type="button"
-                          className="md-search-choice"
-                          onClick={() => {
-                            setPanel(false);
-                            setEditing({ facet: null });
-                          }}
-                        >
-                          <span className="md-search-check" aria-hidden="true">
-                            <PlusIcon size={16} />
-                          </span>
-                          <span className="md-search-choice-label">Custom filter…</span>
-                        </button>
-                      </>
-                    ) : null}
-                  </div>
-                ) : null}
-                {groupBys.length || groupable.length ? (
-                  <div className="md-search-column">
-                    <h4>Group by</h4>
-                    {groupBys.map((node) => (
-                      <Choice key={node.attrs.name} checked={activeGroups.includes(node.attrs.field)} onClick={() => toggleGroup(node.attrs.field)}>
-                        {groupName(node.attrs.field)}
-                      </Choice>
-                    ))}
-                    {ownGroups.map((spec) => {
-                      const [name, period] = spec.split(":");
-                      return (
-                        <div key={name} className="md-own-group">
-                          <Choice checked onClick={() => toggleGroup(spec)}>
-                            {fields[name]?.string ?? name}
-                          </Choice>
-                          {isDate(fields[name]) ? (
-                            <Select
-                              block={false}
-                              aria-label={`Period of ${fields[name]?.string ?? name}`}
-                              value={period ?? "day"}
-                              options={PERIODS}
-                              onChange={(next) => next && changeGroups((specs) => specs.map((s) => (s === spec ? `${name}:${next}` : s)))}
-                            />
-                          ) : null}
-                        </div>
-                      );
-                    })}
-                    {groupable.length ? (
-                      <div className="md-custom-group">
-                        <Select
-                          aria-label="Custom group"
-                          value={null}
-                          placeholder="Custom group…"
-                          options={groupable.filter(({ value }) => !activeGroups.some((spec) => spec.split(":")[0] === value))}
-                          onChange={(name) => name && changeGroups((specs) => [...specs, defaultSpec(fields, name)])}
-                        />
-                      </div>
-                    ) : null}
-                  </div>
-                ) : null}
-                {favorites ? (
-                  <FavoritesPanel
-                    favorites={favorites}
-                    active={activeFavorite}
-                    onApply={(favorite) =>
-                      setFacets((all) =>
-                        all.some((f) => f.kind === "favorite" && f.favorite.id === favorite.id) ? [] : [{ kind: "favorite", favorite }],
-                      )
-                    }
-                    current={() => current.current}
-                    onSave={(favorite) => setFacets([{ kind: "favorite", favorite }])}
-                  />
-                ) : null}
+                {content}
               </Popover.Content>
             </Popover.Portal>
           </Popover.Root>
+          )
         ) : null}
       </div>
       {editing ? (

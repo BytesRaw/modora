@@ -46,6 +46,10 @@ The AI providers (modora.ai) and the file store in a bucket (modora.tools.bucket
 requests with httpx2 (https://pypi.org/project/httpx2/, BSD-3-Clause), the maintained successor
 of httpx.
 
+Notifications to devices (modora.tools.webpush) are encrypted and signed with cryptography
+(https://github.com/pyca/cryptography, Apache-2.0 or BSD-3-Clause), whose wheels include OpenSSL
+(Apache-2.0).
+
 The assistant reads the text of PDF attachments with pypdf (https://pypi.org/project/pypdf/,
 BSD-3-Clause).
 

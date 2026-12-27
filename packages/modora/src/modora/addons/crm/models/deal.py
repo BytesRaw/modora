@@ -619,8 +619,8 @@ class CrmDeal(models.Model):
                         ui.field("contact_id", widget="many2one_avatar",
                                  options={"image": "image"},
                                  context="{'default_parent_id': organization_id}"),
-                        ui.field("contact_email", invisible="not contact_id"),
-                        ui.field("contact_phone", invisible="not contact_id"),
+                        ui.field("contact_email", widget="email", invisible="not contact_id"),
+                        ui.field("contact_phone", widget="phone", invisible="not contact_id"),
                         name="who",
                     ),
                     ui.group(

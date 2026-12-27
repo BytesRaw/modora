@@ -32,6 +32,7 @@ classifiers = [
 dependencies = [
     "argon2-cffi>=23.1",
     "babel>=2.16",
+    "cryptography>=45",
     "granian>=2.5",
     "httpx2>=2.16",
     "lxml>=6.0",

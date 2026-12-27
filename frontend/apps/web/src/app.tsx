@@ -15,6 +15,7 @@ import {
   loadAction,
   loadMenus,
   loadSession,
+  RpcError,
   logout,
   type Menu,
   menuRef,
@@ -28,10 +29,6 @@ import {
   type Step,
   SessionProvider,
   ShellSlotsContext,
-  type Glass,
-  type Theme,
-  updatePreferences,
-  useRefreshSession,
   useSession,
   viewTypes,
   recordsChanged,
@@ -54,6 +51,7 @@ import {
 } from "@tanstack/react-router";
 import {
   type ComponentType,
+  Fragment,
   lazy,
   type ReactNode,
   Suspense,
@@ -69,16 +67,21 @@ import {
   AppsIcon,
   ChevronRightIcon,
   cx,
+  Dialog,
+  DownloadIcon,
   Logo,
   LogoutIcon,
   MoonIcon,
   MoreIcon,
+  openSheets,
+  useOpenSheet,
   Popover,
   prefersReducedMotion,
   SegmentedControl,
   SettingsIcon,
   SidebarIcon,
   SunIcon,
+  usePhone,
   UserIcon,
   ViewSkeleton,
 } from "@modora/ui";
@@ -86,12 +89,17 @@ import { AppIcon, Avatar } from "./avatar";
 import { CompanySwitcher } from "./companies";
 import { Inbox } from "./inbox";
 import { ConfirmIdentity } from "./confirm-identity";
-import { DiscussButton, DiscussLive, DiscussPanel, useDiscussOpen } from "./discuss";
-import { OraButton, OraPanel, useOraOpen } from "./ora";
+import { closeChat, DiscussButton, DiscussLive, DiscussPanel, useDiscussOpen } from "./discuss";
+import { OraButton, OraPanel, setState as setOra, useOraOpen } from "./ora";
 import { Login } from "./login";
 import { Palette } from "./palette";
 import { MenuLink, newScreenId, routeOf, screenIds } from "./trail";
-import { applyGlass, applyTheme, readFlag, switchTheme, writeFlag } from "./theme";
+import { GLASSES, THEMES, useNight, usePreferences } from "./preferences";
+import { applyGlass, applyTheme, readFlag, writeFlag } from "./theme";
+import { AppNotices, Unreachable } from "./notices";
+import { keepDevice } from "./push";
+import { startApp, useInstall, useOnline } from "./pwa";
+import { You } from "./you";
 
 interface ActionSearch {
   /** The view type of the last action, when not its first one. */
@@ -126,6 +134,13 @@ declare module "@tanstack/react-router" {
   }
 }
 
+startApp((url) => {
+  const { pathname, searchParams } = new URL(url, window.location.origin);
+  // what waits for an approval is in Ora's panel, on whatever screen the user is
+  if (searchParams.get("ora") === "open") setOra({ open: true });
+  else void router.navigate({ to: pathname, search: Object.fromEntries(searchParams) } as never);
+});
+
 /** Load the prebuilt widget modules of installed addons before the first view renders. */
 async function loadAssets(session: SessionInfo) {
   await Promise.all(
@@ -137,6 +152,7 @@ async function loadAssets(session: SessionInfo) {
 
 export function App() {
   const [session, setSession] = useState<SessionInfo | null | undefined>(undefined);
+  const [unreachable, setUnreachable] = useState(false);
   const start = useCallback(async (info: SessionInfo | null) => {
     if (info) {
       rememberScreensOf(`${connection.database ?? ""}:${info.uid}`);
@@ -145,6 +161,7 @@ export function App() {
       await loadAssets(info);
     }
     setSession(info);
+    if (info) keepDevice(info).catch(() => undefined); // it is tried again at the next start
   }, []);
   const refresh = useCallback(async () => {
     const info = await loadSession();
@@ -154,11 +171,22 @@ export function App() {
     }
     setSession(info);
   }, []);
-  useEffect(() => {
-    loadSession().then(start, () => setSession(null));
+  const begin = useCallback(() => {
+    setUnreachable(false);
+    // an answer that is an error leads to the login page; no answer does not sign anybody out
+    loadSession().then(start, (error) => (error instanceof RpcError && error.status < 500 ? setSession(null) : setUnreachable(true)));
   }, [start]);
+  useEffect(begin, [begin]);
+  const online = useOnline();
+  useEffect(() => {
+    if (!unreachable) return;
+    if (!online) return;
+    const timer = setTimeout(begin, 5_000); // the server may be starting
+    return () => clearTimeout(timer);
+  }, [unreachable, online, begin]);
   const onLoginPage = window.location.pathname === "/web/login";
   const linkToken = onLoginPage && new URLSearchParams(window.location.search).has("token");
+  if (unreachable) return <Unreachable onRetry={begin} />;
   if (session === undefined) return <div className="md-loading">Loading…</div>;
   if (session === null || linkToken) {
     return (
@@ -170,14 +198,67 @@ export function App() {
       />
     );
   }
+  if (new URLSearchParams(window.location.search).get("ora") === "open") {
+    setOra({ open: true }); // a notification opened Modora
+    window.history.replaceState(null, "", window.location.pathname);
+  }
   if (onLoginPage) window.history.replaceState(null, "", "/web");
   return (
     <SessionProvider value={session} refresh={refresh}>
       <DiscussLive onOpen={openRoom} />
       <ConfirmIdentity />
+      <BackClosesSheets />
+      <AppNotices />
       <RouterProvider router={router} context={{}} />
     </SessionProvider>
   );
+}
+
+/** While a sheet is open on a phone, the browser's back closes it and stays on the page.
+ *
+ * Back can only be answered while it stays within this document: on the page it was opened with,
+ * the first sheet puts the page into the history once more, and going back past that second
+ * entry goes on to the page before it. */
+function BackClosesSheets() {
+  useEffect(() => {
+    const { history } = router;
+    const first = history.location.state.__TSR_index;
+    let repeated = false;
+    const unsubscribe = history.subscribe(({ location, action }) => {
+      if (action.type !== "BACK" || !repeated || location.state.__TSR_index !== first) return;
+      repeated = false;
+      window.history.back();
+    });
+    let release: (() => void) | undefined;
+    const follow = () => {
+      if (!openSheets.count()) {
+        release?.();
+        release = undefined;
+      } else {
+        const { href, state } = history.location;
+        if (state.__TSR_index === first) {
+          repeated = true;
+          history.push(href, { ...state, repeats: state.repeats ?? state.__TSR_key });
+        }
+        release ??= history.block({
+          enableBeforeUnload: false,
+          blockerFn: ({ action }) => {
+            if (action !== "BACK" || !openSheets.count()) return false;
+            openSheets.closeTop();
+            return true;
+          },
+        });
+      }
+    };
+    follow();
+    const stop = openSheets.subscribe(follow);
+    return () => {
+      stop();
+      unsubscribe();
+      release?.();
+    };
+  }, []);
+  return null;
 }
 
 const openRoom = (room: number, message?: number) =>
@@ -277,7 +358,56 @@ function holds(menu: Menu, active?: number): boolean {
   return menu.id === active || menu.children.some((child) => holds(child, active));
 }
 
-/** Phones: the app's first menus in a bar at the bottom; "Menu" opens the whole sidebar. */
+/** Every menu of the app, and the way to the others, in a sheet from the bottom. */
+function MenuSheet({ app, active, open, onOpenChange }: { app?: Menu; active?: number; open: boolean; onOpenChange: (open: boolean) => void }) {
+  const { studio } = useSession();
+  const close = () => onOpenChange(false);
+  return (
+    <Dialog variant="bottom" className="md-menus" open={open} onOpenChange={onOpenChange} title={app?.name ?? "Menu"}>
+      {app?.children.length ? (
+        <nav className="md-sidenav" aria-label="Menu">
+          <SideItems menus={app.children} active={active} onPick={close} />
+        </nav>
+      ) : null}
+      <div className="md-menus-foot">
+        <Link to="/web" className="md-sidenav-link" onClick={close}>
+          <AppsIcon /> All apps
+        </Link>
+        {app && studio && !studioOff() ? (
+          <MenuLink target="arrange-menus" className="md-sidenav-link" onClick={close}>
+            <SettingsIcon /> Arrange the menus
+          </MenuLink>
+        ) : null}
+      </div>
+    </Dialog>
+  );
+}
+
+/** Phones: the app's first menus in a bar at the bottom, and the button for all of them. What
+ * the page puts into `actionsRef` (the actions of a record, or of the chosen ones) takes the
+ * place of the menus; their button stays. */
+function PhoneBar({ app, active, actionsRef }: { app?: Menu; active?: number; actionsRef: (element: HTMLElement | null) => void }) {
+  const [menus, setMenus] = useState(false);
+  const shown = (app?.children ?? []).filter((menu) => menuTarget(menu) && !menu.children.length).slice(0, 3);
+  return (
+    <>
+      <nav className="md-bottombar md-phonebar md-glass md-capsule" aria-label="Sections">
+        <div className="md-phonebar-actions" ref={actionsRef} />
+        {shown.map((menu) => (
+          <MenuLink key={menu.id} target={menuTarget(menu)} className="md-bottombar-link" aria-current={holds(menu, active) ? "page" : undefined}>
+            <span>{menu.name}</span>
+          </MenuLink>
+        ))}
+        <button type="button" className="md-icon-button md-phonebar-menu" aria-label="Menu" aria-haspopup="dialog" aria-expanded={menus} onClick={() => setMenus(true)}>
+          <SidebarIcon />
+        </button>
+      </nav>
+      <MenuSheet app={app} active={active} open={menus} onOpenChange={setMenus} />
+    </>
+  );
+}
+
+/** Narrow screens: the app's first menus in a bar at the bottom; "Menu" opens the whole sidebar. */
 function BottomBar({ app, active, onMenu }: { app: Menu; active?: number; onMenu: () => void }) {
   const entries = app.children.filter((menu) => menuTarget(menu));
   const many = entries.length > 3 || entries.some((menu) => menu.children.length > 0);
@@ -305,60 +435,6 @@ function BottomBar({ app, active, onMenu }: { app: Menu; active?: number; onMenu
 
 // ------------------------------------------------------------------ top bar
 
-const THEMES: { value: Theme; label: string }[] = [
-  { value: "system", label: "System" },
-  { value: "light", label: "Light" },
-  { value: "dark", label: "Dark" },
-];
-
-const GLASSES: { value: Glass; label: string }[] = [
-  { value: "clear", label: "Clear" },
-  { value: "tinted", label: "Tinted" },
-];
-
-/** Change and save the theme and the glass; the change shows at once and is undone when
- * saving fails. */
-function usePreferences() {
-  const session = useSession();
-  const refresh = useRefreshSession();
-  const setTheme = async (theme: Theme) => {
-    const previous = session.theme ?? "system";
-    const shown = switchTheme(theme);
-    try {
-      await updatePreferences({ theme });
-      await shown;
-      await refresh();
-    } catch (error) {
-      applyTheme(previous);
-      console.error("could not save the theme", error);
-    }
-  };
-  const setGlass = async (glass: Glass) => {
-    const previous = session.glass ?? "clear";
-    applyGlass(glass);
-    try {
-      await updatePreferences({ glass });
-      await refresh();
-    } catch (error) {
-      applyGlass(previous);
-      console.error("could not save the glass", error);
-    }
-  };
-  return { setTheme, setGlass };
-}
-
-/** Whether the dark theme shows now (`data-night` on <html>, whichever way it was chosen). */
-function useNight(): boolean {
-  return useSyncExternalStore(
-    (notify) => {
-      const observer = new MutationObserver(notify);
-      observer.observe(document.documentElement, { attributes: true, attributeFilter: ["data-night"] });
-      return () => observer.disconnect();
-    },
-    () => document.documentElement.hasAttribute("data-night"),
-  );
-}
-
 /** The sun by day, the moon by night: one click turns to the other. */
 function ThemeButton() {
   const night = useNight();
@@ -381,6 +457,7 @@ function ThemeButton() {
 
 function UserMenu() {
   const session = useSession();
+  const install = useInstall();
   const { setTheme, setGlass } = usePreferences();
   const [open, setOpen] = useState(false);
   const [profile, setProfile] = useState(false);
@@ -440,6 +517,11 @@ function UserMenu() {
           >
             <UserIcon /> My profile
           </button>
+          {install && install !== "share" ? (
+            <button type="button" className="md-user-link" onClick={install}>
+              <DownloadIcon /> Install the app
+            </button>
+          ) : null}
           <button
             type="button"
             className="md-user-link"
@@ -489,9 +571,14 @@ function Topbar({
   const showApp = app && !named && !(path.length > 1 && leaf.name === app.name);
   const hasMail = useSession().modules.includes("mail");
   const menus = useMenus();
+  const phone = usePhone();
+  // one capsule on a phone, two with the page's search between them on wider screens
+  const Line = phone ? "div" : Fragment;
+  const capsule = phone ? "" : " md-glass md-capsule";
   return (
     <header className="md-navbar">
-      <div className="md-where md-glass md-capsule">
+      <Line {...(phone ? { className: "md-topline md-glass md-capsule" } : {})}>
+      <div className={`md-where${capsule}`}>
         {onToggleSidebar ? (
           <button
             type="button"
@@ -503,7 +590,7 @@ function Topbar({
             <SidebarIcon />
           </button>
         ) : null}
-        <Link to="/web" className="md-icon-button" aria-label="Apps" title="All apps">
+        <Link to="/web" className="md-icon-button md-apps" aria-label="Apps" title="All apps">
           <AppsIcon />
         </Link>
         <div className="md-trail">
@@ -523,16 +610,24 @@ function Topbar({
           <span className="md-trail-slot" ref={crumbsRef} />
         </div>
       </div>
-      <div className="md-navbar-search" ref={searchRef} />
-      <div className="md-navbar-tools md-glass md-capsule">
-        <CompanySwitcher />
+      {phone ? null : <div className="md-navbar-search" ref={searchRef} />}
+      <div className={`md-navbar-tools${capsule}`}>
+        {phone ? null : <CompanySwitcher />}
         <Palette menus={menus.data ?? NO_MENUS} />
-        <OraButton />
-        <DiscussButton here={wide} />
-        <ThemeButton />
-        {hasMail ? <Inbox /> : null}
-        <UserMenu />
+        {phone ? (
+          <You inChat={wide} />
+        ) : (
+          <>
+            <OraButton />
+            <DiscussButton here={wide} />
+            <ThemeButton />
+            {hasMail ? <Inbox /> : null}
+            <UserMenu />
+          </>
+        )}
       </div>
+      </Line>
+      {phone ? <div className="md-navbar-search" ref={searchRef} /> : null}
     </header>
   );
 }
@@ -628,10 +723,15 @@ function Shell({
   const [drawer, setDrawer] = useState(false);
   const [crumbs, setCrumbs] = useState<HTMLElement | null>(null);
   const [search, setSearch] = useState<HTMLElement | null>(null);
-  const slots = useMemo(() => ({ crumbs, search }), [crumbs, search]);
+  const [actions, setActions] = useState<HTMLElement | null>(null);
+  const slots = useMemo(() => ({ crumbs, search, actions }), [crumbs, search, actions]);
+  const phone = usePhone();
   const main = useRef<HTMLElement>(null);
   const ora = useOraOpen();
   const discuss = useDiscussOpen() && !chat;
+  // on a phone these fill the screen, and back closes them
+  useOpenSheet(phone && ora, () => setOra({ open: false }));
+  useOpenSheet(phone && discuss, () => closeChat());
   const toggleSidebar = () => {
     if (narrow()) setDrawer(!drawer);
     else {
@@ -675,12 +775,16 @@ function Shell({
           crumbsRef={setCrumbs}
           searchRef={setSearch}
         />
-        {app && hasSidebar ? <Sidebar app={app} active={active} onPick={() => setDrawer(false)} /> : null}
+        {app && hasSidebar && !phone ? <Sidebar app={app} active={active} onPick={() => setDrawer(false)} /> : null}
         {drawer ? <div className="md-shell-scrim" aria-hidden="true" onClick={() => setDrawer(false)} /> : null}
         <main ref={main} className={cx("md-main", home && "md-home-main", chat && "md-fill-main")}>
           {children}
         </main>
-        {app && hasSidebar ? <BottomBar app={app} active={active} onMenu={() => setDrawer(true)} /> : null}
+        {phone && !home ? (
+          <PhoneBar app={app} active={active} actionsRef={setActions} />
+        ) : app && hasSidebar ? (
+          <BottomBar app={app} active={active} onMenu={() => setDrawer(true)} />
+        ) : null}
         <OraPanel />
         {chat ? null : <DiscussPanel />}
       </div>

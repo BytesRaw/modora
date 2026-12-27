@@ -55,6 +55,30 @@ class DiscussMessage(models.Model):
     _pinned_idx = models.Index("room_id", "pinned_date", where="pinned_date IS NOT NULL")
     _date_idx = models.Index("date")
 
+    # ------------------------------------------------------------ devices
+    @api.private
+    def _push(self, user_ids: list[int]) -> int:
+        """Tell the devices of these people of a direct chat who did not read it yet (a job)."""
+        message = self.sudo().exists()
+        if not message or message.deleted_date:
+            return 0
+        room = message.room_id
+        waiting = self.env["discuss.member"].sudo().search_read(
+            [("room_id", "=", room.id), ("user_id", "in", user_ids), ("muted", "=", False),
+             "|", ("last_read_id", "=", False), ("last_read_id", "<", message.id)],
+            ["user_id"],
+        )  # fmt: skip
+        author = message.author_id.name or "Someone"
+        text = (message.text or "").strip() or ", ".join(message.attachment_ids.mapped("name"))
+        return self.env["mail.device"]._send(
+            {
+                "user_id": row["user_id"], "kind": "direct", "tag": f"discuss-{message.id}",
+                "who": f"{author} wrote to you", "title": author, "body": text or "sent something",
+                "url": f"/web/discuss/{room.id}?message={message.id}",
+            }
+            for row in waiting
+        )  # fmt: skip
+
     # ------------------------------------------------------------ reading
     @api.private
     def _payload(self) -> list[dict[str, Any]]:

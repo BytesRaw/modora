@@ -5,7 +5,9 @@
 
 import { type KeyboardEvent, useRef } from "react";
 import { cx } from "./cx";
-import { CheckIcon, StarIcon } from "./icons";
+import { CheckIcon, ChevronDownIcon, StarIcon } from "./icons";
+import { usePhone } from "./media";
+import { Menu } from "./overlay";
 import { moveIndex } from "./segmented";
 
 /** Named colours of pills, tags and activity kinds; a number picks one by index. */
@@ -52,10 +54,29 @@ export interface StatusStepsProps {
 }
 
 /** The steps of a record: those before the current one are done (a check), the current one
- * is marked and named as current for screen readers. */
+ * is marked and named as current for screen readers. On a phone the current step, and the others
+ * in a menu when they can be picked. */
 export function StatusSteps({ label, steps, value, onChange, disabled = false }: StatusStepsProps) {
   const current = steps.findIndex((step) => step.value === value);
   const list = useRef<HTMLOListElement>(null);
+  const phone = usePhone();
+  if (phone) {
+    const pill = <StatusPill label={steps[current]?.label ?? "None"} tone={current < 0 ? "grey" : "indigo"} />;
+    if (!onChange) return <span className="md-step-now" role="group" aria-label={label}>{pill}</span>;
+    return (
+      <Menu
+        label={label}
+        align="start"
+        trigger={
+          <button type="button" className="md-step-now md-step-pick" aria-label={`${label}: ${steps[current]?.label ?? "none"}`} disabled={disabled}>
+            {pill}
+            <ChevronDownIcon size={18} />
+          </button>
+        }
+        entries={[{ type: "radio", value: value ?? "", options: steps.filter((step) => !step.disabled).map((step) => ({ value: step.value, label: step.label })), onChange }]}
+      />
+    );
+  }
   const onKeyDown = (event: KeyboardEvent) => {
     if (!onChange) return;
     const focused = steps.findIndex((step) => step.value === (document.activeElement as HTMLElement)?.dataset.step);

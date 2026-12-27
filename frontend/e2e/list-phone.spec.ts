@@ -19,9 +19,10 @@ test.beforeEach(async ({ page }) => {
 /** The card fills the list, its name can be read, and nothing scrolls sideways. */
 async function fills(page: Page, card: Locator) {
   await expect(card).toBeVisible();
-  const [list, box, name] = [await page.locator(".md-list").first().boundingBox(), await card.boundingBox(), await card.locator("td").nth(1).boundingBox()];
+  const title = card.locator('td[data-part="title"]');
+  const [list, box] = [await page.locator(".md-list").first().boundingBox(), await card.boundingBox()];
   expect(box!.width).toBeGreaterThan(list!.width - 4);
-  expect(name!.width).toBeGreaterThan(250);
+  expect(await title.evaluate((cell) => cell.scrollWidth - cell.clientWidth)).toBeLessThanOrEqual(1);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
 }
 
@@ -44,8 +45,8 @@ test("the cards of a list with totals show their fields, and the totals say of w
   }
 
   // a card opens its record
-  await page.locator("tr.md-record").first().locator("td").nth(1).tap();
-  await expect(page.locator(".md-form-title")).toBeVisible();
+  await page.locator("tr.md-record").first().tap();
+  await expect(page.locator(".md-form-line")).toBeVisible();
 });
 
 test("the cards in a group and the words of an empty list have the same width", async ({ page }) => {

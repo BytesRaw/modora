@@ -2,6 +2,7 @@
 /** The logged-in user: session info, login and logout (`/web/session/*`). */
 
 import { createContext, type ReactNode, useContext } from "react";
+import { forgetUser, runSignOut } from "./device";
 import { sendWaitingErrors } from "./errors";
 import { forgetScreens } from "./memory";
 import { call, connection, jsonRequest, RpcError } from "./rpc";
@@ -217,10 +218,13 @@ export async function registerPasskey(name: string): Promise<{ id: number; name:
   });
 }
 
+/** End the session; nothing about the user stays on the device. */
 export async function logout(): Promise<void> {
+  await runSignOut();
   await jsonRequest("/web/session/logout", {});
   connection.csrfToken = "";
   forgetScreens();
+  await forgetUser();
 }
 
 export async function listDatabases(): Promise<string[]> {

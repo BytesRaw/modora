@@ -917,6 +917,21 @@ mail.cadence.step
   crm.group_team                   r
   locale.group_multi_currency      -
   studio.group_studio              r
+mail.device
+  (no group)                       -
+  ai.group_manager                 -
+  ai.group_user                    -
+  base.group_admin                 rd
+  base.group_public                -
+  base.group_script                rd: [('user_id', '=', uid)]
+  base.group_user                  rd: [('user_id', '=', uid)]
+  crm.group_all                    rd: [('user_id', '=', uid)]
+  crm.group_manager                rd: [('user_id', '=', uid)]
+  crm.group_own                    rd: [('user_id', '=', uid)]
+  crm.group_team                   rd: [('user_id', '=', uid)]
+  locale.group_multi_currency      -
+  studio.group_studio              rd: [('user_id', '=', uid)]
+  hidden fields                    auth (private), endpoint (private), p256dh (private)
 mail.follower
   (no group)                       -
   ai.group_manager                 -

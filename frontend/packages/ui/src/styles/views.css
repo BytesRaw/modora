@@ -728,125 +728,6 @@
   }
 }
 
-/* phones: rows as cards (the first column bold, the others below it) */
-@media (max-width: 600px) {
-  /* the top bar's trail keeps the last step back and where the user is */
-  .md-trail .md-breadcrumbs > :nth-last-child(n + 4) {
-    display: none;
-  }
-  .md-trail .md-crumb {
-    max-width: 7em;
-  }
-  .md-control-panel {
-    margin-bottom: 8px;
-  }
-  /* the pager, the columns and four or more views do not fit in one line */
-  .md-control-end {
-    flex-wrap: wrap;
-    justify-content: flex-end;
-  }
-  .md-control-pager {
-    white-space: nowrap;
-  }
-  /* one page: nothing to step through */
-  .md-control-pager:not(:has(.md-pager-step:enabled)) .md-pager-step {
-    display: none;
-  }
-  .md-facets {
-    max-width: 55%;
-  }
-  .md-list .md-table thead {
-    display: none;
-  }
-  /* no columns: the cells of the totals would keep them, and a card would get the first one */
-  .md-list .md-table,
-  .md-list .md-table tbody,
-  .md-list .md-table tfoot,
-  .md-list .md-table tr:not(.md-record),
-  .md-list .md-table .md-empty {
-    display: block;
-  }
-  .md-list .md-table .md-empty {
-    width: auto;
-  }
-  /* the totals: one a line, with the name of its column */
-  .md-list .md-table tfoot tr {
-    padding: 8px 6px 8px 54px;
-    border-top: 1px solid var(--md-line-strong);
-  }
-  .md-list .md-table tfoot td {
-    display: none;
-  }
-  .md-list .md-table tfoot .md-total {
-    height: auto;
-    padding: 2px 0;
-    border: 0;
-  }
-  /* numbers, dates and totals: the name of the column, then the value */
-  .md-list .md-table tfoot .md-total,
-  .md-list .md-record td[data-label]:not([data-empty], :empty) {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-  }
-  .md-list .md-table td[data-label]::before {
-    content: attr(data-label);
-    overflow: hidden;
-    color: var(--md-muted);
-    font-weight: 400;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .md-list .md-record td[data-label] {
-    font-variant-numeric: tabular-nums;
-  }
-  .md-list .md-record {
-    display: grid;
-    grid-template-columns: 48px minmax(0, 1fr);
-    padding: 8px 0;
-    border-top: 1px solid var(--md-line);
-  }
-  .md-list .md-record td {
-    height: auto;
-    max-width: none;
-    padding: 1px 6px;
-    border: 0;
-    border-radius: 0 !important;
-    background: none !important;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .md-list .md-record td:first-child {
-    grid-row: 1 / span 8;
-    width: auto;
-    padding: 0;
-  }
-  .md-list .md-record td:nth-child(2) {
-    font-weight: 650;
-  }
-  .md-list .md-record td[data-empty],
-  .md-list .md-record td:empty {
-    display: none;
-  }
-  .md-list .md-record td:nth-child(n + 3) {
-    grid-column: 2;
-    color: var(--md-muted);
-    font-size: var(--md-text-sm);
-  }
-  .md-list .md-record.md-selected {
-    border-radius: 16px;
-    background: light-dark(#4f46e51a, #7a74ff33);
-  }
-  .md-list .md-record:hover {
-    background: var(--md-hover);
-  }
-  .md-scroll {
-    max-height: none;
-  }
-}
-
 /* ================================================================ kanban */
 .md-kanban {
   display: grid;
@@ -1053,11 +934,6 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-@media (max-width: 600px) {
-  .md-column {
-    flex-basis: min(300px, 82vw);
-  }
 }
 @media (prefers-reduced-motion: reduce) {
   .md-card-floating,

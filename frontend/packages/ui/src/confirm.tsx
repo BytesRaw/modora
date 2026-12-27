@@ -12,6 +12,8 @@ import { type ComponentType, createContext, type ReactNode, useCallback, useCont
 import { Button } from "./button";
 import { cx } from "./cx";
 import { AlertIcon, type IconProps, InfoIcon, TrashIcon } from "./icons";
+import { usePhone } from "./media";
+import { useOpenSheet } from "./sheets";
 
 export interface ConfirmOptions {
   /** The question: "Delete 3 contacts?". */
@@ -65,6 +67,7 @@ export function ConfirmDialog({ open, onClose, title, message: text, confirmLabe
     setBusy(false);
     onClose(true);
   };
+  useOpenSheet(usePhone() && open, () => busy || close(false));
   return (
     <RadixDialog.Root open={open} onOpenChange={(next) => !next && close(false)}>
       <RadixDialog.Portal>

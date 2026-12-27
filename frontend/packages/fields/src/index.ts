@@ -57,6 +57,8 @@ const builtins: Record<string, (props: FieldProps) => unknown> = {
   script: ScriptField,
   script_versions: ScriptVersionsField,
   email: CharField,
+  phone: CharField,
+  url: CharField,
 };
 
 for (const [name, widget] of Object.entries(builtins)) registry.fields.add(name, widget);

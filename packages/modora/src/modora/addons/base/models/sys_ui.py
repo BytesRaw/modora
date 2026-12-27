@@ -34,8 +34,11 @@ _logger = logging.getLogger(__name__)
 REPORT_FORMATS = {"pdf": "application/pdf", "html": "text/html; charset=utf-8"}
 
 #: First segments of ``/web/...`` addresses that are not client addresses (server routes, and
-#: ``new``, which opens a new record).
-RESERVED_PATHS = frozenset({"static", "content", "session", "database", "upload", "health", "new"})
+#: ``new``, which opens a new record). The client's service worker leaves them to the server.
+RESERVED_PATHS = frozenset({
+    "client", "content", "database", "export", "health", "hooks", "new", "personal-data", "ready",
+    "session", "static", "upload",
+})  # fmt: skip
 _PATH = re.compile(r"[a-z][a-z0-9_-]*")
 _ID_PATH = re.compile(r"action-([0-9]+)")
 _MODEL_PATH = re.compile(r"model-([a-z][a-z0-9_]*(?:\.[a-z0-9_]+)+)")

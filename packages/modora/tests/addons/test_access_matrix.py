@@ -281,6 +281,12 @@ REVIEWED: dict[str, str] = {
     "addons/mail/models/activity.py:MailActivity.action_done": "the record of each activity "
     "of another user is checked readable first",
     "addons/mail/models/activity.py:MailActivity.unlink": "refuses unless assignee or author",
+    "addons/mail/models/device.py:MailDevice.overview": "the caller's own devices and choices, "
+    "and the server's public key",
+    "addons/mail/models/device.py:MailDevice.register": "for the caller only, in the session of "
+    "the request; takes over an address that another user's browser had",
+    "addons/mail/models/device.py:MailDevice.test": "filters to the caller's own devices",
+    "addons/mail/models/device.py:MailDevice.unregister": "the caller's own devices only",
     "addons/mail/models/inbox.py:MailInbox.load": "the caller's own items only",
     "addons/mail/models/inbox.py:MailInbox.unread_count": "the caller's own items only",
     "addons/mail/models/inbox.py:MailInbox.mark_read": "filters to the caller's own items",

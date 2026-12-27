@@ -9,6 +9,7 @@ import { ArrowDownIcon, ArrowUpIcon, cx, EmptyState, iconFor, Skeleton } from "@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { type ReactNode, useEffect, useMemo } from "react";
 import { type Aggregate, COUNT, formatMeasure, measure, measuresOf } from "./analysis";
+import { WideTable } from "./analysis-bar";
 import { andDomains, fieldNodes, readSpec } from "./arch";
 import { bound, changeOf, comparedPeriods, lastStart, spanLabel, type Unit } from "./dashboard-data";
 import { Field } from "./field";
@@ -190,7 +191,7 @@ function ListTile({ view, model, fields, models, domain, context, scope, opens, 
   const { records } = query.data;
   if (!records.length) return <EmptyState title="Nothing to show" />;
   return (
-    <div className="md-dash-list">
+    <WideTable className="md-dash-list">
       <table>
         <thead>
           <tr>
@@ -222,7 +223,7 @@ function ListTile({ view, model, fields, models, domain, context, scope, opens, 
           ))}
         </tbody>
       </table>
-    </div>
+    </WideTable>
   );
 }
 

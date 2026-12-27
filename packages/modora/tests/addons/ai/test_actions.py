@@ -366,7 +366,8 @@ def test_ora_installs_an_app_and_goes_on(install_modules):
 #: What the web client calls that Ora does with another tool, or the client alone needs.
 ELSEWHERE = {
     "ai.chat": "talking to Ora",
-    "auth.passkey": "own hands", "auth.user.change_password": "own hands",
+    "mail.device": "own hands", "auth.passkey": "own hands",
+    "auth.user.change_password": "own hands",
     "auth.user.totp_begin": "own hands", "auth.user.totp_disable": "own hands",
     "auth.user.totp_enable": "own hands", "sys.script.try_code": "own hands",
     "discuss.message.cards": "client", "discuss.room.can_mention": "client",

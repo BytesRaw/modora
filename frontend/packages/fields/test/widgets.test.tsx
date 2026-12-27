@@ -237,3 +237,28 @@ test("code: what is typed right after an indented line comes after it", () => {
   fireEvent.change(area, { target: { value: `${line}\nlog(1)` } });
   expect(area.value).toBe(`${line}\nlog(1)`);
 });
+
+describe("phone numbers and sites", () => {
+  test("a field asks for its keyboard and keeps what is typed", () => {
+    const onChange = show(field("char"), "", { widget: "phone" });
+    const input = screen.getByRole("textbox", { name: "Value" });
+    expect([input.getAttribute("type"), input.getAttribute("inputmode")]).toEqual(["tel", "tel"]);
+    type("+33 1 23");
+    expect(onChange).toHaveBeenCalledWith("+33 1 23");
+  });
+
+  test.each([
+    ["phone", "+33 (0)1 23", "tel:+33(0)123".replace(/[()]/g, "")],
+    ["email", "a@example.com", "mailto:a@example.com"],
+    ["url", "example.com/x", "https://example.com/x"],
+    ["url", "http://example.com", "http://example.com"],
+  ])("%s %s links when it is read-only", (widget, value, address) => {
+    show(field("char"), value, { widget, readonly: true });
+    expect(screen.getByRole("link").getAttribute("href")).toBe(address);
+  });
+
+  test("nothing but a site is a link", () => {
+    show(field("char"), "javascript:alert(1)", { widget: "url", readonly: true });
+    expect(screen.queryByRole("link")).toBeNull();
+  });
+});

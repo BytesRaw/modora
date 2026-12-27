@@ -2,6 +2,7 @@
 """Models of the ``discuss`` addon."""
 
 from modora.addons.discuss.models.bus import SysBusRooms
+from modora.addons.discuss.models.device import MailDeviceDiscuss
 from modora.addons.discuss.models.member import DiscussMember
 from modora.addons.discuss.models.message import DiscussMessage, DiscussReaction, DiscussReference
 from modora.addons.discuss.models.room import DiscussRoom
@@ -13,6 +14,7 @@ __all__ = [
     "DiscussReaction",
     "DiscussReference",
     "DiscussRoom",
+    "MailDeviceDiscuss",
     "SysBusRooms",
     "SysSettingsDiscuss",
 ]

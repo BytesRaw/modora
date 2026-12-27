@@ -2,12 +2,13 @@
 /** The kanban view interpreter: cards from the view's nodes, in columns when grouped. A card
  * moves to another column by mouse (drag), by touch (press and hold, then drag) and by
  * keyboard (Space lifts it, the arrow keys choose the column, Space drops, Escape cancels);
- * the lifted card follows the pointer and the target column is marked. */
+ * the lifted card follows the pointer and the target column is marked. A phone shows one column at
+ * a time, the names of all above it, and moves cards from their menu too. */
 
 import { type Access, type ArchNode, call, type Fields, today, useKeptScroll, useSession, useUserSetting } from "@modora/core";
 import { evalFlag, type Scope } from "@modora/expr";
 import { formatNumber, normalize } from "@modora/fields";
-import { Button, ChevronLeftIcon, ChevronRightIcon, cx, PlusIcon, SkeletonCards, toneForState, useToast } from "@modora/ui";
+import { Button, ChevronLeftIcon, ChevronRightIcon, cx, Menu, MoreIcon, PlusIcon, SkeletonCards, toneForState, usePhone, useToast } from "@modora/ui";
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   createContext,
@@ -46,6 +47,8 @@ export interface KanbanViewProps {
   onOpen: (id: number, ids: number[]) => void;
   /** Opens the form of a new record with these values. */
   onNew?: (values: Values) => void;
+  /** Phones: what a new record of the column on the screen starts with. */
+  onColumn?: (values: Values | null) => void;
 }
 
 /** A button of a card: it calls its method on the card's record, once at a time. */
@@ -135,6 +138,9 @@ interface Board {
   step: (delta: number) => void;
   drop: () => void;
   cancel: () => void;
+  /** The names of the columns, and moving a card straight to one of them. */
+  names: string[];
+  move: (record: Values, from: number, to: number) => void;
 }
 
 const BoardContext = createContext<Board | null>(null);
@@ -234,7 +240,7 @@ function useCardMoves(record: Values, scope: Scope, column: number | undefined, 
     let holding = false;
     let start: { x: number; y: number } | null = null;
     const onStart = (event: TouchEvent) => {
-      if (event.touches.length !== 1) return;
+      if (event.touches.length !== 1 || (event.target as Element).closest("button, a")) return;
       const touch = event.touches[0];
       start = { x: touch.clientX, y: touch.clientY };
       holding = false;
@@ -337,6 +343,32 @@ function CardShell({
   onOpen: () => void;
 }) {
   const moves = useCardMoves(record, scope, column, onOpen);
+  const board = useContext(BoardContext);
+  const phone = usePhone();
+  const menu =
+    phone && board && moves.enabled && column !== undefined ? (
+      // what is pressed in it is not a press on the card
+      <span className="md-card-menu" onClick={(event) => event.stopPropagation()} onPointerDown={(event) => event.stopPropagation()}>
+        <Menu
+          label={nameOf(record)}
+          trigger={
+            <button type="button" className="md-icon-button" aria-label={`Actions of ${nameOf(record)}`}>
+              <MoreIcon />
+            </button>
+          }
+          entries={[
+            { label: "Open", onSelect: onOpen },
+            {
+              type: "radio",
+              label: "Move to",
+              value: String(column),
+              options: board.names.map((label, i) => ({ value: String(i), label })),
+              onChange: (to) => board.move(record, column, Number(to)),
+            },
+          ]}
+        />
+      </span>
+    ) : null;
   return (
     <article
       ref={moves.element}
@@ -351,6 +383,7 @@ function CardShell({
       onClick={moves.onClick}
     >
       <Card record={record} props={props} scope={scope} />
+      {menu}
     </article>
   );
 }
@@ -472,7 +505,27 @@ export function KanbanView(props: KanbanViewProps) {
 
   const board = useMemo<Board>(() => {
     const labelOf = (index: number | null) => (index === null ? "" : (columnsRef.current[index]?.label ?? ""));
+    const move = async (record: Values, from: number, target: number) => {
+      if (target === from || !columnsRef.current[target]) return setSaid(`${nameOf(record)} stays in ${labelOf(from)}.`);
+      const value = columnsRef.current[target].value;
+      const written = field?.type === "many2one" ? ((value as { id: number } | null)?.id ?? false) : (value ?? false);
+      try {
+        await call(model, "write", { ids: [record.id], args: [{ [name]: written }], context });
+        setSaid(`Moved ${nameOf(record)} to ${labelOf(target)}.`);
+      } catch (err) {
+        // a record rule, or the model, refuses this card: it goes back and says why
+        toast.show({ message: err instanceof Error ? err.message : String(err), tone: "danger" });
+        setSaid(`${nameOf(record)} stays in ${labelOf(from)}.`);
+      } finally {
+        await client.invalidateQueries({ queryKey: ["records", model] });
+      }
+    };
     return {
+      names: columnsRef.current.map((column) => column.label),
+      move: async (record, from, to) => {
+        await move(record, from, to);
+        if (to !== from && columnsRef.current[to]) toast.show({ message: `Moved to ${labelOf(to)}`, tone: "success" });
+      },
       movable,
       lifted,
       lift: (next) => {
@@ -509,28 +562,11 @@ export function KanbanView(props: KanbanViewProps) {
         const current = liftedRef.current;
         setLifted(null);
         if (!current) return;
-        const target = current.over;
-        if (target === null || target === current.from || !columnsRef.current[target]) {
-          setSaid(`${nameOf(current.record)} stays in ${labelOf(current.from)}.`);
-          if (current.by === "keyboard") focusCard(current.record.id);
-          return;
-        }
-        const value = columnsRef.current[target].value;
-        const written = field?.type === "many2one" ? ((value as { id: number } | null)?.id ?? false) : (value ?? false);
-        try {
-          await call(model, "write", { ids: [current.record.id], args: [{ [name]: written }], context });
-          setSaid(`Moved ${nameOf(current.record)} to ${labelOf(target)}.`);
-        } catch (err) {
-          // a record rule, or the model, refuses this card: it goes back and says why
-          toast.show({ message: err instanceof Error ? err.message : String(err), tone: "danger" });
-          setSaid(`${nameOf(current.record)} stays in ${labelOf(current.from)}.`);
-        } finally {
-          await client.invalidateQueries({ queryKey: ["records", model] });
-          if (current.by === "keyboard") focusCard(current.record.id);
-        }
+        await move(current.record, current.from, current.over ?? current.from);
+        if (current.by === "keyboard") focusCard(current.record.id);
       },
     };
-  }, [movable, lifted, client, toast, model, name, field, context]);
+  }, [movable, lifted, client, toast, model, name, field, context, columns]);
 
   // the keyboard's target column comes into view (phones show one column at a time)
   const keyboardOver = lifted?.by === "keyboard" ? lifted.over : null;
@@ -579,6 +615,34 @@ export function KanbanView(props: KanbanViewProps) {
     tick = requestAnimationFrame(scroll);
     return () => cancelAnimationFrame(tick);
   }, [dragging]);
+  // a phone shows one column; swiping, or its name above, goes to another
+  const phone = usePhone();
+  const [shown, setShown] = useState(0);
+  const at = Math.min(shown, Math.max(0, columns.length - 1));
+  const tabs = useRef<HTMLDivElement>(null);
+  const showColumn = (index: number) => {
+    const board = frame.current;
+    const column = board?.querySelector<HTMLElement>(`[data-column="${index}"]`);
+    if (!board || !column) return;
+    const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    board.scrollTo({ left: column.offsetLeft - (board.firstElementChild as HTMLElement).offsetLeft, behavior: reduce ? "auto" : "smooth" });
+  };
+  const follow = () => {
+    const board = frame.current;
+    if (phone && board?.clientWidth) setShown(Math.round(board.scrollLeft / board.clientWidth));
+  };
+  const label = columns[at]?.label;
+  useEffect(() => {
+    if (!phone || label === undefined) return;
+    const tab = tabs.current?.querySelector<HTMLElement>('[aria-current="true"]');
+    if (tab && tabs.current) tabs.current.scrollTo({ left: tab.offsetLeft - (tabs.current.clientWidth - tab.clientWidth) / 2, behavior: "smooth" });
+  }, [phone, label]);
+  const { onColumn } = props;
+  const starts = phone && columns[at] && creatable ? valueOf(columns[at]) : undefined;
+  useEffect(() => {
+    onColumn?.(starts === undefined ? null : { [name]: starts });
+    return () => onColumn?.(null);
+  }, [onColumn, starts, name]);
   const searched = JSON.stringify([domain, groupBy ?? null]);
   const ready = !groupBy || Boolean(groups.data);
   useKeptScroll("board-down", ready, () => frame.current?.closest<HTMLElement>(".md-main") ?? null, searched);
@@ -604,8 +668,22 @@ export function KanbanView(props: KanbanViewProps) {
   }
   return (
     <BoardContext.Provider value={board}>
-      <div ref={frame} className={cx("md-kanban md-kanban-grouped", lifted && "md-kanban-moving")}>
-        {columns.map((column, index) => folded.includes(column.key) ? (
+      {phone && columns.length ? (
+        <>
+          <div ref={tabs} className="md-board-tabs" role="group" aria-label="Columns">
+            {columns.map((column, index) => (
+              <button key={column.key} type="button" aria-current={index === at} className={lifted && lifted.over === index && lifted.over !== lifted.from ? "md-drop" : undefined} onClick={() => showColumn(index)}>
+                {column.label} <b>{column.count}</b>
+              </button>
+            ))}
+          </div>
+          <p className="md-visually-hidden" role="status">
+            {label}: {columns[at]?.count} records
+          </p>
+        </>
+      ) : null}
+      <div ref={frame} className={cx("md-kanban md-kanban-grouped", lifted && "md-kanban-moving")} onScroll={phone ? follow : undefined}>
+        {columns.map((column, index) => !phone && folded.includes(column.key) ? (
           <section
             key={column.key}
             className={cx("md-column md-column-folded", lifted && lifted.over === index && lifted.over !== lifted.from && "md-drop")}

@@ -283,3 +283,61 @@ a.md-btn {
   align-self: flex-start;
   max-width: 100%;
 }
+
+/* ------------------------------------------------------------------ the installed app */
+.md-notices {
+  position: fixed;
+  z-index: 80;
+  right: 12px;
+  bottom: calc(84px + env(safe-area-inset-bottom));
+  left: 12px;
+  display: grid;
+  justify-items: center;
+  pointer-events: none;
+}
+.md-notice-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: 560px;
+  margin: 0;
+  padding: 8px 10px 8px 16px;
+  border-radius: var(--md-radius-xl);
+  font-size: var(--md-text-sm);
+  font-weight: 600;
+  pointer-events: auto;
+}
+.md-notice-bar > svg {
+  flex: none;
+}
+.md-notice-bar > span {
+  flex: 1;
+}
+.md-unreachable {
+  display: grid;
+  place-items: center;
+  min-height: 100dvh;
+  padding: 20px;
+}
+.md-unreachable > div {
+  max-width: 420px;
+  padding: 28px;
+  border-radius: var(--md-radius-2xl);
+  text-align: center;
+}
+.md-install-steps {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 4px 0 8px 22px;
+}
+.md-device-kinds {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.md-device-kinds > legend {
+  padding: 0 0 8px;
+}

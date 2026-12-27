@@ -653,6 +653,8 @@ class DiscussRoom(models.Model):
         )  # fmt: skip
         env["discuss.member"].invalidate_model(["last_read_id"])
         room._notify_mentions(message, mentioned, everyone)
+        if room.kind == "direct":
+            room._notify_direct(message, mentioned)
         payload = message._payload()[0]
         room._tell("discuss.message/new", {**payload, "client": env.cr.client})
         return message
@@ -675,14 +677,26 @@ class DiscussRoom(models.Model):
         leaves out who muted the room."""
         self.ensure_one()
         users = dict.fromkeys(mentioned)
+        members = self.env["discuss.member"].sudo()
         if everyone:
-            for row in self.env["discuss.member"].search_read(
+            for row in members.search_read(
                 [("room_id", "=", self.id), ("muted", "=", False), ("user_id.active", "=", True)],
                 ["user_id"],
             ):
                 users.setdefault(row["user_id"])
         if not users:
             return
+        hushed = {
+            row["user_id"]
+            for row in members.search_read(
+                [
+                    ("room_id", "=", self.id),
+                    ("user_id", "in", list(users)),
+                    ("notify", "=", "none"),
+                ],
+                ["user_id"],
+            )
+        }
         author = message.author_id
         excerpt = (message.text or "").strip()
         if len(excerpt) > EXCERPT:
@@ -696,9 +710,21 @@ class DiscussRoom(models.Model):
                 "body": text_to_html(excerpt), "res_model": self._name, "res_id": self.id,
                 "record_name": name or "Direct chat",
                 "url": f"/web/discuss/{self.id}?message={message.id}",
+                "push": uid not in hushed,
             }
             for uid in users
         )  # fmt: skip
+
+    @api.private
+    def _notify_direct(self, message: Any, mentioned: list[int]) -> None:
+        """Tell the devices of the other people of a direct chat (who is mentioned hears of it
+        through the inbox)."""
+        others = self.env["discuss.member"].sudo().search_read(
+            [("room_id", "=", self.id), ("user_id", "not in", [*mentioned, message.author_id.id]),
+             ("notify", "=", "all"), ("muted", "=", False), ("user_id.active", "=", True)],
+            ["user_id"],
+        )  # fmt: skip
+        self.env["mail.device"]._tell(message, [row["user_id"] for row in others])
 
     @api.private
     def _records(

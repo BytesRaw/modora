@@ -7,7 +7,7 @@ import { Button, ChevronDownIcon, ChevronRightIcon, ChevronUpIcon, cx, DownloadI
 import { useQueries } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef } from "react";
 import { aggregatesOf, availableMeasures, formatMeasure, groupingsOf, loadGroups, measured, measuresOf } from "./analysis";
-import { type AnalysisProps, GroupingChips, MeasureMenu } from "./analysis-bar";
+import { AnalysisBar, type AnalysisProps, GroupingChips, MeasureMenu, WideTable } from "./analysis-bar";
 import { andDomains } from "./arch";
 import {
   buildPivot,
@@ -143,7 +143,7 @@ export function PivotView(props: AnalysisProps & { /** The table alone: a tile o
 
   return (
     <div className="md-analysis">
-      {props.compact ? null : <div className="md-analysis-bar">
+      {props.compact ? null : <AnalysisBar>
         <MeasureMenu available={available} chosen={state.measures} onChange={(keys) => setState((before) => ({ ...before, measures: keys, sort: before.sort && keys.includes(before.sort.measure) ? before.sort : null }))} />
         <GroupingChips
           label="Rows"
@@ -176,11 +176,11 @@ export function PivotView(props: AnalysisProps & { /** The table alone: a tile o
             Download
           </Button>
         </span>
-      </div>}
+      </AnalysisBar>}
       {empty ? (
         <EmptyState title="No records" />
       ) : (
-        <div className="md-scroll md-pivot-scroll">
+        <WideTable className="md-scroll md-pivot-scroll">
           <table className="md-table md-pivot" aria-busy={queries.some((query) => query.isFetching)} aria-label={title}>
             <thead>
               {levels.map((cells, level) => (
@@ -239,7 +239,7 @@ export function PivotView(props: AnalysisProps & { /** The table alone: a tile o
               ))}
             </tbody>
           </table>
-        </div>
+        </WideTable>
       )}
     </div>
   );

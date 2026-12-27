@@ -7,6 +7,7 @@ from modora.addons.mail.models.automation import AutomationActionMail, Automatio
 from modora.addons.mail.models.bus import SysBusThreads
 from modora.addons.mail.models.cadence import MailCadence, MailCadenceStep
 from modora.addons.mail.models.contact import ContactMail
+from modora.addons.mail.models.device import MailDevice
 from modora.addons.mail.models.follower import MailFollower
 from modora.addons.mail.models.inbox import MailInbox
 from modora.addons.mail.models.message import MailMessage
@@ -26,6 +27,7 @@ __all__ = [
     "MailActivityKind",
     "MailCadence",
     "MailCadenceStep",
+    "MailDevice",
     "MailFollower",
     "MailInbox",
     "MailMessage",

@@ -6,6 +6,7 @@
  * `react-jsx-runtime.js`, `react-dom.js` and `modora-web.js` (`@modora/web`). The app
  * itself imports the same chunks, so addons and the app share one React and one registry.
  */
+import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -77,9 +78,31 @@ function precompress(): Plugin {
   };
 }
 
+/** Writes the service worker (`src/sw.js`) with the files of this build and a version made of
+ * them. The scripts and styles are all in it, so a page left open keeps working after another
+ * release came; letters of other scripts than Latin are kept once a page used them. */
+function serviceWorker(): Plugin {
+  return {
+    name: "modora-service-worker",
+    apply: "build",
+    enforce: "post",
+    generateBundle(_options, bundle) {
+      const files = Object.values(bundle)
+        .filter(({ fileName }) => !/LICENSES|\.map$/.test(fileName) && (!fileName.endsWith(".woff2") || /inter-latin-opsz/.test(fileName)))
+        .sort((a, b) => (a.fileName < b.fileName ? -1 : 1));
+      const template = readFileSync(here("./src/sw.js"), "utf-8");
+      const hash = createHash("sha256").update(template);
+      for (const file of files) hash.update(file.fileName).update(file.type === "chunk" ? file.code : file.source);
+      const paths = files.map(({ fileName }) => `/web/static/web/dist/${fileName}`);
+      const source = template.replace("__VERSION__", hash.digest("hex").slice(0, 12)).replace("__FILES__", JSON.stringify(paths));
+      this.emitFile({ type: "asset", fileName: "sw.js", source });
+    },
+  };
+}
+
 export default defineConfig({
   base: "/web/static/web/dist/",
-  plugins: [react(), thirdPartyLicenses(), precompress()],
+  plugins: [react(), thirdPartyLicenses(), serviceWorker(), precompress()],
   resolve: {
     alias: { "@modora/web": here("./src/sdk.ts") },
   },

@@ -230,6 +230,7 @@ class Agent:
 
         def wait(env: Environment) -> None:
             env["ai.run"].browse(self.run_id).outcome = "waiting"
+            env["mail.device"]._tell(env["ai.action"].browse(pending), [self.uid])
             chat = env["ai.chat"].browse(chat_id)
             if chat._answers_elsewhere():
                 summaries = env["ai.action"].browse(pending).mapped("summary")

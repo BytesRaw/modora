@@ -7,6 +7,8 @@ import * as RadixDialog from "@radix-ui/react-dialog";
 import { Fragment, type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { highlight } from "./combobox";
 import { CloseIcon, SearchIcon } from "./icons";
+import { usePhone } from "./media";
+import { useOpenSheet } from "./sheets";
 
 export interface PaletteItem {
   key: string | number;
@@ -33,6 +35,7 @@ export interface CommandPaletteProps {
 }
 
 export function CommandPalette({ open, onOpenChange, label, placeholder, text, onTextChange, items, onSelect, empty = "Nothing found" }: CommandPaletteProps) {
+  useOpenSheet(usePhone() && open, () => onOpenChange(false));
   return (
     <RadixDialog.Root open={open} onOpenChange={onOpenChange}>
       <RadixDialog.Portal>

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# pyright: reportAttributeAccessIssue=false
 """Ora's toolbox, and pending actions: tool calls that change data or send something out wait
 here until their user approves or declines them."""
 
@@ -63,6 +64,30 @@ class AiAction(models.Model):
         return self._decide("declined")
 
     @api.private
+    def _push(self, user_ids: list[int]) -> int:
+        """Tell the devices of these users of what still waits for their approval (a job)."""
+        waiting = (
+            self.sudo()
+            .exists()
+            .filtered(lambda action: action.state == "pending" and action.user_id.id in user_ids)
+        )
+        by_run: dict[int, list[Any]] = {}
+        for action in waiting:
+            by_run.setdefault(action.run_id.id, []).append(action)
+        return self.env["mail.device"]._send(
+            {
+                "user_id": actions[0].user_id.id,
+                "kind": "approval",
+                "tag": f"approval-{run_id}",
+                "who": "Something waits for your approval",
+                "title": f"{actions[0].chat_id._ora_name()} waits for your approval",
+                "body": " · ".join(action.summary or action.tool for action in actions),
+                "url": "/web?ora=open",
+            }
+            for run_id, actions in by_run.items()
+        )
+
+    @api.private
     def _decide(self, state: str) -> bool:
         self.check_access("read")  # the owner's only (record rule)
         if any(action.user_id.id != self.env.uid for action in self) and not self.env.su:
@@ -95,6 +120,14 @@ class AiAction(models.Model):
             ),
             create=False, edit=False, delete=False,
         )  # fmt: skip
+
+
+class MailDeviceAi(models.Model):
+    _inherit = "mail.device"
+
+    @api.private
+    def _push_kinds(self) -> list[tuple[str, str]]:
+        return [*super()._push_kinds(), ("approval", "What Ora wants you to approve")]
 
 
 class SysAuditAi(models.Model):

@@ -5,8 +5,11 @@ import {
   Checkbox,
   DatePicker,
   DurationInput,
+  ExternalIcon,
   formatDuration,
+  MailIcon,
   NumberInput,
+  PhoneIcon,
   RichText,
   RichTextEditor,
   Select,
@@ -16,6 +19,7 @@ import {
   TextArea,
   TextInput,
   toneForState,
+  usePhone,
 } from "@modora/ui";
 import { useEffect, useState } from "react";
 import { formatNumber, formatValue, selectionLabel, toLocalInput, toServerDatetime } from "./format";
@@ -49,14 +53,26 @@ function useDraft(value: string, commit: (text: string) => void, multiline = fal
   };
 }
 
+/** What a line of text is, by its widget: the keyboard a phone shows for it, and where a tap on
+ * it leads. */
+const KINDS = {
+  email: { type: "email", keys: "email", icon: MailIcon, does: "Write to", href: (value: string) => `mailto:${value}` },
+  phone: { type: "tel", keys: "tel", icon: PhoneIcon, does: "Call", href: (value: string) => `tel:${value.replace(/[^\d+*#,;]/g, "")}` },
+  // only addresses of the web: a stored `javascript:` is text
+  url: { type: "text", keys: "url", icon: ExternalIcon, does: "Open", href: (value: string) => (/^https?:\/\//i.test(value) ? value : /^[a-z][a-z0-9+.-]*:(?!\d)/i.test(value) ? null : `https://${value}`) },
+} as const;
+
 export function CharField(props: FieldProps) {
   const { value, readonly, onChange, attrs, field, required, name, invalid } = props;
   const draft = useDraft(value || "", (text) => onChange(text || false));
-  const email = attrs.widget === "email" || field.type === "email";
+  const phone = usePhone();
+  const kind = KINDS[(attrs.widget ?? field.type) as keyof typeof KINDS];
+  const href = kind && value ? kind.href(String(value)) : null;
+  const outside = kind === KINDS.url ? { target: "_blank", rel: "noopener noreferrer" } : {};
   if (readonly) {
-    if (email && value) {
+    if (href) {
       return (
-        <a className={`md-readout md-readout-link${props.mode === "form" ? " md-readout-field" : ""}`} href={`mailto:${value}`}>
+        <a className={`md-readout md-readout-link${props.mode === "form" ? " md-readout-field" : ""}`} href={href} {...outside} onClick={(event) => event.stopPropagation()}>
           {value}
         </a>
       );
@@ -74,8 +90,16 @@ export function CharField(props: FieldProps) {
       maxLength={field.size}
       required={required}
       invalid={invalid}
-      type={attrs.options?.password ? "password" : email ? "email" : "text"}
-      inputMode={email ? "email" : undefined}
+      type={attrs.options?.password ? "password" : (kind?.type ?? "text")}
+      inputMode={kind?.keys}
+      autoCapitalize={kind ? "none" : undefined}
+      suffix={
+        phone && href && props.mode === "form" ? (
+          <a className="md-input-go" href={href} {...outside} aria-label={`${kind.does} ${value}`}>
+            <kind.icon />
+          </a>
+        ) : undefined
+      }
       autoComplete={attrs.options?.password ? "new-password" : undefined}
       {...draft}
     />

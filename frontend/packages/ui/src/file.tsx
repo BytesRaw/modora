@@ -5,7 +5,8 @@
 
 import { type DragEvent, useId, useRef, useState } from "react";
 import { cx } from "./cx";
-import { DownloadIcon, FileIcon, ImageIcon, PencilIcon, TrashIcon, UploadIcon } from "./icons";
+import { CameraIcon, DownloadIcon, FileIcon, ImageIcon, PencilIcon, TrashIcon, UploadIcon } from "./icons";
+import { useMedia } from "./media";
 
 /** "12.5 kB", "3.1 MB". */
 export function formatBytes(bytes: number | null | undefined, locale?: string): string {
@@ -146,6 +147,8 @@ export interface ImageFieldProps {
 
 export function ImageField({ label, src, fallback, size = 96, onFile, onRemove, readOnly = false, disabled = false, round = false }: ImageFieldProps) {
   const input = useRef<HTMLInputElement>(null);
+  const camera = useRef<HTMLInputElement>(null);
+  const handheld = useMedia("(pointer: coarse)");
   const [failed, setFailed] = useState<string | null>(null);
   const editable = !readOnly && !disabled && Boolean(onFile);
   const { over, handlers } = useDrop((file) => onFile?.(file), editable);
@@ -165,19 +168,29 @@ export function ImageField({ label, src, fallback, size = 96, onFile, onRemove, 
               <TrashIcon />
             </button>
           ) : null}
-          <input
-            ref={input}
-            type="file"
-            accept="image/*"
-            className="md-visually-hidden"
-            tabIndex={-1}
-            aria-hidden="true"
-            onChange={(event) => {
-              const file = event.target.files?.[0];
-              if (file) onFile?.(file);
-              event.target.value = "";
-            }}
-          />
+          {handheld ? (
+            <button type="button" className="md-icon-btn md-icon-btn-primary" aria-label={`Take a picture for ${label}`} title="Take a picture" onClick={() => camera.current?.click()}>
+              <CameraIcon />
+            </button>
+          ) : null}
+          {/* the second one opens the camera at once: the picker of some phones has none */}
+          {[input, camera].slice(0, handheld ? 2 : 1).map((ref) => (
+            <input
+              key={ref === camera ? "camera" : "file"}
+              ref={ref}
+              type="file"
+              accept="image/*"
+              capture={ref === camera ? "environment" : undefined}
+              className="md-visually-hidden"
+              tabIndex={-1}
+              aria-hidden="true"
+              onChange={(event) => {
+                const file = event.target.files?.[0];
+                if (file) onFile?.(file);
+                event.target.value = "";
+              }}
+            />
+          ))}
         </span>
       ) : null}
     </div>

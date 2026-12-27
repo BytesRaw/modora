@@ -4,8 +4,11 @@
 
 from __future__ import annotations
 
+from datetime import datetime
 from typing import Any
+from zoneinfo import ZoneInfo
 
+from modora.addons.mail.models.device import TEXTS
 from modora.addons.mail.models.inbox import NOTIFY_CHOICES
 from modora.exceptions import ValidationError
 from modora.orm import api, fields, models
@@ -23,17 +26,45 @@ class AuthUserMail(models.Model):
                               "six in the evening); the inbox fills as usual.")  # fmt: skip
     quiet_to = fields.Float("Quiet until", digits=(4, 2),
                             help="The same hour as the beginning: no quiet hours.")  # fmt: skip
+    push_off = fields.Json(string="Not sent to devices",
+                           help="Kinds of notifications the user's devices are not told of.")  # fmt: skip
+    push_text = fields.Selection(TEXTS, string="On devices",
+                                 help="How much a notification says on the user's devices.")  # fmt: skip
     digest_date = fields.Date(string="Last digest", readonly=True)
 
     @api.private
     def _self_writeable(self) -> frozenset[str]:
-        return super()._self_writeable() | {"notify_by", "quiet_from", "quiet_to"}
+        return super()._self_writeable() | {
+            "notify_by", "quiet_from", "quiet_to", "push_off", "push_text",
+        }  # fmt: skip
 
     @api.constrains("quiet_from", "quiet_to")
     def _check_quiet_hours(self) -> None:
         for user in self:
             if not (0 <= (user.quiet_from or 0) <= 24 and 0 <= (user.quiet_to or 0) <= 24):
                 raise ValidationError("Quiet hours are between 0:00 and 24:00.")
+
+    @api.constrains("push_off")
+    def _check_push_off(self) -> None:
+        known = {name for name, _label in self.env["mail.device"]._push_kinds()}
+        for user in self:
+            off = user.push_off or []
+            if not isinstance(off, list) or any(name not in known for name in off):
+                raise ValidationError(f"Notifications are of the kinds {', '.join(sorted(known))}.")
+
+    @api.private
+    def _is_quiet(self, now: datetime | None = None) -> bool:
+        """Whether it is a quiet hour for the user (``now`` in UTC)."""
+        begin, end = self.quiet_from or 0.0, self.quiet_to or 0.0
+        if begin == end:
+            return False
+        try:
+            zone = ZoneInfo(self.tz or "UTC")
+        except (KeyError, ValueError):
+            zone = ZoneInfo("UTC")
+        here = (now or fields.Datetime.now()).replace(tzinfo=ZoneInfo("UTC")).astimezone(zone)
+        hour = here.hour + here.minute / 60
+        return begin <= hour < end if begin < end else hour >= begin or hour < end
 
     @api.private
     def _session_values(self) -> dict[str, Any]:

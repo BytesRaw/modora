@@ -64,7 +64,13 @@ export default defineConfig({
   reporter: process.env.GITHUB_ACTIONS ? [["list"], ["github"]] : [["list"]],
   // an action that waits longer is stuck: it fails by name, before the test's own time is over
   // and its cleanup hides where it was
-  use: { baseURL: `http://127.0.0.1:${port}`, trace: "retain-on-failure", actionTimeout: 30_000 },
+  // the tests of the installed app allow service workers themselves
+  use: { baseURL: `http://127.0.0.1:${port}`, trace: "retain-on-failure", actionTimeout: 30_000, serviceWorkers: "block" },
+  // the phone layout also in the engine of iPhones
+  projects: [
+    { name: "chromium", use: { browserName: "chromium" } },
+    { name: "webkit", testMatch: "phone*.spec.ts", use: { browserName: "webkit" } },
+  ],
   webServer: {
     // only the test database: a PostgreSQL server may hold others
     env: { MODORA_DBFILTER: pgUrl ? `^${new URL(pgUrl).pathname.slice(1)}$` : ".*", MODORA_DATA_DIR: dataDir, MODORA_ALLOW_SCRIPTS: "true" },

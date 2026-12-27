@@ -32,6 +32,8 @@ KINDS = [
 ]
 PRIORITY = {"mention": 0, "assignment": 1, "activity": 2, "message": 3}
 """When one message gives a user several items, the first of these kinds is kept."""
+PUSHED = {"mention": "mention", "assignment": "activity", "activity": "activity"}
+"""The kinds the user's devices are told of, as what users choose from (``mail.device``)."""
 EMAIL_STATES = [("none", "Not emailed"), ("pending", "To send"), ("sent", "Sent")]
 NOTIFY_CHOICES = [("inbox", "In the app"), ("email", "By email"), ("digest", "Daily digest")]
 
@@ -77,7 +79,7 @@ class MailInbox(models.Model):
         """Create inbox items (``user_id``, ``kind``, ``summary`` and the other fields) in one
         batch: items for the author themself and duplicates (same user and message: the most
         important kind wins) are dropped; each user's unread count is pushed over the bus, and
-        email notifications are queued."""
+        email notifications are queued. An item with ``push`` false is not told on devices."""
         su = self.sudo()
         chosen: dict[tuple[int, Any], dict[str, Any]] = {}
         for item in items:
@@ -93,6 +95,7 @@ class MailInbox(models.Model):
             return su.browse()
         users = su.env["auth.user"].browse(sorted({v["user_id"] for v in chosen.values()}))
         choices = {user.id: (user.notify_by or "inbox", bool(user.email)) for user in users}
+        unsaid = {key for key, values in chosen.items() if not values.pop("push", True)}
         paths: dict[tuple[Any, Any], str] = {}
         by_model: dict[str, set[int]] = defaultdict(set)
         for values in chosen.values():
@@ -118,7 +121,36 @@ class MailInbox(models.Model):
         if immediate:
             immediate.with_delay(queue="mail", priority=30, description="Notify by email")._email()
         su._push_counts(users.ids)
+        news = created.browse(
+            [item.id for key, item in zip(chosen, created, strict=True)
+             if key not in unsaid and item.kind in PUSHED]
+        )  # fmt: skip
+        su.env["mail.device"]._tell(news, news.mapped("user_id").ids)
         return created
+
+    @api.private
+    def _push(self, user_ids: list[int]) -> int:
+        """Tell the devices of these users of their items they did not read yet (a job)."""
+        items = self.sudo().exists().filtered(
+            lambda item: not item.is_read and item.user_id.id in user_ids
+        )  # fmt: skip
+        return self.env["mail.device"]._send(
+            {
+                "user_id": item.user_id.id, "kind": PUSHED[item.kind], "tag": f"inbox-{item.id}",
+                "who": item._who(), "title": item.summary, "url": item.url,
+                "body": html_to_text(item.body or "") or item.record_name or "",
+            }
+            for item in items
+        )  # fmt: skip
+
+    @api.private
+    def _who(self) -> str:
+        """The item in a line that tells nothing of its content."""
+        author = self.author_id.name or "Someone"
+        return {
+            "mention": f"{author} mentioned you",
+            "assignment": f"{author} gave you an activity",
+        }.get(self.kind, "An activity is due")
 
     @api.private
     def _push_counts(self, user_ids: Iterable[int]) -> None:

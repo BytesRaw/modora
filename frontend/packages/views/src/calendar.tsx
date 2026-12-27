@@ -15,15 +15,21 @@ import {
   ChevronRightIcon,
   CloseIcon,
   cx,
+  Dialog,
+  FilterIcon,
   formatTime,
   fromDay,
   IconButton,
   Menu,
   PlusIcon,
   SegmentedControl,
+  readSetting,
   useConfirm,
+  usePhone,
+  useSwipeSideways,
   useToast,
   ViewSkeleton,
+  writeSetting,
 } from "@modora/ui";
 import * as Popover from "@radix-ui/react-popover";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -71,8 +77,18 @@ export interface CalendarViewProps {
   onOpen: (id: number, ids: number[]) => void;
   /** Open the form of a new record with these values. */
   onNew: (values: Record<string, unknown>) => void;
+  /** Phones: what a new record at the day on the screen starts with. */
+  onStart?: (values: Record<string, unknown> | null) => void;
 }
 
+/** Where a phone keeps how its user reads calendars. */
+const PHONE_MODE = "modora.calendar";
+const PHONE_MODES: { value: Mode; label: string }[] = [
+  { value: "day", label: "Day" },
+  { value: "agenda", label: "Agenda" },
+  { value: "week", label: "Week" },
+  { value: "month", label: "Month" },
+];
 const MODES: { value: Mode; label: string }[] = [
   { value: "month", label: "Month" },
   { value: "week", label: "Week" },
@@ -102,6 +118,7 @@ function spanText(span: Span): string {
 function titleOf(mode: Mode, days: string[], day: string): string {
   if (mode === "month") return format({ month: "long", year: "numeric" })(day);
   if (mode === "day") return format({ weekday: "long", month: "long", day: "numeric", year: "numeric" })(day);
+  if (!days.length) return "";
   const formatter = new Intl.DateTimeFormat(navigator.language, { month: "short", day: "numeric", year: "numeric" });
   return formatter.formatRange(fromDay(days[0]), fromDay(days[days.length - 1]));
 }
@@ -250,7 +267,16 @@ export function CalendarView(props: CalendarViewProps) {
   const confirm = useConfirm();
   const setup = useMemo(() => setupOf(arch, fields), [arch, fields]);
   const today = todayIn(session.tz);
-  const [mode, setMode] = useKept<Mode>("calendar-mode", (arch.attrs.mode as Mode) ?? "month");
+  const phone = usePhone();
+  const [wideMode, setWideMode] = useKept<Mode>("calendar-mode", (arch.attrs.mode as Mode) ?? "month");
+  // a phone opens on the day or the agenda, as its user left it
+  const [phoneMode, setPhoneMode] = useState<Mode>(() => (readSetting(PHONE_MODE) as Mode | null) ?? "day");
+  const mode: Mode = !phone ? wideMode : phoneMode === "day" && setup && !setup.timed ? "agenda" : phoneMode;
+  const setMode = (next: Mode) => {
+    if (!phone) return setWideMode(next);
+    setPhoneMode(next);
+    writeSetting(PHONE_MODE, next === "day" || next === "agenda" ? next : (readSetting(PHONE_MODE) ?? "day"));
+  };
   const [day, setDay] = useKept("calendar-day", today);
   const [hidden, setHidden] = useKept<string[]>("calendar-hidden", []);
   const [held, setHeld] = useState<Held | null>(null);
@@ -262,6 +288,10 @@ export function CalendarView(props: CalendarViewProps) {
   // the element once it is there: the view starts as a skeleton
   const [root, setRoot] = useState<HTMLDivElement | null>(null);
   const days = useMemo(() => shownDays(mode, day, navigator.language), [mode, day]);
+  // the week above a phone's day says which days have something
+  const week = useMemo(() => (phone && mode === "day" ? shownDays("week", day, navigator.language) : null), [phone, mode, day]);
+  const read = week ?? days;
+  const swipe = useSwipeSideways((by) => setDay(turn(mode, day, by)), phone && (mode === "day" || mode === "month")); // a week scrolls sideways itself
 
   const spec = useMemo(() => {
     const read = readSpec(arch, fields, models);
@@ -270,7 +300,7 @@ export function CalendarView(props: CalendarViewProps) {
     }
     return read;
   }, [arch, fields, models, setup]);
-  const within = useMemo(() => (setup ? andDomains(domain, rangeDomain(setup, days)) : []), [domain, setup, days]);
+  const within = useMemo(() => (setup ? andDomains(domain, rangeDomain(setup, read)) : []), [domain, setup, read]);
   const limit = Number(arch.attrs.limit ?? MOST);
   const query = useQuery({
     enabled: Boolean(setup),
@@ -393,6 +423,16 @@ export function CalendarView(props: CalendarViewProps) {
     if (place) setDraft({ span: spanAt(place), anchor: new DOMRect(event.clientX, event.clientY, 0, 0) });
   };
 
+  // what "New" makes on a phone: a record on the day shown, at the next full hour
+  const { onStart } = props;
+  useEffect(() => {
+    if (!onStart || !phone || !setup) return;
+    const hour = day === today ? Math.min(23, new Date().getHours() + 1) : 9;
+    onStart(spanValues(setup, spanAt({ day, minute: setup.timed ? hour * 60 : null })));
+    return () => onStart(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- spanAt only reads the setup
+  }, [onStart, phone, setup, day, today]);
+
   // ---- by keyboard
   const onKeyDown = (event: KeyboardEvent, item: CalendarEvent) => {
     if (held?.by === "keyboard") {
@@ -474,23 +514,54 @@ export function CalendarView(props: CalendarViewProps) {
     setSaid(`Created ${name}.`);
   };
   const quick = props.recName && fields[props.recName] && arch.attrs.quick_create !== false;
+  const picks = filters.length ? <Filters names={filters.map((node) => node.attrs.name as string)} color={setup.color} fields={fields} events={all} hidden={hidden} onChange={setHidden} /> : null;
+  const modes = phone ? PHONE_MODES.filter((one) => setup.timed || one.value !== "day") : setup.timed ? MODES : MODES.slice(0, 2);
 
   return (
     <div className={cx("md-cal", `md-cal-in-${mode}`)} ref={setRoot} aria-busy={query.isFetching}>
       <div className="md-cal-head">
-        <h2 aria-live="polite">{titleOf(mode, days, day)}</h2>
+        <h2 aria-live="polite">{phone && mode === "day" ? format({ weekday: "long", month: "long", day: "numeric" })(day) : titleOf(mode, days, day)}</h2>
+        {phone && picks ? (
+          <Dialog
+            variant="bottom"
+            title="Shown on the calendar"
+            trigger={
+              <button type="button" className="md-icon-button" aria-label="Who and what is shown">
+                <FilterIcon />
+              </button>
+            }
+          >
+            {picks}
+          </Dialog>
+        ) : null}
         <span className="md-cal-turn">
-          <IconButton label={`Previous ${mode}`} icon={ChevronLeftIcon} onClick={() => setDay(turn(mode, day, -1))} />
+          <IconButton label={mode === "agenda" ? "Earlier" : `Previous ${mode}`} icon={ChevronLeftIcon} onClick={() => setDay(turn(mode, day, -1))} />
           <Button onClick={() => setDay(today)}>Today</Button>
-          <IconButton label={`Next ${mode}`} icon={ChevronRightIcon} onClick={() => setDay(turn(mode, day, 1))} />
+          <IconButton label={mode === "agenda" ? "Later" : `Next ${mode}`} icon={ChevronRightIcon} onClick={() => setDay(turn(mode, day, 1))} />
         </span>
-        <SegmentedControl label="Show" value={mode} options={setup.timed ? MODES : MODES.slice(0, 2)} onChange={setMode} />
+        {phone ? (
+          <Menu
+            label="Show"
+            trigger={
+              <button type="button" className="md-view-pick" aria-label={`Show: ${modes.find((one) => one.value === mode)?.label}`}>
+                {modes.find((one) => one.value === mode)?.label}
+                <ChevronDownIcon size={18} />
+              </button>
+            }
+            entries={[{ type: "radio", value: mode, options: modes, onChange: (next) => setMode(next as Mode) }]}
+          />
+        ) : (
+          <SegmentedControl label="Show" value={mode} options={modes} onChange={setMode} />
+        )}
       </div>
-      {filters.length ? <Filters names={filters.map((node) => node.attrs.name as string)} color={setup.color} fields={fields} events={all} hidden={hidden} onChange={setHidden} /> : null}
+      {phone ? null : picks}
+      {week ? <WeekStrip days={week} day={day} today={today} events={events} onDay={setDay} /> : null}
       {more ? <p className="md-cal-note" role="status">Only the first {query.data.records.length} of {query.data.length} records show. Filter them to see the others.</p> : null}
       {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events -- each day has a button for the keyboard */}
-      <div onClick={onFree}>
-        {mode === "month" || !setup.timed ? (
+      <div onClick={onFree} {...swipe}>
+        {mode === "agenda" ? (
+          <Agenda days={days} today={today} events={events} mark={mark} showDay={setup.timed ? showDay : undefined} />
+        ) : mode === "month" || !setup.timed ? (
           <Month {...shared} onAdd={creatable ? (of, anchor) => setDraft({ span: spanAt({ day: of, minute: null }), anchor }) : undefined} />
         ) : (
           <Hours {...shared} />
@@ -574,10 +645,64 @@ function OpenForm({ open }: { open: () => void }) {
   return null;
 }
 
+/** The week above a phone's day: the day shown, and which others have records. */
+function WeekStrip({ days, day, today, events, onDay }: { days: string[]; day: string; today: string; events: CalendarEvent[]; onDay: (day: string) => void }) {
+  const weekday = format({ weekday: "narrow" });
+  const full = format({ weekday: "long", month: "long", day: "numeric" });
+  return (
+    <div className="md-cal-strip" role="group" aria-label="Days">
+      {days.map((one) => {
+        const count = events.filter((event) => event.from.day <= one && lastDay(event) >= one).length;
+        return (
+          <button key={one} type="button" aria-label={`${full(one)}: ${count} ${count === 1 ? "record" : "records"}`} aria-current={one === day ? "date" : undefined} data-today={one === today || undefined} onClick={() => onDay(one)}>
+            <span aria-hidden="true">{weekday(one)}</span>
+            <b>{fromDay(one).getDate()}</b>
+            <i data-none={!count || undefined} />
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/** The days that have records, one under the other. */
+function Agenda({ days, today, events, mark, showDay }: Pick<Grid, "days" | "today" | "events" | "mark"> & { showDay?: (day: string) => void }) {
+  const full = format({ weekday: "long", month: "long", day: "numeric" });
+  const groups = days.flatMap((day) => {
+    const own = events.filter((event) => event.from.day <= day && lastDay(event) >= day).sort((a, b) => Number(b.allDay) - Number(a.allDay) || between(b.from, a.from) || a.id - b.id);
+    return own.length ? [{ day, own }] : [];
+  });
+  if (!groups.length) return <p className="md-cal-none">Nothing in these four weeks.</p>;
+  return (
+    <div className="md-cal-agenda">
+      {groups.map(({ day, own }) => (
+        <section key={day} aria-label={full(day)}>
+          <h3>{showDay ? <button type="button" onClick={() => showDay(day)}>{day === today ? `Today, ${full(day)}` : full(day)}</button> : day === today ? `Today, ${full(day)}` : full(day)}</h3>
+          {own.map((event) => {
+            const { className, ...rest } = mark(event);
+            return (
+              <div key={event.id} {...rest} className={cx(className, "md-cal-entry")}>
+                <span className="md-cal-time">{event.allDay || event.from.day < day ? "All day" : formatTime(clock(event.from.minute))}</span>
+                <span className="md-cal-title">{event.title}</span>
+              </div>
+            );
+          })}
+        </section>
+      ))}
+    </div>
+  );
+}
+
 /** A small card beside a record, or beside the place of a new one. */
 function Card({ anchor, onClose, title, when, children }: { anchor: DOMRect; onClose: () => void; title: string; when: string; children: React.ReactNode }) {
   const at = useRef({ getBoundingClientRect: () => anchor });
   at.current = { getBoundingClientRect: () => anchor };
+  if (usePhone())
+    return (
+      <Dialog open onOpenChange={(open) => !open && onClose()} variant="bottom" title={title} description={when}>
+        {children}
+      </Dialog>
+    );
   return (
     <Popover.Root open onOpenChange={(open) => !open && onClose()}>
       <Popover.Anchor virtualRef={at} />

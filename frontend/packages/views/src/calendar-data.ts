@@ -10,7 +10,10 @@ import type { ArchNode, Fields } from "@modora/core";
 import { toLocalInput, toServerDatetime } from "@modora/fields";
 import { addDays, addMonths, firstWeekday, fromDay, pad } from "@modora/ui";
 
-export type Mode = "month" | "week" | "day";
+/** The agenda, a list of the days that have records, is for narrow screens. */
+export type Mode = "month" | "week" | "day" | "agenda";
+/** The days an agenda looks ahead. */
+export const AHEAD = 28;
 
 /** The fields of a calendar view. */
 export interface CalendarSetup {
@@ -128,6 +131,7 @@ export function resizeSpan(span: Span, days: number, minutes = 0): Span {
 /** The days a calendar shows around `day`: whole weeks for a month. */
 export function shownDays(mode: Mode, day: string, locale?: string): string[] {
   if (mode === "day") return [day];
+  if (mode === "agenda") return Array.from({ length: AHEAD }, (_, i) => addDays(day, i));
   const first = firstWeekday(locale);
   const weekStart = (of: string) => addDays(of, -((fromDay(of).getDay() - first + 7) % 7));
   if (mode === "week") return Array.from({ length: 7 }, (_, i) => addDays(weekStart(day), i));
@@ -140,7 +144,7 @@ export function shownDays(mode: Mode, day: string, locale?: string): string[] {
 
 /** The day to show after (`by` 1) or before (-1) this one. */
 export function turn(mode: Mode, day: string, by: number): string {
-  return mode === "month" ? addMonths(`${day.slice(0, 8)}01`, by) : addDays(day, mode === "week" ? 7 * by : by);
+  return mode === "month" ? addMonths(`${day.slice(0, 8)}01`, by) : addDays(day, mode === "week" ? 7 * by : mode === "agenda" ? AHEAD * by : by);
 }
 
 /** The records that touch the shown days. The bounds are a day wider than shown: whole-day

@@ -443,7 +443,7 @@ A field is shown by the widget named in `widget=`, else by the one for its type.
 
 | Widget | For | Options |
 |---|---|---|
-| `char`, `email` | Char: one line; `email` links to the address when read-only | `password: true` hides the text, also read-only |
+| `char`, `email`, `phone`, `url` | Char: one line; the last three link to the address, number or site when read-only, and ask a phone for the keyboard that fits | `password: true` hides the text, also read-only |
 | `text`, `html` | Text (several lines; Ctrl+Enter commits), Html (formatted, with a small toolbar; shown sanitized) | |
 | `integer`, `float`, `monetary` | numbers in the user's format; arrow keys step, Shift steps by ten | |
 | `float_time` | Float as hours and minutes (`8:30`; `1h 30m` and `90m` are understood) | |
@@ -453,7 +453,7 @@ A field is shown by the widget named in `widget=`, else by the one for its type.
 | `selection` | Selection | |
 | `json` | Json | |
 | `binary` | Binary: name and size, download, replace, remove, drop a file | `filename="<field>"` names the Char field holding the file's name; `accept` limits the file types |
-| `image` | Binary holding an image, with a preview; initials of the record's name without one | `size` in pixels (default 96), `round: true` |
+| `image` | Binary holding an image, with a preview; initials of the record's name without one | `size` in pixels (default 96), `round: true`. A phone offers its camera |
 | `many2one` | Many2one: search while typing; create the typed name, create and edit it in a dialog, search more in a dialog; open the record in a dialog | `no_create: true` leaves out creating, `no_quick_create: true` only the one-step "Create", `no_open: true` the open button |
 | `many2one_avatar` | Many2one with the record's picture, or its initials | `image`: the comodel's image field (without it, initials only) |
 | `many2many_tags` (default for Many2many) | Many2many as tags: search, create and search more as for `many2one`; Backspace in the empty input removes the last tag | `color_field`: the comodel's Integer field holding each tag's colour |

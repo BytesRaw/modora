@@ -18,6 +18,7 @@ import { useDeveloper } from "@modora/views";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, type ReactNode, useMemo, useState } from "react";
 import { Avatar } from "./avatar";
+import { DevicesSection } from "./devices";
 import { applyGlass, applyTheme } from "./theme";
 
 const THEMES: { value: Theme; label: string; icon: typeof SunIcon }[] = [
@@ -227,6 +228,7 @@ export function ProfileDialog({ onClose }: { onClose: () => void }) {
           </Button>
         </div>
       </form>
+      {hasMail ? <DevicesSection /> : null}
       <PasswordForm />
       <SecuritySection />
     </Dialog>

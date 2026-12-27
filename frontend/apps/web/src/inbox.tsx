@@ -85,7 +85,10 @@ function day(value: string | null): string {
   return Number.isNaN(date.getTime()) ? value : date.toLocaleDateString(undefined, { day: "numeric", month: "short" });
 }
 
-export function Inbox() {
+/** What waits for the user and how to show it: the bell shows it in a popover, a phone in a
+ * sheet. Nothing (`null`) without the module (`enabled`); live and announced by banners as long
+ * as it is mounted. */
+export function useInbox(enabled = true) {
   const session = useSession();
   const client = useQueryClient();
   const navigate = useNavigate();
@@ -94,10 +97,19 @@ export function Inbox() {
   const [tab, setTab] = useState<"inbox" | "activities">("inbox");
   const query = useQuery({
     queryKey: KEY,
+    enabled,
     queryFn: () => call<InboxData>("mail.inbox", "load", { kwargs: { limit: 30 }, together: true }),
   });
+  const waiting = query.data?.unread;
+  useEffect(() => {
+    if (waiting === undefined) return;
+    // the count on the icon of the installed app
+    const badge = navigator as { setAppBadge?: (count: number) => Promise<void> };
+    badge.setAppBadge?.(waiting).catch(() => undefined);
+  }, [waiting]);
   const activities = useQuery({
     queryKey: ACTIVITIES,
+    enabled,
     queryFn: () => call<MyActivity[]>("mail.activity", "load_mine", { kwargs: { limit: 100 }, together: true }),
     refetchInterval: 30 * 60_000, // what was planned for tomorrow is due after midnight
   });
@@ -171,24 +183,8 @@ export function Inbox() {
   // an activity due counts once: its unread notice in the inbox is about the same thing
   const count = Math.max(0, unread - (query.data?.unread_due ?? 0)) + due;
   const label = ["Inbox", unread ? `${unread} unread` : "", due ? `${due} ${due === 1 ? "activity" : "activities"} due` : ""].filter(Boolean).join(", ");
-  return (
-    <Popover
-      open={open}
-      onOpenChange={setOpen}
-      align="end"
-      label="Notifications"
-      className="md-notify-panel"
-      trigger={
-        <button type="button" className="md-icon-button md-inbox-button" aria-label={label}>
-          <BellIcon />
-          {count ? (
-            <span className="md-inbox-badge" data-testid="inbox-unread">
-              {count > 99 ? "99+" : count}
-            </span>
-          ) : null}
-        </button>
-      }
-    >
+  if (!enabled) return null;
+  const content = (
       <Tabs
         label="Notifications"
         value={tab}
@@ -216,6 +212,33 @@ export function Inbox() {
           />
         )}
       </Tabs>
+  );
+  return { count, label, open, setOpen, content };
+}
+
+export function Inbox() {
+  const inbox = useInbox();
+  if (!inbox) return null;
+  const { count, label, open, setOpen, content } = inbox;
+  return (
+    <Popover
+      open={open}
+      onOpenChange={setOpen}
+      align="end"
+      label="Notifications"
+      className="md-notify-panel"
+      trigger={
+        <button type="button" className="md-icon-button md-inbox-button" aria-label={label}>
+          <BellIcon />
+          {count ? (
+            <span className="md-inbox-badge" data-testid="inbox-unread">
+              {count > 99 ? "99+" : count}
+            </span>
+          ) : null}
+        </button>
+      }
+    >
+      {content}
     </Popover>
   );
 }

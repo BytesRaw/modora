@@ -3,7 +3,7 @@
  * shows one of them at a time. */
 
 import { type ScreenProps, useSession, useShellSlots } from "@modora/core";
-import { ChatIcon, ChevronLeftIcon, EmptyState, IconButton, InfoIcon, PinIcon, useMedia } from "@modora/ui";
+import { ChatIcon, ChevronLeftIcon, EmptyState, IconButton, InfoIcon, PhoneTrail, PinIcon, useMedia, usePhone } from "@modora/ui";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { useNavigate } from "@tanstack/react-router";
@@ -19,7 +19,8 @@ export default function DiscussScreen({ action, id, query, onOpen }: ScreenProps
   const slots = useShellSlots();
   const rooms = useRooms();
   const [details, setDetails] = useState(false);
-  const phone = useMedia("(max-width: 860px)");
+  const phone = useMedia("(max-width: 860px)"); // one column at a time
+  const narrow = usePhone(); // the top bar has the way back
   const room = rooms.data?.find((known) => known.id === id);
   const around = Number(query.get("message")) || null;
   const [jump, setJump] = useState<number | null>(null);
@@ -30,17 +31,27 @@ export default function DiscussScreen({ action, id, query, onOpen }: ScreenProps
   };
   const go = (url: string) => void navigate(routeOf(url));
   const title = <h1 className="md-crumb-here">{room && phone ? room.name : action.name}</h1>;
+  const about = <IconButton icon={InfoIcon} label="About this conversation" pressed={details} onClick={() => setDetails(!details)} />;
+  const trail = narrow ? (
+    <PhoneTrail title={room?.name ?? action.name} back={room ? { label: "all rooms", onClick: () => (details ? setDetails(false) : open(null)) } : undefined}>
+      {room ? about : null}
+    </PhoneTrail>
+  ) : (
+    <nav className="md-breadcrumbs" aria-label="Breadcrumbs">{title}</nav>
+  );
   return (
     <div className="md-discuss" data-room={room ? "" : undefined} data-details={room && details ? "" : undefined}>
-      {slots.crumbs ? createPortal(<nav className="md-breadcrumbs" aria-label="Breadcrumbs">{title}</nav>, slots.crumbs) : null}
+      {slots.crumbs ? createPortal(trail, slots.crumbs) : null}
       {!phone || !room ? <RoomList uid={session.uid} current={id} onOpen={open} /> : null}
       {room ? (
         <div className="md-discuss-room">
-          <header className="md-discuss-head">
-            {phone ? <IconButton icon={ChevronLeftIcon} label="All rooms" onClick={() => open(null)} /> : null}
-            <RoomTitle room={room} uid={session.uid} />
-            <IconButton icon={InfoIcon} label="About this conversation" pressed={details} onClick={() => setDetails(!details)} />
-          </header>
+          {narrow ? null : (
+            <header className="md-discuss-head">
+              {phone ? <IconButton icon={ChevronLeftIcon} label="All rooms" onClick={() => open(null)} /> : null}
+              <RoomTitle room={room} uid={session.uid} />
+              {about}
+            </header>
+          )}
           <Conversation key={room.id} room={room} around={jump ?? around} onGo={go} autoFocus={!phone} />
         </div>
       ) : !phone && !rooms.isPending ? (

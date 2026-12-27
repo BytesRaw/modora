@@ -22,9 +22,9 @@ import {
   viewTypes,
 } from "@modora/core";
 import { evalAttr, type Scope } from "@modora/expr";
-import { BarChartIcon, Button, CalendarIcon, ClockIcon, DashboardIcon, DownloadIcon, KanbanIcon, ListIcon, PivotIcon, PlusIcon, SegmentedControl, SettingsIcon, UploadIcon, useMedia, ViewSkeleton } from "@modora/ui";
+import { BarChartIcon, Button, CalendarIcon, CheckCircleIcon, ChevronDownIcon, ClockIcon, ColumnsIcon, DashboardIcon, DownloadIcon, KanbanIcon, ListIcon, Menu, type MenuEntry, MoreIcon, PivotIcon, PlusIcon, SegmentedControl, SettingsIcon, UploadIcon, PhoneTrail, usePhone, ViewSkeleton } from "@modora/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Fragment, lazy, type ReactNode, Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, lazy, type ReactNode, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ActivityView } from "./activity";
 import { andDomains } from "./arch";
@@ -36,7 +36,7 @@ import { ExportDialog, ImportDialog } from "./exchange";
 import { FormView } from "./form";
 import { GraphView } from "./graph";
 import { KanbanView } from "./kanban";
-import { ListView } from "./list";
+import { type ListCommand, ListView } from "./list";
 import { PivotView } from "./pivot";
 import { type Favorite, SearchView, type SearchState } from "./search";
 import { RecordServicesProvider } from "./services";
@@ -83,7 +83,7 @@ export function ActionView({ action, breadcrumbs = [], view, recordId, onNavigat
   const client = useQueryClient();
   const slots = useShellSlots();
   const [developer] = useDeveloper();
-  const phone = useMedia("(max-width: 600px)");
+  const phone = usePhone();
   const [pagerSlot, setPagerSlot] = useState<HTMLElement | null>(null);
   // the records of the list or board page the form was opened from, for the form's pager
   const [browse, setBrowse] = useKept<number[]>("browse", []);
@@ -154,6 +154,11 @@ export function ActionView({ action, breadcrumbs = [], view, recordId, onNavigat
   useEffect(() => setCustomizing(false), [current, recordId]);
   const [exchange, setExchange] = useState<"import" | "export" | null>(null);
   const [adding, setAdding] = useState(0); // rows added to an editable list
+  // what the menu of a phone asks of the list
+  const [command, setCommand] = useState<{ name: ListCommand; at: number } | null>(null);
+  // what a new record of the column on a phone's screen starts with
+  const startsWith = useRef<Record<string, unknown> | null>(null);
+  const setStartsWith = useCallback((values: Record<string, unknown> | null) => void (startsWith.current = values), []);
   const [applied, setApplied] = useState(0); // settings pages: a fresh form after each save
   const [last, setLast] = useKept("view", multi[0] ?? "list"); // the view a form returns to
   useEffect(() => {
@@ -214,7 +219,17 @@ export function ActionView({ action, breadcrumbs = [], view, recordId, onNavigat
   const inList = current === "list" && Boolean(views.list?.arch.attrs.editable) && !groupBy.length && !phone;
   const Analysis = current === "pivot" ? PivotView : GraphView;
 
-  const crumbs: ReactNode = (
+  const customizable = session.studio && current !== "dashboard" && !settings && !customizing && !studioOff();
+  const details = developer ? <DeveloperDetails model={model} view={views[current]?.id} action={action.id} label="this screen" onAction={onAction} /> : null;
+  const onForm = current === "form" && !settings;
+  const before = breadcrumbs.at(-1);
+  // a phone's top bar has room for the title: the step before it is the way back
+  const crumbs: ReactNode = phone ? (
+    <PhoneTrail title={onForm ? (recordId ? title : "New") : action.name} back={onForm ? { label: action.name, onClick: back } : before}>
+      {onForm ? <Presence others={others} /> : null}
+      {details}
+    </PhoneTrail>
+  ) : (
     <nav className="md-breadcrumbs" aria-label="Breadcrumbs">
       {breadcrumbs.map((crumb, i) => (
         <Fragment key={i}>
@@ -224,7 +239,7 @@ export function ActionView({ action, breadcrumbs = [], view, recordId, onNavigat
           <span className="md-crumb-sep" aria-hidden="true">/</span>
         </Fragment>
       ))}
-      {current === "form" && !settings ? (
+      {onForm ? (
         <>
           <button type="button" className="md-crumb" onClick={back}>
             {action.name}
@@ -236,12 +251,12 @@ export function ActionView({ action, breadcrumbs = [], view, recordId, onNavigat
       ) : (
         <h1 className="md-crumb-here">{action.name}</h1>
       )}
-      {session.studio && current !== "dashboard" && !settings && !customizing && !studioOff() ? (
+      {customizable ? (
         <button type="button" className="md-icon-button md-customize" aria-label="Customize this screen" title="Customize this screen" onClick={() => setCustomizing(true)}>
           <SettingsIcon size={16} />
         </button>
       ) : null}
-      {developer ? <DeveloperDetails model={model} view={views[current]?.id} action={action.id} label="this screen" onAction={onAction} /> : null}
+      {details}
     </nav>
   );
   const searchBox: ReactNode =
@@ -264,6 +279,53 @@ export function ActionView({ action, breadcrumbs = [], view, recordId, onNavigat
       />
     ) : null;
 
+  const makes = OF_RECORDS.has(current) && access.create && views[current]?.arch.attrs.create !== false;
+  const imports = current === "list" && access.create && views.list?.arch.attrs.create !== false;
+  const showView = (type: string) => {
+    setDrill(null);
+    onNavigate({ view: type, id: null });
+  };
+  const ask = (name: ListCommand) => () => setCommand({ name, at: Date.now() });
+  const Icon = ICONS[current] ?? ListIcon;
+  // a phone's toolbar: which view, how many records, everything else in a menu, and New
+  const extras: MenuEntry[] = [
+    ...(current === "list" ? [{ label: "Choose records", icon: CheckCircleIcon, onSelect: ask("choose") }, ...(groupBy.length ? [] : [{ label: "Sort", icon: ListIcon, onSelect: ask("sort") }]), { label: "Columns", icon: ColumnsIcon, onSelect: ask("columns") }] : []),
+    ...(imports ? [{ label: "Import", icon: UploadIcon, onSelect: () => setExchange("import") }] : []),
+    ...(current === "list" ? [{ label: "Export", icon: DownloadIcon, onSelect: () => setExchange("export") }] : []),
+    ...(customizable ? [{ label: "Customize this screen", icon: SettingsIcon, onSelect: () => setCustomizing(true) }] : []),
+  ];
+  const phoneToolbar = (
+    <div className="md-phone-toolbar">
+      {multi.length > 1 ? (
+        <Menu
+          label="Views"
+          align="start"
+          trigger={
+            <button type="button" className="md-view-pick" aria-label={`View: ${LABELS[current] ?? current}`}>
+              <Icon />
+              {LABELS[current] ?? current}
+              <ChevronDownIcon size={18} />
+            </button>
+          }
+          entries={[{ type: "radio", value: current, options: multi.map((type) => ({ value: type, label: LABELS[type] ?? type, icon: ICONS[type] })), onChange: showView }]}
+        />
+      ) : null}
+      <div className="md-control-pager" ref={setPagerSlot} />
+      {extras.length ? (
+        <Menu
+          label="More"
+          entries={extras}
+          trigger={
+            <button type="button" className="md-icon-button" aria-label="More">
+              <MoreIcon />
+            </button>
+          }
+        />
+      ) : null}
+      {makes ? <Button variant="primary" icon={PlusIcon} className="md-round-new" aria-label="New" onClick={() => openNew(startsWith.current)} /> : null}
+    </div>
+  );
+
   return (
     <RecordServicesProvider onAction={onAction}>
     <div className="md-action">
@@ -273,16 +335,17 @@ export function ActionView({ action, breadcrumbs = [], view, recordId, onNavigat
         <div className="md-control-panel">
           {slots.crumbs ? null : crumbs}
           {searchBox && !slots.search ? searchBox : null}
-          {current !== "form" && !customizing ? (
+          {current !== "form" && !customizing && phone ? phoneToolbar : null}
+          {current !== "form" && !customizing && !phone ? (
             <div className="md-control-actions">
-              {OF_RECORDS.has(current) && access.create && views[current]?.arch.attrs.create !== false ? (
+              {makes ? (
                 <Button variant="primary" icon={PlusIcon} onClick={() => (inList ? setAdding((n) => n + 1) : openNew())}>
                   New
                 </Button>
               ) : null}
               {current === "list" ? (
                 <div className="md-exchange" role="group" aria-label="Import and export">
-                  {access.create && views.list?.arch.attrs.create !== false ? (
+                  {imports ? (
                     <Button variant="quiet" icon={UploadIcon} onClick={() => setExchange("import")}>
                       Import
                     </Button>
@@ -294,7 +357,7 @@ export function ActionView({ action, breadcrumbs = [], view, recordId, onNavigat
               ) : null}
             </div>
           ) : null}
-          {current !== "form" && !customizing ? (
+          {current !== "form" && !customizing && !phone ? (
             <div className="md-control-end">
               <div className="md-control-pager" ref={setPagerSlot} />
               {multi.length > 1 ? (
@@ -303,10 +366,7 @@ export function ActionView({ action, breadcrumbs = [], view, recordId, onNavigat
                   label="Views"
                   value={current}
                   options={multi.map((type) => ({ value: type, label: LABELS[type] ?? type, icon: ICONS[type], iconOnly: Boolean(ICONS[type]) }))}
-                  onChange={(type) => {
-                    setDrill(null);
-                    onNavigate({ view: type, id: null });
-                  }}
+                  onChange={showView}
                 />
               ) : null}
             </div>
@@ -375,6 +435,7 @@ export function ActionView({ action, breadcrumbs = [], view, recordId, onNavigat
           onTitle={setTitle}
           pager={pager}
           recordActions={descriptions.data.models[model]?.record_actions}
+          onCustomize={customizable ? () => setCustomizing(true) : undefined}
           link={recordId ? `/web/${actionRef(action)}/${recordId}` : undefined}
           onAction={onAction}
           reports={reports.data}
@@ -404,6 +465,7 @@ export function ActionView({ action, breadcrumbs = [], view, recordId, onNavigat
           access={access}
           groupBy={groupBy}
           viewId={views.kanban.id}
+          onColumn={setStartsWith}
           recName={descriptions.data.models[model]?.rec_name}
           onOpen={open}
           onNew={openNew}
@@ -420,6 +482,7 @@ export function ActionView({ action, breadcrumbs = [], view, recordId, onNavigat
           recName={descriptions.data.models[model]?.rec_name}
           onOpen={open}
           onNew={openNew}
+          onStart={setStartsWith}
         />
       ) : current === "activity" ? (
         <ActivityView
@@ -457,6 +520,7 @@ export function ActionView({ action, breadcrumbs = [], view, recordId, onNavigat
           batchActions={descriptions.data.models[model]?.batch_actions}
           recordActions={descriptions.data.models[model]?.record_actions}
           adding={adding}
+          command={command}
           onAction={onAction}
           onOpen={open}
           pagerTarget={pagerSlot}

@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import gzip
+import json
 from pathlib import Path
 
 import pytest
@@ -53,6 +54,29 @@ def test_client_page_and_files(server, client, bundle):
         assert anonymous.get("/web").status_code == 200
         assert anonymous.get("/web/static/web/dist/react.js").status_code == 200
         assert anonymous.get("/web/static/webshop/dist/webshop.js").status_code == 404
+
+
+def test_service_worker(server, client, bundle):
+    """P21.5: the worker serves the client's pages only, and is asked for anew each time."""
+    assert client.get("/web/sw.js").status_code == 404  # a client built without one
+    (bundle / "dist" / "sw.js").write_text("const RESERVED = __RESERVED__;")
+    worker = client.get("/web/sw.js")
+    assert worker.headers["content-type"].startswith("text/javascript")
+    assert worker.headers["service-worker-allowed"] == "/web"
+    assert worker.headers["cache-control"] == "no-cache"
+    reserved = json.loads(worker.text.removeprefix("const RESERVED = ").rstrip(";"))
+    assert {"static", "content", "session", "export", "sw.js"} <= set(reserved)
+    # every first segment under /web that has a route of its own is left to the server
+    routes = server.routes(server.registry("one"))
+    taken = {
+        path.split("/")[2]
+        for endpoint in routes.endpoints
+        for path in endpoint.paths
+        if path.startswith("/web/")
+    }
+    assert taken - {"{path:path}"} <= set(reserved)
+    with TestClient(server.app()) as anonymous:  # without a database
+        assert anonymous.get("/web/sw.js").status_code == 200
 
 
 def test_precompressed_copies(server, client, bundle):

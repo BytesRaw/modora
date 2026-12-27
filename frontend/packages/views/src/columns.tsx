@@ -3,7 +3,7 @@
  * start hidden or shown). The choice is the user's, kept on the server per view. */
 
 import { type ArchNode, type Fields, useUserSetting } from "@modora/core";
-import { ColumnsIcon, Menu } from "@modora/ui";
+import { Button, Checkbox, ColumnsIcon, Dialog, Menu } from "@modora/ui";
 
 /** What the user changed: only the differences, so a column added to the view later shows. */
 export interface ColumnChoice {
@@ -36,6 +36,30 @@ export function toggleColumn(node: ArchNode, choice: ColumnChoice, shown: boolea
 
 export function useColumnChoice(model: string, viewId: number | null | undefined) {
   return useUserSetting<ColumnChoice>(`columns:${model}:${viewId ?? 0}`, {});
+}
+
+/** The same choice on a phone, in a sheet the list's menu opens. */
+export function ColumnSheet({ columns, fields, choice, onChange, onClose }: { columns: ArchNode[]; fields: Fields; choice: ColumnChoice; onChange: (choice: ColumnChoice | null) => void; onClose: () => void }) {
+  const offered = columns.filter((node) => node.attrs.widget !== "handle").slice(1);
+  const shown = new Set(chosenColumns(columns, choice).map((node) => node.attrs.name as string));
+  const changed = Boolean(choice.show?.length || choice.hide?.length);
+  return (
+    <Dialog
+      open
+      onOpenChange={(open) => !open && onClose()}
+      variant="bottom"
+      title="Columns"
+      description="A card shows the first four that have a value."
+      actions={changed ? <Button onClick={() => onChange(null)}>Back to the usual columns</Button> : undefined}
+    >
+      <div className="md-choice-list">
+        {offered.map((node) => {
+          const name = node.attrs.name as string;
+          return <Checkbox key={name} label={node.attrs.string ?? fields[name]?.string ?? name} checked={shown.has(name)} onChange={(checked) => onChange(toggleColumn(node, choice, checked))} />;
+        })}
+      </div>
+    </Dialog>
+  );
 }
 
 export function ColumnChooser({ columns, fields, choice, onChange }: { columns: ArchNode[]; fields: Fields; choice: ColumnChoice; onChange: (choice: ColumnChoice | null) => void }) {

@@ -47,8 +47,24 @@ public APIs and a patch version (0.x.y) only fixes bugs.
 - `POST /rpc` answers several calls that read in one request (P20.7), and `call(..., {together:
   true})` in the web client sends the reads of one moment that way.
 - `tools/bench/load.py` plays 500 people at work against any address (P20.1).
+- **Phones** (P21.2 to P21.4): menus with their whole names and one sheet for everything else; *Save*
+  and the main action at the bottom; lists as cards chosen by holding them; boards of one column at a
+  time, whose cards also move by menu; the calendar as a day or an agenda; wide tables that keep their
+  first column. Swipes and holds always have a button that does the same.
+- Widgets `phone` and `url`, which link when read-only and ask for the fitting keyboard.
+- **An installable app** (P21.5): Modora installs from the browser, opens at once from the device,
+  says when it is offline and moves to a new release without losing what is being written. No record
+  is stored on the device. Client code says what is not saved with `useUnsaved`.
+- **Notifications on devices** (P21.6): mentions, direct messages, activities and approvals reach a
+  phone or computer while Modora is closed. The user chooses per kind, how much is said, and sees and
+  removes the devices in the profile; quiet hours count. Modules send with `mail.device._tell`.
 
 ### Changed
+- `modora` depends on `cryptography`, for the notifications on devices.
+- `client`, `export`, `hooks`, `personal-data` and `ready` are reserved: an action cannot have one of
+  them as its path.
+- Signing out removes drafts, the records opened last and everything else about the user from the
+  browser. A server that does not answer no longer leads to the login page.
 - **The CRM asks less of the database** (P20.7): a board reads *Won* and *Lost* without going through
   every deal ever closed, and a deal moved within its pipeline is not scored again. An open deal
   has no closing date any more, also when one is given (`modora module upgrade` clears them).

@@ -2,6 +2,7 @@
 export * from "./actions";
 export * from "./address";
 export * from "./bus";
+export * from "./device";
 export * from "./errors";
 export * from "./live";
 export * from "./memory";
@@ -13,4 +14,5 @@ export * from "./shell";
 export * from "./session";
 export * from "./settings";
 export * from "./studio";
+export * from "./unsaved";
 export * from "./views";

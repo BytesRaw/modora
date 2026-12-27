@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 /** The form view interpreter. */
 
-import { type Access, type Action, type ArchNode, call, type Fields, type FormToolProps, type RecordAction, registry, type ReportAction, reportUrl, runMessage, runRecordAction, useSession } from "@modora/core";
+import { type Access, type Action, type ArchNode, call, type Fields, type FormToolProps, type RecordAction, registry, type ReportAction, reportUrl, runMessage, runRecordAction, useSession, useShellSlots } from "@modora/core";
 import { evalAttr, evalFlag } from "@modora/expr";
 import {
+  ActionSheet,
   ArchiveIcon,
   Button,
   ChevronLeftIcon,
@@ -19,17 +20,21 @@ import {
   Popover,
   PrintIcon,
   RefreshIcon,
+  SettingsIcon,
   StatBar,
   StatButton,
   Tabs,
   TrashIcon,
   type ConfirmOptions,
+  useAboveKeyboard,
   useConfirm,
+  usePhone,
   useToast,
   ViewSkeleton,
 } from "@modora/ui";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
-import { type ComponentType, type ReactNode, useEffect, useState, useSyncExternalStore } from "react";
+import { type ComponentType, type ReactNode, useEffect, useId, useState, useSyncExternalStore } from "react";
+import { createPortal } from "react-dom";
 import { Chatter, threadQuery } from "./chatter";
 import { toWrite } from "./arch";
 import { ConflictDialog } from "./conflict";
@@ -60,6 +65,8 @@ export interface FormViewProps {
   pager?: { index: number; count: number; onMove: (delta: number) => void };
   /** Actions made in Settings, in the form's menu for the records they are for. */
   recordActions?: RecordAction[];
+  /** Change the form's view in the studio, offered in the menu of a phone. */
+  onCustomize?: () => void;
   /** The record's address, for *Copy link*. */
   link?: string;
   /** Reports of the model, offered in the Print menu of saved records. */
@@ -367,6 +374,9 @@ function SettingsSections({ arch }: { arch: ArchNode }) {
 function SettingsForm(props: FormViewProps) {
   const record = useFormRecord(props);
   const [developer] = useDeveloper();
+  const phone = usePhone();
+  const slots = useShellSlots();
+  const formId = useId();
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const apply = async () => {
@@ -390,8 +400,20 @@ function SettingsForm(props: FormViewProps) {
   const { running, runButton } = useFormButtons(props, record, record.save, setNotice);
   if (record.loading && !Object.keys(record.values).length) return <ViewSkeleton kind="form" />;
   const ctx: Ctx = { props, record, developer, runButton, running, waiting: busy || running !== null };
+  const discard = (
+    <Button variant="quiet" disabled={ctx.waiting} onClick={() => record.discard()}>
+      Discard
+    </Button>
+  );
+  const saves = (
+    <Button type="submit" form={formId} variant="primary" loading={busy} disabled={running !== null}>
+      Save
+    </Button>
+  );
+  const onBar = phone && slots.actions;
   return (
     <form
+      id={formId}
       className="md-form md-settings"
       aria-label={props.arch.attrs.string ?? "Settings"}
       onSubmit={(event) => {
@@ -401,15 +423,22 @@ function SettingsForm(props: FormViewProps) {
     >
       <div className="md-form-bar md-glass md-capsule">
         <SettingsSections arch={props.arch} />
-        <div className="md-form-buttons">
-          <Button type="submit" variant="primary" loading={busy} disabled={running !== null}>
-            Save
-          </Button>
-          <Button variant="quiet" disabled={ctx.waiting} onClick={() => record.discard()}>
-            Discard
-          </Button>
-        </div>
+        {onBar ? null : (
+          <div className="md-form-buttons">
+            {saves}
+            {discard}
+          </div>
+        )}
       </div>
+      {onBar && record.dirty
+        ? createPortal(
+            <div className="md-phone-actions md-phone-saving">
+              {discard}
+              {saves}
+            </div>,
+            slots.actions as HTMLElement,
+          )
+        : null}
       {record.error || notice ? (
         <div className="md-error" role="alert">
           {record.error ?? notice}
@@ -524,13 +553,18 @@ function RecordForm(props: FormViewProps) {
 
   const { running, runButton } = useFormButtons(props, record, save, setNotice);
   const waiting = busy || running !== null;
+  // on a phone the actions are in the bar at the bottom (without a shell, in the page)
+  const bar = useShellSlots().actions;
+  const phone = usePhone() && !props.embedded;
+  const formId = useId();
+  useAboveKeyboard(phone);
 
   if (record.loading && !Object.keys(record.values).length) return <ViewSkeleton kind="form" />;
   const { embedded } = props;
   const stats = statButtonsOf(props.arch);
   const head = (
     <div className="md-sheet-head">
-      {embedded ? null : <h2 className="md-form-title">{title}</h2>}
+      {embedded || (phone && bar) ? null : <h2 className="md-form-title">{title}</h2>}
       {stats ? <StatButtons node={stats} ctx={{ props, record, runButton, running, waiting }} /> : null}
     </div>
   );
@@ -638,6 +672,10 @@ function RecordForm(props: FormViewProps) {
   const reports = record.id && !record.dirty ? (props.reports ?? []) : [];
   const deletable = record.rights.unlink && props.arch.attrs.delete !== false;
   const tools = record.id && !embedded ? registry.formTools.keys().sort() : [];
+  const printed = reports.map((report) => ({
+    label: report.name,
+    onSelect: () => void window.open(reportUrl(report.report, [record.id as number]), "_blank", "noopener"),
+  }));
   const { pager } = props;
   const move = async (delta: number) => {
     if (unsaved && !(await save())) return; // the record stays open with its error
@@ -671,8 +709,58 @@ function RecordForm(props: FormViewProps) {
         </button>
       </div>
     ) : null;
+  const toolButtons = tools.map((name) => {
+    const Tool = registry.formTools.get(name) as ComponentType<FormToolProps>;
+    return <Tool key={name} model={props.model} id={record.id as number} label={title} />;
+  });
+  const buttons = commands.filter((child) => child.tag === "button");
+  // the form's first button, unless another is marked as the main one; never one that destroys
+  const main = buttons.find((child) => variantOf(child) === "primary") ?? buttons.find((child) => variantOf(child) !== "danger");
+  const others: MenuEntry[] = [
+    ...more.slice(0, made.length),
+    ...printed.map((entry) => ({ ...entry, icon: PrintIcon })),
+    ...more.slice(made.length),
+    ...(props.onCustomize ? [{ label: "Customize this screen", icon: SettingsIcon, onSelect: props.onCustomize }] : []),
+    ...(deletable ? [{ label: "Delete", icon: TrashIcon, danger: true, disabled: waiting, onSelect: () => void remove() }] : []),
+  ];
+  const secondary = commands.filter((child) => child !== main);
+  const phoneBar =
+    phone && bar
+      ? createPortal(
+          unsaved ? (
+            <div className="md-phone-actions md-phone-saving" role="toolbar" aria-label="Unsaved changes">
+              <Button variant="quiet" disabled={waiting} onClick={discard}>
+                Discard
+              </Button>
+              <Button type="submit" form={formId} variant="primary" loading={busy && !running} disabled={waiting}>
+                Save
+              </Button>
+            </div>
+          ) : secondary.length || others.length || toolButtons.length || main ? (
+            <div className="md-phone-actions" role="toolbar" aria-label="Actions">
+              {secondary.length || others.length || toolButtons.length ? (
+                <ActionSheet
+                  trigger={
+                    <button type="button" className={main ? "md-icon-button" : "md-btn md-btn-quiet"} aria-label="More actions">
+                      <MoreIcon />
+                      {main ? null : <span>More actions</span>}
+                    </button>
+                  }
+                  entries={others}
+                >
+                  {secondary.map((child, i) => renderNode(child, ctx, i))}
+                  {toolButtons}
+                </ActionSheet>
+              ) : null}
+              {main ? <ViewButton node={main} ctx={ctx} /> : null}
+            </div>
+          ) : null,
+          bar,
+        )
+      : null;
   return (
     <form
+      id={formId}
       className={`md-form${embedded ? " md-form-embedded" : ""}${unsaved && !embedded ? " md-form-unsaved" : ""}`}
       aria-label={props.arch.attrs.string ?? "Form"}
       onSubmit={(event) => {
@@ -696,6 +784,13 @@ function RecordForm(props: FormViewProps) {
             </div>
           ) : null}
         </div>
+      ) : phone && bar ? (
+        statuses.length || pagerBar ? (
+          <div className="md-form-line">
+            {statuses.map((child, i) => renderNode(child, ctx, i))}
+            {pagerBar}
+          </div>
+        ) : null
       ) : commands.length || statuses.length || reports.length || deletable || tools.length || more.length || pagerBar ? (
         <div className="md-form-actions">
           {commands.length || reports.length || deletable || tools.length || more.length ? (
@@ -710,16 +805,10 @@ function RecordForm(props: FormViewProps) {
                     Print
                   </Button>
                 }
-                entries={reports.map((report) => ({
-                  label: report.name,
-                  onSelect: () => window.open(reportUrl(report.report, [record.id as number]), "_blank", "noopener"),
-                }))}
+                entries={printed}
               />
             ) : null}
-            {tools.map((name) => {
-              const Tool = registry.formTools.get(name) as ComponentType<FormToolProps>;
-              return <Tool key={name} model={props.model} id={record.id as number} label={title} />;
-            })}
+            {toolButtons}
             {deletable ? (
               <Button variant="quiet" icon={TrashIcon} className="md-form-delete" disabled={waiting} onClick={remove}>
                 Delete
@@ -764,7 +853,8 @@ function RecordForm(props: FormViewProps) {
         {hasSheet ? null : head}
         {props.arch.children.map((child, i) => renderNode(child, ctx, i))}
       </div>
-      {unsaved && !embedded ? (
+      {phoneBar}
+      {unsaved && !embedded && !(phone && bar) ? (
         <div className="md-save-bar md-glass md-capsule" role="region" aria-label="Unsaved changes">
           <span className="md-save-text">{record.id ? "Unsaved changes" : "New record"}</span>
           <Button variant="quiet" disabled={waiting} onClick={discard}>

@@ -49,7 +49,8 @@ interface Screen {
 const contactForm = async (page: Page) => {
   const id = await idOf(page, "contact.contact", [["name", "=", "Bluefin Logistics"]]);
   await page.goto(`/web/contacts/${id}`);
-  await expect(page.locator(".md-form-title")).toContainText("Bluefin Logistics");
+  // on a phone the top bar holds the title
+  await expect(page.locator(".md-form-title, .md-topline .md-crumb-here").filter({ hasText: "Bluefin Logistics" }).first()).toBeVisible();
 };
 const contactList = async (page: Page) => {
   await page.goto("/web/contacts?view=list");

@@ -305,9 +305,9 @@ class Contact(models.Model):
                     ui.group(
                         ui.field("image", widget="image"),
                         ui.field("email", widget="email"),
-                        ui.field("phone"),
-                        ui.field("mobile"),
-                        ui.field("website"),
+                        ui.field("phone", widget="phone"),
+                        ui.field("mobile", widget="phone"),
+                        ui.field("website", widget="url"),
                         ui.custom_fields(),
                         name="channels",
                     ),

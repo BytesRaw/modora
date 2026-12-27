@@ -154,7 +154,8 @@ class ContactAddress(models.Model):
         return ui.form(
             ui.sheet(
                 ui.group(
-                    ui.group(ui.field("type"), ui.field("name"), ui.field("phone"),
+                    ui.group(ui.field("type"), ui.field("name"),
+                             ui.field("phone", widget="phone"),
                              ui.field("email", widget="email"), name="who"),
                     ui.group(ui.field("street"), ui.field("street2"), ui.field("zip"),
                              ui.field("city"),

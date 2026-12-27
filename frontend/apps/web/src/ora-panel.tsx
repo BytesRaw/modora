@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 /** Ora's panel (PLAN P12.6, P16.11), loaded when Ora first opens; its state lives in `./ora`. */
 
-import { bus, call, RpcError, recordsChanged, useSession } from "@modora/core";
+import { bus, call, RpcError, recordsChanged, useSession, useUnsaved } from "@modora/core";
 import { ArrowUpIcon, Button, CheckIcon, CloseIcon, cx, EyeIcon, HistoryIcon, IconButton, Orb, PlusIcon, SparkIcon } from "@modora/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
@@ -15,6 +15,7 @@ export default function Panel({ info, chatId, ask }: { info: PanelInfo; chatId: 
   const seen = useScreen();
   const [history, setHistory] = useState(false);
   const [text, setText] = useState("");
+  useUnsaved(text.trim() !== "");
   const [streamed, setStreamed] = useState("");
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);

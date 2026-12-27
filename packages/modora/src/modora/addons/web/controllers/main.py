@@ -11,6 +11,9 @@
   (``…/assets/…``) are cached for a year, others are revalidated. A file with a precompressed
   copy next to it (``<name>.br``, ``<name>.gz``, written by the client build) is sent as that
   copy when the browser accepts its encoding;
+* ``GET /web/sw.js``: the client's service worker (``static/dist/sw.js``), which keeps the
+  files of the client on the device; it is told the reserved segments, whose addresses it
+  leaves to the server (ARCHITECTURE §10.3);
 * ``GET /``: redirects to ``/web``;
 * ``POST /web/client/error``: an error of the signed-in user's browser (an uncaught exception,
   a failed request), written to the server log (``modora.client``), so problems seen only in
@@ -36,6 +39,7 @@ from modora.addons.base.controllers.session import SessionController
 from modora.addons.base.models.sys_ui import RESERVED_PATHS
 from modora.http import Controller, NotFound, request, route
 from modora.modules.discovery import import_addon
+from modora.tools import json
 
 _client_logger = logging.getLogger("modora.client")
 _IMMUTABLE = "public, max-age=31536000, immutable"
@@ -122,6 +126,23 @@ class WebClient(Controller):
             index,
             media_type="text/html",
             headers={"Cache-Control": _REVALIDATE, "X-Content-Type-Options": "nosniff"},
+        )
+
+    @route("/web/sw.js", type="http", auth="none", methods=["GET"])
+    def service_worker(self) -> Response:
+        """The service worker, allowed to serve every page of the client."""
+        script = static_root("web") / "dist" / "sw.js"
+        if not script.is_file():
+            raise NotFound()
+        reserved = json.dumps(sorted(RESERVED_PATHS - {"new"} | {"sw.js"})).decode()
+        return Response(
+            script.read_text(encoding="utf-8").replace("__RESERVED__", reserved),
+            media_type="text/javascript",
+            headers={
+                "Cache-Control": _REVALIDATE,
+                "Service-Worker-Allowed": "/web",
+                "X-Content-Type-Options": "nosniff",
+            },
         )
 
     @route("/web/static/{addon}/{path:path}", type="http", auth="none", methods=["GET"])

@@ -19,7 +19,8 @@ export type Glass = "clear" | "tinted";
 const THEME_KEY = "modora.theme";
 const GLASS_KEY = "modora.glass";
 
-function read(key: string): string | null {
+/** A setting of this device; `null` without one, or where storage is off. */
+export function readSetting(key: string): string | null {
   try {
     return localStorage.getItem(key);
   } catch {
@@ -27,7 +28,7 @@ function read(key: string): string | null {
   }
 }
 
-function write(key: string, value: string): void {
+export function writeSetting(key: string, value: string): void {
   try {
     localStorage.setItem(key, value);
   } catch {
@@ -36,12 +37,12 @@ function write(key: string, value: string): void {
 }
 
 export function storedTheme(): Theme {
-  const value = read(THEME_KEY);
+  const value = readSetting(THEME_KEY);
   return value === "light" || value === "dark" ? value : "system";
 }
 
 export function storedGlass(): Glass {
-  return read(GLASS_KEY) === "tinted" ? "tinted" : "clear";
+  return readSetting(GLASS_KEY) === "tinted" ? "tinted" : "clear";
 }
 
 const darkQuery = () =>
@@ -68,13 +69,13 @@ export function applyTheme(theme: Theme): void {
     systemListener = (event) => root.toggleAttribute("data-night", event.matches);
     query.addEventListener("change", systemListener);
   }
-  write(THEME_KEY, theme);
+  writeSetting(THEME_KEY, theme);
 }
 
 /** Set clear or tinted glass, and remember it on this device. */
 export function applyGlass(glass: Glass): void {
   document.documentElement.dataset.glass = glass === "tinted" ? "tinted" : "clear";
-  write(GLASS_KEY, glass);
+  writeSetting(GLASS_KEY, glass);
 }
 
 /** Whether the user asked for less motion. */

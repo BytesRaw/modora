@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 /** The record of a form: loading, edits with `onchange`, saving (ARCHITECTURE §8). */
 
-import { type Access, type ArchNode, call, type Fields, FULL_ACCESS, onRecordsChanged, RpcError, useSession, today } from "@modora/core";
+import { type Access, type ArchNode, call, type Fields, FULL_ACCESS, onRecordsChanged, RpcError, today, useSession, useUnsaved } from "@modora/core";
 import type { Scope } from "@modora/expr";
 import { type LineParent, normalize, type RecordLink, type Row } from "@modora/fields";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -184,6 +184,8 @@ export function useFormRecord(options: {
   const [saved, setSaved] = useState<Values>(options.initial ?? {});
   const given = useRef(options.initial);
   const [dirty, setDirty] = useState<Set<string>>(new Set());
+  /** Something was typed in the field in use, which is an edit once the field is left. */
+  const [inField, setInField] = useState(false);
   const [loading, setLoading] = useState(!options.initial);
   const [error, setError] = useState<string | null>(null);
   const [recordId, setRecordId] = useState<number | null>(id);
@@ -436,6 +438,7 @@ export function useFormRecord(options: {
   const typing = useCallback(
     (on: boolean, field?: string) => {
       typingRef.current = on;
+      setInField(on);
       typingIn.current = on ? (field ?? null) : null;
       if (!on && staleRef.current && !dirtyRef.current.size) reload(); // nothing was typed after all
     },
@@ -474,6 +477,9 @@ export function useFormRecord(options: {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [values, recordId, contextKey, session.uid, session.tz],
   );
+
+  // the values a new record starts with are not the user's
+  useUnsaved(inField || (dirty.size > 0 && (recordId !== null || editedAt.current.size > 0)));
 
   return {
     id: recordId,

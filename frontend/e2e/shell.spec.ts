@@ -172,7 +172,7 @@ test("the profile changes the user's preferences, theme and password", async ({ 
   await expect(dialog).toBeVisible();
   await dialog.getByLabel("Name", { exact: true }).fill("Demo Person");
   await dialog.getByLabel("Email", { exact: true }).fill("demo.person@example.com");
-  await dialog.getByLabel("Notifications").selectOption("Daily digest"); // the mail module's choice
+  await dialog.getByRole("combobox", { name: "Notifications" }).selectOption("Daily digest"); // the mail module's choice
   await dialog.getByText("Light", { exact: true }).click();
   await expect(html).toHaveAttribute("data-theme", "light"); // previewed
   await expect(html).not.toHaveAttribute("data-night", "");
@@ -189,7 +189,7 @@ test("the profile changes the user's preferences, theme and password", async ({ 
   // a theme previewed and cancelled is dropped
   await page.getByRole("button", { name: "User menu" }).click();
   await page.getByRole("button", { name: "My profile" }).click();
-  await expect(dialog.getByLabel("Notifications")).toHaveValue("digest");
+  await expect(dialog.getByRole("combobox", { name: "Notifications" })).toHaveValue("digest");
   await dialog.getByText("Dark", { exact: true }).click();
   await expect(html).toHaveAttribute("data-theme", "dark");
   await dialog.getByRole("button", { name: "Cancel" }).click();
@@ -263,11 +263,22 @@ test("the shell fits phones, tablets and desktops, with and without Ora", async 
       const label = `${width} px${ora ? ", Ora open" : ""}`;
       await page.goto("/web");
       await expect(page.locator(".md-app-tile", { hasText: "Contacts" })).toBeVisible();
+      const small = width <= 600; // Ora is in the user's sheet, and fills the screen
       const askOra = page.getByRole("button", { name: "Ask Ora" });
-      if ((await askOra.getAttribute("aria-pressed")) !== String(ora)) await askOra.click();
+      if (small && ora) {
+        await page.getByRole("button", { name: /^User menu/ }).click();
+        await askOra.click();
+      } else if (!small && (await askOra.getAttribute("aria-pressed")) !== String(ora)) await askOra.click();
       const panel = page.getByRole("complementary", { name: "Ora" });
       await expect(panel).toBeVisible({ visible: ora });
       await expectNoSidewaysScroll(page, `home, ${label}`);
+
+      if (small && ora) {
+        expect((await panel.boundingBox())!.width).toBe(width);
+        await panel.getByRole("button", { name: /^Close/ }).click();
+        await expect(panel).toBeHidden();
+        continue;
+      }
 
       await page.goto("/web/contacts?view=list");
       await expect(page.locator("tr.md-record").first()).toBeVisible();
@@ -278,9 +289,10 @@ test("the shell fits phones, tablets and desktops, with and without Ora", async 
         await expect(bar.getByRole("link", { name: "Contacts" })).toHaveAttribute("aria-current", "page");
         if (!ora || width > 600) {
           await bar.getByRole("button", { name: "Menu" }).click();
-          await expect(page.getByRole("navigation", { name: "Menu" }).getByRole("link", { name: "Tags" })).toBeVisible();
+          const menus = small ? page.getByRole("dialog") : page.getByRole("navigation", { name: "Menu" });
+          await expect(menus.getByRole("link", { name: "Tags" })).toBeVisible();
           await page.keyboard.press("Escape");
-          await expect(page.getByRole("navigation", { name: "Menu" })).toBeHidden();
+          await expect(menus).toBeHidden();
         }
       } else {
         await expect(page.getByRole("navigation", { name: "Menu" }).getByRole("link", { name: "Tags" })).toBeVisible();
@@ -288,7 +300,7 @@ test("the shell fits phones, tablets and desktops, with and without Ora", async 
       }
 
       await page.goto(`/web/contacts/${contact}`);
-      await expect(page.locator(".md-form-title")).toHaveText("Jonas Weber");
+      await expect(page.locator(small ? ".md-crumb-here" : ".md-form-title")).toHaveText("Jonas Weber");
       await expectNoSidewaysScroll(page, `form, ${label}`);
       if (ora && width >= 1240) {
         // the content moves aside (an animation): then the panel covers none of it

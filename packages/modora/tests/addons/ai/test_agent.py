@@ -240,3 +240,36 @@ def test_one_turn_at_a_time(env):
     chat.send("hello")
     with pytest.raises(Exception, match="still answering"):
         chat.send("hello?")
+
+
+def test_an_approval_reaches_the_users_devices(env, acme, monkeypatch):
+    """P21.6: a turn that waits tells the devices of its user, unless they decided already."""
+    from modora.tests import run_jobs
+    from modora.tools import webpush
+
+    told = []
+    monkeypatch.setattr(webpush, "send", lambda _to, message, **_options: told.append(message))
+    demo = env.ref("base.user_demo")
+    session, _token = env["sys.session"]._open(demo.id)
+    keys = {
+        "p256dh": "BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4",
+        "auth": "BTBZMqHH6r4Tts7J_aSIgg",
+    }
+    env["mail.device"].with_user(demo).with_context(session_id=session.id).register(
+        {"endpoint": "https://web.push.apple.com/x", "keys": keys}, "Phone"
+    )
+    scripted(env, with_id(RENAME, acme), "Done.", with_id(RENAME, acme))
+    chat = env["ai.chat"].with_user(demo).create({})
+    jobs = env["sys.job"].search([("method", "=", "_push")])
+    run_id = chat.send("Change Acme's email")["run_id"]
+    env["sys.job"].search([("model", "=", "ai.run")]).unlink()  # the turn runs here, inline
+    assert turn(env, run_id) == "waiting"
+    [job] = env["sys.job"].search([("method", "=", "_push")]) - jobs
+    assert job.model == "ai.action"
+    run_jobs(env)
+    assert len(told) == 1 and b"waits for your approval" in told[0] and b"sales@acme" in told[0]
+    env["ai.action"].search([("run_id", "=", run_id)])._push([demo.id])
+    assert len(told) == 2  # still waiting
+    env["ai.action"].search([("run_id", "=", run_id)]).write({"state": "declined"})
+    env["ai.action"].search([("run_id", "=", run_id)])._push([demo.id])
+    assert len(told) == 2

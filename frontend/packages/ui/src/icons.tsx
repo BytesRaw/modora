@@ -97,6 +97,13 @@ export const ImageIcon = make(
     <path d="m4 17 5-4.5 4 3.5 2.5-2 4.5 3.5" />
   </>,
 );
+export const CameraIcon = make(
+  "camera",
+  <>
+    <path d="M8.5 6.500 10 4.500h4l1.5 2h3A1.500 1.500 0 0 1 20 8v9.500a1.500 1.500 0 0 1-1.500 1.500h-13A1.500 1.500 0 0 1 4 17.500V8a1.500 1.500 0 0 1 1.500-1.500z" />
+    <circle cx="12" cy="12.500" r="3.500" />
+  </>,
+);
 export const TrashIcon = make("trash", <path d="M5 7h14M10 7V5h4v2M7 7l.8 11.2a1.5 1.5 0 0 0 1.5 1.3h5.4a1.5 1.5 0 0 0 1.5-1.3L17 7M10.5 11v5M13.5 11v5" />);
 export const CodeIcon = make("code", <path d="M8.5 7.5 4 12l4.5 4.5M15.5 7.5 20 12l-4.5 4.5M13.5 5l-3 14" />);
 
@@ -329,6 +336,7 @@ export const ICONS = {
   download: DownloadIcon,
   file: FileIcon,
   image: ImageIcon,
+  camera: CameraIcon,
   trash: TrashIcon,
   pencil: PencilIcon,
   code: CodeIcon,

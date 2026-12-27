@@ -7,6 +7,8 @@ import { bus, type BusMessage, call, isQuiet, type SessionInfo, useSession } fro
 import { Avatar, ChatIcon, CountBadge, type BannerOptions, useBanner } from "@modora/ui";
 import { type QueryClient, useQueryClient } from "@tanstack/react-query";
 import { lazy, Suspense, useEffect, useMemo, useRef } from "react";
+import { pushIsOn } from "../push";
+import { appWorker } from "../pwa";
 import {
   addMessage, changeMessage, counted, historyKey, isShown, membersKey, type Message, patchRoom, pinnedKey, presence, ROOMS, type Room, setPanel, setTyping,
   usePanel, useRooms,
@@ -24,8 +26,9 @@ function plain(message: Message): string {
   return text || (message.files.length ? message.files.map((file) => file.name).join(", ") : "sent something");
 }
 
-function notifyBrowser(title: string, body: string, tag: string, open: () => void) {
+function notifyBrowser(title: string, body: string, room: number, message: number, open: () => void) {
   if (typeof Notification === "undefined" || Notification.permission !== "granted") return;
+  const tag = `discuss-${message}`;
   try {
     // one for all the pages of the user: they use the same tag
     const shown = new Notification(title, { body, tag, icon: document.querySelector<HTMLLinkElement>("link[rel=icon]")?.href });
@@ -35,7 +38,9 @@ function notifyBrowser(title: string, body: string, tag: string, open: () => voi
       shown.close();
     };
   } catch {
-    // some phones only allow notifications from a service worker
+    // phones only take them from the service worker
+    const data = { url: `/web/discuss/${room}?message=${message}` };
+    void appWorker().then((worker) => worker?.showNotification(title, { body, tag, data }));
   }
 }
 
@@ -70,7 +75,10 @@ function received(message: BusMessage, { client, session, show, open }: Context)
       const author = said.author?.name ?? "Someone";
       const title = room.kind === "direct" && room.people.length < 3 ? author : `${author} · ${room.name}`;
       const go = () => open(said.room_id, said.id);
-      if (document.hidden) notifyBrowser(title, plain(said), `discuss-${said.id}`, go);
+      if (document.hidden) {
+        // the server tells this device of these itself (./push)
+        if (!(pushIsOn() && (mentioned || room.kind === "direct"))) notifyBrowser(title, plain(said), said.room_id, said.id, go);
+      }
       // a mention is in the inbox too, which shows its own banner
       else if (!mentioned) {
         show({ title, body: plain(said), leading: <Avatar name={author} size={36} />, actions: [{ label: "Open", onClick: go }] });
@@ -220,13 +228,21 @@ function Live({ onOpen }: { onOpen: (room: number, message?: number) => void }) 
   return null;
 }
 
-/** The top bar's button: the unread total, and the panel. */
-export function DiscussButton({ here = false }: { here?: boolean }) {
+/** How many messages are unread, `null` without the chat (or before it is known). */
+export function useChatCount(): number | null {
   const installed = useDiscuss();
   const rooms = useRooms(installed);
+  return installed && rooms.data ? rooms.data.reduce((sum, room) => sum + counted(room), 0) : null;
+}
+
+export const openChat = () => setPanel({ open: true, record: null });
+export const closeChat = () => setPanel({ open: false, record: null });
+
+/** The top bar's button: the unread total, and the panel. */
+export function DiscussButton({ here = false }: { here?: boolean }) {
+  const total = useChatCount();
   const panel = usePanel();
-  if (!installed || !rooms.data) return null;
-  const total = rooms.data.reduce((sum, room) => sum + counted(room), 0);
+  if (total === null) return null;
   const label = total ? `Chat, ${total > 99 ? "more than 99" : total} unread` : "Chat";
   return (
     <button

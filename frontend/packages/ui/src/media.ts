@@ -13,3 +13,10 @@ export function useMedia(query: string): boolean {
     () => false,
   );
 }
+
+/** Up to this width the layout is a phone's (ARCHITECTURE §10.2); the stylesheets say the same. */
+export const PHONE = "(max-width: 600px)";
+
+export function usePhone(): boolean {
+  return useMedia(PHONE);
+}

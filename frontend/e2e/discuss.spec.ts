@@ -274,6 +274,6 @@ test("a phone shows the rooms or a conversation", async ({ page }) => {
   await page.getByRole("navigation", { name: "Rooms and chats" }).getByRole("button", { name: /Offers/ }).click();
   await expect(messages(page).getByText("Alice asked for the offer")).toBeVisible();
   await expect(page.getByRole("navigation", { name: "Rooms and chats" })).toHaveCount(0);
-  await page.getByRole("button", { name: "All rooms" }).click();
+  await page.getByRole("button", { name: "Back to all rooms" }).click();
   await expect(page.getByRole("navigation", { name: "Rooms and chats" })).toBeVisible();
 });

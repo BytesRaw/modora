@@ -1,17 +1,18 @@
 // SPDX-License-Identifier: Apache-2.0
 /** The list view interpreter: TanStack Table columns, virtualized rows, groups. */
 
-import { type Access, type Action, type ArchNode, type BatchAction, call, type Fields, type RecordAction, runMessage, runRecordAction, screen, useKept, useKeptScroll, useSession, today } from "@modora/core";
+import { type Access, type Action, type ArchNode, type BatchAction, call, type Fields, type RecordAction, runMessage, runRecordAction, screen, useKept, useKeptScroll, useSession, useShellSlots, today } from "@modora/core";
 import { evalFlag, type Scope } from "@modora/expr";
 import { formatNumber, normalize } from "@modora/fields";
-import { ArchiveIcon, Button, Checkbox, ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, ChevronUpIcon, CloseIcon, ExternalIcon, iconFor, Menu, type MenuEntry, MoreIcon, PencilIcon, RefreshIcon, Skeleton, SkeletonRows, TrashIcon, useConfirm, useMedia, useToast } from "@modora/ui";
+import { ActionSheet, ArchiveIcon, Button, Checkbox, ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, ChevronUpIcon, CheckIcon, CloseIcon, Dialog, ExternalIcon, iconFor, Menu, type MenuEntry, MoreIcon, PencilIcon, RefreshIcon, SegmentedControl, Skeleton, SkeletonRows, TrashIcon, useConfirm, usePhone, useToast } from "@modora/ui";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type ColumnDef, flexRender, getCoreRowModel, useReactTable } from "@tanstack/react-table";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { fieldNodes, readSpec } from "./arch";
-import { chosenColumns, ColumnChooser, useColumnChoice } from "./columns";
+import { cardParts, useHold } from "./cards";
+import { chosenColumns, ColumnChooser, ColumnSheet, useColumnChoice } from "./columns";
 import { Field } from "./field";
 import { groupLabel } from "./groups";
 import { BulkEdit, bulkFields, EditRow, type RowEditing } from "./list-edit";
@@ -23,6 +24,9 @@ const MAX_SELECTED = 10_000;
 
 /** A stable empty page: TanStack Table resets its state whenever `data` changes identity. */
 const NO_RECORDS: Values[] = [];
+
+/** What the menu of a phone asks of the list: to choose records, to sort them, which columns. */
+export type ListCommand = "choose" | "sort" | "columns";
 
 export interface ListViewProps {
   model: string;
@@ -49,6 +53,8 @@ export interface ListViewProps {
   onAction?: (action: Action) => void;
   /** Counts the clicks on New: an editable list adds a row for each. */
   adding?: number;
+  /** The last thing asked of the list from outside. */
+  command?: { name: ListCommand; at: number } | null;
   /** Choosing records (a search in a dialog): the selection is picked, not deleted. */
   pick?: { onPick: (ids: number[]) => void };
 }
@@ -122,7 +128,30 @@ function Records(props: ListViewProps & { columns: ArchNode[]; allColumns: ArchN
   const records = query.data?.records ?? NO_RECORDS;
   const length = query.data?.length ?? 0;
   // rows are edited in place; on phones, where a row is a card, in the form
-  const phone = useMedia("(max-width: 600px)");
+  const phone = usePhone();
+  const slots = useShellSlots();
+  // phones: the marks to choose by show once choosing began, by holding a card or from the menu
+  const [choosing, setChoosing] = useState(false);
+  const [sorting, setSorting] = useState(false);
+  const { command } = props;
+  useEffect(() => {
+    if (command?.name === "choose") setChoosing(true);
+    if (command?.name === "sort") setSorting(true);
+  }, [command]);
+  const marking = choosing || selected.size > 0;
+  const stopChoosing = () => {
+    setSelected(new Set());
+    setChoosing(false);
+  };
+  const toggle = (id: number) =>
+    setSelected((before) => {
+      const next = new Set(before);
+      if (!next.delete(id)) next.add(id);
+      return next;
+    });
+  const hold = useHold(phone && !props.pick, (id) => {
+    if (!selected.has(id)) toggle(id);
+  });
   const names = useMemo(
     () =>
       new Map(
@@ -355,6 +384,59 @@ function Records(props: ListViewProps & { columns: ArchNode[]; allColumns: ArchN
     />
   );
   const newRow = editing && editing.id === null ? editRow(null, -1) : null;
+  // the choice made: on a phone the top bar counts it and the bar at the bottom acts on it
+  const onBar = phone && !props.pick && slots.actions && slots.crumbs;
+  const editable = writable && bulkFields(props.allColumns, fields).length > 0;
+  const first = batch.find((entry) => (entry.type ?? "item") === "item");
+  const main = first && "onSelect" in first && first.icon !== ArchiveIcon ? first : null;
+  const phoneSelection =
+    onBar && marking ? (
+      <>
+        {createPortal(
+          <div className="md-phone-choosing">
+            <button type="button" className="md-icon-button md-back" aria-label="Clear the selection" onClick={stopChoosing}>
+              <ChevronLeftIcon />
+            </button>
+            <strong role="status">{selected.size} selected</strong>
+            {length > selected.size ? (
+              <Button variant="link" aria-label={`Select all ${length}`} onClick={selectAll}>
+                All {length >= MAX_SELECTED ? MAX_SELECTED.toLocaleString() : length.toLocaleString()}
+              </Button>
+            ) : null}
+          </div>,
+          slots.crumbs as HTMLElement,
+        )}
+        {selected.size
+          ? createPortal(
+              <div className="md-phone-actions" role="toolbar" aria-label="Selection">
+                <ActionSheet
+                  trigger={
+                    <button type="button" className="md-icon-button" aria-label="More actions" disabled={running}>
+                      <MoreIcon />
+                    </button>
+                  }
+                  entries={[
+                    ...batch.filter((entry) => entry !== main),
+                    ...(deletable ? [{ label: "Delete", icon: TrashIcon, danger: true, onSelect: () => void removeSelected() }] : []),
+                  ]}
+                />
+                {editable ? (
+                  <Button variant={main ? "quiet" : "primary"} disabled={running} onClick={() => setBulk(true)}>
+                    Edit
+                  </Button>
+                ) : null}
+                {main ? (
+                  <Button variant="primary" loading={running} onClick={main.onSelect}>
+                    {main.label}
+                  </Button>
+                ) : null}
+              </div>,
+              slots.actions as HTMLElement,
+            )
+          : null}
+      </>
+    ) : null;
+  const paged = length > limit || offset > 0;
   const pager = (
     <Pager
       offset={offset}
@@ -365,12 +447,18 @@ function Records(props: ListViewProps & { columns: ArchNode[]; allColumns: ArchN
   );
   return (
     <div className="md-list">
-      {props.nested ? null : props.pagerTarget ? (
+      {phoneSelection}
+      {props.nested ? null : phone && props.pagerTarget ? (
+        createPortal(<span className="md-count">{query.data ? `${length.toLocaleString()}${length >= MAX_SELECTED ? "+" : ""} ${length === 1 ? "record" : "records"}` : ""}</span>, props.pagerTarget)
+      ) : props.pagerTarget ? (
         createPortal(pager, props.pagerTarget)
       ) : (
         <div className="md-list-bar">{pager}</div>
       )}
-      {selected.size > 0 ? (
+      {sorting ? (
+        <SortSheet columns={columns} fields={fields} order={order} onChange={setOrder} onClose={() => setSorting(false)} />
+      ) : null}
+      {selected.size > 0 && !onBar ? (
         <div className="md-selection-bar md-glass md-capsule" role="toolbar" aria-label="Selection">
           <span className="md-selection-count">{selected.size} selected</span>
           {props.pick ? (
@@ -384,7 +472,7 @@ function Records(props: ListViewProps & { columns: ArchNode[]; allColumns: ArchN
                   Select all {length >= MAX_SELECTED ? `${MAX_SELECTED.toLocaleString()}` : length.toLocaleString()}
                 </Button>
               ) : null}
-              {writable && bulkFields(props.allColumns, fields).length ? (
+              {editable ? (
                 <Button variant="quiet" icon={PencilIcon} disabled={running} onClick={() => setBulk(true)}>
                   Edit
                 </Button>
@@ -446,6 +534,7 @@ function Records(props: ListViewProps & { columns: ArchNode[]; allColumns: ArchN
             {top > 0 ? <tr style={{ height: top }} aria-hidden="true" /> : null}
             {items.map((item) => {
               const row = rows[item.index];
+              const parts = phone ? cardParts(row.original, columns, fields) : null;
               if (editing && editing.id === row.original.id) return editRow(row.original, item.index);
               return (
                 <tr
@@ -454,7 +543,17 @@ function Records(props: ListViewProps & { columns: ArchNode[]; allColumns: ArchN
                   data-index={item.index}
                   className={selected.has(row.original.id) ? "md-record md-selected" : "md-record"}
                   data-id={row.original.id}
-                  draggable={Boolean(handle)}
+                  data-choosing={(phone && (marking || Boolean(props.pick))) || undefined}
+                  draggable={Boolean(handle) && !phone}
+                  tabIndex={phone ? 0 : undefined}
+                  aria-selected={phone && marking ? selected.has(row.original.id) : undefined}
+                  onKeyDown={(event) => {
+                    if (!phone || event.target !== event.currentTarget || (event.key !== " " && event.key !== "Enter")) return;
+                    event.preventDefault();
+                    if (event.key === " ") toggle(row.original.id);
+                    else onOpen(row.original.id, records.map((r) => r.id));
+                  }}
+                  {...hold.handlers(row.original.id)}
                   onDragStart={() => setDragging(item.index)}
                   onDragOver={(e) => handle && e.preventDefault()}
                   onDrop={() => {
@@ -462,7 +561,9 @@ function Records(props: ListViewProps & { columns: ArchNode[]; allColumns: ArchN
                     setDragging(null);
                   }}
                   onClick={(event) => {
-                    if (inPlace && writable) void edit(row.original.id, (event.target as HTMLElement).closest<HTMLElement>("td[data-column]")?.dataset.column);
+                    if (hold.held()) return; // the finger that chose the card is let go
+                    if (phone && marking && !props.pick) toggle(row.original.id);
+                    else if (inPlace && writable) void edit(row.original.id, (event.target as HTMLElement).closest<HTMLElement>("td[data-column]")?.dataset.column);
                     else onOpen(row.original.id, records.map((r) => r.id));
                   }}
                 >
@@ -471,6 +572,7 @@ function Records(props: ListViewProps & { columns: ArchNode[]; allColumns: ArchN
                       key={cell.id}
                       data-column={cell.column.id === "__select" ? undefined : cell.column.id}
                       data-label={names.get(cell.column.id)}
+                      data-part={cell.column.id === "__select" ? undefined : parts?.get(cell.column.id)}
                       data-empty={(cell.column.id !== "__select" && isEmpty(row.original[cell.column.id])) || undefined}
                     >
                       {flexRender(cell.column.columnDef.cell, cell.getContext())}
@@ -518,7 +620,38 @@ function Records(props: ListViewProps & { columns: ArchNode[]; allColumns: ArchN
           ) : null}
         </table>
       </div>
+      {phone && !props.nested && props.pagerTarget && paged ? <div className="md-list-more">{pager}</div> : null}
     </div>
+  );
+}
+
+/** The order of the cards, which have no column titles to press. */
+function SortSheet({ columns, fields, order, onChange, onClose }: { columns: ArchNode[]; fields: Fields; order: string | null; onChange: (order: string) => void; onClose: () => void }) {
+  const [by = "", way = "asc"] = (order ?? "").split(",")[0].trim().split(/\s+/);
+  const sortable = columns.filter((node) => fields[node.attrs.name]?.sortable && node.attrs.widget !== "handle");
+  return (
+    <Dialog open onOpenChange={(open) => !open && onClose()} variant="bottom" title="Sort">
+      <SegmentedControl
+        label="Direction"
+        value={way.toLowerCase()}
+        options={[
+          { value: "asc", label: "Ascending" },
+          { value: "desc", label: "Descending" },
+        ]}
+        onChange={(next) => by && onChange(next === "desc" ? `${by} desc` : by)}
+      />
+      <div className="md-choice-list" role="radiogroup" aria-label="Sort by">
+        {sortable.map((node) => {
+          const name = node.attrs.name as string;
+          return (
+            <button key={name} type="button" role="radio" aria-checked={name === by} className="md-sort-choice" onClick={() => onChange(way.toLowerCase() === "desc" ? `${name} desc` : name)}>
+              {node.attrs.string ?? fields[name]?.string}
+              {name === by ? <CheckIcon size={18} /> : null}
+            </button>
+          );
+        })}
+      </div>
+    </Dialog>
   );
 }
 
@@ -651,7 +784,15 @@ export function ListView(props: ListViewProps) {
   const kept = useRef(chosen);
   if (kept.current.length !== chosen.length || kept.current.some((node, i) => node !== chosen[i])) kept.current = chosen;
   const columns = kept.current;
-  const chooser = !props.pick && props.pagerTarget ? createPortal(<ColumnChooser columns={allColumns} fields={props.fields} choice={choice} onChange={choose} />, props.pagerTarget) : null;
+  const phone = usePhone();
+  const [choosingColumns, setChoosingColumns] = useState(false);
+  const { command } = props;
+  useEffect(() => {
+    if (command?.name === "columns") setChoosingColumns(true);
+  }, [command]);
+  const chooser = phone ? (
+    choosingColumns ? <ColumnSheet columns={allColumns} fields={props.fields} choice={choice} onChange={choose} onClose={() => setChoosingColumns(false)} /> : null
+  ) : !props.pick && props.pagerTarget ? createPortal(<ColumnChooser columns={allColumns} fields={props.fields} choice={choice} onChange={choose} />, props.pagerTarget) : null;
   // the groupings are part of the key: the groups of another one are other groups
   return (
     <>
