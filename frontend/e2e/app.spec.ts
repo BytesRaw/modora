@@ -133,6 +133,9 @@ test("an open app picks up a new release and keeps what is being written", async
 
 /** A browser with a push service that is not asked: the tests reach nothing outside. */
 async function withPush(context: BrowserContext, base: string) {
+  // the first notification would go to the real push service, which does not know this device:
+  // the server would then forget it
+  await context.route("**/rpc/mail.device/test", (route) => route.fulfill({ json: { result: true } }));
   await context.grantPermissions(["notifications"], { origin: base });
   await context.addInitScript(() => {
     const KEY = "test-push";
@@ -222,10 +225,7 @@ async function asApp(context: BrowserContext, base: string) {
 test("the installed app offers notifications, and sends the first one", async ({ page, context, baseURL }) => {
   await asApp(context, baseURL as string);
   let sent = 0;
-  await page.route("**/rpc/mail.device/test", async (route) => {
-    sent++;
-    await route.fulfill({ json: { result: true } }); // nothing for a push service outside
-  });
+  page.on("request", (one) => void (one.url().endsWith("/rpc/mail.device/test") && sent++));
   await login(page);
   await installed(page);
   const offer = page.locator(".md-notice-bar");
