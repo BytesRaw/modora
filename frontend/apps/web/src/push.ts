@@ -5,11 +5,14 @@
  * subscription belongs to who made it: signing out ends it, another user of the same browser
  * does not inherit it.
  */
-import { call, connection, onSignOut, type SessionInfo } from "@modora/core";
+import { call, connection, onSignOut, reportClientError, type SessionInfo } from "@modora/core";
 import { appWorker, isApple, isInstalled } from "./pwa";
+import { readFlag, writeFlag } from "./theme";
 
 /** Who turned it on in this browser (`<database>:<user>`). */
 const OWNER = "modora.push";
+/** Set when the user did not want it when the app asked. */
+const LATER = "modora.push.later";
 
 export interface Devices {
   key: string;
@@ -19,6 +22,8 @@ export interface Devices {
   devices: { id: number; name: string; here: boolean }[];
 }
 
+/** The key of {@link loadDevices} in the query cache. */
+export const DEVICES = ["profile-devices"];
 export const loadDevices = () => call<Devices>("mail.device", "overview");
 
 /** `ready`; `install`: iOS allows it only in the installed app; `denied` by the user in the
@@ -45,6 +50,10 @@ export function deviceName(agent = navigator.userAgent): string {
   return system ? `${browser} on ${system}` : browser;
 }
 
+/** Whether this browser is told of the user's news (known once {@link keepDevice} ran). */
+let on = false;
+export const pushIsOn = () => on;
+
 const ownerOf = (session: SessionInfo) => `${connection.database ?? ""}:${session.uid}`;
 
 function owner(value?: string | null): string | null {
@@ -62,35 +71,68 @@ async function subscription(): Promise<PushSubscription | null> {
   return (await (await appWorker())?.pushManager.getSubscription()) ?? null;
 }
 
-const register = (made: PushSubscription) => call("mail.device", "register", { args: [made.toJSON(), deviceName()] });
+const register = (made: PushSubscription) => call<number>("mail.device", "register", { args: [made.toJSON(), deviceName()] });
 
-/** Turn notifications on here: asks the user, so call it from a click. */
+/** What `step` gives, or an error when the browser does not answer in time. */
+function inTime<T>(step: Promise<T>, seconds: number): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error("Your browser did not answer. Close Modora, open it again and try once more.")), seconds * 1000);
+  });
+  return Promise.race([step, late]).finally(() => clearTimeout(timer));
+}
+
+/** Turn notifications on here and send the first one, which shows that they arrive. Asks the
+ * user, so call it from a click. What goes wrong is in the server's log too: it happens in
+ * browsers nobody else sees. */
 export async function turnOn(session: SessionInfo, key: string): Promise<void> {
-  if ((await Notification.requestPermission()) !== "granted") throw new Error("The browser does not allow notifications for Modora.");
-  const worker = await appWorker();
-  if (!worker) throw new Error("Notifications need a secure address (https).");
-  const old = await worker.pushManager.getSubscription();
-  await old?.unsubscribe(); // it may be of another key
-  const made = await worker.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(key) });
+  const allowed = await Notification.requestPermission();
+  if (allowed === "denied") throw new Error(whyDenied());
+  if (allowed !== "granted") throw new Error("Notifications stay off until you allow them.");
+  let step = "worker";
+  let made: PushSubscription | undefined;
   try {
-    await register(made);
+    const worker = await inTime(appWorker(), 15);
+    if (!worker) throw new Error("Notifications need a secure address (https).");
+    step = "old subscription";
+    const old = await inTime(worker.pushManager.getSubscription(), 15);
+    if (old) await inTime(old.unsubscribe(), 15); // it may be of another key
+    step = "subscription";
+    made = await inTime(worker.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(key) }), 30);
+    step = "server";
+    const device = await register(made);
+    owner(ownerOf(session));
+    on = true;
+    await call("mail.device", "test", { ids: [device] }).catch(() => undefined); // it is on all the same
   } catch (error) {
-    await made.unsubscribe();
+    await made?.unsubscribe().catch(() => undefined);
+    const said = error instanceof Error ? `${error.name}: ${error.message}` : String(error);
+    if (step !== "server") reportClientError("error", new Error(`Notifications were not turned on (${step}): ${said}`));
     throw error;
   }
-  owner(ownerOf(session));
 }
+
+/** Where the user allows again what they refused. */
+export const whyDenied = () =>
+  isInstalled()
+    ? "Notifications of Modora are not allowed on this device. Allow them in its settings, under Notifications."
+    : "Your browser does not allow notifications for Modora. Allow them in the settings of the browser for this site.";
+
+/** Whether the installed app asks its user to turn notifications on: they are off, possible,
+ * and the user has not said "not now" since signing in. */
+export async function offersPush(session: SessionInfo): Promise<boolean> {
+  if (!isInstalled() || !session.modules.includes("mail") || pushSupport() !== "ready" || readFlag(LATER)) return false;
+  return !(await subscription()) || owner() !== ownerOf(session);
+}
+export const notNow = () => writeFlag(LATER, true);
 
 export async function turnOff(): Promise<void> {
   const made = await subscription();
   owner(null);
+  on = false;
   if (!made) return;
   await Promise.allSettled([call("mail.device", "unregister", { args: [made.endpoint] }), made.unsubscribe()]);
 }
-
-/** Whether this browser is told of the user's news (known once {@link keepDevice} ran). */
-let on = false;
-export const pushIsOn = () => on;
 
 /** With each new session: tell the server where this browser is reached now; drop what somebody
  * else left. */

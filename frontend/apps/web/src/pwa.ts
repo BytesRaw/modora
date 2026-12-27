@@ -135,9 +135,17 @@ export function isApple(): boolean {
   return /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 }
 
-/** How this browser installs the app: a call that asks the user, `"share"` where they do it
- * themselves from the share menu (iOS), or `null` (installed, or not possible). */
-export function useInstall(): (() => void) | "share" | null {
+/** Safari on a Mac, from the version (17) that installs web apps. */
+export function isMacSafari(agent = navigator.userAgent): boolean {
+  return /Macintosh/.test(agent) && !/Chrome|Chromium|Edg|Firefox/.test(agent) && Number(/Version\/(\d+).* Safari/.exec(agent)?.[1] ?? 0) >= 17;
+}
+
+/** How this browser installs the app: a call that asks the user (Chrome, Edge and others on
+ * Android, Windows, macOS and Linux), where they do it themselves the steps to show (`"ios"`,
+ * `"mac"`), or `null` (installed, or not possible). */
+export type Install = (() => void) | "ios" | "mac" | null;
+
+export function useInstall(): Install {
   const event = useSyncExternalStore(prompt.subscribe, prompt.get);
   if (isInstalled()) return null;
   if (event) {
@@ -146,5 +154,5 @@ export function useInstall(): (() => void) | "share" | null {
       void event.prompt();
     };
   }
-  return isApple() ? "share" : null;
+  return isApple() ? "ios" : isMacSafari() ? "mac" : null;
 }

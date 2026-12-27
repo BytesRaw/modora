@@ -18,6 +18,7 @@ import logging
 from collections.abc import Iterable, Mapping
 from datetime import timedelta
 from typing import Any
+from urllib.parse import urlsplit
 
 from modora.exceptions import AccessError, UserError, ValidationError
 from modora.orm import api, fields, models
@@ -28,6 +29,9 @@ _logger = logging.getLogger(__name__)
 KEY_PARAM = "mail.push_private_key"
 HOSTS_PARAM = "mail.push_hosts"
 """More push services than the browsers' own (host names separated by commas)."""
+ADDRESS_PARAM = "mail.push_address"
+"""Where the first device was added: names the server to push services without a web address in
+the settings."""
 MAX_DEVICES = 20
 """Of one user; a new one takes the place of the oldest."""
 WAIT = timedelta(minutes=1)
@@ -106,6 +110,7 @@ class MailDevice(models.Model):
             webpush.encrypt(b"", given["p256dh"], given["auth"])  # the keys are usable
         except ValueError as exc:
             raise ValidationError(f"This browser's subscription cannot be used: {exc}.") from exc
+        self._remember_address()
         own = self.sudo()
         values = {**given, "user_id": self.env.uid, "session_id": session,
                   "name": _short(str(name), 80) or "Browser"}  # fmt: skip
@@ -161,11 +166,25 @@ class MailDevice(models.Model):
         return [host.strip().lower() for host in value.split(",") if host.strip()]
 
     @api.private
+    def _remember_address(self) -> None:
+        """Keep the address a device is added at. Browsers have subscriptions on secure pages
+        only, so it is https also when a proxy in front does not say so."""
+        config = self.env["sys.config"].sudo()
+        if config.get_param("web.base_url") or config.get_param(ADDRESS_PARAM):
+            return
+        address = urlsplit(self.env.user._base_url())
+        if "." in (address.hostname or "") and not address.hostname.replace(".", "").isdigit():
+            config.set_param(ADDRESS_PARAM, f"https://{address.netloc}")
+
+    @api.private
     def _subject(self) -> str:
-        """How a push service reaches who runs this server."""
-        base = (self.env["sys.config"].sudo().get_param("web.base_url") or "").rstrip("/")
-        if base.startswith("https://"):
-            return base
+        """How a push service reaches who runs this server. Apple's refuses every message of a
+        sender it takes for a local one (``@localhost``)."""
+        config = self.env["sys.config"].sudo()
+        for name in ("web.base_url", ADDRESS_PARAM):
+            base = (config.get_param(name) or "").rstrip("/")
+            if base.startswith("https://"):
+                return base
         from email.utils import parseaddr
 
         return f"mailto:{parseaddr(self.env['mail.message'].sudo()._default_sender())[1]}"

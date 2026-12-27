@@ -179,19 +179,29 @@ Swiping and holding are shortcuts: every one of them also has a button.
 
 Modora can sit on your home screen or desktop like any other app, once it is served over https.
 
-- **Android and computers** (Chrome, Edge): *Install the app* in your user menu.
+- **Android**, and **Windows, macOS and Linux** with Chrome or Edge: *Install the app* in your user
+  menu. On a computer Modora gets a window of its own and a place among your programs.
 - **iPhone and iPad**: open the share menu of the browser and choose *Add to Home Screen*.
+- **Safari on a Mac** (version 17 or later): in the menu *File*, choose *Add to Dock*.
+
+*Install the app* shows the steps where the browser wants you to do it yourself. Firefox on a
+computer does not install web apps: use one of the others there.
 
 The program is kept on the device, so it opens at once. Your records are not: without a connection
 Modora says that you are offline, and what you are writing stays on the screen until you can save
 it. When the server has a new version, a bar offers to update; it never interrupts what you are
 writing. Signing out removes everything about you from the device.
 
-## Notifications on your phone
+## Notifications on your devices
 
-In *My profile*, under *Notifications on your devices*, turn on **This device**. It then tells you
-of mentions, direct messages, activities and what Ora wants you to approve, also while Modora is
-closed. On iPhone and iPad this needs the installed app.
+The installed app asks whether you want to hear of news: choose *Turn on*, allow it, and a first
+notification shows that it works. You can do the same in *My profile*, under *Notifications on your
+devices*, also in a browser. The device then tells you of mentions, direct messages, activities and
+what Ora wants you to approve, also while Modora is closed. On iPhone and iPad this needs the
+installed app. Each device is turned on by itself.
+
+While you use Modora on another device, a notification waits a minute and is not sent if you have
+read the news there by then.
 
 There you also choose what you are told of, how much a notification says (who and what, only who, or
 only that there is something), and see your devices, to test or remove them. Nothing is sent in your

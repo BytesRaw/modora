@@ -216,6 +216,25 @@ def test_registering(env, people):
         env["mail.device"].with_user(ana).register(again)
 
 
+def test_push_services_learn_who_sends(env, people, monkeypatch):
+    """Apple's refuses every message of ``@localhost``, so a server without a web address in its
+    settings goes by the address its first device was added at."""
+    (device, _session), config = signed_in(env, people[0]), env["sys.config"]
+    at = "http://localhost:8069"
+    monkeypatch.setattr(type(env["auth.user"]), "_base_url", lambda self: at)
+    subscription = {"endpoint": "https://web.push.apple.com/a", "keys": KEYS}
+    device.register(subscription)
+    assert not config.get_param(devices.ADDRESS_PARAM)
+    at = "http://erp.example.com"  # behind a proxy that does not say https
+    device.register(subscription)
+    assert env["mail.device"]._subject() == "https://erp.example.com"
+    at = "https://other.example.com"
+    device.register(subscription)
+    assert env["mail.device"]._subject() == "https://erp.example.com"
+    config.set_param("web.base_url", "https://www.example.com/")
+    assert env["mail.device"]._subject() == "https://www.example.com"
+
+
 def test_devices_are_private(env, people):
     ana, ben = people
     device, _session = subscribe(env, ana)

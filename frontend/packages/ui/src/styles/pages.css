@@ -313,6 +313,17 @@ a.md-btn {
 .md-notice-bar > span {
   flex: 1;
 }
+/* on a phone the buttons go below the words */
+@media (max-width: 600px) {
+  .md-notice-bar:has(> .md-btn) {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    padding: 14px 12px 10px 16px;
+  }
+  .md-notice-bar:has(> .md-btn) > span {
+    flex: 1 0 calc(100% - 28px);
+  }
+}
 .md-unreachable {
   display: grid;
   place-items: center;

@@ -28,7 +28,7 @@ export function You({ inChat }: { inChat: boolean }) {
   const [open, setOpen] = useState(false);
   const [profile, setProfile] = useState(false);
   const install = useInstall();
-  const [how, setHow] = useState(false);
+  const [how, setHow] = useState<"ios" | "mac" | null>(null);
   const waiting = (inbox?.count ?? 0) + (chat ?? 0);
   const row = (icon: ReactNode, label: string, go: () => void, count = 0) => (
     <button
@@ -69,7 +69,7 @@ export function You({ inChat }: { inChat: boolean }) {
           {ora ? row(<Orb size={20} />, `Ask ${ora}`, () => setOra({ open: true })) : null}
           <CompanySwitcher />
           {row(<UserIcon />, "My profile", () => setProfile(true))}
-          {install ? row(<DownloadIcon />, "Install the app", () => (install === "share" ? setHow(true) : install())) : null}
+          {install ? row(<DownloadIcon />, "Install the app", () => (typeof install === "string" ? setHow(install) : install())) : null}
         </div>
         <div className="md-user-choice">
           <span aria-hidden="true">Theme</span>
@@ -91,7 +91,7 @@ export function You({ inChat }: { inChat: boolean }) {
           {inbox.content}
         </Dialog>
       ) : null}
-      {how ? <HowToInstall onClose={() => setHow(false)} /> : null}
+      {how ? <HowToInstall on={how} onClose={() => setHow(null)} /> : null}
       {profile ? (
         <Suspense fallback={null}>
           <ProfileDialog onClose={() => setProfile(false)} />
@@ -101,14 +101,19 @@ export function You({ inChat }: { inChat: boolean }) {
   );
 }
 
-/** iOS installs apps from its own menu only. */
-export function HowToInstall({ onClose }: { onClose: () => void }) {
+const STEPS = {
+  ios: ["Open the menu of your browser with its share button.", 'Choose "Add to Home Screen".', "Open Modora from your home screen. There it can also send you notifications."],
+  mac: ['In the menu bar, open "File".', 'Choose "Add to Dock".', "Open Modora from the Dock. It has a window of its own there."],
+};
+
+/** Safari installs apps from its own menus only. */
+export function HowToInstall({ on, onClose }: { on: "ios" | "mac"; onClose: () => void }) {
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()} variant="bottom" title="Install the app">
       <ol className="md-install-steps">
-        <li>Open the menu of your browser with its share button.</li>
-        <li>Choose "Add to Home Screen".</li>
-        <li>Open Modora from your home screen. There it can also send you notifications.</li>
+        {STEPS[on].map((step) => (
+          <li key={step}>{step}</li>
+        ))}
       </ol>
     </Dialog>
   );

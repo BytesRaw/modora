@@ -55,6 +55,9 @@ public APIs and a patch version (0.x.y) only fixes bugs.
 - **An installable app** (P21.5): Modora installs from the browser, opens at once from the device,
   says when it is offline and moves to a new release without losing what is being written. No record
   is stored on the device. Client code says what is not saved with `useUnsaved`.
+- **The app on computers and tablets** (P21.7): *Install the app* also shows the steps for iPad and for
+  Safari on a Mac. The installed app offers to turn notifications on and sends a first one at once;
+  when a browser cannot, it says why and the server's log has it.
 - **Notifications on devices** (P21.6): mentions, direct messages, activities and approvals reach a
   phone or computer while Modora is closed. The user chooses per kind, how much is said, and sees and
   removes the devices in the profile; quiet hours count. Modules send with `mail.device._tell`.

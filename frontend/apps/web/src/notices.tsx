@@ -1,11 +1,79 @@
 // SPDX-License-Identifier: Apache-2.0
-/** What the app says about itself: that the device is offline, and that another release is
- * ready (`./pwa`). */
+/** What the app says about itself: that the device is offline, that another release is ready
+ * (`./pwa`), and once installed, that it can notify its user (`./push`). */
 
-import { unsaved } from "@modora/core";
-import { AlertIcon, Button, RefreshIcon } from "@modora/ui";
-import { useState, useSyncExternalStore } from "react";
+import { unsaved, useSession } from "@modora/core";
+import { AlertIcon, BellIcon, Button, RefreshIcon } from "@modora/ui";
+import { useQueryClient } from "@tanstack/react-query";
+import { useEffect, useState, useSyncExternalStore } from "react";
+import { DEVICES, loadDevices, notNow, offersPush, turnOn } from "./push";
 import { moveToRelease, useOnline, useReleaseReady } from "./pwa";
+
+/** The installed app asks once whether it may notify: who installs it expects that it does, and
+ * browsers let it ask only after a tap. */
+function OfferNotifications() {
+  const session = useSession();
+  const client = useQueryClient();
+  const [state, setState] = useState<"" | "asked" | "busy" | "on">("");
+  const [error, setError] = useState("");
+  const [key, setKey] = useState("");
+  useEffect(() => {
+    let gone = false;
+    offersPush(session)
+      // the key now: a browser may want the question right after the tap
+      .then(async (offers) => offers && (await loadDevices()).key)
+      .then((found) => {
+        if (gone || !found) return;
+        setKey(found);
+        setState("asked");
+      })
+      .catch(() => undefined); // asked at the next start
+    return () => {
+      gone = true;
+    };
+  }, [session]);
+  useEffect(() => {
+    if (state !== "on") return;
+    const timer = setTimeout(() => setState(""), 6000);
+    return () => clearTimeout(timer);
+  }, [state]);
+  if (!state) return null;
+  const accept = async () => {
+    setState("busy");
+    setError("");
+    try {
+      await turnOn(session, key);
+      setState("on");
+      void client.invalidateQueries({ queryKey: DEVICES });
+    } catch (failed) {
+      setError(failed instanceof Error ? failed.message : String(failed));
+      setState("asked");
+    }
+  };
+  return (
+    <p className="md-notice-bar md-glass md-glass-float">
+      <BellIcon size={18} />
+      <span>{state === "on" ? "Notifications are on. The first one is on its way." : error || "Hear of messages and mentions while Modora is closed?"}</span>
+      {state === "on" ? null : (
+        <>
+          <Button variant="primary" disabled={state === "busy"} onClick={accept}>
+            {error ? "Try again" : "Turn on"}
+          </Button>
+          <Button
+            variant="quiet"
+            disabled={state === "busy"}
+            onClick={() => {
+              notNow();
+              setState("");
+            }}
+          >
+            Not now
+          </Button>
+        </>
+      )}
+    </p>
+  );
+}
 
 export function AppNotices() {
   const online = useOnline();
@@ -32,6 +100,7 @@ export function AppNotices() {
           </Button>
         </p>
       ) : null}
+      {online ? <OfferNotifications /> : null}
     </div>
   );
 }

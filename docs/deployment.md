@@ -400,8 +400,8 @@ Emails are sent by job workers, so mail needs a running `modora jobs` (or `job_w
 Users turn on notifications for a phone or a computer in their profile. There is nothing to set up,
 but it needs:
 
-* **https** and the address of the server in Settings (`web.base_url`), which tells the push services
-  who sends;
+* **https**. The push services are told the address of the server: the one in Settings
+  (`web.base_url`), else the one where the first device was added (`mail.push_address`);
 * a running **job worker**;
 * a firewall that lets the job workers reach the push services of the browsers over https:
   `fcm.googleapis.com` (Chrome, Edge on Android, Opera), `*.push.services.mozilla.com` (Firefox),

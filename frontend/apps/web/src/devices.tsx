@@ -6,20 +6,17 @@ import { call, updatePreferences, useSession } from "@modora/core";
 import { Button, Checkbox, Field, Select } from "@modora/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { type Devices, loadDevices, pushSupport, turnOff, turnOn } from "./push";
-
-const KEY = ["profile-devices"];
+import { DEVICES, type Devices, loadDevices, pushSupport, turnOff, turnOn, whyDenied } from "./push";
 
 const WHY_NOT = {
   install: "On iPhone and iPad, notifications need the installed app: open your browser's share menu, choose \"Add to Home Screen\", then open Modora from there.",
-  denied: "Your browser does not allow notifications for Modora. Allow them in the settings of the browser for this site.",
   none: "This browser cannot be told of news while Modora is closed.",
 };
 
 export function DevicesSection() {
   const session = useSession();
   const client = useQueryClient();
-  const devices = useQuery({ queryKey: KEY, queryFn: loadDevices });
+  const devices = useQuery({ queryKey: DEVICES, queryFn: loadDevices });
   const [status, setStatus] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const run = async (action: () => Promise<unknown>, done = "") => {
@@ -27,7 +24,7 @@ export function DevicesSection() {
     setStatus(null);
     try {
       await action();
-      await client.invalidateQueries({ queryKey: KEY });
+      await client.invalidateQueries({ queryKey: DEVICES });
       if (done) setStatus({ ok: true, text: done });
     } catch (error) {
       setStatus({ ok: false, text: error instanceof Error ? error.message : String(error) });
@@ -40,7 +37,7 @@ export function DevicesSection() {
   const support = pushSupport();
   const here = found.devices.find((device) => device.here);
   const prefer = (changes: Partial<Devices>, values: Record<string, unknown>) => {
-    client.setQueryData(KEY, { ...found, ...changes });
+    client.setQueryData(DEVICES, { ...found, ...changes });
     void run(() => updatePreferences(values as never));
   };
   return (
@@ -49,14 +46,14 @@ export function DevicesSection() {
       <div className="md-security-row">
         <div>
           <strong>This device</strong>
-          <p className="md-muted">{here ? "On: it tells you also while Modora is closed." : support === "ready" ? "Off: turn it on to hear of news while Modora is closed." : WHY_NOT[support]}</p>
+          <p className="md-muted">{here ? "On: it tells you also while Modora is closed." : support === "ready" ? "Off: turn it on to hear of news while Modora is closed." : support === "denied" ? whyDenied() : WHY_NOT[support]}</p>
         </div>
         {here ? (
           <Button disabled={busy} onClick={() => run(turnOff)}>
             Turn off
           </Button>
         ) : support === "ready" ? (
-          <Button disabled={busy} onClick={() => run(() => turnOn(session, found.key))}>
+          <Button disabled={busy} onClick={() => run(() => turnOn(session, found.key), "On. The first notification is on its way.")}>
             Turn on
           </Button>
         ) : null}

@@ -209,3 +209,70 @@ test("a device is told of news, listed, and forgotten after signing out", async 
   await expect(after.getByRole("button", { name: "Turn on" })).toBeVisible();
   await expect(after.getByRole("list", { name: "Devices" })).toHaveCount(0);
 });
+
+/** The page as the installed app shows it, with the notifications the browser gives there. */
+async function asApp(context: BrowserContext, base: string) {
+  await withPush(context, base);
+  await context.addInitScript(() => {
+    const ask = window.matchMedia.bind(window);
+    window.matchMedia = (query) => (query === "(display-mode: standalone)" ? ({ ...ask("all"), matches: true } as MediaQueryList) : ask(query));
+  });
+}
+
+test("the installed app offers notifications, and sends the first one", async ({ page, context, baseURL }) => {
+  await asApp(context, baseURL as string);
+  let sent = 0;
+  await page.route("**/rpc/mail.device/test", async (route) => {
+    sent++;
+    await route.fulfill({ json: { result: true } }); // nothing for a push service outside
+  });
+  await login(page);
+  await installed(page);
+  const offer = page.locator(".md-notice-bar");
+  await expect(offer).toContainText("while Modora is closed?");
+  // not now: it does not ask again until somebody signs in anew
+  await offer.getByRole("button", { name: "Not now" }).click();
+  await expect(offer).toHaveCount(0);
+  await page.reload();
+  await expect(page.locator(".md-navbar")).toBeVisible();
+  await page.waitForLoadState("networkidle");
+  await expect(offer).toHaveCount(0);
+  await page.evaluate(() => localStorage.removeItem("modora.push.later"));
+  await page.reload();
+  await offer.getByRole("button", { name: "Turn on" }).click();
+  await expect(offer).toContainText("Notifications are on");
+  expect(sent).toBe(1);
+  const section = await openProfile(page);
+  await expect(section.getByText("· this device")).toBeVisible();
+  await section.getByRole("button", { name: "Turn off" }).click();
+  await expect(section.getByRole("button", { name: "Turn on" })).toBeVisible();
+});
+
+test("a browser that cannot be told says why, and the server hears of it", async ({ page, context, baseURL }) => {
+  await asApp(context, baseURL as string);
+  await context.addInitScript(() => {
+    PushManager.prototype.subscribe = async () => {
+      throw new DOMException("push service not reached", "AbortError");
+    };
+  });
+  const reports: string[] = [];
+  page.on("request", (one) => one.url().endsWith("/web/client/error") && reports.push(one.postDataJSON().message));
+  await login(page);
+  await installed(page);
+  const offer = page.locator(".md-notice-bar");
+  await offer.getByRole("button", { name: "Turn on" }).click();
+  await expect(offer).toContainText("push service not reached");
+  await expect(offer.getByRole("button", { name: "Try again" })).toBeEnabled();
+  await expect.poll(() => reports).toEqual(["Error: Notifications were not turned on (subscription): AbortError: push service not reached"]);
+});
+
+test("Safari on a Mac says how it installs the app", async ({ browser, baseURL }) => {
+  const mac = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/19.0 Safari/605.1.15";
+  const context = await browser.newContext({ baseURL, userAgent: mac, viewport: { width: 1280, height: 800 } });
+  const page = await context.newPage();
+  await login(page);
+  await page.getByRole("button", { name: /^User menu/ }).click();
+  await page.getByRole("button", { name: "Install the app" }).click();
+  await expect(page.getByRole("dialog", { name: "Install the app" })).toContainText("Add to Dock");
+  await context.close();
+});

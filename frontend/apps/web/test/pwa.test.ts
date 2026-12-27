@@ -5,7 +5,7 @@ import { forgetUser, onSignOut, runSignOut, unsaved, useUnsaved } from "@modora/
 import { renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { deviceName, keyBytes, pushSupport } from "../src/push";
-import { mayReload } from "../src/pwa";
+import { isMacSafari, mayReload } from "../src/pwa";
 
 afterEach(() => {
   document.body.innerHTML = "";
@@ -55,6 +55,16 @@ describe("signing out", () => {
     await runSignOut();
     expect(good).toHaveBeenCalledOnce();
     undo.forEach((stop) => stop());
+  });
+});
+
+describe("installing", () => {
+  it("knows the Safari that has Add to Dock", () => {
+    const mac = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)";
+    expect(isMacSafari(`${mac} Version/19.0 Safari/605.1.15`)).toBe(true);
+    expect(isMacSafari(`${mac} Version/16.6 Safari/605.1.15`)).toBe(false);
+    expect(isMacSafari(`${mac} Chrome/142.0.0.0 Safari/537.36`)).toBe(false);
+    expect(isMacSafari("Mozilla/5.0 (iPhone; CPU iPhone OS 19_0) Version/19.0 Mobile/15E148 Safari/604.1")).toBe(false);
   });
 });
 

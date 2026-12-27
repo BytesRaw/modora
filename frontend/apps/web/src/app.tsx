@@ -99,7 +99,7 @@ import { applyGlass, applyTheme, readFlag, writeFlag } from "./theme";
 import { AppNotices, Unreachable } from "./notices";
 import { keepDevice } from "./push";
 import { startApp, useInstall, useOnline } from "./pwa";
-import { You } from "./you";
+import { HowToInstall, You } from "./you";
 
 interface ActionSearch {
   /** The view type of the last action, when not its first one. */
@@ -458,6 +458,7 @@ function ThemeButton() {
 function UserMenu() {
   const session = useSession();
   const install = useInstall();
+  const [how, setHow] = useState<"ios" | "mac" | null>(null);
   const { setTheme, setGlass } = usePreferences();
   const [open, setOpen] = useState(false);
   const [profile, setProfile] = useState(false);
@@ -517,8 +518,16 @@ function UserMenu() {
           >
             <UserIcon /> My profile
           </button>
-          {install && install !== "share" ? (
-            <button type="button" className="md-user-link" onClick={install}>
+          {install ? (
+            <button
+              type="button"
+              className="md-user-link"
+              onClick={() => {
+                setOpen(false);
+                if (typeof install === "string") setHow(install);
+                else install();
+              }}
+            >
               <DownloadIcon /> Install the app
             </button>
           ) : null}
@@ -534,6 +543,7 @@ function UserMenu() {
           </button>
         </div>
       </Popover>
+      {how ? <HowToInstall on={how} onClose={() => setHow(null)} /> : null}
       {profile ? (
         <Suspense fallback={null}>
           <ProfileDialog onClose={() => setProfile(false)} />
