@@ -1,0 +1,67 @@
+# SPDX-License-Identifier: Apache-2.0
+name: Speedups
+
+# Native speedups (packages/modora-speedups, PLAN P9.3): wheels for each OS, then the shared
+# tests of the Rust and Python implementations against the built wheel. The package is optional
+# and changes rarely, so it is built when it, its Python twin or the shared tests change, and
+# once a week for what changes around it (compilers, images). Not a part of CI: GitHub often has
+# no macOS machine free and cancels the job after 15 minutes, which failed runs of commits that
+# had nothing to do with it.
+
+on:
+  push:
+    branches: [main]
+    paths: &paths
+      - "packages/modora-speedups/**"
+      - "packages/modora/src/modora/tools/speedups.py"
+      - "packages/modora/src/modora/tools/_py_speedups.py"
+      - "packages/modora/tests/tools/test_speedups.py"
+      - ".github/workflows/speedups.yml"
+  pull_request:
+    paths: *paths
+  schedule:
+    - cron: "20 3 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: speedups-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  speedups:
+    name: speedups wheels (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v6
+        with:
+          python-version: |
+            3.13
+            3.14
+      - uses: PyO3/maturin-action@v1
+        with:
+          working-directory: packages/modora-speedups
+          args: --release --out dist --find-interpreter
+          manylinux: auto
+      - uses: astral-sh/setup-uv@v10.4.0
+        with:
+          python-version: "3.14"
+      - run: uv sync --frozen
+      - name: shared tests with the wheel installed
+        shell: bash
+        run: |
+          uv pip install --no-index --find-links packages/modora-speedups/dist modora-speedups
+          uv run --frozen --no-sync python -c "import modora_speedups; print(modora_speedups.__version__)"
+          uv run --frozen --no-sync pytest packages/modora/tests/tools/test_speedups.py -v
+      - uses: actions/upload-artifact@v7
+        with:
+          name: speedups-wheels-${{ matrix.os }}
+          path: packages/modora-speedups/dist
