@@ -181,6 +181,7 @@ class DiscussRoom(models.Model):
                    "author": m.author_id.name or None, "text": (m.text or "")[:EXCERPT]}
             for m in env["discuss.message"].browse([row.last_id for row in rows if row.last_id])
         }  # fmt: skip
+        calls = env["discuss.call"]._live([row.id for row in rows]) if rows else {}
         result = []
         for row in rows:
             others = [p for p in people.get(row.id, []) if p["id"] != uid] or people.get(row.id, [])
@@ -192,7 +193,7 @@ class DiscussRoom(models.Model):
                 "last_read_id": row.last_read_id or 0, "unread": row.unread,
                 "mentions": mentions.get(row.id, 0), "last": latest.get(row.last_id),
                 "people": people.get(row.id, []),
-                "mine": row.create_uid == uid,
+                "mine": row.create_uid == uid, "call": calls.get(row.id),
             })  # fmt: skip
         return result
 
@@ -343,6 +344,7 @@ class DiscussRoom(models.Model):
         """An owner closes the room: it leaves everybody's list, its messages stay."""
         self._check_owner()
         self.sudo().write({"active": False})
+        self.env["discuss.call"]._gone(self)
         self._tell("discuss.room/closed", {"id": self.id})
         return True
 
@@ -406,6 +408,7 @@ class DiscussRoom(models.Model):
     def _drop(self, member: Any) -> None:
         user = member.user_id
         member.unlink()
+        self.env["discuss.call"]._gone(self, [user.id])
         # their open pages stop receiving the room at once, whatever the page does
         self.env["sys.bus"].sudo()._revoke([user.id], room_channel(self.id))
         self.env["mail.inbox"].sudo()._settle_about(user.id, self._name, self.id)
@@ -562,6 +565,35 @@ class DiscussRoom(models.Model):
         self._tell("discuss.room/typing", {"id": self.id, "uid": user.id, "name": user.name})
         return True
 
+    # ------------------------------------------------------------ calls
+    def join_call(self, key: str, video: bool = False, ring: bool = True) -> dict[str, Any]:
+        """Join the call of the room with this page, which made up ``key``, or begin one: in a
+        direct chat the others are then rung (unless ``ring`` is false: a meeting they know of).
+        Returns the call, the page's place in it and how to reach the others."""
+        self._me()
+        room = self.sudo()
+        if not room.active:
+            raise UserError("This room is closed.")
+        call = room.env["discuss.call"]._join(room, self.env.uid, key, video, ring)
+        mine = call.person_ids.filtered(lambda p: p.user_id.id == self.env.uid)
+        return {"call": call._payload()[0], "seat": mine.seat,
+                **self.env["discuss.call"].network()}  # fmt: skip
+
+    @api.private
+    def _read_until(self, call: Any, message_id: int) -> Any:
+        """Whose place moves past the line of a call: who was in it and had read everything."""
+        env = self.env
+        message, member = env["discuss.message"]._sa_table, env["discuss.member"]._sa_table
+        before = (
+            sa.select(sa.func.max(message.c.id))
+            .where(message.c.room_id == self.id, message.c.id < message_id)
+            .scalar_subquery()
+        )
+        present = call.person_ids.filtered(lambda p: p.joined_date).mapped("user_id")
+        return sa.and_(
+            member.c.user_id.in_(present.ids), member.c.last_read_id >= sa.func.coalesce(before, 0)
+        )
+
     # ------------------------------------------------------------ posting
     @api.tool(confirm=True, listed=True)
     def post(
@@ -604,9 +636,10 @@ class DiscussRoom(models.Model):
         mention_ids: Iterable[int] = (),
         everyone: bool = False,
         records: Iterable[Mapping[str, Any]] = (),
+        call: Any = None,
     ) -> Any:
         """Post in the room as the current user, a member or not (server code): ``text`` with
-        its marks, or ``body_html``. A constant number of queries for any number of members.
+        its marks, or ``body_html``; ``call`` is the one it is the line of. A constant number of queries for any number of members.
         Returns the ``discuss.message`` (as superuser)."""
         self.ensure_one()
         room = self.sudo()
@@ -638,7 +671,7 @@ class DiscussRoom(models.Model):
             "body": to_html(text, names, everyone) if body_html is None else sanitize_html(body_html),
             "source": body_html is None,
             "reply_to_id": answered.id if answered else False,
-            "mentions": mentioned, "everyone": everyone,
+            "mentions": mentioned, "everyone": everyone, "call_id": call.id if call else False,
             "attachment_ids": [("set", 0, files.ids)],
             "reference_ids": [("create", 0, {"res_model": model, "res_id": id_})
                               for model, id_ in found],
@@ -647,13 +680,16 @@ class DiscussRoom(models.Model):
             files.write({"res_model": message._name, "res_id": message.id})
         env.flush_all()
         member = env["discuss.member"]._sa_table
+        reads = member.c.user_id == author.id
+        if call:
+            reads = room._read_until(call, message.id)
         env.cr.execute(
-            sa.update(member).where(member.c.room_id == room.id, member.c.user_id == author.id)
+            sa.update(member).where(member.c.room_id == room.id, reads)
             .values(last_read_id=message.id)
         )  # fmt: skip
         env["discuss.member"].invalidate_model(["last_read_id"])
         room._notify_mentions(message, mentioned, everyone)
-        if room.kind == "direct":
+        if room.kind == "direct" and not call:
             room._notify_direct(message, mentioned)
         payload = message._payload()[0]
         room._tell("discuss.message/new", {**payload, "client": env.cr.client})

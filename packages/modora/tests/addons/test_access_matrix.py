@@ -215,6 +215,14 @@ REVIEWED: dict[str, str] = {
     "addons/discuss/models/room.py:DiscussRoom.find_messages": "searches only the rooms where the user has a membership",
     "addons/discuss/models/room.py:DiscussRoom.mark_read": "_me first; the user's own membership and inbox items",
     "addons/discuss/models/room.py:DiscussRoom.typing": "_me first; the user's own name",
+    "addons/discuss/models/room.py:DiscussRoom.join_call": "_me first (members only); the user's own place in the call",
+    "addons/discuss/models/call.py:DiscussCall.decline": "changes only the user's own place, where they were rung",
+    "addons/discuss/models/call.py:DiscussCall.signal": "_mine first (who is in the call with this page); goes to one other "
+    "page of the same call",
+    "addons/discuss/models/call.py:DiscussCall.network": "active internal users only; the relay's secret stays, they get a name "
+    "and password that end after hours (or the fixed ones of a rented relay)",
+    "addons/discuss_agenda/models/event.py:AgendaEventCall.action_join_call": "check_access('read') and taking part first; opens the "
+    "direct chat the user is in",
     "addons/discuss/models/message.py:DiscussMessage.unlink": "deletes the files of messages; nobody but code may unlink messages",
     # framework
     "orm/models.py:BaseModel.write": "reads attachments and translations of records it was "

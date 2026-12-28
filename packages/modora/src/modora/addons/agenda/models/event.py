@@ -35,6 +35,17 @@ REPEATS = [
     ("yearly", "Yearly"),
     ("custom", "Own rule"),
 ]
+REMIND = [
+    ("none", "No reminder"),
+    ("0", "When it begins"),
+    ("5", "5 minutes before"),
+    ("10", "10 minutes before"),
+    ("30", "30 minutes before"),
+    ("60", "1 hour before"),
+    ("1440", "1 day before"),
+]
+LATE = timedelta(minutes=10)
+"""Nobody is reminded of an event that began longer ago (the server was off)."""
 DAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
 TIMING = {"start", "stop", "all_day", "tz"}
 REPEATING = {"repeat", "repeat_every", "repeat_end", "repeat_count", "repeat_until",
@@ -42,7 +53,7 @@ REPEATING = {"repeat", "repeat_every", "repeat_end", "repeat_count", "repeat_unt
 TOLD = {"name", "place", "url", "note", *TIMING}
 """Fields those invited were told: changing one needs an update."""
 SHARED = ("name", "place", "url", "note", "user_id", "show_as", "private", "res_model", "res_id",
-          "tz", "all_day", "sequence", "time_sequence", *sorted(REPEATING))  # fmt: skip
+          "tz", "all_day", "remind", "sequence", "time_sequence", *sorted(REPEATING))  # fmt: skip
 """Fields each event of a series gets from the one before it."""
 KEPT = {"uid", "sequence", "time_sequence", "series_id", "origin"}
 """What only this module sets: through a series, a change reaches its other events."""
@@ -87,6 +98,14 @@ class AgendaEvent(models.Model):
     show_as = fields.Selection([("busy", "Busy"), ("free", "Free")], default="busy", required=True)
     private = fields.Boolean(help="Only the organizer and the attendees see it; others only see "
                              "that they are busy.")  # fmt: skip
+    remind = fields.Selection(REMIND, string="Reminder", default="10", required=True,
+                              help="Told to the organizer and the attendees who are users, but "
+                              "not to who declined.")  # fmt: skip
+    reminded_for = fields.Datetime(readonly=True, copy=False,
+                                   help="The start people were reminded of: a new time is "
+                                   "another reminder.")  # fmt: skip
+    remind_at = fields.Datetime(compute="_compute_remind_at", store=True, index=True,
+                                help="When to remind people, while they were not.")  # fmt: skip
     attendee_ids = fields.One2many("agenda.attendee", "event_id", string="Attendees")
     accepted_count = fields.Integer(string="Accepted", compute="_compute_accepted", store=True)
     my_reply = fields.Selection(REPLIES, string="My answer", compute="_compute_my_reply")
@@ -160,6 +179,18 @@ class AgendaEvent(models.Model):
     def _compute_until(self) -> None:
         for event in self:
             event.until = event.stop + timedelta(days=1) if event.all_day and event.stop else event.stop  # fmt: skip
+
+    @api.depends("start", "all_day", "state", "remind", "reminded_for")
+    def _compute_remind_at(self) -> None:
+        """Whole days and what is over have no reminder."""
+        now = fields.Datetime.now()
+        for event in self:
+            wanted = (event.state == "confirmed" and not event.all_day and event.start
+                      and event.remind not in (False, None, "none")
+                      and event.start > now and event.reminded_for != event.start)  # fmt: skip
+            event.remind_at = (
+                event.start - timedelta(minutes=int(event.remind)) if wanted else False
+            )
 
     @api.depends("attendee_ids.reply")
     def _compute_accepted(self) -> None:
@@ -670,6 +701,44 @@ class AgendaEvent(models.Model):
         )
         return True
 
+    # ------------------------------------------------------------ reminders
+    @api.private
+    def _cron_remind(self) -> int:
+        """Remind people of what begins soon; returns how many were."""
+        now = fields.Datetime.now()
+        su = self.sudo().with_context(agenda_plain=True)
+        due = su.search([("remind_at", "<=", now)], order="start, id")
+        soon = due.filtered(lambda e: e.start > now - LATE)
+        paths = soon._reminder_paths()
+        items = [
+            {
+                "user_id": user.id, "kind": "reminder", "res_model": event._name,
+                "res_id": event.id, "record_name": event.place or event.name,
+                "summary": f"{event.name} begins {_in_time(event.start - now)}",
+                **({"url": paths[event.id]} if event.id in paths else {}),
+            }
+            for event in soon for user in event._users()
+        ]  # fmt: skip
+        by_start: dict[datetime, list[int]] = defaultdict(list)
+        for event in due:
+            by_start[event.start].append(event.id)
+        for start, ids in by_start.items():
+            su.browse(ids).write({"reminded_for": start})
+        self.env["mail.inbox"].sudo()._notify(items)
+        return len(items)
+
+    @api.private
+    def _users(self) -> Any:
+        """The users who take part in this event: not who declined."""
+        return self.attendee_ids.filtered(
+            lambda a: a.user_id.active and a.reply != "declined"
+        ).mapped("user_id")  # fmt: skip
+
+    @api.private
+    def _reminder_paths(self) -> dict[int, str]:
+        """Where the reminders of these events lead, by event; without one, to the event."""
+        return {}
+
     # ------------------------------------------------------------ answers
     @api.private
     def _reply(self, reply: str) -> bool:
@@ -878,6 +947,7 @@ class AgendaEvent(models.Model):
                         ui.field("place"), ui.field("url", placeholder="https://"),
                         ui.field("record_name", invisible="not record_name"),
                         ui.field("user_id"), ui.field("show_as"), ui.field("private"),
+                        ui.field("remind", invisible="all_day"),
                         ui.field("my_reply", invisible="not my_reply"),
                         ui.field("to_send", invisible="1"),
                         ui.field("series_id", invisible="1"),
@@ -924,3 +994,15 @@ class AgendaEvent(models.Model):
             ui.filter("confirmed", "Not cancelled", domain="[('state', '=', 'confirmed')]"),
             ui.group_by("user_id"), ui.group_by("state"),
         )  # fmt: skip
+
+
+def _in_time(left: timedelta) -> str:
+    """``now``, ``in 10 minutes``, ``in 1 hour``, ``in 1 day``."""
+    minutes = max(0, round(left.total_seconds() / 60))
+    if not minutes:
+        return "now"
+    for size, name in ((1440, "day"), (60, "hour")):
+        if minutes >= size:
+            minutes = round(minutes / size)
+            return f"in {minutes} {name}{'s' if minutes != 1 else ''}"
+    return f"in {minutes} minute{'s' if minutes != 1 else ''}"

@@ -86,6 +86,15 @@ public APIs and a patch version (0.x.y) only fixes bugs.
   a name of its own, and a button of the type `action` runs a `server` action on its record.
 - Window and link actions have a `condition` too, and the address of a link takes values of the record
   (`{name}`) when the action says which model it is opened from (`from_model`).
+- **Calls** (P23): up to four people of a room talk, see each other and share a screen, directly
+  between their browsers or through a relay (TURN) the operator runs or rents. In direct chats the
+  others ring, on every open page and on their devices; in rooms people join when they like. The
+  call goes on in a small window while one works. It leaves a line in the room, and a missed one an
+  item in the inbox. Settings hold the addresses of the relay and check that it works.
+- **Reminders of meetings** (P23.6): events have `remind` (10 minutes before unless chosen
+  otherwise), told in the inbox and on devices. With *Call in Modora* (`discuss_agenda`, installed by
+  itself with `discuss` and `agenda`) the reminder and the event lead to the call of the attendees.
+- *Call* on contacts who are users of the database (P23.6).
 
 ### Changed
 - `modora` depends on `cryptography`, for the notifications on devices.

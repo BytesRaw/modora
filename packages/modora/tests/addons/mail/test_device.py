@@ -210,7 +210,9 @@ def test_registering(env, people):
     assert env["mail.device"].search([]).ids == [taken.id]
     loaded = env["mail.device"].with_user(ben).overview()
     assert loaded["devices"] == [{"id": taken.id, "name": "phone2", "here": False}]
-    assert [kind["name"] for kind in loaded["kinds"]] == ["mention", "activity", "direct"]
+    assert [kind["name"] for kind in loaded["kinds"]] == [
+        "mention", "activity", "direct", "call",
+    ]  # fmt: skip
     assert loaded["key"] == env["mail.device"].with_user(ana).overview()["key"]
 
     for wrong in (

@@ -38,6 +38,8 @@ WAIT = timedelta(minutes=1)
 """Who has Modora in front of them sees it there: their devices are told when it still waits
 after this."""
 TRIES = 5
+RING_TTL = 40
+"""Seconds a push service keeps a ringing for a device it cannot reach: later nobody waits."""
 MAX_TITLE, MAX_BODY = 120, 240
 
 TEXTS = [("all", "Who and what"), ("who", "Only who"), ("none", "Only that there is something")]
@@ -213,7 +215,9 @@ class MailDevice(models.Model):
         """Send ``news`` to the devices of their users, as far as these want it (in a job). Each
         has ``user_id``, ``kind`` (:meth:`_push_kinds`), ``who`` (a line without what it is
         about), ``title`` and ``body``, ``url``, and ``tag`` (a later one replaces the one shown
-        before). Returns how many devices were told."""
+        before). ``ring``: somebody waits for an answer now; ``over``: they do not any more, so
+        what was shown goes away; ``vague`` is said to who wants to read nothing else. Returns
+        how many devices were told."""
         news = list(news)
         users = self.env["auth.user"].sudo().browse(sorted({one["user_id"] for one in news}))
         wanting = {user.id: user for user in users if user.active and not user._is_quiet()}
@@ -242,7 +246,9 @@ class MailDevice(models.Model):
             elif text == "who":
                 said.update(title="Modora", body=_short(one["who"], MAX_BODY))
             else:
-                said.update(title="Modora", body="There is something new for you.")
+                vague = one.get("vague") or "There is something new for you."
+                said.update(title="Modora", body=vague)
+            said.update({key: True for key in ("ring", "over") if one.get(key)})
             messages.append([uid, said])
         return self.sudo().search([("user_id", "in", list(wanting))])._deliver(messages)
 
@@ -272,13 +278,14 @@ class MailDevice(models.Model):
                         continue
                     try:
                         webpush.send(subscription, json.dumps(said), private=private,
-                                     subject=subject, more_hosts=hosts)  # fmt: skip
+                                     subject=subject, more_hosts=hosts,
+                                     ttl=RING_TTL if said.get("ring") else webpush.TTL)  # fmt: skip
                         told.append(id_)
                     except webpush.Gone:
                         gone.add(id_)
                     except webpush.PushError as exc:
                         _logger.warning("push to device %s failed: %s", id_, exc)
-                        if exc.retry and tried + 1 < TRIES:
+                        if exc.retry and tried + 1 < TRIES and not said.get("ring"):
                             later.append((id_, [uid, said]))
         devices = self.sudo()
         devices.browse(sorted(gone)).exists().unlink()

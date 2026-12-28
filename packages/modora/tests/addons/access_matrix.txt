@@ -735,6 +735,35 @@ crm.win_rate
   crm.group_team                   r: [('company_id', 'in', company_ids), '|', ('team_id.member_ids.user_id', '=', uid), ('team_id.leader_id', '=', uid)] | [('company_id', 'in', company_ids), ('user_id', '=', uid)]
   locale.group_multi_currency      -
   studio.group_studio              -
+discuss.call
+  (no group)                       -
+  ai.group_manager                 -
+  ai.group_user                    -
+  base.group_admin                 r: [('room_id.member_ids.user_id', '=', uid)]
+  base.group_public                -
+  base.group_script                r: [('room_id.member_ids.user_id', '=', uid)]
+  base.group_user                  r: [('room_id.member_ids.user_id', '=', uid)]
+  crm.group_all                    r: [('room_id.member_ids.user_id', '=', uid)]
+  crm.group_manager                r: [('room_id.member_ids.user_id', '=', uid)]
+  crm.group_own                    r: [('room_id.member_ids.user_id', '=', uid)]
+  crm.group_team                   r: [('room_id.member_ids.user_id', '=', uid)]
+  locale.group_multi_currency      -
+  studio.group_studio              r: [('room_id.member_ids.user_id', '=', uid)]
+discuss.call.person
+  (no group)                       -
+  ai.group_manager                 -
+  ai.group_user                    -
+  base.group_admin                 r: [('call_id.room_id.member_ids.user_id', '=', uid)]
+  base.group_public                -
+  base.group_script                r: [('call_id.room_id.member_ids.user_id', '=', uid)]
+  base.group_user                  r: [('call_id.room_id.member_ids.user_id', '=', uid)]
+  crm.group_all                    r: [('call_id.room_id.member_ids.user_id', '=', uid)]
+  crm.group_manager                r: [('call_id.room_id.member_ids.user_id', '=', uid)]
+  crm.group_own                    r: [('call_id.room_id.member_ids.user_id', '=', uid)]
+  crm.group_team                   r: [('call_id.room_id.member_ids.user_id', '=', uid)]
+  locale.group_multi_currency      -
+  studio.group_studio              r: [('call_id.room_id.member_ids.user_id', '=', uid)]
+  hidden fields                    key (private)
 discuss.member
   (no group)                       -
   ai.group_manager                 -

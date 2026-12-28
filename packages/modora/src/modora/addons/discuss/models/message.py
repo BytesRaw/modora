@@ -46,6 +46,8 @@ class DiscussMessage(models.Model):
     attachment_ids = fields.Many2many("sys.attachment", string="Files")
     reaction_ids = fields.One2many("discuss.reaction", "message_id", string="Reactions")
     reference_ids = fields.One2many("discuss.reference", "message_id", string="Records")
+    call_id = fields.Many2one("discuss.call", string="Call", ondelete="set null", index=True,
+                              help="The message is what stays of a call.")  # fmt: skip
     edited_date = fields.Datetime("Edited")
     deleted_date = fields.Datetime("Deleted")
     pinned_date = fields.Datetime("Pinned")
@@ -109,6 +111,7 @@ class DiscussMessage(models.Model):
                            "size": f.size or 0} for f in m.attachment_ids.sorted("id")],
                 "records": [{"model": r.res_model, "id": r.res_id} for r in m.reference_ids],
                 "reactions": [{"emoji": e, "users": users} for e, users in reactions.items()],
+                "call": m.call_id._line() if m.call_id else None,
                 "edited": bool(m.edited_date),
                 "deleted": bool(m.deleted_date),
                 "pinned": bool(m.pinned_date),
@@ -286,6 +289,7 @@ class DiscussMessage(models.Model):
                 continue
             limit = fields.Datetime.now() - timedelta(days=days)
             old = [("room_id.kind", "=", kind), ("date", "<", limit), ("pinned_date", "=", False)]
+            self.env["discuss.call"]._gc(kind, limit)
             messages = self.sudo()
             while found := messages.search(old, order="id", limit=GC_BATCH):
                 deleted += len(found)

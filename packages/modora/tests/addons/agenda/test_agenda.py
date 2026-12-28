@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import email
 import email.policy
-from datetime import date, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from email.message import EmailMessage
 from pathlib import Path
 
@@ -590,3 +590,77 @@ def test_dates(env, events):
     assert isinstance(event.start.date(), date)
     with pytest.raises(ValidationError, match="ends before"), env.cr.savepoint():
         event.write({"stop": at(-1, 0)})
+
+
+# ---------------------------------------------------------------- reminders
+def soon(minutes: int) -> datetime:
+    return datetime.now(UTC).replace(tzinfo=None, second=0, microsecond=0) + timedelta(
+        minutes=minutes
+    )
+
+
+def reminders(env, user) -> list[str]:
+    items = env["mail.inbox"].search([("kind", "=", "reminder"), ("user_id", "=", user.id)])
+    return items.sorted("id").mapped("summary")
+
+
+def test_people_are_reminded_once(env, events, demo):
+    admin = env.ref("base.user_admin")
+    admin._contacts()
+    event = events.create({
+        "name": "Stand-up", "start": soon(8), "stop": soon(38),
+        "attendee_ids": [Command.create({"contact_id": admin.contact_id.id})],
+    })  # fmt: skip
+    later = events.create({"name": "Lunch", "start": soon(60), "stop": soon(90)})
+    assert event.remind == "10" and event.remind_at == event.start - timedelta(minutes=10)
+    before = reminders(env, admin)
+    assert env["agenda.event"]._cron_remind() == 2
+    assert env["agenda.event"]._cron_remind() == 0  # once
+    assert reminders(env, demo)[-1] in ("Stand-up begins in 8 minutes",
+                                        "Stand-up begins in 7 minutes")  # fmt: skip
+    assert len(reminders(env, admin)) == len(before) + 1
+    assert event.remind_at is None or not event.remind_at
+    assert later.remind_at
+    item = env["mail.inbox"].search([("res_model", "=", "agenda.event"),
+                                     ("res_id", "=", event.id), ("kind", "=", "reminder")])  # fmt: skip
+    assert item[0].url.endswith(f"/{event.id}")
+
+    # a new time is another reminder; who declined hears nothing
+    event.write({"start": soon(9), "stop": soon(39)})
+    assert event.remind_at
+    event.sudo().attendee_ids.filtered(lambda a: a.user_id == admin).write({"reply": "declined"})
+    assert env["agenda.event"]._cron_remind() == 1
+    assert len(reminders(env, admin)) == len(before) + 1
+
+
+def test_what_has_no_reminder(env, events):
+    values = {"start": soon(5), "stop": soon(35)}
+    made = events.create([
+        {"name": "Quiet", **values, "remind": "none"},
+        {"name": "Whole day", **values, "all_day": True},
+        {"name": "Over", "start": soon(-60), "stop": soon(-30)},
+    ])  # fmt: skip
+    assert not any(made.mapped("remind_at"))
+    event = events.create({"name": "Cancelled", **values})
+    assert event.remind_at
+    event.action_cancel()
+    assert not event.remind_at
+
+
+def test_the_choice_reaches_the_series(events):
+    event = events.create({"name": "Weekly", "start": at(0, 9), "stop": at(0, 10),
+                           "repeat": "weekly", "remind": "30", "repeat_end": "count",
+                           "repeat_count": 3})  # fmt: skip
+    assert event.series_id.event_ids.mapped("remind") == ["30"] * 3
+
+
+def test_reminding_takes_a_constant_number_of_queries(env, events):
+    counts = []
+    for number in (3, 12):
+        events.create([{"name": f"E{i}", "start": soon(5), "stop": soon(9)} for i in range(number)])
+        env.flush_all()
+        env.invalidate_all()
+        before = env.cr.query_count
+        assert env["agenda.event"]._cron_remind() == number
+        counts.append(env.cr.query_count - before)
+    assert counts[0] == counts[1], counts

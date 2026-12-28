@@ -29,10 +29,13 @@ KINDS = [
     ("assignment", "Assignment"),
     ("message", "Message"),
     ("activity", "Activity due"),
+    ("reminder", "Reminder"),
+    ("call", "Missed call"),
 ]
-PRIORITY = {"mention": 0, "assignment": 1, "activity": 2, "message": 3}
+PRIORITY = {"mention": 0, "assignment": 1, "activity": 2, "reminder": 3, "call": 4, "message": 5}
 """When one message gives a user several items, the first of these kinds is kept."""
-PUSHED = {"mention": "mention", "assignment": "activity", "activity": "activity"}
+PUSHED = {"mention": "mention", "assignment": "activity", "activity": "activity",
+          "reminder": "reminder"}  # fmt: skip
 """The kinds the user's devices are told of, as what users choose from (``mail.device``)."""
 EMAIL_STATES = [("none", "Not emailed"), ("pending", "To send"), ("sent", "Sent")]
 NOTIFY_CHOICES = [("inbox", "In the app"), ("email", "By email"), ("digest", "Daily digest")]
@@ -150,6 +153,7 @@ class MailInbox(models.Model):
         return {
             "mention": f"{author} mentioned you",
             "assignment": f"{author} gave you an activity",
+            "reminder": "Something begins soon",
         }.get(self.kind, "An activity is due")
 
     @api.private

@@ -20,7 +20,7 @@ Release 0.2 is complete: `modora` 0.2.0 is on PyPI and the container image is at
 | **P20** Scale out | Several servers, shared files, metrics, a load target | M15 | in progress |
 | **P21** Phones | Layouts for phones, an installable app, push notifications | M16 | done |
 | **P22** Studio | Buttons and actions, the views of lines, more kinds of screens | M17 | done |
-| **P23** Calls | Audio, video and screen sharing between a few people | M18 | todo |
+| **P23** Calls | Audio, video and screen sharing between a few people | M18 | in progress |
 | **P24** Release 0.3 | Upgrades from 0.2, guides, the release | M19 | todo |
 
 The phases are done in this order: phones (P21) and the studio (P22) build on the views of lines (P19), and calls (P23) ring through the push notifications of P21. If the release grows too large, P23 is the phase that moves to 0.4: nothing after it depends on it.
@@ -70,7 +70,7 @@ Continues P18.5 to P18.8. Everything stays data: changes are operations on views
 ### P23: Calls in Discuss (Milestone M18)
 One-to-one and small group calls, directly between browsers (WebRTC), started through the live messages Modora has. No media server is needed; people behind strict networks need a relay (TURN), which the operator runs or rents.
 
-- [ ] **P23.1 Design and the call itself.** ARCHITECTURE §9.10: `discuss.call` and its participants, who may start, join and end one, states (ringing, open, ended, missed), signalling on the room's bus channel, the limit of participants (four, or what measuring shows a common laptop and phone can carry), network settings with short-lived relay credentials. Network addresses exchanged to connect are deleted when the call ends. *Done when:* the section is committed, only members of a room can join or see its call, and two people calling each other at once end up in one call.
+- [x] **P23.1 Design and the call itself.** ARCHITECTURE §9.10: `discuss.call` and its participants, who may start, join and end one, states (ringing, open, ended, missed), signalling on the room's bus channel, the limit of participants (four, or what measuring shows a common laptop and phone can carry), network settings with short-lived relay credentials. Network addresses exchanged to connect are deleted when the call ends. *Done when:* the section is committed, only members of a room can join or see its call, and two people calling each other at once end up in one call.
 - [ ] **P23.2 One to one, with sound and picture.** Call, ring, accept, decline, mute, camera on and off, choice of devices with a preview, a sign for a weak connection, and reconnecting after a change of network. *Done when:* two browsers with test media talk through a relay only and without one, and a call survives ten seconds without network.
 - [ ] **P23.3 Small groups.** Up to the limit of P23.1 in rooms, with who is speaking, a grid that fits phones, joining late and leaving; picture quality is lowered before sound suffers. The next person gets a clear message that the call is full. *Done when:* a call of the largest size runs ten minutes in CI with test media, and one leaving does not disturb the others.
 - [ ] **P23.4 Screen sharing.** One person at a time, sharp for text, with a clear sign to who shares. *Done when:* text of 12 pixels is readable to the others, and stopping from the browser's own control ends it for everyone.

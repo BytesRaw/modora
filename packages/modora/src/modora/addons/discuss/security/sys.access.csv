@@ -4,3 +4,5 @@ access_member,Room members: of own rooms,discuss.member,base.group_user,r,"[('ro
 access_message,Messages: of own rooms,discuss.message,base.group_user,r,"[('room_id.member_ids.user_id', '=', uid)]"
 access_reaction,Reactions: of own rooms,discuss.reaction,base.group_user,r,"[('message_id.room_id.member_ids.user_id', '=', uid)]"
 access_reference,Records in messages: of own rooms,discuss.reference,base.group_user,r,"[('message_id.room_id.member_ids.user_id', '=', uid)]"
+access_call,Calls: of own rooms,discuss.call,base.group_user,r,"[('room_id.member_ids.user_id', '=', uid)]"
+access_call_person,People in calls: of own rooms,discuss.call.person,base.group_user,r,"[('call_id.room_id.member_ids.user_id', '=', uid)]"

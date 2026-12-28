@@ -43,6 +43,8 @@ HOSTS = (
 MAX_PAYLOAD = 3_000
 """Bytes of a message before encryption; every service takes 4,096 after it."""
 SIGNED_FOR = 12 * 3600
+TTL = 24 * 3600
+"""Seconds a push service keeps a message for a device it cannot reach."""
 TIMEOUT = 10.0
 
 
@@ -173,7 +175,7 @@ def send(
     *,
     private: str,
     subject: str,
-    ttl: int = 24 * 3600,
+    ttl: int = TTL,
     urgent: bool = True,
     more_hosts: Iterable[str] = (),
 ) -> None:
