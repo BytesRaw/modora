@@ -70,7 +70,7 @@ class CrmDealAssist(models.Model):
         """What to do next on deals, with the reason for each: late activities, nothing planned,
         too long in a stage, and what is missing to enter the next stage."""
         self.check_access("read")
-        today = fields.Date.today()
+        today = fields.Date.today(self)
         result = []
         for deal in self:
             steps: list[str] = []
@@ -109,7 +109,7 @@ class CrmDealAssist(models.Model):
         """Leave the draft of a follow-up email on deals: an activity of the owner, due in
         ``days`` days, with the text to check and send. Nothing is sent."""
         self.check_access("write")
-        due = fields.Date.today() + timedelta(days=max(days, 0))
+        due = fields.Date.today(self) + timedelta(days=max(days, 0))
         for deal in self:
             deal.activity_schedule(
                 summary=_("Send: %s", subject.strip()), note=body.strip(), kind="mail.kind_email",

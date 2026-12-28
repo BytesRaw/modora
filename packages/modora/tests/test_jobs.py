@@ -275,8 +275,11 @@ def test_jobs_of_a_lost_server_are_requeued(registry, runner, monkeypatch):
     assert other.recover(db) == 0  # it is alive, however long this takes
     listener.close()
     assert other.recover(db) == 0  # a connection may break for a moment
-    time.sleep(0.3)
-    assert other.recover(db) == 1
+    found, until = 0, time.monotonic() + 10  # PostgreSQL may take a moment to free the lock
+    while not found and time.monotonic() < until:
+        time.sleep(0.3)
+        found = other.recover(db)
+    assert found == 1
     assert _job_states(registry, [job_id]) == ["pending"]
     assert other.run_pending() >= 1
     assert _job_states(registry, [job_id]) == ["done"]

@@ -112,7 +112,7 @@ rejects a row, the `message` is raised as a `ValidationError`.
 | `Float(digits=None)` | `float` | `digits=(16, 2)` stores an exact `NUMERIC(16, 2)` |
 | `Monetary(currency_field="currency_id")` | `float` | An amount, stored as `NUMERIC` and [rounded to its currency](#amounts) |
 | `Boolean` | `bool` | |
-| `Date`, `Datetime` | `date`, `datetime` | Datetimes are naive UTC; screens show them in the time of the browser, PDFs and emails in the time zone of the user |
+| `Date`, `Datetime` | `date`, `datetime` | Datetimes are naive UTC; people see them in [their own time](#days-and-time-zones) |
 | `Selection(selection)` | `str` | `[(key, label), …]`, or the name of a method returning them |
 | `Json` | any JSON value; empty is `None` | `jsonb` on PostgreSQL |
 | `Binary(attachment=False)` | `bytes` | With `attachment=True` the bytes live in the file store, not in the table |
@@ -363,6 +363,21 @@ env["library.book"].read_group(
 dates (`"published:year"`). Aggregate functions: `sum`, `avg`, `min`, `max`, `count`,
 `count_distinct`, `bool_and`, `bool_or`.
 
+### Days and time zones
+
+A `Datetime` is a moment, stored in UTC and in UTC everywhere in code and in the API. A day begins
+at another moment in each time zone, so what is about days goes by the time zone of the user,
+`env.zone` (from `context["tz"]`; UTC when nobody's is known, as in most scheduled actions):
+
+* `fields.Date.today(self)` is the day where the user is, and `default=fields.Date.today` gives
+  that day too. `fields.Date.today()` without anything is the day in UTC;
+* the periods of `read_group` (`"create_date:month"`), of pivot tables, charts and dashboards;
+* a datetime compared with a day in a domain: `("create_date", ">=", "2026-01-01")` finds what was
+  made since that day began for the user. With a time, `"2026-01-01 00:00:00"`, it is UTC.
+
+For somebody else's day, take their zone: `fields.Date.today(self.with_context(tz=user.tz))`.
+`modora.tools.timezones` has `to_local`, `to_utc` and `day_start` for the rest.
+
 ## Computed fields
 
 A computed field is set by a method that receives **all** the records to compute:
@@ -386,14 +401,14 @@ class LibraryLoan(models.Model):
 
     @api.depends("date_due")
     def _compute_late(self):
-        today = fields.Date.today()
+        today = fields.Date.today(self)
         for loan in self:
             loan.late = bool(loan.date_due and loan.date_due < today)
 
     def _search_late(self, operator, value):
         if (operator, value) in (("=", True), ("!=", False)):
-            return [("date_due", "<", fields.Date.today())]
-        return ["|", ("date_due", "=", False), ("date_due", ">=", fields.Date.today())]
+            return [("date_due", "<", fields.Date.today(self))]
+        return ["|", ("date_due", "=", False), ("date_due", ">=", fields.Date.today(self))]
 ```
 
 * `@api.depends` lists the field paths the method reads. When one of them changes, the field

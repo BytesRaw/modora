@@ -31,6 +31,11 @@ the same way. Worth knowing:
 - The password of a user in a data file is used to create them, no longer at upgrades.
 - Files other than pictures, sound, films, PDFs, JSON and plain texts download instead of opening in
   the browser.
+- Days are those of the user's time zone, where many were those of UTC (see *Changed*). In your own
+  modules write `fields.Date.today(self)` for `fields.Date.today()`, which stays the day in UTC. A
+  program that groups by day or month over the API, or compares a datetime with a day
+  (`"2026-01-01"`), gets the periods of its user; with a user in UTC nothing changes. Deals won
+  before the upgrade keep the day they count on in the forecast.
 
 ### Security
 - A file whose type was written in a certain way (`text/html,`) opened in the browser as a page of
@@ -143,6 +148,12 @@ the same way. Worth knowing:
   somebody changed it in their profile.
 
 ### Changed
+- **Days and months are those of the user.** Groups by day, week, month, quarter and year, charts,
+  pivot tables and dashboards, a datetime compared with a day in a domain, exported and imported
+  files, "today" (default dates, activities due, the year in the numbers of documents) and the day a
+  won deal counts on in the forecast went by UTC. In Riyadh, a deal closed at 01:00 on 1 January
+  counted in December. The API still gives and takes times in UTC. New: `env.zone`,
+  `fields.Date.today(self)`, `export_data(..., local=True)` and the option `tz` of `load`.
 - `modora` depends on `cryptography`, for the notifications on devices.
 - `client`, `export`, `hooks`, `personal-data` and `ready` are reserved: an action cannot have one of
   them as its path.
@@ -205,8 +216,9 @@ the same way. Worth knowing:
   could arrive up to 10 seconds late.
 - On SQLite a request could lose to other writers at every attempt and answer 409. Once it has lost
   it waits for its turn to write.
-- Activities, their notices, reminder emails and the assistant go by the same day as date fields
-  (UTC). On a server in another time zone they were a day apart around midnight.
+- Activities, their notices, reminder emails and the assistant go by the same day as date fields. On
+  a server in another time zone they were a day apart around midnight.
+- On SQLite, a grouping by quarter failed when a record had no date.
 - What was typed quickly in a new line, or in the form of a line, could be replaced by a default or a
   computed value that arrived before the field was left.
 - Users who changed their own groups kept the rights of the old ones until the end of the same

@@ -268,7 +268,6 @@ class MailInbox(models.Model):
         """Send the daily digest: one email per user who chose it and has pending items, at
         most once a day. Returns how many emails were sent."""
         su = self.sudo()
-        today = fields.Date.today()
         pending = su.search([("email_state", "=", "pending")], order="user_id, date, id")
         by_user: dict[Any, list[Any]] = defaultdict(list)
         for item in pending:
@@ -276,6 +275,7 @@ class MailInbox(models.Model):
                 by_user[item.user_id].append(item)
         sent = 0
         for user, items in by_user.items():
+            today = user._today()
             if user.digest_date == today or not user.email:
                 continue
             records = su.browse([item.id for item in items])

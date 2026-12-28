@@ -6,6 +6,8 @@ The ORM uses these constructs instead of branching on the database type.
 
 from __future__ import annotations
 
+import re
+from datetime import datetime
 from typing import Any, ClassVar
 
 import sqlalchemy as sa
@@ -16,7 +18,9 @@ from sqlalchemy.sql.functions import FunctionElement
 from sqlalchemy.sql.visitors import InternalTraversal
 from sqlalchemy.types import NullType, TypeDecorator
 
-__all__ = ["GRANULARITIES", "date_trunc", "in_ids", "sync_id_sequence"]
+from modora.tools import timezones
+
+__all__ = ["GRANULARITIES", "date_trunc", "in_ids", "local_time", "sync_id_sequence"]
 
 GRANULARITIES = ("day", "week", "month", "quarter", "year")
 
@@ -64,12 +68,56 @@ def _date_trunc_sqlite(element: date_trunc, compiler: Any, **kw: Any) -> str:
         case "month":
             return f"strftime('%Y-%m-01', {value})"
         case "quarter":
-            return (
-                f"printf('%s-%02d-01', strftime('%Y', {value}),"
-                f" ((CAST(strftime('%m', {value}) AS INTEGER) - 1) / 3) * 3 + 1)"
+            return (  # printf makes a text of NULL too
+                f"CASE WHEN {value} IS NOT NULL THEN printf('%s-%02d-01', strftime('%Y', {value}),"
+                f" ((CAST(strftime('%m', {value}) AS INTEGER) - 1) / 3) * 3 + 1) END"
             )
         case _:
             return f"strftime('%Y-01-01', {value})"
+
+
+_ZONE = re.compile(r"[A-Za-z0-9_+\-]+(/[A-Za-z0-9_+\-]+)*")
+SQLITE_LOCAL_TIME = "modora_local_time"
+
+
+class local_time(FunctionElement[Any]):
+    """A datetime stored in UTC as the clock shows it in the time zone ``zone``."""
+
+    inherit_cache = True
+    name = "local_time"
+    _traverse_internals: ClassVar[list[tuple[str, Any]]] = [
+        *FunctionElement._traverse_internals,
+        ("zone", InternalTraversal.dp_string),
+    ]
+
+    def __init__(self, zone: str, expr: Any) -> None:
+        # part of the SQL text, not a parameter: PostgreSQL takes an expression with parameters
+        # in SELECT and in GROUP BY for two different ones
+        if not _ZONE.fullmatch(zone):
+            raise ValueError(f"invalid time zone {zone!r}")
+        self.zone = zone
+        super().__init__(expr)
+
+
+@compiles(local_time, "postgresql")
+def _local_time_pg(element: local_time, compiler: Any, **kw: Any) -> str:
+    (expr,) = element.clauses
+    return f"timezone('{element.zone}', timezone('UTC', {compiler.process(expr, **kw)}))"
+
+
+@compiles(local_time, "sqlite")
+def _local_time_sqlite(element: local_time, compiler: Any, **kw: Any) -> str:
+    (expr,) = element.clauses
+    return f"{SQLITE_LOCAL_TIME}({compiler.process(expr, **kw)}, '{element.zone}')"
+
+
+def sqlite_local_time(value: str | None, zone: str) -> str | None:
+    """:class:`local_time` on SQLite, which knows no time zones (a function of each
+    connection)."""
+    if value is None:
+        return None
+    moment = timezones.to_local(datetime.fromisoformat(value), timezones.zone(zone))
+    return moment.isoformat(sep=" ")
 
 
 class _IdArrayText(TypeDecorator[list[int]]):

@@ -6,7 +6,7 @@ from __future__ import annotations
 import email.utils
 from collections.abc import Iterable
 from dataclasses import dataclass
-from datetime import UTC, date, datetime, timedelta
+from datetime import date, datetime, timedelta
 from email.message import Message
 from typing import Any
 from zoneinfo import ZoneInfo
@@ -15,6 +15,7 @@ from modora.orm import fields
 from modora.tools import ics
 from modora.tools.html import html_to_text
 from modora.tools.rrule import Rule
+from modora.tools.timezones import to_utc, zone
 
 PARTSTAT = {
     "needs_action": "NEEDS-ACTION",
@@ -23,24 +24,6 @@ PARTSTAT = {
     "declined": "DECLINED",
 }
 REPLIES = {value: key for key, value in PARTSTAT.items()}
-
-
-def zone(name: str | None) -> ZoneInfo:
-    """The time zone called ``name``; UTC when it is empty or unknown."""
-    try:
-        return ZoneInfo(name or "UTC")
-    except (KeyError, ValueError, OSError):  # ZoneInfoNotFoundError is a KeyError
-        return ZoneInfo("UTC")
-
-
-def to_local(moment: datetime, tz: ZoneInfo) -> datetime:
-    """A stored (UTC) datetime in the time of ``tz``, naive."""
-    return moment.replace(tzinfo=UTC).astimezone(tz).replace(tzinfo=None)
-
-
-def to_utc(moment: datetime, tz: ZoneInfo) -> datetime:
-    """A naive time of ``tz`` as it is stored (UTC)."""
-    return moment.replace(tzinfo=tz).astimezone(UTC).replace(tzinfo=None)
 
 
 # ---------------------------------------------------------------- writing

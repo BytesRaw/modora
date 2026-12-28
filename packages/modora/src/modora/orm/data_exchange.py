@@ -12,6 +12,9 @@ Columns are field paths:
 external id or id), new records are created with one ``create`` call, rows naming an existing
 record (``id`` or ``.id``) update it. It is all or nothing: when a row has an error nothing is
 written and every error is reported with its row number.
+
+Datetimes are in UTC, as everywhere in the API; with a time zone (``zone``, the option ``tz``)
+those of the rows are the times of its clocks, which is what files for people hold.
 """
 
 from __future__ import annotations
@@ -20,8 +23,10 @@ import re
 from collections.abc import Sequence
 from datetime import date, datetime
 from typing import TYPE_CHECKING, Any
+from zoneinfo import ZoneInfo
 
 from modora.exceptions import UserError
+from modora.tools import timezones
 
 if TYPE_CHECKING:
     from modora.orm.models import BaseModel
@@ -46,7 +51,7 @@ def _external_ids(records: BaseModel) -> dict[int, str]:
     return {row["res_id"]: f"{row['module']}.{row['name']}" for row in rows}
 
 
-def _cell(field: Any, value: Any, record: BaseModel) -> Any:
+def _cell(field: Any, value: Any, record: BaseModel, zone: ZoneInfo | None) -> Any:
     if field.type in ("many2one", "one2many", "many2many"):
         return ", ".join(value.mapped("display_name")) or None
     if field.type == "selection":
@@ -57,10 +62,14 @@ def _cell(field: Any, value: Any, record: BaseModel) -> Any:
         return bool(value)
     if value is False:
         return None
+    if zone is not None and isinstance(value, datetime):
+        return timezones.to_local(value, zone)
     return value
 
 
-def export_rows(records: BaseModel, paths: Sequence[str]) -> list[list[Any]]:
+def export_rows(
+    records: BaseModel, paths: Sequence[str], zone: ZoneInfo | None = None
+) -> list[list[Any]]:
     """One row per record with the values of ``paths`` (see the module docstring)."""
     parsed = [path.split("/") for path in paths]
     for parts in parsed:
@@ -100,7 +109,7 @@ def export_rows(records: BaseModel, paths: Sequence[str]) -> list[list[Any]]:
                     value = ", ".join(known[i] for i in target.ids if i in known) or None
                 elif last:
                     field = target._fields[part]
-                    value = _cell(field, target[part], target) if len(target) == 1 else None
+                    value = _cell(field, target[part], target, zone) if len(target) == 1 else None
                 else:
                     target = target[part] if len(target) == 1 else target.browse()
             row.append(value)
@@ -157,13 +166,20 @@ def _number(value: Any, decimal: str, thousands: str, integer: bool) -> Any:
     return float(number)
 
 
-def _date(value: Any, kind: str, date_format: str | None) -> Any:
+def _date(value: Any, kind: str, date_format: str | None, zone: ZoneInfo) -> Any:
     if value is None or value == "":
         return False
+    moment = _moment(value, kind, date_format)
+    if kind == "date":
+        return moment.date()
+    return moment if moment.tzinfo is not None else timezones.to_utc(moment, zone)
+
+
+def _moment(value: Any, kind: str, date_format: str | None) -> datetime:
     if isinstance(value, datetime):
-        return value if kind == "datetime" else value.date()
+        return value
     if isinstance(value, date):
-        return value if kind == "date" else datetime(value.year, value.month, value.day)
+        return datetime(value.year, value.month, value.day)
     text = str(value).strip()
     try:
         moment = datetime.fromisoformat(text)
@@ -176,7 +192,7 @@ def _date(value: Any, kind: str, date_format: str | None) -> Any:
                 moment = None
     if moment is None:
         raise _RowError(f"not a {kind}: {value!r}")
-    return moment if kind == "datetime" else moment.date()
+    return moment
 
 
 def _xml_key(text: str) -> tuple[str, str]:
@@ -259,6 +275,7 @@ def load_rows(
     decimal = options.get("decimal_separator", ".")
     thousands = options.get("thousands_separator", "," if decimal == "." else ".")
     date_format = options.get("date_format")
+    zone = timezones.zone(options.get("tz"))
     columns: list[tuple[int, str, Any, str]] = []  # index, field name, field, mode
     record_key: tuple[int, str] | None = None
     seen: set[str] = set()
@@ -313,7 +330,7 @@ def load_rows(
             cell = row[index] if index < len(row) else None
             try:
                 values[name] = _convert(model, field, cell, relations.get(name),
-                                        decimal, thousands, date_format)  # fmt: skip
+                                        decimal, thousands, date_format, zone)  # fmt: skip
             except _RowError as exc:
                 messages.append({"row": number, "field": name, "type": "error",
                                  "message": f"{field.string}: {exc}"})  # fmt: skip
@@ -362,6 +379,7 @@ def _convert(
     decimal: str,
     thousands: str,
     date_format: str | None,
+    zone: ZoneInfo,
 ) -> Any:
     kind = field.type
     if relation is not None:
@@ -382,7 +400,7 @@ def _convert(
     if kind in ("integer", "float", "monetary"):
         return _number(cell, decimal, thousands, kind == "integer")
     if kind in ("date", "datetime"):
-        return _date(cell, kind, date_format)
+        return _date(cell, kind, date_format, zone)
     if cell is None or cell == "":
         return False
     if kind == "selection":

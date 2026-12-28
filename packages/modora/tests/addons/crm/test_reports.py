@@ -77,6 +77,17 @@ def test_the_measures_go_from_sure_to_hopeful(env, stages, people):
         env["crm.forecast"].create({})
 
 
+def test_a_deal_counts_on_the_day_of_its_owner(env, people):
+    """Closed at 01:00 on 1 January in Riyadh: in January, whoever closes it."""
+    owner = env.user
+    for tz, day in (("Asia/Riyadh", date(2026, 1, 1)), ("America/New_York", date(2025, 12, 31))):
+        owner.tz = tz
+        won = env.ref("crm.stage_won").id
+        deal = make(env, amount=100, user_id=owner.id, stage_id=won,
+                    date_closed="2025-12-31 22:00:00")  # fmt: skip
+        assert deal.forecast_date == day
+
+
 def test_the_forecast_beside_the_one_of_a_week_ago(env, stages, people):
     one, two = make(env, amount=100, expected_close=month(1)), make(
         env, amount=1000, expected_close=month(1), forecast_category="commit")  # fmt: skip

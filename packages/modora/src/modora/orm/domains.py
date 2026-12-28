@@ -7,6 +7,9 @@ A domain is a list in prefix notation. Terms are ``(path, operator, value)`` tri
     ["|", ("state", "=", "draft"), "&", ("amount_total", ">", 100),
      ("customer_id.country_id.code", "=", "SA")]
 
+A datetime compared with a day (``"2026-01-01"`` or a ``date``) is compared with the moment the
+day begins in the time zone of the user (``env.zone``).
+
 Domains from clients are data, never code. :func:`parse` turns a domain into a tree of
 :class:`Node` objects; :func:`normalize` simplifies it; :class:`Query` compiles it for a
 model, joining Many2one paths with LEFT JOINs and turning x2many paths into ``EXISTS``.
@@ -26,6 +29,7 @@ from sqlalchemy.dialects.postgresql import aggregate_order_by
 from modora.db.functions import in_ids
 from modora.orm import search_index
 from modora.orm.environment import NewId
+from modora.tools import timezones
 
 if TYPE_CHECKING:
     from modora.orm.fields import Field
@@ -439,6 +443,8 @@ class Query:
         return self._column(model, field, _value_column(model, field, alias.c[name]), op, value)
 
     def _convert(self, model: BaseModel, field: Field[Any], value: Any) -> Any:
+        if field.type == "datetime" and timezones.is_day(value):
+            value = timezones.day_start(value, model.env.zone)  # a day begins where the user is
         if field.translate:  # compared with the text of the language
             return value if isinstance(value, str) else str(value)
         if field.per_company or field.custom:  # compared with a JSON value

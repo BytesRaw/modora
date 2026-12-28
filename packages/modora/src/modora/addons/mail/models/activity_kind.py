@@ -9,6 +9,7 @@ from typing import Any
 
 from modora import ui, view
 from modora.orm import api, fields, models
+from modora.tools.timezones import to_local
 
 CATEGORIES = [("email", "Email"), ("call", "Call"), ("meeting", "Meeting"), ("todo", "To do")]
 DELAY_UNITS = [("days", "Days"), ("business_hours", "Business hours")]
@@ -16,14 +17,17 @@ DELAY_UNITS = [("days", "Days"), ("business_hours", "Business hours")]
 
 def deadline_after(env: Any, count: int, unit: str | None, start: Any = None) -> date:
     """The due date ``count`` days, or business hours (in the company's working schedule),
-    after ``start`` (default: now)."""
+    after ``start`` (default: now), in the user's time zone."""
     now = start or fields.Datetime.now()
     if unit == "business_hours" and count:
         schedule = env["org.schedule"].sudo()._default_schedule()
         if schedule:
-            return schedule._work_week().add_hours(now, count).date()
-        return (now + timedelta(hours=count)).date()
-    return (now + timedelta(days=count or 0)).date()
+            due = schedule._work_week().add_hours(now, count)
+        else:
+            due = now + timedelta(hours=count)
+    else:
+        due = now + timedelta(days=count or 0)
+    return to_local(due, env.zone).date()
 
 
 class MailActivityKind(models.Model):

@@ -964,8 +964,10 @@ class Date(Field[date]):
 
     @staticmethod
     def today(*args: Any) -> date:
-        """Today's date (usable as ``default=fields.Date.today``)."""
-        return datetime.now(UTC).date()
+        """Today's date (usable as ``default=fields.Date.today``): ``today(records)`` or
+        ``today(env)`` is the day in the time zone of its user, ``today()`` the day in UTC."""
+        env = getattr(args[0], "env", args[0]) if args else None
+        return datetime.now(UTC if env is None else env.zone).date()
 
     def sa_type(self) -> sa.types.TypeEngine[Any]:
         return sa.Date()

@@ -19,7 +19,13 @@ from typing import TYPE_CHECKING, Any, ClassVar, NoReturn, Self, cast
 import sqlalchemy as sa
 
 from modora.db import errors as db_errors
-from modora.db.functions import date_trunc, in_ids, insert_returning_ids, update_rows
+from modora.db.functions import (
+    date_trunc,
+    in_ids,
+    insert_returning_ids,
+    local_time,
+    update_rows,
+)
 from modora.exceptions import AccessError, MissingError, UserError, ValidationError
 from modora.orm import api, duplicates, events
 from modora.orm import fields as f
@@ -1895,7 +1901,8 @@ class BaseModel(ClientMethods):
         """Aggregate the records matching ``domain`` by ``groupby``.
 
         ``groupby`` items are stored field names, with ``:day|week|month|quarter|year`` for
-        dates. ``aggregates`` items are ``"__count"`` or ``"field:function"`` with function in
+        dates; the periods of a datetime are those of the user's time zone (``env.zone``).
+        ``aggregates`` items are ``"__count"`` or ``"field:function"`` with function in
         sum, avg, min, max, count, count_distinct, bool_and, bool_or. Each result row maps
         every groupby and aggregate spec to its value (Many2one groups give ids).
         """
@@ -1920,7 +1927,10 @@ class BaseModel(ClientMethods):
                 if field.type not in ("date", "datetime"):
                     raise ValueError(f"granularity {granularity!r} needs a date field, got {field}")
                 if field.custom and self.env.cr.dialect == "postgresql":
-                    column = sa.cast(column, sa.Date)  # custom dates are ISO text
+                    # custom dates are ISO text
+                    column = sa.cast(column, sa.Date if field.type == "date" else sa.DateTime)
+                if field.type == "datetime" and (zone := self._sql_zone()):
+                    column = local_time(zone, column)
                 column = date_trunc(granularity, column)
             group_exprs.append(
                 (spec, column.label(f"g{len(group_exprs)}"), field, granularity or None)
@@ -1974,6 +1984,12 @@ class BaseModel(ClientMethods):
             result.append(values)
         return result
 
+    def _sql_zone(self) -> str | None:
+        """The user's time zone for :class:`~modora.db.functions.local_time`, ``None`` for UTC
+        (and for one that the database does not know)."""
+        name = self.env.zone.key
+        return None if name == "UTC" or not self.env.cr.knows_zone(name) else name
+
     def _aggregate_expression(self, table: sa.FromClause, spec: str) -> Any:
         """The SQL of an aggregate (``"__count"`` or ``"field:function"``) over ``table``."""
         if spec == "__count":
@@ -2014,8 +2030,8 @@ class BaseModel(ClientMethods):
         column = query.table.c[date]
         value = self._aggregate_expression(query.table, aggregate)
 
-        def day(text: Any) -> Any:
-            return field.convert_to_column(field.convert_to_cache(text, self, validate=False))
+        def day(value: Any) -> Any:
+            return query._convert(self, field, value)
 
         bounds = {name: (day(start), day(end)) for name, (start, end) in periods.items()}
         whole = And((

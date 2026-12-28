@@ -93,6 +93,11 @@ NAMES: dict[str, Any] = {
 _KNOWN = {**NAMES, "env": None, "records": None}
 
 
+def _own(env: Any) -> dict[str, Any]:
+    """The names that depend on who runs the script: ``today()`` is their day."""
+    return {"env": env, "today": lambda: fields.Date.today(env)}
+
+
 @contextmanager
 def collect_output() -> Iterator[list[str]]:
     """Collect what scripts :func:`log` meanwhile (for the line in the run log)."""
@@ -264,7 +269,7 @@ class SysScript(models.Model):
         try:
             if postgres:  # a slow query is stopped by the database
                 self._limit_statements(seconds * 1000)
-            scripts.run(code, {**NAMES, "env": env, "records": records}, seconds)
+            scripts.run(code, {**NAMES, **_own(env), "records": records}, seconds)
             env.flush_all()
             if postgres:  # a failure rolls the setting back with the savepoint
                 self._limit_statements(0)

@@ -7,9 +7,9 @@ import uuid
 from datetime import datetime, timedelta
 from typing import Any
 
-from modora.addons.agenda.calendar import to_local, to_utc, zone
 from modora.orm import Command, api, fields, models
 from modora.tools.rrule import Rule
+from modora.tools.timezones import to_local, to_utc, zone
 
 HORIZON = timedelta(days=370)
 """How far ahead of today events are made."""

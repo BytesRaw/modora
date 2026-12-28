@@ -68,7 +68,7 @@ class Currency(models.Model):
     def _context_date(self) -> date:
         value: Any = self.env.context.get("date")
         if value is None:
-            return fields.Date.today()
+            return fields.Date.today(self)
         return value if isinstance(value, date) else date.fromisoformat(str(value)[:10])
 
     def _step(self) -> Decimal:
@@ -158,7 +158,7 @@ class Currency(models.Model):
         if self == to_currency:
             return to_currency.round(amount) if round else amount
         company = company if company is not None else self.env.company
-        rates = (self | to_currency)._rates(company, moment or fields.Date.today())
+        rates = (self | to_currency)._rates(company, moment or fields.Date.today(self))
         value = amount / rates.get(self.id, 1.0) * rates.get(to_currency.id, 1.0)
         return to_currency.round(value) if round else value
 

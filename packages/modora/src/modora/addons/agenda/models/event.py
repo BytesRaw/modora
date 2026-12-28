@@ -16,13 +16,14 @@ from typing import Any
 import sqlalchemy as sa
 
 from modora import ui, view
-from modora.addons.agenda.calendar import one_event, replies, series, to_local, to_utc, zone
+from modora.addons.agenda.calendar import one_event, replies, series
 from modora.addons.agenda.models.attendee import REPLIES
 from modora.exceptions import UserError, ValidationError
 from modora.orm import Command, api, fields, models
 from modora.tools.formatting import format_datetime
 from modora.tools.html import text_to_html
 from modora.tools.rrule import WEEKDAYS, Rule
+from modora.tools.timezones import to_local, to_utc, zone
 
 _logger = logging.getLogger(__name__)
 

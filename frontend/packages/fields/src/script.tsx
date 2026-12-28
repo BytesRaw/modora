@@ -34,7 +34,7 @@ const HELP: [string, string][] = [
   ["env", "every other model: env[\"contact.contact\"].search([...])"],
   ["log(...)", "a line in the run log"],
   ["UserError(...)", "raise it to stop with a message for the user"],
-  ["today(), now()", "the date and the time (UTC)"],
+  ["today(), now()", "the date where you are, and the time in UTC"],
   ["date, datetime, timedelta, Decimal", "as in Python"],
 ];
 

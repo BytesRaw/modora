@@ -350,3 +350,64 @@ def test_empty_json(env):
     # the lists the database writes as JSON say the same
     rows = contacts.search_read([*every, ("data", "=", None)], ["data"])
     assert [row["data"] for row in rows] == [None] * 4
+
+
+RIYADH = "Asia/Riyadh"
+
+
+def _orders(env, **moments):
+    customer = env["contact.contact"].create({"name": "Night owl"}).id
+    return env["shop.order"].create(
+        [{"name": k, "date": v, "customer_id": customer} for k, v in moments.items()]
+    )
+
+
+def _periods(orders, spec):
+    """Each group's start, count, and how many records its own domain finds."""
+    groups = orders.read_group_spec([], [spec], ["__count"])["groups"]
+    return [(str(g[spec]), g["__count"], orders.search_count(g["__domain"])) for g in groups]
+
+
+def test_periods_are_those_of_the_user(env):
+    """A deal closed at 01:00 on 1 January in Riyadh counts in January there, though it is still
+    December in UTC; what opens from a group is what it counted."""
+    before, midnight = "2025-12-31 20:59:59", "2025-12-31 21:00:00"  # in Riyadh
+    _orders(env, before=before, at=midnight, after="2025-12-31 22:00:00", none=False)
+    utc = env["shop.order"]
+    here = utc.with_context(tz=RIYADH)
+    none = ("None", 1, 1)
+    assert _periods(utc, "date:month") == [("2025-12-01", 3, 3), none]
+    assert _periods(here, "date:month") == [("2025-12-01", 1, 1), ("2026-01-01", 2, 2), none]
+    assert _periods(here, "date:day") == [("2025-12-31", 1, 1), ("2026-01-01", 2, 2), none]
+    assert _periods(here, "date:quarter") == [("2025-10-01", 1, 1), ("2026-01-01", 2, 2), none]
+    assert _periods(here, "date:year") == [("2025-01-01", 1, 1), ("2026-01-01", 2, 2), none]
+    assert _periods(here, "date:week") == [("2025-12-29", 3, 3), none]
+    # a zone west of UTC, and one that does not exist (UTC)
+    assert _periods(utc.with_context(tz="America/New_York"), "date:day") == [
+        ("2025-12-31", 3, 3), none]  # fmt: skip
+    assert _periods(utc.with_context(tz="No/Where'; --"), "date:month") == [
+        ("2025-12-01", 3, 3), none]  # fmt: skip
+
+
+def test_periods_follow_the_change_of_clocks(env):
+    """New York is 5 hours behind UTC until 8 March 2026 at 07:00 UTC, then 4."""
+    orders = env["shop.order"].with_context(tz="America/New_York")
+    _orders(env, a="2026-03-08 04:59:59", b="2026-03-08 05:00:00",
+            c="2026-03-09 03:59:59", d="2026-03-09 04:00:00")  # fmt: skip
+    assert _periods(orders, "date:day") == [
+        ("2026-03-07", 1, 1), ("2026-03-08", 2, 2), ("2026-03-09", 1, 1)]  # fmt: skip
+
+
+def test_a_day_begins_where_the_user_is(env):
+    orders = env["shop.order"].with_context(tz=RIYADH)
+    order = _orders(env, new_year="2025-12-31 22:00:00")
+    january = [("date", ">=", "2026-01-01"), ("date", "<", date(2026, 2, 1))]
+    assert orders.search(january) == order
+    assert not env["shop.order"].search(january)
+    # a moment is one everywhere
+    moment = [("date", ">=", "2025-12-31 22:00:00"), ("date", "<=", "2025-12-31T22:00:00")]
+    assert orders.search(moment) == order and env["shop.order"].search_count(moment) == 1
+    spec = {"date": "date", "period": ["2026-01-01", "2026-02-01"],
+            "previous": ["2025-12-01", "2026-01-01"]}  # fmt: skip
+    assert orders.aggregate_spec(**spec) == {"value": 1, "previous": 0}
+    assert env["shop.order"].aggregate_spec(**spec) == {"value": 0, "previous": 1}

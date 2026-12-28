@@ -220,3 +220,28 @@ def test_a_record_is_assigned_as_its_id(make_registry):
         assert thing.owner_id == owner
         thing.owner_id = env["asg.owner"]
         assert seen == [owner.id, None] and not thing.owner_id
+
+
+def test_today_is_the_day_where_the_user_is(make_registry, monkeypatch):
+    from modora.orm import fields as orm_fields
+
+    class Clock(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return datetime(2025, 12, 31, 22, 0, tzinfo=UTC).astimezone(tz)
+
+    monkeypatch.setattr(orm_fields, "datetime", Clock)
+
+    class Note(models.Model):
+        _name = "t.note"
+        day = fields.Date(default=fields.Date.today)
+
+    with make_registry(Note).cursor() as cr:
+        env = Environment(cr, 1, {}, su=True)
+        here = env["t.note"].with_context(tz="Asia/Riyadh")
+        assert env["t.note"].create({}).day == date(2025, 12, 31)
+        assert here.create({}).day == date(2026, 1, 1)
+        assert fields.Date.today() == fields.Date.today(env) == date(2025, 12, 31)
+        assert fields.Date.today(here) == fields.Date.today(here.env) == date(2026, 1, 1)
+        assert fields.Date.today(here.with_context(tz="America/New_York")) == date(2025, 12, 31)
+        assert fields.Date.today(here.with_context(tz="No/Where")) == date(2025, 12, 31)

@@ -8,7 +8,7 @@ transaction ends, so concurrent transactions get distinct numbers and a rolled-b
 transaction leaves no gap.
 
 ``prefix`` and ``suffix`` may contain placeholders for the date of the reference (the context
-key ``sequence_date``, else today in UTC): ``{year}`` (2026), ``{y}`` (26), ``{month}``,
+key ``sequence_date``, else today in the user's time zone): ``{year}`` (2026), ``{y}`` (26), ``{month}``,
 ``{day}``, ``{doy}`` (day of the year), ``{week}`` (ISO week), ``{weekday}`` (1 = Monday),
 ``{hour}``, ``{minute}``, ``{second}``.
 """
@@ -23,6 +23,7 @@ import sqlalchemy as sa
 
 from modora.exceptions import MissingError, ValidationError
 from modora.orm import api, fields, models
+from modora.tools.timezones import to_local
 
 _PLACEHOLDER = re.compile(r"\{([a-z]+)\}")
 
@@ -94,7 +95,7 @@ class SysSequence(models.Model):
     def _moment(self) -> datetime:
         value: Any = self.env.context.get("sequence_date")
         if value is None:
-            return fields.Datetime.now()
+            return to_local(fields.Datetime.now(), self.env.zone)
         if isinstance(value, datetime):
             return value
         if isinstance(value, date):

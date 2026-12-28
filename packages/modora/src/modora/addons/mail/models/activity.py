@@ -96,10 +96,13 @@ class MailActivity(models.Model):
 
     @api.private
     def _cron_due(self) -> int:
-        """Inbox items for the activities due today or overdue (once per activity)."""
-        due = self.sudo().search(
-            [("date_deadline", "<=", fields.Date.today()), ("due_notified", "=", False)]
-        )
+        """Inbox items for the activities due today or overdue (once per activity), when it is
+        that day where their user is."""
+        # nowhere is it later than the day after that of UTC
+        tomorrow = fields.Date.today() + timedelta(days=1)
+        due = self.sudo().search([("date_deadline", "<=", tomorrow), ("due_notified", "=", False)])
+        days = {user.id: user._today() for user in due.mapped("user_id")}
+        due = due.filtered(lambda a: a.date_deadline <= days[a.user_id.id])
         if not due:
             return 0
         self.env["mail.inbox"].sudo()._notify(
@@ -112,7 +115,7 @@ class MailActivity(models.Model):
 
     @api.depends("date_deadline")
     def _compute_state(self) -> None:
-        today = fields.Date.today()
+        today = fields.Date.today(self)
         for activity in self:
             activity.state = activity_state(activity.date_deadline, today)
 
@@ -160,7 +163,7 @@ class MailActivity(models.Model):
             paths.update({(model, i): f"/web/{ref}/{i}" for i in readable.ids})
         labels = {model: self.env[model]._description or model for model in by_model
                   if model in self.env}  # fmt: skip
-        today = fields.Date.today()
+        today = fields.Date.today(self)
         rows = []
         for a in activities:
             key = (a.res_model, a.res_id)
@@ -184,7 +187,7 @@ class MailActivity(models.Model):
     @api.tool(confirm=True, listed=True)
     def action_tomorrow(self) -> bool:
         """Move the activities to tomorrow."""
-        self.write({"date_deadline": fields.Date.today() + timedelta(days=1)})
+        self.write({"date_deadline": fields.Date.today(self) + timedelta(days=1)})
         return True
 
     @api.tool(confirm=True, listed=True)

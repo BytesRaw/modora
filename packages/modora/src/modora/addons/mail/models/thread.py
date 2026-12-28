@@ -78,7 +78,7 @@ class MailThread(models.AbstractModel):
         ):
             first.setdefault(activity.res_id, (activity.date_deadline, activity.summary))
             users[activity.res_id].append(activity.user_id.id)
-        today = fields.Date.today()
+        today = fields.Date.today(self)
         for record in self:
             due, summary = first.get(record.id, (None, None))
             record.activity_date = due or False
@@ -92,7 +92,7 @@ class MailThread(models.AbstractModel):
         return Cond("id", "in", RecordsOf("mail.activity", about, "res_id"))
 
     def _search_activity_state(self, operator: str, value: Any) -> Node:
-        today = fields.Date.today()
+        today = fields.Date.today(self)
         late = self._with_activities(Cond("date_deadline", "<", today))
         due = self._with_activities(Cond("date_deadline", "<=", today))
         some = self._with_activities()
@@ -174,7 +174,7 @@ class MailThread(models.AbstractModel):
         )  # fmt: skip
         kinds = su["mail.activity.kind"].with_context(active_test=False).search([])
         used = {a.kind_id.id for a in found}
-        today = fields.Date.today()
+        today = fields.Date.today(self)
         return {
             "length": int(rows[0].total) if rows else 0,
             "kinds": [{"id": k.id, "name": k.name, "icon": k.icon or None}
@@ -217,7 +217,7 @@ class MailThread(models.AbstractModel):
         )  # fmt: skip
         emailed = set(files._in_emails().ids)
         may = self._message_owner()
-        today = fields.Date.today()
+        today = fields.Date.today(self)
         tracked = {name for name, field in self._fields.items() if field.tracking}
         described = self.fields_get(sorted(tracked), ["string", "type", "selection"])
         labels = {
@@ -786,7 +786,7 @@ class MailThread(models.AbstractModel):
         if not summary:
             raise UserError("An activity needs a summary or a kind.")
         if not date_deadline:
-            date_deadline = kind_record._deadline() if kind_record else fields.Date.today()
+            date_deadline = kind_record._deadline() if kind_record else fields.Date.today(self)
         values = [
             {
                 "res_model": self._name,

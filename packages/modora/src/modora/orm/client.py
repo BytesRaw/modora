@@ -837,14 +837,15 @@ class ClientMethods:
         )
 
     @api.readonly
-    def export_data(self, fields: Sequence[str]) -> list[list[Any]]:
+    def export_data(self, fields: Sequence[str], local: bool = False) -> list[list[Any]]:
         """Rows of these records' values for the field paths ``fields`` (``customer_id/name``,
-        ``id`` for the external id …; :mod:`modora.orm.data_exchange`)."""
+        ``id`` for the external id …; :mod:`modora.orm.data_exchange`). Datetimes are in UTC,
+        with ``local`` in the time zone of the user, as files have them."""
         from modora.orm.data_exchange import export_rows
 
         self.check_access("read")
         records: Any = self
-        rows = export_rows(records, list(fields))
+        rows = export_rows(records, list(fields), self.env.zone if local else None)
         if "sys.audit" in self.env.registry:
             label = self._description or self._name
             self.env["sys.audit"]._log(

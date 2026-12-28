@@ -34,7 +34,8 @@ class Export(Controller):
         domain: list[Any] | None = None,
     ) -> Response:
         """The records ``ids`` (or matching ``domain``) of ``model`` with the field paths
-        ``fields``, as a CSV or XLSX file (``headers``: column titles)."""
+        ``fields``, as a CSV or XLSX file (``headers``: column titles). Times are those of the
+        user's time zone."""
         if format not in TYPES:
             raise BadRequest("format must be csv or xlsx")
         if not fields or not all(isinstance(f, str) for f in fields):
@@ -44,7 +45,7 @@ class Export(Controller):
             raise BadRequest(f"unknown model {model!r}")
         records = env[model]
         records = records.browse(ids) if ids else records.search(domain or [], limit=MAX_EXPORT)
-        rows = records.exists().export_data(fields)
+        rows = records.exists().export_data(fields, local=True)
         titles = headers if headers and len(headers) == len(fields) else fields
         content = write_csv(titles, rows) if format == "csv" else write_xlsx(titles, rows)
         return _file(content, f"{records._description or model}.{format}", TYPES[format])

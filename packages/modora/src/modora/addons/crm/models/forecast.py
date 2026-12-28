@@ -18,6 +18,7 @@ from modora import _, ui, view
 from modora.db.functions import date_trunc
 from modora.exceptions import ValidationError
 from modora.orm import api, fields, models
+from modora.tools.timezones import to_local, zone
 
 from .stage import FORECAST, SEEN_BY
 
@@ -42,7 +43,7 @@ class CrmTarget(models.Model):
     company_currency_id = fields.Many2one(related="company_id.currency_id")
     period = fields.Selection(PERIODS, default="month", required=True)
     date_start = fields.Date(string="From", required=True,
-                             default=lambda self: _start(fields.Date.today(), "month"),
+                             default=lambda self: _start(fields.Date.today(self), "month"),
                              help="A day of the period.")  # fmt: skip
     amount = fields.Monetary(string="Target", currency_field="company_currency_id", required=True)
     month_ids = fields.One2many("crm.target.month", "target_id", string="Months", readonly=True)
@@ -180,7 +181,7 @@ class CrmForecastSnapshot(models.Model):
     def _cron_take(self, day: date | None = None) -> int:
         """Keep today's forecast from the quarter before this one on: one ``INSERT … SELECT``.
         Taken twice on a day, the second replaces the first. Returns the number of rows."""
-        today = day or fields.Date.today()
+        today = day or fields.Date.today(self)
         self.env.flush_all()
         deal, table = self.env["crm.deal"]._sa_table, self._sa_table
         month = date_trunc("month", deal.c.forecast_date)
@@ -232,7 +233,10 @@ class CrmDealForecast(models.Model):
     def _compute_forecast_date(self) -> None:
         for deal in self:
             if deal.kind == "won" and deal.date_closed:
-                deal.forecast_date = deal.date_closed.date()
+                # the day where its owner is, whoever closes it or has it computed again
+                tz = deal.user_id.sudo().tz
+                here = zone(tz) if tz else self.env.zone
+                deal.forecast_date = to_local(deal.date_closed, here).date()
             else:
                 deal.forecast_date = deal.expected_close if deal.kind == "open" else False
 
@@ -262,14 +266,14 @@ class CrmForecast(models.QueryModel):
                                 search="_search_is_current")  # fmt: skip
 
     def _compute_is_current(self) -> None:
-        start = _start(fields.Date.today(), "quarter")
+        start = _start(fields.Date.today(self), "quarter")
         for row in self:
             row.is_current = bool(row.date and row.date >= start)
 
     def _search_is_current(self, operator: str, value: Any) -> list[Any]:
         if operator != "=" or not value:
             raise ValueError("is_current: only = True is supported")
-        return [("date", ">=", _start(fields.Date.today(), "quarter"))]
+        return [("date", ">=", _start(fields.Date.today(self), "quarter"))]
 
     @classmethod
     def _query(cls, tables: Any) -> Any:

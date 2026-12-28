@@ -79,7 +79,7 @@ class AutomationActionMail(models.Model):
         elif self.kind == "activity":
             deadline = None
             if self.activity_days:
-                deadline = fields.Date.today() + timedelta(days=self.activity_days)
+                deadline = fields.Date.today(self) + timedelta(days=self.activity_days)
             records.activity_schedule(
                 summary=self.activity_summary or None, date_deadline=deadline,
                 user_id=self.activity_user_id.id or None,

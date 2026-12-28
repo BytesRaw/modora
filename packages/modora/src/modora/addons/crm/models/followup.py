@@ -151,7 +151,7 @@ class CrmDealLog(models.TransientModel):
         planned = self.env["mail.activity"].search(
             [("res_model", "=", "crm.deal"), ("res_id", "in", deals.ids),
              ("user_id", "=", self.env.uid), ("kind_id.category", "=", self.kind),
-             ("date_deadline", "<=", fields.Date.today())]
+             ("date_deadline", "<=", fields.Date.today(self))]
         )  # fmt: skip
         if planned:
             planned.action_done()

@@ -152,7 +152,9 @@ Methods useful to clients:
 | `default_get(fields)` | Default values for a new record. |
 
 Values use the `read()` format: Many2one as an id (or `false`), x2many as a list of ids,
-dates as `"YYYY-MM-DD"`, datetimes as `"YYYY-MM-DDTHH:MM:SS"` in UTC. Writes accept the same
+dates as `"YYYY-MM-DD"`, datetimes as `"YYYY-MM-DDTHH:MM:SS"` in UTC. Groups by day, week, month,
+quarter or year, and datetimes that a domain compares with a day, go by the time zone of the user
+([days and time zones](../guide/orm.md#days-and-time-zones)). Writes accept the same
 values, and x2many **commands** as JSON lists: `[["create", 0, {...}]]`,
 `[["link", 7]]`, `[["set", 0, [1, 2]]]` ([commands](../guide/orm.md#creating-reading-writing-deleting)).
 

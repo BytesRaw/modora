@@ -8,8 +8,8 @@ from datetime import datetime, time, timedelta
 from typing import Any
 
 from modora import ui, view
-from modora.addons.agenda.calendar import to_local, to_utc, zone
 from modora.orm import Command, api, fields, models
+from modora.tools.timezones import to_local, to_utc, zone
 
 DAY = (time(9), time(18))
 """The hours meetings are planned in."""

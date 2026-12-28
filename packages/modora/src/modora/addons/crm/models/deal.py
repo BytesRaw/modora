@@ -161,7 +161,7 @@ class CrmDeal(models.Model):
                  "company_id.currency_id")  # fmt: skip
     def _compute_value(self) -> None:
         """In the company's currency at today's rate (one query per company)."""
-        today = fields.Date.today()
+        today = fields.Date.today(self)
         by_company: dict[Any, list[Any]] = defaultdict(list)
         for deal in self:
             by_company[deal.company_id].append(deal)
@@ -220,7 +220,7 @@ class CrmDeal(models.Model):
 
     @api.depends("expected_close", "kind")
     def _compute_closes_this_month(self) -> None:
-        first, following = _month(fields.Date.today())
+        first, following = _month(fields.Date.today(self))
         for deal in self:
             day = deal.expected_close
             deal.closes_this_month = bool(
@@ -230,7 +230,7 @@ class CrmDeal(models.Model):
     def _search_closes_this_month(self, operator: str, value: Any) -> list[Any]:
         if operator != "=" or not value:
             raise ValueError("closes_this_month: only = True is supported")
-        first, following = _month(fields.Date.today())
+        first, following = _month(fields.Date.today(self))
         return [("kind", "=", "open"), ("expected_close", ">=", first),
                 ("expected_close", "<", following)]  # fmt: skip
 

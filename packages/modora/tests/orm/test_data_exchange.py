@@ -4,7 +4,7 @@
 from __future__ import annotations
 
 import base64
-from datetime import date
+from datetime import date, datetime
 
 import pytest
 from starlette.testclient import TestClient
@@ -133,6 +133,33 @@ def test_import_wizard_preview_dry_run_and_import(env):
          "file_name": "c.csv"}
     )  # fmt: skip
     assert csv_wizard.preview()["mapping"] == ["name"]
+
+
+def test_files_have_the_times_of_the_user(env):
+    """An exported file shows the clock of who exports it, and gives the same moments when it is
+    imported again; the API stays in UTC."""
+    here = env["sys.cron"].with_context(tz="Asia/Riyadh")
+    cron = here.search([], limit=1)
+    cron.nextcall = "2025-12-31 22:00:00"
+    moment, local = datetime(2025, 12, 31, 22), datetime(2026, 1, 1, 1)
+    names = [".id", "nextcall"]
+    assert cron.export_data(names) == [[cron.id, moment]]
+    rows = cron.export_data(names, local=True)
+    assert rows == [[cron.id, local]]
+    for kind, content in (("csv", write_csv(names, rows)), ("xlsx", write_xlsx(names, rows))):
+        cron.nextcall = "2000-01-01 00:00:00"
+        wizard = here.env["sys.import"].create(
+            {"res_model": "sys.cron", "file": base64.b64encode(content).decode(),
+             "file_name": f"crons.{kind}"}
+        )  # fmt: skip
+        assert wizard.execute(names)["messages"] == []
+        assert cron.nextcall == moment
+    # rows of the API are in UTC, unless they say otherwise
+    for value, options in (("2025-12-31 22:00:00", {}), ("2026-01-01T01:00:00+03:00", {}),
+                           ("2026-01-01 01:00:00", {"tz": "Asia/Riyadh"})):  # fmt: skip
+        cron.nextcall = "2000-01-01 00:00:00"
+        assert here.load(names, [[cron.id, value]], options)["messages"] == []
+        assert cron.nextcall == moment
 
 
 def test_export_route(registry):

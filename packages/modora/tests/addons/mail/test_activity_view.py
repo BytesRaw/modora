@@ -178,8 +178,8 @@ def test_views(env):
 
 
 def test_today_is_the_same_day_everywhere(env, people, monkeypatch):
-    """The state of an activity and its notice go by one calendar (UTC), whatever the time zone
-    of the server: around midnight the server's own date is another one."""
+    """The state of an activity and its notice go by one calendar, whatever the time zone of the
+    server: around midnight the server's own date is another one."""
     _late, _now, later, *_ = people
     activity = env["mail.activity"].search([("res_id", "=", later.id)])
     day = activity.date_deadline
@@ -187,5 +187,31 @@ def test_today_is_the_same_day_everywhere(env, people, monkeypatch):
     env.invalidate_all()
     assert activity.state == "today" and later.activity_state == "today"
     assert env["contact.contact"].search([("activity_state", "=", "today")]) == later
+    env["mail.activity"]._cron_due()
+    assert activity.due_notified
+
+
+def test_due_when_it_is_that_day_where_the_user_is(env, people, monkeypatch):
+    """At 22:00 UTC it is the next day in Riyadh, and still the same one in New York."""
+    _late, _now, later, *_ = people
+    day = TODAY + timedelta(days=3)
+    before = day - timedelta(days=1)
+
+    def today(*args):
+        source = getattr(args[0], "env", args[0]) if args else None
+        return day if source is not None and source.zone.key == "Asia/Riyadh" else before
+
+    monkeypatch.setattr(fields.Date, "today", staticmethod(today))
+    activity = env["mail.activity"].search([("res_id", "=", later.id)])
+    here = later.with_context(tz="Asia/Riyadh")
+    assert here.activity_state == "today"
+    assert here.search([("activity_state", "=", "today")]) == later
+    env.invalidate_all()  # a request has one time zone
+    assert later.with_context(tz="America/New_York").activity_state == "planned"
+    user = activity.user_id.sudo()
+    user.tz = "America/New_York"
+    env["mail.activity"]._cron_due()
+    assert not activity.due_notified
+    user.tz = "Asia/Riyadh"
     env["mail.activity"]._cron_due()
     assert activity.due_notified

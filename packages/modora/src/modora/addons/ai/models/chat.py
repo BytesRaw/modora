@@ -5,9 +5,8 @@ included)."""
 from __future__ import annotations
 
 import re
-from datetime import UTC, datetime, timedelta
+from datetime import datetime, timedelta
 from typing import Any
-from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import sqlalchemy as sa
 
@@ -18,6 +17,7 @@ from modora.ai import Message, ToolCall, ToolResult
 from modora.exceptions import AccessError, MissingError, UserError
 from modora.orm import api, fields, models
 from modora.tools.html import text_to_html
+from modora.tools.timezones import zone
 
 IMAGE_TOOLS = frozenset({"create_record", "update_records"})
 """Tools whose proposed changes may carry images to show on the card."""
@@ -289,11 +289,7 @@ class AiChat(models.Model):
     @api.private
     def _today(self, tz: str | None) -> str:
         """The date where the user is, e.g. ``Monday 2026-12-14``."""
-        try:
-            zone = ZoneInfo(tz or "UTC")
-        except (ValueError, ZoneInfoNotFoundError):  # unknown here: no time zone data
-            zone = UTC
-        return datetime.now(zone).strftime("%A %Y-%m-%d")
+        return datetime.now(zone(tz)).strftime("%A %Y-%m-%d")
 
     @api.private
     def _history(self) -> list[Message]:

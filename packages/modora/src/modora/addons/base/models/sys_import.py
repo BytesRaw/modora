@@ -80,10 +80,11 @@ class SysImport(models.TransientModel):
         dry_run: bool = False,
     ) -> dict[str, Any]:
         """Import the file with ``fields`` naming each column (``None``: skipped). With
-        ``dry_run`` everything is checked and rolled back."""
+        ``dry_run`` everything is checked and rolled back. Times are those of the user's time
+        zone, as in exported files."""
         from modora.orm.data_exchange import load_rows
 
-        options = dict(options or {})
+        options = {"tz": self.env.zone.key, **(options or {})}
         rows = self._rows(options)
         has_header = options.get("has_header", True)
         body = rows[1:] if has_header else rows

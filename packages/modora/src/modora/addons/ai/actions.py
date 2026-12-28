@@ -91,7 +91,7 @@ def _shown_nodes(node: Mapping[str, Any], hides: Callable[[Any], bool]) -> Itera
 def _hides(env: Any, values: Mapping[str, Any] | None) -> Callable[[Any], bool]:
     """Whether an ``invisible`` holds for a record's ``values`` (``None``: it is not known,
     so only what is always invisible is)."""
-    today = fields.Date.today().isoformat()
+    today = fields.Date.today(env).isoformat()
 
     def hides(condition: Any) -> bool:
         if not isinstance(condition, Mapping):
@@ -411,7 +411,7 @@ def _choices(env: Any, field: Any, domain: Any, values: dict[str, Any]) -> list[
         return None
     if isinstance(domain, Mapping):
         values = {n: _linked(v) if isinstance(v, list) else v for n, v in values.items()}
-        today = fields.Date.today().isoformat()
+        today = fields.Date.today(env).isoformat()
         domain = expressions.evaluate(domain, values, context=dict(env.context), uid=env.uid,
                                       today=today)  # fmt: skip
     found = call(env, field.comodel_name, "name_search", kwargs={
@@ -599,7 +599,7 @@ def _export_records(env: Any, arguments: dict[str, Any]) -> Any:
     from modora.tools.tabular import write_csv, write_xlsx
 
     records, names, kind = _export(env, arguments)
-    rows = records.export_data(names)
+    rows = records.export_data(names, local=True)
     titles = [_label(records, n) if "/" not in n else n for n in names]
     content = write_csv(titles, rows) if kind == "csv" else write_xlsx(titles, rows)
     file = env["sys.attachment"].create({

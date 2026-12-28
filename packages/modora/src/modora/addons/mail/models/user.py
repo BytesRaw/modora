@@ -4,14 +4,14 @@
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any
-from zoneinfo import ZoneInfo
 
 from modora.addons.mail.models.device import TEXTS
 from modora.addons.mail.models.inbox import NOTIFY_CHOICES
 from modora.exceptions import ValidationError
 from modora.orm import api, fields, models
+from modora.tools.timezones import to_local, zone
 
 
 class AuthUserMail(models.Model):
@@ -53,16 +53,17 @@ class AuthUserMail(models.Model):
                 raise ValidationError(f"Notifications are of the kinds {', '.join(sorted(known))}.")
 
     @api.private
+    def _today(self) -> date:
+        """The day it is where the user is."""
+        return fields.Date.today(self.with_context(tz=self.tz))
+
+    @api.private
     def _is_quiet(self, now: datetime | None = None) -> bool:
         """Whether it is a quiet hour for the user (``now`` in UTC)."""
         begin, end = self.quiet_from or 0.0, self.quiet_to or 0.0
         if begin == end:
             return False
-        try:
-            zone = ZoneInfo(self.tz or "UTC")
-        except (KeyError, ValueError):
-            zone = ZoneInfo("UTC")
-        here = (now or fields.Datetime.now()).replace(tzinfo=ZoneInfo("UTC")).astimezone(zone)
+        here = to_local(now or fields.Datetime.now(), zone(self.tz))
         hour = here.hour + here.minute / 60
         return begin <= hour < end if begin < end else hour >= begin or hour < end
 

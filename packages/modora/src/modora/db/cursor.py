@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import logging
 import re
 import threading
 import time
@@ -18,6 +19,7 @@ from sqlalchemy.pool import QueuePool, StaticPool
 from sqlalchemy.sql.base import Executable
 
 from modora.db import errors
+from modora.db.functions import SQLITE_LOCAL_TIME, sqlite_local_time
 from modora.tools import json as fast_json
 
 __all__ = [
@@ -33,6 +35,7 @@ IMMEDIATE_KEY = "modora_immediate"
 PING_AFTER = 30.0
 """Seconds a pooled PostgreSQL connection may sit unused before it is checked on checkout."""
 _LAST_USED = "modora_last_used"
+_logger = logging.getLogger(__name__)
 _SCHEMA_NAME = re.compile(r"^[a-z_][a-z0-9_]{0,62}$")
 
 
@@ -117,6 +120,8 @@ class Database:
         self.engine: Engine = create_engine(sa_url, **kwargs)
         self.capacity = pool_size + max_overflow
         self.pool_timeout = pool_timeout
+        self.zones: dict[str, bool] = {}
+        """Time zones asked for, and whether the database knows them."""
         self.on_wait: Callable[[float, bool], Any] | None = None
         """Called with the seconds somebody waited for a connection of the full pool, and
         whether they got one (:mod:`modora.metrics`)."""
@@ -203,6 +208,9 @@ def _setup_sqlite(engine: Engine) -> None:
     @event.listens_for(engine, "connect")
     def _on_connect(dbapi_connection: Any, _record: Any) -> None:
         dbapi_connection.isolation_level = None
+        dbapi_connection.create_function(
+            SQLITE_LOCAL_TIME, 2, sqlite_local_time, deterministic=True
+        )
         cur = dbapi_connection.cursor()
         cur.execute("PRAGMA foreign_keys = ON")
         cur.execute("PRAGMA busy_timeout = 10000")
@@ -315,6 +323,21 @@ class Cursor:
         return conn
 
     # ------------------------------------------------------------ statements
+    def knows_zone(self, name: str) -> bool:
+        """Whether :class:`~modora.db.functions.local_time` can use the time zone ``name``:
+        PostgreSQL has a list of its own, which may be older (asked once per process)."""
+        if self.dialect != "postgresql":
+            return True
+        known = self.database.zones.get(name)
+        if known is None:
+            found = sa.text("SELECT EXISTS (SELECT 1 FROM pg_timezone_names WHERE name = :name)")
+            known = self.database.zones[name] = bool(self.execute(found, {"name": name}).scalar())
+            if not known:
+                _logger.warning(
+                    "PostgreSQL does not know the time zone %s: groups are in UTC", name
+                )
+        return known
+
     def execute(
         self,
         statement: Executable,

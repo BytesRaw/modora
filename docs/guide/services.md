@@ -883,6 +883,9 @@ with one query (by name, external id or id), creates new records in one call and
 whose `id` names an existing record. It is all or nothing: any error writes nothing, and
 every error is returned with its row and field.
 
+Files have the times of the user's time zone, exported and imported. From code, times are in UTC:
+`export_data(fields, local=True)` and `load(fields, rows, {"tz": "Asia/Riyadh"})` do as files do.
+
 ## Web client widgets
 
 A module can add field widgets to the web client without rebuilding it. It ships an ES module

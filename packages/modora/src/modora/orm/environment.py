@@ -6,9 +6,11 @@ from __future__ import annotations
 from collections import defaultdict
 from collections.abc import Iterator, Mapping
 from typing import TYPE_CHECKING, Any, Literal, overload
+from zoneinfo import ZoneInfo
 
 from modora.exceptions import MissingError
 from modora.orm.events import Pending
+from modora.tools import timezones
 from modora.tools.rounding import round_half_up
 
 if TYPE_CHECKING:
@@ -247,6 +249,12 @@ class Environment(Mapping[str, "BaseModel"]):
     @property
     def lang(self) -> str | None:
         return self.context.get("lang")
+
+    @property
+    def zone(self) -> ZoneInfo:
+        """The time zone of who works (``context["tz"]``), UTC when it is not known: days,
+        groups by period and files go by it, while datetimes are stored in UTC."""
+        return timezones.zone(self.context.get("tz"))
 
     @property
     def user(self) -> BaseModel:

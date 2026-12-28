@@ -1,19 +1,17 @@
 # SPDX-License-Identifier: Apache-2.0
 """P4.4: sys.sequence."""
 
-from datetime import date
+from datetime import date, datetime
 
 import pytest
 
 from modora.addons.base.models.sys_sequence import interpolate
 from modora.exceptions import MissingError, ValidationError
-from modora.orm import Environment
+from modora.orm import Environment, fields
 from modora.tests import assert_query_count
 
 
 def test_interpolate():
-    from datetime import datetime
-
     moment = datetime(2026, 3, 9, 14, 5, 7)
     assert interpolate("SO{year}/{month}/{day}-", moment) == "SO2026/03/09-"
     assert interpolate("{y}{doy}W{week}D{weekday}{hour}{minute}{second}", moment) == (
@@ -45,6 +43,17 @@ def test_next_by_code(env):
     assert numbers == ["SO2025-00120/25", "SO2025-00130/25", "SO2025-00140/25"]
     assert sequence.number_next == 150
     assert sequences.next_many_by_code("test.order", 0) == []
+
+
+def test_the_date_in_a_number_is_that_of_the_user(env, monkeypatch):
+    monkeypatch.setattr(
+        fields.Datetime, "now", staticmethod(lambda *_: datetime(2025, 12, 31, 22, 0))
+    )
+    sequences = env["sys.sequence"]
+    sequences.create({"name": "Bill", "code": "test.bill", "prefix": "B{year}{month}{day}-"})
+    assert sequences.next_by_code("test.bill").startswith("B20251231-")
+    here = sequences.with_context(tz="Asia/Riyadh")
+    assert here.next_by_code("test.bill").startswith("B20260101-")
 
 
 def test_company_sequence_wins(env):
