@@ -7,6 +7,7 @@ import { ChatIcon, ChevronLeftIcon, EmptyState, IconButton, InfoIcon, PhoneTrail
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { useNavigate } from "@tanstack/react-router";
+import { CallButtons, useAskedToCall } from "./call/buttons";
 import { Conversation } from "./conversation";
 import { RoomDetails } from "./details";
 import { routeOf } from "../trail";
@@ -30,10 +31,13 @@ export default function DiscussScreen({ action, id, query, onOpen }: ScreenProps
     else onOpen(next);
   };
   const go = (url: string) => void navigate(routeOf(url));
+  // once: going back to this address, or a reload, does not ask again
+  useAskedToCall(room, query.get("call"), () => void navigate({ ...routeOf(window.location.pathname), replace: true }));
   const title = <h1 className="md-crumb-here">{room && phone ? room.name : action.name}</h1>;
   const about = <IconButton icon={InfoIcon} label="About this conversation" pressed={details} onClick={() => setDetails(!details)} />;
   const trail = narrow ? (
     <PhoneTrail title={room?.name ?? action.name} back={room ? { label: "all rooms", onClick: () => (details ? setDetails(false) : open(null)) } : undefined}>
+      {room ? <CallButtons room={room} /> : null}
       {room ? about : null}
     </PhoneTrail>
   ) : (
@@ -49,6 +53,7 @@ export default function DiscussScreen({ action, id, query, onOpen }: ScreenProps
             <header className="md-discuss-head">
               {phone ? <IconButton icon={ChevronLeftIcon} label="All rooms" onClick={() => open(null)} /> : null}
               <RoomTitle room={room} uid={session.uid} />
+              <CallButtons room={room} />
               {about}
             </header>
           )}

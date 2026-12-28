@@ -182,10 +182,13 @@ class SysBus(models.Model):
     # ------------------------------------------------------------ maintenance
     @api.private
     def _gc(self, max_age: timedelta = MAX_AGE) -> int:
-        """Delete messages older than ``max_age``; returns how many."""
+        """Delete messages older than ``max_age``; returns how many. The last one stays: SQLite
+        would give its number to the next message, which pages take for one they have seen."""
         table = self._sa_table
         limit = fields.Datetime.now() - max_age
-        result = self.env.cr.execute(sa.delete(table).where(table.c.date < limit))
+        result = self.env.cr.execute(
+            sa.delete(table).where(table.c.date < limit, table.c.id < self._last_id())
+        )
         return int(result.rowcount or 0)  # type: ignore[attr-defined]
 
 

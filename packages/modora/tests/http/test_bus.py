@@ -185,10 +185,17 @@ def test_gc_deletes_old_messages(databases):
     with registry.environment() as env:
         env["sys.bus"]._send("test:gc", "old")
     with registry.environment() as env:
+        env["sys.bus"]._send("test:gc-last", "new")
+        env.cr.precommit.run()
+        last = env["sys.bus"]._last_id()
+    with registry.environment() as env:
         assert env["sys.bus"]._gc(timedelta(hours=1)) >= 0
         assert _count(registry, "test:gc") == 1
         assert env["sys.bus"]._gc(timedelta(seconds=-60)) >= 1
     assert _count(registry, "test:gc") == 0
+    # the last one stays, so that its number is not given again
+    with registry.environment() as env:
+        assert env["sys.bus"]._last_id() >= last
 
 
 # ---------------------------------------------------------------- presence and revocation

@@ -6,6 +6,7 @@ import { renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { deviceName, keyBytes, pushSupport, whereHeldBack } from "../src/push";
 import { isMacSafari, mayReload } from "../src/pwa";
+import { isPage, routeOf } from "../src/trail";
 
 afterEach(() => {
   document.body.innerHTML = "";
@@ -98,6 +99,19 @@ describe("push", () => {
   });
 });
 
+describe("addresses of notifications and buttons", () => {
+  it("go on in the page when they are of the client", () => {
+    for (const page of ["/web/discuss/3?call=1", "/web/contacts/4", "/web/sessions"]) expect(isPage(page), page).toBe(true);
+    for (const other of ["/web/content/4", "/web/session/info", "/report/x/1", "https://m.example/web/x"]) expect(isPage(other), other).toBe(false);
+  });
+
+  it("keep the message and the call asked for", () => {
+    expect(routeOf("/web/discuss/3?message=12")).toMatchObject({ params: { _splat: "discuss/3" }, search: { message: 12 } });
+    expect(routeOf("/web/discuss/3?call=meet").search).toEqual({ call: "meet" });
+    expect(routeOf("/web/contacts").search).toEqual({});
+  });
+});
+
 describe("the service worker", () => {
   /** Runs `src/sw.js` as the server sends it and returns what it does with a request. */
   function worker() {
@@ -123,5 +137,54 @@ describe("the service worker", () => {
     for (const other of ["/web/content/4", "/web/export/xlsx", "/report/x/1", "/", "/webshop"]) expect(takes(other, "navigate"), other).toBe(false);
     for (const data of ["/rpc", "/rpc/contact.contact/read", "/web/session/info", "/web/content/4", "/api/v1/x"]) expect(takes(data), data).toBe(false);
     expect(takes("/web/static/shop/dist/x.js", "cors", "POST")).toBe(false);
+  });
+
+  /** What the worker shows for a push, with the pages open and what is shown already. */
+  async function pushed(said: object, { focused = false, agent = "Chrome/142.0" } = {}) {
+    const shown: { title: string; tag?: string; requireInteraction?: boolean; silent?: boolean; close: () => void }[] = [];
+    const source = readFileSync(join(import.meta.dirname, "../src/sw.js"), "utf-8")
+      .replace("__VERSION__", "v1").replace("__FILES__", "[]").replace("__RESERVED__", "[]");
+    const handlers: Record<string, (event: unknown) => void> = {};
+    const scope = {
+      addEventListener: (type: string, handler: (event: unknown) => void) => (handlers[type] = handler),
+      location: { origin: "https://m.example" },
+      clients: { matchAll: async () => [{ focused }] },
+      registration: {
+        showNotification: async (title: string, options: { tag?: string }) => {
+          const same = shown.findIndex((one) => one.tag === options.tag);
+          if (same >= 0) shown.splice(same, 1);
+          const one = { title, ...options, close: () => void shown.splice(shown.indexOf(one), 1) };
+          shown.push(one);
+        },
+        getNotifications: async ({ tag }: { tag?: string }) => shown.filter((one) => one.tag === tag),
+      },
+    };
+    new Function("self", "caches", "fetch", "navigator", source)(scope, {}, async () => ({ ok: false }), { userAgent: agent });
+    const push = async (data: object) => {
+      let done: Promise<unknown> = Promise.resolve();
+      handlers.push?.({ data: { json: () => data }, waitUntil: (work: Promise<unknown>) => (done = work) });
+      await done;
+    };
+    await push(said);
+    return { shown, push };
+  }
+
+  it("rings until somebody answers, and then says nothing more", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true, advanceTimeDelta: 200 });
+    try {
+      const { shown, push } = await pushed({ title: "Ana", body: "is calling you", tag: "call-4", ring: true });
+      expect(shown).toMatchObject([{ title: "Ana", requireInteraction: true }]);
+      await push({ title: "Ana", body: "The call was answered", tag: "call-4", over: true });
+      expect(shown).toEqual([]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("leaves the ringing to a page in front, except where each push must show", async () => {
+    const ring = { title: "Ana", tag: "call-4", ring: true };
+    expect((await pushed(ring, { focused: true })).shown).toHaveLength(0);
+    expect((await pushed(ring, { focused: true, agent: "Version/19.0 Safari/605.1" })).shown).toHaveLength(1);
+    expect((await pushed({ title: "A message", tag: "room-1" }, { focused: true })).shown).toHaveLength(1);
   });
 });

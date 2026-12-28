@@ -794,6 +794,11 @@ event.action_invite()       # emails those who were not invited yet
   Changes are of one event unless the values hold `"apply_to": "following"` or `"all"`.
 - **Free or busy**: `env["agenda.event"].free_busy(contact_ids, start, stop)` returns the busy
   times of each contact, without titles. The form warns of attendees who are busy.
+- **Reminders**: `remind` is the number of minutes before the start, as text (`"10"` unless chosen
+  otherwise, `"none"` for no reminder). The organizer and the attendees who are users find it in their inbox and on
+  their devices; a new time is another reminder. It needs a running job worker.
+- **Calls**: with Discuss installed, `in_discuss` makes the meeting a call of the attendees who are
+  users, in their direct chat. The reminder and `action_join_call()` open it.
 - **Private** events show only to their organizer and attendees.
 - **Meeting activities** (kinds of the category *Meeting*) make an event at the first free hour of
   the day, and move with it.

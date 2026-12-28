@@ -8,6 +8,7 @@ import type { QueryClient } from "@tanstack/react-query";
 import { useQuery } from "@tanstack/react-query";
 import { useSyncExternalStore } from "react";
 import { sidePanel, takeSide } from "../side";
+import type { Call, CallLine } from "./call/types";
 
 export interface Person {
   id: number;
@@ -32,6 +33,8 @@ export interface Room {
   people: Person[];
   /** Made by this user. */
   mine: boolean;
+  /** The call that goes on in it. */
+  call: Call | null;
 }
 
 export interface RecordRef {
@@ -58,6 +61,8 @@ export interface Message {
   edited: boolean;
   deleted: boolean;
   pinned: boolean;
+  /** The line of a call that ended. */
+  call?: CallLine | null;
 }
 
 export interface History {

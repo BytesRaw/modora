@@ -199,8 +199,12 @@ jobs:
         working-directory: frontend
       - run: pnpm exec playwright install --with-deps chromium webkit ${{ matrix.db == 'sqlite' && 'firefox' || '' }}
         working-directory: frontend
+      - name: relay for the calls (coturn)
+        run: sudo apt-get update && sudo apt-get install -y coturn
       - run: pnpm e2e
         working-directory: frontend
+        env:
+          MODORA_E2E_RELAY: required
       - name: component gallery (screenshots, keyboard, narrow screens)
         if: matrix.db == 'sqlite'
         run: pnpm gallery-test
@@ -213,6 +217,44 @@ jobs:
         if: failure()
         with:
           name: e2e-traces-${{ matrix.db }}
+          path: frontend/test-results
+          retention-days: 7
+
+  calls:
+    name: a call of four people for ten minutes
+    runs-on: ubuntu-latest
+    needs: frontend
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.0
+        with:
+          python-version: "3.14"
+      - uses: pnpm/action-setup@v6
+        with:
+          package_json_file: frontend/package.json
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+      - uses: actions/download-artifact@v8
+        with:
+          name: web-client
+          path: packages/modora/src/modora/addons/web/static/dist
+      - run: uv sync --frozen
+      - run: pnpm install --frozen-lockfile
+        working-directory: frontend
+      - run: pnpm exec playwright install --with-deps chromium
+        working-directory: frontend
+      - run: pnpm e2e e2e/calls.spec.ts --project chromium -g "four people"
+        working-directory: frontend
+        env:
+          MODORA_E2E_CALL_MINUTES: "10"
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: e2e-traces-calls
           path: frontend/test-results
           retention-days: 7
 

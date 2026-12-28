@@ -4,7 +4,7 @@
 
 import { call } from "@modora/core";
 import {
-  Avatar, Button, CountBadge, cx, Dialog, EmptyState, Field, HashIcon, IconButton, LockIcon, Menu, PlusIcon, SearchIcon, SegmentedControl, Skeleton, TagInput,
+  Avatar, Button, CountBadge, cx, Dialog, EmptyState, Field, HashIcon, IconButton, LockIcon, Menu, PhoneIcon, PlusIcon, SearchIcon, SegmentedControl, Skeleton, TagInput,
   TextInput, UsersIcon, useToast,
 } from "@modora/ui";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -197,8 +197,9 @@ function RoomRow({ room, uid, current, onOpen }: { room: Room; uid: number; curr
             <strong>{room.name}</strong>
             <time>{shortDate(room.last?.date ?? null)}</time>
           </span>
-          <span className="md-room-last">{said}</span>
+          <span className="md-room-last">{room.call ? "Call in progress" : said}</span>
         </span>
+        {room.call ? <PhoneIcon size={16} className="md-room-call" /> : null}
         {count ? <CountBadge count={count} label={`${count > 99 ? "more than 99" : count} unread`} className={room.mentions ? "md-room-mentions" : undefined} /> : null}
       </button>
     </li>

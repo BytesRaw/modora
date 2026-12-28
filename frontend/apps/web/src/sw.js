@@ -111,19 +111,32 @@ self.addEventListener("push", (event) => {
   } catch {
     // not ours: the user still hears that there is something
   }
-  const { title = "Modora", body = "There is something new for you.", url, tag, unread } = said;
+  const { title = "Modora", body = "There is something new for you.", url, tag, unread, ring, over } = said;
   event.waitUntil(
-    Promise.all([
-      self.registration.showNotification(title, {
+    (async () => {
+      if (typeof unread === "number") navigator.setAppBadge?.(unread).catch(() => undefined);
+      // a page in front of the user rings itself; browsers other than these want to be shown something
+      if (ring && /Chrome|Firefox/.test(navigator.userAgent)) {
+        const pages = await self.clients.matchAll({ type: "window" });
+        if (pages.some((one) => one.focused)) return;
+      }
+      await self.registration.showNotification(title, {
         body,
         tag,
-        renotify: Boolean(tag),
+        renotify: Boolean(tag) && !over,
+        silent: over ? true : undefined,
+        // somebody waits for an answer: it stays until there is one
+        requireInteraction: Boolean(ring),
+        vibrate: ring ? [400, 200, 400, 200, 400, 1000, 400, 200, 400, 200, 400] : undefined,
         icon: `${DIST}icon-192.png`,
         badge: `${DIST}badge-96.png`,
         data: { url: pageOf(url) },
-      }),
-      typeof unread === "number" ? navigator.setAppBadge?.(unread).catch(() => undefined) : undefined,
-    ]),
+      });
+      if (!over) return;
+      // it took the place of the ringing, and has nothing to say itself
+      await new Promise((done) => setTimeout(done, 1_500));
+      for (const shown of await self.registration.getNotifications({ tag })) shown.close();
+    })(),
   );
 });
 

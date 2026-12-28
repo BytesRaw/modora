@@ -90,7 +90,8 @@ public APIs and a patch version (0.x.y) only fixes bugs.
   between their browsers or through a relay (TURN) the operator runs or rents. In direct chats the
   others ring, on every open page and on their devices; in rooms people join when they like. The
   call goes on in a small window while one works. It leaves a line in the room, and a missed one an
-  item in the inbox. Settings hold the addresses of the relay and check that it works.
+  item in the inbox. Settings hold the addresses of the relay and check that it works. The guides
+  say how to use calls and how to run a relay.
 - **Reminders of meetings** (P23.6): events have `remind` (10 minutes before unless chosen
   otherwise), told in the inbox and on devices. With *Call in Modora* (`discuss_agenda`, installed by
   itself with `discuss` and `agenda`) the reminder and the event lead to the call of the attendees.

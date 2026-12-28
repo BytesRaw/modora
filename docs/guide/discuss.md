@@ -34,6 +34,38 @@ chat button in the top bar.
   in the room may read, and changes nothing. After a longer absence, **Summarise** at the *New* line
   asks Ora in private what you missed.
 
+### Calls
+
+The telephone and the camera at the top of a chat or a room start a call: with sound, or with
+pictures too. The camera button first shows your own picture and lets you choose the microphone,
+camera and loudspeaker.
+
+- **In a direct chat** of up to four people the others hear it ring for 45 seconds, on every page of
+  Modora they have open and on the devices where they turned on notifications. It stops everywhere
+  as soon as they answer or decline on one of them. A missed call is in their inbox.
+- **In a room** nobody is disturbed: the call shows at the top of the room and in the list of rooms,
+  and whoever wants to joins it. **+** in the call rings particular members.
+- **Up to four people** take part. The next one reads that the call is full.
+- **Go on working**: the arrows at the top right make the call a small window that stays while you
+  move through Modora. Closing or reloading the page leaves the call; the room lets you join again.
+- **Share your screen**: one person at a time. The one who shares sees a bar that says so, with a
+  button to stop; the browser's own button stops it too. Phones show a shared screen but
+  cannot share theirs.
+- **On another device**: open the room there and press *Go on here*. The first device leaves the call.
+- **Weak connection** means that you or the other person has a poor network. Pictures get smaller,
+  slower and then stop so that you still hear each other. After a change of network the call
+  connects again by itself.
+- **Quiet hours, muted rooms** and your choice of notifications hold for ringing too.
+
+The browser asks once for the microphone and camera. If you refused by mistake, allow them again in
+the settings of the site (the icon left of the address). Sound and pictures go from
+browser to browser, encrypted, and are not recorded; the room keeps only a line with the length of the
+call. *Call* is also on the form of contacts who are users, and a meeting can be a call
+(see [the calendar](client.md)).
+
+If a call stays at *Connecting…*, the networks of the two people do not let their browsers reach each
+other: the server needs a [relay](../deployment.md#calls).
+
 Only the people in a room read it. That includes administrators: nobody else can open a private room
 or a direct chat from the application.
 

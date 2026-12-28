@@ -624,11 +624,16 @@ class DiscussCallPerson(models.Model):
 
     @api.private
     def _forget(self) -> None:
-        """Delete what other browsers sent to these pages: it holds network addresses."""
+        """Empty what other browsers sent to these pages: it holds network addresses. The rows
+        stay until the bus cleans up: SQLite gives the number of a deleted last row to the next
+        message, which pages would then take for one they have seen."""
         channels = [call_channel(p.user_id.id, p.key) for p in self if p.key]
         if channels:
             table = self.env["sys.bus"]._sa_table
-            self.env.cr.execute(sa.delete(table).where(table.c.channel.in_(channels)))
+            empty = {"type": "discuss.call/forgotten", "payload": None}
+            self.env.cr.execute(
+                sa.update(table).where(table.c.channel.in_(channels)).values(message=empty)
+            )
 
 
 def _seconds(start: datetime | None, end: datetime | None) -> int | None:

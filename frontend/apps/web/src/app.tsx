@@ -94,7 +94,7 @@ import { closeChat, DiscussButton, DiscussLive, DiscussPanel, useDiscussOpen } f
 import { OraButton, OraPanel, setState as setOra, useOraOpen } from "./ora";
 import { Login } from "./login";
 import { Palette } from "./palette";
-import { MenuLink, newScreenId, routeOf, screenIds } from "./trail";
+import { MenuLink, newScreenId, isPage, routeOf, screenIds } from "./trail";
 import { GLASSES, THEMES, useNight, usePreferences } from "./preferences";
 import { applyGlass, applyTheme, readFlag, writeFlag } from "./theme";
 import { AppNotices, Unreachable } from "./notices";
@@ -107,6 +107,8 @@ interface ActionSearch {
   view?: string;
   /** The message a room is opened at. */
   message?: number;
+  /** The room is opened to call in it (`meet`: without ringing). */
+  call?: string;
 }
 
 // Not part of the first page: the views (list, form, kanban…) load with the first record page,
@@ -124,6 +126,7 @@ const actionRoute = createRoute({
   validateSearch: (search: Record<string, unknown>): ActionSearch => ({
     view: typeof search.view === "string" ? search.view : undefined,
     message: Number(search.message) || undefined,
+    call: search.call ? String(search.call) : undefined,
   }),
   component: ActionPage,
 });
@@ -900,7 +903,9 @@ function ActionPage() {
     const activeId = from?.id ?? here;
     const resolved = typeof next === "string" ? await loadAction(next, activeId) : next;
     if (resolved.type === "url" && resolved.url) {
-      if (resolved.target === "self") window.location.assign(resolved.url);
+      // a page of the client opens in place, so a call goes on; the one that is open loads again
+      if (resolved.target === "self" && isPage(resolved.url) && resolved.url !== window.location.pathname) void navigate(routeOf(resolved.url));
+      else if (resolved.target === "self") window.location.assign(resolved.url);
       else window.open(resolved.url, "_blank", "noopener");
       return;
     }
@@ -989,7 +994,7 @@ function ActionPage() {
             key={`${ids[last]}:${step.ref}`}
             action={action}
             id={typeof step.id === "number" ? step.id : null}
-            query={new URLSearchParams(search.message ? { message: String(search.message) } : {})}
+            query={new URLSearchParams({ ...(search.message ? { message: String(search.message) } : {}), ...(search.call ? { call: search.call } : {}) })}
             onOpen={(id) => go([...steps.slice(0, -1), { ref: step.ref, id }])}
           />
         </Suspense>

@@ -3,11 +3,11 @@
  * what the page itself calls. */
 import { type APIRequestContext, expect, type Request } from "@playwright/test";
 
-export async function rpc(request: APIRequestContext, model: string, method: string, args: unknown[] = [], ids: number[] = []) {
+export async function rpc(request: APIRequestContext, model: string, method: string, args: unknown[] = [], ids: number[] = [], kwargs: Record<string, unknown> = {}) {
   const info = await (await request.get("/web/session/info")).json();
   const response = await request.post(`/rpc/${model}/${method}`, {
     headers: { "X-CSRF-Token": info.csrf_token },
-    data: { ids, args, kwargs: {}, context: {} },
+    data: { ids, args, kwargs, context: {} },
   });
   expect(response.ok(), await response.text()).toBeTruthy();
   return response.json();

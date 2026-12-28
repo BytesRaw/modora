@@ -41,14 +41,20 @@ export function MenuLink({ target, ...rest }: { target: string | undefined } & O
   return <Link to="/web/$" params={{ _splat: target }} state={freshTrail} {...rest} />;
 }
 
+/** The first parts of the addresses the server answers itself (`RESERVED_PATHS` of the addon `web`). */
+const RESERVED = /^\/web\/(client|content|database|export|health|hooks|personal-data|ready|session|static|upload)(\/|\?|$)/;
+
+/** Whether `url` is a page of the client. */
+export const isPage = (url: string): boolean => url.startsWith("/web/") && !RESERVED.test(url);
+
 /** Where the router goes for an address of the client (`/web/discuss/3?message=12`). */
-export function routeOf(url: string): { to: "/web/$"; params: { _splat: string }; search: { view?: string; message?: number } } {
+export function routeOf(url: string): { to: "/web/$"; params: { _splat: string }; search: { view?: string; message?: number; call?: string } } {
   const [path, query] = url.replace(/^\/web\/?/, "").split("?");
   const search = new URLSearchParams(query);
   const message = Number(search.get("message"));
   return {
     to: "/web/$",
     params: { _splat: path },
-    search: { ...(search.get("view") ? { view: search.get("view") as string } : {}), ...(message ? { message } : {}) },
+    search: { ...(search.get("view") ? { view: search.get("view") as string } : {}), ...(message ? { message } : {}), ...(search.get("call") ? { call: search.get("call") as string } : {}) },
   };
 }

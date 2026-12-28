@@ -413,6 +413,76 @@ backups. Do not change it: every device would have to be turned on again. **Take
 of the database that is used for tests (`DELETE FROM mail_device`), or the copy tells people's
 phones too. A browser with a push service of its own needs its host in `mail.push_hosts`.
 
+## Calls
+
+Calls in Discuss go directly from browser to browser, so the server needs nothing for people in one
+network. Between two networks (an office and a phone, say) the browsers often cannot reach each
+other. They then need a **relay**: a TURN server with a public address that passes the encrypted sound and
+pictures on, without being able to read them. Modora does not contain one. Run
+[coturn](https://github.com/coturn/coturn), which most distributions package, or rent one. Calls
+also need **https**: browsers give no microphone or camera to a page without it.
+
+```ini
+# /etc/turnserver.conf
+listening-port=3478
+tls-listening-port=5349
+realm=relay.example.com
+# passwords that end by themselves, made by Modora from the same secret
+use-auth-secret
+static-auth-secret=<openssl rand -hex 32>
+fingerprint
+cert=/etc/letsencrypt/live/relay.example.com/fullchain.pem
+pkey=/etc/letsencrypt/live/relay.example.com/privkey.pem
+min-port=49152
+max-port=65535
+# behind a NAT (most clouds): <public address>/<private address>
+# external-ip=203.0.113.10/10.0.0.5
+
+# nobody reaches your own network through the relay
+no-multicast-peers
+denied-peer-ip=0.0.0.0-0.255.255.255
+denied-peer-ip=10.0.0.0-10.255.255.255
+denied-peer-ip=100.64.0.0-100.127.255.255
+denied-peer-ip=127.0.0.0-127.255.255.255
+denied-peer-ip=169.254.0.0-169.254.255.255
+denied-peer-ip=172.16.0.0-172.31.255.255
+denied-peer-ip=192.168.0.0-192.168.255.255
+denied-peer-ip=::1
+denied-peer-ip=fc00::-fdff:ffff:ffff:ffff:ffff:ffff:ffff:ffff
+denied-peer-ip=fe80::-febf:ffff:ffff:ffff:ffff:ffff:ffff:ffff
+# with external-ip, the relay itself: two people may both come through it
+# allowed-peer-ip=10.0.0.5
+
+user-quota=24
+total-quota=1200
+no-cli
+```
+
+Open 3478 (UDP and TCP), 5349 (TCP) and the relay ports 49152–65535 (UDP) in the firewall. The user
+that runs coturn must be able to read the certificate.
+
+Then, in **Settings > Discuss > Calls**:
+
+* **Relay servers**: `turn:relay.example.com:3478, turns:relay.example.com:5349?transport=tcp`. The
+  second one is for networks that let only TLS out.
+* **Relay secret**: the `static-auth-secret`. Each page gets a name and password for six hours, so the
+  secret never leaves the server. For a rented relay with a fixed account, enter its password here
+  and its **user name** below. Everybody who can call then gets that password.
+* **Always through the relay**: people in a call cannot see each other's network address. Every
+  call then uses the relay's bandwidth.
+* Save, then press **Check the saved settings**. Your browser calls itself through each relay and says
+  that it *works*, *refuses the name or password*, *cannot be reached*, or *answers, but lets nothing
+  through* (the relay ports are closed). Try it from a phone outside your network as well.
+
+**Bandwidth.** Each person sends at most about 1.3 Mbit/s with one other person, about 1 Mbit/s with
+three, and up to 2.5 Mbit/s more to each other person while sharing a screen. Through a relay that
+counts twice, in and out: a call of two with pictures takes about 5 Mbit/s of it at most, one of
+four about 8. Calls with sound alone need less than a tenth of that. The Modora server carries only the few
+messages with which the browsers find each other. The addresses in them are erased when the call ends.
+
+If a proxy or portal sets a `Permissions-Policy` header, it must allow `microphone`, `camera`
+and `display-capture` for the site itself.
+
 ## Several servers
 
 A second web server lets more people work at the same time, and lets the others go on when one of
@@ -557,6 +627,7 @@ separate environments.
 * [ ] `list_db = false` and a `dbfilter` matching only your databases.
 * [ ] The `admin` password changed; users in the groups they need, no more.
 * [ ] At least one job worker running.
+* [ ] A relay for calls between networks, checked in Settings ([Calls](#calls)).
 * [ ] `data_dir` on persistent storage, or the bucket of `file_store`, backed up with the database.
 * [ ] `workers` and PostgreSQL's `max_connections` sized together
       ([Production configuration](#production-configuration)).

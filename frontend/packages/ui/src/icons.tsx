@@ -322,6 +322,32 @@ export const ArchiveIcon = make(
 );
 export const FlipIcon = make("flip", <path d="M7.5 4.5 4 8l3.5 3.500M4 8h12M16.5 12.5 20 16l-3.5 3.500M20 16H8" />);
 export const ExpandIcon = make("expand", <path d="m7.5 9 4.5-4.500L16.5 9M7.5 15l4.5 4.5 4.5-4.5" />);
+export const PhoneOffIcon = make("phone-off", <path d="M3.5 14.5c-.6-1.700-.2-3.300 1.300-4.300a13 13 0 0 1 14.400 0c1.500 1 1.900 2.600 1.300 4.300l-.4 1a1.200 1.200 0 0 1-1.500.7l-2.700-1a1.200 1.200 0 0 1-.8-1.100v-1.800a9.500 9.500 0 0 0-6.200 0v1.800a1.200 1.200 0 0 1-.8 1.100l-2.700 1a1.200 1.200 0 0 1-1.500-.7z" />);
+export const VideoIcon = make(
+  "video",
+  <>
+    <rect x="3.5" y="6" width="12" height="12" rx="2.5" />
+    <path d="m15.500 10.500 5-3v9l-5-3" />
+  </>,
+);
+export const VideoOffIcon = make("video-off", <path d="M10 6h3a2.500 2.500 0 0 1 2.500 2.500V11l5-3.500v9l-3-2M15.500 15.500A2.500 2.500 0 0 1 13 18H6a2.500 2.500 0 0 1-2.500-2.500v-7A2.500 2.500 0 0 1 5.700 6M4 4l16 16" />);
+export const MicIcon = make(
+  "mic",
+  <>
+    <rect x="9" y="3.500" width="6" height="11" rx="3" />
+    <path d="M5.500 11.500a6.500 6.500 0 0 0 13 0M12 18v2.500" />
+  </>,
+);
+export const MicOffIcon = make("mic-off", <path d="M9 9v2.500a3 3 0 0 0 4.600 2.500M15 11V6.500a3 3 0 0 0-5.800-1M5.500 11.500a6.500 6.500 0 0 0 10 5.500M18.500 11.500a6.500 6.500 0 0 1-.6 2.700M12 18v2.500M4 4l16 16" />);
+export const ScreenIcon = make(
+  "screen",
+  <>
+    <rect x="3.500" y="4.500" width="17" height="11.500" rx="2.500" />
+    <path d="M9 20h6M12 13V8M9.700 10 12 7.700l2.300 2.300" />
+  </>,
+);
+export const ShrinkIcon = make("shrink", <path d="M20 4l-6 6M14 5v5h5M4 20l6-6M10 19v-5H5" />);
+export const WeakIcon = make("weak", <path d="M5 19v-3M10 19v-6M15 19v-3.500M20 19v-1M4 4l16 16" />);
 export const ICONS = {
   apps: AppsIcon,
   search: SearchIcon,
@@ -375,6 +401,7 @@ export const ICONS = {
   external: ExternalIcon,
   meeting: UsersIcon,
   call: PhoneIcon,
+  video: VideoIcon,
   refresh: RefreshIcon,
   repeat: RefreshIcon,
 } as const;

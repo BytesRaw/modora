@@ -1,0 +1,457 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/* Calls: who is calling, the call over the page or in a small window, and what a room shows of
+ * one. The call itself is dark in both themes, so that the pictures stand out. */
+
+/* ---------------------------------------------------------------- somebody calls */
+.md-rings {
+  position: fixed;
+  z-index: 86; /* over the banners */
+  top: max(16px, env(safe-area-inset-top));
+  left: 50%;
+  display: grid;
+  gap: 8px;
+  width: min(440px, calc(100vw - 24px));
+  translate: -50% 0;
+}
+.md-ring {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  padding: 16px;
+  border-radius: var(--md-radius-lg, 20px);
+}
+.md-ring > .md-avatar {
+  animation: md-ring 1.6s ease-in-out infinite;
+}
+.md-ring-text {
+  display: grid;
+  min-width: 0;
+}
+.md-ring-text strong,
+.md-ring-text span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.md-ring-text span {
+  color: var(--md-muted);
+  font-size: var(--md-text-sm);
+}
+.md-ring-actions {
+  display: flex;
+  flex-wrap: wrap;
+  grid-column: 1 / -1;
+  gap: 8px;
+}
+.md-ring-actions > * {
+  flex: 1 1 auto;
+}
+@keyframes md-ring {
+  50% {
+    box-shadow: 0 0 0 8px var(--md-accent);
+  }
+}
+
+/* ---------------------------------------------------------------- the call over the page */
+.md-call,
+.md-call-small {
+  color-scheme: dark;
+  color: var(--md-text);
+  background: #0b0f1f;
+}
+.md-call {
+  position: fixed;
+  z-index: 57; /* below the dialogs opened from it */
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+}
+.md-call-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.md-call-head > div,
+.md-call-small-head > div {
+  display: grid;
+  min-width: 0;
+}
+.md-call-head strong,
+.md-call-small-head strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.md-call-head small,
+.md-call-small-head small {
+  color: var(--md-muted);
+}
+.md-call-clock {
+  font-variant-numeric: tabular-nums;
+}
+.md-call-people {
+  display: grid;
+  flex: 1;
+  grid-auto-rows: minmax(0, 1fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.md-call-people[data-count="1"] {
+  grid-template-columns: minmax(0, 1fr);
+}
+.md-call-people[data-count="3"] > :first-child {
+  grid-column: 1 / -1;
+}
+.md-call-tile {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  background: #1a1f3a;
+  border-radius: 16px;
+  outline: 3px solid transparent;
+  outline-offset: -3px;
+}
+.md-call-tile[data-speaking]::after {
+  position: absolute;
+  inset: 0;
+  border: 3px solid var(--md-presence);
+  border-radius: inherit;
+  content: "";
+  pointer-events: none;
+}
+.md-call-tile video {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.md-call video[data-mirrored],
+.md-call-preview video[data-mirrored] {
+  scale: -1 1;
+}
+.md-call-name {
+  position: absolute;
+  bottom: 8px;
+  left: 8px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: calc(100% - 16px);
+  padding: 3px 10px;
+  color: #fff;
+  font-size: var(--md-text-sm);
+  background: #0b0f1fcc;
+  border-radius: 999px;
+}
+.md-call-name > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.md-call-name em {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--md-muted);
+  font-style: normal;
+  white-space: nowrap;
+}
+.md-call-name em[data-weak] {
+  color: var(--md-warning);
+}
+
+/* a screen that is shared: as large as it gets, never cut */
+.md-call-stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+.md-call-stage > video {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: #000;
+  border-radius: 12px;
+}
+.md-call-people[data-strip] {
+  display: flex;
+  flex: 0 0 112px;
+  justify-content: center;
+  overflow-x: auto;
+}
+.md-call-people[data-strip] > .md-call-tile {
+  flex: 0 0 176px;
+}
+.md-call-people[data-strip] .md-avatar {
+  zoom: 0.55;
+}
+
+/* ---------------------------------------------------------------- buttons and notes */
+.md-call-bar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+}
+.md-call-round {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  color: #fff;
+  background: #ffffff24;
+  border: 0;
+  border-radius: 50%;
+  cursor: pointer;
+}
+.md-call-round:hover {
+  background: #ffffff3d;
+}
+.md-call-round:focus-visible {
+  outline: 3px solid #bfbcff;
+  outline-offset: 2px;
+}
+.md-call-round:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.md-call-round[data-off] {
+  color: #0b0f1f;
+  background: #f3f5ff;
+}
+.md-call-round-on {
+  background: var(--md-primary-fill);
+}
+.md-call-round-danger,
+.md-call-round-danger:hover {
+  background: var(--md-danger-fill);
+}
+.md-call-sharing,
+.md-call-trouble {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 8px 12px;
+  font-size: var(--md-text-sm);
+  border-radius: 12px;
+}
+.md-call-sharing {
+  background: var(--md-primary-fill);
+}
+.md-call-trouble {
+  color: var(--md-warning);
+  background: var(--md-warning-bg);
+}
+.md-call-silent {
+  position: fixed;
+  z-index: 86;
+  top: 16px;
+  left: 50%;
+  margin: 0;
+  padding: 10px 16px;
+  color: #fff;
+  background: #0b0f1f;
+  border-radius: 999px;
+  translate: -50% 0;
+}
+
+/* ---------------------------------------------------------------- the small window */
+.md-call-small {
+  position: fixed;
+  z-index: 57;
+  right: 16px;
+  bottom: 16px;
+  display: grid;
+  gap: 10px;
+  width: 268px;
+  padding: 12px;
+  border: 1px solid #ffffff2e;
+  border-radius: 18px;
+  box-shadow: 0 12px 40px #00000066;
+  cursor: grab;
+  touch-action: none;
+}
+.md-call-small > video {
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  object-fit: cover;
+  background: #000;
+  border-radius: 10px;
+}
+.md-call-small > video.md-call-screen {
+  object-fit: contain;
+}
+.md-call-small-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.md-call-small .md-call-round {
+  width: 42px;
+  height: 42px;
+}
+.md-call-small .md-call-sharing,
+.md-call-small .md-call-trouble {
+  flex-wrap: wrap;
+}
+
+/* ---------------------------------------------------------------- before a call */
+.md-call-setup {
+  display: grid;
+  gap: 14px;
+}
+.md-call-preview {
+  position: relative;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  aspect-ratio: 16 / 9;
+  color: #f3f5ff;
+  background: #0b0f1f;
+  border-radius: 14px;
+}
+.md-call-preview video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.md-call-preview p {
+  max-width: 34ch;
+  margin: 0 0 40px;
+  text-align: center;
+}
+.md-call-preview-bar {
+  position: absolute;
+  bottom: 10px;
+  display: flex;
+  gap: 10px;
+}
+.md-call-loudness {
+  display: block;
+  height: 6px;
+  overflow: hidden;
+  background: var(--md-fill);
+  border-radius: 3px;
+}
+.md-call-loudness > span {
+  display: block;
+  height: 100%;
+  background: var(--md-presence);
+  scale: 0 1;
+  transform-origin: left;
+}
+.md-call-add {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.md-call-add li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.md-call-add li > span:not(.md-avatar) {
+  flex: 1;
+}
+
+/* ---------------------------------------------------------------- in the conversation */
+.md-call-here {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 18px;
+  font-size: var(--md-text-sm);
+  background: var(--md-success-bg);
+  border-bottom: 1px solid var(--md-line);
+}
+.md-call-here > span:nth-child(2) {
+  flex: 1;
+}
+.md-call-here-people {
+  display: flex;
+  gap: 2px;
+}
+.md-talk:has(> .md-call-here) {
+  grid-template-rows: auto minmax(0, 1fr) auto auto;
+}
+.md-call-line {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 2px;
+  padding: 6px 10px;
+  background: var(--md-fill);
+  border-radius: 12px;
+}
+.md-call-line[data-missed] > .md-glyph {
+  color: var(--md-danger);
+}
+.md-room-call {
+  flex: none;
+  color: var(--md-success);
+}
+.md-call-check ul {
+  display: grid;
+  gap: 4px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.md-call-check li {
+  display: flex;
+  gap: 6px;
+  color: var(--md-danger);
+  overflow-wrap: anywhere;
+}
+.md-call-check li[data-good] {
+  color: var(--md-success);
+}
+
+@media (max-width: 600px) {
+  .md-call-people[data-count="2"] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .md-call-bar {
+    gap: 8px;
+  }
+  .md-call-small {
+    bottom: calc(84px + env(safe-area-inset-bottom));
+  }
+  .md-call-people[data-strip] {
+    flex-basis: 96px;
+    justify-content: flex-start;
+  }
+  .md-call-people[data-strip] > .md-call-tile {
+    flex-basis: 128px;
+  }
+}
+@media (max-height: 480px) {
+  .md-call-people[data-count="2"] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .md-call-people[data-count="4"] {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .md-ring > .md-avatar {
+    animation: none;
+  }
+}

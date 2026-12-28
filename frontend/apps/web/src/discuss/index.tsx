@@ -4,6 +4,7 @@
 import { type FormToolProps, registry } from "@modora/core";
 import { Button, ChatIcon } from "@modora/ui";
 import { lazy } from "react";
+import { CallCheck } from "./call/check";
 import { useDiscuss } from "./live";
 import { setPanel } from "./store";
 
@@ -19,5 +20,6 @@ function DiscussTool({ model, id, label }: FormToolProps) {
 
 registry.screens.add("discuss", lazy(() => import("./screen")));
 registry.formTools.add("discuss", DiscussTool);
+registry.fields.add("call_check", CallCheck);
 
 export { closeChat, DiscussButton, DiscussLive, DiscussPanel, openChat, useChatCount, useDiscussOpen } from "./live";

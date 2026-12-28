@@ -9,6 +9,11 @@ import { type QueryClient, useQueryClient } from "@tanstack/react-query";
 import { lazy, Suspense, useEffect, useMemo, useRef } from "react";
 import { pushIsOn } from "../push";
 import { appWorker } from "../pwa";
+import { askFirst } from "./call/ask";
+import { canCall } from "./call/devices";
+import { heard, inCall } from "./call/engine";
+import { CallLive } from "./call/live";
+import { type Call, isLive } from "./call/types";
 import {
   addMessage, changeMessage, counted, historyKey, isShown, membersKey, type Message, patchRoom, pinnedKey, presence, ROOMS, type Room, setPanel, setTyping,
   usePanel, useRooms,
@@ -70,7 +75,7 @@ function received(message: BusMessage, { client, session, show, open }: Context)
       }));
       // a list being fetched may be from before this message, and would replace what was counted
       if (client.isFetching({ queryKey: ROOMS })) void reload();
-      if (mine || isShown(said.room_id) || isQuiet(session)) return;
+      if (mine || said.call || isShown(said.room_id) || isQuiet(session)) return; // a missed call is in the inbox
       if (!mentioned && (room.muted || room.notify !== "all")) return;
       const author = said.author?.name ?? "Someone";
       const title = room.kind === "direct" && room.people.length < 3 ? author : `${author} · ${room.name}`;
@@ -93,6 +98,25 @@ function received(message: BusMessage, { client, session, show, open }: Context)
     case "discuss.room/typing": {
       const who = message.payload as { id: number; uid: number; name: string; for?: number };
       if (who.uid !== session.uid) setTyping(who.id, { id: who.uid, name: who.name }, true, who.for ? who.for * 1_000 : undefined);
+      return;
+    }
+    case "discuss.call/changed": {
+      const now = message.payload as Call;
+      const room = client.getQueryData<Room[]>(ROOMS)?.find((known) => known.id === now.room_id);
+      const before = room?.call;
+      if (before && before.id > now.id) return;
+      if (!before || before.id !== now.id || before.version <= now.version) patchRoom(client, now.room_id, () => ({ call: isLive(now) ? now : null }));
+      heard(now);
+      // one that rings has a card of its own (./call/live); this one waits for who likes to join
+      const first = now.waits && now.version === 1 && now.by?.id !== session.uid;
+      if (!first || !room || isShown(room.id) || isQuiet(session) || room.muted || room.notify === "none" || document.hidden || inCall()) return;
+      const who = now.by?.name ?? "Someone";
+      show({
+        title: `${who} started a call`,
+        body: room.name,
+        leading: <Avatar name={who} size={36} />,
+        actions: canCall() ? [{ label: "Join", onClick: () => askFirst({ room, verb: "Join", video: now.video, ring: false }) }] : [{ label: "Open", onClick: () => open(room.id) }],
+      });
       return;
     }
     case "discuss.room/members":
@@ -143,7 +167,7 @@ function usePresenceSaid(enabled: boolean) {
   }, [enabled]);
 }
 
-/** Follows everything while the client is open; draws nothing. `onOpen` shows a room. */
+/** Follows everything while the client is open; draws only calls. `onOpen` shows a room. */
 export function DiscussLive({ onOpen }: { onOpen: (room: number, message?: number) => void }) {
   return useDiscuss() ? <Live onOpen={onOpen} /> : null;
 }
@@ -233,7 +257,7 @@ function Live({ onOpen }: { onOpen: (room: number, message?: number) => void }) 
     const title = document.title.replace(/^\(\d+\+?\) /, "");
     document.title = total ? `(${total > 99 ? "99+" : total}) ${title}` : title;
   }, [total]);
-  return null;
+  return <CallLive onOpen={onOpen} />;
 }
 
 /** How many messages are unread, `null` without the chat (or before it is known). */

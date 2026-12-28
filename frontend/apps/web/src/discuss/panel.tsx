@@ -7,6 +7,7 @@ import { Avatar, ChevronLeftIcon, CloseIcon, ExternalIcon, IconButton } from "@m
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
+import { CallButtons } from "./call/buttons";
 import { Conversation } from "./conversation";
 import { routeOf } from "../trail";
 import { RoomList } from "./rooms";
@@ -31,6 +32,7 @@ export default function Panel() {
       <header className="md-discuss-head">
         {room ? <IconButton icon={ChevronLeftIcon} label="All rooms" onClick={() => setPanel({ room: null })} /> : null}
         {room ? <RoomTitle room={room} uid={session.uid} /> : <strong className="md-discuss-title">{record ? record.label : "Chat"}</strong>}
+        {room ? <CallButtons room={room} /> : null}
         <IconButton icon={ExternalIcon} label="Open in Discuss" onClick={() => go(room ? `/web/discuss/${room.id}` : "/web/discuss")} />
         <IconButton icon={CloseIcon} label="Close chat" onClick={() => setPanel({ open: false, record: null })} />
       </header>

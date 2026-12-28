@@ -102,6 +102,10 @@ lists who takes part and what they answered, *Send invitations* emails those who
 yet, and *Repeat* makes it come back every day, week, month or year. When you change a repeated
 event, *Changes apply to* chooses between this event, the next ones too, or all of them.
 
+*Reminder* says how long before the start you and the attendees are told, in the inbox and on your
+devices. With Discuss installed, *Call in Modora* makes the meeting a call: *Join the call* on the event,
+or a click on the reminder, opens it.
+
 A meeting planned as an activity on a record is in the agenda too, and *Open* on the activity
 shows it. *Calendar feed* gives you an address to see your events in another calendar program.
 

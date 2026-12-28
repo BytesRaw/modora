@@ -28,7 +28,7 @@ test("the settings page shows each app's section and applies changes", async ({ 
   await page.getByRole("textbox", { name: "Default sender" }).fill("hello@example.com");
   // wait for the save itself: the box shows the typed value before it, and a reload would cut it off
   const saved = page.waitForResponse((response) => response.url().includes("/rpc/sys.settings/execute"));
-  await page.getByRole("button", { name: "Save" }).click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
   expect((await saved).ok()).toBe(true);
   // a fresh form shows what was saved
   await expect(page.getByRole("textbox", { name: "Default sender" })).toHaveValue("hello@example.com");

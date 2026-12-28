@@ -9,6 +9,7 @@ import {
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { type MouseEvent, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { setState, useOra } from "../ora";
+import { CallBar, CallMessage } from "./call/buttons";
 import { RecordCard } from "./cards";
 import { Composer, type ComposerHandle, type Outgoing } from "./composer";
 import { QUICK } from "./emoji";
@@ -273,6 +274,7 @@ export function Conversation({ room, onGo, around = null, record, onRecordGone, 
         composer.current?.addFiles([...event.dataTransfer.files]);
       }}
     >
+      <CallBar room={room} />
       <div className="md-talk-list" ref={list} onScroll={onScroll} onClick={onClick} role="log" aria-label="Messages" aria-live="polite" tabIndex={0}>
         {query.isPending ? <Skeleton lines={6} /> : null}
         {query.error ? (
@@ -297,6 +299,7 @@ export function Conversation({ room, onGo, around = null, record, onRecordGone, 
               <Row
                 key={message.id}
                 message={message}
+                room={message.call ? room : undefined}
                 day={newDay ? dayName(message.date) : null}
                 fresh={fresh}
                 goesOn={goesOn}
@@ -369,9 +372,11 @@ interface MessageActions {
 }
 
 const Row = memo(function Row({
-  message, day, fresh, goesOn, active, marked, uid, owner, actions, onSummarise,
+  message, room, day, fresh, goesOn, active, marked, uid, owner, actions, onSummarise,
 }: {
   message: Message;
+  /** Only for the line of a call. */
+  room?: Room;
   day: string | null;
   fresh: boolean;
   goesOn: boolean;
@@ -430,6 +435,8 @@ const Row = memo(function Row({
           ) : null}
           {message.deleted ? (
             <p className="md-talk-gone">Message deleted</p>
+          ) : message.call && room ? (
+            <CallMessage message={message} line={message.call} room={room} />
           ) : (
             <>
               {/* made by the server from the escaped text (discuss.text), or sanitized there */}

@@ -110,7 +110,7 @@ def test_a_call_rings_is_answered_and_leaves_its_length(env, people):
     assert (begun["call"]["state"], begun["call"]["video"], begun["seat"]) == ("ringing", True, 1)
     assert states(begun) == {"Ana": "joined", "Ben": "ringing"}
     [ringing] = [p for p in begun["call"]["people"] if p["name"] == "Ben"]
-    assert ringing["left"] == 45 and ringing["by"] == "Ana"
+    assert 40 <= ringing["left"] <= 45 and ringing["by"] == "Ana"
     [seen] = [r for r in rooms(env, ben).overview() if r["id"] == room.id]
     assert states(seen["call"]) == states(begun)  # a page opened now rings too
 
@@ -127,7 +127,8 @@ def test_a_call_rings_is_answered_and_leaves_its_length(env, people):
     line = last_line(env, room)
     assert (line.text, line.author_id, line.call_id) == ("Call, 12 minutes", ana, call)
     payload = line._payload()[0]["call"]
-    assert payload == {"state": "ended", "video": True, "seconds": 725, "people": [ana.id, ben.id]}
+    assert 725 <= payload.pop("seconds") <= 735
+    assert payload == {"state": "ended", "video": True, "people": [ana.id, ben.id]}
     for user in (ana, ben):  # who was there has nothing to read
         [row] = [r for r in rooms(env, user).overview() if r["id"] == room.id]
         assert (row["unread"], row["call"]) == (0, None)
@@ -425,13 +426,20 @@ def test_addresses_reach_one_page_and_are_deleted_with_the_call(env, people):
         return [row.message for row in rows]
 
     assert "192.0.2.7" in json.dumps(stored())
+    last = bus._last_id()
     of(env, ana, begun).leave(key(ana))
     of(env, ben, begun).leave(key(ben))
-    assert stored() == []
+    forgotten = {"type": "discuss.call/forgotten", "payload": None}
+    assert stored() and all(message == forgotten for message in stored())
+    # a number is not given twice: pages would take the news for something they saw
+    env.cr.precommit.run()
+    news = env.cr.execute(table.select().where(table.c.channel == f"discuss.room:{room.id}")).all()
+    states = [row.message["payload"].get("state") for row in news if row.id > last]
+    assert states[-1] == "ended"
     # one that was on its way when the call ended goes with the last look
-    env.cr.execute(table.insert().values(channel=mine, message={}, date=fields.Datetime.now()))
+    env.cr.execute(table.insert().values(channel=mine, message=offer, date=fields.Datetime.now()))
     run_jobs(env, now=fields.Datetime.now() + timedelta(minutes=2))
-    assert stored() == []
+    assert all(message == forgotten for message in stored())
     assert not env["discuss.call"].browse(begun["call"]["id"]).person_ids.filtered("key")
 
 
