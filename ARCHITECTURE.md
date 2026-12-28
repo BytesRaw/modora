@@ -1,6 +1,6 @@
 # Modora Architecture
 
-> **Status:** 0.2 is implemented and released (PLAN P0–P18): the database layer, the ORM core (§4), the module system (§5, §7), views (§6), the HTTP server with sessions, RPC, REST and file transfer (§3.1, §8), the platform services (§9), the React client (§10) and the built-in addons, from contacts, mail and the agenda to team chat (§9.9), the assistant Ora (§9.8), the studio (§6.6) and the CRM (§5.8). Measured numbers are in [`docs/benchmarks.md`](docs/benchmarks.md). What was built, and what comes next, is in [`PLAN.md`](PLAN.md).
+> **Status:** 0.3 is implemented and released (PLAN P0–P24): the database layer, the ORM core (§4), the module system (§5, §7), views (§6), the HTTP server with sessions, RPC, REST and file transfer (§3.1, §8), the platform services (§9), the React client (§10) and the built-in addons, from contacts, mail and the agenda to team chat (§9.9), the assistant Ora (§9.8), the studio (§6.6) and the CRM (§5.8). Measured numbers are in [`docs/benchmarks.md`](docs/benchmarks.md). What was built, and what comes next, is in [`PLAN.md`](PLAN.md).
 
 ---
 
