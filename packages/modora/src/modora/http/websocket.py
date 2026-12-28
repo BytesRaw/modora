@@ -158,7 +158,8 @@ def _subscribe(
     opened = []
     if credential.session_id is not None:  # a page, not a program with an API key
         opened = [c for c in allowed if c in wanted.opened and c.startswith("record:")]
-    with registry.cursor() as cr:
+    # it writes after reading: on SQLite, that fails when others wrote in between
+    with registry.cursor(immediate=bool(opened)) as cr:
         cr.client = wanted.client
         bus = Environment(cr, env.uid, env.context)["sys.bus"]
         messages, top = bus._since(allowed, wanted.last)

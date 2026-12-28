@@ -162,6 +162,7 @@ public APIs and a patch version (0.x.y) only fixes bugs.
 - The links to the sections of the settings page opened the page anew, at its top and without what
   had been typed. They now go to the section.
 - `message_post` accepted a file that another user had uploaded and not sent; it is refused.
+- On SQLite, a page's live connection ended when somebody else wrote as the page opened a record.
 - The files of messages stayed behind when their record was deleted; on SQLite, which gives ids again,
   a new record could get them. They are deleted with it.
 - On phones, lists with totals showed only the boxes to select records. Their cards show all fields

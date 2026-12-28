@@ -13,7 +13,10 @@ async function login(page: Page) {
   await page.goto("/web");
   await page.getByLabel("Login").fill("admin");
   await page.getByLabel("Password").fill("admin");
+  // a failure tells whether the server refused the sign-in or the page did not go on from it
+  const answer = page.waitForResponse("**/web/session/login");
   await page.getByRole("button", { name: "Log in" }).click();
+  expect((await answer).status(), "the server's answer to the sign-in").toBe(200);
   await expect(page.locator(".md-navbar")).toBeVisible();
   // what the demo data left unread is read, so the chat's count is the same on every screen
   for (const room of await rpc(page.request, "discuss.room", "overview")) {

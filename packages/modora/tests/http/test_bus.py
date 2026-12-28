@@ -388,6 +388,40 @@ def test_a_page_opens_a_record_as_it_follows_it(client, login, databases):
         assert closed.value.code == 4400
 
 
+def test_a_page_opens_a_record_while_others_write(client, login, databases, monkeypatch):
+    """A write between what the socket reads and what it announces does not end the connection
+    (SQLite refuses to write after reading what is out of date by then)."""
+    login(client, "demo", "demo")
+    registry = databases["one"]
+    with registry.environment() as env:
+        channel = f"record:web.order:{env['web.order'].create({'name': 'OPEN-2'}).id}"
+    from modora.addons.base.models.sys_bus import SysBus
+
+    since, writers = SysBus._since, []
+
+    def write():
+        with registry.environment() as env:
+            env["sys.bus"]._send("test:meanwhile", "ping")
+
+    def slow(self, channels, last):
+        found = since(self, channels, last)
+        writers.append(threading.Thread(target=write))
+        writers[-1].start()
+        writers[-1].join(1)  # done, or waiting for this transaction
+        return found
+
+    monkeypatch.setattr(SysBus, "_since", slow)
+    before = _count(registry, "test:meanwhile")
+    with client.websocket_connect("/websocket") as page:
+        page.send_json({"subscribe": [channel], "open": [channel], "client": "page-8"})
+        assert page.receive_json()["channels"] == [channel]
+    assert writers
+    for writer in writers:
+        writer.join(20)
+    assert _count(registry, channel) == 1
+    assert _count(registry, "test:meanwhile") == before + len(writers)
+
+
 def test_a_session_that_ended_follows_nothing_more(client, login, databases):
     """The process keeps what a session authenticates; ending it is seen at once."""
     login(client, "demo", "demo")
