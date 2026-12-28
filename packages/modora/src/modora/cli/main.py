@@ -32,12 +32,14 @@ app = typer.Typer(
 )
 module_app = typer.Typer(help="Install, upgrade, uninstall and list modules.", no_args_is_help=True)
 db_app = typer.Typer(help="Create, drop, dump, load and duplicate databases.", no_args_is_help=True)
+host_app = typer.Typer(help="Choose the database of each host name.", no_args_is_help=True)
 filestore_app = typer.Typer(help="Move and check the files of attachments.", no_args_is_help=True)
 i18n_app = typer.Typer(help="Export and import translations.", no_args_is_help=True)
 web_app = typer.Typer(help="Build the web client of a source checkout.", no_args_is_help=True)
 studio_app = typer.Typer(help="What was customized in the web client.", no_args_is_help=True)
 app.add_typer(module_app, name="module")
 app.add_typer(db_app, name="db")
+app.add_typer(host_app, name="host")
 app.add_typer(filestore_app, name="filestore")
 app.add_typer(i18n_app, name="i18n")
 app.add_typer(web_app, name="web")
@@ -242,7 +244,8 @@ def db_drop(
 ) -> None:
     """Drop a database and its file store."""
     from modora.db import Database
-    from modora.db.manage import drop_database
+    from modora.db.hosts import HostTable
+    from modora.db.manage import drop_database, resolve_url
 
     config = _command_setup(ctx)
     url = _database_url(config, name or db)
@@ -258,6 +261,11 @@ def db_drop(
         with _errors():
             store.remove_all()
     typer.echo(f"database {database.name} dropped")
+    if resolve_url(config.db_url, database.name) == url:  # next to the one that lists the hosts
+        with _errors():
+            hosts = HostTable(config.db_url).forget_database(database.name)
+        if hosts:
+            typer.echo(f"host names removed: {', '.join(hosts)}")
 
 
 @db_app.command("dump")
@@ -359,6 +367,106 @@ def _files(ctx: typer.Context, name: str | None, db: str | None) -> tuple[Config
     stmt = sa.select(path).select_from(sa.table("sys_attachment", path)).where(path.is_not(None))
     with database.cursor() as cr:
         return config, database, set(cr.execute(stmt.distinct()).scalars())
+
+
+# ---------------------------------------------------------------- host names
+
+
+HostArgument = Annotated[str, typer.Argument(help="Host name, like shop.example.com.")]
+
+
+def _set_address(
+    ctx: typer.Context, config: Config, url: str, *, new: str | None, old: str | None,
+    force: bool = False,
+) -> str | None:  # fmt: skip
+    """Make ``new`` the address in the links of a database (``web.base_url``), unless somebody
+    chose another one there. Returns the address in use."""
+    with _loader(ctx, config, url).registry().environment() as env:
+        params = env["sys.config"]
+        current = params.get_param("web.base_url") or None
+        if force or not current or current.rstrip("/") == f"https://{old}":
+            current = f"https://{new}" if new else None
+            params.set_param("web.base_url", current)
+    return current
+
+
+@host_app.command("add")
+def host_add(
+    ctx: typer.Context,
+    host: HostArgument,
+    database: Annotated[str, typer.Argument(help="Name of the database it shows.")],
+    db: DbOption = None,
+    addons_path: AddonsPathOption = None,
+    main: Annotated[
+        bool, typer.Option("--main", help="Use this name in links (default: the first one).")
+    ] = False,
+) -> None:
+    """Show a database at a host name. Running servers follow within seconds."""
+    from modora.db.hosts import HostTable, normalize_host
+    from modora.db.manage import database_name, resolve_url
+
+    config = _command_setup(ctx, addons_path=addons_path)
+    home = _database_url(config, db)
+    with _errors():
+        name = normalize_host(host)
+        url = resolve_url(home, database)
+        _require_database(url)
+        database = database_name(url) or database
+        if resolve_url(home, database) != url:
+            _fail(
+                f"{database} is not next to the configured database, so this server cannot show it"
+            )
+        if not _loader(ctx, config, url).is_initialized():
+            _fail(f"database {database} is not initialized (run `modora db init {database}`)")
+        added, before = HostTable(home).add(name, database, main=main)
+        address = None
+        if added.is_main:
+            address = _set_address(
+                ctx, config, url, new=added.name, old=before.name if before else None, force=main
+            )
+    typer.echo(f"{added.name} shows {database}")
+    if address:
+        typer.echo(f"links in emails start with {address}")
+
+
+@host_app.command("remove")
+def host_remove(
+    ctx: typer.Context, host: HostArgument, db: DbOption = None,
+    addons_path: AddonsPathOption = None,
+) -> None:  # fmt: skip
+    """Forget a host name."""
+    from modora.db.hosts import HostTable
+    from modora.db.manage import database_exists, resolve_url
+
+    config = _command_setup(ctx, addons_path=addons_path)
+    home = _database_url(config, db)
+    with _errors():
+        table = HostTable(home)
+        gone, main = table.remove(host)
+        url = resolve_url(home, gone.database)
+        if gone.is_main and database_exists(url):
+            address = _set_address(ctx, config, url, new=main.name if main else None, old=gone.name)
+            if address:
+                typer.echo(f"links of {gone.database} start with {address}")
+    typer.echo(f"{gone.name} removed from {gone.database}")
+    if not table.all():
+        typer.echo("no host name is listed any more: dbfilter alone chooses the database")
+
+
+@host_app.command("list")
+def host_list(ctx: typer.Context, db: DbOption = None) -> None:
+    """List the host names and their databases (* marks the one used in links)."""
+    from modora.db.hosts import HostTable
+
+    config = _command_setup(ctx)
+    with _errors():
+        hosts = HostTable(_database_url(config, db)).all()
+    if not hosts:
+        typer.echo("no host name is listed: dbfilter alone chooses the database")
+        return
+    width = max(len(h.name) for h in hosts)
+    for h in hosts:
+        typer.echo(f"{'*' if h.is_main else ' '} {h.name:<{width}}  {h.database}")
 
 
 @filestore_app.command("copy")

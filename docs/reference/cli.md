@@ -45,6 +45,18 @@ match `dbfilter`.
 | `modora db duplicate <target> [name]` | Copy a database and its file store; the copy gets a new `database.uuid`. |
 | `modora db drop [name] [--yes]` | Drop the database and its file store (asks first unless `--yes`). |
 
+### `modora host`
+
+Which database shows at which host name
+([guide](../deployment.md#several-databases-and-host-names)). The list is kept in the database of
+`db_url`; give `-d` when the server is started with another one.
+
+| Command | Effect |
+|---|---|
+| `add HOST DATABASE` | Show a database at a name. The first name of a database is used in links; `--main` makes this one so. |
+| `remove HOST` | Forget a name. |
+| `list` | All names with their databases; `*` marks the ones used in links. |
+
 ### `modora filestore`
 
 The files of attachments, in a folder or in a bucket (the option `file_store`).

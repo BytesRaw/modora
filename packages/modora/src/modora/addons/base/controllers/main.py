@@ -6,7 +6,7 @@ from __future__ import annotations
 from typing import Any
 
 from modora import __version__
-from modora.http import Controller, Forbidden, request, route
+from modora.http import Controller, Forbidden, NotFound, request, route
 
 
 class Server(Controller):
@@ -21,6 +21,14 @@ class Server(Controller):
         """``{"status": "ok"}`` when requests can be served; 503 with the reason while the
         database cannot be reached or waits for ``modora module upgrade``."""
         request.server.check_ready(request.httprequest)
+        return {"status": "ok"}
+
+    @route("/web/database/host", type="json", auth="none", methods=["GET"])
+    def host(self, domain: str = "") -> dict[str, Any]:
+        """200 when ``domain`` has a database here, else 404. A proxy that gets certificates when
+        they are first needed asks this before it does."""
+        if not request.server.knows_host(domain):
+            raise NotFound("Nothing is served at this address")
         return {"status": "ok"}
 
     @route("/web/database/list", type="json", auth="none", methods=["GET", "POST"])

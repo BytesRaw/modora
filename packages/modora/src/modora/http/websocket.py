@@ -176,6 +176,7 @@ async def _refuse(ws: WebSocket, code: int, reason: str) -> None:
 async def serve_websocket(server: Server, ws: WebSocket) -> None:
     """Serve one bus connection until the client goes away."""
     try:
+        await run_in_threadpool(server._check_host, ws)
         db = await run_in_threadpool(server.select_database, ws)
         if not db:
             raise _Closed(4404, "No database selected")

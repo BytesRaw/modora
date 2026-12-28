@@ -25,7 +25,9 @@ __all__ = [
     "database_name",
     "drop_database",
     "list_databases",
+    "listed_names",
     "resolve_url",
+    "server_engine",
     "sqlite_path",
 ]
 
@@ -88,15 +90,28 @@ def list_databases(configured: str) -> list[str]:
     engine = _maintenance_engine(sa_url)
     try:
         with engine.connect() as conn:
-            rows = conn.execute(
-                sa.text(
-                    "SELECT datname FROM pg_database WHERE NOT datistemplate AND datallowconn "
-                    "AND datname <> 'postgres' ORDER BY datname"
-                )
-            ).scalars()
-            return [name for name in rows if _NAME.match(name)]
+            return listed_names(conn)
     finally:
         engine.dispose()
+
+
+def listed_names(conn: sa.Connection) -> list[str]:
+    """The databases of the PostgreSQL server behind a connection to any of them."""
+    rows = conn.execute(
+        sa.text(
+            "SELECT datname FROM pg_database WHERE NOT datistemplate AND datallowconn "
+            "AND datname <> 'postgres' ORDER BY datname"
+        )
+    ).scalars()
+    return [name for name in rows if _NAME.match(name)]
+
+
+def server_engine(url: str) -> sa.Engine:
+    """An engine on the database itself that keeps no connection open."""
+    sa_url = make_url(url)
+    if sa_url.get_backend_name() == "postgresql":
+        sa_url = sa_url.set(drivername="postgresql+psycopg")
+    return sa.create_engine(sa_url, poolclass=sa.pool.NullPool)
 
 
 def _pg_name(url: URL) -> str:

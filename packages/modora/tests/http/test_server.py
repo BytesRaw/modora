@@ -72,7 +72,7 @@ def test_dbfilter_and_default(databases, http_addons):
         assert client.get("/shop/hello/a").json()["extended"] is True  # the only allowed one
         assert client.get("/shop/hello/a?db=one").status_code == 404  # filtered out
     with TestClient(server.app(), base_url="http://other.example.com") as client:
-        assert client.get("/web/database/list").json() == []
+        assert client.get("/web/database/list").status_code == 404  # an unknown host
     config = Config.load({"addons_path": [str(http_addons)], "list_db": False}, environ={})
     server = Server(config, databases=catalogue)
     with TestClient(server.app()) as client:

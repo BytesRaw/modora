@@ -80,8 +80,8 @@ log_level = info
   client's address and that the connection is HTTPS (session cookies are then `Secure`).
   Enable it only behind a proxy that sets these headers.
 * `list_db = false` and a strict `dbfilter`: the server never lists databases, and serves
-  only the ones you mean to. To serve one database per host name, use
-  `dbfilter = ^%d$` (`acme.example.com` → database `acme`).
+  only the ones you mean to. To serve several databases, see
+  [Several databases and host names](#several-databases-and-host-names).
 * `data_dir`: the file store (`<data_dir>/filestore/<database>/`) and other runtime files.
   It must be writable by the service and shared by every server process of the database.
 
@@ -89,6 +89,56 @@ With more than one web server, see [Several servers](#several-servers).
 
 [Every option](reference/cli.md#configuration) can also be set with a `MODORA_<NAME>`
 environment variable.
+
+## Several databases and host names
+
+One server can serve many databases of the same PostgreSQL server, each at addresses of its own. Say
+which host name shows which database:
+
+```bash
+modora host add acme.example.com acme          # the first name is the one used in links
+modora host add www.acme.example.com acme
+modora host add shop.example.org globex
+modora host list
+modora host remove www.acme.example.com
+```
+
+* Running servers follow within seconds, without a restart. The list is kept in the database of
+  `db_url`, so every web server with the same configuration has it.
+* A host shows its database and no other: the `X-Modora-Database` header, `?db=` and the cookie
+  cannot choose another one.
+* **Once one name is listed, the names that are not get a 404** that says nothing about your databases,
+  so list all of them. Checks of a load balancer (`/web/health`, `/web/ready`) work at any address.
+* The main name is written to the database's *Web address* (`web.base_url`), which links in emails and
+  passkeys use, unless somebody chose another address there. `--main` changes it. Passkeys work at the
+  main name only.
+* Dropping a database with `modora db drop` removes its names.
+
+When databases are named like their hosts, no list is needed: `dbfilter = ^%d$` serves
+`acme.example.com` from the database `acme`, and `^%h$` from one called `acme.example.com`. Both ways
+work together: a listed name wins over the filter.
+
+**Certificates for new names.** A proxy that gets certificates when they are first needed must ask
+whether a name is yours, or strangers make it ask for theirs. `GET /web/database/host?domain=<name>` answers 200
+for listed names (and those `%h` finds) and 404 for others. With Caddy:
+
+```text
+{
+    on_demand_tls {
+        ask http://127.0.0.1:8069/web/database/host
+    }
+}
+
+https:// {
+    tls {
+        on_demand
+    }
+    reverse_proxy 127.0.0.1:8069
+}
+```
+
+Names found by `^%d$` are not confirmed, since only their first part is looked at: use a certificate
+for `*.example.com`, or list them.
 
 ## Processes
 
@@ -639,7 +689,8 @@ separate environments.
 
 * [ ] PostgreSQL, with a dedicated role and a strong password, not reachable from outside.
 * [ ] `http_host = 127.0.0.1` behind an HTTPS reverse proxy, `proxy_mode = true`.
-* [ ] `list_db = false` and a `dbfilter` matching only your databases.
+* [ ] `list_db = false`, and a `dbfilter` matching only your databases or their
+  [host names](#several-databases-and-host-names) listed.
 * [ ] The `admin` password changed; users in the groups they need, no more.
 * [ ] At least one job worker running.
 * [ ] A relay for calls between networks, checked in Settings ([Calls](#calls)).

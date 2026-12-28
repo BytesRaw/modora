@@ -262,6 +262,7 @@ again in a moment). Clients that cannot use WebSockets poll with
 | Request | Effect |
 |---|---|
 | `GET /web/health` | `{"status": "ok", "version": "…"}` while the process answers, without touching a database: to restart it when it does not (liveness). |
+| `GET /web/database/host?domain=…` | `200` when the host name has a database here (`modora host add`), else `404`: for proxies that get certificates when they are first needed. |
 | `GET /web/ready` | `{"status": "ok"}` when the database (chosen as for any request) can be used; `503` with the reason when it cannot be reached or waits for `modora module upgrade` (readiness). |
 | `GET /web/database/list` | The databases a client may choose (`list_db` option). |
 | `GET /web` | The web client. `/` redirects to it. |

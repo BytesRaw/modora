@@ -16,7 +16,8 @@ request the :class:`Server`:
 
 ``dbfilter`` is a regular expression a database name must match in full; ``%h`` stands for
 the requested host name and ``%d`` for its first label (``^%d$`` serves ``acme.example.com``
-from database ``acme``).
+from database ``acme``). A host listed with ``modora host add`` uses its database whatever the
+filter says, and once one is listed the others are unknown (:mod:`modora.db.hosts`).
 """
 
 from __future__ import annotations
@@ -107,15 +108,16 @@ THREADS = 40
 """Requests a process handles at a time. One that waits for another service (``cr.outside()``)
 does not count."""
 METRICS_PATH = "/web/metrics"
-PROBE_PATHS = frozenset({"/web/health", "/web/ready"})
-"""Routes for load balancers: no database is opened before their handler runs."""
+PROBE_PATHS = frozenset({"/web/health", "/web/ready", "/web/database/host"})
+"""Routes for load balancers and proxies: no database is opened before their handler runs."""
 SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
 ALL_METHODS = ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"]
 FORM_TYPES = ("application/x-www-form-urlencoded", "multipart/form-data")
 PAGE_POLICY = "frame-ancestors 'self'; base-uri 'self'; object-src 'none'"
 """The ``Content-Security-Policy`` of HTML responses that set none: other sites cannot show
 Modora's pages in a frame (and so trick its users into clicking there)."""
-_LIST_TTL = 10.0  # seconds a database listing is reused
+_LIST_TTL = 5.0  # seconds a listing of databases and hosts is reused
+_LIST_LIMIT = 30.0  # and at most, once hosts are listed: a removed one must not answer for long
 
 
 class DatabaseCatalogue(Protocol):
@@ -126,6 +128,10 @@ class DatabaseCatalogue(Protocol):
 
     def names(self) -> list[str]:
         """Names of the available databases."""
+        ...
+
+    def hosts(self) -> Mapping[str, str]:
+        """The database of each host listed with ``modora host``."""
         ...
 
     def target(self, name: str) -> str | Database:
@@ -142,7 +148,7 @@ class ConfiguredDatabases:
         self.url = config.db_url
         self.default = database_name(self.url)
         self._lock = threading.Lock()
-        self._listed: tuple[float, list[str]] | None = None
+        self._listed: tuple[float, list[str], Mapping[str, str]] | None = None
         self._refreshing = False
 
     def names(self) -> list[str]:
@@ -151,26 +157,35 @@ class ConfiguredDatabases:
             return cached
         return self._refresh()  # the first listing: nothing to serve meanwhile
 
+    def hosts(self) -> Mapping[str, str]:
+        """The hosts of the listing :meth:`names` gave (read together, so always asked after)."""
+        with self._lock:
+            return self._listed[2] if self._listed is not None else {}
+
     def cached_names(self) -> list[str] | None:
         """The last listing, without touching the database (``None`` before the first one).
         A listing older than the TTL is still returned, and refreshed by a background thread,
-        so no request waits for it."""
+        so no request waits for it. Only when hosts are listed and nobody asked for long, one
+        request does: a host may have moved to another database since."""
         with self._lock:
             if self._listed is None:
                 return None
-            stamp, names = self._listed
-            if time.monotonic() - stamp >= _LIST_TTL and not self._refreshing:
+            stamp, names, hosts = self._listed
+            age = time.monotonic() - stamp
+            if hosts and age >= _LIST_LIMIT:
+                return None
+            if age >= _LIST_TTL and not self._refreshing:
                 self._refreshing = True
                 threading.Thread(target=self._refresh, name="modora-db-list", daemon=True).start()
             return names
 
     def _refresh(self) -> list[str]:
-        from modora.db.manage import list_databases
+        from modora.db.hosts import read_served
 
         try:
-            names = list_databases(self.url)
+            names, hosts = read_served(self.url)
             with self._lock:
-                self._listed = (time.monotonic(), names)
+                self._listed = (time.monotonic(), names, hosts)
             return names
         finally:
             with self._lock:
@@ -185,8 +200,14 @@ class ConfiguredDatabases:
 class StaticDatabases:
     """A fixed set of databases (tests, embedding)."""
 
-    def __init__(self, databases: Mapping[str, Database], default: str | None = None) -> None:
+    def __init__(
+        self,
+        databases: Mapping[str, Database],
+        default: str | None = None,
+        hosts: Mapping[str, str] | None = None,
+    ) -> None:
         self.databases = dict(databases)
+        self._hosts = dict(hosts or {})
         self.default = default if default is not None else next(iter(self.databases), None)
 
     def names(self) -> list[str]:
@@ -194,6 +215,9 @@ class StaticDatabases:
 
     def cached_names(self) -> list[str]:
         return list(self.databases)
+
+    def hosts(self) -> Mapping[str, str]:
+        return self._hosts
 
     def target(self, name: str) -> Database:
         return self.databases[name]
@@ -240,19 +264,60 @@ class Server:
         if self.config.proxy_mode:
             host = http.headers.get("x-forwarded-host")
         host = (host or http.headers.get("host") or http.url.hostname or "").split(",")[0]
-        return host.strip().rsplit(":", 1)[0].strip("[]").lower() if host else ""
+        return host.strip().rsplit(":", 1)[0].strip("[]").rstrip(".").lower() if host else ""
+
+    @property
+    def _by_host(self) -> bool:
+        """Whether ``dbfilter`` finds databases by the host's name."""
+        pattern = str(self.config.dbfilter)
+        return "%h" in pattern or "%d" in pattern
 
     def allowed_databases(self, host: str, names: list[str] | None = None) -> list[str]:
-        """The databases a request for ``host`` may use (``dbfilter`` applied to ``names``,
-        by default the catalogue's)."""
+        """The databases a request for ``host`` may use: the one the host is listed with, else
+        ``dbfilter`` applied to ``names`` (by default the catalogue's)."""
         if names is None:
             names = self.databases.names()
+        hosts = self.databases.hosts()
+        if host in hosts:
+            return [hosts[host]] if hosts[host] in names else []
+        if hosts and not self._by_host:
+            return []
         pattern = str(self.config.dbfilter)
-        if "%h" in pattern or "%d" in pattern:
+        if self._by_host:
             label = host.split(".", 1)[0]
             pattern = pattern.replace("%h", re.escape(host)).replace("%d", re.escape(label))
         regex = re.compile(pattern)
         return [name for name in names if regex.fullmatch(name)]
+
+    def knows_host(self, domain: str) -> bool:
+        """Whether ``domain`` as a whole has a database: listed, or named by ``%h``. A name that
+        only ``%d`` finds has none: that looks at the first label, and anybody can point
+        ``acme.<their domain>`` here."""
+        from modora.db.hosts import normalize_host
+
+        try:
+            host = normalize_host(domain)
+        except ValueError:
+            return False
+        try:
+            names = self.databases.names()
+        except (DatabaseError, SQLAlchemyError) as exc:
+            _logger.warning("no answer about a host: %s", exc)
+            raise ServiceUnavailable("The database cannot be reached") from None
+        pattern = str(self.config.dbfilter)
+        if host not in self.databases.hosts() and ("%h" not in pattern or "%d" in pattern):
+            return False
+        return bool(self.allowed_databases(host, names))
+
+    def _check_host(self, http: HTTPConnection, names: list[str] | None = None) -> None:
+        """Where hosts choose databases, one without any gets nothing, not even the pages that
+        need no database (:class:`NotFound`)."""
+        if names is None:
+            names = self.databases.names()
+        if (self.databases.hosts() or self._by_host) and not self.allowed_databases(
+            self.request_host(http), names
+        ):
+            raise NotFound("Nothing is served at this address")
 
     def select_database(self, http: HTTPConnection, names: list[str] | None = None) -> str | None:
         """The database of a request (``None``: no database could be chosen)."""
@@ -260,6 +325,7 @@ class Server:
         explicit = http.headers.get(DATABASE_HEADER) or http.query_params.get("db")
         if explicit:
             if explicit not in allowed:
+                self._check_host(http, names)
                 raise NotFound(f"Database {explicit!r} not found")
             return explicit
         remembered = http.cookies.get(DATABASE_COOKIE)
@@ -475,6 +541,7 @@ class Server:
         if http.url.path in PROBE_PATHS:  # answered whatever the state of the databases
             endpoint, params = self.nodb_routes().match(http.url.path, http.method)
             return None, None, endpoint, params
+        self._check_host(http)
         db = self.select_database(http)
         # the registry built last: requests that run a transaction check its sequence there,
         # so they need no transaction of their own for it (see _in_transaction)

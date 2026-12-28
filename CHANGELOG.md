@@ -6,7 +6,14 @@ public APIs and a patch version (0.x.y) only fixes bugs.
 
 ## [Unreleased]
 
+### Added
+- **Host names for databases** (P25.2): `modora host add acme.example.com acme` shows a database at a
+  name, several names per database, without a restart. The main name is used in links. A proxy asks
+  `/web/database/host?domain=…` before it gets a certificate.
+
 ### Changed
+- With `%h` or `%d` in `dbfilter`, a host without a database gets a 404 for every page (P25.2). It got
+  the sign-in page of no database before.
 - The example addons `shop`, `shop_discount`, `crm_shop` and `widget_example` moved from `addons/` to
   `tests/addons/` of the repository (P25.1). They were never published; databases and modules of your
   own are not affected.
