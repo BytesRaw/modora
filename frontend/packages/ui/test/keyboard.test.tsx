@@ -23,6 +23,7 @@ import {
   PlusIcon,
   PrintIcon,
   RecordTable,
+  linkAddress,
   RichTextEditor,
   SegmentedControl,
   Select,
@@ -466,6 +467,46 @@ describe("Files and rich text", () => {
     box.innerHTML = "<p>Hello</p>";
     key(box, "Enter", { ctrlKey: true });
     expect(change).toHaveBeenCalledWith("<p>Hello</p>");
+  });
+  test("rich text: Ctrl+K asks for a link in a dialog, and refuses what a link may not lead to", () => {
+    const asked = vi.spyOn(window, "prompt");
+    const submit = vi.fn((event: React.FormEvent) => event.preventDefault());
+    const commands: [string, string | undefined][] = [];
+    document.execCommand = (command: string, _ui?: boolean, value?: string) => Boolean(commands.push([command, value]));
+    render(
+      <form onSubmit={submit}>
+        <RichTextEditor label="Notes" value={'<p>See <a href="https://a.example">there</a></p>'} onChange={() => {}} />
+      </form>,
+    );
+    const box = screen.getByRole("textbox", { name: "Notes" });
+    const select = (node: Node) => window.getSelection()?.selectAllChildren(node);
+    window.getSelection()?.collapse(box.querySelector("p"), 0);
+    key(box, "k", { ctrlKey: true });
+    const address = screen.getByRole("textbox", { name: "Address" });
+    fireEvent.change(address, { target: { value: "javascript:alert(1)" } });
+    key(address, "Enter");
+    expect(screen.getByText(/Type a web address/)).toBeTruthy();
+    fireEvent.change(address, { target: { value: "example.com" } });
+    fireEvent.change(screen.getByRole("textbox", { name: "Text" }), { target: { value: "<b>here" } });
+    key(address, "Enter");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(commands.pop()).toEqual(["insertHTML", '<a href="https://example.com">&lt;b&gt;here</a>']);
+    // in a link: its address, to change or to take away
+    select(box.querySelector("a") as Node);
+    key(box, "k", { ctrlKey: true });
+    expect((screen.getByRole("textbox", { name: "Address" }) as HTMLInputElement).value).toBe("https://a.example");
+    fireEvent.click(screen.getByRole("button", { name: "Remove link" }));
+    expect(commands.pop()?.[0]).toBe("unlink");
+    expect(asked).not.toHaveBeenCalled();
+    expect(submit).not.toHaveBeenCalled();
+  });
+  test("a link leads to a page, an email address or a number, and nothing else", () => {
+    const pairs: [string, string | null][] = [
+      ["example.com/a?b=1", "https://example.com/a?b=1"], ["localhost.test:80", "https://localhost.test:80"], [" http://a.b ", "http://a.b"],
+      ["ann@example.com", "mailto:ann@example.com"], ["tel:+966", "tel:+966"], ["/web/contacts", "/web/contacts"],
+      ["javascript:alert(1)", null], ["data:text/html,x", null], ["two words.com", null], ["hello", null], ["", null],
+    ];
+    for (const [typed, address] of pairs) expect(linkAddress(typed), typed).toBe(address);
   });
 });
 

@@ -149,6 +149,9 @@ public APIs and a patch version (0.x.y) only fixes bugs.
 - **Buttons wait for their call** (P19.1): a button of a form, a related-record button and a button
   on a card show that they are running, and take no other click until the call has ended, whether it
   succeeded or failed. The form's other buttons, Save and the pager wait with them.
+- The link button of formatted text asks in a dialog of the client instead of the browser's own: the
+  address and the text of the link. In a link it changes or removes it, and `example.com` or an
+  email address is enough.
 
 ### Fixed
 - The links to the sections of the settings page opened the page anew, at its top and without what

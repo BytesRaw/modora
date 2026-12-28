@@ -1962,6 +1962,10 @@ textarea.md-input-control {
 }
 
 /* ================================================================ rich text */
+.md-rte-link {
+  display: grid;
+  gap: 14px;
+}
 .md-richtext {
   overflow-wrap: anywhere;
 }

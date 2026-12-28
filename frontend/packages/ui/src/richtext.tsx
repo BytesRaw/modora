@@ -4,9 +4,12 @@
  * attributes, parsed in an inert document, so stored HTML can never run a script or load
  * anything when shown or edited. */
 
-import { type KeyboardEvent, useEffect, useId, useRef } from "react";
+import { type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
+import { Button } from "./button";
 import { cx } from "./cx";
 import { BoldIcon, BulletsIcon, HeadingIcon, ItalicIcon, LinkIcon } from "./icons";
+import { Field, TextInput } from "./input";
+import { Dialog } from "./overlay";
 
 const TAGS = new Set([
   "p", "br", "b", "strong", "i", "em", "u", "s", "ul", "ol", "li", "a", "h2", "h3", "h4",
@@ -70,6 +73,88 @@ export interface RichTextEditorProps {
   minHeight?: number;
 }
 
+/** The address a link gets from what was typed: `example.com` is a web page and `ann@example.com`
+ * an email; `null` when it is nothing a link may lead to. */
+export function linkAddress(typed: string): string | null {
+  const text = typed.trim();
+  if (!text || /\s/.test(text)) return null;
+  if (SAFE_URL.test(text)) return text;
+  if (/^[^@/:]+@[^@/:]+\.[^@/:]+$/.test(text)) return `mailto:${text}`;
+  return /^[^/?#:@]+\.[^/?#:@]+(:\d+)?([/?#]|$)/.test(text) ? `https://${text}` : null;
+}
+
+interface EditedLink {
+  /** What the link takes the place of: the selected text, the link the caret is in, or a place. */
+  range: Range;
+  href: string;
+  text: string;
+  /** Whether it is a link already. */
+  existing: boolean;
+}
+
+function LinkDialog({ link, onDone }: { link: EditedLink; onDone: (change: { href: string; text: string } | "remove" | null) => void }) {
+  const [href, setHref] = useState(link.href);
+  const [text, setText] = useState(link.text);
+  const [wrong, setWrong] = useState(false);
+  const apply = () => {
+    const address = linkAddress(href);
+    if (address) onDone({ href: address, text: text.trim() });
+    else setWrong(true);
+  };
+  // the editor is part of a record's form: Enter is for the link, not for the form
+  const onKeyDown = (event: KeyboardEvent) => {
+    if (event.key !== "Enter") return;
+    event.preventDefault();
+    event.stopPropagation();
+    apply();
+  };
+  return (
+    <Dialog
+      open
+      size="sm"
+      title={link.existing ? "Edit link" : "Add a link"}
+      onOpenChange={(open) => open || onDone(null)}
+      actions={
+        <>
+          {link.existing ? (
+            <Button variant="quiet" onClick={() => onDone("remove")}>
+              Remove link
+            </Button>
+          ) : null}
+          <Button variant="quiet" onClick={() => onDone(null)}>
+            Cancel
+          </Button>
+          <Button variant="primary" disabled={!href.trim()} onClick={apply}>
+            {link.existing ? "Change" : "Add"}
+          </Button>
+        </>
+      }
+    >
+      <div className="md-rte-link" onKeyDown={onKeyDown}>
+        <Field label="Address">
+          <TextInput
+            block
+            inputMode="url"
+            autoFocus
+            autoComplete="off"
+            aria-label="Address"
+            placeholder="https://example.com"
+            value={href}
+            error={wrong ? "Type a web address, an email address or a page of this site." : undefined}
+            onChange={(event) => {
+              setHref(event.target.value);
+              setWrong(false);
+            }}
+          />
+        </Field>
+        <Field label="Text">
+          <TextInput block autoComplete="off" aria-label="Text" placeholder="The address itself" value={text} onChange={(event) => setText(event.target.value)} />
+        </Field>
+      </div>
+    </Dialog>
+  );
+}
+
 const COMMANDS = [
   { command: "bold", label: "Bold", icon: BoldIcon, keys: "Control+B" },
   { command: "italic", label: "Italic", icon: ItalicIcon, keys: "Control+I" },
@@ -103,14 +188,62 @@ export function RichTextEditor({ label, value, onChange, placeholder, disabled =
     }
   };
 
+  const [link, setLink] = useState<EditedLink | null>(null);
+  /** What to do in the text once the dialog has let go of the focus. */
+  const after = useRef<(() => void) | null>(null);
+  useEffect(() => {
+    if (link) return;
+    after.current?.();
+    after.current = null;
+  }, [link]);
+
+  const askLink = () => {
+    const element = area.current;
+    const selection = window.getSelection();
+    if (!element || !selection) return;
+    let range = selection.rangeCount ? selection.getRangeAt(0).cloneRange() : null;
+    if (!range || !element.contains(range.commonAncestorContainer)) {
+      range = document.createRange(); // never been in the text: at its end
+      range.selectNodeContents(element);
+      range.collapse(false);
+    }
+    const start = range.startContainer;
+    const anchor = (start instanceof Element ? start : start.parentElement)?.closest("a");
+    const existing = anchor && element.contains(anchor) ? anchor : null;
+    if (existing) range.selectNodeContents(existing);
+    setLink({ range, href: existing?.getAttribute("href") ?? "", text: range.toString(), existing: Boolean(existing) });
+  };
+
+  const setLinkTo = (change: { href: string; text: string } | "remove" | null) => {
+    const asked = link;
+    setLink(null);
+    after.current = () => {
+      const element = area.current;
+      const selection = window.getSelection();
+      if (!asked || !element) return;
+      element.focus();
+      if (!selection || !element.contains(asked.range.commonAncestorContainer)) return; // the text was replaced meanwhile
+      selection.removeAllRanges();
+      selection.addRange(asked.range);
+      // commands of the browser, so that Ctrl+Z takes them back
+      if (change === "remove") document.execCommand("unlink");
+      else if (change && change.text === asked.text.trim() && change.text) document.execCommand("createLink", false, change.href);
+      else if (change) {
+        const made = document.createElement("a");
+        made.setAttribute("href", change.href);
+        made.textContent = change.text || change.href.replace(/^(mailto:|tel:)/i, "");
+        document.execCommand("insertHTML", false, made.outerHTML);
+      }
+      if (change) commit(); // the dialog ended it: the form can be saved at once
+    };
+  };
+
   const run = (command: string) => {
+    if (command === "createLink") return askLink();
     area.current?.focus();
     if (command === "heading") {
       const inHeading = document.queryCommandValue("formatBlock").toLowerCase() === "h3";
       document.execCommand("formatBlock", false, inHeading ? "p" : "h3");
-    } else if (command === "createLink") {
-      const href = window.prompt("Link address (https://…)");
-      if (href && SAFE_URL.test(href.trim())) document.execCommand("createLink", false, href.trim());
     } else {
       document.execCommand(command);
     }
@@ -164,6 +297,7 @@ export function RichTextEditor({ label, value, onChange, placeholder, disabled =
         onBlur={commit}
         onKeyDown={onKeyDown}
       />
+      {link ? <LinkDialog link={link} onDone={setLinkTo} /> : null}
     </div>
   );
 }
