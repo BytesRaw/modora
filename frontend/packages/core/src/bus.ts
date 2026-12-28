@@ -57,6 +57,8 @@ export class Bus {
   private told = new Set<string>();
   /** The connection was lost since the server last answered. */
   private lost = false;
+  /** This connection was made after the session was said to have ended. */
+  private anew = false;
   private presence: { presence: "online" | "away"; looking: boolean } | null = null;
   private beat: ReturnType<typeof setInterval> | null = null;
   private held = 0;
@@ -145,7 +147,9 @@ export class Bus {
       // a channel followed before goes on where it was: what it missed comes after this frame
       this.from = new Map(frame.channels.map((channel) => [channel, this.from.get(channel) ?? frame.last]));
       this.retries = 0;
-      signedOut.set(false);
+      // one from before still answers for a while, which says nothing about the session
+      if (this.anew) signedOut.set(false);
+      this.anew = false;
       for (const channel of frame.channels) this.told.delete(channel);
       for (const [action, channel] of [...this.waiting]) {
         if (!frame.channels.includes(channel)) continue;
@@ -177,6 +181,7 @@ export class Bus {
     if (typeof window === "undefined") return;
     const socket = this.makeSocket(busUrl(window.location, connection.database));
     this.socket = socket;
+    this.anew = signedOut.get();
     socket.onopen = () => {
       this.sendChannels();
       this.sendPresence();

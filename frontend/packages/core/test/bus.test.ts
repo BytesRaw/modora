@@ -195,6 +195,30 @@ describe("bus", () => {
     }
   });
 
+  it("lets only a connection made after the session ended take that back", () => {
+    vi.useFakeTimers();
+    const subscribed = (last: number) => ({ data: JSON.stringify({ event: "subscribed", channels: ["user:7"], last }) });
+    try {
+      const bus = new Bus((url) => new FakeSocket(url) as unknown as WebSocket);
+      bus.subscribe("user:7", vi.fn());
+      const old = FakeSocket.last as FakeSocket;
+      old.open();
+      old.onmessage?.(subscribed(1));
+      signedOut.set(true); // a call was refused, while the connection still stands
+      old.onmessage?.(subscribed(2)); // the answer to a screen that follows something
+      expect(signedOut.get()).toBe(true);
+      old.onclose?.({ code: 1006 });
+      vi.advanceTimersByTime(1_000);
+      const next = FakeSocket.last as FakeSocket;
+      next.open();
+      next.onmessage?.(subscribed(3)); // signed in again, in another tab
+      expect(signedOut.get()).toBe(false);
+    } finally {
+      signedOut.set(false);
+      vi.useRealTimers();
+    }
+  });
+
   it("says whether the page is looked at", () => {
     const bus = new Bus((url) => new FakeSocket(url) as unknown as WebSocket);
     bus.subscribe("user:7", vi.fn());

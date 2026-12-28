@@ -26,6 +26,11 @@ declare global {
 
 const opened: BrowserContext[] = [];
 test.afterEach(async () => {
+  // a test that failed in a call leaves it, or the next ones find it going on
+  for (const page of opened.flatMap((context) => context.pages())) {
+    const leave = page.getByRole("button", { name: "Hang up" });
+    if (await leave.isVisible()) await leave.click({ timeout: 2_000 }).catch(() => undefined);
+  }
   for (const context of opened.splice(0)) await context.close();
 });
 
@@ -455,7 +460,8 @@ test("contacts who are users are called, and a meeting's call opens from its rem
   for (const page of [admin, demo]) {
     await page.goto("/web");
     await page.getByRole("button", { name: /^Inbox/ }).first().click();
-    await page.getByText(`${name} begins in`).first().click({ timeout: 20_000 });
+    // the item itself: one that comes while the page is open shows as a banner too
+    await page.locator(".md-inbox-item", { hasText: `${name} begins in` }).click({ timeout: 20_000 });
     await page.getByRole("dialog", { name: /^Join the call: / }).getByRole("button", { name: "Join", exact: true }).click();
   }
   await expect(callOf(admin)).toContainText(/0:\d\d/);

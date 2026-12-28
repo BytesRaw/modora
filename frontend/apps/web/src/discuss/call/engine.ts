@@ -51,6 +51,8 @@ const BEAT = 15;
 /** Relay passwords work for six hours. */
 const NETWORK_FOR = 4 * 3_600_000;
 const LOUD = 0.02;
+/** How often it is asked who speaks: a short word must not fall between two looks. */
+const LISTEN = 50;
 const SPOKE = 700;
 
 let state: InCall | null = null;
@@ -158,7 +160,7 @@ async function join(video: boolean, ring: boolean): Promise<void> {
 function begin(): void {
   ticks = 0;
   const second = setInterval(() => void everySecond(), 1_000);
-  const listen = setInterval(hearWho, 250);
+  const listen = setInterval(hearWho, LISTEN);
   const back = bus.onReturn(() => {
     void beat();
     peers.forEach(({ peer }) => peer.hurry());
@@ -342,7 +344,7 @@ let meter: { track: MediaStreamTrack; read: () => number; stop: () => void } | n
 export function loudnessOf(track: MediaStreamTrack): { read: () => number; stop: () => void } {
   const context = new AudioContext();
   const analyser = context.createAnalyser();
-  analyser.fftSize = 512;
+  analyser.fftSize = 2048; // about as long as the time between two looks
   context.createMediaStreamSource(new MediaStream([track])).connect(analyser);
   const values = new Float32Array(analyser.fftSize);
   return {
