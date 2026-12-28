@@ -3,6 +3,7 @@
 
 from modora.addons.mail.models.activity import MailActivity
 from modora.addons.mail.models.activity_kind import MailActivityKind
+from modora.addons.mail.models.attachment import SysAttachmentMail
 from modora.addons.mail.models.automation import AutomationActionMail, AutomationRuleMail
 from modora.addons.mail.models.bus import SysBusThreads
 from modora.addons.mail.models.cadence import MailCadence, MailCadenceStep
@@ -35,6 +36,7 @@ __all__ = [
     "MailRoute",
     "MailTemplate",
     "MailThread",
+    "SysAttachmentMail",
     "SysBusThreads",
     "SysSettingsMail",
 ]

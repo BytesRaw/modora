@@ -30,7 +30,8 @@ class CrmDealAssist(models.Model):
         for deal in self:
             about = [("res_model", "=", self._name), ("res_id", "=", deal.id)]
             messages = su["mail.message"].search(
-                [*about, ("message_type", "!=", "notification")], limit=MESSAGES
+                [*about, ("message_type", "!=", "notification"), ("deleted_date", "=", False)],
+                limit=MESSAGES,
             )
             activities = su["mail.activity"].search(about, order="date_deadline, id")
             result.append({

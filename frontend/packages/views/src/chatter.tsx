@@ -6,10 +6,11 @@
  */
 
 import { bus, call, useUnsaved, useUploads } from "@modora/core";
-import { Avatar, Button, ChatIcon, Checkbox, CheckIcon, ChosenFile, ClipIcon, ClockIcon, IconButton, iconFor, LockIcon, MessageFiles, PencilIcon, TextArea, TextInput, ToggleBar } from "@modora/ui";
+import { Avatar, Button, ChatIcon, Checkbox, CheckIcon, ChosenFile, ClipIcon, ClockIcon, FileIcon, IconButton, iconFor, LockIcon, MessageFiles, PencilIcon, TextArea, TextInput, ToggleBar, TrashIcon, useConfirm } from "@modora/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { type ClipboardEvent, useEffect, useRef, useState } from "react";
 import { ActivityComposer, type ActivityValues } from "./activity-composer";
+import { ChatterFiles, type RecordFile } from "./chatter-files";
 
 interface ChatterMessage {
   id: number;
@@ -24,6 +25,10 @@ interface ChatterMessage {
   attachments: { id: number; name: string; mimetype: string; size: number }[];
   /** Changes of tracked fields (`tracking=True`), labels already translated. */
   changes: ChatterChange[];
+  /** Taken back: only its place is left. */
+  deleted?: boolean;
+  /** The user may take it back: their own (administrators: any), when nobody has it by email. */
+  deletable?: boolean;
 }
 
 interface ChatterChange {
@@ -39,6 +44,10 @@ interface ChatterData {
   /** Whether the current user follows the record. */
   following?: boolean;
   messages: ChatterMessage[];
+  /** The files of the record, with a message or without one. */
+  files?: RecordFile[];
+  /** Whether the user may add files to the record. */
+  can_attach?: boolean;
   followers: { id: number; contact_id: number; name: string; email: string }[];
   /** The people outside the record is about (a deal's customer) who do not follow it. */
   suggested?: { contact_id: number; name: string; email: string }[];
@@ -66,6 +75,8 @@ export interface ChatterProps {
   context?: Record<string, unknown>;
 }
 
+type Mode = "comment" | "note" | "activity" | "files";
+
 const EMAIL_LABELS: Record<string, string> = { outgoing: "Sending", sent: "Sent", failed: "Not sent" };
 
 function shown(change: ChatterChange, value: unknown): string {
@@ -83,6 +94,13 @@ function when(date: string | null): string {
   if (!date) return "";
   const moment = new Date(`${date.replace(" ", "T")}Z`);
   return Number.isNaN(moment.getTime()) ? date : moment.toLocaleString();
+}
+
+/** What stands for the content of a message that has none left. */
+function gone(message: ChatterMessage): string | null {
+  if (message.deleted) return message.message_type === "note" ? "Note deleted" : "Message deleted";
+  const written = message.message_type === "comment" || message.message_type === "note";
+  return written && !message.body && !message.subject && !message.attachments.length ? "File deleted" : null;
 }
 
 /** The query of a record's thread: the form asks for it along with the record. */
@@ -104,7 +122,8 @@ export function Chatter({ model, id, context }: ChatterProps) {
     return bus.subscribe(channel, () => client.invalidateQueries({ queryKey: ["chatter", model, id] }));
   }, [channel, client, model, id]);
 
-  const [mode, setMode] = useState<"comment" | "note" | "activity" | null>(null);
+  const confirm = useConfirm();
+  const [mode, setMode] = useState<Mode | null>(null);
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -119,7 +138,7 @@ export function Chatter({ model, id, context }: ChatterProps) {
   useUnsaved(written);
   // the activity being edited (null: a new one)
   const [editing, setEditing] = useState<ActivityValues | null>(null);
-  const choose = (next: "comment" | "note" | "activity" | null) => {
+  const choose = (next: Mode | null) => {
     if (next !== "activity") setEditing(null);
     setError(null);
     setMode(next);
@@ -163,6 +182,20 @@ export function Chatter({ model, id, context }: ChatterProps) {
       setAlso([]);
       choose(null);
     }
+  };
+
+  const takeBack = (message: ChatterMessage) => {
+    const note = message.message_type === "note";
+    return confirm({
+      title: note ? "Delete this note?" : "Delete this message?",
+      message: `Its text and files are removed for everyone, and “${note ? "Note" : "Message"} deleted” stays in its place. This cannot be undone.`,
+      confirmLabel: "Delete",
+      tone: "danger",
+      action: async () => {
+        await call(model, "message_delete", { ids: [id], args: [message.id], context });
+        await refresh();
+      },
+    });
   };
 
   const mention = ([userId, name]: [number, string]) => {
@@ -219,6 +252,7 @@ export function Chatter({ model, id, context }: ChatterProps) {
             { value: "comment", label: "Send message", icon: ChatIcon },
             { value: "note", label: "Log note", icon: LockIcon },
             { value: "activity", label: "Activity", icon: ClockIcon },
+            { value: "files", label: "Files", icon: FileIcon, badge: data?.files?.length },
           ]}
         />
         <div className="md-chatter-people">
@@ -380,6 +414,9 @@ export function Chatter({ model, id, context }: ChatterProps) {
           }}
         />
       ) : null}
+      {mode === "files" && data ? (
+        <ChatterFiles model={model} id={id} context={context} files={data.files ?? []} canAdd={Boolean(data.can_attach)} when={when} onChange={refresh} />
+      ) : null}
       {error ? (
         <div className="md-error" role="alert">
           {error}
@@ -435,10 +472,14 @@ export function Chatter({ model, id, context }: ChatterProps) {
                 {message.email_state ? (
                   <span className={`md-email-state md-email-${message.email_state}`}>{EMAIL_LABELS[message.email_state]}</span>
                 ) : null}
+                {message.deletable ? (
+                  <IconButton className="md-message-delete" icon={TrashIcon} label={message.message_type === "note" ? "Delete note" : "Delete message"} onClick={() => takeBack(message)} />
+                ) : null}
               </div>
               {message.subject ? <div className="md-message-subject">{message.subject}</div> : null}
               {/* sanitized by the server when stored (modora.tools.html) */}
-              <div className="md-message-body" dangerouslySetInnerHTML={{ __html: message.body }} />
+              {message.body ? <div className="md-message-body" dangerouslySetInnerHTML={{ __html: message.body }} /> : null}
+              {gone(message) ? <p className="md-message-gone">{gone(message)}</p> : null}
               {message.changes?.length ? (
                 <ul className="md-message-changes" aria-label="Changes">
                   {message.changes.map((change) => (

@@ -21,7 +21,7 @@ from __future__ import annotations
 
 import email.utils
 from collections import defaultdict
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from datetime import date
 from typing import Any
 
@@ -211,6 +211,12 @@ class MailThread(models.AbstractModel):
         messages = found("mail.message", order="date desc, id desc", limit=int(limit))
         followers = found("mail.follower")
         activities = found("mail.activity", order="date_deadline, id")
+        files = su["sys.attachment"].search_fetch(
+            [*key, ("res_field", "=", False)],
+            ["name", "mimetype", "size", "create_uid", "create_date"], order="id desc",
+        )  # fmt: skip
+        emailed = set(files._in_emails().ids)
+        may = self._message_owner()
         today = fields.Date.today()
         tracked = {name for name, field in self._fields.items() if field.tracking}
         described = self.fields_get(sorted(tracked), ["string", "type", "selection"])
@@ -239,7 +245,7 @@ class MailThread(models.AbstractModel):
         about = su["contact.contact"].browse(self._message_contacts().get(self.id, []))
         addresses = activities._addresses()
         # the reader and the authors, in one query
-        users = [self.env.uid, *messages.mapped("author_id").ids]
+        users = [self.env.uid, *messages.mapped("author_id").ids, *files.mapped("create_uid").ids]
         [own_contact, *_others] = [
             user.contact_id for user in su["auth.user"].browse(list(dict.fromkeys(users)))
         ]
@@ -267,9 +273,28 @@ class MailThread(models.AbstractModel):
                         for a in m.attachment_ids.sorted("id")
                     ],
                     "changes": changes(m) if m.message_type == "notification" else [],
+                    "deleted": bool(m.deleted_date),
+                    "deletable": m.message_type in ("comment", "note")
+                    and not m.deleted_date
+                    and not m._emailed()
+                    and may(m.author_id),
                 }
                 for m in messages
             ],
+            # all of the record's, with a message or without one
+            "files": [
+                {
+                    "id": f.id,
+                    "name": f.name,
+                    "mimetype": f.mimetype or "",
+                    "size": f.size or 0,
+                    "author": f.create_uid.name or "",
+                    "date": f.create_date.isoformat(sep=" ") if f.create_date else None,
+                    "deletable": f.id not in emailed and may(f.create_uid),
+                }
+                for f in files
+            ],
+            "can_attach": self._message_may_attach(),
             "followers": [
                 {
                     "id": f.id,
@@ -456,6 +481,101 @@ class MailThread(models.AbstractModel):
                 )  # fmt: skip
         if items:
             su["mail.inbox"]._notify(items)
+
+    # ------------------------------------------------------------ files, and taking back
+    @api.private
+    def _message_may_attach(self) -> bool:
+        """Whether the user may add files to the record: who may change it."""
+        try:
+            self.check_access("write")
+        except AccessError:
+            return False
+        return True
+
+    @api.private
+    def _message_owner(self) -> Callable[[Any], bool]:
+        """Whether something is the current user's to delete, by who wrote or added it: their
+        own, and everything for administrators."""
+        uid = self.env.uid
+        admin = self.env.su or self.env.user.has_group("base.group_admin")
+        return lambda user: admin or user.id == uid
+
+    @api.tool(confirm=True, listed=True)
+    def files_add(self, attachment_ids: Sequence[int]) -> bool:
+        """Add files the current user uploaded to the record, without a message: nobody is
+        emailed. It takes the right to change the record."""
+        self.ensure_one()
+        self.check_access("write")
+        files = self.env["sys.attachment"].browse([int(i) for i in attachment_ids]).exists()
+        if not files:
+            raise UserError("Choose a file first.")
+        files._attach_to(self)
+        if any((f.res_model, f.res_id) != (self._name, self.id) for f in files.sudo()):
+            raise UserError("Only files you uploaded can be added.")
+        self._notify_thread("mail.thread/files", {})
+        return True
+
+    @api.tool(confirm=True, listed=True)
+    def file_delete(self, attachment_id: int) -> bool:
+        """Delete a file of the record: who added it may, and administrators. One that went by
+        email stays with its message."""
+        self.ensure_one()
+        self.check_access("read")
+        file = self.env(su=True)["sys.attachment"].search(
+            [("id", "=", int(attachment_id)), ("res_model", "=", self._name),
+             ("res_id", "=", self.id), ("res_field", "=", False)]
+        )  # fmt: skip
+        if not file:
+            raise UserError("This file is no longer here.")
+        if not self._message_owner()(file.create_uid):
+            raise AccessError("Only who added a file, or an administrator, can delete it.")
+        if file._in_emails():
+            raise UserError("This file was sent by email and stays with its message.")
+        file.unlink()
+        self._notify_thread("mail.thread/files", {})
+        return True
+
+    @api.tool(confirm=True, listed=True)
+    def message_delete(self, message_id: int) -> bool:
+        """Take back a note, or a message that was not emailed: its author may, and
+        administrators. Its text, its files and its notices in inboxes are gone; only its place
+        stays. Changes of fields and emails are the history of the record and stay."""
+        self.ensure_one()
+        self.check_access("read")
+        su = self.env(su=True)
+        message = su["mail.message"].search(
+            [("id", "=", int(message_id)), ("res_model", "=", self._name),
+             ("res_id", "=", self.id), ("deleted_date", "=", False)]
+        )  # fmt: skip
+        if not message:
+            raise UserError("This message is no longer here.")
+        may = self._message_owner()
+        if message.message_type not in ("comment", "note") or message._emailed():
+            raise UserError("Emails and changes are part of the record's history and stay.")
+        if not may(message.author_id):
+            raise AccessError("Only its author, or an administrator, can delete a message.")
+        files = message.attachment_ids
+        # not the files another message shows too, nor those of others
+        others = su["mail.message"].search(
+            [("attachment_ids", "in", files.ids), ("id", "!=", message.id)]
+        ) if files else su["mail.message"]  # fmt: skip
+        shared = set(others.mapped("attachment_ids").ids)
+        own = files.filtered(
+            lambda f: f.id not in shared and may(f.create_uid)
+            and (f.res_model, f.res_id) == (self._name, self.id)
+        )  # fmt: skip
+        message.write({
+            "body": False, "subject": False, "email_to": False, "email_state": False,
+            "email_error": False, "recipient_ids": [("set", 0, [])],
+            "attachment_ids": [("set", 0, [])], "deleted_date": fields.Datetime.now(),
+        })  # fmt: skip
+        own.unlink()
+        items = su["mail.inbox"].search([("message_id", "=", message.id)])
+        users = items.mapped("user_id").ids
+        items.unlink()
+        su["mail.inbox"]._push_counts(users)
+        self._notify_thread("mail.message/changed", {"id": message.id})
+        return True
 
     # ------------------------------------------------------------ incoming email
     @api.model
@@ -780,4 +900,5 @@ class MailThread(models.AbstractModel):
         key = [("res_model", "=", name), ("res_id", "in", ids)]
         for model in ("mail.message", "mail.follower", "mail.activity"):
             su[model].search(key).unlink()
+        su["sys.attachment"].search([*key, ("res_field", "=", False)]).unlink()
         return result

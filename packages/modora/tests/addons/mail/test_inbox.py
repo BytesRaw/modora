@@ -10,10 +10,10 @@ from pathlib import Path
 import pytest
 
 import modora.addons
-from modora.exceptions import AccessError
+from modora.exceptions import AccessError, UserError
 from modora.modules.discovery import forget_addons
 from modora.orm import Environment, fields
-from modora.tests import run_jobs
+from modora.tests import assert_query_count, run_jobs
 from modora.tests.smtp import SmtpSink
 
 ADDON = {
@@ -287,3 +287,120 @@ def test_files_sent_with_a_message(env, users):
     with pytest.raises(AccessError, match="Only files you uploaded"):
         task.with_user(demo).message_post("Mine", attachment_ids=[draft.id])
     assert not draft.res_model
+
+
+def _file(env, user, name="plan.txt"):
+    return env["sys.attachment"].with_user(user).create({"name": name, "content": b"x"})
+
+
+def test_files_of_a_record_without_a_message(env, users):
+    admin, demo = users
+    task = env["ibx.task"].with_user(admin).create({"name": "Roof", "user_id": demo.id})
+    hers = task.with_user(demo)
+    plan = _file(env, demo)
+    hers.files_add([plan.id])
+    data = hers.message_fetch()
+    assert data["messages"] == [] and data["can_attach"]
+    [shown] = data["files"]
+    assert (shown["name"], shown["author"], shown["deletable"]) == ("plan.txt", "Demo User", True)
+
+    # what somebody else added: administrators delete it, others do not
+    bid = _file(env, admin, "bid.txt")
+    task.message_post(message_type="note", attachment_ids=[bid.id])
+    assert {f["name"]: f["deletable"] for f in hers.message_fetch()["files"]} == {
+        "bid.txt": False, "plan.txt": True}  # fmt: skip
+    with pytest.raises(AccessError, match="Only who added"):
+        hers.file_delete(bid.id)
+    task.file_delete(plan.id)
+    assert not plan.exists()
+    with pytest.raises(UserError, match="no longer here"):
+        hers.file_delete(plan.id)
+
+    # a file of another record is not this record's to add or delete
+    other = env["ibx.task"].with_user(admin).create({"name": "Budget"})
+    with pytest.raises(UserError, match="no longer here"):
+        other.file_delete(bid.id)
+    with pytest.raises(UserError, match="Only files you uploaded"):
+        other.files_add([bid.id])
+    with pytest.raises(AccessError):
+        other.with_user(demo).files_add([_file(env, demo).id])
+
+
+def test_a_note_is_taken_back(env, users):
+    admin, demo = users
+    task = env["ibx.task"].with_user(admin).create({"name": "Roof", "user_id": demo.id})
+    hers = task.with_user(demo)
+    mine, kept = _file(env, admin, "secret.txt"), _file(env, admin, "kept.txt")
+    note = task.message_post(
+        "@Demo the code is 1234", message_type="note", mention_ids=[demo.id],
+        attachment_ids=[mine.id, kept.id],
+    )  # fmt: skip
+    task.message_post("Again", message_type="note", attachment_ids=[kept.id])
+    unread = len(_items(env, demo).filtered(lambda i: not i.is_read))
+    shown = {m["id"]: m["deletable"] for m in hers.message_fetch()["messages"]}
+    assert not shown[note]
+    with pytest.raises(AccessError, match="Only its author"):
+        hers.message_delete(note)
+    task.message_delete(note)
+    [left] = [m for m in hers.message_fetch()["messages"] if m["id"] == note]
+    assert left["deleted"] and not left["deletable"]
+    assert (left["body"], left["attachments"], left["author"]) == ("", [], "Administrator")
+    assert not mine.exists() and kept.exists()  # another note shows that one
+    assert not _items(env, demo).filtered(lambda i: "1234" in (i.body or ""))
+    assert _pushed(env, demo.id)[-1] == unread - 1
+    with pytest.raises(UserError, match="no longer here"):
+        task.message_delete(note)
+    # one's own, by who is no administrator
+    own = hers.message_post("Oops", message_type="note")
+    assert hers.message_delete(own)
+
+
+def test_emails_and_changes_stay(env, users):
+    admin, demo = users
+    task = env["ibx.task"].with_user(admin).create({"name": "Roof", "user_id": demo.id})
+    task.with_user(demo).message_follow()  # they get it by email
+    offer = _file(env, admin, "offer.txt")
+    sent = task.message_post("The offer", attachment_ids=[offer.id])
+    task.user_id = admin.id
+    env.flush_all()
+    data = task.message_fetch()
+    assert {m["message_type"] for m in data["messages"]} == {"comment", "notification"}
+    assert not any(m["deletable"] for m in data["messages"])
+    assert not data["files"][0]["deletable"]
+    for message in data["messages"]:
+        with pytest.raises(UserError, match="history"):
+            task.message_delete(message["id"])
+    for delete in (lambda: task.file_delete(offer.id), offer.unlink):
+        with pytest.raises(UserError, match="sent by email"):
+            delete()
+    # all of it goes with the record, so that no later one can have its files
+    gone = env["ibx.task"].with_user(admin).create({"name": "Gone"})
+    scan = _file(env, admin, "scan.txt")
+    gone.files_add([scan.id])
+    gone.unlink()
+    assert not scan.exists()
+    # one that could not be sent has reached nobody
+    env["mail.message"].browse(sent).email_state = "failed"
+    task.message_delete(sent)
+    assert not offer.exists()
+
+
+def test_reading_a_thread_costs_the_same_with_many_files(env, users):
+    admin, _demo = users
+    task = env["ibx.task"].with_user(admin).create({"name": "Roof"})
+
+    def post(*names):
+        for name in names:
+            task.message_post(
+                name, message_type="note", attachment_ids=[_file(env, admin, name).id]
+            )
+        env.flush_all()
+        env.invalidate_all()
+
+    post("0.txt")
+    before = env.cr.query_count
+    task.message_fetch()
+    once = env.cr.query_count - before
+    post("1.txt", "2.txt", "3.txt")
+    with assert_query_count(env, once):
+        assert len(task.message_fetch()["files"]) == 4

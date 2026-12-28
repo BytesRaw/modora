@@ -49,6 +49,14 @@
   overflow-x: auto;
   scrollbar-width: none;
 }
+/* how many files there are: a number, not news */
+.md-chatter-modes .md-icon-btn-badge {
+  position: static;
+  margin-inline-start: 6px;
+  background: var(--md-fill);
+  box-shadow: none;
+  color: var(--md-text);
+}
 .md-chatter-modes::-webkit-scrollbar {
   display: none;
 }
@@ -57,12 +65,33 @@
     margin-inline: -8px;
     padding: 10px;
   }
+  /* the icon above its word, so that all of them fit */
+  .md-chatter-modes {
+    width: 100%;
+    border-radius: var(--md-radius-xl);
+  }
   .md-chatter-modes .md-icon-btn {
+    flex: 1 1 auto;
+    flex-direction: column;
+    gap: 2px;
+    justify-content: center;
+    height: 52px;
     padding: 0 4px;
     font-size: var(--md-text-xs);
   }
+  .md-chatter-modes .md-icon-btn .md-icon-btn-label {
+    width: auto;
+  }
   .md-chatter-modes .md-icon-btn-label > span {
-    padding-left: 3px;
+    padding-left: 0;
+  }
+  .md-chatter-modes .md-icon-btn-badge {
+    position: absolute;
+    top: 3px;
+    right: calc(50% - 25px);
+  }
+  .md-file-row-text small {
+    white-space: normal;
   }
 }
 
@@ -223,7 +252,87 @@
   gap: 2px;
 }
 
+/* ---------------------------------------------------------------- files of the record */
+.md-file-rows {
+  display: grid;
+  gap: 2px;
+  max-height: 420px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+.md-file-rows li {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+.md-file-row {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  min-height: 48px;
+  padding: 4px 8px;
+  border-radius: var(--md-radius);
+  color: inherit;
+  text-decoration: none;
+}
+.md-file-row:hover {
+  background: var(--md-fill);
+}
+.md-file-thumb {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  overflow: hidden;
+  border-radius: var(--md-radius-sm);
+  background: var(--md-fill);
+}
+.md-file-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.md-file-row-text {
+  display: grid;
+  min-width: 0;
+}
+.md-file-row-text > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.md-file-row-text strong {
+  font-weight: 600;
+}
+.md-file-row-text small,
+.md-record-files-none {
+  color: var(--md-muted);
+  font-size: var(--md-text-sm);
+}
+.md-record-files-none {
+  margin: 0;
+  padding: 8px;
+  text-align: center;
+}
+
 /* ---------------------------------------------------------------- messages */
+.md-message-delete {
+  align-self: center;
+  margin-block: -10px;
+  margin-inline-start: auto;
+  color: var(--md-muted);
+}
+.md-message-gone {
+  margin: 4px 0 0;
+  color: var(--md-muted);
+  font-style: italic;
+}
 .md-message {
   display: grid;
   grid-template-columns: 36px minmax(0, 1fr);

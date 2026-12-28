@@ -212,7 +212,7 @@ export function Tabs<T extends string>({ label, value, tabs, onChange, children,
 export interface ToggleBarProps<T extends string> {
   /** The accessible name of the bar (a toolbar). */
   label: string;
-  items: { value: T; label: string; icon: ComponentType<IconProps>; disabled?: boolean }[];
+  items: { value: T; label: string; icon: ComponentType<IconProps>; disabled?: boolean; badge?: number }[];
   /** The pressed item, or null. */
   value: T | null;
   /** Pressing the pressed item again gives null. */
@@ -257,6 +257,7 @@ export function ToggleBar<T extends string>({ label, items, value, onChange, exp
             expand={expand}
             pressed={pressed}
             disabled={item.disabled}
+            badge={item.badge || null}
             tabIndex={focusable ? 0 : -1}
             onClick={() => onChange(pressed ? null : item.value)}
           />

@@ -52,9 +52,17 @@ class MailMessage(models.Model):
     email_state = fields.Selection(EMAIL_STATES, string="Email")
     email_error = fields.Text(readonly=True)
     message_id = fields.Char(string="Message-ID", readonly=True, copy=False, index=True)
+    deleted_date = fields.Datetime("Deleted", readonly=True, copy=False,
+                                   help="When its author took it back: only its place stays.")  # fmt: skip
     change_ids = fields.One2many("mail.message.change", "message_id", string="Changes")
 
     _thread_idx = models.Index("res_model", "res_id")
+
+    @api.private
+    def _emailed(self) -> bool:
+        """Whether others have the message by email, or are about to."""
+        self.ensure_one()
+        return self.message_type == "email" or self.email_state in ("outgoing", "sent")
 
     def _compute_display_name(self) -> None:
         for message in self:
@@ -204,7 +212,8 @@ class MailMessage(models.Model):
                              ui.field("record_name"), ui.field("message_type"), name="message"),
                     ui.group(ui.field("date"), ui.field("author_id"), ui.field("email_from"),
                              ui.field("email_to"), ui.field("email_state"),
-                             ui.field("message_id"), name="email"),
+                             ui.field("message_id"),
+                             ui.field("deleted_date", invisible="not deleted_date"), name="email"),
                 ),
                 ui.notebook(
                     ui.page("Body", ui.field("body", nolabel=True), name="body"),

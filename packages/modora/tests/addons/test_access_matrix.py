@@ -306,6 +306,12 @@ REVIEWED: dict[str, str] = {
     "as the caller first (administrators only)",
     "addons/mail/models/thread.py:MailThread.message_fetch": "check_access('read') on the "
     "record first",
+    "addons/mail/models/thread.py:MailThread.files_add": "check_access('write') on the record "
+    "first; only files the caller uploaded",
+    "addons/mail/models/thread.py:MailThread.file_delete": "check_access('read') on the record "
+    "first; only files of it the caller added (administrators: all)",
+    "addons/mail/models/thread.py:MailThread.message_delete": "check_access('read') on the "
+    "record first; only messages of it the caller wrote (administrators: all)",
     "addons/mail/models/thread.py:MailThread.message_post_with_template": "check_access"
     "('read') on the records and the template first",
     "addons/mail/models/thread.py:MailThread.message_unfollow": "the caller's own contact; "

@@ -152,11 +152,18 @@ public APIs and a patch version (0.x.y) only fixes bugs.
 - The link button of formatted text asks in a dialog of the client instead of the browser's own: the
   address and the text of the link. In a link it changes or removes it, and `example.com` or an
   email address is enough.
+- **Files of a record**: *Files* in the chatter lists all of them, from messages, emails and people,
+  and adds some without a message (`files_add`).
+- **Deleting in the chatter**: a file by who added it, and a note, or a message that was not emailed,
+  by its author; administrators delete anybody's (`file_delete`, `message_delete`). Its place in the
+  thread stays. Emails with their files, and logged changes, are never deleted from there.
 
 ### Fixed
 - The links to the sections of the settings page opened the page anew, at its top and without what
   had been typed. They now go to the section.
 - `message_post` accepted a file that another user had uploaded and not sent; it is refused.
+- The files of messages stayed behind when their record was deleted; on SQLite, which gives ids again,
+  a new record could get them. They are deleted with it.
 - On phones, lists with totals showed only the boxes to select records. Their cards show all fields
   again, numbers and dates with the name of their column, and the totals below them.
 - The first live message after a server started, or after it lost its connection to PostgreSQL,

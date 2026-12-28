@@ -334,9 +334,13 @@ export function FileViewer({ files, index, onIndex }: FileViewerProps) {
 }
 
 /** The links of some files that belong together, and the viewer they open. */
-export function FileLinks({ files, className, children }: {
+export function FileLinks({ files, className, label, beside, children }: {
   files: (ViewedFile & { id: number })[];
   className?: string;
+  /** The name of the list, with `beside`. */
+  label?: string;
+  /** What stands beside a file's link: the files are then rows of a list. */
+  beside?: (file: ViewedFile & { id: number }) => ReactNode;
   /** What a file's link shows, and its class. */
   children: (file: ViewedFile & { id: number }) => { className?: string; content: ReactNode };
 }) {
@@ -347,23 +351,40 @@ export function FileLinks({ files, className, children }: {
     event.preventDefault();
     setShown(showable.findIndex((file) => file.id === id));
   };
+  const link = (file: ViewedFile & { id: number }) => {
+    const { className: own, content } = children(file);
+    // a PDF this page cannot show: the browser can, in a tab
+    const elsewhere = file.type === "application/pdf";
+    return fileKind(file) || elsewhere ? (
+      <a key={file.id} data-file href={file.src} target="_blank" rel="noopener" className={cx(own)} onClick={fileKind(file) ? (event) => open(event, file.id) : undefined}>
+        {content}
+      </a>
+    ) : (
+      <a key={file.id} data-file href={file.download} className={cx(own)}>
+        {content}
+      </a>
+    );
+  };
+  const viewer = <FileViewer files={showable} index={shown} onIndex={setShown} />;
+  if (beside) {
+    return (
+      <>
+        <ul className={className} aria-label={label}>
+          {files.map((file) => (
+            <li key={file.id}>
+              {link(file)}
+              {beside(file)}
+            </li>
+          ))}
+        </ul>
+        {viewer}
+      </>
+    );
+  }
   return (
     <div className={className}>
-      {files.map((file) => {
-        const { className: own, content } = children(file);
-        // a PDF this page cannot show: the browser can, in a tab
-        const elsewhere = file.type === "application/pdf";
-        return fileKind(file) || elsewhere ? (
-          <a key={file.id} data-file href={file.src} target="_blank" rel="noopener" className={cx(own)} onClick={fileKind(file) ? (event) => open(event, file.id) : undefined}>
-            {content}
-          </a>
-        ) : (
-          <a key={file.id} data-file href={file.download} className={cx(own)}>
-            {content}
-          </a>
-        );
-      })}
-      <FileViewer files={showable} index={shown} onIndex={setShown} />
+      {files.map(link)}
+      {viewer}
     </div>
   );
 }

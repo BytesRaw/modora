@@ -687,7 +687,7 @@ def _read_messages(env: Any, arguments: dict[str, Any]) -> Any:
              **({"changes": changes} if (changes := [
                  {"field": c["label"], "from": c["old"], "to": c["new"]} for c in m["changes"]
                  if not hidden(model._fields[c["field"]])]) else {})}
-            for m in reversed(found["messages"])
+            for m in reversed(found["messages"]) if not m["deleted"]
         ],
         "followers": [f["name"] for f in found["followers"]],
         "activities": [{k: a[k] for k in ("id", "summary", "date_deadline", "user", "state")}

@@ -437,6 +437,11 @@ def _old_name(names: dict[str, Any], _patch: Any) -> None:
     names["env"].cr.execute(sql("ALTER TABLE library_book ADD COLUMN name VARCHAR"))
 
 
+def _files_and_a_note(names: dict[str, Any], _monkeypatch: Any) -> None:
+    names["scan"] = names["env"]["sys.attachment"].create({"name": "scan.txt", "content": b"x"})
+    names["note_id"] = names["loan"].message_post("Wrong loan", message_type="note")
+
+
 Check = Callable[[dict[str, Any]], Any]
 #: ``example: (what it needs, what is true afterwards)``.
 STATEMENTS: dict[str, tuple[Callable[[dict[str, Any], Any], None] | None, Check]] = {
@@ -473,6 +478,9 @@ STATEMENTS: dict[str, tuple[Callable[[dict[str, Any], Any], None] | None, Check]
     "services.md: with_delay()": (
         None, lambda n: n["env"]["sys.job"].search([("name", "=", "Overdue reminders")])),
     "services.md: schedule_standard": (None, lambda n: n["due"] and n["spent"] > 0),
+    "services.md: loan.files_add(": (
+        _files_and_a_note, lambda n: not n["scan"].exists()
+        and n["env"]["mail.message"].browse(n["note_id"]).deleted_date),
     "services.md: message_post_with_template": (
         None, lambda n: n["env"]["mail.activity"].search([("summary", "=", "Call the member")])),
     "services.md: \"new_char\", \"=\", \"late\"": (None, lambda n: True),

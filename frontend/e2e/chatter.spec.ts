@@ -135,6 +135,66 @@ test("files go with a message and with a note", async ({ page }) => {
   }
 });
 
+test("files are added to the record without a message, and one's own files and notes deleted", async ({ page }) => {
+  await login(page);
+  const remove = await openContact(page, `Record files ${Date.now().toString(36)}`);
+  try {
+    const modes = page.getByRole("toolbar", { name: "Write" });
+    await modes.getByRole("button", { name: "Files" }).click();
+    const files = page.getByRole("group", { name: "Files" });
+    await expect(files).toContainText("No files yet");
+    await files.getByLabel("Files to add").setInputFiles([
+      { name: "roof.png", mimeType: "image/png", buffer: await page.screenshot() },
+      { name: "contract.txt", mimeType: "text/plain", buffer: Buffer.from("signed") },
+    ]);
+    const rows = files.getByRole("listitem");
+    await expect(rows).toHaveCount(2);
+    await expect(modes.getByRole("button", { name: "Files" })).toContainText("2");
+    await expect(rows.filter({ hasText: "contract.txt" })).toContainText("Administrator");
+    await expect(page.locator(".md-message")).toHaveCount(0); // nothing is posted
+    if (process.env.MODORA_SHOTS) await page.getByRole("region", { name: "Discussion" }).screenshot({ path: `${process.env.MODORA_SHOTS}/files.png` });
+    await rows.getByRole("link", { name: /contract\.txt/ }).click();
+    await expect(page.getByRole("dialog").locator("pre")).toHaveText("signed");
+    await page.keyboard.press("Escape");
+
+    await rows.getByRole("button", { name: "Delete contract.txt" }).click();
+    const question = page.getByRole("alertdialog");
+    if (process.env.MODORA_SHOTS) await page.screenshot({ path: `${process.env.MODORA_SHOTS}/files-delete.png` });
+    await question.getByRole("button", { name: "Cancel" }).click();
+    await expect(rows).toHaveCount(2);
+    await rows.getByRole("button", { name: "Delete contract.txt" }).click();
+    await question.getByRole("button", { name: "Delete", exact: true }).click();
+    await expect(rows).toHaveCount(1);
+
+    // a note with a file: both are among the record's, and both go
+    await modes.getByRole("button", { name: "Log note" }).click();
+    await page.getByLabel("Files to keep").setInputFiles({ name: "wrong.txt", mimeType: "text/plain", buffer: Buffer.from("x") });
+    await page.getByRole("textbox", { name: "Note" }).fill("Not for this order");
+    await page.getByRole("button", { name: "Log", exact: true }).click();
+    const note = page.locator(".md-message-note");
+    await expect(note).toContainText("wrong.txt");
+    await expect(modes.getByRole("button", { name: "Files" })).toContainText("2");
+    await note.getByRole("button", { name: "Delete note" }).click();
+    await question.getByRole("button", { name: "Delete", exact: true }).click();
+    await expect(note).toContainText("Note deleted");
+    await expect(note).not.toContainText("Not for this order");
+    await expect(note.getByRole("button", { name: "Delete note" })).toHaveCount(0);
+    await expect(modes.getByRole("button", { name: "Files" })).toContainText("1");
+    // on a phone every button of the bar is in sight
+    await modes.getByRole("button", { name: "Files" }).click();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await modes.evaluate((bar) => bar.scrollIntoView({ block: "center" })); // the page, not the bar
+    await expect(modes.getByRole("button", { name: "Files" })).toBeInViewport({ ratio: 1 });
+    await expect.poll(() => modes.evaluate((bar) => bar.scrollWidth - bar.clientWidth)).toBe(0);
+    if (process.env.MODORA_SHOTS) {
+      await page.waitForTimeout(500);
+      await page.getByRole("region", { name: "Discussion" }).screenshot({ path: `${process.env.MODORA_SHOTS}/files-phone.png` });
+    }
+  } finally {
+    await remove();
+  }
+});
+
 test("the chatter by keyboard alone", async ({ page }) => {
   await login(page);
   const remove = await openContact(page, `Chatter keys ${Date.now().toString(36)}`);
@@ -197,7 +257,7 @@ test("the chatter by keyboard alone", async ({ page }) => {
 test.describe("touch", () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
-  test("the chatter by touch on a phone: words always show, 44 px high", async ({ page }) => {
+  test("the chatter by touch on a phone: words always show, at least 44 px high", async ({ page }) => {
     await login(page);
     const remove = await openContact(page, `Chatter touch ${Date.now().toString(36)}`);
     try {
@@ -207,7 +267,7 @@ test.describe("touch", () => {
       // below the sheet and without hover: the text shows, the height stays 44 px
       await expect(send).toContainText("Send message");
       expect(await send.locator(".md-icon-btn-label").evaluate((el) => el.getBoundingClientRect().width)).toBeGreaterThan(40);
-      expect((await send.boundingBox())?.height).toBe(44);
+      expect((await send.boundingBox())?.height).toBeGreaterThanOrEqual(44);
 
       await send.tap();
       await page.getByRole("textbox", { name: "Message" }).fill("Tapped message");

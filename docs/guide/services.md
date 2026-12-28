@@ -626,6 +626,15 @@ loan.activity_schedule("Call the member", "2027-01-15")                 # a to-d
 (`POST /web/upload`), which become files of the record, or files of records they may read. The
 composer of the chatter has a button for it, and takes files that are dropped or pasted.
 
+```python
+loan.files_add([scan.id])        # files of the record without a message (takes write access)
+loan.file_delete(scan.id)        # who added it, or an administrator
+loan.message_delete(note_id)     # its author, or an administrator; "Note deleted" stays
+```
+
+What went by email stays, with its files, and so do the logged changes: they are the history of
+the record.
+
 Followers are `contact.contact` records. A message (`comment`) is emailed to the followers
 with an address and to its `recipient_ids`; a `note` is never emailed. Emails are sent by a
 job (queue `mail`) after the transaction commits, and retried on failure.
