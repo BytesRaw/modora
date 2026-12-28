@@ -13,6 +13,7 @@ import {
   findMenuPath,
   firstActionMenu,
   formatSteps,
+  keepTimeZone,
   loadAction,
   loadMenus,
   loadSession,
@@ -162,7 +163,7 @@ export function App() {
       rememberScreensOf(`${connection.database ?? ""}:${info.uid}`);
       applyTheme(info.theme ?? "system");
       applyGlass(info.glass ?? "clear");
-      await loadAssets(info);
+      [info] = await Promise.all([keepTimeZone(info), loadAssets(info)]);
     }
     setSession(info);
     if (info) keepDevice(info).catch(() => undefined); // it is tried again at the next start

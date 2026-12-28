@@ -16,7 +16,6 @@ RECORDS = [
         "user_root",
         "auth.user",
         lang="en_US",
-        tz="UTC",
         company_id=ref("main_company"),
         company_ids=[Command.set([ref("main_company")])],
         group_ids=[Command.set([ref("group_admin")])],

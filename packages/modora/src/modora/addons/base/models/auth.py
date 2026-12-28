@@ -193,7 +193,11 @@ class AuthUser(models.Model):
     email = fields.Char()
     active = fields.Boolean(default=True)
     lang = fields.Char(default="en_US", help="Language code of an active sys.lang record.")
-    tz = fields.Char(string="Timezone", default="UTC", help="IANA timezone, e.g. Europe/Paris.")
+    tz = fields.Char(
+        string="Timezone",
+        help="IANA timezone, e.g. Europe/Paris. Empty: that of the browser the user signs in "
+        "with next; UTC until then.",
+    )
     theme = fields.Selection(
         [("system", "System"), ("light", "Light"), ("dark", "Dark")],
         default="system",

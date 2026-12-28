@@ -55,6 +55,7 @@ def session_info() -> dict[str, Any]:
         "glass": user.glass or "clear",
         "lang": env.context.get("lang"),
         "tz": env.context.get("tz"),
+        "tz_known": bool(user.tz),  # else the client saves that of the browser
         "db": request.db,
         "is_admin": user.has_group("base.group_admin"),
         "company_id": current.id if current else None,

@@ -197,6 +197,8 @@ def test_change_password_ends_other_sessions(server, login, env, rpc):
 
 def test_update_preferences(client, login, env, rpc):
     login(client, "demo", "demo")  # a plain user: may read users, not write them
+    info = client.get("/web/session/info").json()
+    assert (info["tz"], info["tz_known"]) == ("UTC", False)  # the client saves the browser's
     denied = client.post("/rpc/auth.user/write", json={
         "ids": [env.ref("base.user_demo").id], "args": [{"name": "Nope"}]})  # fmt: skip
     assert denied.status_code == 403
@@ -206,6 +208,7 @@ def test_update_preferences(client, login, env, rpc):
     info = client.get("/web/session/info").json()
     assert (info["name"], info["email"], info["theme"]) == ("Demo User", "demo@example.com", "dark")
     assert info["glass"] == "tinted"
+    assert (info["tz"], info["tz_known"]) == ("Asia/Dubai", True)
     # other fields of the own record, and other users, stay out of reach
     refused = client.post(
         "/rpc/auth.user/update_preferences", json={"args": [{"login": "root", "name": "x"}]}

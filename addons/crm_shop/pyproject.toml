@@ -1,6 +1,6 @@
 [project]
 name = "modora-crm-shop"
-version = "0.2.0"
+version = "0.3.0"
 description = "Quotations and orders of the shop from the deals of the CRM"
 readme = "README.md"
 requires-python = ">=3.13"

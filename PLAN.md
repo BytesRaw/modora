@@ -21,7 +21,7 @@ Release 0.2 is complete: `modora` 0.2.0 is on PyPI and the container image is at
 | **P21** Phones | Layouts for phones, an installable app, push notifications | M16 | done |
 | **P22** Studio | Buttons and actions, the views of lines, more kinds of screens | M17 | done |
 | **P23** Calls | Audio, video and screen sharing between a few people | M18 | done |
-| **P24** Release 0.3 | Upgrades from 0.2, guides, the release | M19 | todo |
+| **P24** Release 0.3 | Upgrades from 0.2, guides, the release | M19 | in progress |
 
 The phases are done in this order: phones (P21) and the studio (P22) build on the views of lines (P19), and calls (P23) ring through the push notifications of P21. If the release grows too large, P23 is the phase that moves to 0.4: nothing after it depends on it.
 
@@ -78,10 +78,10 @@ One-to-one and small group calls, directly between browsers (WebRTC), started th
 - [x] **P23.6 Beside the work, and documentation.** *Call* on contacts who are users and *Join* on meetings of the agenda; the operator's guide for the relay, a check in Settings that says whether calls will connect, and a guide for users. *Done when:* the check finds a missing or wrong relay, and a meeting's call opens from its reminder. **→ M18**
 
 ### P24: Release 0.3 (Milestone M19)
-- [ ] **P24.1** Upgrades: a 0.2 database (contacts, CRM, Discuss, studio changes, files) upgrades to 0.3 with `modora module upgrade`, checked record by record in CI on both databases, like P15.2.
-- [ ] **P24.2** For authors of addons: what changed for them, tried on the example addons; anything removed warned in 0.2 or has an entry in the upgrade notes. *Done when:* the example addons written for 0.2 install on 0.3 unchanged, or the notes say what to change.
-- [ ] **P24.3** Guides checked from start to end, with new pictures, and a security review of what is new: buttons made in the studio, signed file addresses, push, calls, metrics. *Done when:* the findings are fixed or listed in the release notes.
-- [ ] **P24.4** Release `modora` 0.3.0 to PyPI and the container image. **→ M19**
+- [x] **P24.1** Upgrades: a 0.2 database (contacts, CRM, Discuss, studio changes, files) upgrades to 0.3 with `modora module upgrade`, checked record by record in CI on both databases, like P15.2.
+- [x] **P24.2** For authors of addons: what changed for them, tried on the example addons; anything removed warned in 0.2 or has an entry in the upgrade notes. *Done when:* the example addons written for 0.2 install on 0.3 unchanged, or the notes say what to change.
+- [x] **P24.3** Guides checked from start to end, with new pictures, and a security review of what is new: buttons made in the studio, signed file addresses, push, calls, metrics. *Done when:* the findings are fixed or listed in the release notes.
+- [~] **P24.4** Release `modora` 0.3.0 to PyPI and the container image. (Prepared: version, changelog, upgrade notes; the wheel and the image are built and checked. Left: publish the GitHub release `v0.3.0`.) **→ M19**
 
 ## Done
 

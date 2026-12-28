@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 {
     "name": "CRM",
-    "version": "0.2.1",
+    "version": "0.3.0",
     "summary": "Deals from first contact to close, in pipelines of your own: what they are worth, "
     "what comes next, who works on them and how they are won",
     "category": "Sales",

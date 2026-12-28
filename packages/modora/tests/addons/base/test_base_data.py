@@ -25,7 +25,7 @@ def test_root_admin_and_demo_users(env):
         assert user.company_id == company
         assert company in user.company_ids
         assert user.lang == "en_US"
-        assert user.tz == "UTC"
+        assert not user.tz  # that of the browser, from the first sign-in
 
 
 def test_core_groups_and_implied_groups(env):

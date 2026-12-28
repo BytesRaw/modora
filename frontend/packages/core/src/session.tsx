@@ -21,6 +21,8 @@ export interface SessionInfo {
   glass?: Glass;
   lang: string | null;
   tz: string | null;
+  /** Whether the user has a time zone; `tz` is UTC without one. */
+  tz_known?: boolean;
   db: string | null;
   is_admin: boolean;
   /** With the studio module: whether the user may change screens for everyone. */
@@ -254,6 +256,22 @@ export interface Preferences {
  * when the page is left right after the choice. */
 export function updatePreferences(values: Preferences): Promise<boolean> {
   return call<boolean>("auth.user", "update_preferences", { args: [values], keepalive: true });
+}
+
+/** Give a user without a time zone that of this browser: PDFs, emails and "today" go by it, as the
+ * times on the screen do. One that was chosen stays. Returns the session to start with. */
+export async function keepTimeZone(info: SessionInfo): Promise<SessionInfo> {
+  if (info.tz_known !== false) return info;
+  const tz = new Intl.DateTimeFormat().resolvedOptions().timeZone;
+  if (!tz) return info;
+  try {
+    await updatePreferences({ tz });
+  } catch {
+    return info; // a zone the server does not know: UTC, as before
+  }
+  const known = { ...info, tz, tz_known: true };
+  applySession(known);
+  return known;
 }
 
 /** Change the current user's password; the user's other sessions end. */

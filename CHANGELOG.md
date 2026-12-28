@@ -6,6 +6,37 @@ public APIs and a patch version (0.x.y) only fixes bugs.
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-28
+
+Comfortable every day, on any screen and on more than one server: lines of a record as lists, boards
+and forms, an app for phones and computers with notifications, buttons and more kinds of screens
+made in the browser, calls, and several servers for many people.
+
+**Upgrading from 0.2:** back up, install 0.3, look at `modora module upgrade --dry-run`, run
+`modora module upgrade`, restart. Servers answer 503 until the upgrade ran. Upgrading from 0.1 works
+the same way. Worth knowing:
+
+- Modules written for 0.2 install unchanged. Add `"modora": ">=0.3"` to the manifest of one that
+  uses what is new here.
+- A One2many field without a view shows its lines, where it showed their number, and a Many2many
+  field with a list and no `widget` shows that list, where it showed tags (`widget="many2many_tags"`).
+- A list of lines without `editable` opens a line in its form. Add `editable="bottom"` to edit in
+  place.
+- An action cannot have `client`, `export`, `hooks`, `personal-data` or `ready` as its path.
+- Code that calls another service while it holds a database connection fails in tests that use
+  Modora's fixtures (`ConnectionHeld`): make the call inside `with cr.outside():`.
+- `message_post` refuses files that another user uploaded.
+- The upgrade clears the closing date of open deals, and the time zone of users who have UTC: they
+  get that of their browser at the next visit. Who wants UTC chooses it in the profile again.
+- The password of a user in a data file is used to create them, no longer at upgrades.
+- Files other than pictures, sound, films, PDFs, JSON and plain texts download instead of opening in
+  the browser.
+
+### Security
+- A file whose type was written in a certain way (`text/html,`) opened in the browser as a page of
+  Modora, so a user could run a script as whoever opened it. The types that open in the browser are
+  now a list of harmless ones; every other file downloads. 0.2 has the same fault.
+
 ### Added
 - **Views of lines by name** (P19.2): a One2many or Many2many field can use views that exist
   (`views={"list": "shop.line_list"}`) beside those written in place, and `mode="list,kanban"` says
@@ -102,6 +133,14 @@ public APIs and a patch version (0.x.y) only fixes bugs.
 - **Larger pictures and texts** in the file viewer: with the wheel at the pointer (Ctrl and the wheel
   over a text), two fingers, buttons, or `+`, `-` and `0`; a large picture is moved by dragging or
   with the arrow keys. CSV files show as tables, and more kinds of plain text open.
+- **Files of a record**: *Files* in the chatter lists all of them, from messages, emails and people,
+  and adds some without a message (`files_add`).
+- **Deleting in the chatter**: a file by who added it, and a note, or a message that was not emailed,
+  by its author; administrators delete anybody's (`file_delete`, `message_delete`). Its place in the
+  thread stays. Emails with their files, and logged changes, are never deleted from there.
+- **The time zone of the browser**: a user without a time zone gets that of the browser they sign in
+  with, so PDFs, emails, quiet hours and "today" agree with the times on the screen. It was UTC until
+  somebody changed it in their profile.
 
 ### Changed
 - `modora` depends on `cryptography`, for the notifications on devices.
@@ -152,11 +191,6 @@ public APIs and a patch version (0.x.y) only fixes bugs.
 - The link button of formatted text asks in a dialog of the client instead of the browser's own: the
   address and the text of the link. In a link it changes or removes it, and `example.com` or an
   email address is enough.
-- **Files of a record**: *Files* in the chatter lists all of them, from messages, emails and people,
-  and adds some without a message (`files_add`).
-- **Deleting in the chatter**: a file by who added it, and a note, or a message that was not emailed,
-  by its author; administrators delete anybody's (`file_delete`, `message_delete`). Its place in the
-  thread stays. Emails with their files, and logged changes, are never deleted from there.
 
 ### Fixed
 - The links to the sections of the settings page opened the page anew, at its top and without what
@@ -781,6 +815,7 @@ First public release: the framework and its built-in addons in one package.
   `config`.
 - **Databases:** PostgreSQL in production, SQLite for development and tests.
 
-[Unreleased]: https://github.com/BytesRaw/modora/compare/v0.2.0...main
+[Unreleased]: https://github.com/BytesRaw/modora/compare/v0.3.0...main
+[0.3.0]: https://github.com/BytesRaw/modora/releases/tag/v0.3.0
 [0.2.0]: https://github.com/BytesRaw/modora/releases/tag/v0.2.0
 [0.1.0]: https://github.com/BytesRaw/modora/releases/tag/v0.1.0

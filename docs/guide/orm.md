@@ -112,7 +112,7 @@ rejects a row, the `message` is raised as a `ValidationError`.
 | `Float(digits=None)` | `float` | `digits=(16, 2)` stores an exact `NUMERIC(16, 2)` |
 | `Monetary(currency_field="currency_id")` | `float` | An amount, stored as `NUMERIC` and [rounded to its currency](#amounts) |
 | `Boolean` | `bool` | |
-| `Date`, `Datetime` | `date`, `datetime` | Datetimes are naive UTC |
+| `Date`, `Datetime` | `date`, `datetime` | Datetimes are naive UTC; screens show them in the time of the browser, PDFs and emails in the time zone of the user |
 | `Selection(selection)` | `str` | `[(key, label), …]`, or the name of a method returning them |
 | `Json` | any JSON value; empty is `None` | `jsonb` on PostgreSQL |
 | `Binary(attachment=False)` | `bytes` | With `attachment=True` the bytes live in the file store, not in the table |

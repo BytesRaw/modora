@@ -1,6 +1,6 @@
 [project]
 name = "modora-widget-example"
-version = "0.2.0"
+version = "0.3.0"
 description = "Example addon: a field widget shipped as a prebuilt module (no core rebuild)"
 readme = "README.md"
 requires-python = ">=3.13"

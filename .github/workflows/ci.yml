@@ -71,11 +71,15 @@ jobs:
           echo "MODORA_TEST_S3_URL=http://modora:modora-secret@127.0.0.1:8333" >> "$GITHUB_ENV"
       - run: uv run --frozen --no-sync pytest -n auto --cov --cov-report=term
 
-  # A database of the last release (PyPI) with contacts, messages, files and orders upgrades to
-  # this version and keeps every record.
+  # A database of each earlier release (PyPI) with contacts, deals, chats, files, orders and screens
+  # changed in the studio upgrades to this version and keeps every record.
   upgrade:
-    name: upgrade a 0.1 database (SQLite, PostgreSQL)
+    name: upgrade a ${{ matrix.release }} database (SQLite, PostgreSQL)
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        release: ["0.1.0", "0.2.0"]
     services:
       postgres:
         image: postgres:16
@@ -91,10 +95,10 @@ jobs:
       - uses: astral-sh/setup-uv@v10.4.0
         with:
           python-version: "3.14"
-      - run: git fetch --depth 1 origin tag v0.1.0
+      - run: git fetch --depth 1 origin tag v${{ matrix.release }}
       - run: uv sync --frozen
-      - run: uv run --frozen python tools/upgrade_check.py
-      - run: uv run --frozen python tools/upgrade_check.py --pg-url postgresql://modora:modora@localhost:5432/modora_test
+      - run: uv run --frozen python tools/upgrade_check.py --from ${{ matrix.release }}
+      - run: uv run --frozen python tools/upgrade_check.py --from ${{ matrix.release }} --pg-url postgresql://modora:modora@localhost:5432/modora_test
 
   frontend:
     name: web client (types, unit tests, build)

@@ -6,8 +6,8 @@ PostgreSQL in a second container, it is a complete installation.
 ## The image
 
 ```text
-ghcr.io/bytesraw/modora:0.2.0     a release
-ghcr.io/bytesraw/modora:0.2       the latest release of a minor series
+ghcr.io/bytesraw/modora:0.3.0     a release
+ghcr.io/bytesraw/modora:0.3       the latest release of a minor series
 ghcr.io/bytesraw/modora:latest    the latest release
 ```
 
@@ -166,7 +166,7 @@ command); `run --rm web …` starts a new container from the `web` service with 
 Modules packaged as distributions go into an image of your own built on Modora's:
 
 ```dockerfile
-FROM ghcr.io/bytesraw/modora:0.2
+FROM ghcr.io/bytesraw/modora:0.3
 USER root
 RUN pip install --no-cache-dir "modora-acme-library==1.4.2"
 # or from the source folders next to this Dockerfile:

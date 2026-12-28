@@ -134,3 +134,22 @@ test("a passkey signs in", async ({ browser, baseURL }) => {
   await page.getByRole("button", { name: "Sign in with a passkey" }).click();
   await expect(page.locator(".md-user-name")).toHaveText("Pia Passkey");
 });
+
+test("the time zone is that of the browser signed in with first", async ({ browser }) => {
+  const link = await invite(await browser.newContext(), "tara", "Tara Zone");
+  const zoneOf = async (page: Page) => (await (await page.request.get("/web/session/info")).json()).tz;
+
+  const page = await (await browser.newContext({ timezoneId: "Asia/Dubai" })).newPage();
+  await page.goto(link);
+  await page.getByLabel("New password", { exact: true }).fill("tara-pass-1");
+  await page.getByLabel("Confirm password").fill("tara-pass-1");
+  await page.getByRole("button", { name: "Set password and sign in" }).click();
+  await expect(page.locator(".md-navbar")).toBeVisible();
+  expect(await zoneOf(page)).toBe("Asia/Dubai");
+
+  // away from home: the zone stays the user's own
+  const away = await (await browser.newContext({ timezoneId: "America/New_York" })).newPage();
+  await login(away, "tara", "tara-pass-1");
+  await expect(away.locator(".md-navbar")).toBeVisible();
+  expect(await zoneOf(away)).toBe("Asia/Dubai");
+});
