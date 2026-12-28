@@ -224,6 +224,41 @@ jobs:
           path: frontend/test-results
           retention-days: 7
 
+  service:
+    name: modora service (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    needs: frontend
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.0
+      - uses: actions/download-artifact@v8
+        with:
+          name: web-client
+          path: packages/modora/src/modora/addons/web/static/dist
+      - run: uv build --package modora --wheel -o wheel
+      # an environment every account may read, with a Python outside of home folders
+      - name: install, end, restart and remove the services (Linux, macOS)
+        if: runner.os != 'Windows'
+        run: |
+          sudo env PATH="$PATH" UV_PYTHON_INSTALL_DIR=/opt/python uv venv --managed-python --python 3.14 /opt/modora
+          sudo env PATH="$PATH" VIRTUAL_ENV=/opt/modora uv pip install wheel/*.whl
+          sudo env GITHUB_ACTIONS=true /opt/modora/bin/python tools/service_check.py /opt/modora-check
+      - name: install, end, restart and remove the services (Windows)
+        if: runner.os == 'Windows'
+        shell: bash
+        env:
+          UV_PYTHON_INSTALL_DIR: C:\python-modora
+          VIRTUAL_ENV: C:\modora
+        run: |
+          uv venv --managed-python --python 3.14 'C:\modora'
+          uv pip install wheel/*.whl
+          /c/modora/Scripts/python.exe tools/service_check.py 'C:\modora-check'
+
   calls:
     name: a call of four people for ten minutes
     runs-on: ubuntu-latest

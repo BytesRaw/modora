@@ -10,7 +10,7 @@ database.
                                                                                      └──► file store (data_dir)
 ```
 
-This page installs Modora in a Python environment managed by systemd. To run it in
+This page installs Modora in a Python environment, as a service of the system. To run it in
 containers instead, see [Docker](docker.md): the configuration and sizing advice below applies
 to both.
 
@@ -177,43 +177,48 @@ databases on one server (4 threads, the usual apps): a job waits 1.3 to 1.9 seco
 300 in another database, loading its own database included; a round of hourly actions takes 75
 seconds; and the process takes 380 MB at most, about 0.9 MB of it for each database without work.
 
-### systemd
+### As a service
 
-```ini
-# /etc/systemd/system/modora-acme.service
-[Unit]
-Description=Modora (acme): HTTP
-After=network-online.target postgresql.service
+`modora service` runs the web server and the job workers as services of the system: systemd on
+Linux, launchd on macOS, Windows services. They start with the machine and again when they fail.
 
-[Service]
-User=modora
-Environment=MODORA_CONFIG=/etc/modora/acme.conf
-WorkingDirectory=/opt/acme
-ExecStart=/opt/acme/.venv/bin/modora run
-Restart=always
-
-[Install]
-WantedBy=multi-user.target
+```bash
+sudo /opt/acme/.venv/bin/modora -c /etc/modora/acme.conf service install --name acme
 ```
 
-```ini
-# /etc/systemd/system/modora-acme-jobs.service
-[Unit]
-Description=Modora (acme): jobs
-After=network-online.target postgresql.service
+installs and starts two services, `modora-acme` and `modora-acme-jobs` (without `--name`:
+`modora` and `modora-jobs`). `--print` shows what would be written and changes nothing; `--jobs N`
+sets the job worker threads (2; `--jobs 0`, or `job_workers` in the configuration, leaves that
+service out). Everything else comes from the configuration file: settings in `MODORA_*` variables of
+your terminal are not part of the services. Run `install` again for a changed option, `restart` after a
+change of the configuration or an upgrade.
 
-[Service]
-User=modora
-Environment=MODORA_CONFIG=/etc/modora/acme.conf
-WorkingDirectory=/opt/acme
-ExecStart=/opt/acme/.venv/bin/modora jobs --concurrency 4
-Restart=always
-
-[Install]
-WantedBy=multi-user.target
+```bash
+modora service status --name acme      # exit status 3 when one does not run
+sudo modora service restart --name acme
+modora service logs --name acme -f
+sudo modora service uninstall --name acme
 ```
 
-Logs go to standard error, so `journalctl -u modora-acme` shows them.
+**The account.** Services never run as root.
+
+| System | Account | Logs |
+|---|---|---|
+| Linux | `modora`, made when it is missing, or `--run-as` | the journal |
+| macOS | who runs `sudo`, or `--run-as` | `/Library/Logs/Modora/<service>.log` |
+| Windows | one of its own for each service, `NT SERVICE\<service>`, which is given just the files it needs | `<data_dir>\logs\<service>.log`, at most 60 MB |
+
+On Linux and macOS it has to be able to read the environment, the Python below it, the configuration
+and the addons, and to write `data_dir` (which is made for it when missing). `install` checks that
+first and says what is wrong. Python in a home folder is the usual obstacle; with uv, install it
+elsewhere: `sudo UV_PYTHON_INSTALL_DIR=/opt/python uv sync`. On Windows, use a terminal opened with
+*Run as administrator*.
+
+**Without sudo**, on Linux and macOS, the services belong to you and run as you: good for a trial or a
+server where you have no other rights. On Linux they also run while you are signed out, if the system
+allows it (`loginctl enable-linger`); on macOS only while you are signed in.
+
+A service that you wrote yourself is never changed or removed: choose another `--name`.
 
 ## Production configuration
 
@@ -588,8 +593,8 @@ another server: nothing has to stick. It should
 
 Set `stop_delay` to a little more than twice the interval of these questions (5 seconds with one
 every 2): a server that is told to stop says so at `/web/ready` and serves on for that long, so no
-request reaches it when it closes. With systemd, add `KillMode=mixed` to the service, which leaves
-stopping the worker processes to Modora.
+request reaches it when it closes. (In a systemd unit of your own, set `KillMode=mixed`, which leaves
+stopping the worker processes to Modora; those of [`modora service`](#as-a-service) have it.)
 
 [`docker/Caddyfile`](https://github.com/BytesRaw/modora/blob/main/docker/Caddyfile) does both, and
 [Docker](docker.md#several-web-servers) shows the whole setup in one file.

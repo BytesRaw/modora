@@ -17,6 +17,7 @@ import typer
 from sqlalchemy.exc import SQLAlchemyError
 
 from modora import __version__
+from modora.cli.service import service_app
 from modora.config import OPTIONS, Config, ConfigError
 from modora.log import setup_logging
 
@@ -40,6 +41,7 @@ studio_app = typer.Typer(help="What was customized in the web client.", no_args_
 app.add_typer(module_app, name="module")
 app.add_typer(db_app, name="db")
 app.add_typer(host_app, name="host")
+app.add_typer(service_app, name="service")
 app.add_typer(filestore_app, name="filestore")
 app.add_typer(i18n_app, name="i18n")
 app.add_typer(web_app, name="web")

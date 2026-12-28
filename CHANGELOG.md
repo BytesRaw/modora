@@ -11,6 +11,9 @@ public APIs and a patch version (0.x.y) only fixes bugs.
   name, several names per database, without a restart. The main name is used in links. A proxy asks
   `/web/database/host?domain=…` before it gets a certificate.
 
+- **`modora service`** (P25.4): `install`, `uninstall`, `start`, `stop`, `restart`, `status` and `logs`
+  for the web server and the job workers, with systemd, launchd or as Windows services, under an account
+  without special rights. `python -m modora` works like `modora`.
 - **Jobs for every database** (P25.3): `modora jobs` and `job_workers` serve all databases with a host
   name or matching a `dbfilter` you set, in fair turns, where they served one. Databases nobody uses
   are unloaded after `db_idle` minutes (15), in web workers too.

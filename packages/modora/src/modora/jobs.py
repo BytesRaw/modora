@@ -46,6 +46,7 @@ import os
 import random
 import selectors
 import socket
+import sys
 import threading
 import time
 import traceback
@@ -535,7 +536,8 @@ class JobRunner:
             until = time.monotonic() + TURN  # loading it does not count: most finish in one turn
             if served.cron_due:
                 served.cron_due = False
-                self.schedule_crons(registry)
+                if not self.schedule_crons(registry):
+                    again = 1.0  # another worker has them, or they rest: no hurry to look
             while more and not self._stop.is_set():
                 job_id = self.claim(registry)
                 if job_id is None:
@@ -759,6 +761,8 @@ class JobRunner:
                 fileno = served.listener.fileno()
                 if fileno is not None:
                     selector.register(fileno, selectors.EVENT_READ)
+            if sys.platform == "win32":  # Ctrl+C does not end this wait there
+                seconds = min(seconds, 1.0)
             selector.select(max(seconds, 0.0))
         with suppress(BlockingIOError):
             while bell.recv(1024):

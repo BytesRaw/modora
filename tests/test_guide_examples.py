@@ -82,6 +82,10 @@ class LoanFields(models.Model):
     user_id = fields.Many2one("auth.user", tracking=True)
     branch_id = fields.Many2one("library.branch")
     duration_days = fields.Integer()
+    hold_until = fields.Datetime()
+
+    def release(self):
+        self.write({"hold_until": False})
 
     def action_send_reminder(self):
         return True
@@ -181,6 +185,7 @@ MODELS: list[tuple[str, str | None]] = [
     ("services.md: _search_fields =", None),
     ("services.md: _duplicate_keys =", None),
     ("services.md: def _cron_send_reminders", "library.loan"),
+    ("services.md: def _next_hold", "library.loan"),
     ("services.md: _audit = True", None),
     ("services.md: def _send_to_carrier", "library.loan"),
     ("services.md: def report_loan", None),
@@ -553,6 +558,10 @@ def test_what_the_module_does(env, names) -> None:
     late.action_return()
     assert (late.state, late.fine, book.state) == ("fined", 2.0, "available")
     env["library.loan"]._cron_send_reminders()
+    late.hold_until = "2020-02-01 12:00:00"
+    assert env["library.loan"]._next_hold() == late.hold_until
+    env["library.loan"]._cron_release_holds()
+    assert env["library.loan"]._next_hold() is None
     assert late.action_archive_all() and book.state == "lost"
     assert env["library.loan"].receive_return({"code": "B-7"})
 

@@ -101,6 +101,20 @@ the configured one, those with a host name and those that match a `dbfilter` you
 | `--once` | Run the due jobs and crons, then exit (for a system timer). |
 | `--timeout S` | Seconds after which a started job counts as lost and is queued again (default 3600). |
 
+### `modora service`
+
+The web server and the job workers as [services of the system](../deployment.md#as-a-service).
+
+| Command | Does |
+|---|---|
+| `install` | Install the services, or their new version, and start them. `--jobs N`, `--run-as ACCOUNT`, `--print` (show, change nothing), `--no-start`. Needs a configuration file (`-c`). |
+| `uninstall` | Stop and remove them; configuration, data and account stay. |
+| `start`, `stop`, `restart` | Control them. |
+| `status` | Whether they run; exit status 3 when one does not. |
+| `logs` | What they logged: `-n LINES` (100), `-f` to follow. |
+
+All take `--name`, which tells several installations on one machine apart.
+
 ### `modora test`
 
 Run the tests of installed modules ([testing](../guide/testing.md)): `--tags` selects them,

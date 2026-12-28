@@ -492,11 +492,12 @@ that a database nobody uses stays unloaded:
 
 ```python
 def _next_hold(self):
-    return self.search([("hold_until", "!=", False)], order="hold_until", limit=1).hold_until or None
+    first = self.search([("hold_until", "!=", False)], order="hold_until", limit=1)
+    return first.hold_until or None
 
 @api.needed("_next_hold")
 def _cron_release_holds(self):
-    self.search([("hold_until", "<=", Datetime.now())]).release()
+    self.search([("hold_until", "<=", fields.Datetime.now())]).release()
 ```
 
 `_next_hold` returns a moment, or `None` when there is nothing to do. Until then no run is queued, but
