@@ -158,7 +158,8 @@ records by external id with `env.ref("library.book_earthsea")`.
 
 On **install** every record is created. On **upgrade**, records are updated to the values in
 the files, records the files no longer mention are deleted, and files with `NOUPDATE = True`
-are skipped (their missing records are created again). Use `NOUPDATE` for records that users
+are skipped (their missing records are created again). The `password` of a user in a data file is only
+used to create them. Use `NOUPDATE` for records that users
 are expected to edit afterwards.
 
 **CSV files** are named after their model (`sys.access.csv`, `library.tag.csv`). The `id`

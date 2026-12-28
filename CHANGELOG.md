@@ -153,6 +153,9 @@ public APIs and a patch version (0.x.y) only fixes bugs.
 - A page whose session had ended looked as usual, heard of nothing and asked the server again every half
   minute. It now says that you are signed out. `/websocket` opens and then closes a connection it
   refuses, so that a page can read the close code.
+- An upgrade of a database with demo data set the password of the user `demo` again, which signed them
+  out everywhere and ended the notifications of their devices. The password of a user in a data file is
+  now only used to create them.
 - The files of a message are in the order they were sent.
 - A client that leaves while it sends something is a line in the log, no longer an error with a
   traceback.

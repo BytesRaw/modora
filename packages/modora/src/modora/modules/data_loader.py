@@ -4,7 +4,8 @@
 Each loaded record gets an external id (``sys.external_id``) so later loads update it instead
 of creating a duplicate. In ``"init"`` mode (module install) every record is written. In
 ``"update"`` mode (module upgrade) records flagged ``noupdate`` are left as they are, and at
-the end the module's records that no data file mentions any more are deleted.
+the end the module's records that no data file mentions any more are deleted. The password of a
+user is for creating them: an upgrade never writes it again (:data:`_ONCE`).
 
 CSV files are named after their model (``security/sys.access.csv``). The ``id`` column holds
 external ids; Many2one columns hold external ids of the target; Many2many columns hold external
@@ -22,6 +23,7 @@ from collections.abc import Iterable, Mapping
 from contextvars import ContextVar
 from dataclasses import dataclass
 from pathlib import Path
+from types import MappingProxyType
 from typing import Any, Literal
 
 from modora.data import Call, Delete, Format, Record, Ref
@@ -35,6 +37,10 @@ __all__ = ["DataError", "DataLoader"]
 _logger = logging.getLogger(__name__)
 _TRUE = {"1", "true", "yes", "y", "on"}
 _FALSE = {"", "0", "false", "no", "n", "off"}
+
+#: Values of a data file that an upgrade leaves as they are. A password written again would undo
+#: the user's own, and end their sessions with the notifications of their devices.
+_ONCE: Mapping[str, tuple[str, ...]] = MappingProxyType({"auth.user": ("password",)})
 
 Mode = Literal["init", "update"]
 
@@ -241,8 +247,13 @@ class DataLoader:
                     f"external id {module}.{name} belongs to a {xid.model} record, "
                     f"not {operation.model}"
                 )
-            if self.mode == "update" and xid.noupdate:
-                return
+            if self.mode == "update":
+                if xid.noupdate:
+                    return
+                for once in _ONCE.get(operation.model, ()):
+                    values.pop(once, None)
+                if not values:
+                    return
             # prefetch over the module's records of the model: the first write reads them all
             model.browse(xid.res_id).with_prefetch(self._known_ids(module, operation.model)).write(
                 values

@@ -263,3 +263,16 @@ def test_csv_errors(make_loader, write_addon):
     loader = make_loader()
     with pytest.raises(DataError, match=r"line 2 \(x\)"):
         loader.install(["catalog"])
+
+
+def test_an_upgrade_leaves_the_demo_user_alone(make_loader):
+    """Setting their password again would sign them out, and forget their devices."""
+    loader = make_loader()
+    with loader.init(with_demo=True).environment() as env:
+        user = env.ref("base.user_demo")
+        user.write({"password": "their own"})
+        session, _token = env["sys.session"]._open(user.id)
+        env.cr.commit()
+    with loader.upgrade(["base"]).environment() as env:
+        assert env["sys.session"].browse(session.id).exists()
+        assert env["auth.user"]._authenticate("demo", "their own") == user.id
