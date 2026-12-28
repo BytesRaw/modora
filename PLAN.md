@@ -1,124 +1,170 @@
 # Modora Implementation Plan
 
-> What was built, in short, and what comes next. The design is in [`ARCHITECTURE.md`](ARCHITECTURE.md), and what changed for users in [`CHANGELOG.md`](CHANGELOG.md).
+> What comes next, in order, and in short what was built. The design is in [`ARCHITECTURE.md`](ARCHITECTURE.md), and what changed for users in [`CHANGELOG.md`](CHANGELOG.md).
 >
-> **Legend:** `- [ ]` todo · `- [~]` in progress · `- [x]` done · `- [-]` dropped (say why). Each task has an ID that commits and comments refer to (`P11.4`). A task is **done** only when its *Done when* line is true.
->
-> **Clean-room rule (ARCHITECTURE §1.1):** everything is written from scratch. Don't copy code, tests, data, schema or model names from other frameworks.
->
-> **Every task, unless it says otherwise:** green on SQLite and PostgreSQL; batch operations covered by `assert_query_count` contracts; new screens covered by a Playwright test; user-facing behaviour documented in `docs/`; a `CHANGELOG.md` entry.
+> **Legend:** `- [ ]` todo · `- [~]` in progress · `- [x]` done · `- [-]` dropped (say why). Commits and comments refer to a task by its ID (`P25.2`). Work on the first unchecked task in order.
 
 ## Now
 
-Release 0.3 is complete: `modora` 0.3.0 is on PyPI (2026-12-28) and the container image is at `ghcr.io/bytesraw/modora:0.3.0`. Release 0.4 is not planned yet: its candidates are under *Later*.
+0.3.0 is released (2026-12-28). Next is **P25**, the first phase of 0.4.0.
 
-## Release 0.3: comfortable every day, on any screen, on more than one server
-
-| Phase | What it delivers | Milestone | Status |
+| Release | Theme | Phases | Status |
 |---|---|---|---|
-| **P19** Lines with views | One2many fields shown as lists, boards and forms | M14 | done |
-| **P20** Scale out | Several servers, shared files, metrics, a load target | M15 | done |
-| **P21** Phones | Layouts for phones, an installable app, push notifications | M16 | done |
-| **P22** Studio | Buttons and actions, the views of lines, more kinds of screens | M17 | done |
-| **P23** Calls | Audio, video and screen sharing between a few people | M18 | done |
-| **P24** Release 0.3 | Upgrades from 0.2, guides, the release | M19 | done |
+| **0.4.0** | Sell and buy | P25 Platform · P26 Fields without code · P27 Catalogue · P28 Sales · P29 Purchasing · P30 Release | next |
+| **0.5.0** | Money | P31 Ledger · P32 Invoices and payments · P33 Reports and closing · P34 Countries and connections · P35 Release | |
+| **0.6.0** | Goods and the counter | P36 Inventory · P37 Connections of stock · P38 Point of sale · P39 Release | |
+| **0.7.0** | Online | P40 Portal · P41 Website · P42 Online shop · P43 Release | |
 
-The phases are done in this order: phones (P21) and the studio (P22) build on the views of lines (P19), and calls (P23) ring through the push notifications of P21. If the release grows too large, P23 is the phase that moves to 0.4: nothing after it depends on it.
+The order follows what depends on what: sales and purchasing need products and taxes, the point of sale needs invoices and payments, and the online shop needs all of them. When a release grows too large, its last phase moves to the next one; the release does not wait.
 
-### P19: Lines with views (Milestone M14)
-The server accepts `list`, `form` and `kanban` subviews of a One2many or Many2many field; the client draws only the list. This phase makes the others work and lets a field use views that exist already.
+## Rules for every task
 
-- [x] **P19.1 Buttons that wait.** A button of a view (header, body, stat button) shows that it is running and takes no second click until its call has ended, whether it succeeded or failed. *Done when:* a Playwright test double-clicks a slow button and the server receives one call, and the button works again after an error.
-- [x] **P19.2 Design and views by name.** ARCHITECTURE §6.2 and §6.3 describe the choice of views: `ui.field("line_ids", ui.list(…), ui.kanban(…), ui.form(…), mode="list,kanban")` for views written in place, `views={"list": "shop.line_list", "form": "shop.line_form"}` for views that exist, `mode` for which show and in what order. A view in place wins over a named one, a named one over the comodel's default. The validator checks that a named view exists, is a primary view of that type and belongs to the comodel; extensions and studio changes of a named view apply wherever it is used, and `get_views` returns everything in one call. *Done when:* a wrong name fails the install with the path to the field, uninstalling the module of a named view falls back to the default view, and the query count of `get_views` does not depend on the number of subviews.
-- [x] **P19.3 A line in its form.** A line opens in its form (a dialog; a full page on phones) to be read, changed or added, with its own tabs, conditions, onchanges and lines of its own. Its changes stay with the parent record and are saved, or discarded, with it in one transaction. A list with `editable` keeps editing in place and opens the form from a button on the row. *Done when:* a new order gets a line with sub-lines through forms and saves in one call, discarding the order leaves nothing behind, and a condition on `parent.<field>` follows the unsaved parent.
-- [x] **P19.4 Boards of lines, and switching.** Lines as cards, with a switch when `mode` names several views (remembered per user and field). On phones a field without a board shows its list's columns as cards. *Done when:* a line is added, changed, moved and removed from the board and from the list with the same commands saved, by mouse, by touch and by keyboard.
-- [x] **P19.5 Many lines.** A form reads the first 80 lines and their number, and the rest by page; totals come from the server and count every line, unsaved changes included. Only touched lines are sent back. Onchange and compute methods still see all lines. *Done when:* an order of 5,000 lines opens in the same number of queries as one of 5, editing a line on page 3 saves only that line, and the totals are right on both databases.
-- [x] **P19.6 In the apps, and documentation.** The built-in apps and `shop` use it where it helps (contact persons and addresses, lines of quotations), with a section in the guides. *Done when:* the examples of the guide run in a test. **→ M14**
+- **Done** means that its *Done when* line holds, on SQLite and PostgreSQL, with `assert_query_count` for batch operations, a Playwright test for new screens (also at a phone's width), user documentation in `docs/` and a `CHANGELOG.md` entry.
+- **A phase starts with its design**: a section in ARCHITECTURE with its models, names, access groups and what it leaves out, committed before the code.
+- **Every app ships complete**: groups and access rules, demo data, a dashboard, import and export, tools for Ora, and its place in Settings.
+- **Clean-room (ARCHITECTURE §1.1):** everything is written from scratch. Trying other products as their users do is fine, to learn what people expect. Their source, data files, schemas and names are never read or copied.
 
-### P20: Scale out (Milestone M15)
-Sessions, jobs, scheduled actions and live messages already go through PostgreSQL. Files are the part that ties an installation to one server, and there are no metrics to see what limits it.
+## How the business apps fit together
 
-- [x] **P20.1 The workload and its target.** A written workload (ARCHITECTURE §12): 500 people working at the same time on two web servers and one PostgreSQL server, each with an open live connection and an action every ten seconds (lists, forms, saves, boards, chat, a few reports and imports). `tools/bench/load.py` plays it against any address and reports response times, errors and requests per second. *Done when:* the size of the machines and the targets (at most 0.1% errors, and a 95th percentile per kind of action) are in §12, and today's result on one server is in `docs/benchmarks.md`.
-- [x] **P20.2 Metrics.** `/web/metrics` in the Prometheus text format, off by default and protected by a token or a separate address: requests by route and status with their times, queries per request, connections in use and waited for, jobs waiting, running and failed by queue, live connections, memory per process. Numbers of all worker processes are added up; no record, user or database content is in a label. *Done when:* a test reads correct sums from two worker processes, and measuring costs less than 2% of a small request.
-- [x] **P20.3 Connections.** The pool's size, overflow and waiting time are settings. No database connection is held while an outside service answers (AI providers, email, webhooks, sign-in providers): what is needed is read first, the transaction ends, and the result is written in a new one. A full pool answers 503 quickly with `Retry-After` instead of waiting half a minute. *Done when:* with 40 calls waiting for a slow provider in one process a list still opens in its usual time, and a test fails when a connection is held during an outside call.
-- [x] **P20.4 Shared files.** The file store has a second kind beside the folder: a bucket of an S3-compatible service. Same names (content hashes), streamed both ways, downloads through the server or by short-lived signed addresses, access checked as before. `modora filestore copy` moves a store from one kind to the other and can be stopped and started again. *Done when:* the attachment tests pass on both kinds (CI runs an S3-compatible server), and a copied store passes a check of every hash.
-- [x] **P20.5 Several servers.** What a second web server needs, tested and written down: a compose file with two web servers behind a proxy, one job server, PostgreSQL and a bucket; upgrades with several servers running; what happens when a server disappears. *Done when:* CI starts it, a user signed in on one server works on the other, a message sent on one arrives on the other, and stopping one loses no job and no saved change.
-- [x] **P20.6 Cheaper requests.** (Done ahead of the workload: searches by name through the index, the session request, long orders, memory of the supervising process and after heavy work; an even spread of connections was measured and gains nothing. Numbers in ARCHITECTURE §12.) With the numbers of P20.1 and P20.2: fewer queries and less Python time for the most frequent requests, less memory per worker process, and an even spread of requests over worker processes. Free-threaded Python is measured again on 3.15 if Modora's dependencies support it, and adopted only if it is faster. *Done when:* the profile before and after is in `docs/benchmarks.md`, each kept change has its measurement, and the A/B gate has the new reference.
-- [x] **P20.7 Towards the target.** *Done when:* 80 people work for an hour on two web servers without errors above the limit or growing memory; CI plays a small version on every push and fails at three times a target; the production guide says how to size servers. **→ M15** *Result:* 80 people for an hour on two web servers of one shared machine with 4 vCPU: 0.005% errors, level memory, every target met but one (416 ms for 400). Then cheaper requests: reads of one moment share a request (`POST /rpc`), the board no longer goes through closed deals, a move does not score the deal again. 160 people on this machine take a third fewer instructions and miss 1 and 2 of 15 targets, before 8 and 9. *Changed on 2026-12-28:* the run with all 500 people of P20.1 is not part of 0.3 and was not made; it needs three servers and is under *Later*.
+**Small apps that work alone, joined by small modules.** An app needs only what the second column names. What two apps do together is a module of its own, which holds nothing else.
 
-### P21: Phones (Milestone M16)
-Today no page is wider than a phone's screen, but the layouts are those of the desktop made narrow: the title is cut by six icons, form actions run off the side, and the calendar shows three days of a week.
+| App | Works with only | Joined by |
+|---|---|---|
+| `catalog` products, units, prices, taxes | `contact` | |
+| `sales` | `catalog` | `crm_sales`, `sales_accounting`, `sales_inventory` |
+| `purchasing` | `catalog` | `purchasing_accounting`, `purchasing_inventory` |
+| `accounting` | `contact`, `catalog` (for its taxes) | |
+| `inventory` | `catalog` | `inventory_accounting` |
+| `pos` | `catalog`, `accounting` | `pos_inventory` |
+| `portal`, `website` | `contact` | `sales_portal`, `accounting_portal`, `webshop` |
 
-- [x] **P21.1 Design.** ARCHITECTURE §10 gets a section on phones: what each kind of screen shows first, where actions go, sizes of touch targets, gestures and what replaces them for keyboards and screen readers. *Done when:* the section and pictures of each main screen at 360 and 412 pixels are committed.
-- [x] **P21.2 Shell.** The title has room; search, Ora, chat, inbox and profile are reached from a bar at the bottom or one menu. The app's menus stay one tap away. *Done when:* the longest menu name of the built-in apps is readable at 360 pixels and every place of the top bar is reached in at most two taps.
-- [x] **P21.3 Forms.** The main action and *Save* stay in reach at the bottom, the others are in a menu; status and pager take one line; keyboards fit the field (number, email, phone); fields for photos open the camera. *Done when:* a contact and a deal are created and moved forward with one hand in a Playwright test on a phone's screen, with nothing cut or scrolled sideways.
-- [x] **P21.4 Lists, boards, calendar, analysis.** Lists as cards with the columns that matter, choosing by long press, filters in a sheet; a board shows one column at a time and moves cards by menu as well as by dragging; the calendar opens on the day or as an agenda; tables of dashboards and pivots fit or scroll visibly. *Done when:* each view type has a test on a phone's screen in Chromium and WebKit.
-- [x] **P21.5 An installable app.** (Installed on real iPhones, Android phones and computers, 2026-12-28.) A web app manifest and a service worker: Modora is installed from the browser, opens at once from its cached shell, says when it is offline and updates itself without losing what is being typed. No record is stored on the device. *Done when:* it installs on Android and iOS, a new release is picked up by an open app, and signing out leaves no data behind.
-- [x] **P21.6 Push notifications.** (They arrive on a real iPhone and Android phone, 2026-12-28. On computers they came a minute late to who had just turned to another window: told at once since.) Web Push for mentions, direct messages, activities due and approvals, per device and following each user's choices and quiet hours. The text shown says no more than the user allows, and devices are listed and removed in the profile. On iOS it needs the installed app, which the profile says. *Done when:* a mention reaches a phone with Modora closed, a removed device or a signed-out session receives nothing, and dead subscriptions are deleted. **→ M16**
-- [x] **P21.7 The app on computers and tablets.** Installing on Windows, macOS and Linux from Chrome, Edge and Safari and on an iPad, each with its own way in the user menu; the installed app offers to turn notifications on. *Done when:* a desktop browser installs it and opens it in a window of its own, and where a browser has no question to ask, the menu shows the steps.
+- **Switched on in Settings.** *Settings → Connections* shows the joins possible between the installed apps, each with a sentence on what it changes. Nothing is joined without being asked. Switching one off stops what it does and keeps what it made.
+- **Simple first.** One way to do a common thing, defaults that suit a small company, and options hidden until they are switched on. Target: a new database makes its first order, invoice or sale at the counter within ten minutes, without reading a guide.
 
-### P22: Studio: buttons, lines and more screens (Milestone M17)
-Continues P18.5 to P18.8. Everything stays data: changes are operations on views, checked by the server, with versions, undo, export as an addon and `?studio=off`. The studio makes no new models in this release.
+## Release 0.4.0: sell and buy
 
-- [x] **P22.1 Design.** ARCHITECTURE §6.6: which buttons the studio adds and what they may do, how a button runs an action on records (P18.3), and how operations name nodes inside subviews. *Done when:* the section is committed, with what an upgrade does to each new kind of change.
-- [x] **P22.2 Buttons.** Add a button to a form's header or body, or to the rows of a list: it runs an action on records (made on the spot or chosen), opens a screen with a filter, prints a report or opens a link. With label, icon, style, condition, groups and a question first. The server checks groups and condition when it runs, not only when it shows. *Done when:* an administrator adds "Mark as reviewed" to contacts without code, a user outside its groups can neither see it nor call it, and it survives an upgrade and an export.
-- [x] **P22.3 Counters.** Buttons at the top of a form that count related records and open them ("14 meetings"), for any model with a link to this one. All counters of a form come from one query per model, with the reader's rights. *Done when:* a counter shows the number that the opened list shows, for users with different rights.
-- [x] **P22.4 The views of lines.** Edit the list, card and form of a One2many or Many2many field where they are, or choose a view that exists (P19.2). The studio says when a change of a shared view shows in other places too. *Done when:* a column and a condition are added to the lines of a form in the browser, on both databases, and survive an upgrade.
-- [x] **P22.5 More screens.** Calendar, pivot, graph and dashboards in the studio: dates and colours, measures and groupings, tiles with their numbers and filters; and adding such a view to a model that has none. *Done when:* a dashboard with a number, a chart and a list is made without code, opened by a user with fewer rights, and shows only what they may read.
-- [x] **P22.6 Export and documentation.** The export as an addon covers all of it; the administrators' guide has a worked example from an empty form to a finished screen. *Done when:* the exported addon gives the same screens in an empty database, and the guide's example runs in a test. **→ M17**
+### P25: Platform
+- [ ] **P25.1 Example addons out of the way.** `shop`, `shop_discount` and `widget_example` become fixtures in a folder for tests; the guides and benchmarks move to the real apps as these arrive. `crm_shop` goes with P28.4. *Done when:* `addons/` holds no example app, and the tests and the check of upgrades from 0.2 and 0.3 still pass.
+- [ ] **P25.2 One server, many host names.** Today a database is found by host only when it is named like it (`dbfilter = ^%d$`). New: a table of host names and databases (`modora host add|remove|list`), several names per database with a main one for links in emails, in effect without a restart. *Done when:* an unknown host gets a 404 that names no database; neither header, `?db=` nor cookie leads out of a host's database; and the proxy can ask whether a host is known before it gets a certificate.
+- [ ] **P25.3 Jobs for every database.** `modora jobs` and `job_workers` serve one database today, so the others send no email and run no scheduled actions. They serve all that the server serves, in fair turns, and databases nobody uses give their memory and connections back. *Done when:* 50 databases on one server all run their jobs, a full queue in one does not delay another by more than a few seconds, and the memory of idle ones is measured.
+- [ ] **P25.4 `modora service`.** `install`, `uninstall`, `start`, `stop`, `status`, `logs` for the web server and the jobs: systemd on Linux, launchd on macOS, a service on Windows. `--print` shows the files without installing them. Runs as a user without special rights and starts again after a failure or a reboot. *Done when:* CI installs, restarts and removes it on all three systems, and the guide needs no unit written by hand.
+- [ ] **P25.5 Backups.** Scheduled per database, to a folder or a bucket, with how many to keep, files included, and a warning to administrators when one fails. *Done when:* `modora backup verify` restores the last one into a scratch database and compares it.
+- [ ] **P25.6 Languages and right-to-left.** The client mirrors for right-to-left languages, reports too; translations ship with the package, starting with Arabic. Done before the new apps, since each new screen would add to the work. *Done when:* the pictures of the main screens exist in Arabic, and CI reports texts that are not translated.
 
-### P23: Calls in Discuss (Milestone M18)
-One-to-one and small group calls, directly between browsers (WebRTC), started through the live messages Modora has. No media server is needed; people behind strict networks need a relay (TURN), which the operator runs or rents.
+### P26: Fields without code
+Custom fields have six types today, only on contacts and deals, and compute nothing.
+- [ ] **P26.1 Every type.** Whole number, decimal, amount in a currency, long and rich text, date and time, email, phone, web address, file, picture, several links (Many2many), the records that link here (One2many), and a field of a linked record. *Done when:* each type is made in the browser and works in forms, lists, filters, groups, import, export, REST and the studio.
+- [ ] **P26.2 Computed fields.** A formula over the record, its links and its lines (`sum(line_ids.quantity) * 2`, conditions, dates, texts), in the expression language of the views (§6.5), written with completion and a preview on a real record. What it depends on is read from the formula. Stored (filters, groups, totals) or live. It never runs Python; code stays with `allow_scripts`. *Done when:* a formula over lines changes while the form is edited, is the same on the server, recomputes 100,000 records in batches by a job, and a circle of formulas is refused with its path.
+- [ ] **P26.3 Every model, every rule.** Custom fields on all models of the business apps, their lines included; required, unique, read-only, default, visible to groups. *Done when:* a computed amount on the lines of a record adds up in their list, and all of it survives an upgrade and an export as an addon.
 
-- [x] **P23.1 Design and the call itself.** ARCHITECTURE §9.10: `discuss.call` and its participants, who may start, join and end one, states (ringing, open, ended, missed), signalling on the room's bus channel, the limit of participants (four, or what measuring shows a common laptop and phone can carry), network settings with short-lived relay credentials. Network addresses exchanged to connect are deleted when the call ends. *Done when:* the section is committed, only members of a room can join or see its call, and two people calling each other at once end up in one call.
-- [x] **P23.2 One to one, with sound and picture.** Call, ring, accept, decline, mute, camera on and off, choice of devices with a preview, a sign for a weak connection, and reconnecting after a change of network. *Done when:* two browsers with test media talk through a relay only and without one, and a call survives ten seconds without network.
-- [x] **P23.3 Small groups.** Up to the limit of P23.1 in rooms, with who is speaking, a grid that fits phones, joining late and leaving; picture quality is lowered before sound suffers. The next person gets a clear message that the call is full. *Done when:* a call of the largest size runs ten minutes in CI with test media, and one leaving does not disturb the others.
-- [x] **P23.4 Screen sharing.** One person at a time, sharp for text, with a clear sign to who shares. *Done when:* text of 12 pixels is readable to the others, and stopping from the browser's own control ends it for everyone.
-- [x] **P23.5 Ringing and staying in the call.** Ringing in every open page and, through push (P21.6), on phones with Modora closed; it stops everywhere once answered. Working on in Modora with the call in a small window. Missed calls in the inbox and a line in the room with the length of the call. Quiet hours and muted rooms are respected. *Done when:* a call rings on two devices and stops on the second when the first answers, and changing screens does not interrupt it.
-- [x] **P23.6 Beside the work, and documentation.** *Call* on contacts who are users and *Join* on meetings of the agenda; the operator's guide for the relay, a check in Settings that says whether calls will connect, and a guide for users. *Done when:* the check finds a missing or wrong relay, and a meeting's call opens from its reminder. **→ M18**
+### P27: Catalogue
+- [ ] **P27.1 Exact amounts.** One set of helpers for rounding, tax and splitting an amount, used by every app. *Done when:* for 100,000 random documents in currencies with 0, 2 and 3 decimals, the parts add up to the total to the last digit in Python, in SQL and in the client.
+- [ ] **P27.2 Products.** Goods, services and bundles; variants by attributes (made when first used); categories, pictures, barcodes, codes of suppliers, units with conversions and packages. *Done when:* 100,000 products with variants are imported, and found by name, code or barcode in under 100 ms.
+- [ ] **P27.3 Taxes.** Percent, fixed, included in the price or not, groups, and rules that pick them by customer, country and product. They need no accounting. *Done when:* the same lines give the same tax in Python, in SQL and in the client, whatever their order.
+- [ ] **P27.4 Prices.** Price lists by customer, quantity, period and currency; discounts; the price of a line says which rule gave it. *Done when:* 1,000 lines are priced with a constant number of queries.
 
-### P24: Release 0.3 (Milestone M19)
-- [x] **P24.1** Upgrades: a 0.2 database (contacts, CRM, Discuss, studio changes, files) upgrades to 0.3 with `modora module upgrade`, checked record by record in CI on both databases, like P15.2.
-- [x] **P24.2** For authors of addons: what changed for them, tried on the example addons; anything removed warned in 0.2 or has an entry in the upgrade notes. *Done when:* the example addons written for 0.2 install on 0.3 unchanged, or the notes say what to change.
-- [x] **P24.3** Guides checked from start to end, with new pictures, and a security review of what is new: buttons made in the studio, signed file addresses, push, calls, metrics. *Done when:* the findings are fixed or listed in the release notes.
-- [x] **P24.4** Release `modora` 0.3.0 to PyPI and the container image. (Published on 2026-12-28, and installed from PyPI in a clean environment. Days, months and files by the user's time zone came in at the end.) **→ M19**
+### P28: Sales
+- [ ] **P28.1 Quotations and orders.** Lines with sections, notes and optional items, templates, expiry, versions, cancelling, copying. Works alone: what was delivered and invoiced is ticked by hand until the joining modules do it. *Done when:* a quotation becomes a confirmed order in three clicks.
+- [ ] **P28.2 To the customer.** A printed layout per company, email, and a private link where the customer reads, asks, signs or declines without an account. *Done when:* a link expires, can be withdrawn, shows nothing else, and the signed document is kept unchanged.
+- [ ] **P28.3 Overview.** Orders by product, customer, person and time; margins; targets of teams. *Done when:* the dashboard opens within 1 s with a million order lines.
+- [ ] **P28.4 From the CRM.** `crm_sales`: quotations made from a deal give its value and win it. It replaces `crm_shop`, which is removed. *Done when:* the tests of `crm_shop` pass on it.
+- [ ] **P28.5 Connections in Settings.** The page and the way modules declare a join (see above). *Done when:* `crm_sales` is switched on, off and on again without losing data.
+
+### P29: Purchasing
+- [ ] **P29.1 Requests and orders.** Ask several suppliers, compare their answers, order; prices and delivery times per supplier are remembered. *Done when:* three answers side by side become one order or two.
+- [ ] **P29.2 Approval.** By amount, category and team, with substitutes; from the inbox and the phone. Made as a general service, so that sales discounts and payments use it too. *Done when:* nobody approves their own request, and a changed order is asked for again.
+- [ ] **P29.3 Received and expected.** Receiving by hand without inventory, late deliveries, and spending by supplier. *Done when:* a partly received order shows what is missing.
+
+### P30: Release 0.4.0
+- [ ] **P30.1** Upgrade from 0.3 checked record by record in CI, guides with new pictures, a security review of what is new (host names, links for customers, formulas), then PyPI and the container image. The same steps end every release.
+
+## Release 0.5.0: money
+
+### P31: Ledger
+- [ ] **P31.1 Accounts, journals, entries.** The database itself refuses an entry that does not balance. Posted entries cannot be changed or deleted, only reversed; numbers have no gaps; a chain of hashes shows any change made around the application. *Done when:* attempts through RPC, REST, import, scripts and merging all fail to change a posted entry.
+- [ ] **P31.2 Currencies and dimensions.** Rates by day, differences when paid and at the end of a period; projects, departments or cost centres on any line, with shares. *Done when:* an invoice in one currency paid in another leaves nothing open.
+- [ ] **P31.3 Starting.** A guided start: country, year, chart of accounts, taxes, banks, opening balances and open invoices from a file. *Done when:* a company moves over from CSV files and its trial balance agrees with the old one.
+
+### P32: Invoices and payments
+- [ ] **P32.1 Invoices and credit notes.** Payment terms, discounts for early payment, deposits, recurring invoices, the private link of P28.2. *Done when:* 1,000 invoices are posted with a constant number of statements and printed by a job.
+- [ ] **P32.2 Bills and expenses.** By hand, by email or from a photo or PDF, which Ora reads and a person confirms; doubles are noticed. *Done when:* a bill sent by email waits as a draft with supplier, lines and tax filled in.
+- [ ] **P32.3 Payments.** In and out, partial, for several invoices, in advance, by cash or bank, and files for payments in bulk. *Done when:* each invoice shows what is open, and why.
+- [ ] **P32.4 Bank.** Statements from CSV, OFX and CAMT.053; matches suggested with their reason, rules that learn from choices. *Done when:* a statement of 1,000 lines is imported twice without doubles, and the obvious lines are matched in one step.
+- [ ] **P32.5 Late payers.** Reminders in steps, statements of account, credit limits. *Done when:* nobody is reminded of what they paid or dispute.
+
+### P33: Reports and closing
+- [ ] **P33.1 Reports.** Profit and loss, balance sheet, cash flow, trial balance, ledger, aged balances; compared by period, company and dimension, opened down to the entry, as PDF and spreadsheet. *Done when:* they agree with each other, and open within 2 s with 5 million lines.
+- [ ] **P33.2 Tax return.** The amounts of a period by box, with their entries; closing it locks it. *Done when:* a late bill goes to the next period.
+- [ ] **P33.3 Closing.** Lock dates, a list of what is left to do, year end, assets and costs spread over time. *Done when:* a locked period takes no entry from any app.
+
+### P34: Countries and connections
+- [ ] **P34.1 Country packages.** `accounting_<cc>` holds a chart, taxes, boxes of the return, legal texts and electronic invoices; a check says what a package lacks. *Done when:* a package is data and small hooks, and a guide shows how to write one.
+- [ ] **P34.2 Electronic invoices.** Formats (UBL, and PDF with the data inside), signing, sending, answers and trying again as a service of `accounting`, and the first country built on it. *Done when:* documents pass that country's official validator, and an authority that does not answer delays no sale.
+- [ ] **P34.3 Joined to orders.** `sales_accounting` and `purchasing_accounting`: invoice what was ordered or delivered, deposits, bills compared with order and receipt. *Done when:* an order invoiced in three parts adds up to its total.
+
+### P35: Release 0.5.0
+- [ ] **P35.1** As P30.1, and a practising accountant works through a month, from opening to closing.
+
+## Release 0.6.0: goods and the counter
+
+### P36: Inventory
+- [ ] **P36.1 Movements.** Everything is a move from one place to another; what is in stock is their sum, never typed in. Warehouses, places, receipts, deliveries, transfers, returns, scrap. *Done when:* the sums agree with the moves after 100,000 random operations by several workers at once.
+- [ ] **P36.2 Reserving.** By date and priority, what is available now and expected later. *Done when:* ten people selling the last piece at the same time sell it once, without waiting for each other on other products.
+- [ ] **P36.3 Lots and serial numbers.** Expiry dates, first expired first out, and where a lot came from and went. *Done when:* a recall lists every customer of a lot in one step.
+- [ ] **P36.4 Scanning.** Receiving, picking and counting on a phone with its camera or a scanner; labels. Counting without closing the warehouse. *Done when:* an order is picked with only the scanner.
+- [ ] **P36.5 Ordering again.** Minimum stock, delivery times and past use give suggestions that explain themselves. *Done when:* a suggestion for 10,000 products takes under a minute and becomes orders by supplier.
+
+### P37: Connections of stock
+- [ ] **P37.1** `sales_inventory` and `purchasing_inventory`: deliveries and receipts from orders, in parts, returns, delivery straight from the supplier. *Done when:* changing a confirmed order changes what is still to be delivered, and only that.
+- [ ] **P37.2** `inventory_accounting`: value by average cost or first in first out, extra costs such as freight, entries by move or by month. *Done when:* the value of the stock agrees with the ledger on any day.
+
+### P38: Point of sale
+- [ ] **P38.1 Registers and shifts.** A register has its products, price list, payment methods, printer and people. A shift opens with counted cash and closes with a count, differences and a report. Cashiers change by PIN. *Done when:* two cashiers share a register, and each sale names its person.
+- [ ] **P38.2 Selling.** For touch, keyboard and scanner: search, quantities, discounts within a limit, customer, sales put on hold, split payments, change. *Done when:* a scanned article shows within 100 ms with 50,000 products, and a sale of five takes ten seconds.
+- [ ] **P38.3 Every sale is an invoice.** The receipt is a simplified invoice with its own number, and becomes a full one when a customer is named. Per register, the ledger gets one entry per sale (default) or one per shift, for busy shops. *Done when:* both ways give the same accounts and taxes.
+- [ ] **P38.4 Sell, return, buy.** A switch on the screen. *Return* starts from the receipt. *Buy* takes goods over the counter and pays from the drawer: it makes a supplier's bill, never a negative sale. It is off by default and has a right of its own. *Done when:* cash, stock and tax are right after a shift with all three.
+- [ ] **P38.5 Without a connection.** Selling goes on for a shift with numbers from the register's own range, and is sent afterwards. *Done when:* a register offline for eight hours sends 1,000 sales with none lost, doubled or renumbered.
+- [ ] **P38.6 Devices.** Receipt printers, drawers, scanners, scales, a customer's display, card terminals behind one interface. *Done when:* one printer and one terminal of a common make work, and a payment with no answer is settled before the next sale.
+- [ ] **P38.7 With stock.** `pos_inventory`: sales leave the register's place. *Done when:* the shop sells on when the count says zero, and someone is told.
+
+### P39: Release 0.6.0
+- [ ] **P39.1** As P30.1, and a real shop uses a register for a week.
+
+## Release 0.7.0: online
+
+### P40: Portal
+- [ ] **P40.1 People from outside.** A kind of user that has no access to anything until a module gives it, sees only what belongs to their contact or company, and never enters the back office. *Done when:* the access matrix runs for them against every model and route, and a new model is closed to them by default.
+- [ ] **P40.2 Their documents.** Quotations, orders, invoices, deliveries, meetings and messages in one place, for customers and suppliers; a company manages its own people. *Done when:* a customer finds, signs and pays without help.
+- [ ] **P40.3 Paying online.** One interface for providers with a first one built on it: cards on the provider's page, refunds, saved methods. Modora never sees a card number. *Done when:* a repeated, late or false message from the provider changes nothing twice.
+- [ ] **P40.4 Guests.** In Discuss rooms and calls by invitation. *Done when:* a guest sees only that room, and only from when they joined.
+
+### P41: Website
+- [ ] **P41.1 Fast public pages.** Made on the server, without the back office's client, and cached until something on them changes. Limits on requests per visitor. *Done when:* a page is ready within 1 s on a slow phone, scores 95 or more for speed and accessibility in Lighthouse, and a rush of visitors does not slow the people at work.
+- [ ] **P41.2 The builder.** Blocks dragged on the page itself: texts, pictures, columns, galleries, prices, questions, forms, and lists of records. Pages are data, like the studio's changes: drafts, versions, undo, publishing on a date. No HTML or script from an editor reaches a visitor unchecked. *Done when:* someone who never made a site builds and publishes three pages, on a computer and a phone.
+- [ ] **P41.3 Look.** Themes with colours, fonts and layouts, menus, header and footer, ready templates; modules add blocks and themes. *Done when:* changing the theme keeps every page intact.
+- [ ] **P41.4 Found and measured.** Titles and descriptions, sitemap, redirects when an address changes, languages, news; visits counted without cookies, joined to `attribution`. *Done when:* a form's visitor arrives in the CRM with their campaign.
+- [ ] **P41.5 Several sites.** In one database, each with its host names (P25.2), look, languages and company. *Done when:* two sites share products and show different prices.
+
+### P42: Online shop
+- [ ] **P42.1 Buying.** Categories, filters, variants, search, basket, account or guest, address, delivery, payment (P40.3); each purchase is an order of `sales`. *Done when:* a purchase on a phone takes under two minutes, and what is in the basket survives signing in.
+- [ ] **P42.2 Delivering.** Stock shown and reserved for a time, delivery methods with prices by place and weight, collecting in the shop, returns. *Done when:* a rush on one product sells no more than there is.
+
+### P43: Release 0.7.0
+- [ ] **P43.1** As P30.1, and a test of the public side by someone who did not build it.
+
+## Later (not yet ordered)
+
+- **Apps:** projects and timesheets · helpdesk on teams, schedules and cadences · subscriptions · email campaigns on `attribution` · manufacturing · employees and leave · restaurants in the point of sale.
+- **Studio:** models of one's own (tables without a module) · gantt, map and hierarchy views.
+- **Ora:** semantic search · drafting addons into a branch for a developer to review · using other MCP servers · voice.
+- **Scale:** the workload of all 500 people on three servers (ARCHITECTURE §12.1): planned for 0.3, never measured · reading from replicas for reports · larger calls through a media server, and recording them with consent.
 
 ## Done
 
-The full text of every task, with its *Done when* line, is in the plan as released: `git show v0.2.0:PLAN.md`. The work itself is in the commits (`git log --grep 'P5.4'`; a commit may name a range, such as `P14.2-P14.4`).
+Every task with its *Done when* line and result: `git show 524b3cb:PLAN.md` (0.3), `git show v0.2.0:PLAN.md` (0.2), `git show v0.1.0:PLAN.md` (0.1). The work: `git log --grep 'P5.4'` (a commit may name a range, such as `P14.2-P14.4`).
 
-### Release 0.1 (`modora` 0.1.0, 2026-11-30)
-
-| Phase | What was built | Milestone |
-|---|---|---|
-| **P0** Decisions | Apache-2.0 without open-core split (P0.1), clean-room contribution policy (P0.2), names `sys.*`/`auth.*`/`org.*`/`locale.*`/`contact.*` (P0.3), many databases per server (P0.4), React 19 + TanStack client (P0.5), sync ORM in a thread pool under ASGI (P0.6), private notes (P0.7), README (P0.8). | — |
-| **P1** Tooling | uv workspace (P1.1), ruff/pyright/pytest/pre-commit (P1.2), CI on Linux and Windows, 3.13/3.14/3.14t, PostgreSQL, license check (P1.3), Typer CLI (P1.4), layered config (P1.5), benchmark harness (P1.6). | — |
-| **P2** ORM core | Cursor on SQLAlchemy Core (P2.1), typed fields (P2.2), models and registry with three kinds of inheritance (P2.3), env and recordsets (P2.4), cache, prefetch, flush (P2.5), CRUD and commands (P2.6), domains to SQL and `read_group` (P2.7), computed fields (P2.8), constraints and onchange (P2.9), schema sync (P2.10), access control (P2.11), query-count contracts and the A/B bench gate in CI (P2.12). | — |
-| **P3** Modules | Entry-point discovery (P3.1), manifests (P3.2), install/upgrade/uninstall loader (P3.3), Python and CSV data loader (P3.4), migrations (P3.5). | — |
-| **P4** `base` + shell | Framework models (P4.1) and data (P4.2), `locale` (P4.3), sequences, parameters, attachments and file store (P4.4), `db` and `module` commands (P4.5), `modora shell` (P4.6). | **M1** |
-| **P5** Server | Starlette + Granian, one transaction per request (P5.1), sessions, CSRF, Argon2, API keys (P5.2), `@route` controllers (P5.3), `/rpc` (P5.4), client RPC methods (P5.5), REST + OpenAPI (P5.6), SQL-built JSON for list reads (P5.7), streamed file transfer (P5.8). | — |
-| **P6** Views + client | `ui.*` views (P6.1), expression language (P6.2), view storage and inheritance (P6.3), React client (P6.4), list/form/search/kanban (P6.5), widgets (P6.6), addon widgets through the import map (P6.7), bundle in the wheel (P6.8), `base` views and `contact` app (P6.9), self-building client (P6.10), shell and profile (P6.11), readable addresses (P6.12). | **M2** |
-| **P7** Services | Bus (P7.1), job queue (P7.2), cron (P7.3), Typst reports (P7.4), `mail` (P7.5), i18n (P7.6), CSV/XLSX import and export (P7.7), `modora test` (P7.8). | — |
-| **P8** Reference apps | `shop` (P8.1), `shop_discount` (P8.2), order → confirm → PDF → email end to end (P8.3). P8.4 dropped: CRM (P14) is the next full app. | **M3** |
-| **P9** Performance | Profiling and top-10 hot spots (P9.1), flow benchmarks (P9.2), `modora-speedups` crate (P9.3), speedups evaluated, none enabled yet (P9.4), free-threaded evaluation (P9.5), `docs/benchmarks.md` (P9.6), request-path costs: small requests 1.5–3× faster than the reference system (P9.7). | **M4** |
-| **P10** Release | Docs site (P10.1), `modora scaffold` (P10.2), Docker image and production guide (P10.3), PyPI release 0.1.0 (P10.4). | **M5** |
-
-### Release 0.2 (`modora` 0.2.0, 2026-12-24)
-
-In the order they were built. The example addons (`shop`, `shop_discount`, `crm_shop`, `widget_example`) stay in the repository and are not published.
-
-| Phase | What was built | Milestone |
-|---|---|---|
-| **P11** Platform foundations | Change tracking (P11.1), activity kinds and cadences (P11.2), inbox and mentions (P11.3), incoming email (P11.4), invitations, two-factor, passkeys, OpenID Connect, key scopes (P11.5), multi-company (P11.6), audit log (P11.7), settings (P11.8), saved searches and defaults (P11.9), custom fields without DDL (P11.10), outbox and webhooks (P11.11), automation rules (P11.12), duplicates and merge (P11.13), complete contacts (P11.14), teams and working time (P11.15), logging (P11.16). | **M6** |
-| **P12** Ora, the assistant | Access hardening and the access matrix (P12.1), provider layer for three protocols (P12.2), `ai` addon with budgets (P12.3), agent loop with approvals (P12.4), tools and documents (P12.5), Ora in the client (P12.6), AI steps in automation (P12.7), MCP server (P12.8), building without code and evals (P12.9), everything the screens offer (P12.10). | **M7** |
-| **P16** The glass look | Tokens and material (P16.1), component library and gallery (P16.2), field widgets (P16.3), relation widgets (P16.4), shell (P16.5), list and search (P16.6), form (P16.7), chatter (P16.8), notifications (P16.9), kanban (P16.10), Ora (P16.11), the remaining screens and the switch (P16.12). | **M11** |
-| **P13** Analysis and productivity | Pivot (P13.1), graph (P13.2), calendar (P13.3), activities and inbox (P13.4), dashboards (P13.5), editable lists and batch actions (P13.6), kanban upgrades (P13.7), command palette and global search (P13.8), live collaboration (P13.9), `agenda` (P13.10), screens that remember and custom filters (P13.11), forms that follow the rights (P13.12). | **M8** |
-| **P17** Discuss, team chat | Design and models (P17.1), live messages (P17.2), the app (P17.3), writing (P17.4), presence and notifications (P17.5), chat beside the work (P17.6), search, pins and Ora in rooms (P17.7), scale and retention (P17.8). | **M12** |
-| **P18** Shape it from the app | Data model in Settings (P18.1), what every record can do (P18.2), actions as data (P18.3), code actions, off by default (P18.4), the studio's layer of changes (P18.5), for forms (P18.6), for lists, boards, search and menus (P18.7), export as an addon (P18.8), errors and rights of a user (P18.9). | **M13** |
-| **P14** CRM, the first full app | Design and `attribution` (P14.1), core models (P14.2), stage history and gates (P14.3), the app (P14.4), capture (P14.5), assignment and response times (P14.6), follow-ups and meetings (P14.7), scoring (P14.8), forecast (P14.9), analytics (P14.10), quotations through `crm_shop` (P14.11), scale to a million deals (P14.12). | **M9** |
-| **P15** Release 0.2 | Tested guides (P15.1), upgrades from 0.1 checked in CI (P15.2), the release on PyPI and as a container image (P15.3), amounts in their currency (P15.4), databases waiting for an upgrade (P15.5), browser protection (P15.6), the Modora version a module needs (P15.7), upgrade preview and renames (P15.8), edit conflicts over REST (P15.9). | **M10** |
-
-## Later (not yet ordered)
-Moved from 0.3 (P20.7): the workload of P20.1 with all 500 people, for an hour on the three servers of ARCHITECTURE §12.1. By what was measured they would be about 65% busy: close to the target, not proof of it.
-
-Candidates after 0.3, each to be planned as its own phase. First for 0.4: a customer portal and external users (and with it guests in Discuss rooms and calls), then a product catalogue with units of measure for sales and purchasing. Also: calls of larger groups through an optional media server, and recording them with consent; gantt, map and hierarchy views; new models made in the studio (tables without a module); email marketing on `attribution` (lists, campaigns, consent, unsubscribe); a helpdesk app reusing teams, schedules, routes and cadences; reading replicas of PostgreSQL for reports; more AI on top of P12: a module studio that drafts code addons into a git branch for a developer to review (never loaded into a running server), embeddings and semantic search (pgvector, sqlite-vec), Ora as a client of external MCP servers, voice.
+| Release | Phases |
+|---|---|
+| **0.1.0** (2026-11-30) | P0 Decisions · P1 Tooling · P2 ORM · P3 Modules · P4 `base` and shell · P5 Server · P6 Views and client · P7 Services · P8 Reference apps · P9 Performance · P10 Release |
+| **0.2.0** (2026-12-24) | P11 Platform foundations · P12 Ora · P13 Analysis and productivity · P14 CRM · P15 Release · P16 The glass look · P17 Discuss · P18 Shape it from the app |
+| **0.3.0** (2026-12-28) | P19 Lines with views · P20 Scale out · P21 Phones · P22 Studio · P23 Calls · P24 Release |
