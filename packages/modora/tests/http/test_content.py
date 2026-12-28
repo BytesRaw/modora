@@ -131,6 +131,37 @@ def test_active_content_is_never_shown_inline(logged_in, env):
         assert response.headers["content-disposition"].startswith("attachment")
 
 
+@pytest.mark.parametrize(
+    "mimetype",
+    ["text/html,", "text/html, text/plain", "text/plain, text/html", "TEXT/HTML ;x", "text/xsl",
+     "application/atom+xml", "application/mathml+xml", "image/svg+xml;x", "image/x+xml",
+     "multipart/x-mixed-replace", "text/javascript", "text/plain\r\nX-Evil: 1", "nonsense", " "],
+)  # fmt: skip
+def test_only_known_harmless_types_open_in_the_page(client, login, env, mimetype):
+    """The type is what the uploader says: any other than the known ones is a download."""
+    login(client, "demo", "demo")
+    made = client.post("/rpc/sys.attachment/create", json={"args": [
+        {"name": "note", "content": "PHNjcmlwdD5hbGVydCgxKTwvc2NyaXB0Pg==", "mimetype": mimetype}
+    ]})  # fmt: skip
+    assert made.status_code == 200, made.text
+    found = env["sys.attachment"].search([("name", "=", "note")], order="id desc", limit=1)
+    response = client.get(f"/web/content/{found.id}")
+    assert response.status_code == 200
+    assert response.headers["content-disposition"].startswith("attachment")
+    assert "," not in response.headers["content-type"] and "x-evil" not in response.headers
+    assert response.headers["x-content-type-options"] == "nosniff"
+
+
+@pytest.mark.parametrize("mimetype", ["image/png", "application/pdf", "text/plain; charset=utf-8",
+                                      "text/csv", "video/mp4", "audio/ogg", "application/json"])  # fmt: skip
+def test_files_people_look_at_open_in_the_page(logged_in, env, mimetype):
+    file = env["sys.attachment"].create({"name": "seen", "content": b"x", "mimetype": mimetype})
+    env.cr.commit()
+    response = logged_in.get(f"/web/content/{file.id}")
+    assert response.headers["content-disposition"].startswith("inline")
+    assert response.headers["content-type"].startswith(mimetype.split(";")[0])
+
+
 def test_download_access(client, login, env):
     order = env["web.order"].create({"name": "CONTENT-1", "document": b"%PDF-1.4 secret"})
     admin_file = env["sys.attachment"].create({"name": "admin.txt", "content": b"x"})

@@ -79,7 +79,9 @@ def test_addresses_of_push_services(address):
      "https://fcm.googleapis.com.example.org/x", "https://evilfcm.googleapis.com.org/",
      "https://xfcm.googleapis.com/x", "https://user@fcm.googleapis.com/x", "file:///etc/passwd",
      "https://fcm.googleapis.com:8069/x", "https://fcm.googleapis.com:x/", ENDPOINT + "x" * 2_000,
-     "https://169.254.169.254#.push.apple.com/x"],
+     "https://169.254.169.254#.push.apple.com/x", "https://example.org\\.push.apple.com/x",
+     "https://example.org%2f.push.apple.com/x", "https://exa mple.push.apple.com/x",
+     "https://\uff41.push.apple.com/x"],
 )  # fmt: skip
 def test_no_other_address(address):
     with pytest.raises(ValueError):

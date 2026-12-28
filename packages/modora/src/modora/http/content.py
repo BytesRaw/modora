@@ -4,8 +4,9 @@
 Downloads check access inside the request transaction, then stream the file store file
 after the commit (file store files are content-addressed and outlive their attachments for a
 grace period, so the path stays valid). Contents kept in the database are sent from memory.
-Responses carry the checksum as ``ETag`` (``If-None-Match`` gives ``304``), and types a
-browser could run as a page (HTML, SVG, XML) are always sent as downloads.
+Responses carry the checksum as ``ETag`` (``If-None-Match`` gives ``304``). Only pictures, sound,
+films, PDFs and plain texts open in the browser; every other type is sent as a download, since
+some (HTML, SVG, XML) could run scripts as a page of Modora.
 
 Files in a bucket (:mod:`modora.tools.bucket`) are passed on as they arrive, or with the option
 ``file_downloads = signed`` the browser is sent to an address of the bucket that works for a
@@ -19,6 +20,7 @@ from __future__ import annotations
 
 import logging
 import mimetypes
+import re
 from contextlib import nullcontext
 from typing import TYPE_CHECKING, Any
 from urllib.parse import quote
@@ -41,22 +43,29 @@ if TYPE_CHECKING:
 
 __all__ = ["attachment_response", "field_response", "send_attachment", "upload_files"]
 
-_ACTIVE_TYPES = (
-    "text/html",
-    "application/xhtml+xml",
-    "image/svg+xml",
-    "text/xml",
-    "application/xml",
+_SHOWN_TYPES = re.compile(
+    r"image/(?!svg)[a-z0-9.-]+|audio/[a-z0-9.-]+|video/[a-z0-9.-]+"
+    r"|text/(plain|csv|tab-separated-values|markdown)|application/(pdf|json)"
 )
+"""What opens in the browser. The type of a file is what its uploader says, so every other one is
+sent as a download: browsers run the scripts of pages and of many kinds of XML."""
+_TYPE = re.compile(r"[\w.+-]+/[\w.+-]+(\s*;\s*[\w.+-]+=(\"[\w .+-]*\"|[\w.+-]+))*", re.ASCII)
 _HEAD_SIZE = 512
 SIGNED_SECONDS = 60
 """How long the address of a file in a bucket works (``file_downloads = signed``)."""
 _logger = logging.getLogger(__name__)
 
 
+def _clean_type(mimetype: str | None) -> str:
+    """``mimetype`` when it is one type; else (also with a second one behind a comma, which
+    browsers read) that of a file nothing is known about."""
+    given = (mimetype or "").strip()
+    return given if _TYPE.fullmatch(given) else "application/octet-stream"
+
+
 def _disposition(mimetype: str, download: bool) -> str:
-    risky = mimetype.split(";")[0].strip().lower() in _ACTIVE_TYPES
-    return "attachment" if download or risky else "inline"
+    shown = _SHOWN_TYPES.fullmatch(mimetype.split(";")[0].strip().lower())
+    return "inline" if shown and not download else "attachment"
 
 
 def _disposition_header(mimetype: str, name: str, download: bool) -> str:
@@ -246,7 +255,7 @@ def send_attachment(request: Any, attachment: Any, name: str, download: bool) ->
     database column)."""
     from modora.addons.base.models.sys_attachment import filestore_of
 
-    mimetype = attachment.mimetype or "application/octet-stream"
+    mimetype = _clean_type(attachment.mimetype)
     store = filestore_of(request.env)
     if attachment.store_path and store is not None:
         if not isinstance(store, FileStore):

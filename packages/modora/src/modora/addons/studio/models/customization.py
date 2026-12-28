@@ -479,6 +479,10 @@ class StudioCustomization(models.Model):
         previous = row.version_id.previous_id
         if not previous:
             raise UserError("There is nothing to undo.")
+        known = protected(row.operations or [])
+        if any(known.get(name) != made
+               for name, made in protected(previous.operations or []).items()):  # fmt: skip
+            self._check_may_run()  # it would bring back a button that changes records
         row._use(previous)
         return self.load(model, view_type, primary.id)
 

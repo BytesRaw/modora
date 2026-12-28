@@ -164,6 +164,12 @@ def test_only_administrators_make_buttons_that_change_records(env, studio) -> No
         {"op": "change", "item": item, "set": {"string": "Reviewed"}}, link,
     ], state["version"])  # fmt: skip
     assert len(state["operations"]) == 2
+    state = author.undo(MODEL, "form", state["version"])  # the button stays as it is
+    # one that an administrator took away does not come back by undoing that
+    state = studio.apply(MODEL, "form", [{"op": "remove", "item": item}], state["version"])
+    with pytest.raises(AccessError, match="may make actions"):
+        author.undo(MODEL, "form", state["version"])
+    assert len(studio.undo(MODEL, "form", state["version"])["operations"]) == 1
 
 
 def test_buttons_that_open_print_and_link(env, studio) -> None:

@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import struct
 import time
 from collections.abc import Iterable
@@ -46,6 +47,7 @@ SIGNED_FOR = 12 * 3600
 TTL = 24 * 3600
 """Seconds a push service keeps a message for a device it cannot reach."""
 TIMEOUT = 10.0
+_HOST = re.compile(r"[a-z0-9.-]+")
 
 
 class PushError(Exception):
@@ -83,6 +85,7 @@ def check_endpoint(endpoint: str, more_hosts: Iterable[str] = ()) -> str:
         or port not in (None, 443)
         or url.username is not None
         or len(endpoint) > 2_000
+        or not _HOST.fullmatch(host)
         or not any(host == known or host.endswith("." + known) for known in hosts)
     ):
         raise ValueError("not the address of a push service")
