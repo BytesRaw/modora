@@ -45,6 +45,18 @@ match `dbfilter`.
 | `modora db duplicate <target> [name]` | Copy a database and its file store; the copy gets a new `database.uuid`. |
 | `modora db drop [name] [--yes]` | Drop the database and its file store (asks first unless `--yes`). |
 
+### `modora backup`
+
+Backups of a database with its files ([guide](../deployment.md#backups)). They go to `backup_to`.
+
+| Command | Does |
+|---|---|
+| `now [--scheduled]` | Make a backup. It stays until somebody removes it; `--scheduled` counts it as one of the schedule, so the oldest of those go. |
+| `schedule [daily\|weekly\|never] [--at HOUR] [--tz ZONE] [--keep N]` | Say when job workers make them, or show it. |
+| `list` | The backups there are, the newest first. |
+| `verify [name]` | Restore one (default: the newest) into a scratch database, compare every row and file, and drop it. Exit code 1 when something differs. |
+| `restore <target> [name]` | Restore one into a new database. |
+
 ### `modora host`
 
 Which database shows at which host name
@@ -194,6 +206,7 @@ dbfilter = ^acme$
 | `addons_path` | | Extra folders containing modules, comma-separated. |
 | `data_dir` | `.modora` | File store and other runtime data. |
 | `file_store` | | Where the files of attachments are: `s3://<bucket>[/<prefix>]` for a bucket of an S3-compatible service, or empty for `<data_dir>/filestore`. |
+| `backup_to` | | Where backups go: a folder, `s3://<bucket>[/<prefix>]`, or empty for `<data_dir>/backups`. |
 | `file_downloads` | `server` | For files in a bucket. `server`: Modora passes them on. `signed`: after the same checks browsers are sent to an address of the bucket that works for a minute. |
 | `s3_endpoint` | | Address of the service, `https://…` (empty: Amazon S3 in `s3_region`). |
 | `s3_public_endpoint` | | Its address for browsers, when that is another one (`file_downloads = signed`). |

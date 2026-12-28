@@ -25,6 +25,7 @@ from modora.addons.base.models.sys_automation import (
     SysAutomationRule,
     SysAutomationRun,
 )
+from modora.addons.base.models.sys_backup import SysBackup
 from modora.addons.base.models.sys_bus import SysBus
 from modora.addons.base.models.sys_config import SysConfig
 from modora.addons.base.models.sys_cron import SysCron
@@ -82,6 +83,7 @@ MODELS = [
     SysAutomationRule,
     SysAutomationAction,
     SysAutomationRun,
+    SysBackup,
     SysBus,
     SysConfig,
     SysCron,

@@ -14,12 +14,17 @@ public APIs and a patch version (0.x.y) only fixes bugs.
 - **`modora service`** (P25.4): `install`, `uninstall`, `start`, `stop`, `restart`, `status` and `logs`
   for the web server and the job workers, with systemd, launchd or as Windows services, under an account
   without special rights. `python -m modora` works like `modora`.
+- **Backups** (P25.5): every day or week, with the files, to a folder or a bucket (`backup_to`), keeping
+  as many as you say; set in Settings or with `modora backup schedule`. Administrators are told when one
+  fails. `modora backup verify` restores one into a scratch database and compares every row and file;
+  `now`, `list` and `restore` do the rest.
 - **Jobs for every database** (P25.3): `modora jobs` and `job_workers` serve all databases with a host
   name or matching a `dbfilter` you set, in fair turns, where they served one. Databases nobody uses
   are unloaded after `db_idle` minutes (15), in web workers too.
 - `@api.needed` lets a method called by a scheduled action say when it has something to do next (P25.3).
 
 ### Changed
+- `modora db dump` no longer reads whole files into memory, and writes tables of more than 2 GB (P25.5).
 - If you set `dbfilter` and ran one `modora jobs` per database, one is enough now (P25.3); `modora jobs
   -d <name>` still serves that database alone.
 - With `%h` or `%d` in `dbfilter`, a host without a database gets a 404 for every page (P25.2). It got

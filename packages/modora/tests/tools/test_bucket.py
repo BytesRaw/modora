@@ -194,3 +194,36 @@ def test_damaged_and_missing_files_are_named(s3, store, tmp_path):
     target = FileStore(tmp_path)
     assert copy_files(store, target) == (1, 0, [bad])
     assert list(target.files()) == [good]
+
+
+def test_large_files_go_in_parts(s3, tmp_path):
+    bucket = Storage(None, "s3://files", **s3.options).bucket
+    source, back = tmp_path / "a", tmp_path / "b"
+    source.write_bytes(content := os.urandom(250_000))
+    bucket.upload("big/a.zip", source, part_size=100_000)
+    s3.fail(1)
+    bucket.upload("big/b.zip", source)
+    assert s3.objects["files/big/a.zip"][0] == s3.objects["files/big/b.zip"][0] == content
+    assert [(name, size) for name, size, _when in bucket.listed("big/")] == [
+        ("a.zip", 250_000), ("b.zip", 250_000),
+    ]  # fmt: skip
+    assert bucket.download("big/a.zip", back) and back.read_bytes() == content
+    assert not bucket.download("big/none.zip", back)
+    bucket.close()
+
+
+def test_parts_that_fail_are_removed(s3, tmp_path, monkeypatch):
+    bucket = Storage(None, "s3://files", **s3.options).bucket
+    (tmp_path / "a").write_bytes(b"x" * 1000)
+    request = bucket.request
+
+    def refuse(method, key="", *, query=None, **options):
+        if query and query.get("partNumber") == "2":
+            raise StoreError("refused")
+        return request(method, key, query=query, **options)
+
+    monkeypatch.setattr(bucket, "request", refuse)
+    with pytest.raises(StoreError, match="refused"):
+        bucket.upload("a.zip", tmp_path / "a", part_size=400)
+    assert not s3.objects and not s3._server.parts
+    bucket.close()

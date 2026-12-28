@@ -31,11 +31,13 @@ KINDS = [
     ("activity", "Activity due"),
     ("reminder", "Reminder"),
     ("call", "Missed call"),
+    ("warning", "Warning"),
 ]
-PRIORITY = {"mention": 0, "assignment": 1, "activity": 2, "reminder": 3, "call": 4, "message": 5}
+PRIORITY = {"warning": 0, "mention": 1, "assignment": 2, "activity": 3, "reminder": 4, "call": 5,
+            "message": 6}  # fmt: skip
 """When one message gives a user several items, the first of these kinds is kept."""
 PUSHED = {"mention": "mention", "assignment": "activity", "activity": "activity",
-          "reminder": "reminder"}  # fmt: skip
+          "reminder": "reminder", "warning": "reminder"}  # fmt: skip
 """The kinds the user's devices are told of, as what users choose from (``mail.device``)."""
 EMAIL_STATES = [("none", "Not emailed"), ("pending", "To send"), ("sent", "Sent")]
 NOTIFY_CHOICES = [("inbox", "In the app"), ("email", "By email"), ("digest", "Daily digest")]
@@ -111,6 +113,8 @@ class MailInbox(models.Model):
         for values in chosen.values():
             notify_by, has_email = choices.get(values["user_id"], ("inbox", False))
             pending = notify_by in ("email", "digest") and has_email
+            if values["kind"] == "warning":  # whatever they chose
+                pending = has_email
             if notify_by == "email" and values.get("emailed"):
                 pending = False  # a follower already received this message by email
             values.pop("emailed", None)
@@ -119,7 +123,10 @@ class MailInbox(models.Model):
             rows.append(values)
         created = su.create(rows)
         immediate = created.filtered(
-            lambda item: item.email_state == "pending" and choices[item.user_id.id][0] == "email"
+            lambda item: (
+                item.email_state == "pending"
+                and (item.kind == "warning" or choices[item.user_id.id][0] == "email")
+            )
         )
         if immediate:
             immediate.with_delay(queue="mail", priority=30, description="Notify by email")._email()

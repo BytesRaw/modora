@@ -664,20 +664,66 @@ folder until the check has passed.
 
 ## Backups
 
-`modora db dump` writes a **portable archive** of a database and the files its attachments
-use:
+A backup is one archive with a database and the files its attachments use, as they were at one
+moment. Administrators choose when in **Settings → General settings → Backups**: every day or every
+week, at what time, and how many to keep. The same from the command line:
 
 ```bash
-modora db dump /backups/acme-$(date +%F).zip acme
-modora db load /backups/acme-2027-01-15.zip acme_restored
+modora backup schedule daily --at 2 --tz Europe/Paris --keep 14 -d acme
+modora backup now -d acme
+modora backup list -d acme
 ```
 
-The archive holds the data as JSON lines, so it loads into PostgreSQL or SQLite whatever it
-came from (the modules' code must be installed). Use it for copies, migrations between
-servers and test databases from production data.
+The job workers make the scheduled ones, for each database that has a schedule. The first one is made
+at once. The oldest scheduled backups are removed when there are more than you keep; those made with
+*Back up now* or `modora backup now` stay until you remove the files. Without job workers, let the
+system run `modora backup now --scheduled` instead.
 
-For large databases, use PostgreSQL's own tools (`pg_dump -Fc`, or continuous archiving) and
-back up `<data_dir>/filestore/<database>/` with them: the file store's files are named by
+**Where they go** is set for the server, since whoever can choose it can send all data elsewhere:
+
+```ini
+backup_to = /mnt/backups          # a folder, better on another disk or machine
+backup_to = s3://acme-backups     # or a bucket, with the s3_ options of the file store
+```
+
+Without it they are in `<data_dir>/backups`: enough against a mistake, not against a lost disk. Each
+database has a folder of its own there. An archive holds everything, passwords' hashes and the secrets
+in the settings included, so give nobody else access. For a bucket the archive is written to the
+temporary folder first, which needs room for it.
+
+**When one fails**, every administrator is told once a day, in the inbox and by email (with the module
+`mail`), and it is tried again an hour later. **Settings → Backups** lists all of them with what went
+wrong. When no job worker runs, nothing is made and nothing can warn you: look at *Last backup* in the
+settings, or watch the folder.
+
+**Check that they can be restored:**
+
+```bash
+modora backup verify -d acme
+```
+
+It restores the newest backup into a scratch database (`modora_scratch_…`, which nobody serves),
+compares every row and every file with the archive, and removes the scratch database. On PostgreSQL the
+role needs the right to create databases, and the server room for a second copy. The exit code is 1 when
+something differs, so a weekly timer can run it.
+
+**Restore** one into a new database, look at it, then point the host name at it:
+
+```bash
+modora backup restore acme_restored -d acme                              # the newest
+modora backup restore acme_restored acme-20270115-010000.zip -d acme     # or another
+modora host add acme.example.com acme_restored
+```
+
+A restored database is a complete copy: its scheduled actions run and its emails are sent as soon as
+job workers serve it.
+
+`modora db dump` and `modora db load` write and read the same archives at a path you name. They hold
+the data as JSON lines, so they load into PostgreSQL or SQLite whatever they came from (the modules'
+code must be installed): for moving between servers, and for test databases from production data.
+
+For databases of many gigabytes, use PostgreSQL's own tools (`pg_dump -Fc`, or continuous archiving)
+and back up `<data_dir>/filestore/<database>/` with them: the file store's files are named by
 their content and never change, so incremental copies (`rsync`) work well. For files in a bucket,
 turn on versioning or replicate it. Copy the files right after the database, not before it: files
 that no record uses do no harm.
@@ -716,7 +762,9 @@ separate environments.
 * [ ] The `admin` password changed; users in the groups they need, no more.
 * [ ] At least one job worker running.
 * [ ] A relay for calls between networks, checked in Settings ([Calls](#calls)).
-* [ ] `data_dir` on persistent storage, or the bucket of `file_store`, backed up with the database.
+* [ ] `data_dir` on persistent storage, or the bucket of `file_store`.
+* [ ] A backup schedule for every database, `backup_to` on another machine, and `modora backup verify`
+      run once.
 * [ ] `workers` and PostgreSQL's `max_connections` sized together
       ([Production configuration](#production-configuration)).
 * [ ] Never `--dev` in production: `reload` watches files and `debug` sends tracebacks to

@@ -44,14 +44,19 @@ def units(config: Config, name: str | None, jobs: int | None, user: str | None) 
     here = Path.cwd()
     data = Path(os.path.abspath(config.data_dir))
     writes = [data]
+    backups = "" if config.backup_to.startswith("s3://") else config.backup_to
+    if backups:
+        writes.append(Path(os.path.abspath(backups)))
     url = make_url(config.db_url)
     files: list[Path] = []
     if url.get_backend_name() == "sqlite" and url.database:
         file = Path(os.path.abspath(url.database))
         writes.append(file.parent)
         files += [file] if file.exists() else []
-    relative = not Path(config.data_dir).is_absolute() or (
-        url.get_backend_name() == "sqlite" and not Path(url.database or "/").is_absolute()
+    relative = (
+        not Path(config.data_dir).is_absolute()
+        or (bool(backups) and not Path(backups).is_absolute())
+        or (url.get_backend_name() == "sqlite" and not Path(url.database or "/").is_absolute())
     )
     web, workers = unit_names(name)
     if jobs is None:

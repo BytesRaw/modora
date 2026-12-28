@@ -95,11 +95,20 @@ class _Handler(BaseHTTPRequestHandler):
         if self.command == "PUT":
             if hashlib.sha256(body).hexdigest() != self.headers["x-amz-content-sha256"]:
                 return self.refuse(400, "XAmzContentSHA256Mismatch")
+            part = query.get("partNumber")
             with server.lock:
-                server.objects[key] = (body, time.time())
-            return self.answer(200)
+                if part is not None:
+                    server.parts.setdefault(query["uploadId"], {})[int(part)] = body
+                else:
+                    server.objects[key] = (body, time.time())
+            return self.answer(200, ETag=f'"{hashlib.md5(body).hexdigest()}"')
+        if self.command == "POST":
+            return self._parts(key, query, body)
         if self.command == "DELETE":
             with server.lock:
+                if "uploadId" in query:
+                    server.parts.pop(query["uploadId"], None)
+                    return self.answer(204)
                 server.objects.pop(key, None)
             return self.answer(204)
         if "list-type" in query:
@@ -124,6 +133,23 @@ class _Handler(BaseHTTPRequestHandler):
         headers["Content_Range"] = f"bytes {first}-{last}/{len(content)}"
         return self.answer(206, content[first : last + 1], **headers)
 
+    def _parts(self, key: str, query: dict[str, str], body: bytes) -> None:
+        """Begin or complete an upload in parts."""
+        server = self.server
+        if "uploads" in query:
+            text = f"<InitiateMultipartUploadResult><UploadId>{key}-1</UploadId></InitiateMultipartUploadResult>"
+            return self.answer(200, text.encode(), Content_Type="application/xml")
+        named = re.findall(rb"<PartNumber>(\d+)</PartNumber><ETag>([^<]+)</ETag>", body)
+        with server.lock:
+            parts = server.parts.pop(query["uploadId"], {})
+            tags = [f'"{hashlib.md5(parts[n]).hexdigest()}"' for n in sorted(parts)]
+            if [int(n) for n, _ in named] != sorted(parts) or [
+                t.decode() for _, t in named
+            ] != tags:
+                return self.refuse(400, "InvalidPart")
+            server.objects[key] = (b"".join(parts[n] for n in sorted(parts)), time.time())
+        self.answer(200, b"<CompleteMultipartUploadResult/>", Content_Type="application/xml")
+
     def _list(self, bucket: str, query: dict[str, str]) -> None:
         start = f"{bucket}/{query.get('prefix', '')}"
         after = query.get("continuation-token", "")
@@ -146,7 +172,7 @@ class _Handler(BaseHTTPRequestHandler):
         )
         self.answer(200, text.encode(), Content_Type="application/xml")
 
-    do_GET = do_HEAD = do_PUT = do_DELETE = handle_request
+    do_GET = do_HEAD = do_PUT = do_POST = do_DELETE = handle_request
 
 
 class _Server(ThreadingHTTPServer):
@@ -158,6 +184,7 @@ class _Server(ThreadingHTTPServer):
         self.lock = threading.Lock()
         self.signer = Signer(ACCESS_KEY, SECRET_KEY)
         self.objects: dict[str, tuple[bytes, float]] = {}
+        self.parts: dict[str, dict[int, bytes]] = {}
         self.requests: list[tuple[str, str]] = []
         self.failures = 0
 

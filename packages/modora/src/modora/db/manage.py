@@ -74,6 +74,11 @@ def database_name(url: str) -> str | None:
     return sa_url.database or None
 
 
+SCRATCH = "modora_scratch_"
+"""What databases begin with that exist for a moment, to try something: nobody serves them or runs
+their jobs, or a restored backup would send its emails again."""
+
+
 def list_databases(configured: str) -> list[str]:
     """Names of the databases next to the configured one: the ``*.db`` files of its folder
     for SQLite, the databases of the server (except templates and ``postgres``) for
@@ -86,7 +91,10 @@ def list_databases(configured: str) -> list[str]:
         folder = path.parent
         if not folder.is_dir():
             return []
-        return sorted(f.stem for f in folder.glob("*.db") if f.is_file() and _NAME.match(f.stem))
+        return sorted(
+            f.stem for f in folder.glob("*.db")
+            if f.is_file() and _NAME.match(f.stem) and not f.stem.startswith(SCRATCH)
+        )  # fmt: skip
     engine = _maintenance_engine(sa_url)
     try:
         with engine.connect() as conn:
@@ -103,7 +111,7 @@ def listed_names(conn: sa.Connection) -> list[str]:
             "AND datname <> 'postgres' ORDER BY datname"
         )
     ).scalars()
-    return [name for name in rows if _NAME.match(name)]
+    return [name for name in rows if _NAME.match(name) and not name.startswith(SCRATCH)]
 
 
 def server_engine(url: str) -> sa.Engine:

@@ -5,6 +5,7 @@ from modora.addons.mail.models.activity import MailActivity
 from modora.addons.mail.models.activity_kind import MailActivityKind
 from modora.addons.mail.models.attachment import SysAttachmentMail
 from modora.addons.mail.models.automation import AutomationActionMail, AutomationRuleMail
+from modora.addons.mail.models.backup import SysBackup
 from modora.addons.mail.models.bus import SysBusThreads
 from modora.addons.mail.models.cadence import MailCadence, MailCadenceStep
 from modora.addons.mail.models.contact import ContactMail
@@ -37,6 +38,7 @@ __all__ = [
     "MailTemplate",
     "MailThread",
     "SysAttachmentMail",
+    "SysBackup",
     "SysBusThreads",
     "SysSettingsMail",
 ]

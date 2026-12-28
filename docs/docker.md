@@ -205,7 +205,9 @@ Mount them into `web` and `jobs` alike: both load the modules.
 
 ## Backups
 
-The database and the file store go together. A portable archive of both:
+Choose a schedule in **Settings → General settings → Backups**: the `jobs` container makes them. They
+are in the volume of the data folder, unless `MODORA_BACKUP_TO` names a bucket, which outlives this
+machine. An archive of the database and its files by hand:
 
 ```bash
 docker compose exec web modora db dump /var/lib/modora/backups/acme-$(date +%F).zip

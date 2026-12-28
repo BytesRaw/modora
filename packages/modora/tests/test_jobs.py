@@ -358,9 +358,10 @@ def test_maintenance_crons_run(env):
     before = env["sys.job"].search([], order="id desc", limit=1).id or 0
     run_jobs(env, crons=True)
     jobs = crons.mapped("job_ids").filtered(lambda job: job.id > before)
-    resting = env.ref("base.cron_automation_time")  # there is no time rule: no job
+    # there is no time rule and no schedule of backups: no job
+    resting = env.ref("base.cron_automation_time") | env.ref("base.cron_backup")
     assert jobs.mapped("cron_id") == crons - resting
-    assert resting.nextcall > Datetime.now() + timedelta(minutes=59)
+    assert min(resting.mapped("nextcall")) > Datetime.now() + timedelta(minutes=59)
     assert set(jobs.mapped("state")) == {"done"}, jobs.mapped("exc_info")
 
 

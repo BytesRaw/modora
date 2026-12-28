@@ -12,6 +12,7 @@ def _cron(xml_id: str, name: str, model: str, method: str, number: int, kind: st
 
 
 RECORDS = [
+    _cron("cron_backup", "Back up the database", "sys.backup", "_cron_run", 1, "hours"),
     _cron("cron_bus_gc", "Delete old bus messages", "sys.bus", "_gc", 1, "hours"),
     _cron("cron_session_gc", "Delete expired sessions", "sys.session", "_gc", 1, "days"),
     _cron("cron_token_gc", "Delete expired account tokens", "auth.token", "_gc", 1, "hours"),

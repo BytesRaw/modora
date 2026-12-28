@@ -193,7 +193,8 @@ class Loader:
         storage: Storage | None = None,
     ) -> None:
         self.database = Database(database) if isinstance(database, str) else database
-        self.addons: dict[str, Addon] = discover(addons_path)
+        self.addons_path = tuple(addons_path)
+        self.addons: dict[str, Addon] = discover(self.addons_path)
         self.data_dir = Path(data_dir) if data_dir is not None else None
         self.storage = storage or Storage(self.data_dir)
         self.with_demo = with_demo

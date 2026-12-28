@@ -59,11 +59,14 @@ class Storage:
 
     def __init__(
         self, data_dir: str | os.PathLike[str] | None, url: str = "", *, signed: bool = False,
-        **options: Any,
+        backup_to: str = "", **options: Any,
     ) -> None:  # fmt: skip
         self.data_dir = Path(data_dir) if data_dir is not None else None
         self.url = url
         self.signed = signed
+        self.backup_to = backup_to
+        """Where backups go (:mod:`modora.backup`): a folder or ``s3://…``; empty: a folder of
+        ``data_dir``."""
         self._options = options
         self._bucket: Bucket | None = None
         self._lock = threading.Lock()
@@ -73,10 +76,17 @@ class Storage:
             if parts.scheme != "s3" or not parts.netloc or parts.query or parts.fragment:
                 raise ValueError(f"the file store {url!r} is not s3://<bucket>[/<prefix>]")
             self._name, self._prefix = parts.netloc, parts.path.strip("/")
+        if backup_to.startswith("s3://"):
+            self.at(backup_to)  # is it an address?
 
     def at(self, url: str) -> Storage:
         """The storage at another address (empty: the folder), with the same credentials."""
         return Storage(self.data_dir, url, signed=self.signed, **self._options)
+
+    @property
+    def prefix(self) -> str:
+        """The folder in the bucket (with ``url`` only)."""
+        return self._prefix
 
     def store(self, database: Any) -> FileStore | BucketStore | None:
         """The file store of ``database`` (``None`` without a data dir or a bucket)."""

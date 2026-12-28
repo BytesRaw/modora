@@ -16,13 +16,15 @@ import random
 import tempfile
 import time
 from collections.abc import Iterable, Iterator, Mapping
-from contextlib import closing, contextmanager
+from contextlib import closing, contextmanager, suppress
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from email.utils import parsedate_to_datetime
+from pathlib import Path
 from typing import Any, BinaryIO
 from urllib.parse import quote, urlsplit
 from xml.etree import ElementTree
+from xml.sax.saxutils import escape
 
 import httpx2 as httpx
 
@@ -33,6 +35,8 @@ __all__ = ["Bucket", "BucketStore", "Signer"]
 EMPTY = hashlib.sha256(b"").hexdigest()
 UNSIGNED = "UNSIGNED-PAYLOAD"
 TRIES = 4
+PART = 64 * 1024 * 1024
+"""Bytes of a file sent in one request."""
 FRESH = 600.0
 """Seconds for which an object found again is not written again (its age starts anew, which
 :meth:`BucketStore.collect_garbage` goes by)."""
@@ -196,6 +200,71 @@ class Bucket:
         self.request("PUT", accept=(200, 201, 204, 409))
         return True
 
+    def upload(self, key: str, path: Path, part_size: int = PART) -> None:
+        """Store a file of any size: in parts when it is large, as a service takes 5 GB in one
+        request."""
+        size = path.stat().st_size
+        with path.open("rb") as file:
+            if size <= part_size:
+                self.request("PUT", key, body=file, size=size, accept=(200, 201, 204),
+                             payload_hash=hashlib.file_digest(file, "sha256").hexdigest())  # fmt: skip
+                return
+            answer = self.request("POST", key, query={"uploads": ""})
+            upload = _found(ElementTree.fromstring(answer.content), "UploadId")
+            try:
+                tags = []
+                part_size = max(part_size, size // 9000)  # at most 10,000 parts
+                while content := file.read(part_size):
+                    number = str(len(tags) + 1)
+                    done = self.request(
+                        "PUT", key, query={"partNumber": number, "uploadId": upload}, body=content,
+                        size=len(content), payload_hash=checksum(content),
+                    )  # fmt: skip
+                    tags.append(done.headers.get("etag", ""))
+                parts = "".join(
+                    f"<Part><PartNumber>{n}</PartNumber><ETag>{escape(tag)}</ETag></Part>"
+                    for n, tag in enumerate(tags, 1)
+                )
+                body = f"<CompleteMultipartUpload>{parts}</CompleteMultipartUpload>".encode()
+                answer = self.request("POST", key, query={"uploadId": upload}, body=body,
+                                      size=len(body), payload_hash=checksum(body))  # fmt: skip
+                if b"<Error" in answer.content:  # it may only fail after it answered 200
+                    raise StoreError(f"the bucket {self.name}: {_problem(answer)}")
+            except BaseException:
+                with suppress(StoreError):  # what was sent would be kept, and paid for
+                    self.request("DELETE", key, query={"uploadId": upload}, accept=(200, 204, 404))
+                raise
+
+    def download(self, key: str, path: Path) -> bool:
+        """Write an object to a file; ``False`` when it is missing."""
+        response = self.request("GET", key, stream=True, accept=(200, 404))
+        with closing(response):
+            if response.status_code == 404:
+                return False
+            with path.open("wb") as file:
+                try:
+                    for chunk in response.iter_raw(CHUNK):
+                        file.write(chunk)
+                except httpx.TransportError as exc:
+                    raise StoreError(f"the bucket {self.name}: {exc}") from None
+        return True
+
+    def listed(self, prefix: str) -> Iterator[tuple[str, int, datetime]]:
+        """The objects whose name begins with ``prefix``: the rest of the name, the size, and when
+        they were written."""
+        query = {"list-type": "2", "prefix": prefix}
+        while True:
+            root = ElementTree.fromstring(self.request("GET", query=query).content)
+            space = root.tag[: root.tag.index("}") + 1] if "}" in root.tag else ""
+            for item in root.iter(f"{space}Contents"):
+                name = (item.findtext(f"{space}Key") or "").removeprefix(prefix)
+                when = datetime.fromisoformat(item.findtext(f"{space}LastModified") or "")
+                yield name, int(item.findtext(f"{space}Size") or 0), when
+            token = root.findtext(f"{space}NextContinuationToken")
+            if root.findtext(f"{space}IsTruncated") != "true" or not token:
+                return
+            query["continuation-token"] = token
+
     def signed_address(self, key: str, seconds: int, answer: Mapping[str, str]) -> str:
         """An address a browser can read ``key`` at for ``seconds``; ``answer`` are the
         ``response-…`` parameters (type and file name of the answer)."""
@@ -207,6 +276,11 @@ class Bucket:
 def _chunks(stream: BinaryIO) -> Iterator[bytes]:
     while chunk := stream.read(CHUNK):
         yield chunk
+
+
+def _found(root: ElementTree.Element, name: str) -> str:
+    """The text of the element ``name``, in whatever namespace."""
+    return next((e.text or "" for e in root.iter() if e.tag.rsplit("}", 1)[-1] == name), "")
 
 
 def _problem(response: httpx.Response) -> str:
@@ -321,21 +395,9 @@ class BucketStore:
 
     # ------------------------------------------------------------ all of them
     def _listed(self) -> Iterator[tuple[str, datetime]]:
-        start = f"{self.prefix}/" if self.prefix else ""
-        query = {"list-type": "2", "prefix": start}
-        while True:
-            response = self.bucket.request("GET", query=query)
-            root = ElementTree.fromstring(response.content)
-            space = root.tag[: root.tag.index("}") + 1] if "}" in root.tag else ""
-            for item in root.iter(f"{space}Contents"):
-                relative = (item.findtext(f"{space}Key") or "").removeprefix(start)
-                if RELATIVE.match(relative):
-                    when = item.findtext(f"{space}LastModified") or ""
-                    yield relative, datetime.fromisoformat(when)
-            token = root.findtext(f"{space}NextContinuationToken")
-            if root.findtext(f"{space}IsTruncated") != "true" or not token:
-                return
-            query["continuation-token"] = token
+        for name, _size, when in self.bucket.listed(f"{self.prefix}/" if self.prefix else ""):
+            if RELATIVE.match(name):
+                yield name, when
 
     def files(self) -> Iterable[str]:
         """Relative paths of every stored file."""

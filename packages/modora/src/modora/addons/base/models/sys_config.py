@@ -49,13 +49,21 @@ class SysConfig(models.Model):
     def create(self, vals_list: Any) -> Any:
         params = super().create(vals_list)
         params._audit_change("Set", {})
+        params._wake_backups()
         return params
 
     def write(self, vals: Any) -> bool:
         before = {param.id: (param.key, param.value) for param in self.sudo()}
         result = super().write(vals)
         self._audit_change("Changed", before)
+        self._wake_backups()
         return result
+
+    @api.private
+    def _wake_backups(self) -> None:
+        """Their schedule changed: the scheduled action looks when it is needed now."""
+        if any((param.key or "").startswith("backup.") for param in self.sudo()):
+            self.env["sys.cron"]._wake("sys.backup", "_cron_run")
 
     def unlink(self) -> bool:
         audit(self.env, *(

@@ -71,6 +71,13 @@ def test_relative_paths_start_where_it_was_installed(config, tmp_path, monkeypat
     assert web.files == (tmp_path / "x.db",)
 
 
+def test_the_folder_of_backups_is_made_too(config, tmp_path):
+    web, _ = units(config(backup_to=str(tmp_path / "safe")), None, None, None)
+    assert web.writes == (tmp_path / "data", tmp_path / "safe")
+    assert web.directory == tmp_path / "data"
+    assert units(config(backup_to="s3://safe"), None, None, None)[0].writes == (tmp_path / "data",)
+
+
 def test_a_configuration_file_is_needed(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     with pytest.raises(ServiceError, match="configuration file"):

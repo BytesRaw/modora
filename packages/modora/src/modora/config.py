@@ -110,6 +110,12 @@ OPTIONS: tuple[Option, ...] = (
         "where files are kept: s3://<bucket>[/<prefix>], or empty for data_dir",
     ),
     Option(
+        "backup_to",
+        str,
+        "",
+        "where backups go: a folder, s3://<bucket>[/<prefix>], or empty for data_dir/backups",
+    ),
+    Option(
         "file_downloads",
         str,
         "server",
@@ -254,6 +260,7 @@ class Config(Mapping[str, Any]):
         try:
             return Storage(
                 self.data_dir, str(self.file_store), signed=self.file_downloads == "signed",
+                backup_to=str(self.backup_to),
                 endpoint=self.s3_endpoint, public_endpoint=self.s3_public_endpoint,
                 region=self.s3_region, access_key=self.s3_access_key,
                 secret_key=self.s3_secret_key,

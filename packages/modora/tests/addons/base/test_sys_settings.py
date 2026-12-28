@@ -63,7 +63,7 @@ def test_settings_view_has_sections(env):
     arch = env["sys.settings"].get_views([(None, "form")])["views"]["form"]["arch"]
     assert arch["attrs"]["settings"] is True
     sheet = next(node for node in arch["children"] if node["tag"] == "sheet")
-    assert [node["attrs"]["name"] for node in sheet["children"]] == ["general"]
+    assert [node["attrs"]["name"] for node in sheet["children"]] == ["general", "backup"]
 
 
 def test_locale_and_mail_settings_install_and_grant(install_modules):
@@ -73,7 +73,11 @@ def test_locale_and_mail_settings_install_and_grant(install_modules):
         try:
             arch = env["sys.settings"].get_views([(None, "form")])["views"]["form"]["arch"]
             sheet = next(node for node in arch["children"] if node["tag"] == "sheet")
-            assert [n["attrs"]["name"] for n in sheet["children"]] == ["general", "locale"]
+            assert [n["attrs"]["name"] for n in sheet["children"]] == [
+                "general",
+                "backup",
+                "locale",
+            ]
             euro = env.ref("locale.currency_EUR")
             admin = env.ref("base.user_admin")
             settings = env["sys.settings"].with_user(admin).create({})
@@ -99,7 +103,12 @@ def test_locale_and_mail_settings_install_and_grant(install_modules):
             assert settings.module_mail and settings.group_multi_currency
             arch = env["sys.settings"].get_views([(None, "form")])["views"]["form"]["arch"]
             sheet = next(node for node in arch["children"] if node["tag"] == "sheet")
-            assert [n["attrs"]["name"] for n in sheet["children"]] == ["general", "locale", "mail"]
+            assert [n["attrs"]["name"] for n in sheet["children"]] == [
+                "general",
+                "backup",
+                "locale",
+                "mail",
+            ]
             settings.write({"mail_smtp_host": "smtp.example.com", "mail_smtp_port": 2525,
                             "mail_smtp_password": "hunter2", "mail_transport": "smtp",
                             "group_multi_currency": False})  # fmt: skip

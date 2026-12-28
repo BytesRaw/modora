@@ -24,6 +24,7 @@ from typing import Any
 
 from modora import ui, view
 from modora.addons.base.models.sys_audit import masked
+from modora.addons.base.models.sys_backup import DEFAULTS, INTERVALS
 from modora.exceptions import AccessError, UserError
 from modora.orm import api, fields, models
 from modora.orm.commands import Command
@@ -99,6 +100,17 @@ class SysSettings(models.TransientModel):
         config_param="audit.retention_days",
         help="Audit events older than this are deleted (default 365).",
     )
+    backup_interval = fields.Selection(INTERVALS, "Back up", config_param="backup.interval")
+    backup_hour = fields.Selection(
+        [(str(hour), f"{hour:02}:00") for hour in range(24)], "At", config_param="backup.hour"
+    )
+    backup_tz = fields.Char("Time zone", config_param="backup.tz")
+    backup_keep = fields.Integer(
+        "Keep the last",
+        config_param="backup.keep",
+        help="Older scheduled backups are removed; those made by hand stay.",
+    )
+    backup_last = fields.Char("Last backup", readonly=True)
     module_locale = fields.Boolean(
         "Countries and currencies", installs_module="locale",
         help="Countries, states, currencies and exchange rates.",
@@ -132,6 +144,21 @@ class SysSettings(models.TransientModel):
                              name="general_apps"),
                     string="General", name="general",
                 ),
+                ui.group(
+                    ui.group(
+                        ui.field("backup_interval"),
+                        ui.field("backup_hour", invisible="backup_interval in ('never', False)"),
+                        ui.field("backup_tz", invisible="backup_interval in ('never', False)"),
+                        ui.field("backup_keep", invisible="backup_interval in ('never', False)"),
+                        name="backup_left",
+                    ),
+                    ui.group(
+                        ui.field("backup_last"),
+                        ui.button("action_back_up", string="Back up now"),
+                        name="backup_right",
+                    ),
+                    string="Backups", name="backup",
+                ),
             ),
             string="Settings", settings=True, create=False, delete=False,
         )  # fmt: skip
@@ -152,7 +179,22 @@ class SysSettings(models.TransientModel):
         """Defaults, with the current state of the fields that declare what they set."""
         result = super().default_get(fields_list)
         result.update(self._get_values(fields_list))
+        self._backup_values(result, set(fields_list))
         return result
+
+    @api.private
+    def _backup_values(self, result: dict[str, Any], names: set[str]) -> None:
+        """What holds until somebody chose, in the time zone of who looks."""
+        for name, value in DEFAULTS.items():
+            field = f"backup_{name}"
+            if field not in result or result[field]:
+                continue
+            if name == "tz":
+                value = self.env.user.tz or value
+            result[field] = int(value) if name == "keep" else value
+        if "backup_last" in names and self.env["sys.backup"]._access_info("read")[0]:
+            last = self.env["sys.backup"].search([("state", "!=", "running")], limit=1)
+            result["backup_last"] = last._summary() if last else "None yet"
 
     @api.private
     def _get_values(self, names: Any) -> dict[str, Any]:
@@ -204,6 +246,12 @@ class SysSettings(models.TransientModel):
             chosen = result[field.name] if field.type == "many2one" else False
             if chosen and chosen not in alive[field.comodel_name]:
                 result[field.name] = False
+
+    def action_back_up(self) -> dict[str, Any]:
+        """Save, and make a backup now; opens the list in which it appears."""
+        self.execute()
+        self.env["sys.backup"]._queue_run()
+        return {"type": "url", "url": "/web/backups", "target": "self"}
 
     # ------------------------------------------------------------ saving
     def execute(self) -> dict[str, Any] | None:

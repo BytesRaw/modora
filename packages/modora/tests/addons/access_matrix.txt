@@ -1299,6 +1299,20 @@ sys.automation_run
   crm.group_team                   -
   locale.group_multi_currency      -
   studio.group_studio              -
+sys.backup
+  (no group)                       -
+  ai.group_manager                 -
+  ai.group_user                    -
+  base.group_admin                 r
+  base.group_public                -
+  base.group_script                -
+  base.group_user                  -
+  crm.group_all                    -
+  crm.group_manager                -
+  crm.group_own                    -
+  crm.group_team                   -
+  locale.group_multi_currency      -
+  studio.group_studio              -
 sys.bus
   (no group)                       -
   ai.group_manager                 -

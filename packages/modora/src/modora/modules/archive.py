@@ -20,6 +20,7 @@ import logging
 import re
 import zipfile
 from collections.abc import Iterator
+from contextlib import nullcontext
 from datetime import date, datetime
 from decimal import Decimal
 from pathlib import Path
@@ -35,7 +36,7 @@ from modora.modules.loader import _SIGNAL, Loader, _bump_sequence
 from modora.orm.registry import Registry
 from modora.tools import json as fast_json
 
-__all__ = ["FORMAT", "ArchiveError", "dump", "load", "read_manifest"]
+__all__ = ["FORMAT", "ArchiveError", "dump", "load", "read_manifest", "table_lines"]
 
 FORMAT = 1
 MANIFEST = "modora-dump.json"
@@ -86,6 +87,7 @@ def dump(loader: Loader, target: str | Path) -> dict[str, Any]:
     with registry.cursor() as cr:
         modules = _installed_versions(cr)
         known = set(sa.inspect(cr.connection).get_table_names())
+        known = {name for name in known if "__search" not in name}  # built again (search_index)
         extra = sorted(known - {t.name for t in tables} - {_SIGNAL.name})
         if extra:
             _logger.warning("not dumped (no model owns them): %s", ", ".join(extra))
@@ -102,21 +104,27 @@ def dump(loader: Loader, target: str | Path) -> dict[str, Any]:
         target.parent.mkdir(parents=True, exist_ok=True)
         with zipfile.ZipFile(target, "w", compression=zipfile.ZIP_DEFLATED) as archive:
             for table in tables:
-                with archive.open(f"tables/{table.name}.jsonl", "w") as handle:
-                    for line in _table_lines(cr, table, store_paths):
+                # force_zip64: more than 2 GB may come, which is not known before
+                with archive.open(f"tables/{table.name}.jsonl", "w", force_zip64=True) as handle:
+                    for line in table_lines(cr, table, store_paths):
                         handle.write(line)
             store = loader.storage.store(loader.database)
             for relative in sorted(store_paths):
-                content = store.read(relative) if store else None
-                if content is None:
-                    _logger.warning("file store: %s is missing, not dumped", relative)
-                    continue
-                archive.writestr(f"filestore/{relative}", content)
+                with store.reading(relative) if store else nullcontext() as chunks:
+                    if chunks is None:
+                        _logger.warning("file store: %s is missing, not dumped", relative)
+                        continue
+                    member = f"filestore/{relative}"
+                    with archive.open(member, "w", force_zip64=True) as handle:
+                        for chunk in chunks:
+                            handle.write(chunk)
             archive.writestr(MANIFEST, fast_json.dumps(manifest, indent=True))
     return manifest
 
 
-def _table_lines(cr: Cursor, table: sa.Table, store_paths: set[str]) -> Iterator[bytes]:
+def table_lines(cr: Cursor, table: sa.Table, store_paths: set[str]) -> Iterator[bytes]:
+    """A table as it is written: the column names, then a line per row. The file-store paths of
+    attachments are added to ``store_paths``."""
     columns = list(table.columns)
     yield fast_json.dumps([column.name for column in columns]) + b"\n"
     encoders = [_encoder(column) for column in columns]
