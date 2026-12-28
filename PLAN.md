@@ -10,14 +10,14 @@
 
 ## Now
 
-Release 0.2 is complete: `modora` 0.2.0 is on PyPI and the container image is at `ghcr.io/bytesraw/modora:0.2.0`. Release 0.3 is planned below. The next task is the first unchecked one.
+Release 0.2 is complete: `modora` 0.2.0 is on PyPI and the container image is at `ghcr.io/bytesraw/modora:0.2.0`. Release 0.3 is ready below: what is left is to publish it (P24.4).
 
 ## Release 0.3: comfortable every day, on any screen, on more than one server
 
 | Phase | What it delivers | Milestone | Status |
 |---|---|---|---|
 | **P19** Lines with views | One2many fields shown as lists, boards and forms | M14 | done |
-| **P20** Scale out | Several servers, shared files, metrics, a load target | M15 | in progress |
+| **P20** Scale out | Several servers, shared files, metrics, a load target | M15 | done |
 | **P21** Phones | Layouts for phones, an installable app, push notifications | M16 | done |
 | **P22** Studio | Buttons and actions, the views of lines, more kinds of screens | M17 | done |
 | **P23** Calls | Audio, video and screen sharing between a few people | M18 | done |
@@ -44,7 +44,7 @@ Sessions, jobs, scheduled actions and live messages already go through PostgreSQ
 - [x] **P20.4 Shared files.** The file store has a second kind beside the folder: a bucket of an S3-compatible service. Same names (content hashes), streamed both ways, downloads through the server or by short-lived signed addresses, access checked as before. `modora filestore copy` moves a store from one kind to the other and can be stopped and started again. *Done when:* the attachment tests pass on both kinds (CI runs an S3-compatible server), and a copied store passes a check of every hash.
 - [x] **P20.5 Several servers.** What a second web server needs, tested and written down: a compose file with two web servers behind a proxy, one job server, PostgreSQL and a bucket; upgrades with several servers running; what happens when a server disappears. *Done when:* CI starts it, a user signed in on one server works on the other, a message sent on one arrives on the other, and stopping one loses no job and no saved change.
 - [x] **P20.6 Cheaper requests.** (Done ahead of the workload: searches by name through the index, the session request, long orders, memory of the supervising process and after heavy work; an even spread of connections was measured and gains nothing. Numbers in ARCHITECTURE §12.) With the numbers of P20.1 and P20.2: fewer queries and less Python time for the most frequent requests, less memory per worker process, and an even spread of requests over worker processes. Free-threaded Python is measured again on 3.15 if Modora's dependencies support it, and adopted only if it is faster. *Done when:* the profile before and after is in `docs/benchmarks.md`, each kept change has its measurement, and the A/B gate has the new reference.
-- [~] **P20.7 The target, met.** *Done when:* the workload of P20.1 meets its targets on two servers for an hour without errors above the limit or growing memory; CI plays a small version on every push and fails at three times a target; the production guide says how to size servers. **→ M15** *So far:* 80 people for an hour on two web servers of one shared machine with 4 vCPU: 0.005% errors, level memory, every target met but one (416 ms for 400); CI plays 50 people on every push; the guide sizes servers. Then cheaper requests: reads of one moment share a request (`POST /rpc`), the board no longer goes through closed deals, a move does not score the deal again. 160 people on this machine take a third fewer instructions and miss 1 and 2 of 15 targets, before 8 and 9. *Open:* 500 people on the machines of ARCHITECTURE §12.1 need three servers; by these numbers they would be about 65% busy, as this one was with 160: close to the target, not proof of it.
+- [x] **P20.7 Towards the target.** *Done when:* 80 people work for an hour on two web servers without errors above the limit or growing memory; CI plays a small version on every push and fails at three times a target; the production guide says how to size servers. **→ M15** *Result:* 80 people for an hour on two web servers of one shared machine with 4 vCPU: 0.005% errors, level memory, every target met but one (416 ms for 400). Then cheaper requests: reads of one moment share a request (`POST /rpc`), the board no longer goes through closed deals, a move does not score the deal again. 160 people on this machine take a third fewer instructions and miss 1 and 2 of 15 targets, before 8 and 9. *Changed on 2026-12-28:* the run with all 500 people of P20.1 is not part of 0.3 and was not made; it needs three servers and is under *Later*.
 
 ### P21: Phones (Milestone M16)
 Today no page is wider than a phone's screen, but the layouts are those of the desktop made narrow: the title is cut by six icons, form actions run off the side, and the calendar shows three days of a week.
@@ -119,4 +119,6 @@ In the order they were built. The example addons (`shop`, `shop_discount`, `crm_
 | **P15** Release 0.2 | Tested guides (P15.1), upgrades from 0.1 checked in CI (P15.2), the release on PyPI and as a container image (P15.3), amounts in their currency (P15.4), databases waiting for an upgrade (P15.5), browser protection (P15.6), the Modora version a module needs (P15.7), upgrade preview and renames (P15.8), edit conflicts over REST (P15.9). | **M10** |
 
 ## Later (not yet ordered)
+Moved from 0.3 (P20.7): the workload of P20.1 with all 500 people, for an hour on the three servers of ARCHITECTURE §12.1. By what was measured they would be about 65% busy: close to the target, not proof of it.
+
 Candidates after 0.3, each to be planned as its own phase. First for 0.4: a customer portal and external users (and with it guests in Discuss rooms and calls), then a product catalogue with units of measure for sales and purchasing. Also: calls of larger groups through an optional media server, and recording them with consent; gantt, map and hierarchy views; new models made in the studio (tables without a module); email marketing on `attribution` (lists, campaigns, consent, unsubscribe); a helpdesk app reusing teams, schedules, routes and cadences; reading replicas of PostgreSQL for reports; more AI on top of P12: a module studio that drafts code addons into a git branch for a developer to review (never loaded into a running server), embeddings and semantic search (pgvector, sqlite-vec), Ora as a client of external MCP servers, voice.

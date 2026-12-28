@@ -35,9 +35,24 @@ describe("BannerProvider", () => {
     expect(banner.textContent).toContain("Look at this");
 
     fireEvent.pointerEnter(banner);
+    fireEvent.pointerMove(banner);
     act(() => vi.advanceTimersByTime(20_000));
     expect(screen.queryByRole("article")).not.toBeNull();
     fireEvent.pointerLeave(banner);
+    act(() => vi.advanceTimersByTime(7_000));
+    act(() => vi.advanceTimersByTime(400));
+    expect(screen.queryByRole("article")).toBeNull();
+  });
+
+  test("leaves although it came under a pointer at rest", () => {
+    vi.useFakeTimers();
+    render(
+      <BannerProvider>
+        <Show banner={{ title: "Ann mentioned you" }} />
+      </BannerProvider>,
+    );
+    // browsers say "enter" when something appears under the pointer, but not "move"
+    fireEvent.pointerEnter(screen.getByRole("article"));
     act(() => vi.advanceTimersByTime(7_000));
     act(() => vi.advanceTimersByTime(400));
     expect(screen.queryByRole("article")).toBeNull();

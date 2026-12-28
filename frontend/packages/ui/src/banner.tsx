@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 /** Banners: news that arrives while the user works (a mention, an assignment), on glass at the
- * top right, with actions. A banner leaves by itself, waits while the pointer or the focus is
- * on it, never covers the field being edited (it moves to the bottom instead), and is read
- * out by screen readers. Short confirmations are toasts (`useToast`), not banners. */
+ * top right, with actions. A banner leaves by itself, waits once the pointer moves on it or
+ * while it has the focus, never covers the field being edited (it moves to the bottom
+ * instead), and is read out by screen readers. Short confirmations are toasts (`useToast`),
+ * not banners. */
 
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { cx } from "./cx";
@@ -123,7 +124,8 @@ function BannerItem({ banner, onDone }: { banner: ShownBanner; onDone: () => voi
     <article
       className={cx("md-banner md-glass md-glass-float", leaving && "md-banner-leaving")}
       aria-label={banner.title}
-      onPointerEnter={() => setHeld(true)}
+      // not "enter": a banner that comes under a pointer at rest would stay, over what is there
+      onPointerMove={() => setHeld(true)}
       onPointerLeave={() => setHeld(false)}
       onFocus={() => setHeld(true)}
       onBlur={(event) => {

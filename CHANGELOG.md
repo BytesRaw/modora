@@ -231,6 +231,8 @@ the same way. Worth knowing:
 - A computed field goes back to its value when the change it came from is taken back.
 - A line added in place has the defaults of its yes/no fields.
 - A button on a kanban card says what went wrong, and the board shows what it changed.
+- A banner that appeared under a mouse at rest stayed there, over the buttons below it, until the mouse
+  moved away. It now leaves by itself; it waits when the mouse moves on it.
 
 ## [0.2.0] - 2026-12-24
 

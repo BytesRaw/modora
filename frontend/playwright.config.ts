@@ -47,12 +47,15 @@ if (pgUrl) {
 }
 const modora = "uv run --project .. modora";
 // emails go to files in a temporary data folder, which the tests may read, and answers to them
-// are taken at /mail/inbound (e2e/mail.ts)
+// are taken at /mail/inbound (e2e/mail.ts); people are reminded of meetings only when a test asks
+// for it, or the meetings of one test would show banners and inbox items in others
 const dataDir = (process.env.MODORA_E2E_DATA ??= temporary("modora-e2e-data-"));
 const mailSetup =
   `config = env["sys.config"]; config.set_param("mail.transport", "file"); ` +
   `config.set_param("mail.inbound_domain", "in.e2e.example"); ` +
-  `config.set_param("mail.inbound_secret", "e2e-secret"); env.cr.commit()`;
+  `config.set_param("mail.inbound_secret", "e2e-secret"); ` +
+  `env["sys.cron"].search([("method", "=", "_cron_remind")]).write({"nextcall": "2099-01-01 00:00:00"}); ` +
+  `env.cr.commit()`;
 
 export default defineConfig({
   testDir: "e2e",

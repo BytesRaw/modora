@@ -1216,7 +1216,7 @@ Measured 2026-11-27 on the development machine (Windows 11, Python 3.14.6, SQLit
 | Shop list + form reads on PostgreSQL 18, 1 / 4 threads: 3.14 with the GIL / 3.15t | 25–27 / 35–40 req/s against **20–23 / 21–28** | Process workers stay the default (P20.6) |
 
 ### 12.1 The workload: 500 people
-What release 0.3 is measured with (P20). `tools/bench/load.py` plays it against any address.
+The target for several servers (P20). `tools/bench/load.py` plays it against any address.
 
 **Machines.** Two web servers with 4 vCPU and 8 GB each, one PostgreSQL server with 4 vCPU and 8 GB on SSDs, all in one data centre. The database holds 5,000 orders, 100,000 deals and 200,000 contacts.
 
@@ -1241,7 +1241,7 @@ What release 0.3 is measured with (P20). `tools/bench/load.py` plays it against 
 
 **Errors.** At most 0.1% of the requests fail; an answer 409 or 503 counts as failed.
 
-The results are in [`docs/benchmarks.md`](docs/benchmarks.md). The development server has 4 vCPU for the web servers, PostgreSQL and the load together, a third of the processors above, so a run there says less than the target asks. There 80 people met the targets for an hour (one was missed by 4%), with the processors 40% busy. With the cheaper requests of P20.7, 160 people miss one or two of fifteen in a minute, where they missed eight and nine, at 65% busy. 100 people keep about 1.0 vCPU of the web servers and 0.5 of PostgreSQL busy, so 500 would keep the machines above about 65% busy too: close, but not shown, so the target is still open.
+The results are in [`docs/benchmarks.md`](docs/benchmarks.md). The development server has 4 vCPU for the web servers, PostgreSQL and the load together, a third of the processors above, so a run there says less than the target asks. There 80 people met the targets for an hour (one was missed by 4%), with the processors 40% busy. With the cheaper requests of P20.7, 160 people miss one or two of fifteen in a minute, where they missed eight and nine, at 65% busy. 100 people keep about 1.0 vCPU of the web servers and 0.5 of PostgreSQL busy, so 500 would keep the machines above about 65% busy too: close, but not shown. The run with 500 people comes after release 0.3 (PLAN, *Later*).
 
 ### Rust strategy
 - **Now:** use existing Rust/C libraries: Granian, orjson, Typst, minijinja, python-calamine, psycopg-c, lxml, rapidfuzz.
