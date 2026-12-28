@@ -177,6 +177,10 @@ class Metrics:
 
         database.on_wait = waited
 
+    def unwatch(self, database: Database) -> None:
+        """``database`` was unloaded: its pool opens no more connections."""
+        self.add("modora_db_connections_limit", value=-database.capacity)
+
     # ------------------------------------------------------------ reading
     def collect(self) -> dict[tuple[str, ...], list[float]]:
         """The numbers of all processes, added up, with the memory and CPU time of each."""

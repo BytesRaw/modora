@@ -918,7 +918,7 @@ def run(
         http_host=http_host, dev=dev, with_demo=with_demo, job_workers=job_workers,
     )  # fmt: skip
     typer.echo(f"serving on http://{config.http_host}:{config.http_port} ({server})", err=True)
-    runner = start_job_workers(config, url) if config.job_workers else None
+    runner = start_job_workers(config) if config.job_workers else None
     try:
         serve(config, server=server, replace=runner is None)  # type: ignore[arg-type]
     finally:
@@ -943,7 +943,11 @@ def jobs(
         float, typer.Option(help="Seconds after which a started job counts as lost.")
     ] = 3600.0,
 ) -> None:
-    """Run job and cron workers."""
+    """Run job and cron workers: for the database of -d, else for all that this installation
+    serves (the configured one, those with a host name, those a chosen dbfilter matches)."""
+    from functools import partial
+
+    from modora.db.hosts import databases_with_jobs
     from modora.jobs import JobRunner
     from modora.modules import Registries
 
@@ -960,8 +964,9 @@ def jobs(
         )
         ctx.call_on_close(registries.close)
         runner = JobRunner(
-            registries, [url], concurrency=concurrency, queues=queue, timeout=timeout
-        )
+            registries, [url] if db else partial(databases_with_jobs, config),
+            concurrency=concurrency, queues=queue, timeout=timeout, idle=config.db_idle * 60,
+        )  # fmt: skip
         if once:
             ran = runner.run_pending()
             typer.echo(f"{ran} job(s) ran")
@@ -993,10 +998,13 @@ def job_pool(config: Config, concurrency: int) -> dict[str, Any]:
     return {**pool, "max_overflow": max(pool["max_overflow"], needed), "pool_timeout": 30}
 
 
-def start_job_workers(config: Config, url: str) -> Any:
-    """``modora run --job-workers N``: job workers in threads of the serving process."""
+def start_job_workers(config: Config) -> Any:
+    """``modora run --job-workers N``: job workers in threads of the serving process, for all
+    databases that ``modora jobs`` serves with this configuration."""
     import threading
+    from functools import partial
 
+    from modora.db.hosts import databases_with_jobs
     from modora.jobs import JobRunner
     from modora.modules import Registries
 
@@ -1005,7 +1013,10 @@ def start_job_workers(config: Config, url: str) -> Any:
         allow_scripts=config.allow_scripts, pool=job_pool(config, int(config.job_workers)),
         storage=config.storage(),
     )  # fmt: skip
-    runner = JobRunner(registries, [url], concurrency=int(config.job_workers))
+    runner = JobRunner(
+        registries, partial(databases_with_jobs, config), concurrency=int(config.job_workers),
+        idle=config.db_idle * 60,
+    )  # fmt: skip
     thread = threading.Thread(target=runner.serve, name="modora-jobs", daemon=True)
     thread.start()
     return runner

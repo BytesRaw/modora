@@ -283,6 +283,19 @@ class BusHubs:
                 hub = self._hubs[id(database)] = BusHub(database)
             return hub
 
+    def busy(self, database: Database) -> bool:
+        """Whether somebody has a live connection to ``database``."""
+        with self._lock:
+            hub = self._hubs.get(id(database))
+        return hub is not None and bool(hub._subscriptions)
+
+    def forget(self, database: Database) -> None:
+        """End the hub of a database that is unloaded."""
+        with self._lock:
+            hub = self._hubs.pop(id(database), None)
+        if hub is not None:
+            hub.stop()
+
     def close(self) -> None:
         with self._lock:
             hubs = list(self._hubs.values())

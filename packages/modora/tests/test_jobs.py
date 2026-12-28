@@ -267,7 +267,7 @@ def test_jobs_of_a_lost_server_are_requeued(registry, runner, monkeypatch):
     listener = Listener(db.database, "sys_job", alive=lost.name)
     listener.open()
     assert listener.holds
-    lost._listeners[id(db.database)] = listener
+    lost._listeners[db.database.name] = listener
     assert lost.claim(db) == job_id
     monkeypatch.setattr(jobs, "GONE_AFTER", 0.2)
     assert other.recover(db) == 0
@@ -358,7 +358,9 @@ def test_maintenance_crons_run(env):
     before = env["sys.job"].search([], order="id desc", limit=1).id or 0
     run_jobs(env, crons=True)
     jobs = crons.mapped("job_ids").filtered(lambda job: job.id > before)
-    assert len(jobs) == len(crons)
+    resting = env.ref("base.cron_automation_time")  # there is no time rule: no job
+    assert jobs.mapped("cron_id") == crons - resting
+    assert resting.nextcall > Datetime.now() + timedelta(minutes=59)
     assert set(jobs.mapped("state")) == {"done"}, jobs.mapped("exc_info")
 
 

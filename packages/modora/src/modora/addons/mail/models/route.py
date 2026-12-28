@@ -332,6 +332,12 @@ class MailRoute(models.Model):
 
     # ------------------------------------------------------------ IMAP
     @api.private
+    def _fetch_needed(self) -> Any:
+        host = self.env["sys.config"].sudo().get_param("mail.imap_host")
+        return fields.Datetime.now() if host else None
+
+    @api.private
+    @api.needed("_fetch_needed")
     def _cron_fetch(self) -> int:
         """Read unseen emails from the IMAP mailbox (``mail.imap_*``) and process them; they
         are marked seen once that is committed. Returns how many were read."""
@@ -356,6 +362,26 @@ class MailRoute(models.Model):
             else:
                 cr.postcommit.add(lambda: _imap_mark_seen(settings, done))
         return len(emails)
+
+
+class SysConfig(models.Model):
+    _inherit = "sys.config"
+
+    def create(self, vals_list: Any) -> Any:
+        params = super().create(vals_list)
+        params._wake_imap()
+        return params
+
+    def write(self, vals: Any) -> bool:
+        result = super().write(vals)
+        self._wake_imap()
+        return result
+
+    @api.private
+    def _wake_imap(self) -> None:
+        """A mailbox was named: its emails are fetched from now on."""
+        if any(param.key == "mail.imap_host" and param.value for param in self.sudo()):
+            self.env["sys.cron"]._wake("mail.route", "_cron_fetch")
 
 
 _IMAP_KEYS = ("mail.imap_host", "mail.imap_port", "mail.imap_encryption", "mail.imap_user",

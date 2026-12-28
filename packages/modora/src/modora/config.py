@@ -94,6 +94,13 @@ OPTIONS: tuple[Option, ...] = (
         3,
         "seconds a request waits for a connection when all are in use (then: 503)",
     ),
+    Option(
+        "db_idle",
+        int,
+        15,
+        "minutes after which a process that serves several databases unloads one nobody uses "
+        "(0: never)",
+    ),
     Option("addons_path", tuple, (), "extra folders containing addons, comma-separated"),
     Option("data_dir", str, ".modora", "directory for the file store and other runtime data"),
     Option(

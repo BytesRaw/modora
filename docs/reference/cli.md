@@ -90,7 +90,9 @@ Nothing is committed unless the session calls `env.cr.commit()`.
 
 ### `modora jobs`
 
-Run job and cron workers ([jobs](../guide/services.md#jobs)).
+Run job and cron workers ([jobs](../guide/services.md#jobs)): with `-d` for that database, else for
+the configured one, those with a host name and those that match a `dbfilter` you set
+([several databases](../deployment.md#job-workers)).
 
 | Option | Meaning |
 |---|---|
@@ -174,6 +176,7 @@ dbfilter = ^acme$
 | `db_pool_size` | `10` | Connections each process keeps open to a database (PostgreSQL). |
 | `db_pool_overflow` | `5` | Connections a process may add to them under load. |
 | `db_pool_timeout` | `3` | Seconds a request waits for a connection when all of them are in use; then it is answered `503` with `Retry-After`. Jobs wait up to 30 seconds. |
+| `db_idle` | `15` | Minutes after which a process that serves several databases unloads one nobody uses (0: never). |
 | `addons_path` | | Extra folders containing modules, comma-separated. |
 | `data_dir` | `.modora` | File store and other runtime data. |
 | `file_store` | | Where the files of attachments are: `s3://<bucket>[/<prefix>]` for a bucket of an S3-compatible service, or empty for `<data_dir>/filestore`. |
@@ -186,7 +189,7 @@ dbfilter = ^acme$
 | `http_port` | `8069` | HTTP port. |
 | `workers` | `0` | HTTP worker processes (0: one process). |
 | `stop_delay` | `0` | Seconds `modora run` serves on after a stop signal while `/web/ready` answers `503`, so that a proxy in front of [several servers](../deployment.md#several-servers) sends requests elsewhere first. A second signal stops at once. |
-| `job_workers` | `0` | Job worker threads started by `modora run`. |
+| `job_workers` | `0` | Job worker threads started by `modora run`, for the same databases as `modora jobs`. |
 | `dbfilter` | `.*` | Regular expression the database names served must match in full. `%h` is the requested host name, `%d` its first label (`^%d$` serves `acme.example.com` from the database `acme`). |
 | `list_db` | `true` | Allow listing databases over HTTP. |
 | `proxy_mode` | `false` | Trust the `X-Forwarded-For`, `-Host` and `-Proto` headers of a reverse proxy. |

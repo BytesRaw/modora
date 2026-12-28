@@ -136,11 +136,14 @@ class SysAutomationRule(models.Model):
     def create(self, vals_list: Any) -> Any:
         rules = super().create(vals_list)
         subscriptions_changed(self)
+        rules._wake_time_rules()
         return rules
 
     def write(self, vals: Any) -> bool:
         result = super().write(vals)
         subscriptions_changed(self)
+        if not vals.keys() <= {"last_check"}:  # what every run writes
+            self._wake_time_rules()
         if vals.get("trigger") == "time" or "date_field" in vals:
             self.filtered(lambda r: r.trigger == "time").write({"last_check": False})
         return result
@@ -195,6 +198,18 @@ class SysAutomationRule(models.Model):
         return len(batches)
 
     @api.private
+    def _wake_time_rules(self) -> None:
+        """The scheduled action rests while there is no time rule."""
+        if any(rule.active and rule.trigger == "time" for rule in self):
+            self.env["sys.cron"]._wake("sys.automation_rule", "_run_time_rules")
+
+    @api.private
+    def _time_rules_needed(self) -> Any:
+        found = self.search_count([("active", "=", True), ("trigger", "=", "time")], limit=1)
+        return fields.Datetime.now() if found else None
+
+    @api.private
+    @api.needed("_time_rules_needed")
     def _run_time_rules(self) -> int:
         """Queue the runs of time rules (these, or all active ones) whose moment came since they
         were last checked (a scheduled action); returns how many jobs were queued."""

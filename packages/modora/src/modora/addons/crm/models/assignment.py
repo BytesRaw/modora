@@ -58,6 +58,17 @@ class CrmAssignmentRule(models.Model):
         for rule in self:
             rule.deal_count = counts.get(rule.id, 0)
 
+    def create(self, vals_list: Any) -> Any:
+        rules = super().create(vals_list)
+        self.env["sys.cron"]._wake("crm.deal", "_cron_assign")  # it rests without a rule
+        return rules
+
+    def write(self, vals: Any) -> bool:
+        result = super().write(vals)
+        if vals.get("active"):
+            self.env["sys.cron"]._wake("crm.deal", "_cron_assign")
+        return result
+
     @api.model
     @api.private
     def _run(self, deal_ids: list[int] | None = None) -> int:
@@ -192,8 +203,14 @@ class CrmDealAssignment(models.Model):
                     "date_assigned": fields.Datetime.now() if vals["user_id"] else False}  # fmt: skip
         return super().write(vals)
 
+    @api.private
+    def _assignment_needed(self) -> Any:
+        found = self.env["crm.assignment_rule"].sudo().search_count([], limit=1)
+        return fields.Datetime.now() if found else None
+
     @api.model
     @api.private
+    @api.needed("_assignment_needed")
     def _cron_assign(self) -> int:
         return self.env["crm.assignment_rule"]._run()
 

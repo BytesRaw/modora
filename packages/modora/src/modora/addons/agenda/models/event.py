@@ -56,6 +56,7 @@ TOLD = {"name", "place", "url", "note", *TIMING}
 SHARED = ("name", "place", "url", "note", "user_id", "show_as", "private", "res_model", "res_id",
           "tz", "all_day", "remind", "sequence", "time_sequence", *sorted(REPEATING))  # fmt: skip
 """Fields each event of a series gets from the one before it."""
+REMINDED_BY = {"start", "all_day", "state", "remind"}
 KEPT = {"uid", "sequence", "time_sequence", "series_id", "origin"}
 """What only this module sets: through a series, a change reaches its other events."""
 
@@ -287,6 +288,7 @@ class AgendaEvent(models.Model):
                 for name in KEPT:
                     row.pop(name, None)
         events = super().create(rows)
+        events._expect_reminders()
         if self._plain():
             return events
         events._join_organizers()
@@ -326,7 +328,10 @@ class AgendaEvent(models.Model):
         ``following`` or ``all``. A new time or rule for several events makes them again from
         the first one on: what was changed on single events there is lost."""
         if self._plain():
-            return super().write(vals)
+            result = super().write(vals)
+            if not REMINDED_BY.isdisjoint(vals):
+                self._expect_reminders()
+            return result
         vals = dict(vals) if self.env.su else {k: v for k, v in vals.items() if k not in KEPT}
         scope = vals.pop("apply_to", None) or "one"
         if scope not in ("one", "following", "all"):
@@ -360,6 +365,8 @@ class AgendaEvent(models.Model):
         if others and plain:
             super(AgendaEvent, others).write(plain)
         super().write(vals)
+        if not REMINDED_BY.isdisjoint(vals):
+            events._expect_reminders()
         if others and people:
             others._same_people(self)
         if "user_id" in vals:
@@ -704,6 +711,23 @@ class AgendaEvent(models.Model):
 
     # ------------------------------------------------------------ reminders
     @api.private
+    def _expect_reminders(self) -> None:
+        """Reminders due before the scheduled action looks for certain get a run of their own: it
+        rests until the first reminder it knows of, for an hour at most."""
+        limit = fields.Datetime.now() + timedelta(hours=2)
+        soon = [e.remind_at for e in self if e.remind_at and e.remind_at < limit]
+        if soon and self.env["sys.cron"]._is_on("agenda.event", "_cron_remind"):
+            self.browse().sudo().with_delay(
+                eta=min(soon), priority=5, queue="cron", description="Remind of meetings"
+            )._cron_remind()
+
+    @api.private
+    def _reminder_needed(self) -> datetime | None:
+        first = self.sudo().search([("remind_at", "!=", False)], order="remind_at, id", limit=1)
+        return first.remind_at or None
+
+    @api.private
+    @api.needed("_reminder_needed")
     def _cron_remind(self) -> int:
         """Remind people of what begins soon; returns how many were."""
         now = fields.Datetime.now()

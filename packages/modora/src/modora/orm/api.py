@@ -88,6 +88,19 @@ def readonly(method: F) -> F:
     return method
 
 
+def needed(when: str) -> Callable[[F], F]:
+    """For a method that a scheduled action calls: ``when`` is a method of the same model that
+    returns when there is something to do next, or ``None``. Until then no job is queued, and a
+    database that nobody uses can stay unloaded. It is asked at least every hour; what comes up
+    sooner calls ``env["sys.cron"]._wake(model, method)``."""
+
+    def decorate(method: F) -> F:
+        method._needed = when  # type: ignore[attr-defined]
+        return method
+
+    return decorate
+
+
 def automatable(method: F) -> F:
     """The method may be called without code: by inbound webhooks (``sys.webhook.inbound``)
     and automation rules, as the configured user. It is still not callable over RPC unless it

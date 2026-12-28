@@ -5,6 +5,7 @@ and from ``POST /mail/inbound``), bounces."""
 from __future__ import annotations
 
 import textwrap
+from datetime import timedelta
 from email.message import EmailMessage
 from pathlib import Path
 
@@ -20,6 +21,7 @@ from modora.http import Server, StaticDatabases
 from modora.modules import Registries
 from modora.modules.discovery import forget_addons
 from modora.orm import Environment
+from modora.orm.fields import Datetime
 from modora.tests import assert_query_count, run_jobs
 from modora.tests.imap import ImapMailbox
 from modora.tests.smtp import SmtpSink
@@ -164,6 +166,19 @@ def test_replies_land_in_their_chatter(env):
     raw = email_bytes("eve@example.com", forged, "Hi", "Forged", "<r4@mail.example.com>")
     assert route._receive(raw) == {"action": "dropped"}
     assert not _emails(other)
+
+
+def test_fetching_rests_without_a_mailbox(env):
+    """P25.3"""
+    env["sys.cron"].search([]).write({"active": False})
+    cron = env["sys.cron"].with_context(active_test=False).search([("method", "=", "_cron_fetch")])
+    cron.write({"active": True, "nextcall": Datetime.now()})
+    assert env["sys.cron"]._schedule_due() == 0
+    assert cron.nextcall > Datetime.now() + timedelta(minutes=50)
+    env["sys.config"].set_param("mail.imap_host", "imap.example")
+    assert cron.nextcall <= Datetime.now()
+    assert env["sys.cron"]._schedule_due() == 1
+    assert cron.nextcall <= Datetime.now() + timedelta(minutes=5)
 
 
 def test_route_creates_records_from_imap(env):

@@ -45,6 +45,8 @@ class Registries:
         """Connection pool arguments of the databases opened by URL."""
         self.on_open: Callable[[Database], None] | None = None
         """Called with each database when it is opened."""
+        self.on_close: Callable[[Database], None] | None = None
+        """Called with each database that is unloaded."""
         self._lock = threading.Lock()
         self._db_locks: dict[str, threading.Lock] = {}
         self._loaders: dict[str, Loader] = {}
@@ -77,7 +79,7 @@ class Registries:
         registry = self._registries.get(key)
         if registry is not None and self._current(loader, registry):
             return registry  # the common case: no lock, so requests do not queue on it
-        with self._db_locks[key]:
+        with self._db_locks.setdefault(key, threading.Lock()):
             registry = self._registries.get(key)
             if registry is not None and self._current(loader, registry):
                 return registry  # another thread rebuilt it meanwhile
@@ -133,6 +135,8 @@ class Registries:
             loader = self._loaders.pop(key, None)
             self._db_locks.pop(key, None)
         if loader is not None:
+            if self.on_close is not None:
+                self.on_close(loader.database)
             loader.database.dispose()
 
 

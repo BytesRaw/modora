@@ -487,6 +487,22 @@ whatever the number of worker processes; missed runs are skipped, not repeated. 
 may be private, and runs as `user_id` (default: the superuser). `run_now()` queues a run
 immediately.
 
+A method called every few minutes that mostly finds nothing can say when it is needed next, so
+that a database nobody uses stays unloaded:
+
+```python
+def _next_hold(self):
+    return self.search([("hold_until", "!=", False)], order="hold_until", limit=1).hold_until or None
+
+@api.needed("_next_hold")
+def _cron_release_holds(self):
+    self.search([("hold_until", "<=", Datetime.now())]).release()
+```
+
+`_next_hold` returns a moment, or `None` when there is nothing to do. Until then no run is queued, but
+it is asked again after an hour at most. For what comes up sooner, call
+`self.env["sys.cron"]._wake("library.loan", "_cron_release_holds")`.
+
 ## Teams and working time
 
 `org.team` groups users who share work. Each member (`org.team.member`) has a role (member or

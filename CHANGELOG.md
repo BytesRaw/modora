@@ -11,7 +11,14 @@ public APIs and a patch version (0.x.y) only fixes bugs.
   name, several names per database, without a restart. The main name is used in links. A proxy asks
   `/web/database/host?domain=…` before it gets a certificate.
 
+- **Jobs for every database** (P25.3): `modora jobs` and `job_workers` serve all databases with a host
+  name or matching a `dbfilter` you set, in fair turns, where they served one. Databases nobody uses
+  are unloaded after `db_idle` minutes (15), in web workers too.
+- `@api.needed` lets a method called by a scheduled action say when it has something to do next (P25.3).
+
 ### Changed
+- If you set `dbfilter` and ran one `modora jobs` per database, one is enough now (P25.3); `modora jobs
+  -d <name>` still serves that database alone.
 - With `%h` or `%d` in `dbfilter`, a host without a database gets a 404 for every page (P25.2). It got
   the sign-in page of no database before.
 - The example addons `shop`, `shop_discount`, `crm_shop` and `widget_example` moved from `addons/` to

@@ -19,7 +19,15 @@ queues a job (:class:`modora.addons.base.models.sys_job.SysJob`). ``modora jobs`
   ``max_retries`` failures or on a :class:`~modora.exceptions.UserError`, set ``failed``;
 * **wake:** on PostgreSQL ``NOTIFY sys_job`` (sent when a transaction that queued jobs commits)
   wakes the workers at once; on SQLite they poll every second;
-* **crons:** the dispatcher queues a job for every due ``sys.cron`` on each wake;
+* **crons:** a worker queues a job for every ``sys.cron`` that is due;
+* **many databases:** one thread, the dispatcher, asks each database when its next job or cron is
+  due: a small query over the connection that listens, for which nothing of the database has to
+  be loaded. The worker threads serve the databases with something due in turns: the one with the
+  fewest running jobs first, and the last free thread only takes a job of a database that has none
+  running, so a full queue does not hold up the others. A turn is five seconds of work, or one longer
+  job; then the connections to that database are closed. A database is unloaded when only
+  scheduled actions ran, or ``idle`` seconds after the last other job, or when :data:`LOADED`
+  others have work; the one listening connection stays;
 * **lost workers:** a worker holds a lock in the database for as long as it is connected
   (PostgreSQL). The jobs of a worker whose lock is gone are queued again within half a minute;
   those of a worker without a lock (SQLite, ``--once``) when they started longer ago than
@@ -31,26 +39,33 @@ transaction.
 
 from __future__ import annotations
 
+import gc
 import logging
+import math
 import os
 import random
+import selectors
 import socket
 import threading
 import time
 import traceback
 import uuid
-from collections.abc import Iterable, Mapping, Sequence
-from datetime import timedelta
+from collections.abc import Callable, Iterable, Mapping, Sequence
+from contextlib import suppress
+from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING, Any
 
 import sqlalchemy as sa
+from sqlalchemy.exc import SQLAlchemyError
 
 from modora import error_log
 from modora.db import Cursor, Database
-from modora.db.errors import is_retryable
+from modora.db.errors import DatabaseError, is_retryable
 from modora.db.listen import Listener, is_alive
 from modora.exceptions import AccessError, UserError
-from modora.modules.loader import DatabaseOutdated
+from modora.modules.discovery import ModuleError
+from modora.modules.loader import DatabaseNewer, DatabaseOutdated
 from modora.orm import SUPERUSER_ID, Environment
 from modora.orm.fields import Datetime
 from modora.tools.memory import FreeMemory
@@ -69,8 +84,29 @@ MAX_DELAY = 3600
 CONFLICT_RETRIES = 5
 RECOVER_EVERY = 15.0
 """Seconds between two looks for jobs whose worker is gone."""
+CLAIM_TRIES = 5
+TURN = 5.0
+"""Seconds a thread stays with one database while others wait: long enough for the hourly
+scheduled actions, so that one can be unloaded before the next is loaded; short enough for who
+waits behind a full queue."""
+LOOK_EVERY = 15.0
+"""Seconds between two looks at a database that says nothing (PostgreSQL)."""
+LOADED = 16
+"""Databases loaded at a time (or two per thread): a process stays about as large as it once was,
+so the one unused for longest makes room."""
+COLLECT_AFTER = 4
+"""Databases unloaded before their memory is collected while there is work."""
+LIST_EVERY = 20.0
+"""Seconds between two looks for databases that were added or dropped."""
 GONE_AFTER = 10.0
 """A worker is gone when its lock is free for as long as this."""
+
+
+_JOB = sa.table("sys_job", sa.column("state", sa.String()), sa.column("queue", sa.String()),
+                sa.column("eta", sa.DateTime()), sa.column("worker", sa.String()))  # fmt: skip
+_CRON = sa.table(
+    "sys_cron", sa.column("active", sa.Boolean()), sa.column("nextcall", sa.DateTime())
+)
 
 
 class RetryableJobError(Exception):
@@ -195,40 +231,82 @@ def record_failure(cr: Cursor, job_id: int, exc: BaseException) -> str:
 # ---------------------------------------------------------------- the runner
 
 
+@dataclass(eq=False)
+class _Served:
+    """What a serving runner knows of one database. ``ready``, ``running`` and ``turn`` belong to
+    the runner's lock, the rest to the dispatcher."""
+
+    target: str | Database
+    listener: Listener
+    ready: bool = False
+    """Something is due: the workers may claim."""
+    running: int = 0
+    turn: float = 0.0
+    """When a worker came by last."""
+    used: float = -math.inf
+    """When it had work last, scheduled actions aside."""
+    wanted: bool = False
+    """Its work is more than scheduled actions."""
+    look_at: float = 0.0
+    quiet: bool = False
+    """The last look, after the last work, found nothing due."""
+    cron_due: bool = False
+    failing: bool = False
+
+    @property
+    def name(self) -> str:
+        return self.listener.database.name
+
+
 class JobRunner:
     """Runs the jobs and crons of some databases with ``concurrency`` threads.
 
-    ``targets`` are what :class:`~modora.modules.Registries` opens (URLs or databases).
-    ``queues`` limits the queues served (default: all).
+    ``targets`` are what :class:`~modora.modules.Registries` opens (URLs or databases), or a
+    function that lists them, asked again every :data:`LIST_EVERY` seconds. ``queues`` limits the
+    queues served (default: all). With several databases, one without work for ``idle`` seconds is
+    unloaded (0: never).
     """
 
     def __init__(
         self,
         registries: Registries,
-        targets: Sequence[str | Database],
+        targets: Sequence[str | Database] | Callable[[], Sequence[str | Database]],
         *,
         concurrency: int = 1,
         queues: Iterable[str] | None = None,
         poll_interval: float = 1.0,
         timeout: float = 3600.0,
+        idle: float = 0.0,
     ) -> None:
         if concurrency < 1:
             raise ValueError("concurrency must be at least 1")
         self.registries = registries
-        self.targets = list(targets)
+        self._list: Callable[[], Sequence[str | Database]] = (
+            targets if callable(targets) else lambda: targets
+        )
         self.concurrency = concurrency
         self.queues = sorted(set(queues)) if queues else None
         self.poll_interval = poll_interval
         self.timeout = timeout
+        self.idle = idle
         self.name = f"{WORKER}:{uuid.uuid4().hex[:8]}"
         """The runner's name while it serves and holds the lock of that name."""
-        self._listeners: dict[int, Listener] = {}
-        self._gone: dict[int, dict[str, float]] = {}
+        self._listeners: dict[str, Listener] = {}
+        self._gone: dict[str, dict[str, float]] = {}
         self._stop = threading.Event()
         self._work = threading.Condition()
-        self._last_recovery: dict[int, float] = {}
+        self._served: dict[str, _Served] = {}
+        self._last_recovery: dict[str, float] = {}
+        self._doorbell: socket.socket | None = None
+        self._unloaded = 0  # databases since the last garbage collection
+        self._question = self._what_is_due()
         self._memory = FreeMemory()
         error_log.install()
+
+    @property
+    def targets(self) -> list[str | Database]:
+        """The databases to serve now."""
+        return list(self._list())
 
     # ------------------------------------------------------------ steps
     def registry(self, target: str | Database) -> Registry:
@@ -236,7 +314,7 @@ class JobRunner:
 
     def _worker_of(self, registry: Registry) -> str:
         """The name a job is claimed with: the runner's own once others can see it is alive."""
-        listener = self._listeners.get(id(registry.database))
+        listener = self._listeners.get(registry.database.name)
         return self.name if listener is not None and listener.holds else WORKER
 
     def claim(self, registry: Registry) -> int | None:
@@ -266,13 +344,16 @@ class JobRunner:
         )
         cr = registry.cursor(immediate=True)
         try:
-            job_id = cr.execute(stmt).scalar()
-            cr.commit()
-            return int(job_id) if job_id is not None else None
-        except Exception as exc:
-            if is_retryable(exc):  # another worker took it meanwhile
-                return None
-            raise
+            for _ in range(CLAIM_TRIES):
+                try:
+                    job_id = cr.execute(stmt).scalar()
+                    cr.commit()
+                    return int(job_id) if job_id is not None else None
+                except Exception as exc:
+                    if not is_retryable(exc):
+                        raise
+                    cr.rollback()  # another worker took that one meanwhile: there may be more
+            return None
         finally:
             cr.close()
 
@@ -382,17 +463,24 @@ class JobRunner:
         now = time.monotonic()
         free = set(named).difference(alive)
         # (a connection that broke for a moment is not a worker that is gone)
-        before = self._gone.get(id(registry.database), {})
+        before = self._gone.get(registry.database.name, {})
         free_since = {name: before.get(name, now) for name in free}
-        self._gone[id(registry.database)] = free_since
+        self._gone[registry.database.name] = free_since
         return [name for name, since in free_since.items() if now - since >= GONE_AFTER], alive
 
     def run_pending(self, limit: int | None = None) -> int:
         """Queue due crons, then run due jobs until none is left (or ``limit`` ran), in this
         thread; returns how many jobs ran."""
         ran = 0
-        for target in self.targets:
-            registry = self.registry(target)
+        targets = self.targets
+        for target in targets:
+            try:
+                registry = self.registry(target)
+            except ModuleError as exc:
+                if len(targets) == 1:
+                    raise
+                _logger.warning("no jobs of a database: %s", exc)
+                continue
             self.schedule_crons(registry)
             while limit is None or ran < limit:
                 job_id = self.claim(registry)
@@ -402,86 +490,300 @@ class JobRunner:
                 ran += 1
         return ran
 
-    # ------------------------------------------------------------ serving
-    def _work_once(self) -> bool:
-        for target in self.targets:
-            try:
-                registry = self.registry(target)
+    # ------------------------------------------------------------ the workers
+    def _next(self) -> _Served | None:
+        """The database whose turn it is, counted as running a job (``None``: nothing to do, or
+        only for threads that are kept for the others)."""
+        with self._work:
+            free = self.concurrency - sum(s.running for s in self._served.values())
+            last = free <= 1 and self.concurrency > 1 and len(self._served) > 1
+            waiting = [s for s in self._served.values() if s.ready and not (last and s.running)]
+            if not waiting:
+                return None
+            chosen = min(waiting, key=lambda s: (s.running, s.turn))
+            chosen.running += 1
+            chosen.quiet = False
+            chosen.turn = time.monotonic()
+            self._make_room(chosen)
+            return chosen
+
+    def _make_room(self, chosen: _Served) -> None:
+        """Unload another database when too many are loaded (the lock is held)."""
+        if not self.idle or self._loaded(chosen) is not None:
+            return
+        loaded = [s for s in self._served.values() if self._loaded(s) is not None]
+        if len(loaded) >= max(LOADED, 2 * self.concurrency):
+            spare = [s for s in loaded if not s.running and isinstance(s.target, str)]
+            if spare:
+                self._discard(min(spare, key=lambda s: s.turn))
+
+    def _loaded(self, served: _Served) -> Registry | None:
+        return self.registries.peek(served.target)
+
+    def _discard(self, served: _Served) -> None:
+        self.registries.discard(served.target)
+        self._unloaded += 1
+        _logger.debug("%s unloaded", served.name)
+
+    def _work_on(self, served: _Served) -> bool:
+        """Run jobs of a database for a :data:`TURN`; ``False`` when none is left."""
+        # seconds until the dispatcher looks again (another worker may be taking the job now)
+        again = 0.05
+        worked, more = False, True
+        try:
+            registry = self.registry(served.target)
+            until = time.monotonic() + TURN  # loading it does not count: most finish in one turn
+            if served.cron_due:
+                served.cron_due = False
+                self.schedule_crons(registry)
+            while more and not self._stop.is_set():
                 job_id = self.claim(registry)
-            except DatabaseOutdated:
-                continue  # logged once; its jobs wait for the upgrade
-            except Exception:
-                _logger.exception("claiming a job failed")
-                continue
-            if job_id is not None:
+                if job_id is None:
+                    more = False
+                    break
+                worked = True
                 self.run_job(registry, job_id)
-                return True
-        return False
+                if time.monotonic() >= until:
+                    break
+        except (DatabaseOutdated, DatabaseNewer):
+            more = False
+            again = LOOK_EVERY  # logged once; its jobs wait for the upgrade
+        except Exception:
+            _logger.exception("claiming a job of %s failed", served.name)
+            more = False
+            again = 5.0
+        finally:
+            with self._work:
+                served.running -= 1
+                if worked and served.wanted:
+                    served.used = time.monotonic()
+                if not more and not served.running:
+                    served.wanted = False
+                if not more:
+                    served.ready = False
+                    served.look_at = time.monotonic() + again
+                self._disconnect(served)
+                self._work.notify_all()  # a thread kept for others may be free for this one
+            if not more:
+                self._ring()
+        return more
+
+    def _disconnect(self, served: _Served) -> None:
+        """Close the pooled connections of a database nobody works on now (the lock is held): a
+        server allows 100 by default, and one to each of many databases would use them up."""
+        if served.running or len(self._served) < 2 or not isinstance(served.target, str):
+            return
+        registry = self._loaded(served)
+        if registry is not None:
+            registry.database.dispose()
 
     def _worker(self) -> None:
         while not self._stop.is_set():
-            if self._work_once():
+            served = self._next()
+            if served is not None:
+                self._work_on(served)
                 continue
             with self._work:
-                self._work.wait(self.poll_interval)
+                if not self._stop.is_set():
+                    self._work.wait(1.0)
 
+    # ------------------------------------------------------------ the dispatcher
     def serve(self) -> None:
-        """Run until :meth:`stop`: worker threads plus this thread, which listens for new
-        jobs, queues due crons and recovers lost jobs."""
+        """Run until :meth:`stop`: worker threads plus this thread, which watches the databases:
+        when their next job or cron is due, and whether a worker of theirs is gone."""
         self._stop.clear()
-        listeners = [
-            Listener(self.registry(target).database, "sys_job", interval=self.poll_interval,
-                     alive=self.name)
-            for target in self.targets
-        ]  # fmt: skip
-        for listener in listeners:
-            listener.open()
-            self._listeners[id(listener.database)] = listener
+        self._doorbell, bell = socket.socketpair()
+        self._doorbell.setblocking(False)
+        bell.setblocking(False)
         threads = [
             threading.Thread(target=self._worker, name=f"modora-job-{n}", daemon=True)
             for n in range(self.concurrency)
         ]
         for thread in threads:
             thread.start()
+        listed_at = -LIST_EVERY
         try:
             while not self._stop.is_set():
-                for target in self.targets:
-                    try:
-                        registry = self.registry(target)
-                        if self.schedule_crons(registry):
-                            self._wake()
-                        self._maybe_recover(registry)
-                    except DatabaseOutdated:
-                        continue
-                    except Exception:
-                        _logger.exception("scheduling crons failed")
-                slice_ = 5.0 / max(len(listeners), 1)
-                for listener in listeners:
-                    if listener.wait(slice_ if listener.notifies else self.poll_interval):
-                        self._wake()
-                    if self._stop.is_set():
-                        break
+                now = time.monotonic()
+                if now - listed_at >= LIST_EVERY:
+                    listed_at = now
+                    self._follow_targets()
+                for served in list(self._served.values()):
+                    if self._heard(served) or served.look_at <= time.monotonic():
+                        self._look(served)
+                    self._unload(served)
+                self._collect()
+                due = min([s.look_at for s in self._served.values()] + [listed_at + LIST_EVERY])
+                self._sleep(bell, due - time.monotonic())
         finally:
             self._stop.set()
             self._wake()
             for thread in threads:
                 thread.join(timeout=30)
             self._listeners.clear()
-            for listener in listeners:  # last: others may take what still runs from now on
-                listener.close()
+            for served in self._served.values():  # last: others may take what still runs from now
+                served.listener.close()
+            self._served.clear()
+            doorbell, self._doorbell = self._doorbell, None
+            doorbell.close()
+            bell.close()
 
-    def _maybe_recover(self, registry: Registry) -> None:
+    def _follow_targets(self) -> None:
+        """Take up new databases and let go of those that are gone."""
+        try:
+            targets = {t if isinstance(t, str) else f"{t.url}#{t.schema}": t for t in self.targets}
+        except (DatabaseError, SQLAlchemyError) as exc:
+            if not self._served:
+                _logger.warning("the databases cannot be listed: %s", exc)
+            return  # the server does not answer: the ones we know may come back with it
+        for key in [key for key in self._served if key not in targets]:
+            with self._work:
+                served = self._served.pop(key)
+            self._listeners.pop(served.name, None)
+            served.listener.close()
+            if isinstance(served.target, str):
+                self.registries.discard(served.target)
+            _logger.info("jobs of %s are no longer served", served.name)
+        for key, target in targets.items():
+            if key in self._served:
+                continue
+            database = Database(target, pool_size=1) if isinstance(target, str) else target
+            listener = Listener(database, "sys_job", interval=self.poll_interval, alive=self.name)
+            served = _Served(target, listener)
+            self._listeners[served.name] = listener
+            with self._work:
+                self._served[key] = served
+
+    def _heard(self, served: _Served) -> bool:
+        """Whether the database told of new jobs (nothing to look for while some are known)."""
+        try:
+            return served.listener.notified() and not served.ready
+        except Exception as exc:
+            self._failed(served, exc)
+            return False
+
+    def _failed(self, served: _Served, exc: Exception) -> None:
+        """A database does not answer: said once, and asked again in a while."""
+        log = _logger.debug if served.failing else _logger.warning
+        log("the jobs of %s cannot be read: %s", served.name, str(exc).splitlines()[0])
+        served.failing = True
+        served.look_at = time.monotonic() + 5.0
+
+    def _what_is_due(self) -> sa.Select[*tuple[Any, ...]]:
+        """The question :meth:`_look` asks: the first pending job, the next scheduled action, the
+        started jobs of other workers, and the first pending job of somebody."""
+        pending = [_JOB.c.state == "pending"]
+        if self.queues:
+            pending.append(_JOB.c.queue.in_(self.queues))
+        jobs = sa.select(sa.func.min(_JOB.c.eta)).where(*pending)
+        others = sa.select(sa.func.count()).select_from(_JOB).where(
+            _JOB.c.state == "started", _JOB.c.worker.is_distinct_from(self.name)
+        )  # fmt: skip
+        return sa.select(
+            jobs.scalar_subquery(),
+            sa.select(sa.func.min(_CRON.c.nextcall))
+            .where(_CRON.c.active.is_(True))
+            .scalar_subquery(),
+            others.scalar_subquery(),
+            jobs.where(_JOB.c.queue != "cron").scalar_subquery(),
+        )
+
+    def _look(self, served: _Served) -> None:
+        """Ask a database when something is due, and wake the workers when it is now."""
+        try:
+            served.listener.open()  # first: what is queued from now on is heard
+            eta, nextcall, started, asked = served.listener.fetch(self._question)[0]
+        except Exception as exc:
+            if _no_table(exc):  # no Modora database, or not yet
+                served.look_at = time.monotonic() + LIST_EVERY
+            else:
+                self._failed(served, exc)
+            return
+        served.failing = False
+        now = datetime.now(UTC).replace(tzinfo=None)
+        every = LOOK_EVERY if served.listener.notifies else self.poll_interval
+        served.wanted |= asked is not None and asked <= now  # until its work is done
+        served.cron_due = nextcall is not None and nextcall <= now
+        due = min((moment for moment in (eta, nextcall) if moment is not None), default=None)
+        wait = every if due is None else (due - now).total_seconds()
+        served.look_at = time.monotonic() + (min(every, wait) if wait > 0 else every)
+        if started:
+            self._maybe_recover(served)
+        with self._work:
+            served.quiet = wait > 0 and not served.running
+            if wait <= 0:
+                served.ready = True
+                self._work.notify_all()
+
+    def _maybe_recover(self, served: _Served) -> None:
         now = time.monotonic()
-        key = id(registry.database)
-        if now - self._last_recovery.get(key, -RECOVER_EVERY) >= RECOVER_EVERY:
-            self._last_recovery[key] = now
-            self.recover(registry)
+        if now - self._last_recovery.get(served.name, -RECOVER_EVERY) < RECOVER_EVERY:
+            return
+        self._last_recovery[served.name] = now
+        try:
+            if self.recover(self.registry(served.target)):
+                served.look_at = 0.0
+        except (DatabaseOutdated, DatabaseNewer):
+            pass
+        except Exception:
+            _logger.exception("looking for lost jobs of %s failed", served.name)
+
+    def _unload(self, served: _Served) -> None:
+        """Give back the memory and the connections of a database without work for long."""
+        if not self.idle or not isinstance(served.target, str) or len(self._served) < 2:
+            return
+        if time.monotonic() - served.used < self.idle:
+            return
+        with self._work:
+            if served.running or served.ready or not served.quiet:
+                return
+            if self._loaded(served) is not None:
+                self._discard(served)
+
+    def _collect(self) -> None:
+        """Free what was unloaded: a registry is full of cycles. A collection looks at the
+        databases still loaded too, so it waits for a few of them or a quiet moment."""
+        with self._work:
+            quiet = not any(s.ready or s.running for s in self._served.values())
+            if not self._unloaded or not (quiet or self._unloaded >= COLLECT_AFTER):
+                return
+            self._unloaded = 0
+        gc.collect()
+        self._memory.after(seconds=FreeMemory.SECONDS)
+
+    def _sleep(self, bell: socket.socket, seconds: float) -> None:
+        """Until a database has something to say, :meth:`_ring`, or ``seconds`` passed."""
+        with selectors.DefaultSelector() as selector:
+            selector.register(bell, selectors.EVENT_READ)
+            for served in self._served.values():
+                fileno = served.listener.fileno()
+                if fileno is not None:
+                    selector.register(fileno, selectors.EVENT_READ)
+            selector.select(max(seconds, 0.0))
+        with suppress(BlockingIOError):
+            while bell.recv(1024):
+                pass
+
+    def _ring(self) -> None:
+        """Have the dispatcher go round now."""
+        doorbell = self._doorbell
+        if doorbell is not None:
+            with suppress(OSError):  # it is ringing already, or was taken down
+                doorbell.send(b"!")
 
     def _wake(self) -> None:
         with self._work:
             self._work.notify_all()
+        self._ring()
 
     def stop(self) -> None:
         """Ask :meth:`serve` to finish (the running jobs complete first)."""
         self._stop.set()
         self._wake()
+
+
+def _no_table(exc: Exception) -> bool:
+    """Whether a query failed because the database has no such table."""
+    if getattr(exc, "sqlstate", None) == "42P01":  # undefined_table
+        return True
+    return "no such table" in str(exc)

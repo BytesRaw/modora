@@ -22,6 +22,7 @@ filter says, and once one is listed the others are unknown (:mod:`modora.db.host
 
 from __future__ import annotations
 
+import gc
 import hmac
 import logging
 import os
@@ -116,6 +117,7 @@ FORM_TYPES = ("application/x-www-form-urlencoded", "multipart/form-data")
 PAGE_POLICY = "frame-ancestors 'self'; base-uri 'self'; object-src 'none'"
 """The ``Content-Security-Policy`` of HTML responses that set none: other sites cannot show
 Modora's pages in a frame (and so trick its users into clicking there)."""
+_SWEEP_EVERY = 60.0  # seconds between two looks for databases nobody uses
 _LIST_TTL = 5.0  # seconds a listing of databases and hosts is reused
 _LIST_LIMIT = 30.0  # and at most, once hosts are listed: a removed one must not answer for long
 
@@ -246,6 +248,7 @@ class Server:
         if self.config.metrics_token:
             self.metrics = Metrics(os.environ.get(METRICS_ENV))
             self.registries.on_open = self.metrics.watch
+            self.registries.on_close = self.metrics.unwatch
         stopping = os.environ.get(STOPPING_ENV)
         self._stopping = Path(stopping) if stopping else None
         self._threads = anyio.CapacityLimiter(THREADS)
@@ -253,6 +256,9 @@ class Server:
         error_log.install()
         self.slow_seconds = max(0, int(self.config.log_slow_ms)) / 1000
         self._lock = threading.Lock()
+        self._used: dict[str, float] = {}
+        """When each database was asked for last."""
+        self._ended = threading.Event()
         self._nodb_routes: RouteMap | None = None
         self.memory = FreeMemory()
         self.bus = BusHubs()
@@ -341,6 +347,7 @@ class Server:
         read the registry sequence); otherwise the one built last, which a request checks in
         its own transaction (:meth:`_in_transaction`)."""
         target = self.databases.target(name)
+        self._used[name] = time.monotonic()
         if not verify:
             registry = self.registries.peek(target)
             if registry is not None:
@@ -381,6 +388,41 @@ class Server:
             _logger.warning("not ready: %s", exc)
             raise ServiceUnavailable("The database cannot be reached") from None
 
+    def _sweep(self) -> None:
+        while not self._ended.wait(_SWEEP_EVERY):
+            try:
+                self.unload_idle(self.config.db_idle * 60)
+            except Exception:
+                _logger.exception("unloading idle databases failed")
+
+    def unload_idle(self, seconds: float) -> list[str]:
+        """Give back the memory and connections of the databases nobody asked for in ``seconds``
+        and has no page open of; returns their names. The one used last stays: a server with one
+        database is as fast in the morning as in the evening."""
+        now, unloaded = time.monotonic(), []
+        used = dict(self._used)
+        latest = max(used, key=used.__getitem__, default=None)
+        for name, last in used.items():
+            if name == latest or now - last < seconds:
+                continue
+            target = self.databases.target(name)
+            registry = self.registries.peek(target)
+            if registry is not None and self.bus.busy(registry.database):
+                self._used[name] = now
+                continue
+            self._used.pop(name, None)
+            if registry is None:
+                continue
+            self.bus.forget(registry.database)
+            self.registries.discard(target)
+            unloaded.append(name)
+        if unloaded:
+            registry = None
+            gc.collect()
+            self.memory.after(seconds=FreeMemory.SECONDS)
+            _logger.info("unloaded, nobody uses them: %s", ", ".join(unloaded))
+        return unloaded
+
     # ------------------------------------------------------------ routes
     def routes(self, registry: Registry) -> RouteMap:
         """The routes of the modules installed in the registry's database (built once)."""
@@ -415,7 +457,10 @@ class Server:
 
         @asynccontextmanager
         async def lifespan(_app: Starlette) -> AsyncIterator[None]:
+            if self.config.db_idle > 0:
+                threading.Thread(target=self._sweep, name="modora-idle", daemon=True).start()
             yield
+            self._ended.set()
             await run_in_threadpool(error_log.flush)
             if self.metrics is not None:
                 self.metrics.close()
@@ -524,6 +569,7 @@ class Server:
         if db is None:
             return None
         registry = self.registries.peek(self.databases.target(db))
+        self._used[db] = time.monotonic()
         routes = registry.cache.get("http.routes") if registry is not None else None
         if routes is None:
             return None

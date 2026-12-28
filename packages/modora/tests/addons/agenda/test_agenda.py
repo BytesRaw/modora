@@ -20,6 +20,7 @@ from modora.exceptions import AccessError, UserError, ValidationError
 from modora.http import Server, StaticDatabases
 from modora.modules import Loader, Registries
 from modora.orm import Command, Environment
+from modora.orm.fields import Datetime
 from modora.tests import assert_query_count, run_jobs
 from modora.tools import ics, sql
 
@@ -631,6 +632,41 @@ def test_people_are_reminded_once(env, events, demo):
     event.sudo().attendee_ids.filtered(lambda a: a.user_id == admin).write({"reply": "declined"})
     assert env["agenda.event"]._cron_remind() == 1
     assert len(reminders(env, admin)) == len(before) + 1
+
+
+def test_the_scheduled_action_rests_until_the_next_reminder(env, events):
+    """P25.3: nothing keeps a database busy that has no meetings, and nobody is told late."""
+    env["agenda.event"].search([("remind_at", "!=", False)]).write({"remind": "none"})
+    env["sys.cron"].search([]).write({"active": False})
+    cron = env.ref("agenda.cron_remind")
+    now = Datetime.now()
+
+    def look():
+        cron.write({"active": True, "nextcall": now - timedelta(minutes=1)})
+        return env["sys.cron"]._schedule_due(now)
+
+    pending = [("method", "=", "_cron_remind"), ("state", "=", "pending")]
+    env["sys.job"].search(pending).cancel()
+    assert look() == 0
+    assert cron.nextcall == now + timedelta(hours=1)
+    far = events.create({"name": "Far", "start": now + timedelta(hours=5),
+                         "stop": now + timedelta(hours=6)})  # fmt: skip
+    assert not env["sys.job"].search(pending)  # it looks before that
+    soon = events.create({"name": "Soon", "start": now + timedelta(minutes=40),
+                          "stop": now + timedelta(hours=1)})  # fmt: skip
+    assert env["sys.job"].search(pending).mapped("eta") == [soon.remind_at]
+    assert look() == 0
+    assert cron.nextcall == soon.remind_at
+    far.start = now + timedelta(minutes=20)
+    assert far.remind_at in env["sys.job"].search(pending).mapped("eta")
+    env["sys.job"].search(pending).cancel()
+    cron.active = False
+    events.create({"name": "Unsaid", "start": now + timedelta(minutes=30),
+                   "stop": now + timedelta(hours=1)})  # fmt: skip
+    assert not env["sys.job"].search(pending)  # an administrator switched reminders off
+    soon.remind_at = now - timedelta(minutes=1)
+    env.flush_all()
+    assert look() == 1
 
 
 def test_what_has_no_reminder(env, events):

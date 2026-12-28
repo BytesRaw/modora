@@ -14,14 +14,25 @@ from __future__ import annotations
 import re
 from collections.abc import Mapping
 from dataclasses import dataclass
+from typing import TYPE_CHECKING
 
 import sqlalchemy as sa
 from sqlalchemy import exc as sa_exc
 from sqlalchemy.engine import make_url
 
-from modora.db.manage import database_exists, list_databases, listed_names, server_engine
+from modora.db.manage import (
+    database_exists,
+    database_name,
+    list_databases,
+    listed_names,
+    resolve_url,
+    server_engine,
+)
 
-__all__ = ["Host", "HostTable", "normalize_host", "read_served"]
+if TYPE_CHECKING:
+    from modora.config import Config
+
+__all__ = ["Host", "HostTable", "databases_with_jobs", "normalize_host", "read_served"]
 
 _TABLE = sa.Table(
     "modora_host",
@@ -77,6 +88,23 @@ def read_served(configured: str) -> tuple[list[str], Mapping[str, str]]:
         return list_databases(configured), {}  # it is not created yet
     finally:
         engine.dispose()
+
+
+def databases_with_jobs(config: Config) -> list[str]:
+    """The URLs of the databases whose jobs and scheduled actions this installation runs: the
+    configured one, those with a host name, and those a ``dbfilter`` that somebody chose matches.
+
+    Serving a page to who asks for it is one thing, sending the emails of a database another: with
+    the default filter, which matches every database of the server, a copy of last month's data
+    beside the real one stays quiet."""
+    names, hosts = read_served(config.db_url)
+    chosen = {name for name in hosts.values() if name in names}
+    pattern = str(config.dbfilter)
+    if config.source("dbfilter") != "default":
+        regex = re.compile(pattern.replace("%h", ".+").replace("%d", "[^.]+"))
+        chosen.update(name for name in names if regex.fullmatch(name))
+    chosen.discard(database_name(config.db_url) or "")
+    return [config.db_url, *(resolve_url(config.db_url, name) for name in sorted(chosen))]
 
 
 class HostTable:

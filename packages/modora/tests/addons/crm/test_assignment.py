@@ -103,6 +103,19 @@ def test_assigning_takes_as_many_queries_for_many_as_for_few(env, rule):
     assert counts[1] <= counts[0] + 4, counts
 
 
+def test_sharing_out_rests_without_a_rule(env, rule):
+    """P25.3"""
+    crons = env["sys.cron"]
+    crons.search([("method", "!=", "_cron_assign")]).write({"active": False})
+    cron = crons.search([("method", "=", "_cron_assign")])
+    assert cron.nextcall <= fields.Datetime.now()  # the rule woke it
+    rule.active = False
+    assert crons._schedule_due() == 0
+    assert cron.nextcall > fields.Datetime.now() + timedelta(minutes=50)
+    rule.active = True
+    assert crons._schedule_due() == 1
+
+
 def test_the_button_assigns_what_the_user_may_change(env, rule, people):
     deals = free(env, 3)
     deals[:2].with_user(people.all).action_assign()

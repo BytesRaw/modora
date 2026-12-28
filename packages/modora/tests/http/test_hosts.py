@@ -97,3 +97,34 @@ def test_a_proxy_asks_for_hosts(serve):
     assert known(serve(dbfilter="^%h$"), "one")
     # by the first label alone, anybody's domain would do
     assert not known(serve(dbfilter="^%d$"), "one.attacker.example")
+
+
+def test_an_idle_database_is_unloaded(databases, http_addons):
+    """P25.3: its memory and connections are given back, unless somebody has a page open."""
+    catalogue = StaticDatabases({n: r.database for n, r in databases.items()}, default="one")
+    config = Config.load({"addons_path": [str(http_addons)], "metrics_token": "t"}, environ={})
+    server = Server(config, databases=catalogue)
+
+    def limit(client):
+        shown = client.get("/web/metrics", headers={"Authorization": "Bearer t"}).text
+        return next(line for line in shown.splitlines()
+                    if line.startswith("modora_db_connections_limit "))  # fmt: skip
+
+    one, two = (databases[name].database for name in ("one", "two"))
+    with TestClient(server.app()) as client:
+        assert client.get("/shop/hello/a").status_code == 200
+        before = limit(client)
+        assert client.get("/shop/hello/a?db=two").status_code == 200
+        assert limit(client) != before
+        assert server.unload_idle(3600) == []
+        subscription = server.bus.get(server.registry("one").database).subscribe([], print)
+        assert client.get("/shop/hello/a?db=two").status_code == 200  # the one used last stays
+        assert server.unload_idle(0) == []
+        subscription.close()
+        assert client.get("/shop/hello/a?db=two").status_code == 200
+        assert server.unload_idle(0) == ["one"]
+        assert server.registries.peek(one) is None
+        assert server.registries.peek(two) is not None
+        assert limit(client) == before
+        assert client.get("/shop/hello/a").status_code == 200  # back when it is asked for
+        assert server.unload_idle(0) == ["two"]

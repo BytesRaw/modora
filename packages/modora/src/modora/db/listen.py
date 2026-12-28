@@ -53,7 +53,8 @@ def is_alive(cr: Cursor, name: str) -> bool:
 class Listener:
     """Sleeps until a notification on ``channel`` arrives (PostgreSQL) or ``interval`` passes.
 
-    Use it from one thread; :meth:`wake` may be called from any thread.
+    Use it from one thread; :meth:`wake` may be called from any thread. Who watches many databases
+    uses :meth:`fetch`, :meth:`fileno` and :meth:`notified` instead of :meth:`wait`.
 
     With ``alive``, the connection holds an advisory lock on that name for as long as it lasts, so
     that others see (:func:`is_alive`) when the process, its machine or the network to it is gone:
@@ -72,6 +73,8 @@ class Listener:
         self.holds = False
         self._event = threading.Event()
         self._raw: Any = None  # the pooled DBAPI connection that listens (PostgreSQL)
+        self._asked: tuple[Any, str, Any] | None = None  # (fetch) the question, compiled
+        self._told: bool | None = None  # (fetch) a notification came in with an answer
 
     @property
     def notifies(self) -> bool:
@@ -104,6 +107,54 @@ class Listener:
             except Exception:
                 _logger.debug("listening on %s failed", self.channel, exc_info=True)
                 self._drop()
+
+    def _on_notify(self, _notification: Any) -> None:
+        self._told = True
+
+    def fetch(self, statement: sa.Select[*tuple[Any, ...]]) -> list[tuple[Any, ...]]:
+        """The rows of a small question, asked over the listening connection (PostgreSQL), so a
+        thread that watches many databases needs one connection to each. Errors are raised, and
+        the connection is dropped when it broke."""
+        if not self.notifies:
+            with self.database.engine.connect() as connection:
+                return [tuple(row) for row in connection.execute(statement)]
+        try:
+            conn = self._connection()
+            if self._told is None:
+                self._told = False
+                conn.add_notify_handler(self._on_notify)
+            if self._asked is None or self._asked[0] is not statement:  # the same again and again
+                query = statement.compile(
+                    dialect=self.database.engine.dialect,
+                    compile_kwargs={"render_postcompile": True},
+                )
+                self._asked = (statement, str(query), query.params)
+            return conn.execute(self._asked[1], self._asked[2]).fetchall()
+        except Exception:
+            if self._raw is None or self._raw.driver_connection.broken:
+                self._drop()
+            raise
+
+    def fileno(self) -> int | None:
+        """What to wait on (``select``) for notifications; ``None`` while not connected."""
+        return self._raw.driver_connection.fileno() if self._raw is not None else None
+
+    def notified(self) -> bool:
+        """Whether a notification came since the last call, without waiting. Raises, and drops
+        the connection, when it broke."""
+        if self._told is None:
+            return False  # nothing was asked yet
+        told, self._told = self._told, False
+        if self._raw is not None:
+            pgconn = self._raw.driver_connection.pgconn
+            try:
+                pgconn.consume_input()
+                while pgconn.notifies() is not None:
+                    told = True
+            except Exception:
+                self._drop()
+                raise
+        return told
 
     def wait(self, timeout: float | None = None) -> bool:
         """Block until notified, woken or ``timeout`` (default ``interval``) seconds passed.
@@ -146,6 +197,7 @@ class Listener:
     def _drop(self) -> None:
         raw, self._raw = self._raw, None
         self.holds = False
+        self._told = None
         if raw is not None:
             try:
                 raw.invalidate()  # never hand a listening connection back to the pool

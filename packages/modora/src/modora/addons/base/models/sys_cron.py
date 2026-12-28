@@ -22,6 +22,8 @@ from modora.exceptions import ValidationError
 from modora.orm import SUPERUSER_ID, api, fields, models
 
 SCRIPT_METHOD = "_run_scheduled"
+REST = timedelta(hours=1)
+"""How long a scheduled action with nothing to do rests at most (``@api.needed``)."""
 INTERVAL_TYPES = [
     ("minutes", "Minutes"),
     ("hours", "Hours"),
@@ -151,22 +153,63 @@ class SysCron(models.Model):
         self.flush_model()
         rows = self.env.cr.execute(
             sa.select(
-                table.c.id, table.c.nextcall, table.c.interval_number, table.c.interval_type
+                table.c.id,
+                table.c.nextcall,
+                table.c.interval_number,
+                table.c.interval_type,
+                table.c.model,
+                table.c.method,
             ).where(table.c.active.is_(True), table.c.nextcall <= now)
         ).fetchall()
         queued = 0
         for row in rows:
             following = next_call(row.nextcall, row.interval_number, row.interval_type, now)
+            values: dict[str, Any] = {"nextcall": following, "lastcall": now}
+            rest = self._rest_until(row.model, row.method, now)
+            if rest is not None:
+                values = {"nextcall": max(rest, now + timedelta(seconds=1))}
             result = self.env.cr.execute(
                 sa.update(table)
                 .where(table.c.id == row.id, table.c.nextcall == row.nextcall)
-                .values(nextcall=following, lastcall=now)
+                .values(**values)
             )
+            if rest is not None:
+                self.invalidate_model(["nextcall"])
+                continue
             if result.rowcount == 1:  # type: ignore[attr-defined]
                 self.invalidate_model(["nextcall", "lastcall"])
                 self.sudo().browse(row.id)._queue_run()
                 queued += 1
         return queued
+
+    @api.private
+    def _rest_until(self, model: str, method: str, now: datetime) -> datetime | None:
+        """Until when a scheduled action has nothing to do (``None``: it has, or does not say)."""
+        if model not in self.env.registry:
+            return None
+        when = getattr(getattr(self.env.registry[model], method, None), "_needed", None)
+        if when is None:
+            return None
+        moment = getattr(self.env[model].sudo(), when)()
+        if moment is not None and moment <= now:
+            return None
+        return min(moment or now + REST, now + REST)
+
+    @api.private
+    def _is_on(self, model: str, method: str) -> bool:
+        """Whether an active scheduled action calls the method."""
+        return bool(
+            self.sudo().search_count([("model", "=", model), ("method", "=", method)], limit=1)
+        )
+
+    @api.private
+    def _wake(self, model: str, method: str) -> None:
+        """There is something to do for the scheduled actions of a method: run them now, and at
+        their usual intervals from then on."""
+        crons = self.sudo().search([("model", "=", model), ("method", "=", method)])
+        crons.write({"nextcall": fields.Datetime.now()})
+        if crons:
+            self.env["sys.job"]._signal_workers()
 
     @view(id="cron_list", type="list")
     def _view_list(self) -> Any:

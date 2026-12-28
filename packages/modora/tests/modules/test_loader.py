@@ -374,7 +374,13 @@ def test_a_database_older_than_the_code_waits_for_its_upgrade(
     page = client.get("/web", headers={"Accept": "text/html"})
     assert page.status_code == 503
     assert page.headers["content-type"].startswith("text/plain")
-    assert JobRunner(registries, [loader.database])._work_once() is False  # jobs wait too
+    runner = JobRunner(registries, [loader.database])
+    runner._follow_targets()
+    (served,) = runner._served.values()
+    served.running, served.ready = 1, True
+    assert runner._work_on(served) is False  # jobs wait too
+    assert not served.ready
+    served.listener.close()
     lines = [r for r in caplog.records if r.levelname == "ERROR"]
     assert len(lines) == 1  # not one per request
     assert "sig_thing.size" in lines[0].getMessage()
