@@ -5,10 +5,10 @@
  * followers) and internal notes, refreshed live through the bus channel of the thread.
  */
 
-import { bus, call, useUnsaved } from "@modora/core";
-import { Avatar, Button, ChatIcon, Checkbox, CheckIcon, ClockIcon, FileLinks, IconButton, iconFor, LockIcon, PencilIcon, TextArea, TextInput, ToggleBar } from "@modora/ui";
+import { bus, call, useUnsaved, useUploads } from "@modora/core";
+import { Avatar, Button, ChatIcon, Checkbox, CheckIcon, ChosenFile, ClipIcon, ClockIcon, IconButton, iconFor, LockIcon, MessageFiles, PencilIcon, TextArea, TextInput, ToggleBar } from "@modora/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { type ClipboardEvent, useEffect, useRef, useState } from "react";
 import { ActivityComposer, type ActivityValues } from "./activity-composer";
 
 interface ChatterMessage {
@@ -106,9 +106,17 @@ export function Chatter({ model, id, context }: ChatterProps) {
 
   const [mode, setMode] = useState<"comment" | "note" | "activity" | null>(null);
   const [text, setText] = useState("");
-  useUnsaved(text.trim() !== "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const uploads = useUploads((failure) => setError((failure as Error).message));
+  const picker = useRef<HTMLInputElement>(null);
+  const [dropping, setDropping] = useState(false);
+  const addFiles = (files: Iterable<File>) => {
+    setError(null);
+    uploads.add(files);
+  };
+  const written = Boolean(text.trim() || uploads.files.length);
+  useUnsaved(written);
   // the activity being edited (null: a new one)
   const [editing, setEditing] = useState<ActivityValues | null>(null);
   const choose = (next: "comment" | "note" | "activity" | null) => {
@@ -141,13 +149,16 @@ export function Chatter({ model, id, context }: ChatterProps) {
 
   // the chatter sits inside the record's <form>: its composers are not forms of their own
   const post = async () => {
-    if (!text.trim() || !mode) return;
+    if (!written || uploads.uploading || !mode) return;
     const kwargs: Record<string, unknown> = { message_type: mode };
     const mentioned = mentions.filter(([, name]) => text.includes(`@${name}`)).map(([userId]) => userId);
     if (mentioned.length) kwargs.mention_ids = [...new Set(mentioned)];
     if (mode === "comment" && also.length) kwargs.recipient_ids = also;
+    const posted = uploads.files;
+    if (posted.length) kwargs.attachment_ids = posted.map((file) => file.id);
     if (await run(() => call(model, "message_post", { ids: [id], args: [text], kwargs, context }))) {
       setText("");
+      uploads.setFiles((all) => all.filter((file) => !posted.includes(file))); // one may have come since
       setMentions([]);
       setAlso([]);
       choose(null);
@@ -259,7 +270,24 @@ export function Chatter({ model, id, context }: ChatterProps) {
         </div>
       ) : null}
       {mode === "comment" || mode === "note" ? (
-        <div className={`md-composer${note ? " md-composer-note" : ""}`} role="group" aria-label={note ? "New note" : "New message"}>
+        <div
+          className={`md-composer${note ? " md-composer-note" : ""}`}
+          role="group"
+          aria-label={note ? "New note" : "New message"}
+          data-dropping={dropping || undefined}
+          onDragOver={(event) => {
+            if (!event.dataTransfer.types.includes("Files")) return;
+            event.preventDefault();
+            setDropping(true);
+          }}
+          onDragLeave={(event) => !event.currentTarget.contains(event.relatedTarget as Node | null) && setDropping(false)}
+          onDrop={(event) => {
+            setDropping(false);
+            if (!event.dataTransfer.files.length) return;
+            event.preventDefault();
+            addFiles([...event.dataTransfer.files]);
+          }}
+        >
           {note ? (
             <span className="md-team-only">
               <LockIcon size={16} /> Team only
@@ -272,6 +300,12 @@ export function Chatter({ model, id, context }: ChatterProps) {
             value={text}
             autoFocus
             onChange={(e) => setText(e.target.value)}
+            onPaste={(e: ClipboardEvent) => {
+              const pasted = [...e.clipboardData.files];
+              if (!pasted.length || e.clipboardData.getData("text/plain")) return;
+              e.preventDefault();
+              addFiles(pasted);
+            }}
             onKeyDown={(e) => {
               if (e.key === "Enter" && !e.shiftKey && mentionMatches.length) {
                 e.preventDefault();
@@ -301,11 +335,32 @@ export function Chatter({ model, id, context }: ChatterProps) {
               ))}
             </div>
           ) : null}
+          {uploads.files.length ? (
+            <ul className="md-say-files" aria-label={note ? "Kept with the note" : "Sent with the message"}>
+              {uploads.files.map((file) => (
+                <ChosenFile key={file.key} name={file.name} size={file.size} sending={file.id === null} onRemove={() => uploads.remove(file.key)} />
+              ))}
+            </ul>
+          ) : null}
           <div className="md-composer-buttons">
+            <input
+              ref={picker}
+              type="file"
+              multiple
+              hidden
+              aria-label={note ? "Files to keep" : "Files to send"}
+              onChange={(event) => {
+                addFiles([...(event.target.files ?? [])]);
+                event.target.value = "";
+              }}
+            />
+            <span className="md-composer-attach">
+              <IconButton icon={ClipIcon} label="Attach files" onClick={() => picker.current?.click()} />
+            </span>
             <Button variant="quiet" onClick={() => choose(null)}>
               Cancel
             </Button>
-            <Button variant="primary" loading={busy} disabled={!text.trim()} onClick={post}>
+            <Button variant="primary" loading={busy} disabled={!written || uploads.uploading} onClick={post}>
               {note ? "Log" : "Send"}
             </Button>
           </div>
@@ -398,12 +453,9 @@ export function Chatter({ model, id, context }: ChatterProps) {
               ) : null}
               {message.recipients.length ? <div className="md-message-to">To: {message.recipients.join(", ")}</div> : null}
               {message.attachments.length ? (
-                <FileLinks
-                  className="md-message-files"
+                <MessageFiles
                   files={message.attachments.map(({ id, name, mimetype, size }) => ({ id, name, size, type: mimetype, src: `/web/content/${id}`, download: `/web/content/${id}?download=1` }))}
-                >
-                  {(file) => ({ content: file.name })}
-                </FileLinks>
+                />
               ) : null}
             </div>
           </li>

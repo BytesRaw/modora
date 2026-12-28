@@ -96,6 +96,12 @@ public APIs and a patch version (0.x.y) only fixes bugs.
   otherwise), told in the inbox and on devices. With *Call in Modora* (`discuss_agenda`, installed by
   itself with `discuss` and `agenda`) the reminder and the event lead to the call of the attendees.
 - *Call* on contacts who are users of the database (P23.6).
+- **Files in the chatter**: *Send message* and *Log note* take files, chosen, dropped or pasted, and
+  a message may be files alone. They become files of the record, and pictures show small under the
+  message. In the code: `useUploads` in `@modora/core`, `MessageFiles` in `@modora/ui`.
+- **Larger pictures and texts** in the file viewer: with the wheel at the pointer (Ctrl and the wheel
+  over a text), two fingers, buttons, or `+`, `-` and `0`; a large picture is moved by dragging or
+  with the arrow keys. CSV files show as tables, and more kinds of plain text open.
 
 ### Changed
 - `modora` depends on `cryptography`, for the notifications on devices.
@@ -145,6 +151,9 @@ public APIs and a patch version (0.x.y) only fixes bugs.
   succeeded or failed. The form's other buttons, Save and the pager wait with them.
 
 ### Fixed
+- The links to the sections of the settings page opened the page anew, at its top and without what
+  had been typed. They now go to the section.
+- `message_post` accepted a file that another user had uploaded and not sent; it is refused.
 - On phones, lists with totals showed only the boxes to select records. Their cards show all fields
   again, numbers and dates with the name of their column, and the totals below them.
 - The first live message after a server started, or after it lost its connection to PostgreSQL,

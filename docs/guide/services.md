@@ -622,6 +622,10 @@ loan.message_post_with_template("library.mail_overdue")                 # from a
 loan.activity_schedule("Call the member", "2027-01-15")                 # a to-do
 ```
 
+`attachment_ids` sends files with a message or note: ids of attachments the user uploaded
+(`POST /web/upload`), which become files of the record, or files of records they may read. The
+composer of the chatter has a button for it, and takes files that are dropped or pasted.
+
 Followers are `contact.contact` records. A message (`comment`) is emailed to the followers
 with an address and to its `recipient_ids`; a `note` is never emailed. Emails are sent by a
 job (queue `mail`) after the transaction commits, and retried on failure.

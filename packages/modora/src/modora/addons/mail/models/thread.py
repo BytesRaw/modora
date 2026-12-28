@@ -321,7 +321,8 @@ class MailThread(models.AbstractModel):
 
         ``body`` is plain text (``body_html``: HTML, sanitized). A ``comment`` is emailed to
         the followers with an email address and to ``recipient_ids`` (contacts); a ``note``
-        stays internal. ``attachment_ids`` are attachments of the current user. Users in
+        stays internal. ``attachment_ids`` are files the current user uploaded, which become
+        files of the record, or files of records they may read. Users in
         ``mention_ids`` who may read the record get the message in their inbox, as do the
         users following the record.
         """
@@ -329,7 +330,8 @@ class MailThread(models.AbstractModel):
             raise UserError("Post a comment or a note.")
         attachments = self.env["sys.attachment"].browse(list(attachment_ids or []))
         if attachments:
-            attachments.check_access("read")
+            self.check_access("read")  # before the files become the record's
+            attachments._attach_to(self)
         return self._message_post(
             body_html=body_html if body_html is not None else text_to_html(body),
             subject=subject,
@@ -420,7 +422,9 @@ class MailThread(models.AbstractModel):
             or email.utils.parseaddr(message.email_from or "")[0]
             or (email.utils.parseaddr(message.email_from or "")[1] or "Someone")
         )
-        excerpt = html_to_text(message.body or "")
+        excerpt = html_to_text(message.body or "").strip()
+        if not excerpt:  # files without a word
+            excerpt = ", ".join(message.attachment_ids.sorted("id").mapped("name"))
         if len(excerpt) > EXCERPT:
             excerpt = excerpt[: EXCERPT - 1].rstrip() + "…"
         common = {

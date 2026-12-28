@@ -66,20 +66,18 @@
   border-radius: var(--md-radius-sm);
   object-fit: contain;
   pointer-events: auto;
+  touch-action: none; /* fingers move and enlarge the picture, not the page */
+  user-select: none;
+  -webkit-user-select: none;
 }
-.md-viewer-stage[data-zoomed] {
-  grid-template: auto / auto;
-  place-items: safe center;
+.md-viewer-stage[data-kind="image"] {
+  overflow: hidden;
 }
 .md-viewer-picture[data-zoomed] {
-  grid-template: auto / auto;
-  max-width: none;
-  height: auto;
   cursor: zoom-out;
 }
-.md-viewer-picture[data-zoomed] img {
-  max-width: none;
-  max-height: none;
+.md-viewer-picture[data-zoomed][data-held] {
+  cursor: grabbing;
 }
 .md-viewer-picture:focus-visible {
   outline: none;
@@ -109,9 +107,37 @@
   padding: 20px 24px;
   overflow: auto;
   color: var(--md-text);
-  font-size: var(--md-text-sm);
+  font-size: calc(var(--md-text-sm) * var(--md-viewer-zoom, 1));
   overflow-wrap: anywhere;
   white-space: pre-wrap;
+}
+.md-viewer-text[data-table] {
+  padding: 0;
+  overflow-wrap: normal;
+}
+.md-viewer-text table {
+  min-width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+.md-viewer-text th,
+.md-viewer-text td {
+  max-width: 40em;
+  padding: 0.5em 1em;
+  border-bottom: 1px solid var(--md-line);
+  text-align: start;
+  vertical-align: top;
+}
+.md-viewer-text th {
+  position: sticky;
+  top: 0;
+  background: var(--md-surface);
+  font-weight: 650;
+}
+.md-viewer-text p {
+  margin: 0;
+  padding: 1em;
+  color: var(--md-muted);
 }
 .md-viewer-failed {
   display: grid;
@@ -138,7 +164,15 @@
 .md-viewer-after {
   inset-inline-end: 20px;
 }
+.md-viewer-zoom {
+  display: flex;
+  flex: none;
+}
 @media (max-width: 600px) {
+  /* two fingers do it, and the name needs the room */
+  .md-viewer-zoom {
+    display: none;
+  }
   /* at the bottom, where a thumb is */
   .md-viewer-before,
   .md-viewer-after {

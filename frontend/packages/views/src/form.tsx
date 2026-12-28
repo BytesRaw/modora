@@ -32,7 +32,7 @@ import {
   ViewSkeleton,
 } from "@modora/ui";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
-import { type ComponentType, type ReactNode, useEffect, useId, useState, useSyncExternalStore } from "react";
+import { type ComponentType, type MouseEvent, type ReactNode, useEffect, useId, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { Chatter, threadQuery } from "./chatter";
 import { toWrite } from "./arch";
@@ -351,6 +351,19 @@ export function renderNode(node: ArchNode, ctx: Ctx, key: number): ReactNode {
   }
 }
 
+/** Go to a section of the page. The address stays as it is: a change of it opens a screen anew,
+ * which would show the form from its top and lose what was typed. */
+function toSection(event: MouseEvent, id: string) {
+  if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return; // a tab, a window
+  event.preventDefault();
+  const section = document.getElementById(id);
+  const still = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+  if (!section) return;
+  section.scrollIntoView?.({ block: "start", behavior: still ? "auto" : "smooth" });
+  section.tabIndex = -1;
+  section.focus({ preventScroll: true }); // the next Tab goes on from there
+}
+
 /** The titled groups of a settings page's sheet: its sections, listed above the form. */
 function SettingsSections({ arch }: { arch: ArchNode }) {
   const sheet = arch.children.find((node) => node.tag === "sheet");
@@ -359,7 +372,7 @@ function SettingsSections({ arch }: { arch: ArchNode }) {
   return (
     <nav className="md-settings-nav" aria-label="Sections">
       {sections.map((node) => (
-        <a key={node.attrs.name} href={`#settings-${node.attrs.name}`}>
+        <a key={node.attrs.name} href={`#settings-${node.attrs.name}`} onClick={(event) => toSection(event, `settings-${node.attrs.name}`)}>
           {node.attrs.string}
         </a>
       ))}

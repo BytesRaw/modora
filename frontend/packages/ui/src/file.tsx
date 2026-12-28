@@ -5,7 +5,8 @@
 
 import { type DragEvent, useId, useRef, useState } from "react";
 import { cx } from "./cx";
-import { CameraIcon, DownloadIcon, FileIcon, ImageIcon, PencilIcon, TrashIcon, UploadIcon } from "./icons";
+import { IconButton } from "./button";
+import { CameraIcon, CloseIcon, DownloadIcon, FileIcon, ImageIcon, PencilIcon, TrashIcon, UploadIcon } from "./icons";
 import { useMedia } from "./media";
 
 /** "12.5 kB", "3.1 MB". */
@@ -129,6 +130,18 @@ export function FileField({ label, fileName, size, href, onFile, onRemove, readO
         </>
       ) : null}
     </div>
+  );
+}
+
+/** A file chosen for a message that is being written, in a `md-say-files` list. */
+export function ChosenFile({ name, size, sending, onRemove }: { name: string; size: number; sending: boolean; onRemove: () => void }) {
+  return (
+    <li data-busy={sending || undefined}>
+      <FileIcon size={16} />
+      <span>{name}</span>
+      <small>{sending ? "Sending…" : formatBytes(size)}</small>
+      <IconButton icon={CloseIcon} label={`Leave out ${name}`} onClick={onRemove} />
+    </li>
   );
 }
 

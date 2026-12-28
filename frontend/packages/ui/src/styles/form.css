@@ -317,6 +317,12 @@
 .md-settings-nav a:hover {
   color: var(--md-text);
 }
+.md-settings [id^="settings-"] {
+  scroll-margin-top: 76px; /* under the bar that stays */
+}
+.md-settings [id^="settings-"]:focus {
+  outline: none;
+}
 .md-settings .md-form-bar {
   position: sticky;
   z-index: 6;

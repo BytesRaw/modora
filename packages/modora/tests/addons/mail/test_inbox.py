@@ -260,3 +260,30 @@ def test_invitation_and_reset_emails(env, users):
     token = reset.split("token=", 1)[1].split()[0]
     user, data = env["auth.token"]._consume(token, ["reset"])
     assert (user, data["purpose"]) == (demo, "reset")
+
+
+def test_files_sent_with_a_message(env, users):
+    admin, demo = users
+    task = env["ibx.task"].with_user(admin).create({"name": "Fix the roof", "user_id": demo.id})
+    task.with_user(demo).message_follow()
+    files = env["sys.attachment"].with_user(admin)
+    photo, plan = files.create([{"name": "roof.png", "content": b"x"},
+                                {"name": "plan.txt", "content": b"y"}])  # fmt: skip
+    message_id = task.with_user(admin).message_post(attachment_ids=[photo.id, plan.id])
+    # whoever reads the record reads them now, and nobody else
+    assert [(f.res_model, f.res_id) for f in photo | plan] == [("ibx.task", task.id)] * 2
+    [message] = task.with_user(demo).message_fetch()["messages"]
+    assert message["id"] == message_id
+    assert [f["name"] for f in message["attachments"]] == ["roof.png", "plan.txt"]
+    assert photo.with_user(demo).read(["name"])
+    # without a word, the inbox names them
+    assert "roof.png, plan.txt" in _items(env, demo)[:1].body
+
+    # a file of another record is shared as it is; one a colleague has not sent is refused
+    other = env["ibx.task"].with_user(admin).create({"name": "Budget"})
+    other.with_user(admin).message_post("Again", message_type="note", attachment_ids=[photo.id])
+    assert photo.res_id == task.id
+    draft = files.create({"name": "draft.txt", "content": b"z"})
+    with pytest.raises(AccessError, match="Only files you uploaded"):
+        task.with_user(demo).message_post("Mine", attachment_ids=[draft.id])
+    assert not draft.res_model

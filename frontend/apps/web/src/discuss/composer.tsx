@@ -2,8 +2,8 @@
 /** Where messages are written: Enter sends, Shift+Enter starts a line, `@` proposes members,
  * files are dropped, pasted or picked, and what was not sent is kept as a draft. */
 
-import { call, connection, PAGE as CLIENT, RpcError } from "@modora/core";
-import { ArrowUpIcon, Avatar, ClipIcon, CloseIcon, cx, FileIcon, formatBytes, IconButton, LinkIcon, PencilIcon, ReplyIcon, SmileIcon } from "@modora/ui";
+import { call, useUploads } from "@modora/core";
+import { ArrowUpIcon, Avatar, ChosenFile, ClipIcon, CloseIcon, cx, IconButton, LinkIcon, PencilIcon, ReplyIcon, SmileIcon } from "@modora/ui";
 import { type ClipboardEvent, type KeyboardEvent, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from "react";
 import { EmojiPicker } from "./emoji-picker";
 import { errorText, type Message, type Person, readDraft, type RecordRef, type Room, writeDraft } from "./store";
@@ -20,26 +20,6 @@ export interface Outgoing {
 export interface ComposerHandle {
   focus: () => void;
   addFiles: (files: Iterable<File>) => void;
-}
-
-interface Sent {
-  key: number;
-  name: string;
-  size: number;
-  /** null: on its way. */
-  id: number | null;
-}
-
-async function upload(file: File): Promise<number> {
-  const form = new FormData();
-  form.append("file", file, file.name);
-  const headers: Record<string, string> = { "X-Modora-Client": CLIENT };
-  if (connection.csrfToken) headers["X-CSRF-Token"] = connection.csrfToken;
-  if (connection.database) headers["X-Modora-Database"] = connection.database;
-  const response = await fetch("/web/upload", { method: "POST", headers, credentials: "same-origin", body: form });
-  const data = await response.json().catch(() => null);
-  if (!response.ok) throw new RpcError(data?.error?.message ?? `Could not send ${file.name}`, "UploadError", response.status);
-  return (data as { id: number }[])[0].id;
 }
 
 /** The members mentioned in a message that is edited, from the names marked in it. */
@@ -73,16 +53,15 @@ export function Composer({
   ref?: React.Ref<ComposerHandle>;
 }) {
   const [text, setText] = useState(() => readDraft(room.id));
-  const [files, setFiles] = useState<Sent[]>([]);
   const [mentions, setMentions] = useState<Person[]>([]);
   const [found, setFound] = useState<Person[]>([]);
   const [pick, setPick] = useState(0);
   const [caret, setCaret] = useState(0);
   const [error, setError] = useState<string | null>(null);
+  const { files, setFiles, uploading, add, remove } = useUploads((failure) => setError(errorText(failure)));
   const [emoji, setEmoji] = useState(false);
   const input = useRef<HTMLTextAreaElement>(null);
   const picker = useRef<HTMLInputElement>(null);
-  const next = useRef(0);
   const typed = useRef(0);
   const before = useRef("");
   /** Where the caret goes once the text that was put in is drawn. */
@@ -90,17 +69,7 @@ export function Composer({
 
   const addFiles = (list: Iterable<File>) => {
     setError(null);
-    for (const file of list) {
-      const key = ++next.current;
-      setFiles((all) => [...all, { key, name: file.name, size: file.size, id: null }]);
-      upload(file).then(
-        (id) => setFiles((all) => all.map((entry) => (entry.key === key ? { ...entry, id } : entry))),
-        (failure) => {
-          setFiles((all) => all.filter((entry) => entry.key !== key));
-          setError(errorText(failure));
-        },
-      );
-    }
+    add(list);
   };
   useImperativeHandle(ref, () => ({ focus: () => input.current?.focus(), addFiles }));
 
@@ -181,7 +150,6 @@ export function Composer({
   };
 
   // ---------------------------------------------------------------- sending
-  const uploading = files.some((file) => file.id === null);
   const ready = Boolean(text.trim() || files.length || record) && !uploading;
   const send = async () => {
     if (!ready) return;
@@ -314,19 +282,7 @@ export function Composer({
             </li>
           ) : null}
           {files.map((file) => (
-            <li key={file.key} data-busy={file.id === null || undefined}>
-              <FileIcon size={16} />
-              <span>{file.name}</span>
-              <small>{file.id === null ? "Sending…" : formatBytes(file.size)}</small>
-              <IconButton
-                icon={CloseIcon}
-                label={`Leave out ${file.name}`}
-                onClick={() => {
-                  setFiles((all) => all.filter((entry) => entry.key !== file.key));
-                  if (file.id) call("sys.attachment", "unlink", { ids: [file.id] }).catch(() => undefined);
-                }}
-              />
-            </li>
+            <ChosenFile key={file.key} name={file.name} size={file.size} sending={file.id === null} onRemove={() => remove(file.key)} />
           ))}
         </ul>
       ) : null}

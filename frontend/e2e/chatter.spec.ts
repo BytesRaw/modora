@@ -87,6 +87,54 @@ test("post, note, schedule, edit and finish an activity by mouse", async ({ page
   }
 });
 
+test("files go with a message and with a note", async ({ page }) => {
+  await login(page);
+  const remove = await openContact(page, `Chatter files ${Date.now().toString(36)}`);
+  try {
+    const modes = page.getByRole("toolbar", { name: "Write" });
+    const picture = { name: "roof.png", mimeType: "image/png", buffer: await page.screenshot() };
+    await modes.getByRole("button", { name: "Send message" }).click();
+    const composer = page.getByRole("group", { name: "New message" });
+    const send = composer.getByRole("button", { name: "Send", exact: true });
+    await expect(send).toBeDisabled();
+    await composer.getByLabel("Files to send").setInputFiles([picture, { name: "wrong.txt", mimeType: "text/plain", buffer: Buffer.from("no") }]);
+    await composer.getByRole("button", { name: "Leave out wrong.txt" }).click();
+    await expect(composer.getByRole("listitem")).toHaveCount(1);
+    await expect(composer).not.toContainText("Sending…");
+    if (process.env.MODORA_SHOTS) await composer.screenshot({ path: `${process.env.MODORA_SHOTS}/chatter-composer.png` });
+    await send.click(); // a file needs no words
+    const message = page.locator(".md-message-comment").first();
+    await message.getByRole("img", { name: "roof.png" }).click();
+    await expect(page.getByRole("dialog").getByRole("img", { name: "roof.png" })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(message).not.toContainText("wrong.txt");
+
+    // dropped on a note
+    await modes.getByRole("button", { name: "Log note" }).click();
+    await page.getByRole("textbox", { name: "Note" }).fill("The seats");
+    const note = page.getByRole("group", { name: "New note" });
+    const dropped = await page.evaluateHandle(() => {
+      const data = new DataTransfer();
+      data.items.add(new File(["seat,name\n12,Ann"], "seats.csv", { type: "text/csv" }));
+      return data;
+    });
+    await note.dispatchEvent("dragover", { dataTransfer: dropped });
+    await note.dispatchEvent("drop", { dataTransfer: dropped });
+    await expect(note.getByRole("list", { name: "Kept with the note" })).toContainText("seats.csv");
+    await expect(note).not.toContainText("Sending…");
+    await note.getByRole("button", { name: "Log", exact: true }).click();
+    const kept = page.locator(".md-message-note", { hasText: "The seats" });
+    await kept.getByRole("link", { name: /seats\.csv/ }).click();
+    await expect(page.getByRole("dialog").getByRole("cell", { name: "Ann" })).toBeVisible();
+    if (process.env.MODORA_SHOTS) await page.screenshot({ path: `${process.env.MODORA_SHOTS}/viewer-table.png` });
+    await page.keyboard.press("Escape");
+    await expect(note).toHaveCount(0);
+    if (process.env.MODORA_SHOTS) await page.screenshot({ path: `${process.env.MODORA_SHOTS}/chatter-files.png` });
+  } finally {
+    await remove();
+  }
+});
+
 test("the chatter by keyboard alone", async ({ page }) => {
   await login(page);
   const remove = await openContact(page, `Chatter keys ${Date.now().toString(36)}`);
@@ -99,6 +147,8 @@ test("the chatter by keyboard alone", async ({ page }) => {
     await page.keyboard.press("Enter");
     await expect(page.getByRole("textbox", { name: "Note" })).toBeFocused();
     await page.keyboard.type("Typed note");
+    await page.keyboard.press("Tab"); // Attach files
+    await expect(page.getByRole("button", { name: "Attach files" })).toBeFocused();
     await page.keyboard.press("Tab"); // Cancel
     await page.keyboard.press("Tab"); // Log
     await page.keyboard.press("Enter");

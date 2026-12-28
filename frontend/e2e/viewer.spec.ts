@@ -64,8 +64,27 @@ test("pictures, texts and PDFs open over the conversation", async ({ browser }) 
   expect(await fits()).toBe(true);
   await picture.click();
   await expect(viewer.getByRole("button", { name: "Fit to the screen" })).toBeVisible();
-  expect((await picture.boundingBox())?.width).toBe(1280);
+  expect((await picture.boundingBox())?.width).toBeCloseTo(1280, 0);
   await viewer.getByRole("button", { name: "Fit to the screen" }).press("Enter");
+  // larger with the wheel, at the point it is over; then moved by dragging
+  await expect.poll(fits).toBe(true);
+  const small = (await picture.boundingBox())!;
+  const at = { x: small.x + small.width / 4, y: small.y + small.height / 4 };
+  await page.mouse.move(at.x, at.y);
+  for (let i = 0; i < 4; i++) await page.mouse.wheel(0, -100);
+  await expect.poll(async () => (await picture.boundingBox())!.width / small.width).toBeGreaterThan(2);
+  const large = (await picture.boundingBox())!;
+  expect((at.x - large.x) / large.width).toBeCloseTo(0.25, 1);
+  expect((at.y - large.y) / large.height).toBeCloseTo(0.25, 1);
+  if (process.env.MODORA_SHOTS) await page.screenshot({ path: `${process.env.MODORA_SHOTS}/viewer-zoomed.png` });
+  await page.mouse.down();
+  await page.mouse.move(at.x - 60, at.y - 30, { steps: 4 });
+  await page.mouse.up();
+  const moved = (await picture.boundingBox())!;
+  expect([Math.round(large.x - moved.x), Math.round(large.y - moved.y)]).toEqual([60, 30]);
+  expect(moved.width).toBeCloseTo(large.width, 0); // a drag is no press
+  await viewer.getByRole("button", { name: "Fit to the screen" }).press("Enter");
+  await expect.poll(fits).toBe(true);
   await page.setViewportSize({ width: 390, height: 844 });
   await expect.poll(fits).toBe(true);
   if (process.env.MODORA_SHOTS) await page.screenshot({ path: `${process.env.MODORA_SHOTS}/viewer-phone.png` });

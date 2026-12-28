@@ -74,7 +74,9 @@ its length) and Space drops it. The buttons above it hide people, kinds or statu
 
 A form shows one record on a sheet: its title, fields in groups, notebook pages, and the
 buttons of the view. Records with a chatter show it beside the sheet on wide screens and
-below it on narrow ones: messages, team notes and activities. If you may see a record but not
+below it on narrow ones: messages, team notes and activities. *Attach files* adds files to a
+message or note; you can also drop them on it or paste them. A file opens over the page: turn the
+wheel or use two fingers to make a picture larger, and drag to move it. If you may see a record but not
 change it, its form is there to read: the fields cannot be edited and there is nothing to save.
 A button that you click shows that it is working, and the form's buttons wait until it is done.
 

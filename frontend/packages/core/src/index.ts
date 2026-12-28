@@ -15,4 +15,5 @@ export * from "./session";
 export * from "./settings";
 export * from "./studio";
 export * from "./unsaved";
+export * from "./uploads";
 export * from "./views";

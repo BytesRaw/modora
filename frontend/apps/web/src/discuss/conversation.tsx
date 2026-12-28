@@ -3,7 +3,7 @@
 
 import { bus, call, useSession } from "@modora/core";
 import {
-  ArrowDownIcon, Avatar, ChatIcon, cx, EmptyState, FileIcon, fileKind, FileLinks, formatBytes, IconButton, LinkIcon, Menu, MoreIcon, Orb, PencilIcon, PinIcon, ReplyIcon, Skeleton,
+  ArrowDownIcon, Avatar, ChatIcon, cx, EmptyState, IconButton, LinkIcon, Menu, MessageFiles, MoreIcon, Orb, PencilIcon, PinIcon, ReplyIcon, Skeleton,
   SmileIcon, TrashIcon, useConfirm, useToast,
 } from "@modora/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -509,23 +509,5 @@ function Tools({ message, mine, owner, actions }: { message: Message; mine: bool
 
 /** The files of a message: a press shows them here, one after the other. */
 function Files({ files }: { files: Message["files"] }) {
-  const viewed = files.map(({ id, name, mimetype, size }) => ({ id, name, size, type: mimetype, src: `/web/content/${id}`, download: `/web/content/${id}?download=1` }));
-  return (
-    <FileLinks files={viewed} className="md-talk-files">
-      {(file) =>
-        fileKind(file) === "image"
-          ? { className: "md-talk-picture", content: <img src={file.src} alt={file.name} loading="lazy" /> }
-          : {
-              className: "md-talk-file",
-              content: (
-                <>
-                  <FileIcon size={18} />
-                  <span>{file.name}</span>
-                  <small>{formatBytes(file.size)}</small>
-                </>
-              ),
-            }
-      }
-    </FileLinks>
-  );
+  return <MessageFiles files={files.map(({ id, name, mimetype, size }) => ({ id, name, size, type: mimetype, src: `/web/content/${id}`, download: `/web/content/${id}?download=1` }))} />;
 }

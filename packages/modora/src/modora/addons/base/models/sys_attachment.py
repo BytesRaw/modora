@@ -17,7 +17,7 @@ from typing import TYPE_CHECKING, Any
 import sqlalchemy as sa
 
 from modora import ui, view
-from modora.exceptions import ValidationError
+from modora.exceptions import AccessError, ValidationError
 from modora.orm import api, fields, models
 from modora.orm.domains import And, Cond, Node, Or, RecordsOf
 from modora.tools.filestore import FileStore, checksum
@@ -165,6 +165,19 @@ class SysAttachment(models.Model):
         referenced = set(self.env.cr.execute(stmt).scalars().all())
         with self.env.cr.outside():  # reading the list of a large bucket takes a while
             return store.collect_garbage(referenced, grace_seconds)
+
+    @api.private
+    def _attach_to(self, record: Any) -> None:
+        """Files a user sends with something on ``record``: those they uploaded for it, linked to
+        nothing yet, become the record's, so whoever reads it reads them. Files of other records
+        are shared as they are; one that somebody else has uploaded and not sent is refused."""
+        record.ensure_one()
+        self.check_access("read")
+        loose = self.sudo().filtered(lambda file: not file.res_model and not file.public)
+        if not self.env.su and any(file.create_uid.id != self.env.uid for file in loose):
+            raise AccessError("Only files you uploaded can be sent.")
+        if loose:
+            loose.write({"res_model": record._name, "res_id": record.id})
 
     # ------------------------------------------------------------ views
     @api.readonly

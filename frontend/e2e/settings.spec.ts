@@ -39,3 +39,29 @@ test("the settings page shows each app's section and applies changes", async ({ 
   await sidebar.getByRole("link", { name: "Currencies" }).click();
   await expect(page.locator(".md-breadcrumbs h1")).toHaveText("Currencies");
 });
+
+test("a section is gone to on the page, and what was typed stays", async ({ page }) => {
+  await page.goto("/web");
+  await page.getByLabel("Login").fill("admin");
+  await page.getByLabel("Password").fill("admin");
+  await page.getByRole("button", { name: "Log in" }).click();
+  await expect(page.locator(".md-app-tile").first()).toBeVisible();
+  await page.goto("/web/settings");
+  const address = page.getByRole("textbox", { name: "Web address" });
+  await address.fill("https://typed.example.com");
+  const sections = page.getByRole("navigation", { name: "Sections" });
+  for (const [name, id] of [["Email", "mail"], ["General", "general"], ["AI", "ai"]]) {
+    await sections.getByRole("link", { name, exact: true }).click();
+    // under the bar with the links, not behind it
+    const title = page.locator(`#settings-${id} > .md-group-title`);
+    const [bar, height] = [page.locator(".md-settings .md-form-bar"), page.viewportSize()?.height ?? 0];
+    await expect
+      .poll(async () => {
+        const [top, under] = [(await title.boundingBox())?.y ?? -1, await bar.boundingBox()];
+        return Boolean(under && top >= under.y + under.height && top < height / 2);
+      })
+      .toBe(true);
+    await expect(address).toHaveValue("https://typed.example.com");
+  }
+  expect(new URL(page.url()).hash).toBe("");
+});
