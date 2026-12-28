@@ -35,8 +35,8 @@ the settings."""
 MAX_DEVICES = 20
 """Of one user; a new one takes the place of the oldest."""
 WAIT = timedelta(minutes=1)
-"""Who is using Modora right now sees it there: their devices are told when it still waits after
-this."""
+"""Who has Modora in front of them sees it there: their devices are told when it still waits
+after this."""
 TRIES = 5
 MAX_TITLE, MAX_BODY = 120, 240
 
@@ -192,7 +192,7 @@ class MailDevice(models.Model):
     @api.private
     def _tell(self, records: Any, user_ids: Iterable[int]) -> None:
         """Have the devices of these users told of ``records`` (their ``_push(user_ids)`` is
-        called by a job): at once, or after :data:`WAIT` for who is using Modora now. One query
+        called by a job): at once, or after :data:`WAIT` for who is looking at Modora. One query
         when none of them has a device."""
         ids = sorted(set(user_ids))
         if not ids or not records:
@@ -201,8 +201,7 @@ class MailDevice(models.Model):
         told = {row["user_id"] for row in found}
         if not told:
             return
-        who = self.env["sys.presence"].sudo().who()
-        here = {uid for uid in told if who.get(str(uid)) == "online"}
+        here = self.env["sys.presence"]._looking(told)
         for group, eta in ((told - here, None), (here, WAIT)):
             if group:
                 records.sudo().with_delay(

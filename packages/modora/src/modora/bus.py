@@ -68,16 +68,19 @@ class Subscription:
         self.callback = callback
         self.uid = uid
         self.presence: str | None = None
+        self.looking = False
         self.heard = 0.0
 
     def update(self, channels: Iterable[str]) -> None:
         self.channels = frozenset(channels)
 
-    def tell(self, presence: str) -> None:
+    def tell(self, presence: str, looking: bool | None = None) -> None:
         """What the user of this connection does: ``online`` or ``away`` (repeated now and
-        then: see :data:`SILENT_AFTER`)."""
-        changed = presence != self.presence
-        self.presence, self.heard = presence, time.monotonic()
+        then: see :data:`SILENT_AFTER`), and whether they have the page in front of them (as
+        long as they are online, when it does not say)."""
+        looking = presence == "online" and looking is not False
+        changed = (presence, looking) != (self.presence, self.looking)
+        self.presence, self.looking, self.heard = presence, looking, time.monotonic()
         if changed and self.uid is not None:
             self.hub._presence_changed()
 
@@ -104,6 +107,7 @@ class BusHub:
         """Counts the revocations seen: channels checked before one must be checked again."""
         self._beat_at = 0.0
         self._presence_told = False
+        self._looking: set[int] = set()  # who looked at a page of this process at the last beat
 
     # ------------------------------------------------------------ subscribers
     def subscribe(
@@ -121,6 +125,10 @@ class BusHub:
     def _unsubscribe(self, subscription: Subscription) -> None:
         with self._lock:
             self._subscriptions.discard(subscription)
+            if subscription.looking and subscription.uid is not None:
+                self._presence_told = True  # the page was closed: their devices are told now
+                if self._listener is not None:
+                    self._listener.wake()
             if not self._subscriptions and self._listener is not None:
                 self._listener.wake()  # the thread notices it has nobody left and ends
 
@@ -158,7 +166,8 @@ class BusHub:
         try:
             while True:
                 with self._lock:
-                    if self._stopping or not self._subscriptions:
+                    # who closed the last page is written before the thread ends
+                    if self._stopping or not (self._subscriptions or self._looking):
                         self._thread = None
                         return
                 # listen first: a message committed between the read and the first LISTEN (or the
@@ -170,29 +179,35 @@ class BusHub:
                     _logger.exception("reading the bus of %s failed", self.database.name)
                     time.sleep(min(self.interval, 1.0))
                 self._keep_presence()
-                until_beat = self._beat_at + BEAT - time.monotonic()
+                until_beat = self._beat_at + self._beat_every() - time.monotonic()
                 listener.wait(max(0.05, min(self.interval, until_beat)))
         finally:
             listener.close()
+
+    def _beat_every(self) -> float:
+        return 1.0 if self._presence_told else BEAT
 
     def _keep_presence(self) -> None:
         """Write who is connected here, every :data:`BEAT` seconds and when it changed (at
         most once a second)."""
         now = time.monotonic()
-        if now - self._beat_at < (1.0 if self._presence_told else BEAT):
+        if now - self._beat_at < self._beat_every():
             return
         with self._lock:
             self._presence_told = False
             heard = [
-                (s.uid, s.presence)
+                (s.uid, s.presence, s.looking)
                 for s in self._subscriptions
                 if s.uid is not None and s.presence and now - s.heard < SILENT_AFTER
             ]
         self._beat_at = now
-        here = {uid for uid, _presence in heard if uid is not None}
-        active = {uid for uid, presence in heard if uid is not None and presence == "online"}
+        here = {uid for uid, _presence, _looking in heard if uid is not None}
+        active = {uid for uid, presence, _ in heard if uid is not None and presence == "online"}
+        looking = {uid for uid, _presence, looks in heard if uid is not None and looks}
+        # kept also when the write fails: what is not taken back runs out by itself
+        left, self._looking = self._looking - looking, looking
         try:
-            beat(self.database, here, active)
+            beat(self.database, here, active, looking, left)
         except SQLAlchemyError:  # a busy SQLite file, or a database not upgraded yet
             _logger.debug("presence of %s not written", self.database.name, exc_info=True)
 

@@ -7,10 +7,11 @@
  * reconnects with growing delays, asking for the messages it missed by the last id it saw.
  * A channel followed with `opening` (a record) also tells the others there that this page has
  * it open. `bus.say("online")` tells the server that the page is in use (`sys.presence`), again after
- * each reconnection and every minute.
+ * each reconnection and every minute. A connection the server refuses because the session has ended is
+ * not tried again: `signedOut` says so.
  */
 
-import { connection, PAGE } from "./rpc";
+import { connection, PAGE, signedOut } from "./rpc";
 
 export interface BusMessage {
   id: number;
@@ -56,7 +57,7 @@ export class Bus {
   private told = new Set<string>();
   /** The connection was lost since the server last answered. */
   private lost = false;
-  private presence: "online" | "away" | null = null;
+  private presence: { presence: "online" | "away"; looking: boolean } | null = null;
   private beat: ReturnType<typeof setInterval> | null = null;
   private held = 0;
 
@@ -118,9 +119,10 @@ export class Bus {
     return () => void this.returned.delete(handler);
   }
 
-  /** Tell the server whether the user is here (`null`: say nothing any more). */
-  say(presence: "online" | "away" | null): void {
-    this.presence = presence;
+  /** Tell the server whether the user is here (`null`: say nothing any more), and whether they are
+   * looking at this page: who is not is told of news on their devices at once. */
+  say(presence: "online" | "away" | null, looking = presence === "online"): void {
+    this.presence = presence && { presence, looking };
     if (this.beat) clearInterval(this.beat);
     this.beat = presence ? setInterval(() => this.sendPresence(), REPEAT) : null;
     this.sendPresence();
@@ -143,6 +145,7 @@ export class Bus {
       // a channel followed before goes on where it was: what it missed comes after this frame
       this.from = new Map(frame.channels.map((channel) => [channel, this.from.get(channel) ?? frame.last]));
       this.retries = 0;
+      signedOut.set(false);
       for (const channel of frame.channels) this.told.delete(channel);
       for (const [action, channel] of [...this.waiting]) {
         if (!frame.channels.includes(channel)) continue;
@@ -191,6 +194,7 @@ export class Bus {
       this.lost = true;
       for (const channel of this.told) this.opening.add(channel); // perhaps never heard: again
       this.told.clear();
+      if (event.code === 4401 && !this.closed) signedOut.set(true);
       // 4401/4403: not (or no longer) allowed; reconnecting would fail the same way
       if (this.closed || event.code === 4401 || event.code === 4403) return;
       const delay = Math.min(30_000, 500 * 2 ** this.retries++);
@@ -211,7 +215,7 @@ export class Bus {
   }
 
   private sendPresence(): void {
-    if (this.presence && this.socket?.readyState === 1) this.socket.send(JSON.stringify({ presence: this.presence }));
+    if (this.presence && this.socket?.readyState === 1) this.socket.send(JSON.stringify(this.presence));
   }
 }
 

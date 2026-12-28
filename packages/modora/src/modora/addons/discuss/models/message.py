@@ -106,7 +106,7 @@ class DiscussMessage(models.Model):
                     "text": None if reply.deleted_date else (reply.text or "")[:REPLY_EXCERPT],
                 } if reply else None,
                 "files": [{"id": f.id, "name": f.name, "mimetype": f.mimetype or "",
-                           "size": f.size or 0} for f in m.attachment_ids],
+                           "size": f.size or 0} for f in m.attachment_ids.sorted("id")],
                 "records": [{"model": r.res_model, "id": r.res_id} for r in m.reference_ids],
                 "reactions": [{"emoji": e, "users": users} for e, users in reactions.items()],
                 "edited": bool(m.edited_date),

@@ -245,10 +245,12 @@ record: the others who follow it receive `record/presence`. Only sessions can do
 their user may read.
 
 `{"presence": "online"}` (or `"away"`), sent again at least every minute or two, shows the user as
-online to others.
+online to others. With `"looking": false` the user is in another window: their devices are told of
+news at once.
 
 With `last`, the messages after that id that are still kept (an hour) come first, so a client
-that reconnects misses nothing. Close codes: `4401` not authenticated, `4403` forbidden,
+that reconnects misses nothing. A connection that is refused opens first and is then closed, so that
+a page can read why. Close codes: `4401` not authenticated, `4403` forbidden,
 `4404` no database, `4400` malformed frame, `1013` every database connection is in use (connect
 again in a moment). Clients that cannot use WebSockets poll with
 `POST /rpc/sys.bus/poll` and `{"args": [channels, last]}`.

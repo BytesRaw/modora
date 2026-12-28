@@ -143,21 +143,23 @@ def test_the_answer_comes_before_messages_sent_meanwhile(client, login, database
         assert [m["type"] for m in ws.receive_json()["messages"]] == ["early"]
 
 
+def _refused(client, **options) -> int:
+    """The code a connection is closed with. It is opened first: a browser is told no reason for
+    one that never opened, and would try again for ever."""
+    with client.websocket_connect("/websocket", **options) as ws:
+        with pytest.raises(WebSocketDisconnect) as closed:
+            ws.receive_json()
+        return closed.value.code
+
+
 def test_websocket_authentication(client, login, api_key):
-    with pytest.raises(WebSocketDisconnect) as closed, client.websocket_connect("/websocket"):
-        pass
-    assert closed.value.code == 4401
+    assert _refused(client) == 4401
     key = api_key("demo")
     with client.websocket_connect("/websocket", headers={"Authorization": f"Bearer {key}"}) as ws:
         ws.send_json({"subscribe": ["broadcast"]})
         assert ws.receive_json()["channels"] == ["broadcast"]
     login(client, "demo", "demo")
-    with (
-        pytest.raises(WebSocketDisconnect) as closed,
-        client.websocket_connect("/websocket", headers={"Origin": "https://evil.example"}),
-    ):
-        pass
-    assert closed.value.code == 4403
+    assert _refused(client, headers={"Origin": "https://evil.example"}) == 4403
     with client.websocket_connect("/websocket", headers={"Origin": "http://testserver"}) as ws:
         ws.send_json({"nonsense": True})
         with pytest.raises(WebSocketDisconnect) as closed:
@@ -232,6 +234,70 @@ def test_websocket_tells_who_is_online(client, login, databases):
         assert message["payload"][str(uid)] == "online"
     with databases["one"].environment() as env:
         env["sys.presence"].search([]).unlink()
+
+
+def test_who_looks_at_modora_right_now(client, login, databases):
+    """Known within a second or two when they turn to another window, hide the page or close it,
+    while others see them online a little longer."""
+    registry = databases["one"]
+    login(client, "demo", "demo")
+    uid = _user_id(databases, "demo")
+
+    def looking(expected: bool) -> bool:
+        until = time.monotonic() + 6
+        while time.monotonic() < until:
+            with registry.environment() as env:
+                if (uid in env["sys.presence"]._looking([1, uid])) is expected:
+                    return True
+            time.sleep(0.05)
+        return False
+
+    try:
+        with client.websocket_connect("/websocket") as ws:
+            ws.send_json({"subscribe": ["broadcast"]})
+            ws.receive_json()
+            ws.send_json({"presence": "online"})  # a page of an earlier release
+            assert looking(True)
+            ws.send_json({"presence": "online", "looking": False})  # a window beside another
+            assert looking(False)
+            assert _states(registry)[str(uid)] == "online"
+            ws.send_json({"presence": "online", "looking": True})
+            assert looking(True)
+            ws.send_json({"presence": "away", "looking": False})
+            assert looking(False)
+            ws.send_json({"presence": "online", "looking": True})
+            assert looking(True)
+        assert looking(False)  # the page was closed, the last one of this process
+        assert _states(registry)[str(uid)] == "online"
+    finally:
+        with registry.environment() as env:
+            env["sys.presence"].search([]).unlink()
+
+
+def test_looking_in_another_process_and_after_a_crash(databases):
+    registry = databases["one"]
+    demo = _user_id(databases, "demo")
+
+    def looking() -> set[int]:
+        with registry.environment() as env:
+            return env["sys.presence"]._looking([1, demo])
+
+    try:
+        beat(registry.database, {1, demo}, {1, demo}, {demo})
+        assert looking() == {demo}
+        beat(registry.database, {demo}, set(), set())  # a hidden page in another process
+        assert looking() == {demo}
+        beat(registry.database, {demo}, set(), set(), {demo})  # it was this one's
+        assert looking() == set()
+        beat(registry.database, {demo}, {demo}, {demo})
+        with registry.environment() as env:  # a process that died says nothing any more
+            old = fields.Datetime.now() - GRACE - timedelta(seconds=5)
+            env["sys.presence"].search([]).write({"seen": old, "used": old})
+        assert looking() == set()
+    finally:
+        with registry.environment() as env:
+            env["sys.presence"].search([]).unlink()
+            env["sys.bus"].search([("channel", "=", "presence")]).unlink()
 
 
 def test_a_message_sent_as_the_hub_starts_does_not_wait(databases, monkeypatch):

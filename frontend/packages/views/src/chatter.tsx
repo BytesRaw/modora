@@ -6,21 +6,7 @@
  */
 
 import { bus, call, useUnsaved } from "@modora/core";
-import {
-  Avatar,
-  Button,
-  ChatIcon,
-  Checkbox,
-  CheckIcon,
-  ClockIcon,
-  IconButton,
-  iconFor,
-  LockIcon,
-  PencilIcon,
-  TextArea,
-  TextInput,
-  ToggleBar,
-} from "@modora/ui";
+import { Avatar, Button, ChatIcon, Checkbox, CheckIcon, ClockIcon, FileLinks, IconButton, iconFor, LockIcon, PencilIcon, TextArea, TextInput, ToggleBar } from "@modora/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { ActivityComposer, type ActivityValues } from "./activity-composer";
@@ -35,7 +21,7 @@ interface ChatterMessage {
   message_type: "comment" | "note" | "notification" | "email";
   email_state: "outgoing" | "sent" | "failed" | null;
   recipients: string[];
-  attachments: { id: number; name: string }[];
+  attachments: { id: number; name: string; mimetype: string; size: number }[];
   /** Changes of tracked fields (`tracking=True`), labels already translated. */
   changes: ChatterChange[];
 }
@@ -412,13 +398,12 @@ export function Chatter({ model, id, context }: ChatterProps) {
               ) : null}
               {message.recipients.length ? <div className="md-message-to">To: {message.recipients.join(", ")}</div> : null}
               {message.attachments.length ? (
-                <div className="md-message-files">
-                  {message.attachments.map((file) => (
-                    <a key={file.id} href={`/web/content/${file.id}?download=1`}>
-                      {file.name}
-                    </a>
-                  ))}
-                </div>
+                <FileLinks
+                  className="md-message-files"
+                  files={message.attachments.map(({ id, name, mimetype, size }) => ({ id, name, size, type: mimetype, src: `/web/content/${id}`, download: `/web/content/${id}?download=1` }))}
+                >
+                  {(file) => ({ content: file.name })}
+                </FileLinks>
               ) : null}
             </div>
           </li>

@@ -144,13 +144,21 @@ def test_who_is_using_modora_is_told_only_when_it_waits(env, people, service):
     ana, ben = people
     subscribe(env, ana)
     now = fields.Datetime.now()
-    env["sys.presence"].create({"user_id": ana.id, "state": "online", "seen": now, "used": now})
+    here = env["sys.presence"].create(
+        {"user_id": ana.id, "state": "online", "seen": now, "used": now, "looking": True}
+    )
     read, unread = notify(env, ana, ben), notify(env, ana, ben)
     run_jobs(env)
     assert service.sent == []
     read.with_user(ana).mark_read()
     run_jobs(env, now=now + timedelta(minutes=2))
     assert [said["tag"] for _name, said in service.sent] == [f"inbox-{unread.id}"]
+    # a moment ago, but now in another window or with the page closed: told at once
+    here.looking = False
+    assert env["sys.presence"].who() == {str(ana.id): "online"}
+    third = notify(env, ana, ben)
+    run_jobs(env)
+    assert service.sent[-1][1]["tag"] == f"inbox-{third.id}"
 
 
 def test_signed_out_removed_and_dead_devices_get_nothing(env, people, service):

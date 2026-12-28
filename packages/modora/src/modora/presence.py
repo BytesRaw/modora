@@ -30,6 +30,7 @@ _TABLE = sa.table(
     sa.column("state", sa.String()),
     sa.column("seen", sa.DateTime()),
     sa.column("used", sa.DateTime()),
+    sa.column("looking", sa.Boolean()),
 )
 _USER = sa.table("auth_user", sa.column("id", sa.Integer()))
 _BUS = sa.table(
@@ -40,9 +41,20 @@ _BUS = sa.table(
 )
 
 
-def beat(database: Database, here: Collection[int], active: Collection[int]) -> dict[int, str]:
+def beat(
+    database: Database,
+    here: Collection[int],
+    active: Collection[int],
+    looking: Collection[int] | None = None,
+    left: Collection[int] = (),
+) -> dict[int, str]:
     """Write that the users ``here`` have a page open, those ``active`` one in use, and tell
-    everybody's changes since (:data:`GRACE` over included) on the bus; returns them."""
+    everybody's changes since (:data:`GRACE` over included) on the bus; returns them.
+
+    ``looking`` are those of the active who have it in front of them (all, when not given), and
+    ``left`` those who had a page of this process there and have none any more. Who still looks at
+    one of another process is written again by its next beat."""
+    looking = set(active if looking is None else looking)
     now = Datetime.now()
     since = now - GRACE
     insert = postgresql.insert if database.dialect == "postgresql" else sqlite.insert
@@ -57,16 +69,23 @@ def beat(database: Database, here: Collection[int], active: Collection[int]) -> 
     with engine.begin() as conn:
         for users, values in (
             (sorted(set(here) - set(active)), {"seen": now}),
-            (sorted(active), {"seen": now, "used": now}),
+            (sorted(set(active) - looking), {"seen": now, "used": now}),
+            (sorted(looking), {"seen": now, "used": now, "looking": True}),
         ):
             if users:
                 # from auth_user: someone deleted meanwhile must not hold up the others
                 rows = sa.select(
                     _USER.c.id, sa.literal("offline"), sa.literal(now, sa.DateTime()),
                     sa.literal(values.get("used"), sa.DateTime()),
+                    sa.literal("looking" in values, sa.Boolean()),
                 ).where(_USER.c.id.in_(users)).order_by(_USER.c.id)  # fmt: skip
-                stmt = insert(_TABLE).from_select(["user_id", "state", "seen", "used"], rows)
+                stmt = insert(_TABLE).from_select(
+                    ["user_id", "state", "seen", "used", "looking"], rows
+                )
                 conn.execute(stmt.on_conflict_do_update(index_elements=["user_id"], set_=values))
+        gone = sorted(set(left) - looking)
+        if gone:
+            conn.execute(sa.update(_TABLE).where(t.user_id.in_(gone)).values(looking=False))
         changed = {
             row.user_id: row.state
             for row in conn.execute(

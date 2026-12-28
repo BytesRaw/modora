@@ -1,0 +1,148 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/* A file over the page it is in: a bar with its name, and the file in the room that is left. */
+.md-viewer-veil {
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+}
+.md-viewer {
+  position: fixed;
+  inset: 0;
+  z-index: 61;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 12px;
+  padding: calc(12px + env(safe-area-inset-top)) 12px calc(12px + env(safe-area-inset-bottom));
+  animation: md-fade 200ms var(--md-ease);
+}
+.md-viewer:focus {
+  outline: none;
+}
+.md-viewer-head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  padding: 6px 8px 6px 20px;
+}
+.md-viewer-name {
+  overflow: hidden;
+  margin: 0;
+  font-size: var(--md-text-md);
+  font-weight: 650;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.md-viewer-note {
+  flex: 1;
+  padding-inline: 10px;
+  color: var(--md-muted);
+  font-size: var(--md-text-sm);
+  white-space: nowrap;
+}
+.md-viewer-stage {
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  place-items: center;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+}
+.md-viewer-picture {
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  place-items: center;
+  max-width: 100%;
+  height: 100%;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: zoom-in;
+  pointer-events: none; /* only the picture itself: beside it a press closes */
+}
+.md-viewer-picture img {
+  max-width: 100%;
+  max-height: 100%;
+  border-radius: var(--md-radius-sm);
+  object-fit: contain;
+  pointer-events: auto;
+}
+.md-viewer-stage[data-zoomed] {
+  grid-template: auto / auto;
+  place-items: safe center;
+}
+.md-viewer-picture[data-zoomed] {
+  grid-template: auto / auto;
+  max-width: none;
+  height: auto;
+  cursor: zoom-out;
+}
+.md-viewer-picture[data-zoomed] img {
+  max-width: none;
+  max-height: none;
+}
+.md-viewer-picture:focus-visible {
+  outline: none;
+}
+.md-viewer-picture:focus-visible img {
+  outline: 3px solid var(--md-focus);
+  outline-offset: 2px;
+}
+.md-viewer-film {
+  max-width: 100%;
+  max-height: 100%;
+  border-radius: var(--md-radius-sm);
+}
+.md-viewer-sound {
+  width: min(520px, 100%);
+}
+.md-viewer-page,
+.md-viewer-text {
+  width: min(1080px, 100%);
+  height: 100%;
+  border: 0;
+  border-radius: var(--md-radius);
+  background: var(--md-surface);
+}
+.md-viewer-text {
+  margin: 0;
+  padding: 20px 24px;
+  overflow: auto;
+  color: var(--md-text);
+  font-size: var(--md-text-sm);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.md-viewer-failed {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  max-width: 420px;
+  padding: 28px;
+  border-radius: var(--md-radius-lg);
+  background: var(--md-surface);
+  color: var(--md-muted);
+  text-align: center;
+}
+.md-viewer-failed p {
+  margin: 0;
+}
+.md-viewer-before,
+.md-viewer-after {
+  position: absolute;
+  top: 50%;
+}
+.md-viewer-before {
+  inset-inline-start: 20px;
+}
+.md-viewer-after {
+  inset-inline-end: 20px;
+}
+@media (max-width: 600px) {
+  /* at the bottom, where a thumb is */
+  .md-viewer-before,
+  .md-viewer-after {
+    top: auto;
+    bottom: calc(20px + env(safe-area-inset-bottom));
+  }
+}

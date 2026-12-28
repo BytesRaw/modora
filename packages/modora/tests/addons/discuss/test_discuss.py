@@ -286,6 +286,10 @@ def test_files_must_be_ones_own_and_follow_the_message(env, people, room):
         as_(room, ana).post("", attachment_ids=[mine.id])
     messages(env, ana, said["id"]).remove()
     assert not files.search([("id", "=", mine.id)])
+    # several come in the order they were sent
+    more = files.with_user(ana).create([{"name": f"{n}.txt", "content": b"x"} for n in "123"])
+    said = as_(room, ana).post("", attachment_ids=more.ids)
+    assert [f["name"] for f in said["files"]] == ["1.txt", "2.txt", "3.txt"]
 
 
 def test_editing_reacting_pinning_and_deleting(env, people, room):

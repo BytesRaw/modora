@@ -5,7 +5,7 @@ import { createContext, type ReactNode, useContext } from "react";
 import { forgetUser, runSignOut } from "./device";
 import { sendWaitingErrors } from "./errors";
 import { forgetScreens } from "./memory";
-import { call, connection, jsonRequest, RpcError } from "./rpc";
+import { call, connection, jsonRequest, RpcError, signedOut } from "./rpc";
 
 /** The colour scheme of the web client; `system` follows the device. */
 export type Theme = "system" | "light" | "dark";
@@ -60,6 +60,7 @@ export interface SecondFactor {
 }
 
 export function applySession(info: SessionInfo): void {
+  signedOut.set(false);
   connection.csrfToken = info.csrf_token;
   connection.database = info.db;
   connection.context = {

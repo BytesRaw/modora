@@ -18,6 +18,9 @@ chat button in the top bar.
 - **Writing.** Enter sends, Shift+Enter starts a new line, and the up arrow edits your last
   message. `**bold**`, `*italic*`, `` `code` ``, `> quote` and `- list` are formatted. Drop or
   paste files and pictures. Point at a message to react, answer, pin, edit or delete it.
+- **Files.** Press a picture, film, sound, PDF or text to see it over the conversation; the arrows go to
+  the next file of the message, Escape closes it. Other files are downloaded. iPhones, iPads and most
+  Android phones open a PDF in a page of its own or save it.
 - **Mentions.** `@name` puts the message in that person's inbox, even if they muted the room.
   `@all` reaches everyone who did not mute it.
 - **Records.** Paste the address of a record and it shows as a card. Colleagues who may not
@@ -26,7 +29,7 @@ chat button in the top bar.
   write about it without leaving the form.
 - **Notifications.** For each room choose all messages, only mentions or nothing, mute it, or keep
   it at the top (the **i** button). Quiet hours are in your profile. *Notify me in this browser*
-  shows messages while Modora is in the background.
+  shows messages while Modora is in the background or you work in another window.
 - **Ora.** With the assistant installed, `@Ora` answers in the room. It sees only what *everybody*
   in the room may read, and changes nothing. After a longer absence, **Summarise** at the *New* line
   asks Ora in private what you missed.

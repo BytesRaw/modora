@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { describe, expect, it, vi } from "vitest";
 import { Bus, type BusMessage, busUrl } from "../src/bus";
-import { PAGE } from "../src/rpc";
+import { PAGE, signedOut } from "../src/rpc";
 
 class FakeSocket {
   static last: FakeSocket | null = null;
@@ -149,7 +149,7 @@ describe("bus", () => {
       expect(first.sent).toEqual([]); // not open yet
       first.open();
       const said = (socket: FakeSocket) => socket.sent.filter((frame) => "presence" in (frame as object));
-      expect(said(first)).toEqual([{ presence: "online" }]);
+      expect(said(first)).toEqual([{ presence: "online", looking: true }]);
       vi.advanceTimersByTime(61_000);
       expect(said(first).length).toBe(2);
       bus.receive({ event: "subscribed", channels: ["a"], last: 1 });
@@ -160,11 +160,50 @@ describe("bus", () => {
       expect(second).not.toBe(first);
       second.open();
       bus.receive({ event: "subscribed", channels: ["a"], last: 1 });
-      expect(said(second)[0]).toEqual({ presence: "online" });
+      expect(said(second)[0]).toEqual({ presence: "online", looking: true });
       expect(back).toHaveBeenCalledTimes(1);
       bus.say(null);
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it("says that the session has ended, and does not ask again", () => {
+    vi.useFakeTimers();
+    try {
+      const bus = new Bus((url) => new FakeSocket(url) as unknown as WebSocket);
+      const heard = vi.fn();
+      const stop = signedOut.subscribe(heard);
+      bus.subscribe("user:7", vi.fn());
+      const socket = FakeSocket.last as FakeSocket;
+      socket.open();
+      socket.onclose?.({ code: 1006 }); // the network: again
+      vi.advanceTimersByTime(1_000);
+      const second = FakeSocket.last as FakeSocket;
+      expect(second).not.toBe(socket);
+      expect(signedOut.get()).toBe(false);
+      second.open();
+      second.onclose?.({ code: 4401 });
+      vi.advanceTimersByTime(120_000);
+      expect(FakeSocket.last).toBe(second);
+      expect(signedOut.get()).toBe(true);
+      expect(heard).toHaveBeenCalledTimes(1);
+      stop();
+    } finally {
+      signedOut.set(false);
+      vi.useRealTimers();
+    }
+  });
+
+  it("says whether the page is looked at", () => {
+    const bus = new Bus((url) => new FakeSocket(url) as unknown as WebSocket);
+    bus.subscribe("user:7", vi.fn());
+    const socket = FakeSocket.last as FakeSocket;
+    socket.open();
+    bus.say("online", false);
+    expect(socket.sent.at(-1)).toEqual({ presence: "online", looking: false });
+    bus.say("away");
+    expect(socket.sent.at(-1)).toEqual({ presence: "away", looking: false });
+    bus.say(null);
   });
 });

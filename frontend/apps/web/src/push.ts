@@ -50,6 +50,16 @@ export function deviceName(agent = navigator.userAgent): string {
   return system ? `${browser} on ${system}` : browser;
 }
 
+/** Where a computer holds back what the browser shows: it says nothing of it to the page. */
+export function whereHeldBack(agent = navigator.userAgent): string {
+  const browser = deviceName(agent).split(" on ")[0];
+  if (/Windows/.test(agent))
+    return `Nothing appears? In the settings of Windows, under System, Notifications, turn on notifications and those of ${browser} (or Modora, once installed), and turn off "Do not disturb".`;
+  if (/Mac OS/.test(agent) && !/iPhone|iPad/.test(agent) && !isApple())
+    return `Nothing appears? In the settings of the Mac, under Notifications, allow ${browser} (or Modora, once installed), and check that no Focus is on.`;
+  return "";
+}
+
 /** Whether this browser is told of the user's news (known once {@link keepDevice} ran). */
 let on = false;
 export const pushIsOn = () => on;

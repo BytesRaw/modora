@@ -79,6 +79,9 @@ public APIs and a patch version (0.x.y) only fixes bugs.
 - A screen that is being customized lies on a dotted board, so it does not look like the one in use.
 - *Export customizations* writes all of these (P22.6), and the guide *Shape Modora from the app* builds
   a screen step by step.
+- **Files open where they are**: pictures, films, sound, PDFs and texts of a message in Discuss, or in
+  the history of a record, show over the page, one after the other, and no longer in another tab. Client
+  code has `FileLinks` and `FileViewer` in `@modora/ui`.
 - `ui.button` works in lists, at the end of each row. A button may name its action in `action`, beside
   a name of its own, and a button of the type `action` runs a `server` action on its record.
 - Window and link actions have a `condition` too, and the address of a link takes values of the record
@@ -144,6 +147,13 @@ public APIs and a patch version (0.x.y) only fixes bugs.
   computed value that arrived before the field was left.
 - Users who changed their own groups kept the rights of the old ones until the end of the same
   request.
+- **Notifications on computers came a minute late**, or not at all, to who had just turned from Modora to
+  another window, hidden or closed it. Their devices are told at once now (`sys.presence.looking`), and
+  a window that is visible but not in use shows a notification too, not only a banner in the page.
+- A page whose session had ended looked as usual, heard of nothing and asked the server again every half
+  minute. It now says that you are signed out. `/websocket` opens and then closes a connection it
+  refuses, so that a page can read the close code.
+- The files of a message are in the order they were sent.
 - A client that leaves while it sends something is a line in the log, no longer an error with a
   traceback.
 - Buttons in a settings page did nothing: *Send a test email* sends it, and shows the result.

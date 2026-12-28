@@ -31,6 +31,23 @@ export const connection: Connection = { csrfToken: "", database: null, context: 
 
 let confirmIdentity: ((message: string) => Promise<boolean>) | null = null;
 
+/** Whether the server said that this page's session has ended: in the answer to a call, or by
+ * refusing the bus (for `useSyncExternalStore`). */
+export const signedOut = {
+  value: false,
+  listeners: new Set<() => void>(),
+  subscribe: (listener: () => void): (() => void) => {
+    signedOut.listeners.add(listener);
+    return () => void signedOut.listeners.delete(listener);
+  },
+  get: (): boolean => signedOut.value,
+  set(value: boolean): void {
+    if (value === signedOut.value) return;
+    signedOut.value = value;
+    for (const listener of [...signedOut.listeners]) listener();
+  },
+};
+
 /** Set who asks the user to prove who they are when the server wants it before a call (a
  * `ConfirmIdentity` error). It answers whether they did; the call is then sent again. */
 export function onConfirmIdentity(ask: ((message: string) => Promise<boolean>) | null): void {
@@ -79,6 +96,7 @@ async function sendRequest<T>(url: string, body: unknown, method: "GET" | "POST"
     throw new RpcError(text || response.statusText, "ServerError", response.status);
   }
   if (!response.ok) {
+    if (response.status === 401 && url.startsWith("/rpc")) signedOut.set(true);
     const error = (data as { error?: { message?: string; type?: string; data?: unknown } } | null)?.error;
     throw new RpcError(
       error?.message ?? response.statusText,

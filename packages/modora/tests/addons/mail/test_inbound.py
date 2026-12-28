@@ -140,7 +140,8 @@ def test_replies_land_in_their_chatter(env):
     [message] = _emails(ticket)
     assert message["author"] == "Alice Martin <Alice@Example.com>"
     assert "Here it is." in message["body"]
-    assert [a["name"] for a in message["attachments"]] == ["jam.png"]
+    [file] = message["attachments"]
+    assert (file["name"], file["mimetype"]) == ("jam.png", "image/png") and file["size"] > 0
     # the following admin finds it in the inbox
     [item] = env["mail.inbox"].search([("user_id", "=", admin.id), ("kind", "=", "message")])
     assert item.summary == "Alice Martin wrote on Printer jams"

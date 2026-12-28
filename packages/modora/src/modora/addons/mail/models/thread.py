@@ -257,7 +257,15 @@ class MailThread(models.AbstractModel):
                     "message_type": m.message_type,
                     "email_state": m.email_state or None,
                     "recipients": m.recipient_ids.mapped("display_name"),
-                    "attachments": [{"id": a.id, "name": a.name} for a in m.attachment_ids],
+                    "attachments": [
+                        {
+                            "id": a.id,
+                            "name": a.name,
+                            "mimetype": a.mimetype or "",
+                            "size": a.size or 0,
+                        }
+                        for a in m.attachment_ids.sorted("id")
+                    ],
                     "changes": changes(m) if m.message_type == "notification" else [],
                 }
                 for m in messages

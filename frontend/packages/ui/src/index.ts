@@ -31,4 +31,5 @@ export * from "./theme";
 export * from "./toast";
 export * from "./banner";
 export * from "./orb";
+export * from "./viewer";
 export * from "./wallpaper";

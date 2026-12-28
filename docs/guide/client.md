@@ -190,7 +190,8 @@ computer does not install web apps: use one of the others there.
 The program is kept on the device, so it opens at once. Your records are not: without a connection
 Modora says that you are offline, and what you are writing stays on the screen until you can save
 it. When the server has a new version, a bar offers to update; it never interrupts what you are
-writing. Signing out removes everything about you from the device.
+writing. Signing out removes everything about you from the device. When you were signed out elsewhere, a
+bar says so and leads back in.
 
 ## Notifications on your devices
 
@@ -200,12 +201,17 @@ devices*, also in a browser. The device then tells you of mentions, direct messa
 what Ora wants you to approve, also while Modora is closed. On iPhone and iPad this needs the
 installed app. Each device is turned on by itself.
 
-While you use Modora on another device, a notification waits a minute and is not sent if you have
-read the news there by then.
+While you are looking at Modora on another device, a notification waits a minute and is not sent if you
+have read the news there by then. As soon as you turn to another window, or close Modora, your devices
+are told at once.
+
+If nothing appears on a computer, its own settings may hold it back. In Windows, look under *System*,
+*Notifications*: notifications and those of your browser (or of Modora, once installed) must be on,
+and *Do not disturb* off. On a Mac, look under *Notifications*, and check that no *Focus* is on.
 
 There you also choose what you are told of, how much a notification says (who and what, only who, or
 only that there is something), and see your devices, to test or remove them. Nothing is sent in your
-quiet hours, or while you are using Modora and have seen it there. Signing out ends it for that
+quiet hours, or when you have already seen it in Modora. Signing out ends it for that
 device.
 
 ## Accessibility

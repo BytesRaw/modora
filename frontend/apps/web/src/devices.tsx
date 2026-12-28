@@ -6,7 +6,7 @@ import { call, updatePreferences, useSession } from "@modora/core";
 import { Button, Checkbox, Field, Select } from "@modora/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { DEVICES, type Devices, loadDevices, pushSupport, turnOff, turnOn, whyDenied } from "./push";
+import { DEVICES, type Devices, loadDevices, pushSupport, turnOff, turnOn, whereHeldBack, whyDenied } from "./push";
 
 const WHY_NOT = {
   install: "On iPhone and iPad, notifications need the installed app: open your browser's share menu, choose \"Add to Home Screen\", then open Modora from there.",
@@ -47,6 +47,7 @@ export function DevicesSection() {
         <div>
           <strong>This device</strong>
           <p className="md-muted">{here ? "On: it tells you also while Modora is closed." : support === "ready" ? "Off: turn it on to hear of news while Modora is closed." : support === "denied" ? whyDenied() : WHY_NOT[support]}</p>
+          {here && whereHeldBack() ? <p className="md-muted">{whereHeldBack()}</p> : null}
         </div>
         {here ? (
           <Button disabled={busy} onClick={() => run(turnOff)}>

@@ -2,8 +2,8 @@
 /** What the app says about itself: that the device is offline, that another release is ready
  * (`./pwa`), and once installed, that it can notify its user (`./push`). */
 
-import { unsaved, useSession } from "@modora/core";
-import { AlertIcon, BellIcon, Button, RefreshIcon } from "@modora/ui";
+import { signedOut, unsaved, useSession } from "@modora/core";
+import { AlertIcon, BellIcon, Button, RefreshIcon, UserIcon } from "@modora/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { DEVICES, loadDevices, notNow, offersPush, turnOn } from "./push";
@@ -79,6 +79,7 @@ export function AppNotices() {
   const online = useOnline();
   const ready = useReleaseReady();
   const writing = useSyncExternalStore(unsaved.subscribe, unsaved.count) > 0;
+  const ended = useSyncExternalStore(signedOut.subscribe, signedOut.get);
   const [later, setLater] = useState(false);
   return (
     <div className="md-notices" aria-live="polite">
@@ -88,6 +89,19 @@ export function AppNotices() {
           <span>You are offline. What you write stays here; save it once you are connected again.</span>
         </p>
       )}
+      {online && ended ? (
+        <p className="md-notice-bar md-glass md-glass-float">
+          <UserIcon size={18} />
+          <span>
+            You are signed out here: nothing new arrives on this page.
+            {writing ? " Copy what you are writing before you sign in again." : ""}
+          </span>
+          {/* the login page at this address, or this page again if another tab signed in */}
+          <Button variant="primary" onClick={() => window.location.reload()}>
+            Sign in
+          </Button>
+        </p>
+      ) : null}
       {online && ready && !later ? (
         <p className="md-notice-bar md-glass md-glass-float">
           <RefreshIcon size={18} />
@@ -100,7 +114,7 @@ export function AppNotices() {
           </Button>
         </p>
       ) : null}
-      {online ? <OfferNotifications /> : null}
+      {online && !ended ? <OfferNotifications /> : null}
     </div>
   );
 }

@@ -14,7 +14,8 @@ and receives::
     {"event": "messages", "messages": [{"id": 131, "channel": "user:7", "type": ..., "payload": ...}]}
 
 A page says ``{"presence": "online"}`` or ``"away"`` when that changes and every minute
-(``sys.presence``); such a frame has no answer.
+(``sys.presence``), with ``"looking": false`` while the user is in another window; such a frame
+has no answer.
 
 With ``"open": ["record:contact.contact:7"], "client": "<page>"`` the frame also tells the others
 who have these records open that this page has them open now (``sys.bus.announce``), once they
@@ -26,7 +27,8 @@ messages after that id still in the bus are sent first, so a client that reconne
 nothing; without it (or ``null``) the connection starts from now. A message may come twice and
 after one with a higher id: clients skip the ids they have seen. Errors close the connection
 with code 4401 (not authenticated), 4403 (forbidden), 4404 (no database), 4400 (malformed
-frame) or 1013 (all database connections are in use: try again).
+frame) or 1013 (all database connections are in use: try again). A connection that is refused
+is opened and then closed: browsers tell a page no reason for one that never opened.
 """
 
 from __future__ import annotations
@@ -165,6 +167,11 @@ def _subscribe(
     return allowed, messages, top
 
 
+async def _refuse(ws: WebSocket, code: int, reason: str) -> None:
+    await ws.accept()
+    await ws.close(code=code, reason=reason)
+
+
 async def serve_websocket(server: Server, ws: WebSocket) -> None:
     """Serve one bus connection until the client goes away."""
     try:
@@ -174,17 +181,13 @@ async def serve_websocket(server: Server, ws: WebSocket) -> None:
         registry = await run_in_threadpool(server.registry, db)
         uid = await run_in_threadpool(_connect, server, ws, registry)
     except _Closed as exc:
-        await ws.close(code=exc.code, reason=exc.reason)
-        return
+        return await _refuse(ws, exc.code, exc.reason)
     except NotFound as exc:
-        await ws.close(code=4404, reason=str(exc))
-        return
+        return await _refuse(ws, 4404, str(exc))
     except HTTPError as exc:
-        await ws.close(code=4401 if exc.status == 401 else 4403, reason=str(exc))
-        return
+        return await _refuse(ws, 4401 if exc.status == 401 else 4403, str(exc))
     except PoolFull:
-        await ws.close(code=1013, reason="Try again later")
-        return
+        return await _refuse(ws, 1013, "Try again later")
 
     await ws.accept()
     metrics = server.metrics
@@ -220,7 +223,7 @@ async def serve_websocket(server: Server, ws: WebSocket) -> None:
             except fast_json.JSONDecodeError:
                 raise _Closed(4400, "Frames are JSON objects") from None
             if isinstance(frame, dict) and frame.get("presence") in ("online", "away"):
-                subscription.tell(frame["presence"])
+                subscription.tell(frame["presence"], frame.get("looking"))
                 continue
             wanted = _wanted(frame)
             answered.clear()

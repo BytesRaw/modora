@@ -75,12 +75,10 @@ function received(message: BusMessage, { client, session, show, open }: Context)
       const author = said.author?.name ?? "Someone";
       const title = room.kind === "direct" && room.people.length < 3 ? author : `${author} · ${room.name}`;
       const go = () => open(said.room_id, said.id);
-      if (document.hidden) {
-        // the server tells this device of these itself (./push)
-        if (!(pushIsOn() && (mentioned || room.kind === "direct"))) notifyBrowser(title, plain(said), said.room_id, said.id, go);
-      }
+      // the server tells this device of mentions and direct messages itself (./push)
+      if (!isLooking() && !(pushIsOn() && (mentioned || room.kind === "direct"))) notifyBrowser(title, plain(said), said.room_id, said.id, go);
       // a mention is in the inbox too, which shows its own banner
-      else if (!mentioned) {
+      if (!document.hidden && !mentioned) {
         show({ title, body: plain(said), leading: <Avatar name={author} size={36} />, actions: [{ label: "Open", onClick: go }] });
       }
       return;
@@ -107,27 +105,37 @@ function received(message: BusMessage, { client, session, show, open }: Context)
   }
 }
 
+/** Whether the user has this page in front of them: on a computer it may be beside or behind the
+ * window they work in, and nobody sees a banner there. */
+const isLooking = () => !document.hidden && document.hasFocus();
+
 /** Is the user here? Away when the page is hidden, or untouched for five minutes. */
 function usePresenceSaid(enabled: boolean) {
   useEffect(() => {
     if (!enabled) return;
     let touched = Date.now();
     let said: "online" | "away" | null = null;
+    let looked = false;
     const say = () => {
       const state = document.hidden || Date.now() - touched > 5 * 60_000 ? "away" : "online";
-      if (state !== said) bus.say((said = state));
+      const looking = state === "online" && isLooking();
+      if (state !== said || looking !== looked) bus.say((said = state), (looked = looking));
     };
+    // once the focus has settled: it may only have moved into a frame of this page
+    const left = () => void setTimeout(say);
     const touch = () => {
       touched = Date.now();
-      if (said !== "online") say();
+      if (said !== "online" || !looked) say();
     };
     const events = ["pointermove", "keydown", "focus"] as const;
     for (const event of events) window.addEventListener(event, touch, { passive: true });
+    window.addEventListener("blur", left);
     document.addEventListener("visibilitychange", say);
     const timer = setInterval(say, 30_000);
     say();
     return () => {
       for (const event of events) window.removeEventListener(event, touch);
+      window.removeEventListener("blur", left);
       document.removeEventListener("visibilitychange", say);
       clearInterval(timer);
       bus.say(null);

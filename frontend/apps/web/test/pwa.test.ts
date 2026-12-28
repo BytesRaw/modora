@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { forgetUser, onSignOut, runSignOut, unsaved, useUnsaved } from "@modora/core";
 import { renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { deviceName, keyBytes, pushSupport } from "../src/push";
+import { deviceName, keyBytes, pushSupport, whereHeldBack } from "../src/push";
 import { isMacSafari, mayReload } from "../src/pwa";
 
 afterEach(() => {
@@ -78,6 +78,13 @@ describe("push", () => {
     expect(deviceName("Mozilla/5.0 (Linux; Android 16) Chrome/142.0 Mobile Safari/537.36")).toBe("Chrome on Android");
     expect(deviceName("Mozilla/5.0 (Windows NT 10.0) Chrome/142.0 Safari/537.36 Edg/142.0")).toBe("Edge on Windows");
     expect(deviceName("something")).toBe("Browser");
+  });
+
+  it("says where a computer holds notifications back, and nothing on phones", () => {
+    expect(whereHeldBack("Mozilla/5.0 (Windows NT 10.0) Chrome/142.0 Safari/537.36")).toContain("those of Chrome");
+    expect(whereHeldBack("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Version/19.0 Safari/605.1.15")).toContain("allow Safari");
+    expect(whereHeldBack("Mozilla/5.0 (iPhone; CPU iPhone OS 19_0 like Mac OS X) Version/19.0 Mobile/15E148 Safari/604.1")).toBe("");
+    expect(whereHeldBack("Mozilla/5.0 (Linux; Android 16) Chrome/142.0 Mobile Safari/537.36")).toBe("");
   });
 
   it("is not there without a service worker", () => {
