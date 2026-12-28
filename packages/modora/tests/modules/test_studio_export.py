@@ -97,9 +97,56 @@ def customize(env: Any) -> None:
                 str(tags.id): {"parent_id": -1}},
     })  # fmt: skip
 
+    more_screens(env, industry)
+
+
+def more_screens(env: Any, industry: Any) -> None:
+    """P22.4 and P22.5: lines, a calendar beside the list, and a dashboard."""
+    studio = env["studio.customization"]
+    lines = {"tag": "list", "in": "child_ids/list"}
+    people = {"tag": "field", "name": "child_ids"}
+    form = studio.load(CONTACT, "form")
+    studio.apply(CONTACT, "form", [
+        {"op": "add", "node": {"tag": "field", "attrs": {"name": "website", "invisible":
+         {"when": [["industry_id", "=", industry.id]]}}}, "target": lines, "position": "inside"},
+        {"op": "own", "item": people, "type": "form"},
+        {"op": "remove", "item": {"tag": "field", "name": "mobile", "in": "child_ids/form"}},
+    ], version=form["version"])  # fmt: skip
+    studio.apply(CONTACT, "calendar", [
+        {"op": "change", "item": {"tag": "calendar"},
+         "set": {"date_start": "write_date", "color": "country_id", "offered": True}},
+    ])  # fmt: skip
+    state = env["studio.menu"].apply({"add": [
+        {"name": "Overview", "model": CONTACT, "dashboard": True},
+        {"name": "Untouched", "model": "contact.tag", "dashboard": True},
+    ]})  # fmt: skip
+    menu = next(one["id"] for one in state["menus"] if one["name"] == "Overview")
+    top = {"target": {"tag": "dashboard"}, "position": "inside"}
+    studio.apply(CONTACT, "dashboard", [
+        {"op": "add", "node": {"tag": "kpi", "attrs": {"name": "farms", "string": "Farms",
+         "domain": [["industry_id", "=", industry.id]], "icon": "star"}}, **top},
+        {"op": "add", "node": {"tag": "tile", "attrs": {"name": "sorts", "string": "Industries",
+         "model": "contact.industry", "domain": [["id", "!=", industry.id]]}, "children": [
+             {"tag": "list", "attrs": {}, "children": [
+                 {"tag": "field", "attrs": {"name": "name"}}]}]}, **top},
+        {"op": "change", "item": {"tag": "list", "in": "tile:sorts/list"},
+         "set": {"default_order": "name desc"}},
+        {"op": "change", "item": {"tag": "kpi", "name": "records"}, "set": {"icon": ""}},
+    ], view_id=env["sys.menu"].browse(menu).action_id.view_id.id)  # fmt: skip
+
+
+def opened(env: Any, name: str) -> Any:
+    """What the menu ``name`` opens: the views it offers, and the first of them."""
+    action = env["sys.menu"].search([("name", "=", name)]).action_id
+    found = env["sys.action"].load_action(action.id)
+    first = found["view_mode"].split(",")[0]
+    view = env[found["res_model"]].get_views([[found["view_id"], first]])["views"][first]
+    return found["view_mode"], named(view["arch"])
+
 
 def screens(env: Any) -> Any:
-    views = env[CONTACT].get_views([[None, "form"], [None, "search"], [None, "list"]])["views"]
+    kinds = ("form", "search", "list", "calendar")
+    views = env[CONTACT].get_views([[None, kind] for kind in kinds])["views"]
     # hidden or not there: the same for who looks at it
     columns = views["list"]["arch"]["children"]
     columns[:] = [one for one in columns if one["attrs"].get("column_invisible") is not True]
@@ -110,7 +157,10 @@ def screens(env: Any) -> Any:
 
     # Technical has the studio's own menus in the first database only
     menus = [m for m in env["sys.menu"].load_menus() if m["name"] != "Settings"]
-    return {kind: named(view["arch"]) for kind, view in views.items()}, board["arch"], names(menus)
+    contacts = env["sys.action"].load_action("contact.action_contacts")["view_mode"]
+    more = [contacts, opened(env, "Overview"), opened(env, "Untouched"), opened(env, "Farms")[0]]
+    archs = {kind: named(view["arch"]) for kind, view in views.items()}
+    return archs, board["arch"], names(menus), more
 
 
 def named(node: Any) -> Any:
@@ -133,7 +183,7 @@ def exported(make_loader, tmp_path: Path) -> Any:
 
 def test_the_same_screens_in_an_empty_database(exported, other_loader, tmp_path) -> None:
     before, result = exported
-    assert result.counts == {"fields": 3, "views": 5, "actions": 5, "rules": 1, "menus": 4}
+    assert result.counts == {"fields": 3, "views": 10, "actions": 9, "rules": 1, "menus": 6}
     left = "\n".join(result.left_out)
     assert "change field mobile: Industry “Only here” was made in this database" in left
     assert "Automation rule Only for here" in left
@@ -219,7 +269,7 @@ def outline(seen: Any) -> list[str]:
     """The nodes of the screens, a line each: a difference is easy to read."""
     archs = [*seen[0].values(), seen[1]]
     lines = [f"{n['tag']} {n['attrs']}" for arch in archs for n in walk(arch)]
-    return [*lines, str(seen[2])]
+    return [*lines, str(seen[2]), *map(str, seen[3])]
 
 
 def test_scripts_only_when_asked(make_loader, other_loader, tmp_path) -> None:

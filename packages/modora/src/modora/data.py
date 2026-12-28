@@ -139,12 +139,14 @@ def action(
     model: str,
     *,
     views: Iterable[str] = ("list", "form"),
+    view: str | None = None,
     domain: list[Any] | str | None = None,
     context: Mapping[str, Any] | str | None = None,
     target: str = "current",
     path: str | None = None,
 ) -> Record:
-    """A window action (``sys.action``) opening ``model`` in ``views``; ``path`` names it in
+    """A window action (``sys.action``) opening ``model`` in ``views``; ``view`` is the external
+    id of the first of them, for a model with several of that type, and ``path`` names it in
     web client addresses (``/web/<path>``). ``domain`` and ``context`` may be expression texts
     using ``active_id``, the record the action is opened from (a form's related-record
     button): ``domain="[('customer_id', '=', active_id)]"``."""
@@ -155,6 +157,8 @@ def action(
         "view_mode": ",".join(views),
         "target": target,
     }
+    if view is not None:
+        values["view_id"] = Ref(view)
     if domain is not None:
         values["domain"] = domain if isinstance(domain, str) else list(domain)
     if context is not None:

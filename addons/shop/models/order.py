@@ -278,26 +278,30 @@ class ShopOrder(models.Model):
     def _view_dashboard(self) -> Any:
         sold = [("state", "!=", "draft")]
         return ui.dashboard(
-            ui.kpi("Revenue this month", measure="amount_total", date="date", domain=sold),
-            ui.kpi("Orders this month", date="date", domain=sold),
-            ui.kpi("Average order", measure="amount_total", aggregate="avg", date="date",
+            ui.kpi("Revenue this month", name="revenue_this_month",
+                   measure="amount_total", date="date", domain=sold),
+            ui.kpi("Orders this month", name="orders_this_month",
+                   date="date", domain=sold),
+            ui.kpi("Average order", name="average_order",
+                   measure="amount_total", aggregate="avg", date="date",
                    domain=sold),
-            ui.kpi("Drafts this week", date="date", period="week", good="down",
+            ui.kpi("Drafts this week", name="drafts_this_week",
+                   date="date", period="week", good="down",
                    domain=[("state", "=", "draft")]),
             ui.tile("Revenue by month",
                     ui.graph(ui.field("date"), ui.field("amount_total", role="measure")),
-                    domain=sold, date="date", last="6 months", width=2),
+                    domain=sold, date="date", last="6 months", width=2, name="by_month"),
             ui.tile("Orders by status",
                     ui.graph(ui.field("date", interval="week"), ui.field("state")),
-                    date="date", last="8 weeks", width=2),
+                    date="date", last="8 weeks", width=2, name="by_status"),
             ui.tile("Status by month",
                     ui.pivot(ui.field("state", role="row"), ui.field("date", role="column"),
                              ui.field("amount_total", role="measure")),
-                    date="date", last="3 months", width=2),
+                    date="date", last="3 months", width=2, name="status_by_month"),
             ui.tile("Latest orders",
                     ui.list(ui.field("name"), ui.field("customer_id"), ui.field("amount_total"),
                             limit=5, default_order="date desc, id desc"),
-                    width=2),
+                    width=2, name="latest"),
         )  # fmt: skip
 
     @view(id="order_activity", type="activity")

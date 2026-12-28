@@ -21,6 +21,7 @@ export interface ArrangedMenu extends MenuState {
   /** New menus: what they open. */
   model?: string;
   domain?: unknown[];
+  dashboard?: boolean;
   rules?: unknown;
 }
 
@@ -98,7 +99,7 @@ export function menuChanges(before: ArrangedMenu[], now: ArrangedMenu[]) {
   const add = now
     .filter((one) => !was.has(one.id))
     .sort((a, b) => depth(a) - depth(b))
-    .map(({ id, name, parent_id, group_ids, model, domain, rules }) => ({ key: id, name, parent_id, group_ids, sequence: sequence.get(id), model, domain, rules }));
+    .map(({ id, name, parent_id, group_ids, model, domain, rules, dashboard }) => ({ key: id, name, parent_id, group_ids, sequence: sequence.get(id), model, domain, rules, ...(dashboard ? { dashboard } : {}) }));
   const left = new Set(now.map((one) => one.id));
   // those below first
   const gone = before.filter((one) => !left.has(one.id)).map((one) => one.id).reverse();

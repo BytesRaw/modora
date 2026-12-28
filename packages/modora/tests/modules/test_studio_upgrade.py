@@ -181,6 +181,105 @@ def test_buttons_and_counters_survive_an_upgrade(make_loader, notes) -> None:
         assert not env["sys.action"].search([("name", "in", ["Mark as reviewed", "Below"])])
 
 
+def test_lines_survive_an_upgrade(make_loader, notes) -> None:
+    lines = MODELS.replace("    state = fields.Char()\n", """    state = fields.Char()
+    parent_id = fields.Many2one("notes.note")
+    line_ids = fields.One2many("notes.note", "parent_id", string="Lines")
+
+    @view(id="note_list", type="list")
+    def _view_list(self):
+        return ui.list(ui.field("name"), ui.field("state"))
+""").replace('name="main")', 'name="main"), ui.field("line_ids")')  # fmt: skip
+    notes(lines)
+    loader = make_loader()
+    loader.init()
+    registry = loader.install(["notes", "studio"])
+
+    def at(name: str) -> dict[str, str]:
+        return {**item(name), "in": "line_ids/list"}
+
+    def columns(env: Any) -> list[Any]:
+        field = arch(env)["children"][0]["children"][1]
+        return [(c["attrs"]["name"], bool(c["attrs"].get("invisible")))
+                for c in field["children"][0]["children"]]  # fmt: skip
+
+    with registry.environment() as env:
+        env["studio.customization"].apply("notes.note", "form", [
+            {"op": "own", "item": item("line_ids"), "type": "list"},
+            {"op": "add", "node": {"tag": "field", "attrs": {"name": "body"}},
+             "target": at("name"), "position": "after"},
+            {"op": "change", "item": at("state"),
+             "set": {"invisible": {"when": [["name", "=", "x"]]}}},
+        ])  # fmt: skip
+        assert columns(env) == [("name", False), ("body", False), ("state", True)]
+
+    # the module's own list of these lines gets a column: so does the one made from it
+    notes(lines.replace('ui.field("name"), ui.field("state"))',
+                        'ui.field("parent_id"), ui.field("name"), ui.field("state"))'))  # fmt: skip
+    registry = loader.upgrade(["notes"])
+    with registry.environment() as env:
+        changed = [("parent_id", False), ("name", False), ("body", False), ("state", True)]
+        assert columns(env) == changed
+        assert env["studio.customization"].search([]).state == "on"
+
+
+def test_dates_tiles_and_offers_survive_an_upgrade(make_loader, notes) -> None:
+    with_dates = MODELS.replace("    state = fields.Char()\n", """    state = fields.Char()
+    due = fields.Date()
+    size = fields.Integer()
+""")  # fmt: skip
+    notes(with_dates)
+    loader = make_loader()
+    loader.init()
+    registry = loader.install(["notes", "studio"])
+
+    def seen(env: Any) -> tuple[Any, list[str], str]:
+        action = env["sys.menu"].search([("name", "=", "Overview")]).action_id
+        views = env["notes.note"].get_views([[action.view_id.id, "dashboard"], [None, "calendar"]])
+        tiles = [n["attrs"]["name"] for n in views["views"]["dashboard"]["arch"]["children"]]
+        modes = env["sys.action"].load_action("model-notes.note")["view_mode"]
+        return views["views"]["calendar"]["arch"]["attrs"]["date_start"], tiles, modes
+
+    top = {"target": {"tag": "dashboard"}, "position": "inside"}
+    with registry.environment() as env:
+        studio = env["studio.customization"]
+        studio.apply("notes.note", "calendar", [
+            {"op": "change", "item": {"tag": "calendar"},
+             "set": {"date_start": "write_date", "offered": True}},
+            {"op": "add", "node": {"tag": "field", "attrs": {"name": "state"}},
+             "target": {"tag": "calendar"}, "position": "inside"},
+        ])  # fmt: skip
+        env["studio.menu"].apply(
+            {"add": [{"name": "Overview", "model": "notes.note", "dashboard": True}]}
+        )
+        action = env["sys.menu"].search([("name", "=", "Overview")]).action_id
+        studio.apply("notes.note", "dashboard", [
+            {"op": "add", "node": {"tag": "kpi", "attrs": {
+                "name": "size", "string": "Size", "measure": "size"}}, **top},
+            {"op": "add", "node": {"tag": "kpi", "attrs": {
+                "name": "late", "string": "Late", "date": "due"}}, **top},
+        ], view_id=action.view_id.id)  # fmt: skip
+        before = seen(env)
+        assert before == ("write_date", ["records", "size", "late"], "list,form,calendar")
+    registry = loader.upgrade(["notes"])
+    with registry.environment() as env:
+        assert seen(env) == before
+    # the number is gone from the module: its tile is off, the others stay
+    notes(with_dates.replace("    size = fields.Integer()\n", ""))
+    registry = loader.upgrade(["notes"])
+    with registry.environment() as env:
+        assert seen(env) == ("write_date", ["records", "late"], "list,form,calendar")
+    notes(with_dates)
+    registry = loader.upgrade(["notes"])
+    with registry.environment() as env:
+        assert seen(env) == before
+    registry = loader.uninstall(["studio"])
+    with registry.environment() as env:
+        assert not env["sys.menu"].search([("name", "=", "Overview")])
+        assert not env["sys.view"].search([("name", "like", "studio.")])
+        assert env["sys.action"].load_action("model-notes.note")["view_mode"] == "list,form"
+
+
 def test_uninstalling_the_studio_or_the_module(make_loader, notes) -> None:
     loader = make_loader()
     loader.init()

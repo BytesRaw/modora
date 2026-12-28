@@ -277,7 +277,9 @@ class _Collector:
                 place = ops.item_of(operation).get("in")
                 try:
                     model = self.model(maker.model_at(arch, place))
-                    exported = self.operation(model, operation)
+                    if operation["op"] == "own":
+                        self.model(maker.comodel(arch, operation["item"]))
+                    exported = self.operation(self.about(arch, model, operation), operation)
                     if button := ops.buttons([operation]):
                         actions |= self.button(model, made, *button.popitem())
                     fitting.append(exported)
@@ -288,12 +290,7 @@ class _Collector:
             for one in family:  # the parts of others the changes may be about
                 if xml_id := self.known("sys.view").get(one.id):
                     self.depends.add(xml_id.partition(".")[0])
-            if view.id not in self.known("sys.view"):
-                name = self.give(view, "view", row.model, row.type)
-                self.add("views", Record(name, "sys.view", {
-                    "name": f"{self.name}.{row.model}.{row.type}", "model": row.model,
-                    "type": row.type, "arch": view.arch,
-                }))  # fmt: skip
+            self.view(view)
             if not fitting:
                 continue
             name = self.give(row, "changes", row.model, row.type)
@@ -302,6 +299,53 @@ class _Collector:
                 "mode": "extension", "inherit_id": self.ref("sys.view", view.id),
                 "arch": self.tree(maker.make(plain, fitting, actions)[1].to_json()),
             }))  # fmt: skip
+
+    def view(self, view: Any) -> str:
+        """The external id of a primary view, which is exported when no module has it."""
+        if xml_id := self.known("sys.view").get(view.id):
+            self.depends.add(xml_id.partition(".")[0])
+            return xml_id
+        if ("sys.view", view.id) not in self.xml_ids:
+            self.model(view.model)
+            name = self.give(view, "view", view.model, view.type)
+            self.add("views", Record(name, "sys.view", {
+                "name": f"{self.name}.{name}", "model": view.model, "type": view.type,
+                "priority": view.priority, "arch": view.arch,
+            }))  # fmt: skip
+        return self.xml_ids["sys.view", view.id]
+
+    def about(self, arch: Any, model: Any, operation: Mapping[str, Any]) -> Any:
+        """The model that a changed number, chart or list of a dashboard is about; for any
+        other node the ``model`` of its view."""
+        item = ops.item_of(operation)
+        if operation["op"] != "change" or item["tag"] not in ("kpi", "tile"):
+            return model
+        node = next((one for one in arch.iter()
+                     if (one.tag, one.attrs.get("name")) == (item["tag"], item.get("name"))), None)  # fmt: skip
+        name = node.attrs.get("model") if node is not None else None
+        return self.model(name) if name else model
+
+    def offers(self) -> None:
+        """The views offered beside the lists and boards of the modules' actions."""
+        for model in sorted(set(self.env["studio.customization"].search([]).mapped("model"))):
+            more = self.env["sys.action"]._more_views(model)
+            if not more:
+                continue
+            known = self.known("sys.action")
+            rows = self.env["sys.action"].search(
+                [("type", "=", "window"), ("res_model", "=", model), ("id", "in", list(known))]
+            )  # fmt: skip
+            for row in rows:
+                if (mode := self.with_views(row, more)) != row.view_mode:
+                    self.add("actions", Record(self.ref(row._name, row.id).xml_id, row._name,
+                                               {"view_mode": mode}))  # fmt: skip
+
+    def with_views(self, row: Any, more: Iterable[str]) -> str | None:
+        """The types of views of a window action with those the studio offers."""
+        types = [part.strip() for part in (row.view_mode or "").split(",")]
+        if not {"list", "kanban"} & set(types):
+            return row.view_mode
+        return ",".join([*types, *(type_ for type_ in more if type_ not in types)])
 
     def own_places(self, row: Any, operations: list[dict[str, Any]]) -> list[dict[str, Any]]:
         """``operations``, with the custom fields the view shows by itself put on it first when
@@ -335,7 +379,7 @@ class _Collector:
         def condition(value: Mapping[str, Any], refs: list[Ref]) -> str:
             return ops.expression(self.domain(model, value["when"]), _placeholder(refs))
 
-        def settle(attrs: dict[str, Any]) -> None:
+        def settle(attrs: dict[str, Any], model: Any = model) -> None:
             only, hidden = attrs.pop("only", None), attrs.get("invisible")
             if isinstance(only, Mapping) and hidden is not True:
                 # one expression: hidden, or not among the records the button is for
@@ -354,10 +398,16 @@ class _Collector:
                 if isinstance(name, str):
                     self.path(model, name)
 
-        def walk(node: dict[str, Any]) -> None:
-            settle(node["attrs"])
+        def walk(node: dict[str, Any], model: Any = model) -> None:
+            if node["tag"] in ("kpi", "tile"):
+                if node["attrs"].get("model"):
+                    model = self.model(node["attrs"]["model"])
+                for name in (node["attrs"].get("measure"), node["attrs"].get("date")):
+                    if name:
+                        self.path(model, name)
+            settle(node["attrs"], model)
             for child in node["children"]:
-                walk(child)
+                walk(child, model)
 
         if found["op"] == "add":
             walk(found["node"])
@@ -403,8 +453,10 @@ class _Collector:
 
     def tree(self, node: Any) -> Any:
         """A stored view with the values kept for :meth:`later`."""
-        if isinstance(node, Mapping):
-            return {key: self.tree(value) for key, value in node.items() if value is not None}
+        if isinstance(node, Mapping):  # nothing, in ``set``, takes a setting off
+            return {key: self.tree(value) if key != "set" else
+                    {name: self.tree(one) for name, one in value.items()}
+                    for key, value in node.items() if value is not None}  # fmt: skip
         if isinstance(node, list):
             return [self.tree(one) for one in node]
         if isinstance(node, str) and node.startswith("\0"):
@@ -453,6 +505,11 @@ class _Collector:
             if name in values and records is not None:
                 values[name] = self.domain(records, values[name])
         values.pop("group_ids", None)
+        if row.type == "window" and row.res_model and not row.customization_id:
+            more = self.env["sys.action"]._more_views(row.res_model)
+            values["view_mode"] = self.with_views(row, more)
+        if row.view_id:
+            values["view_id"] = Ref(self.view(row.view_id))
         if row.group_ids:
             values["group_ids"] = self.groups(row.group_ids.ids)
         if row.step_ids:
@@ -577,6 +634,7 @@ def export(
     found.custom_fields()
     found.write_scripts()
     found.actions()
+    found.offers()
     found.screens()  # after the actions that their buttons run
     found.rules()
     found.menus()

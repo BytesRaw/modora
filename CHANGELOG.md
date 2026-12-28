@@ -61,7 +61,6 @@ public APIs and a patch version (0.x.y) only fixes bugs.
 - **Notifications on devices** (P21.6): mentions, direct messages, activities and approvals reach a
   phone or computer while Modora is closed. The user chooses per kind, how much is said, and sees and
   removes the devices in the profile; quiet hours count. Modules send with `mail.device._tell`.
-
 - **Buttons made in the browser** (P22.2): the studio adds buttons to forms and to the rows of lists,
   which change records, open a screen, print a report or open a link. They have groups, a condition
   and a question; the server checks groups and condition each time one runs. They are part of the
@@ -69,6 +68,17 @@ public APIs and a patch version (0.x.y) only fixes bugs.
 - **Counters made in the browser** (P22.3): a number at the top of a form that counts the records with
   a link to this one, and opens them. Modules have them as `ui.stat_button(..., counts=True)`,
   without a computed field: one query per model for all counters of a form, with the reader's rights.
+- **Lines in the studio** (P22.4): the list, the cards and the form of a One2many or Many2many field
+  are changed where they are. A view that other fields or screens show too says which; it is changed
+  for all of them, or the field gets one of its own.
+- **Calendars, pivot tables, charts and dashboards in the studio** (P22.5): their dates, colours,
+  rows, measures and tiles; records without such a view get one beside their list. *New menu* makes a
+  dashboard of its own, whose tiles are about records of any kind and show each reader only what they
+  may read. A window action names a view (`action(..., view="shop.order_overview")`) where a
+  model has several.
+- A screen that is being customized lies on a dotted board, so it does not look like the one in use.
+- *Export customizations* writes all of these (P22.6), and the guide *Shape Modora from the app* builds
+  a screen step by step.
 - `ui.button` works in lists, at the end of each row. A button may name its action in `action`, beside
   a name of its own, and a button of the type `action` runs a `server` action on its record.
 - Window and link actions have a `condition` too, and the address of a link takes values of the record
@@ -134,6 +144,8 @@ public APIs and a patch version (0.x.y) only fixes bugs.
   computed value that arrived before the field was left.
 - Users who changed their own groups kept the rights of the old ones until the end of the same
   request.
+- A client that leaves while it sends something is a line in the log, no longer an error with a
+  traceback.
 - Buttons in a settings page did nothing: *Send a test email* sends it, and shows the result.
 - A button pressed on a record that was not saved yet left the form with the values of a new record;
   it now shows the record it saved.

@@ -21,6 +21,8 @@ export interface Action {
   type: "window" | "url" | "server" | "report" | "client" | "close";
   res_model: string | null;
   view_mode: string | null;
+  /** The view of its first type, when that is not the first one of the model. */
+  view_id?: number | null;
   domain: unknown[] | null;
   context: Record<string, unknown> | null;
   /** `self` (URL actions): open the address in place of the client (it reloads); `main`: open

@@ -26,6 +26,7 @@ from modora import ui, view
 from modora.addons.base.models.sys_automation import check_condition
 from modora.addons.studio import operations as ops
 from modora.addons.studio.actions import action_values, links, protected
+from modora.addons.studio.places import lines_shown, screens
 from modora.exceptions import AccessError, ConflictError, MissingError, UserError, ValidationError
 from modora.orm import Environment, api, fields, models
 from modora.report import registry_reports
@@ -264,9 +265,9 @@ class StudioCustomization(models.Model):
     @api.tool(listed=True)
     def load(self, model: str, view_type: str, view_id: int | None = None) -> dict[str, Any]:
         """What the editor needs about a view: what :meth:`preview` returns, and ``{"view_id",
-        "version", "broken", "can_undo", "fields", "custom", "relations"}``: the changes that no
-        longer fit, the fields of the model, whether it takes new ones, and the models a new
-        link may go to."""
+        "version", "broken", "can_undo", "fields", "custom", "relations", "lines"}``: the changes that no
+        longer fit, the fields of the model, whether it takes new ones, the models a new link
+        may go to, and in ``lines`` the fields of forms that show their lines with this view."""
         self._check_studio()
         primary = self._primary(model, view_type, view_id)
         row = self._of(primary)
@@ -281,7 +282,9 @@ class StudioCustomization(models.Model):
             "fields": records.fields_get(),
             "custom": bool(getattr(type(records), "_custom_fields", False)),
             "relations": custom.fields_get(["relation"])["relation"]["selection"],
-        }
+            "lines": lines_shown(self.env, model, view_type).get(primary.id or None, [])
+            if view_type in ops.LINE_VIEWS else [],
+        }  # fmt: skip
 
     @api.model
     @api.readonly
@@ -412,6 +415,37 @@ class StudioCustomization(models.Model):
         }  # fmt: skip
 
     @api.model
+    @api.readonly
+    @api.tool(listed=True)
+    def lines(self, model: str, views: Mapping[str, str] | None = None) -> dict[str, Any]:
+        """What the editor needs about a field whose lines are records of ``model`` and that
+        names ``views`` (external ids by type): ``{"fields", "custom", "views"}``. For each type
+        in ``views``, the view that shows unless the field has one of its own: ``{"view_id",
+        "lines", "screens", "choices"}``: where a change of it shows (the fields with lines, the
+        actions) and the views to choose from (``[external id, name]``)."""
+        self._check_studio()
+        if model not in self.env.registry:
+            raise MissingError(f"Unknown model {model}.")
+        stored = self.env["sys.view"].sudo()
+        names = {id_: name for name, id_ in stored._by_external_id().items()}
+        ids = {name: id_ for id_, name in names.items()}
+        found = {}
+        for view_type in ops.LINE_VIEWS:
+            primary = stored.search([("model", "=", model), ("type", "=", view_type),
+                                     ("mode", "=", "primary")])  # fmt: skip
+            default = primary[:1].id or None
+            chosen = ids.get((views or {}).get(view_type, ""), default)
+            view_id = chosen if chosen in primary.ids else default
+            found[view_type] = {
+                "view_id": view_id,
+                "lines": lines_shown(self.env, model, view_type).get(view_id, []),
+                "screens": screens(self.env, model, view_type) if view_id == default else [],
+                "choices": [[names[one.id], one.name] for one in primary if one.id in names],
+            }
+        return {"fields": self.env[model].fields_get(), "views": found,
+                "custom": bool(getattr(self.env.registry[model], "_custom_fields", False))}  # fmt: skip
+
+    @api.model
     @api.tool(confirm=True, listed=True)
     def add_field(self, model: str, values: Mapping[str, Any]) -> dict[str, Any]:
         """Make a new field of ``model`` (a custom field, from ``string``, ``field_type``,
@@ -497,6 +531,18 @@ class StudioCustomization(models.Model):
             "arch": arch,
         })  # fmt: skip
         return primary, self.sudo().create({"view_id": primary.id, "generated": True})
+
+    @api.model
+    @api.private
+    def _new_dashboard(self, model: str) -> Any:
+        """A dashboard about ``model`` for a menu of its own: it starts with one number. Never
+        the one that shows where the model's own dashboard is asked for."""
+        primary = self.env["sys.view"].sudo().create({
+            "name": f"studio.{model}.dashboard", "model": model, "type": "dashboard",
+            "priority": 100, "arch": self.env[model].sudo()._default_arch("dashboard"),
+        })  # fmt: skip
+        self.sudo().create({"view_id": primary.id, "generated": True})
+        return primary
 
     # ------------------------------------------------------------ versions
     @api.private

@@ -19,7 +19,8 @@ from modora.orm import api, fields, models
 from modora.orm.commands import Command
 
 _CHANGES = frozenset({"name", "parent_id", "sequence", "hidden", "group_ids"})
-_NEW = frozenset({"key", "name", "parent_id", "sequence", "group_ids", "model", "domain", "rules"})
+_NEW = frozenset({"key", "name", "parent_id", "sequence", "group_ids", "model", "domain", "rules",
+                  "dashboard"})  # fmt: skip
 MAX_MENUS = 2000
 
 
@@ -106,11 +107,12 @@ class StudioMenu(models.Model):
 
             {"set": {menu: {"name", "parent_id", "sequence", "hidden", "group_ids"}},
              "add": [{"key", "name", "parent_id", "sequence", "group_ids", "model", "domain",
-                      "rules"}],
+                      "rules", "dashboard"}],
              "delete": [menu], "restore": [menu]}
 
-        A new menu opens the records of ``model`` matching ``domain``; without a model it is a
-        heading (or an app) for others. ``key`` is a negative number that stands for it as a
+        A new menu opens the records of ``model`` matching ``domain``, or with ``dashboard`` a
+        new dashboard about them, to be filled; without a model it is a heading (or an app) for
+        others. ``key`` is a negative number that stands for it as a
         ``parent_id`` in the same call. ``set`` holds only what is different now; ``delete``
         takes menus made here; ``restore`` drops every change of a menu."""
         check_studio(self.env)
@@ -209,7 +211,8 @@ class StudioMenu(models.Model):
         })  # fmt: skip
         action = None
         if model := str(values.get("model") or ""):
-            action = self._action(checked["name"], model, values.get("domain") or [])
+            domain = values.get("domain") or []
+            action = self._action(checked["name"], model, domain, bool(values.get("dashboard")))
         menu = self.env["sys.menu"].sudo().create({
             **checked, "group_ids": [Command.set(checked["group_ids"])],
             "action_id": action and action.id,
@@ -221,11 +224,18 @@ class StudioMenu(models.Model):
 
     @api.model
     @api.private
-    def _action(self, name: str, model: str, domain: list[Any]) -> Any:
-        """The action of a new menu: the records of ``model`` matching ``domain``."""
+    def _action(self, name: str, model: str, domain: list[Any], dashboard: bool = False) -> Any:
+        """The action of a new menu: the records of ``model`` matching ``domain``, or a
+        ``dashboard`` of its own about them."""
         if model not in {one for one, _label in self._openable()}:
             raise ValidationError("Choose what the menu opens.")
         self.env[model].search(domain, limit=1)  # a wrong domain is refused here
+        if dashboard:
+            shown = self.env["studio.customization"]._new_dashboard(model)
+            return self.env["sys.action"].sudo().create({
+                "name": name, "type": "window", "res_model": model, "domain": domain,
+                "view_mode": "dashboard", "view_id": shown.id,
+            })  # fmt: skip
         board = (
             self.env["sys.view"]
             .sudo()
@@ -246,6 +256,7 @@ class StudioMenu(models.Model):
             if row is None or not row.made:
                 raise ValidationError("A menu of a module can be hidden, not deleted.")
             menu, action = row.menu_id, row.menu_id.action_id
+            shown = action.view_id
             if self.env["sys.menu"].sudo().search([("parent_id", "=", menu.id)], limit=1):
                 raise ValidationError(f"{menu.name} has menus below it. Move them first.")
             del by_menu[menu_id]
@@ -254,6 +265,7 @@ class StudioMenu(models.Model):
                 [("action_id", "=", action.id)], limit=1
             ):
                 action.unlink()
+                self.env["studio.customization"]._of(shown).filtered("generated").view_id.unlink()
 
 
 class SysMenuStudio(models.Model):

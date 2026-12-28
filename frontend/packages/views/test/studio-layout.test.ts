@@ -51,6 +51,27 @@ describe("buttons", () => {
   });
 });
 
+describe("the view of lines a field holds", () => {
+  const place = "line_ids/form";
+  const lines = layoutOf(newNode("form", {}, [newNode("sheet", {}, [group("main", field("name"))])]), place);
+
+  test("every part and every place says where it is", () => {
+    const [, sheet, main, name] = everyPlaced(lines);
+    expect(sheet.item).toEqual({ tag: "sheet", in: place });
+    expect(keyOf(name.item as { tag: string })).toBe("line_ids/form>field:name");
+    expect(placeAt({ node: field("price") }, sheet, "inside", [])).toEqual([
+      { op: "add", node: group("studio_group_1", field("price")), target: { tag: "sheet", in: place }, position: "inside" },
+    ]);
+    expect(placeAt({ placed: name }, main, "after", [])?.[1]).toMatchObject({ target: { tag: "group", name: "studio_group_1", in: place } });
+  });
+
+  test("a button goes on its sheet: only a form of its own gets a header", () => {
+    const button = newNode("button", { name: "studio_button_1" });
+    expect(insertion(lines, null, button, [])).toEqual([{ op: "add", node: button, target: { tag: "sheet", in: place }, position: "inside" }]);
+    expect(insertion(lines, null, newNode("stat_button", { name: "x" }), [])).toBeNull();
+  });
+});
+
 describe("dropping", () => {
   const move = (key: string, target: string, position: "before" | "after" | "inside") => placeAt({ placed: at(key) }, at(target), position, []);
 

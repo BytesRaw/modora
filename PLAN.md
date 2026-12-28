@@ -19,7 +19,7 @@ Release 0.2 is complete: `modora` 0.2.0 is on PyPI and the container image is at
 | **P19** Lines with views | One2many fields shown as lists, boards and forms | M14 | done |
 | **P20** Scale out | Several servers, shared files, metrics, a load target | M15 | in progress |
 | **P21** Phones | Layouts for phones, an installable app, push notifications | M16 | built; to try on Android, and a notification on an iPhone |
-| **P22** Studio | Buttons and actions, the views of lines, more kinds of screens | M17 | in progress |
+| **P22** Studio | Buttons and actions, the views of lines, more kinds of screens | M17 | done |
 | **P23** Calls | Audio, video and screen sharing between a few people | M18 | todo |
 | **P24** Release 0.3 | Upgrades from 0.2, guides, the release | M19 | todo |
 
@@ -63,9 +63,9 @@ Continues P18.5 to P18.8. Everything stays data: changes are operations on views
 - [x] **P22.1 Design.** ARCHITECTURE §6.6: which buttons the studio adds and what they may do, how a button runs an action on records (P18.3), and how operations name nodes inside subviews. *Done when:* the section is committed, with what an upgrade does to each new kind of change.
 - [x] **P22.2 Buttons.** Add a button to a form's header or body, or to the rows of a list: it runs an action on records (made on the spot or chosen), opens a screen with a filter, prints a report or opens a link. With label, icon, style, condition, groups and a question first. The server checks groups and condition when it runs, not only when it shows. *Done when:* an administrator adds "Mark as reviewed" to contacts without code, a user outside its groups can neither see it nor call it, and it survives an upgrade and an export.
 - [x] **P22.3 Counters.** Buttons at the top of a form that count related records and open them ("14 meetings"), for any model with a link to this one. All counters of a form come from one query per model, with the reader's rights. *Done when:* a counter shows the number that the opened list shows, for users with different rights.
-- [ ] **P22.4 The views of lines.** Edit the list, card and form of a One2many or Many2many field where they are, or choose a view that exists (P19.2). The studio says when a change of a shared view shows in other places too. *Done when:* a column and a condition are added to the lines of a form in the browser, on both databases, and survive an upgrade.
-- [ ] **P22.5 More screens.** Calendar, pivot, graph and dashboards in the studio: dates and colours, measures and groupings, tiles with their numbers and filters; and adding such a view to a model that has none. *Done when:* a dashboard with a number, a chart and a list is made without code, opened by a user with fewer rights, and shows only what they may read.
-- [ ] **P22.6 Export and documentation.** The export as an addon covers all of it; the administrators' guide has a worked example from an empty form to a finished screen. *Done when:* the exported addon gives the same screens in an empty database, and the guide's example runs in a test. **→ M17**
+- [x] **P22.4 The views of lines.** Edit the list, card and form of a One2many or Many2many field where they are, or choose a view that exists (P19.2). The studio says when a change of a shared view shows in other places too. *Done when:* a column and a condition are added to the lines of a form in the browser, on both databases, and survive an upgrade.
+- [x] **P22.5 More screens.** Calendar, pivot, graph and dashboards in the studio: dates and colours, measures and groupings, tiles with their numbers and filters; and adding such a view to a model that has none. *Done when:* a dashboard with a number, a chart and a list is made without code, opened by a user with fewer rights, and shows only what they may read.
+- [x] **P22.6 Export and documentation.** The export as an addon covers all of it; the administrators' guide has a worked example from an empty form to a finished screen. *Done when:* the exported addon gives the same screens in an empty database, and the guide's example runs in a test. **→ M17**
 
 ### P23: Calls in Discuss (Milestone M18)
 One-to-one and small group calls, directly between browsers (WebRTC), started through the live messages Modora has. No media server is needed; people behind strict networks need a relay (TURN), which the operator runs or rents.

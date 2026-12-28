@@ -19,6 +19,7 @@ import {
   useKept,
   useSession,
   useShellSlots,
+  viewsShowing,
   viewTypes,
   type OnAction,
 } from "@modora/core";
@@ -98,9 +99,12 @@ export function ActionView({ action, breadcrumbs = [], view, recordId, onNavigat
   const analysis = ["pivot", "graph", "dashboard"].some((type) => types.includes(type));
   // (a dashboard has no search: its tiles are of several models)
   const current = view && (types.includes(view) || ((view === "list" || view === "form") && analysis)) ? view : action.res_id ? "form" : (types[0] ?? "list");
+  const viewId = action.view_id ?? null;
   const descriptions = useQuery({
-    queryKey: ["views", model, types],
-    queryFn: () => loadViews(model, [...new Set([...types, ...(analysis ? ["list"] : []), "form", "search"])]),
+    queryKey: ["views", model, types, viewId],
+    queryFn: () => loadViews(model, [...new Set([...types, ...(analysis ? ["list"] : []), "form", "search"])], viewId ? { [types[0]]: viewId } : {}),
+    // another view is offered: the screen stays as it is until its description is here
+    placeholderData: (before, query) => (query?.queryKey[1] === model && query.queryKey[3] === viewId ? before : undefined),
     structuralSharing: false, // views may hold each other
     staleTime: Number.POSITIVE_INFINITY,
   });
@@ -147,7 +151,8 @@ export function ActionView({ action, breadcrumbs = [], view, recordId, onNavigat
   useEffect(
     () => bus.subscribe("broadcast", (message) => {
       if (message.type !== "views/changed") return;
-      client.invalidateQueries({ queryKey: ["views", (message.payload as { model: string }).model] });
+      client.invalidateQueries(viewsShowing((message.payload as { model: string }).model));
+      client.invalidateQueries({ queryKey: ["action"] }); // the views it offers
     }),
     [client],
   );
@@ -220,7 +225,7 @@ export function ActionView({ action, breadcrumbs = [], view, recordId, onNavigat
   const inList = current === "list" && Boolean(views.list?.arch.attrs.editable) && !groupBy.length && !phone;
   const Analysis = current === "pivot" ? PivotView : GraphView;
 
-  const customizable = session.studio && current !== "dashboard" && !settings && !customizing && !studioOff();
+  const customizable = session.studio && !settings && !customizing && !studioOff();
   const details = developer ? <DeveloperDetails model={model} view={views[current]?.id} action={action.id} label="this screen" onAction={onAction} /> : null;
   const onForm = current === "form" && !settings;
   const before = breadcrumbs.at(-1);
@@ -410,7 +415,8 @@ export function ActionView({ action, breadcrumbs = [], view, recordId, onNavigat
           <ScreenStudio
             model={model}
             type={current}
-            viewIds={{ list: views.list?.id ?? null, kanban: views.kanban?.id ?? null, search: views.search.id }}
+            types={types}
+            viewIds={Object.fromEntries(Object.entries(views).map(([type, one]) => [type, one.id]))}
             models={fieldsOf}
             domain={actionDomain}
             context={context}

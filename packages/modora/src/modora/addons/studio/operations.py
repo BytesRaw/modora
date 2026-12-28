@@ -94,7 +94,8 @@ MADE_HERE = frozenset({"does", "groups", "only"})
 _EDITORS = frozenset({"rules", "offered", *MADE_HERE})  # not in the view
 _BOOLEANS = frozenset({"nolabel", "stacked", "cumulative", "offered", "filter", "create",
                        "delete"})  # fmt: skip
-_WITHOUT = frozenset({"date_stop", "all_day", "color", "default_group_by", "editable"})
+_WITHOUT = frozenset({"date_stop", "all_day", "color", "default_group_by", "editable", "measure",
+                      "aggregate", "date", "period", "last", "icon"})  # fmt: skip
 """Settings that a change may take off: an empty text."""
 _ONCE = frozenset({"header", "stat_buttons"})
 """Parts that are put on a form when something goes into them and it has none."""
@@ -516,6 +517,8 @@ def _stored(attrs: Mapping[str, Any], action: str | None = None) -> dict[str, An
         )  # fmt: skip
     if action is not None:
         found |= {"type": "action", "action": action}
+    if model := attrs.get("model"):  # a click on a tile lists what is behind it
+        found["action"] = f"model-{model}"
     return found
 
 

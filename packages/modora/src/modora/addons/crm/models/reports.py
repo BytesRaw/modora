@@ -254,29 +254,34 @@ class CrmDealReports(models.Model):
     def _view_dashboard(self) -> Any:
         is_open, won = [("kind", "=", "open")], [("kind", "=", "won")]
         return ui.dashboard(
-            ui.kpi("Won this month", measure="value", domain=won, date="date_closed"),
-            ui.kpi("Win rate this quarter (%)", model="crm.win_rate", measure="rate",
+            ui.kpi("Won this month", name="won_this_month",
+                   measure="value", domain=won, date="date_closed"),
+            ui.kpi("Win rate this quarter (%)", name="win_rate_this_quarter",
+                   model="crm.win_rate", measure="rate",
                    aggregate="avg", date="date", period="quarter"),
-            ui.kpi("Weighted pipeline", measure="weighted_value", domain=is_open),
-            ui.kpi("Answers late", domain=[("is_response_late", "=", True)], good="down"),
-            ui.kpi("Stale deals", domain=[("is_stale", "=", True)], good="down"),
+            ui.kpi("Weighted pipeline", name="weighted_pipeline",
+                   measure="weighted_value", domain=is_open),
+            ui.kpi("Answers late", name="answers_late",
+                   domain=[("is_response_late", "=", True)], good="down"),
+            ui.kpi("Stale deals", name="stale_deals",
+                   domain=[("is_stale", "=", True)], good="down"),
             ui.tile("Forecast", ui.graph(
                 ui.field("date"), ui.field("weighted", role="measure"),
                 ui.field("commit", role="measure"), ui.field("target", role="measure"),
             ), model="crm.forecast", domain=[("is_current", "=", True)], width=2,
-                action="crm.action_forecast"),
+                name="forecast", action="crm.action_forecast"),
             ui.tile("Pipeline created", ui.graph(
                 ui.field("date_open"), ui.field("value", role="measure"),
-            ), date="date_open", last="6 months", width=2),
+            ), date="date_open", last="6 months", width=2, name="created"),
             ui.tile("How far deals get", ui.graph(ui.field("stage_id")),
                     model="crm.funnel", date="date", last="12 months", width=2,
-                    action="crm.action_funnel"),
+                    name="funnel", action="crm.action_funnel"),
             ui.tile("Win rate by source", ui.graph(
                 ui.field("source_id"), ui.field("rate", role="measure", aggregate="avg"),
             ), model="crm.win_rate", date="date", last="12 months", width=2,
-                action="crm.action_win_rate"),
+                name="win_rate_by_source", action="crm.action_win_rate"),
             ui.tile("Largest open deals", ui.list(
                 ui.field("name"), ui.field("stage_id"), ui.field("expected_close"),
                 ui.field("value"), limit=5, default_order="value desc",
-            ), domain=is_open, width=4),
+            ), domain=is_open, width=4, name="largest"),
         )  # fmt: skip

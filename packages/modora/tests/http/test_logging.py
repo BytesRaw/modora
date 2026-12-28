@@ -4,6 +4,7 @@ on each line, refused and slow requests, and errors reported by the browser."""
 
 from __future__ import annotations
 
+import asyncio
 import io
 import logging
 import sys
@@ -67,6 +68,40 @@ def test_refused_requests_are_logged(client, login, caplog):
         response = client.post("/rpc/web.order/nope", json={})
     assert response.status_code >= 400
     assert f"POST /rpc/web.order/nope: {response.status_code}" in caplog.text
+
+
+@pytest.mark.parametrize(
+    ("path", "kind"),
+    [
+        ("/web/session/login", b"application/json"),
+        ("/web/upload", b"multipart/form-data; boundary=x"),
+    ],
+)
+def test_a_client_that_leaves_while_sending_is_no_error(server, client, caplog, path, kind):
+    """A phone that loses its network halfway through a picture: a line, no traceback."""
+    client.get("/web/login")  # the registry is there
+    messages = [
+        {"type": "http.request", "body": b"--x\r\n", "more_body": True},
+        {"type": "http.disconnect"},
+    ]
+    sent = []
+
+    async def receive():
+        return messages.pop(0)
+
+    async def send(message):
+        sent.append(message)
+
+    scope = {
+        "type": "http", "http_version": "1.1", "method": "POST", "path": path,
+        "raw_path": path.encode(), "query_string": b"db=one", "scheme": "http",
+        "root_path": "", "server": ("testserver", 80), "client": ("127.0.0.1", 1),
+        "headers": [(b"host", b"testserver"), (b"content-type", kind), (b"content-length", b"900")],
+    }  # fmt: skip
+    with caplog.at_level(logging.INFO, logger="modora.http"):
+        asyncio.run(client.app(scope, receive, send))
+    assert f"POST {path}: the client left while sending" in caplog.text
+    assert not [record for record in caplog.records if record.levelno >= logging.WARNING]
 
 
 def test_slow_requests_are_logged(server, client, caplog, monkeypatch):

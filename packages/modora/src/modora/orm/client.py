@@ -535,7 +535,7 @@ class ClientMethods:
 
     def _default_arch(self, view_type: str) -> dict[str, Any]:
         if view_type == "dashboard":
-            count = {"string": self._description or self._name}
+            count = {"name": "records", "string": self._description or self._name}
             return {"tag": "dashboard", "attrs": {},
                     "children": [{"tag": "kpi", "attrs": count, "children": []}]}  # fmt: skip
         children = [

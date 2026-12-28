@@ -9,6 +9,8 @@ import type { ArchNode } from "@modora/core";
 export interface Item {
   tag: string;
   name?: string;
+  /** The view it is in, when a field holds that: `line_ids/list`, one `field/type` per level. */
+  in?: string;
 }
 
 export type Position = "before" | "after" | "inside";
@@ -17,6 +19,7 @@ export type Operation =
   | { op: "add"; node: ArchNode; target: Item; position: Position }
   | { op: "move"; item: Item; target: Item; position: Position }
   | { op: "change"; item: Item; set: Record<string, unknown> }
+  | { op: "own"; item: Item; type: string }
   | { op: "remove" | "restore"; item: Item };
 
 /** A node with its place. `item` is null when no change can name it. */
@@ -30,32 +33,39 @@ export interface Placed {
 /** What is dragged or placed by keyboard: a part of the form, or a new one. */
 export type Part = { placed: Placed } | { node: ArchNode };
 
-export const keyOf = (item: Item) => `${item.tag}:${item.name ?? ""}`;
+export const keyOf = (item: Item) => `${item.in ? `${item.in}>` : ""}${item.tag}:${item.name ?? ""}`;
+
+/** `item` in the view at `place`; without one, in the view that is edited. */
+export const inPlace = (item: Item, place?: string): Item => (place ? { ...item, in: place } : item);
 
 export const newNode = (tag: string, attrs: Record<string, unknown> = {}, children: ArchNode[] = []): ArchNode => ({ tag, attrs, children });
 
-/** The nodes of a view with their places; subviews are not looked into. */
-export function layoutOf(arch: ArchNode): Placed {
+/** Nodes whose children are views of their own. */
+const HOLDS_VIEWS = new Set(["field", "tile"]);
+
+/** The nodes of a view with their places; subviews are not looked into. `place`: where the
+ * view itself is, when a field holds it. */
+export function layoutOf(arch: ArchNode, place?: string): Placed {
   const named = new Map<string, number>();
   const tags = new Map<string, number>();
   const count = (map: Map<string, number>, key: string) => map.set(key, (map.get(key) ?? 0) + 1);
   const visit = (node: ArchNode) => {
     count(tags, node.tag);
     if (typeof node.attrs.name === "string") count(named, `${node.tag}:${node.attrs.name}`);
-    if (node.tag !== "field") node.children.forEach(visit);
+    if (!HOLDS_VIEWS.has(node.tag)) node.children.forEach(visit);
   };
   visit(arch);
   const itemOf = (node: ArchNode): Item | null => {
     const { name } = node.attrs;
-    if (typeof name === "string") return named.get(`${node.tag}:${name}`) === 1 ? { tag: node.tag, name } : null;
-    return tags.get(node.tag) === 1 ? { tag: node.tag } : null;
+    if (typeof name === "string") return named.get(`${node.tag}:${name}`) === 1 ? inPlace({ tag: node.tag, name }, place) : null;
+    return tags.get(node.tag) === 1 ? inPlace({ tag: node.tag }, place) : null;
   };
-  const place = (node: ArchNode, parent: Placed | null): Placed => {
+  const put = (node: ArchNode, parent: Placed | null): Placed => {
     const placed: Placed = { node, item: itemOf(node), parent, children: [] };
-    if (node.tag !== "field") placed.children = node.children.map((child) => place(child, placed));
+    if (!HOLDS_VIEWS.has(node.tag)) placed.children = node.children.map((child) => put(child, placed));
     return placed;
   };
-  return place(arch, null);
+  return put(arch, null);
 }
 
 export function everyPlaced(root: Placed): Placed[] {
@@ -98,7 +108,7 @@ export function placeAt(part: Part, target: Placed, position: Position, taken: I
     if (tag === "separator") return into === "group" ? null : put();
     const name = freshName("group", taken);
     if (!moved) return [{ op: "add", node: newNode("group", { name }, [(part as { node: ArchNode }).node]), ...at }];
-    return [{ op: "add", node: newNode("group", { name }), ...at }, ...put({ target: { tag: "group", name }, position: "inside" })];
+    return [{ op: "add", node: newNode("group", { name }), ...at }, ...put({ target: inPlace({ tag: "group", name }, target.item.in), position: "inside" })];
   }
   if (tag === "group") return AREAS.has(into) || (into === "group" && holdsGroups(holder)) ? put() : null;
   if (tag === "page") return into === "notebook" ? put() : null;
@@ -149,11 +159,11 @@ export function insertion(root: Placed, selected: Placed | null, node: ArchNode,
   if (node.tag === "button" || node.tag === "stat_button") {
     const holder = node.tag === "button" ? "header" : "stat_buttons";
     const there = all.find((one) => one.node.tag === holder);
-    if (!there) {
+    if (!there && !root.item?.in) {
       const chosen = node.tag === "button" ? tries.map(([target, position]) => target && placeAt(part, target, position, taken)).find(Boolean) : null;
       return chosen ?? [{ op: "add", node, target: { tag: holder }, position: "inside" }];
     }
-    tries.push([there, "inside"]);
+    tries.push([there, "inside"]); // the form of a line may have no such bar: they go on its sheet
   }
   if (node.tag === "field") tries.push([all.find((one) => one.node.tag === "group" && one.item && !holdsGroups(one)), "inside"]);
   tries.push([all.find((one) => one.node.tag === "sheet"), "inside"], [root, "inside"]);

@@ -34,11 +34,12 @@ interface Choices {
 }
 
 /** What the buttons of a model's screens may do and be for. */
-export function useChoices(model: string) {
-  return useQuery({ queryKey: ["studio", "choices", model], queryFn: () => call<Choices>("studio.customization", "choices", { args: [model] }), staleTime: 60_000 });
+export function useChoices(model: string, enabled = true) {
+  return useQuery({ enabled, queryKey: ["studio", "choices", model], queryFn: () => call<Choices>("studio.customization", "choices", { args: [model] }), staleTime: 60_000 });
 }
 
-const useFields = (model: string | null) =>
+/** The fields of a model that no view on the screen describes. */
+export const useFields = (model: string | null) =>
   useQuery({ queryKey: ["studio", "fields", model], queryFn: () => call<Fields>(model as string, "fields_get", {}), enabled: Boolean(model), staleTime: 60_000 });
 
 const KINDS = [
@@ -323,7 +324,7 @@ const STYLES = [
   { value: "md-link", label: "Text" },
 ];
 /** The icons to choose from, in words. */
-const BUTTON_ICONS: Record<string, string> = {
+export const BUTTON_ICONS: Record<string, string> = {
   check: "Check mark", "check-circle": "Check in a circle", star: "Star", bell: "Bell", calendar: "Calendar", clock: "Clock", phone: "Phone", mail: "Envelope", chat: "Message",
   user: "Person", users: "People", building: "Building", tag: "Tag", box: "Box", cart: "Cart", doc: "Document", file: "File", print: "Printer", image: "Picture", camera: "Camera",
   list: "List", table: "Table", graph: "Chart", dashboard: "Dashboard", search: "Magnifier", plus: "Plus", pencil: "Pencil", copy: "Copies", archive: "Archive", trash: "Bin",

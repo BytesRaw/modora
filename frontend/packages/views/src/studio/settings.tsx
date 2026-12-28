@@ -4,10 +4,11 @@
 
 import type { FieldInfo, Fields } from "@modora/core";
 import { Button, Field as Labelled, SegmentedControl, Select, Switch, TextInput } from "@modora/ui";
-import { useEffect, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { type CustomFilter, CustomFilterDialog, filterDomain, filterLabel } from "../custom-filter";
 import { ButtonSettings } from "./button";
 import type { Item, Placed } from "./layout";
+import { AGGREGATES } from "./tiles";
 
 /** When something holds: always, never, or for records matching rules. */
 type Condition = boolean | { when: unknown[]; filter?: CustomFilter };
@@ -25,7 +26,13 @@ const WIDGETS: Record<string, { value: string; label: string }[]> = {
 };
 const TYPED = new Set(["char", "text", "html", "integer", "float", "monetary", "date", "datetime", "many2one"]);
 
-export const KIND_NAMES: Record<string, string> = { field: "Field", group: "Group", page: "Tab", notebook: "Tabs", separator: "Line", button: "Button", stat_button: "Counter", filter: "Filter", group_by: "Grouping" };
+export const KIND_NAMES: Record<string, string> = { field: "Field", group: "Group", page: "Tab", notebook: "Tabs", separator: "Line", button: "Button", stat_button: "Counter", filter: "Filter", group_by: "Grouping", kpi: "Number", tile: "Chart or list" };
+
+/** The views that are edited part by part, in their order. */
+export type ScreenType = "list" | "kanban" | "search" | "calendar" | "pivot" | "graph" | "dashboard";
+/** Of these a part has no conditions: it is there or it is not. */
+const WHOLE = new Set(["search", "calendar", "pivot", "graph", "dashboard"]);
+const INTERVALS = [{ value: "day", label: "Day" }, { value: "week", label: "Week" }, { value: "month", label: "Month" }, { value: "quarter", label: "Quarter" }, { value: "year", label: "Year" }];
 
 /** A text saved when it is left or Enter is pressed. */
 function LineInput({ label, value, placeholder, onSave }: { label: string; value: string; placeholder?: string; onSave: (value: string) => void }) {
@@ -102,7 +109,7 @@ const AT_FIRST = [{ value: "shown", label: "Shown" }, { value: "hide", label: "O
 
 export interface PartSettingsProps {
   /** The kind of view the part is in; without it, a form. */
-  view?: "form" | "list" | "kanban" | "search";
+  view?: "form" | ScreenType;
   /** Changes what a filter finds. */
   onRules?: () => void;
   placed: Placed;
@@ -123,6 +130,8 @@ export interface PartSettingsProps {
   onRemove: () => void;
   onStep: (delta: -1 | 1) => void;
   canStep: (delta: -1 | 1) => boolean;
+  /** Of a field with lines, the views it shows them with; of a tile, what it is about. */
+  lines?: ReactNode;
 }
 
 export function PartSettings(props: PartSettingsProps) {
@@ -144,7 +153,7 @@ export function PartSettings(props: PartSettingsProps) {
       </p>
       {item.tag !== "notebook" && view !== "kanban" ? (
         <LineInput
-          label={["group", "page", "separator"].includes(item.tag) ? "Title" : "Label"}
+          label={["group", "page", "separator", "kpi", "tile"].includes(item.tag) ? "Title" : "Label"}
           value={text("string")}
           placeholder={field?.string ?? fields[String(node.attrs.field ?? "")]?.string}
           onSave={(value) => onChange({ string: value || (["field", "group_by", "filter"].includes(item.tag) ? null : "") })}
@@ -154,7 +163,7 @@ export function PartSettings(props: PartSettingsProps) {
       {item.tag === "button" || item.tag === "stat_button" ? (
         <ButtonSettings model={props.model} fields={fields} models={props.models} counter={item.tag === "stat_button"} set={set} text={text} onChange={onChange} />
       ) : null}
-      {field && view !== "search" && view !== "form" && widgets.length && known ? (
+      {field && (view === "list" || view === "kanban") && widgets.length && known ? (
         <Labelled label="Show as">
           <Select value={widget || null} placeholder="As usual" options={widgets} onChange={(value) => onChange({ widget: value })} />
         </Labelled>
@@ -185,8 +194,20 @@ export function PartSettings(props: PartSettingsProps) {
           <Switch label="Without its label" checked={Boolean(attr("nolabel"))} onChange={(on) => onChange({ nolabel: on || null })} />
         </>
       ) : null}
+      {field && view === "calendar" && ["selection", "many2one"].includes(field.type) ? (
+        <Switch label="Filters beside the calendar" checked={Boolean(attr("filter"))} onChange={(on) => onChange({ filter: on })} />
+      ) : null}
+      {field && (view === "pivot" || view === "graph") && node.attrs.role === "measure" ? (
+        <SegmentedControl size="sm" label="Added up as" value={text("aggregate") || "sum"} options={AGGREGATES} onChange={(aggregate) => onChange({ aggregate })} />
+      ) : null}
+      {field && (view === "pivot" || view === "graph") && node.attrs.role !== "measure" && ["date", "datetime"].includes(field.type) ? (
+        <Labelled label="By">
+          <Select value={text("interval") || "month"} options={INTERVALS} onChange={(interval) => interval && onChange({ interval })} />
+        </Labelled>
+      ) : null}
+      {props.lines}
       {/* a button made here says on which records it is there */}
-      {(view === "search" || set.does ? [] : CONDITIONS).filter((one) => one.name === "invisible" || (view === "form" && field && !field.readonly)).map((one) => (
+      {(WHOLE.has(view) || set.does ? [] : CONDITIONS).filter((one) => one.name === "invisible" || (view === "form" && field && !field.readonly)).map((one) => (
         <ConditionInput
           key={one.name}
           label={one.label}

@@ -9,6 +9,7 @@ import {
   Field as Labelled,
   GripIcon,
   PlusIcon,
+  SegmentedControl,
   Select,
   Switch,
   TagInput,
@@ -257,7 +258,11 @@ interface NewMenu {
   model?: string;
   domain?: unknown[];
   rules?: unknown;
+  /** A new dashboard about the records, in place of a list of them. */
+  dashboard?: boolean;
 }
+
+const OPENS = [{ value: "records", label: "The records" }, { value: "dashboard", label: "A new dashboard" }];
 
 function NewMenuDialog({ models, under, onAdd, onClose }: { models: [string, string][]; under: string; onAdd: (menu: NewMenu) => void; onClose: () => void }) {
   const form = useId();
@@ -266,6 +271,7 @@ function NewMenuDialog({ models, under, onAdd, onClose }: { models: [string, str
   const [fields, setFields] = useState<Fields | null>(null);
   const [rules, setRules] = useState<CustomFilter | null>(null);
   const [choosing, setChoosing] = useState(false);
+  const [as, setAs] = useState("records");
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
     setFields(null);
@@ -282,7 +288,7 @@ function NewMenuDialog({ models, under, onAdd, onClose }: { models: [string, str
     event.preventDefault();
     event.stopPropagation();
     if (!name.trim()) return setError("Give the menu a name.");
-    onAdd({ name: name.trim(), opens: model ? name.trim() : null, ...(model ? { model, domain: rules && fields ? filterDomain(rules, fields) : [], rules: rules ?? undefined } : {}) });
+    onAdd({ name: name.trim(), opens: model ? name.trim() : null, ...(model ? { model, domain: rules && fields ? filterDomain(rules, fields) : [], rules: rules ?? undefined, ...(as === "dashboard" ? { dashboard: true } : {}) } : {}) });
   };
   return (
     <>
@@ -305,6 +311,8 @@ function NewMenuDialog({ models, under, onAdd, onClose }: { models: [string, str
           <Labelled label="Opens">
             <Select value={model} placeholder="Nothing: it holds other menus" options={options} onChange={setModel} />
           </Labelled>
+          {model ? <SegmentedControl label="Shown as" value={as} options={OPENS} onChange={setAs} /> : null}
+          {model && as === "dashboard" ? <p className="md-field-hint">It starts with one number. Open it and choose <em>Customize this screen</em> to fill it, with other records too.</p> : null}
           {model ? (
             <p className="md-field-hint">
               {rules && fields ? `Records where ${filterLabel(rules, fields)}` : "All records"}{" "}

@@ -10,6 +10,14 @@
   flex-direction: column;
   gap: 14px;
 }
+/* a drawing board under the screen that is being customized, so it does not look like the screen in use */
+.md-main:has(.md-studio) {
+  background-image:
+    radial-gradient(circle, var(--md-line-strong) 1px, transparent 1.4px),
+    linear-gradient(color-mix(in srgb, var(--md-accent) 60%, transparent) 0 0);
+  background-size: 18px 18px, auto;
+  background-attachment: local, scroll;
+}
 .md-studio-off {
   margin-bottom: 12px;
 }
@@ -37,6 +45,9 @@
 }
 .md-studio-canvas {
   min-width: 0;
+  border-radius: var(--md-radius-lg);
+  background: var(--md-paper);
+  box-shadow: 0 0 0 9px var(--md-paper); /* a sheet on the board, without moving what is on it */
 }
 .md-studio-panel {
   position: sticky;
@@ -98,13 +109,42 @@
   gap: 8px;
   margin-bottom: 12px;
 }
-.md-studio-order > :first-child {
+.md-studio-order > :first-child,
+.md-studio-order > .md-field {
   align-self: stretch;
 }
 .md-studio-newfield {
   display: flex;
   flex-direction: column;
   gap: 14px;
+}
+.md-studio-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.md-studio-shared {
+  margin: 0;
+}
+.md-studio-shared,
+.md-studio-trail {
+  align-self: flex-start;
+  margin: 0 -9px 4px;
+  padding: 4px 12px;
+  border-radius: var(--md-radius-lg);
+  background: var(--md-paper);
+}
+/* the way back from the view of some lines to the form */
+.md-studio-trail {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: var(--md-text-sm);
+}
+.md-studio-trail span::before {
+  margin-right: 8px;
+  color: var(--md-subtle);
+  content: "›";
 }
 /* the values a button sets: a field and its way out */
 .md-studio-values {

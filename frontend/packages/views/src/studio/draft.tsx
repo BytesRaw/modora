@@ -2,14 +2,14 @@
 /** What every editor of the studio shares (ARCHITECTURE §6.6): the draft of a view (steps of
  * operations the server shows with `preview` and keeps with `apply`), and its toolbar. */
 
-import { type ArchNode, call, type Fields } from "@modora/core";
+import { type ArchNode, call, type Fields, viewsShowing } from "@modora/core";
 import { Button, UndoIcon, useConfirm, useToast, ViewSkeleton } from "@modora/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { type ReactNode, useEffect, useRef, useState } from "react";
-import { keyOf, type Item, type Operation } from "./layout";
+import { inPlace, type Item, keyOf, type Operation } from "./layout";
 import type { Settings } from "./settings";
 
-export type ViewType = "form" | "list" | "kanban" | "search";
+export type ViewType = "form" | "list" | "kanban" | "search" | "calendar" | "pivot" | "graph" | "dashboard";
 
 export interface Draft {
   arch: ArchNode;
@@ -25,6 +25,8 @@ export interface Loaded extends Draft {
   fields: Fields;
   custom: boolean;
   relations: [string, string][];
+  /** The fields of forms that show their lines with this view. */
+  lines: string[];
 }
 
 /** Fields nobody puts on a screen. */
@@ -144,7 +146,8 @@ export function useDraft({ model, type, viewId, what, loaded, onLoaded, onClose 
       onLoaded(next);
       setDraft(next);
       keep([]);
-      client.invalidateQueries({ queryKey: ["views", model] });
+      client.invalidateQueries(viewsShowing(model));
+      client.invalidateQueries({ queryKey: ["action"] }); // the views it offers
       setSaid(done);
       return true;
     } catch (err) {
@@ -185,7 +188,8 @@ export function useDraft({ model, type, viewId, what, loaded, onLoaded, onClose 
       for (const one of draft.operations) {
         if (one.op === "change" && keyOf(one.item) === key) return one.set;
         if (one.op === "add") {
-          const find = (node: ArchNode): ArchNode | null => (`${node.tag}:${node.attrs.name ?? ""}` === key ? node : (node.children.map(find).find(Boolean) ?? null));
+          const place = one.target.in;
+          const find = (node: ArchNode): ArchNode | null => (keyOf(inPlace({ tag: node.tag, name: node.attrs.name as string | undefined }, place)) === key ? node : (node.children.map(find).find(Boolean) ?? null));
           const made = find(one.node);
           if (made) return made.attrs;
         }
@@ -194,6 +198,16 @@ export function useDraft({ model, type, viewId, what, loaded, onLoaded, onClose 
     },
     isChanged: (item) => draft.operations.some((one) => (one.op === "change" || one.op === "move") && keyOf(one.item) === keyOf(item)),
   };
+}
+
+/** The way back from a view inside the one that is edited; its beginning shows when it opens. */
+export function StudioTrail({ children }: { children: ReactNode }) {
+  const trail = useRef<HTMLElement>(null);
+  useEffect(() => {
+    // in braces: some browsers answer with a promise, which is no way to clean up
+    trail.current?.scrollIntoView?.({ block: "center" });
+  }, []);
+  return <nav ref={trail} className="md-studio-trail" aria-label="Where you are">{children}</nav>;
 }
 
 /** The bar above an editor, and what the server refused or switched off. */
@@ -219,6 +233,11 @@ export function StudioTop({ title, what, studio, onOriginal, children }: { title
       </div>
       <p className="md-visually-hidden" role="status">{studio.said}</p>
       {studio.notice ? <div className="md-error" role="alert">{studio.notice}</div> : null}
+      {loaded.lines.length ? (
+        <p className="md-field-hint md-studio-shared">
+          This {what} also shows the lines of {loaded.lines.join(", ")}. What you change here changes there too.
+        </p>
+      ) : null}
       {loaded.broken.length ? (
         <div className="md-notice" role="status">
           {one ? "One earlier change no longer fits" : `${loaded.broken.length} earlier changes no longer fit`} this {what} and {one ? "is" : "are"} off:{" "}

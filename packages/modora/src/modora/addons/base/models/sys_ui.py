@@ -67,6 +67,10 @@ class SysAction(models.Model):
     res_model = fields.Selection(_models, string="Model", help="The model whose records a window "
                                  "action opens, a server action changes or a report prints.")  # fmt: skip
     view_mode = fields.Char(default="list,form", help="View types, comma-separated.")
+    view_id = fields.Many2one(
+        "sys.view", "View", ondelete="set null",
+        help="The view of the action's first type, for models with several (empty: the first).",
+    )  # fmt: skip
     domain = fields.Json(
         help="Domain applied to the records shown: a list, or an expression text that may use "
         "active_id (the record the action was opened from) and uid."
@@ -127,6 +131,18 @@ class SysAction(models.Model):
                     f"Action {action.name}: the path {path!r} must start with a lowercase letter "
                     "and hold only lowercase letters, digits, - and _; it cannot be "
                     f"action-<number> or one of {', '.join(sorted(RESERVED_PATHS))}."
+                )
+
+    @api.constrains("view_id", "view_mode", "res_model")
+    def _check_view(self) -> None:
+        for action in self:
+            shown = action.view_id
+            first = (action.view_mode or "").split(",")[0].strip()
+            if shown and (shown.model, shown.type, shown.mode) != (
+                action.res_model, first, "primary"
+            ):  # fmt: skip
+                raise ValidationError(
+                    f"Action {action.name}: {shown.name} is no {first} view of its records."
                 )
 
     @api.constrains("type", "res_model", "url", "method", "report", "tag", "step_ids",
@@ -199,7 +215,7 @@ class SysAction(models.Model):
         if not action:
             raise MissingError(f"Action {ref} not found.")
         fields_ = ["name", "type", "res_model", "view_mode", "domain", "context", "target",
-                   "url", "method", "help", "path", "report", "tag"]  # fmt: skip
+                   "url", "method", "help", "path", "report", "tag", "view_id"]  # fmt: skip
         values = action.read(fields_)[0]
         about = action._about() if values["type"] != "server" else None
         if about and about in self.env.registry and (action.condition or action.from_model):
@@ -401,7 +417,7 @@ class SysAction(models.Model):
         return {"id": 0, "name": cls._description or name, "type": "window", "res_model": name,
                 "view_mode": "list,form", "domain": None, "context": {}, "target": "current",
                 "url": None, "method": None, "help": None, "path": f"model-{name}",
-                "report": None, "tag": None}  # fmt: skip
+                "report": None, "tag": None, "view_id": None}  # fmt: skip
 
     @api.private
     def _open_record(self, model: str, res_id: int) -> dict[str, Any]:

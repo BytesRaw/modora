@@ -4,15 +4,19 @@
  * they make (`preview`) and keeps them, as one version, on *Save*. */
 
 import type { ArchNode, FieldInfo, Fields } from "@modora/core";
-import { Button, CloseIcon, EyeIcon, GripIcon, IconButton, PlusIcon, Tabs, TextInput } from "@modora/ui";
+import { Button, CloseIcon, EyeIcon, GripIcon, IconButton, PlusIcon, Tabs, TextInput, ViewSkeleton } from "@modora/ui";
+import { showsLines } from "@modora/fields";
 import { Component, type DragEvent, type KeyboardEvent, type ReactNode, useMemo, useRef, useState } from "react";
+import { fieldNodes } from "../arch";
 import { labelled } from "../custom-filter";
 import { Field } from "../field";
 import { useFormRecord } from "../record";
-import { type EditorProps, HIDDEN_FIELDS, LoadStudio, StudioTop, useDraft } from "./draft";
-import { everyPlaced, freshName, holdsGroups, insertion, type Item, keyOf, layoutOf, newNode, type Operation, type Part, type Placed, placeAt, type Position, stepFrom } from "./layout";
+import { type EditorProps, HIDDEN_FIELDS, LoadStudio, StudioTop, type StudioDraft, StudioTrail, useDraft } from "./draft";
+import { everyPlaced, freshName, holdsGroups, inPlace, insertion, type Item, keyOf, layoutOf, newNode, type Operation, type Part, type Placed, placeAt, type Position, stepFrom } from "./layout";
 import { ButtonDialog } from "./button";
+import { LINE_VIEW_NAMES, LinesSettings, type LineType, useLineViews } from "./lines";
 import { NewFieldDialog } from "./new-field";
+import ScreenStudio, { ScreenParts } from "./screen-studio";
 import { KIND_NAMES, PartSettings } from "./settings";
 
 export interface FormStudioProps {
@@ -39,16 +43,144 @@ class Guard extends Component<{ children: ReactNode; fallback: ReactNode }, { fa
   }
 }
 
+/** A shared view that is changed where it is, from a field that shows its lines with it. */
+interface Elsewhere {
+  model: string;
+  type: LineType;
+  viewId: number | null;
+}
+
 export default function FormStudio(props: FormStudioProps) {
+  const [elsewhere, setElsewhere] = useState<Elsewhere | null>(null);
+  if (elsewhere) {
+    const back = () => setElsewhere(null);
+    const { model, type, viewId } = elsewhere;
+    return type === "form" ? (
+      <FormStudio key={model} {...props} model={model} viewId={viewId} recordId={null} context={NOTHING} onClose={back} />
+    ) : (
+      <ScreenStudio model={model} type={type} viewIds={{ list: null, kanban: null, search: null, [type]: viewId }} models={props.models} domain={NONE} context={NOTHING} scope={{ context: NOTHING }} onClose={back} />
+    );
+  }
   return (
     <LoadStudio model={props.model} type="form" viewId={props.viewId} onClose={props.onClose}>
-      {(editor) => <Editor {...props} {...editor} />}
+      {(editor) => <Editor {...props} {...editor} onElsewhere={setElsewhere} />}
     </LoadStudio>
   );
 }
 
-function Editor({ model, viewId, recordId, models, context, onClose, loaded, onLoaded }: FormStudioProps & EditorProps) {
+const NOTHING = {};
+const NONE: unknown[] = [];
+
+/** A view of the lines of a field, held in place by the one before it. */
+interface Level {
+  field: string;
+  type: LineType;
+  model: string;
+  label: string;
+  /** The lines of the record shown. */
+  ids: number[];
+}
+
+/** The view at the end of `levels` and those that are there: an undo may have taken one. */
+function reach(arch: ArchNode, levels: Level[]): { arch: ArchNode; levels: Level[] } {
+  let at = arch;
+  for (const [index, { field, type }] of levels.entries()) {
+    const next = fieldNodes(at).find((node) => node.attrs.name === field)?.children.find((child) => child.tag === type);
+    if (!next) return { arch: at, levels: levels.slice(0, index) };
+    at = next;
+  }
+  return { arch: at, levels };
+}
+
+/** The form, and the views of lines in it, in one draft. */
+function Editor({ model, viewId, recordId, models, context, onClose, loaded, onLoaded, onElsewhere }: FormStudioProps & EditorProps & { onElsewhere: (view: Elsewhere) => void }) {
   const studio = useDraft({ model, type: "form", viewId, what: "form", loaded, onLoaded, onClose });
+  const [wanted, setLevels] = useState<Level[]>([]);
+  const { arch, levels } = useMemo(() => reach(studio.draft.arch, wanted), [studio.draft.arch, wanted]);
+  const level = levels.at(-1);
+  const place = levels.map(({ field, type }) => `${field}/${type}`).join("/") || undefined;
+  const lines = useLineViews(level?.model ?? null);
+  const known = level ? lines.data : loaded;
+  const shared = {
+    studio,
+    arch,
+    place,
+    onInside: (next: Level) => setLevels([...levels, next]),
+    onElsewhere: (view: Elsewhere) => void studio.mayLeave().then((yes) => yes && onElsewhere(view)),
+    relations: loaded.relations,
+    models,
+  };
+  return (
+    <div className="md-studio">
+      <StudioTop title="Customize this form" what="form" studio={studio} onOriginal={() => setLevels([])} />
+      {level ? (
+        <StudioTrail key={place}>
+          <button type="button" className="md-link" onClick={() => setLevels([])}>The form</button>
+          {levels.map((one, index) => (
+            <span key={`${one.field}/${one.type}`}>
+              {index < levels.length - 1 ? (
+                <button type="button" className="md-link" onClick={() => setLevels(levels.slice(0, index + 1))}>{levelName(one)}</button>
+              ) : (
+                <strong>{levelName(one)}</strong>
+              )}
+            </span>
+          ))}
+        </StudioTrail>
+      ) : null}
+      {!known ? (
+        <ViewSkeleton kind="form" />
+      ) : level && level.type !== "form" ? (
+        <ScreenParts
+          key={place}
+          {...shared}
+          editing={level.type}
+          model={level.model}
+          fields={known.fields}
+          custom={known.custom}
+          domain={level.ids.length ? [["id", "in", level.ids]] : NONE}
+          context={NOTHING}
+          scope={{ context: NOTHING }}
+          viewId={null}
+          onFields={() => void lines.refetch()}
+        />
+      ) : (
+        <FormParts
+          key={place ?? ""}
+          {...shared}
+          model={level?.model ?? model}
+          recordId={level ? (level.ids[0] ?? null) : recordId}
+          context={level ? NOTHING : context}
+          fields={known.fields}
+          custom={known.custom}
+          onFields={(fields) => (level ? void lines.refetch() : onLoaded({ ...loaded, fields }))}
+        />
+      )}
+    </div>
+  );
+}
+
+const levelName = (level: Level) => `${level.label}: ${LINE_VIEW_NAMES[level.type].toLowerCase()}`;
+
+interface FormPartsProps {
+  studio: StudioDraft;
+  arch: ArchNode;
+  /** Where the form is, when it is the one of a line. */
+  place?: string;
+  model: string;
+  recordId: number | null;
+  models: Record<string, Fields>;
+  context: Record<string, unknown>;
+  fields: Fields;
+  custom: boolean;
+  relations: [string, string][];
+  /** The model has a new field. */
+  onFields: (fields: Fields) => void;
+  onInside: (level: Level) => void;
+  onElsewhere: (view: Elsewhere) => void;
+}
+
+/** The parts of a form to choose and drag, and what can be added to it. */
+function FormParts({ studio, arch, place, model, recordId, models, context, fields, custom, relations, onFields, onInside, onElsewhere }: FormPartsProps) {
   const { draft, setNotice, setOf, isChanged } = studio;
   const [chosen, setPart] = useState<string | null>(null);
   // where new parts go: the part chosen last, while the panel shows what can be added
@@ -63,14 +195,13 @@ function Editor({ model, viewId, recordId, models, context, onClose, loaded, onL
   const [over, setOver] = useState<{ key: string; position: Position } | null>(null);
   const [tabs, setTabs] = useState<Record<string, string>>({});
   const canvas = useRef<HTMLDivElement>(null);
-  const { fields } = loaded;
 
-  const root = useMemo(() => layoutOf(draft.arch), [draft.arch]);
+  const root = useMemo(() => layoutOf(arch, place), [arch, place]);
   const parts = useMemo(() => everyPlaced(root), [root]);
   const byKey = useMemo(() => new Map(parts.flatMap((one) => (one.item ? [[keyOf(one.item), one] as const] : []))), [parts]);
   const selected = chosen ? (byKey.get(chosen) ?? null) : null;
   const beside = near ? (byKey.get(near) ?? null) : null;
-  const removed = draft.operations.flatMap((one) => (one.op === "remove" ? [one] : []));
+  const removed = draft.operations.flatMap((one) => (one.op === "remove" && one.item.in === place ? [one] : []));
   const taken = useMemo(() => {
     const names = parts.map((one) => String(one.node.attrs.name ?? ""));
     const walk = (node: ArchNode) => {
@@ -97,7 +228,7 @@ function Editor({ model, viewId, recordId, models, context, onClose, loaded, onL
   const add = (node: ArchNode, label: string, operations = insertion(root, beside, node, taken)) => {
     const name = node.attrs.name as string | undefined;
     const page = operations?.find((one) => "target" in one && node.tag === "page");
-    act(operations, `${label} added`, name ? `${node.tag}:${name}` : null).then((ok) => {
+    act(operations, `${label} added`, name ? keyOf(inPlace({ tag: node.tag, name }, place)) : null).then((ok) => {
       if (ok && page && name) setTabs((all) => ({ ...all, open: name }));
       if (!ok && !operations) setNotice("There is no place for this on the form. Add a group first.");
     });
@@ -173,7 +304,7 @@ function Editor({ model, viewId, recordId, models, context, onClose, loaded, onL
   });
 
   // ------------------------------------------------------------ the form
-  const record = useFormRecord({ model, id: recordId, arch: draft.arch, fields, models, context });
+  const record = useFormRecord({ model, id: recordId, arch, fields, models, context });
   /** The button that stands for a part: it chooses it, and takes the keys that move it. */
   const handle = (placed: Placed, label: string, className = "md-studio-handle") => {
     const { item } = placed;
@@ -368,6 +499,26 @@ function Editor({ model, viewId, recordId, models, context, onClose, loaded, onL
     }
   };
 
+  /** What a field with lines shows them with. */
+  const linesOf = (placed: Placed) => {
+    const { item, node } = placed;
+    const field = item?.tag === "field" ? fields[item.name ?? ""] : undefined;
+    if (!item || !field?.relation || !showsLines(node, field.type)) return null;
+    const { relation } = field;
+    const rows = record.values[item.name as string];
+    const ids = (Array.isArray(rows) ? rows : []).map((row: number | { id: number }) => (typeof row === "number" ? row : row.id)).filter(Boolean);
+    return (
+      <LinesSettings
+        node={node}
+        item={item}
+        model={relation}
+        studio={studio}
+        onInside={(type) => onInside({ field: item.name as string, type, model: relation, label: labelOf(item, node), ids: ids.slice(0, 80) })}
+        onElsewhere={(type, id) => onElsewhere({ model: relation, type, viewId: id })}
+      />
+    );
+  };
+
   // ------------------------------------------------------------ the panel
   const shown = useMemo(() => new Set(parts.filter((one) => one.node.tag === "field").map((one) => String(one.node.attrs.name))), [parts]);
   const available = useMemo(() => labelled(fields, (name) => !shown.has(name) && !HIDDEN_FIELDS.has(name)), [fields, shown]);
@@ -375,8 +526,7 @@ function Editor({ model, viewId, recordId, models, context, onClose, loaded, onL
   const matching = available.filter((one) => one.label.toLowerCase().includes(typed));
 
   return (
-    <div className="md-studio" onKeyDown={(event) => event.key === "Escape" && !event.defaultPrevented && setChosen(null)}>
-      <StudioTop title="Customize this form" what="form" studio={studio} onOriginal={() => setChosen(null)} />
+    <div className="md-contents" onKeyDown={(event) => event.key === "Escape" && !event.defaultPrevented && setChosen(null)}>
       <div className="md-studio-body">
         <div ref={canvas} className="md-studio-canvas" role="region" aria-label="The form" data-dragging={dragged ? "" : undefined} onClick={() => setChosen(null)}>
           {root.children.map(render)}
@@ -406,6 +556,7 @@ function Editor({ model, viewId, recordId, models, context, onClose, loaded, onL
                 onRemove={() => remove(selected)}
                 onStep={(delta) => step(selected, delta)}
                 canStep={(delta) => stepFrom(root, selected, delta) !== null}
+                lines={linesOf(selected)}
               />
             </>
           ) : (
@@ -422,15 +573,17 @@ function Editor({ model, viewId, recordId, models, context, onClose, loaded, onL
                     <PlusIcon size={14} /> {KIND_NAMES[tag]}
                   </button>
                 ))}
-                <button type="button" className="md-studio-chip" disabled={!loaded.custom} title={loaded.custom ? undefined : "These records take no new fields"} onClick={() => setMaking("field")}>
+                <button type="button" className="md-studio-chip" disabled={!custom} title={custom ? undefined : "These records take no new fields"} onClick={() => setMaking("field")}>
                   <PlusIcon size={14} /> New field…
                 </button>
                 <button type="button" className="md-studio-chip" onClick={() => setMaking("button")}>
                   <PlusIcon size={14} /> Button…
                 </button>
-                <button type="button" className="md-studio-chip" onClick={() => setMaking("stat_button")}>
-                  <PlusIcon size={14} /> Counter…
-                </button>
+                {place ? null : (
+                  <button type="button" className="md-studio-chip" onClick={() => setMaking("stat_button")}>
+                    <PlusIcon size={14} /> Counter…
+                  </button>
+                )}
               </div>
               <h3>Fields not on the form</h3>
               {available.length > 8 ? <TextInput aria-label="Find a field" placeholder="Find a field" block value={text} onChange={(event) => setText(event.target.value)} /> : null}
@@ -481,11 +634,11 @@ function Editor({ model, viewId, recordId, models, context, onClose, loaded, onL
       {making === "field" ? (
         <NewFieldDialog
           model={model}
-          relations={loaded.relations}
+          relations={relations}
           onClose={() => setMaking(null)}
           onMade={(name, next) => {
             setMaking(null);
-            onLoaded({ ...loaded, fields: next });
+            onFields(next);
             add(newNode("field", { name }), next[name]?.string ?? name);
           }}
         />

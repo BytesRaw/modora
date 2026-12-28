@@ -41,7 +41,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from starlette.applications import Starlette
 from starlette.concurrency import run_in_threadpool
 from starlette.datastructures import FormData
-from starlette.requests import HTTPConnection
+from starlette.requests import ClientDisconnect, HTTPConnection
 from starlette.requests import Request as StarletteRequest
 from starlette.responses import HTMLResponse, PlainTextResponse, Response
 from starlette.routing import Route, WebSocketRoute
@@ -426,6 +426,9 @@ class Server:
                 resolved = await run_in_threadpool(self._resolve, http)
             db, registry, endpoint, path_params = resolved
             body, form = await self._read_input(http, endpoint)
+        except ClientDisconnect:  # a phone without network: nothing failed here, nobody reads this
+            _logger.info("%s %s: the client left while sending", http.method, http.url.path)
+            return Response(status_code=400), None
         except Exception as exc:
             return self._error_response(exc, endpoint, http), None
         try:

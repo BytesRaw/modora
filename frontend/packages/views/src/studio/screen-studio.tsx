@@ -1,28 +1,35 @@
 // SPDX-License-Identifier: Apache-2.0
-/** *Customize* on a list or a board (ARCHITECTURE §6.6): the columns or the card, and the
- * search above it, each in its own draft. The screen itself shows what they make. */
+/** *Customize* on every view but forms (ARCHITECTURE §6.6): the columns, the card, the dates,
+ * groupings or tiles, and the search above it, each in its own draft. The screen itself shows
+ * what they make. Beside a list, other views of its records are added. */
 
-import type { ArchNode, Fields } from "@modora/core";
+import { type ArchNode, call, type Fields, ScreenMemoryContext } from "@modora/core";
 import type { Scope } from "@modora/expr";
-import { Button, CloseIcon, Field as Labelled, GripIcon, IconButton, PlusIcon, SegmentedControl, Select, TextInput } from "@modora/ui";
-import { type DragEvent, type KeyboardEvent, type ReactNode, useMemo, useRef, useState } from "react";
+import { Button, CloseIcon, Field as Labelled, GripIcon, IconButton, PlusIcon, SegmentedControl, Select, Switch, TextInput, ViewSkeleton } from "@modora/ui";
+import { useQueries } from "@tanstack/react-query";
+import { type DragEvent, type KeyboardEvent, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { CalendarView } from "../calendar";
 import { type CustomFilter, CustomFilterDialog, filterDomain, filterLabel, labelled } from "../custom-filter";
+import { DashboardView } from "../dashboard";
+import { GraphView } from "../graph";
 import { KanbanView } from "../kanban";
 import { ListView } from "../list";
+import { PivotView } from "../pivot";
 import { SearchView } from "../search";
-import { type EditorProps, HIDDEN_FIELDS, LoadStudio, StudioTop, useDraft } from "./draft";
-import { ButtonDialog } from "./button";
-import { everyPlaced, freshName, type Item, keyOf, layoutOf, newNode, type Operation, type Placed, reorder } from "./layout";
+import { type EditorProps, HIDDEN_FIELDS, LoadStudio, StudioTop, type StudioDraft, StudioTrail, useDraft } from "./draft";
+import { ButtonDialog, useChoices } from "./button";
+import { everyPlaced, freshName, inPlace, type Item, keyOf, layoutOf, newNode, type Operation, type Placed, reorder } from "./layout";
 import { NewFieldDialog } from "./new-field";
-import { KIND_NAMES, PartSettings } from "./settings";
-
-export type ScreenType = "list" | "kanban" | "search";
+import { KIND_NAMES, PartSettings, type ScreenType } from "./settings";
+import { isMeasure, NewTileDialog, TILE_NAMES, TileSettings, type TileType } from "./tiles";
 
 export interface ScreenStudioProps {
   model: string;
   /** The view on the screen; for those the studio does not change, only the search is. */
   type: string;
-  viewIds: Record<ScreenType, number | null>;
+  viewIds: Partial<Record<ScreenType, number | null>>;
+  /** The types of views that the screen offers. */
+  types?: string[];
   models: Record<string, Fields>;
   domain: unknown[];
   context: Record<string, unknown>;
@@ -30,7 +37,10 @@ export interface ScreenStudioProps {
   onClose: () => void;
 }
 
-const WHAT: Record<ScreenType, string> = { list: "list", kanban: "board", search: "search" };
+const WHAT: Record<ScreenType, string> = { list: "list", kanban: "board", search: "search", calendar: "calendar", pivot: "pivot table", graph: "chart", dashboard: "dashboard" };
+const PART: Record<ScreenType, string> = { list: "Columns", kanban: "Card", search: "Search", calendar: "Calendar", pivot: "Pivot table", graph: "Chart", dashboard: "Dashboard" };
+/** The views that can be added beside a list, in words. */
+const MORE: [ScreenType, string][] = [["kanban", "A board"], ["calendar", "A calendar"], ["pivot", "A pivot table"], ["graph", "A chart"]];
 const NO_ACCESS = { create: false, write: false, unlink: false };
 const NOT_SHOWN = new Set(["json", "html", "binary"]);
 const nothing = () => {};
@@ -38,6 +48,8 @@ const nothing = () => {};
 interface Section {
   title: string;
   tags: string[];
+  /** Of the fields of a pivot or chart: those with this role. */
+  role?: string;
 }
 
 const SECTIONS: Record<ScreenType, Section[]> = {
@@ -48,11 +60,30 @@ const SECTIONS: Record<ScreenType, Section[]> = {
     { title: "Filters", tags: ["filter", "separator"] },
     { title: "Groupings", tags: ["group_by"] },
   ],
+  calendar: [{ title: "On each entry", tags: ["field"] }],
+  pivot: [
+    { title: "Rows", tags: ["field"], role: "row" },
+    { title: "Columns", tags: ["field"], role: "column" },
+    { title: "Numbers", tags: ["field"], role: "measure" },
+  ],
+  graph: [
+    { title: "Grouped by", tags: ["field"], role: "group" },
+    { title: "Numbers", tags: ["field"], role: "measure" },
+  ],
+  dashboard: [
+    { title: "Numbers", tags: ["kpi"] },
+    { title: "Charts and lists", tags: ["tile"] },
+  ],
 };
+/** The role of a field that names none. */
+const USUAL_ROLE: Partial<Record<ScreenType, string>> = { pivot: "row", graph: "group" };
+/** Views whose fields are chosen from a list of those not shown. */
+const SHOWS_FIELDS = new Set<ScreenType>(["list", "kanban", "calendar"]);
 
 export default function ScreenStudio(props: ScreenStudioProps) {
-  const own = props.type === "list" || props.type === "kanban" ? props.type : null;
+  const own = props.type !== "search" && props.type in WHAT ? (props.type as ScreenType) : null;
   const [editing, setEditing] = useState<ScreenType>(own ?? "search");
+  const choices = [...new Set([...(own ? [own] : []), editing, "search" as const])];
   return (
     <LoadStudio key={editing} model={props.model} type={editing} viewId={props.viewIds[editing] ?? null} onClose={props.onClose}>
       {(editor) => (
@@ -60,7 +91,7 @@ export default function ScreenStudio(props: ScreenStudioProps) {
           {...props}
           {...editor}
           editing={editing}
-          choices={own ? [{ value: own, label: own === "list" ? "Columns" : "Card" }, { value: "search", label: "Search" }] : null}
+          choices={own && own !== "dashboard" ? choices.map((value) => ({ value, label: PART[value] })) : null}
           onEdit={setEditing}
         />
       )}
@@ -74,20 +105,139 @@ interface EditingProps {
   onEdit: (type: ScreenType) => void;
 }
 
-function Editor({ model, viewIds, models, domain, context, scope, onClose, loaded, onLoaded, editing, choices, onEdit }: ScreenStudioProps & EditorProps & EditingProps) {
+function Editor({ model, viewIds, types, models, domain, context, scope, onClose, loaded, onLoaded, editing, choices, onEdit }: ScreenStudioProps & EditorProps & EditingProps) {
   const what = WHAT[editing];
   const studio = useDraft({ model, type: editing, viewId: viewIds[editing] ?? null, what, loaded, onLoaded, onClose });
+  const [started, setStarted] = useState(0);
+  // a view the screen does not offer yet was asked for: it is offered from now on
+  const isNew = types !== undefined && editing !== "search" && !types.includes(editing);
+  const asked = useRef(false);
+  useEffect(() => {
+    if (!isNew || asked.current) return;
+    asked.current = true;
+    if (!studio.setOf({ tag: editing }).offered) void studio.act([{ op: "change", item: { tag: editing }, set: { offered: true } }], `The ${what} is offered`);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const [tile, setTile] = useState<string | null>(null);
+  const holder = tile ? studio.draft.arch.children.find((one) => one.tag === "tile" && one.attrs.name === tile) : undefined;
+  const inner = holder?.children[0];
+  const tileFields = useFieldsOf(editing === "dashboard" ? studio.draft.arch.children.map((one) => (one.attrs.model as string | undefined) ?? model) : [], { ...models, [model]: loaded.fields });
+  if (holder && inner) {
+    const about = (holder.attrs.model as string | undefined) ?? model;
+    return (
+      <div className="md-studio">
+        <StudioTop title="Customize this dashboard" what="dashboard" studio={studio} onOriginal={() => setTile(null)} />
+        <StudioTrail>
+          <button type="button" className="md-link" onClick={() => setTile(null)}>The dashboard</button>
+          <span><strong>{holder.attrs.string as string}: {TILE_NAMES[inner.tag as TileType]}</strong></span>
+        </StudioTrail>
+        {tileFields[about] ? (
+          <ScreenParts
+            key={tile}
+            studio={studio}
+            arch={inner}
+            place={`tile:${tile}/${inner.tag}`}
+            editing={inner.tag as ScreenType}
+            model={about}
+            fields={tileFields[about]}
+            custom={false}
+            relations={loaded.relations}
+            models={tileFields}
+            domain={Array.isArray(holder.attrs.domain) ? holder.attrs.domain : NONE}
+            context={context}
+            scope={scope}
+            viewId={-1}
+            onFields={nothing}
+          />
+        ) : (
+          <ViewSkeleton kind="list" />
+        )}
+      </div>
+    );
+  }
+  return (
+    <div className="md-studio">
+      <StudioTop title={`Customize this ${choices ? WHAT[choices[0].value] : what}`} what={what} studio={studio} onOriginal={() => setStarted(started + 1)}>
+        {choices ? (
+          <SegmentedControl size="sm" label="What to customize" value={editing} options={choices} onChange={(next) => void studio.mayLeave().then((yes) => yes && onEdit(next))} />
+        ) : null}
+      </StudioTop>
+      <ScreenParts
+        key={started}
+        studio={studio}
+        arch={studio.draft.arch}
+        editing={editing}
+        model={model}
+        fields={loaded.fields}
+        custom={loaded.custom}
+        relations={loaded.relations}
+        models={tileFields}
+        domain={domain}
+        context={context}
+        scope={scope}
+        viewId={-1}
+        onFields={(fields) => onLoaded({ ...loaded, fields })}
+        offers={types !== undefined && MORE.some(([type]) => type === editing) && (isNew || "offered" in studio.setOf({ tag: editing }))}
+        more={types && (editing === "list" || editing === "kanban") ? MORE.filter(([type]) => !types.includes(type) && type !== editing) : undefined}
+        onMore={(type) => void studio.mayLeave().then((yes) => yes && onEdit(type))}
+        onTile={setTile}
+      />
+    </div>
+  );
+}
+
+const NONE: unknown[] = [];
+
+/** `known` with the fields of the other `models`, as they arrive. */
+function useFieldsOf(models: string[], known: Record<string, Fields>): Record<string, Fields> {
+  const missing = [...new Set(models)].filter((model) => !known[model]);
+  const found = useQueries({
+    queries: missing.map((model) => ({ queryKey: ["studio", "fields", model], queryFn: () => call<Fields>(model, "fields_get", {}), staleTime: 60_000 })),
+  });
+  return { ...known, ...Object.fromEntries(missing.flatMap((model, i) => (found[i]?.data ? [[model, found[i].data]] : []))) };
+}
+
+export interface ScreenPartsProps {
+  studio: StudioDraft;
+  /** The view that is changed. */
+  arch: ArchNode;
+  /** Where it is, when a field holds it: a view of its lines. */
+  place?: string;
+  editing: ScreenType;
+  model: string;
+  fields: Fields;
+  custom: boolean;
+  relations: [string, string][];
+  models: Record<string, Fields>;
+  /** The records shown as an example. */
+  domain: unknown[];
+  context: Record<string, unknown>;
+  scope: Scope;
+  viewId: number | null;
+  /** The model has a new field. */
+  onFields: (fields: Fields) => void;
+  /** Whether it says here that the view is offered beside the lists of its records. */
+  offers?: boolean;
+  /** Views the records do not have yet, to be added. */
+  more?: [ScreenType, string][];
+  onMore?: (type: ScreenType) => void;
+  /** Goes to the view in a tile of a dashboard. */
+  onTile?: (name: string) => void;
+}
+
+/** The view as it would be, and its parts in their order. */
+export function ScreenParts({ studio, arch, place, editing, model, fields, custom, relations, models, domain, context, scope, viewId, onFields, offers, more, onMore, onTile }: ScreenPartsProps) {
   const { draft, act } = studio;
-  const { fields } = loaded;
   const [chosen, setChosen] = useState<string | null>(null);
   const [dragged, setDragged] = useState<Placed | null>(null);
   const [over, setOver] = useState<{ key: string; position: "before" | "after" } | null>(null);
-  const [making, setMaking] = useState<"field" | "button" | null>(null);
+  const [making, setMaking] = useState<"field" | "button" | "kpi" | "tile" | null>(null);
   const [filtering, setFiltering] = useState<Placed | "new" | null>(null);
   const [text, setText] = useState("");
   const panel = useRef<HTMLElement>(null);
+  const choices = useChoices(model, editing === "dashboard");
 
-  const root = useMemo(() => layoutOf(draft.arch), [draft.arch]);
+  const root = useMemo(() => layoutOf(arch, place), [arch, place]);
   const parts = useMemo(() => everyPlaced(root).slice(1), [root]);
   const selected = parts.find((one) => one.item && keyOf(one.item) === chosen) ?? null;
   const all = useMemo(() => ({ ...models, [model]: fields }), [models, model, fields]);
@@ -98,14 +248,15 @@ function Editor({ model, viewIds, models, domain, context, scope, onClose, loade
     const name = item?.tag === "group_by" ? (node?.attrs.field as string) : item?.tag === "field" ? item.name : undefined;
     return (name && (fields[name]?.string ?? name)) || (KIND_NAMES[item?.tag ?? node?.tag ?? ""] ?? item?.name ?? "");
   };
-  const of = (section: Section) => parts.filter((one) => section.tags.includes(one.node.tag));
-  const sectionOf = (placed: Placed) => SECTIONS[editing].find((one) => one.tags.includes(placed.node.tag)) as Section;
+  const isIn = (section: Section, node: ArchNode) => section.tags.includes(node.tag) && (!section.role || (node.attrs.role ?? USUAL_ROLE[editing]) === section.role);
+  const of = (section: Section) => parts.filter((one) => isIn(section, one.node));
+  const sectionOf = (placed: Placed) => SECTIONS[editing].find((one) => isIn(one, placed.node)) as Section;
 
   // ------------------------------------------------------------ changes
   const addition = (node: ArchNode): Operation[] => {
     const same = parts.filter((one) => one.node.tag === node.tag && one.item);
     const last = same[same.length - 1];
-    const at = last?.item ? { target: last.item, position: "after" as const } : { target: { tag: editing }, position: "inside" as const };
+    const at = last?.item ? { target: last.item, position: "after" as const } : { target: inPlace({ tag: editing }, place), position: "inside" as const };
     return [{ op: "add", node, ...at }];
   };
   const add = (node: ArchNode, label: string) => void act(addition(node), `${label} added`);
@@ -197,9 +348,22 @@ function Editor({ model, viewIds, models, domain, context, scope, onClose, loade
   const groupable = useMemo(() => labelled(fields, (name, field) => field.groupable && name !== "id" && !placed.has(`group_by:${name}`)), [fields, placed]);
   const typed = text.trim().toLowerCase();
   const matching = available.filter((one) => one.label.toLowerCase().includes(typed));
-  const removed = draft.operations.flatMap((one) => (one.op === "remove" ? [one] : []));
-  const adding = (tag: string): ReactNode =>
-    tag === "filter" ? (
+  const removed = draft.operations.flatMap((one) => (one.op === "remove" && one.item.in === place ? [one] : []));
+  const ofRole = (role: string) => labelled(fields, (name, field) => name !== "id" && !placed.has(`field:${name}`) && (role === "measure" ? isMeasure(name, field) : field.groupable));
+  const adding = ({ tags: [tag], role, title }: Section): ReactNode =>
+    role ? (
+      <Select
+        aria-label={`Add to ${title.toLowerCase()}`}
+        value={null}
+        placeholder={role === "measure" ? "Add a number…" : "Add a grouping…"}
+        options={ofRole(role)}
+        onChange={(name) => name && add(newNode("field", { name, role }), fields[name]?.string ?? name)}
+      />
+    ) : tag === "kpi" || tag === "tile" ? (
+      <button type="button" className="md-studio-chip" onClick={() => setMaking(tag)}>
+        <PlusIcon size={14} /> {tag === "kpi" ? "New number…" : "New chart or list…"}
+      </button>
+    ) : tag === "filter" ? (
       <button type="button" className="md-studio-chip" onClick={() => setFiltering("new")}>
         <PlusIcon size={14} /> New filter…
       </button>
@@ -214,31 +378,54 @@ function Editor({ model, viewIds, models, domain, context, scope, onClose, loade
     ) : null;
 
   // ------------------------------------------------------------ the screen
-  const limited: ArchNode = { ...draft.arch, attrs: { ...draft.arch.attrs, limit: 10 } };
-  const shown = { model, fields, models: all, domain, context, access: NO_ACCESS, groupBy: [], viewId: -1, onOpen: nothing };
+  const limited: ArchNode = { ...arch, attrs: { ...arch.attrs, limit: 10 } };
+  const shown = { model, fields, models: all, domain, context, access: NO_ACCESS, groupBy: [], viewId, onOpen: nothing };
   const preview =
     editing === "list" ? (
-      <div inert><ListView key={String(draft.arch.attrs.default_order)} {...shown} arch={limited} /></div>
+      <div inert><ListView key={String(arch.attrs.default_order)} {...shown} arch={limited} /></div>
     ) : editing === "kanban" ? (
       <div inert><KanbanView {...shown} arch={limited} /></div>
+    ) : editing === "calendar" ? (
+      <div inert><CalendarView key={String(arch.attrs.date_start)} {...shown} arch={arch} onNew={nothing} /></div>
+    ) : editing === "pivot" ? (
+      <div inert><PivotView key={JSON.stringify(arch)} {...shown} arch={arch} title="Preview" onDrill={nothing} /></div>
+    ) : editing === "graph" ? (
+      <div inert><GraphView key={JSON.stringify(arch)} {...shown} arch={arch} title="Preview" onDrill={nothing} /></div>
+    ) : editing === "dashboard" ? (
+      <div inert><DashboardView {...shown} arch={arch} onDrill={nothing} onAction={nothing} /></div>
     ) : (
       <>
-        <SearchView key={JSON.stringify(draft.arch)} arch={draft.arch} fields={fields} scope={scope} onChange={nothing} />
+        <SearchView key={JSON.stringify(arch)} arch={arch} fields={fields} scope={scope} onChange={nothing} />
         <p className="md-field-hint">Open it to try the filters and groupings. Nothing is searched here.</p>
       </>
     );
 
-  const item: Item = { tag: editing };
-  const settings = draft.arch.attrs;
+  const inLines = place !== undefined && !place.startsWith("tile:");
+  const item: Item = inPlace({ tag: editing }, place);
+  /** What a number, chart or list of a dashboard is about. */
+  const tileOf = ({ node }: Placed) => {
+    if (!selected?.item || (node.tag !== "kpi" && node.tag !== "tile")) return null;
+    const about = (node.attrs.model as string | undefined) ?? model;
+    const chosenItem = selected.item;
+    return (
+      <TileSettings
+        node={node}
+        set={studio.setOf(chosenItem)}
+        about={choices.data?.models.find(([name]) => name === about)?.[1] ?? about}
+        fields={all[about] ?? {}}
+        onChange={(set) => change(chosenItem, set, labelOf(chosenItem, node))}
+        onInside={() => onTile?.(chosenItem.name as string)}
+      />
+    );
+  };
+  const settings = arch.attrs;
   return (
-    <div className="md-studio" onKeyDown={(event) => event.key === "Escape" && !event.defaultPrevented && setChosen(null)}>
-      <StudioTop title={`Customize this ${choices ? WHAT[choices[0].value] : what}`} what={what} studio={studio} onOriginal={() => setChosen(null)}>
-        {choices ? (
-          <SegmentedControl size="sm" label="What to customize" value={editing} options={choices} onChange={(next) => void studio.mayLeave().then((yes) => yes && onEdit(next))} />
-        ) : null}
-      </StudioTop>
+    <div className="md-contents" onKeyDown={(event) => event.key === "Escape" && !event.defaultPrevented && setChosen(null)}>
       <div className="md-studio-body">
-        <div className="md-studio-canvas" role="region" aria-label="Preview">{preview}</div>
+        <div className="md-studio-canvas" role="region" aria-label="Preview">
+          {/* it neither reads nor changes what the screen remembers */}
+          <ScreenMemoryContext.Provider value={null}>{preview}</ScreenMemoryContext.Provider>
+        </div>
         <aside ref={panel} className="md-studio-panel md-glass" aria-label="Parts and settings">
           {selected?.item ? (
             <>
@@ -256,6 +443,7 @@ function Editor({ model, viewIds, models, domain, context, scope, onClose, loade
                 set={studio.setOf(selected.item)}
                 written={draft.expressions[keyOf(selected.item)] ?? {}}
                 changed={studio.isChanged(selected.item)}
+                lines={tileOf(selected)}
                 label={labelOf(selected.item, selected.node)}
                 onChange={(set) => change(selected.item as Item, set, labelOf(selected.item, selected.node))}
                 onRules={selected.node.tag === "filter" ? () => setFiltering(selected) : undefined}
@@ -271,22 +459,39 @@ function Editor({ model, viewIds, models, domain, context, scope, onClose, loade
                 <section key={section.title} aria-label={section.title}>
                   {i ? <h3>{section.title}</h3> : <h2>{section.title}</h2>}
                   <ul className="md-studio-rows" aria-label={section.title}>{of(section).map(row)}</ul>
-                  {of(section).length ? null : <p className="md-field-hint">Nothing yet.</p>}
-                  {adding(section.tags[0])}
+                  {of(section).length ? null : <p className="md-field-hint">{section.role === "measure" ? "None: it counts the records." : "Nothing yet."}</p>}
+                  {adding(section)}
                 </section>
               ))}
-              {editing !== "search" ? (
+              {editing === "calendar" ? <CalendarInput fields={fields} attrs={settings} onChange={(set) => change(item, set, "The calendar")} /> : null}
+              {editing === "graph" ? <GraphInput attrs={settings} onChange={(set) => change(item, set, "The chart")} /> : null}
+              {offers ? (
+                <Switch label="Offered beside the list" checked={Boolean(studio.setOf(item).offered)} onChange={(on) => change(item, { offered: on || null }, "The offer")} />
+              ) : null}
+              {more?.length ? (
+                <section aria-label="Other views">
+                  <h3>Other views of these records</h3>
+                  <div className="md-studio-new">
+                    {more.map(([type, label]) => (
+                      <button key={type} type="button" className="md-studio-chip" onClick={() => onMore?.(type)}>
+                        <PlusIcon size={14} /> {label}…
+                      </button>
+                    ))}
+                  </div>
+                </section>
+              ) : null}
+              {SHOWS_FIELDS.has(editing) ? (
                 <>
-                  <h3>{editing === "list" ? "This list" : "This board"}</h3>
-                  <OrderInput fields={fields} value={String(settings.default_order ?? "")} onChange={(order) => change(item, { default_order: order }, "The order")} />
-                  {editing === "kanban" ? (
+                  {editing === "calendar" ? null : <h3>{editing === "list" ? "This list" : place ? "These cards" : "This board"}</h3>}
+                  {editing === "calendar" ? null : inLines ? <LinesInput list={editing === "list"} attrs={settings} onChange={(set) => change(item, set, "The lines")} /> : <OrderInput fields={fields} value={String(settings.default_order ?? "")} onChange={(order) => change(item, { default_order: order }, "The order")} />}
+                  {editing === "kanban" && !place ? (
                     <Labelled label="Columns by">
                       <Select value={(settings.default_group_by as string) || null} placeholder="As usual" options={labelled(fields, (name, field) => field.groupable && name !== "id")} onChange={(name) => change(item, { default_group_by: name }, "The columns")} />
                     </Labelled>
                   ) : null}
                   <h3>Fields not shown</h3>
                   <div className="md-studio-new">
-                    <button type="button" className="md-studio-chip" disabled={!loaded.custom} title={loaded.custom ? undefined : "These records take no new fields"} onClick={() => setMaking("field")}>
+                    <button type="button" className="md-studio-chip" disabled={!custom} title={custom ? undefined : "These records take no new fields"} onClick={() => setMaking("field")}>
                       <PlusIcon size={14} /> New field…
                     </button>
                   </div>
@@ -330,18 +535,30 @@ function Editor({ model, viewIds, models, domain, context, scope, onClose, loade
             // names of buttons that were removed are taken as well
             const names = draft.operations.flatMap((one) => (one.op === "add" ? [String(one.node.attrs.name ?? "")] : []));
             const name = freshName("button", [...names, ...parts.map((one) => String(one.node.attrs.name ?? ""))]);
-            void act(addition(newNode("button", { name, ...made })), `${made.string ?? ""} added`).then((ok) => ok && setChosen(`button:${name}`));
+            void act(addition(newNode("button", { name, ...made })), `${made.string ?? ""} added`).then((ok) => ok && setChosen(keyOf(inPlace({ tag: "button", name }, place))));
+          }}
+        />
+      ) : null}
+      {making === "kpi" || making === "tile" ? (
+        <NewTileDialog
+          model={model}
+          kind={making}
+          name={freshName(making, [...draft.operations.flatMap((one) => (one.op === "add" ? [String(one.node.attrs.name ?? "")] : [])), ...parts.map((one) => String(one.node.attrs.name ?? ""))])}
+          onClose={() => setMaking(null)}
+          onAdd={(node) => {
+            setMaking(null);
+            void act(addition(node), `${node.attrs.string} added`).then((ok) => ok && setChosen(keyOf({ tag: node.tag, name: node.attrs.name as string })));
           }}
         />
       ) : null}
       {making === "field" ? (
         <NewFieldDialog
           model={model}
-          relations={loaded.relations}
+          relations={relations}
           onClose={() => setMaking(null)}
           onMade={(name, next) => {
             setMaking(null);
-            onLoaded({ ...loaded, fields: next });
+            onFields(next);
             add(newNode("field", { name }), next[name]?.string ?? name);
           }}
         />
@@ -360,6 +577,63 @@ function Editor({ model, viewIds, models, domain, context, scope, onClose, loade
           }}
         />
       ) : null}
+    </div>
+  );
+}
+
+const CHARTS = [{ value: "bar", label: "Bars" }, { value: "line", label: "Lines" }, { value: "pie", label: "Pie" }];
+
+function GraphInput({ attrs, onChange }: { attrs: Record<string, unknown>; onChange: (set: Record<string, unknown>) => void }) {
+  return (
+    <div className="md-studio-order">
+      <h3>This chart</h3>
+      <SegmentedControl size="sm" label="Drawn as" value={(attrs.type as string) ?? "bar"} options={CHARTS} onChange={(type) => onChange({ type })} />
+      <Switch label="Stacked" checked={attrs.stacked !== false} onChange={(stacked) => onChange({ stacked })} />
+      <Switch label="Each adds to the one before" checked={attrs.cumulative === true} onChange={(cumulative) => onChange({ cumulative })} />
+    </div>
+  );
+}
+
+/** When the entries of a calendar are, and their colours. */
+function CalendarInput({ fields, attrs, onChange }: { fields: Fields; attrs: Record<string, unknown>; onChange: (set: Record<string, unknown>) => void }) {
+  const text = (name: string) => (attrs[name] as string | undefined) || null;
+  const start = text("date_start");
+  const type = start ? fields[start]?.type : undefined;
+  const pick = (types: string[]) => labelled(fields, (name, field) => field.store && types.includes(field.type) && name !== "id");
+  const stops = type ? pick([type]).filter((one) => one.value !== start) : [];
+  return (
+    <div className="md-studio-order">
+      <h3>This calendar</h3>
+      <Labelled label="Starts at">
+        <Select
+          value={start}
+          options={pick(["date", "datetime"])}
+          // the end is a day like the start, or a time like it
+          onChange={(name) => name && onChange(fields[name].type === type ? { date_start: name } : { date_start: name, date_stop: "", all_day: "" })}
+        />
+      </Labelled>
+      <Labelled label="Ends at">
+        <Select value={text("date_stop")} placeholder="Nothing: it is one moment" options={stops} onChange={(name) => onChange({ date_stop: name ?? "" })} />
+      </Labelled>
+      {type === "datetime" ? (
+        <Labelled label="All day when">
+          <Select value={text("all_day")} placeholder="Never" options={pick(["boolean"])} onChange={(name) => onChange({ all_day: name ?? "" })} />
+        </Labelled>
+      ) : null}
+      <Labelled label="Coloured by">
+        <Select value={text("color")} placeholder="Nothing" options={pick(["selection", "many2one"])} onChange={(name) => onChange({ color: name ?? "" })} />
+      </Labelled>
+    </div>
+  );
+}
+
+/** What may be done with the lines of a field where they are shown. */
+function LinesInput({ list, attrs, onChange }: { list: boolean; attrs: Record<string, unknown>; onChange: (set: Record<string, unknown>) => void }) {
+  return (
+    <div className="md-studio-order">
+      {list ? <Switch label="Changed in the list itself" checked={Boolean(attrs.editable)} onChange={(on) => onChange({ editable: on ? "bottom" : null })} /> : null}
+      <Switch label="Lines can be added" checked={attrs.create !== false} onChange={(on) => onChange({ create: on ? null : false })} />
+      <Switch label="Lines can be deleted" checked={attrs.delete !== false} onChange={(on) => onChange({ delete: on ? null : false })} />
     </div>
   );
 }

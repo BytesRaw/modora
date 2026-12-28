@@ -259,7 +259,9 @@ def _view_dashboard(self):
 ```
 
 Open it with an action whose `views` are `("dashboard",)`. An app whose first menu opens that
-action has the dashboard as its home.
+action has the dashboard as its home. Where a model has several, the action names one:
+`action(..., views=("dashboard",), view="library.loan_dashboard")`. Give each number and tile a
+`name`: the studio changes only those it can name.
 
 `ui.kpi(title, **attrs)` is one number: how many records there are, or an `aggregate` of a
 `measure`.

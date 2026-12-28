@@ -265,6 +265,7 @@ REVIEWED: dict[str, str] = {
     "addons/base/models/sys_session.py:SysApiKey.unlink": "audit log only; unlink is checked",
     "addons/studio/models/action.py:SysActionStudio.write": "after the ORM's own checks; only refuses to change what a button of the studio made",
     "addons/studio/models/customization.py:StudioCustomization.choices": "needs the group Customize screens; names of groups and actions only",
+    "addons/studio/models/customization.py:StudioCustomization.lines": "needs the group Customize screens; names of views, fields and actions only",
     "addons/studio/models/menu.py:StudioMenu.apply": "asks for the studio's group first",
     "addons/studio/models/menu.py:StudioMenu.load": "asks for the studio's group first",
     "addons/studio/models/customization.py:StudioCustomization.action_original": "needs the group Customize screens; changes only the studio's own rows and view",

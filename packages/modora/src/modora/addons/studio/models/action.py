@@ -6,11 +6,14 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any
 
+from modora.addons.base.models.sys_view import PLAIN
 from modora.addons.studio.actions import action_values
 from modora.exceptions import UserError
 from modora.orm import Command, api, fields, models
 
 MADE_BY_STUDIO = "studio_makes_actions"
+OFFERED = ("kanban", "calendar", "pivot", "graph")
+"""The types of views that the studio offers beside the lists and boards of a model."""
 
 
 class SysActionStudio(models.Model):
@@ -20,6 +23,32 @@ class SysActionStudio(models.Model):
                                        index=True, readonly=True, copy=False)  # fmt: skip
     button = fields.Char(readonly=True, copy=False)
     made_from = fields.Json(readonly=True, copy=False)
+
+    @api.readonly
+    def load_action(self, ref: int | str, active_id: int | None = None) -> dict[str, Any]:
+        """The action, with the views that were added to its records' lists and boards."""
+        parent: Any = super()
+        values = parent.load_action(ref, active_id)
+        if values["type"] != "window" or self.env.context.get(PLAIN):
+            return values
+        types = [part.strip() for part in (values["view_mode"] or "").split(",")]
+        if {"list", "kanban"} & set(types):
+            more = [type_ for type_ in self._more_views(values["res_model"]) if type_ not in types]
+            values["view_mode"] = ",".join([*types, *more])
+        return values
+
+    @api.model
+    @api.private
+    def _more_views(self, model: str) -> list[str]:
+        """The types of views that the studio offers for the records of ``model``."""
+        rows = self.env["studio.customization"].sudo().search_read(
+            [("model", "=", model), ("type", "in", list(OFFERED))], ["type", "operations"]
+        )  # fmt: skip
+        found = {
+            row["type"] for row in rows for one in row["operations"] or []
+            if one["op"] == "change" and one["set"].get("offered") and "in" not in one["item"]
+        }  # fmt: skip
+        return [type_ for type_ in OFFERED if type_ in found]
 
     @api.model
     @api.private

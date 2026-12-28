@@ -118,9 +118,18 @@ export function linkSubviews(description: ViewDescription): ViewDescription {
   return description;
 }
 
-export async function loadViews(model: string, types: string[]): Promise<ViewDescription> {
+/** The queries of view descriptions that show records of `model`: its own screens, and those of
+ * other models with its records as lines. */
+export const viewsShowing = (model: string) => ({
+  queryKey: ["views"],
+  predicate: ({ queryKey, state }: { queryKey: readonly unknown[]; state: { data: unknown } }) =>
+    queryKey[1] === model || model in ((state.data as ViewDescription | undefined)?.models ?? {}),
+});
+
+/** `ids`: the views to load where it is not the first of the type. */
+export async function loadViews(model: string, types: string[], ids: Record<string, number> = {}): Promise<ViewDescription> {
   const description = await call<ViewDescription>(model, "get_views", {
-    args: [types.map((type) => [null, type])],
+    args: [types.map((type) => [ids[type] ?? null, type])],
     together: true,
     ...(studioOff() ? { context: { without_customizations: true } } : {}),
   });

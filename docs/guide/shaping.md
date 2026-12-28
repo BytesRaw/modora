@@ -170,6 +170,19 @@ the meetings of a contact. Pressing it opens them. You choose what it counts fro
 exist, and rules if only some count. Everybody sees the number of records they may read, which is
 what the list then shows.
 
+### Lines
+
+A field that shows lines, such as the people of a company, has a section *Its lines* in its
+settings: whether they show as a list, as cards or both, and the view of each kind.
+
+- **Change…** opens the list, the cards or the form of a line, still in the same editor: add
+  columns, hide one when a line matches rules, say whether lines are changed in the list itself
+  and may be added or deleted. The path above the form leads back.
+- A view that says it is *shared* shows in other places too, and they are named. **Everywhere…**
+  changes it for all of them. **Change it here only…** gives this field a view of its own, which
+  starts as a copy; *As everywhere* takes that back.
+- Where a module offers several views, choose which one the field uses.
+
 ### Lists, boards and search
 
 The gear of a list or a board has two sides: its **Columns** (or the **Card**), and its
@@ -183,14 +196,68 @@ The gear of a list or a board has two sides: its **Columns** (or the **Card**), 
 - **Search**: the fields searched while one types, the filters and the groupings. *New filter…*
   asks for a name and rules, like a custom filter; everyone finds it in the search panel.
 
+### Calendars, pivot tables and charts
+
+Beside a list or board, *Other views of these records* adds what they do not have yet: a board, a
+calendar, a pivot table or a chart. Everyone then finds it in the switch at the top right, on
+every screen that lists these records. Each is changed with its own gear:
+
+- **Calendar**: the field an entry *starts at*, and if you like the one it ends at, its colours and
+  the fields on it. A field can also filter, at the side of the calendar.
+- **Pivot table**: the rows, the columns and the numbers.
+- **Chart**: bars, lines or a pie, what it is grouped by (dates by day, week, month, quarter or
+  year), and the number it draws.
+
+*Offered beside the list*, switched off, takes the view away again.
+
+### Dashboards
+
+*New menu…* (see below) makes a dashboard when you choose *A new dashboard*. It starts with one
+number. The gear on it adds others, and charts, pivot tables and lists, each about records of any
+kind:
+
+- *Which records* it counts: all, or only those matching rules.
+- A **number** is how many there are, or a field added up. Given a date field it is that of the
+  running week, month, quarter or year, and says how it compares with the one before.
+- A **chart or list** is one to four columns wide, and may be only of the last weeks or months.
+  *Change its chart…* opens it like any other chart.
+
+Everybody sees the numbers of the records *they* may read. A tile about records somebody may not
+read at all is not on their dashboard. Pressing a number or a title lists what is behind it.
+
 ### Menus
 
 Settings › Technical › **Arrange menus**, or the small gear at the foot of the menu, shows every
 menu of every app. Rename one, drag it (or use <kbd>Alt</kbd> and the arrow keys) to another
 place or below another menu, hide it, or show it only to some groups. *New menu…* opens the
-records of a model, all or only those matching rules; without a model it is a heading for others.
+records of a model, all or only those matching rules; without a model it is a heading for
+others. *A new dashboard* opens one of its own instead.
 
 Hiding a menu does not protect its records: who may see them is up to the access rules.
+
+### An example, from a bare form to a finished screen
+
+In the Contacts app, *Configuration › Industries* opens a list, and each industry has a form with
+three fields. This makes it a screen worth opening. Open an industry and press the gear.
+
+1. **How many contacts there are.** Press *Counter…*, choose *Contact (Industry)* under *Counts*,
+   give it the label "Contacts" and press *Add the counter*.
+2. **A look at the web.** *Close the settings* of the counter (the × beside them) and press
+   *Button…*. Write "Look it up" as its label, choose *Open a link* under *What it does*, enter
+   the *Address* `https://example.com/search?q={name}` and press *Add the button*.
+3. **A better label, in a better place.** Press the field *Full name* on the form, change its
+   *Label* to "Description" and press *Move down*.
+4. **Save.** Press *Save*: everyone has this form now. The counter says how many contacts the
+   industry has; press it to see them.
+5. **A column for the people of a company.** Open a company, press the gear, then the field
+   *Contacts* on the form. Under *Its lines*, press *Change…* beside *List*, press *Website* among
+   the *Fields not shown*, and *Save*.
+6. **An overview.** Press *Arrange the menus* at the foot of the menu, then *New menu…*: name it
+   "Overview", let it open *Contact*, choose *A new dashboard*, press *Add the menu* and *Save*.
+7. **Its numbers and charts.** Open the new menu and press the gear. *New chart or list…* with the
+   title "By industry", grouped by *Industry*, then *Add*, and *Save*.
+
+What you made is ready for [another database](#take-it-to-another-database).
 
 ### Saving
 
@@ -227,7 +294,8 @@ modora studio export our_customizations addons -d test
 modora module install our_customizations -d production --addons-path addons
 ```
 
-- **In it**: custom fields, changed screens with their buttons and counters, actions on records, automation rules and menus.
+- **In it**: custom fields, changed screens with their buttons, counters and lines, the views added
+  to records, dashboards, actions on records, automation rules and menus.
   Scripts only when you ask for them (`--scripts`), by members of *Write scripts*; in the other
   database they run only if its server allows scripts.
 - **Not in it**: records, access rules, the addresses and secrets of webhooks, and versions.
