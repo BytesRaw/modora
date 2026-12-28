@@ -34,7 +34,7 @@ COPY --from=uv /uv /usr/local/bin/uv
 WORKDIR /src
 COPY pyproject.toml uv.lock ./
 # the workspace members' project files: uv reads them to export the lock file
-COPY addons/ addons/
+COPY tests/addons/ tests/addons/
 COPY packages/modora/ packages/modora/
 COPY --from=web /src/packages/modora/src/modora/addons/web/static/dist/ \
      packages/modora/src/modora/addons/web/static/dist/

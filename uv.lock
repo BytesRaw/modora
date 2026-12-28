@@ -1074,7 +1074,7 @@ provides-extras = ["postgresql"]
 [[package]]
 name = "modora-crm-shop"
 version = "0.3.0"
-source = { editable = "addons/crm_shop" }
+source = { editable = "tests/addons/crm_shop" }
 dependencies = [
     { name = "modora" },
     { name = "modora-shop" },
@@ -1083,13 +1083,13 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "modora", editable = "packages/modora" },
-    { name = "modora-shop", editable = "addons/shop" },
+    { name = "modora-shop", editable = "tests/addons/shop" },
 ]
 
 [[package]]
 name = "modora-shop"
 version = "0.3.0"
-source = { editable = "addons/shop" }
+source = { editable = "tests/addons/shop" }
 dependencies = [
     { name = "modora" },
 ]
@@ -1100,7 +1100,7 @@ requires-dist = [{ name = "modora", editable = "packages/modora" }]
 [[package]]
 name = "modora-shop-discount"
 version = "0.3.0"
-source = { editable = "addons/shop_discount" }
+source = { editable = "tests/addons/shop_discount" }
 dependencies = [
     { name = "modora" },
     { name = "modora-shop" },
@@ -1109,13 +1109,13 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "modora", editable = "packages/modora" },
-    { name = "modora-shop", editable = "addons/shop" },
+    { name = "modora-shop", editable = "tests/addons/shop" },
 ]
 
 [[package]]
 name = "modora-widget-example"
 version = "0.3.0"
-source = { editable = "addons/widget_example" }
+source = { editable = "tests/addons/widget_example" }
 dependencies = [
     { name = "modora" },
 ]
@@ -1181,10 +1181,10 @@ bench = [
 dev = [
     { name = "httpx2", specifier = ">=2.16" },
     { name = "modora", editable = "packages/modora" },
-    { name = "modora-crm-shop", editable = "addons/crm_shop" },
-    { name = "modora-shop", editable = "addons/shop" },
-    { name = "modora-shop-discount", editable = "addons/shop_discount" },
-    { name = "modora-widget-example", editable = "addons/widget_example" },
+    { name = "modora-crm-shop", editable = "tests/addons/crm_shop" },
+    { name = "modora-shop", editable = "tests/addons/shop" },
+    { name = "modora-shop-discount", editable = "tests/addons/shop_discount" },
+    { name = "modora-widget-example", editable = "tests/addons/widget_example" },
     { name = "pre-commit", specifier = ">=4.0" },
     { name = "pyright", specifier = ">=1.1.390" },
     { name = "pytest", specifier = ">=8.3" },

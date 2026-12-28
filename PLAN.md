@@ -6,11 +6,11 @@
 
 ## Now
 
-0.3.0 is released (2026-12-28). Next is **P25**, the first phase of 0.4.0.
+0.3.0 is released (2026-12-28). **P25**, the first phase of 0.4.0, is in progress.
 
 | Release | Theme | Phases | Status |
 |---|---|---|---|
-| **0.4.0** | Sell and buy | P25 Platform · P26 Fields without code · P27 Catalogue · P28 Sales · P29 Purchasing · P30 Release | next |
+| **0.4.0** | Sell and buy | P25 Platform · P26 Fields without code · P27 Catalogue · P28 Sales · P29 Purchasing · P30 Release | P25 in progress |
 | **0.5.0** | Money | P31 Ledger · P32 Invoices and payments · P33 Reports and closing · P34 Countries and connections · P35 Release | |
 | **0.6.0** | Goods and the counter | P36 Inventory · P37 Connections of stock · P38 Point of sale · P39 Release | |
 | **0.7.0** | Online | P40 Portal · P41 Website · P42 Online shop · P43 Release | |
@@ -44,7 +44,7 @@ The order follows what depends on what: sales and purchasing need products and t
 ## Release 0.4.0: sell and buy
 
 ### P25: Platform
-- [ ] **P25.1 Example addons out of the way.** `shop`, `shop_discount` and `widget_example` become fixtures in a folder for tests; the guides and benchmarks move to the real apps as these arrive. `crm_shop` goes with P28.4. *Done when:* `addons/` holds no example app, and the tests and the check of upgrades from 0.2 and 0.3 still pass.
+- [x] **P25.1 Example addons out of the way.** `shop`, `shop_discount` and `widget_example` are fixtures in `tests/addons/`; the guides and benchmarks move to the real apps as these arrive (P27 to P29). `crm_shop` goes with P28.4. *Done when:* `addons/` holds no example app, and the tests and the check of upgrades from 0.2 and 0.3 still pass.
 - [ ] **P25.2 One server, many host names.** Today a database is found by host only when it is named like it (`dbfilter = ^%d$`). New: a table of host names and databases (`modora host add|remove|list`), several names per database with a main one for links in emails, in effect without a restart. *Done when:* an unknown host gets a 404 that names no database; neither header, `?db=` nor cookie leads out of a host's database; and the proxy can ask whether a host is known before it gets a certificate.
 - [ ] **P25.3 Jobs for every database.** `modora jobs` and `job_workers` serve one database today, so the others send no email and run no scheduled actions. They serve all that the server serves, in fair turns, and databases nobody uses give their memory and connections back. *Done when:* 50 databases on one server all run their jobs, a full queue in one does not delay another by more than a few seconds, and the memory of idle ones is measured.
 - [ ] **P25.4 `modora service`.** `install`, `uninstall`, `start`, `stop`, `status`, `logs` for the web server and the jobs: systemd on Linux, launchd on macOS, a service on Windows. `--print` shows the files without installing them. Runs as a user without special rights and starts again after a failure or a reboot. *Done when:* CI installs, restarts and removes it on all three systems, and the guide needs no unit written by hand.

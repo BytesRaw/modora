@@ -909,7 +909,7 @@ Every installed module's `static/dist/*.js` is loaded by the client at start; `r
 `@modora/web` resolve to the client's own copies. Views then use the widget by name:
 `ui.field("isbn", widget="isbn")`. A widget receives `value`, `onChange`, `readonly`,
 `required`, `record`, `field` (its description), `attrs` (the node's attributes) and `mode`
-(`form`, `list` or `kanban`). The `widget_example` module in the repository is a complete
+(`form`, `list` or `kanban`). `tests/addons/widget_example` in the repository is a complete
 example.
 
 The same module can put a panel beside the app tiles of the home screen, for example a

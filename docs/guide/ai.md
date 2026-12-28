@@ -354,7 +354,7 @@ the model's thinking off (llama.cpp: `llama-server --jinja --reasoning off`): a 
 takes minutes per task instead of a quarter of an hour.
 
 To add a task, add a `Task` to `tools/ai_eval_tasks.py` with its checks and its reference
-solution; `addons/tests/test_ai_evals.py` then proves that the tools can do it, that the checks
+solution; `tests/test_ai_evals.py` then proves that the tools can do it, that the checks
 accept the solution, and that an assistant that does nothing fails it.
 
 ## Ora on many records

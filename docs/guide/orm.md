@@ -609,7 +609,7 @@ new public method calls `sudo()` until it is listed with the reason it is safe, 
 `access_matrix.txt` (every model × group: operations, record rules and hidden fields) with the
 current rules, so any change to access shows in review. After a deliberate change, rewrite the
 snapshot with `MODORA_UPDATE_SNAPSHOTS=1 uv run pytest packages/modora/tests/addons/test_access_matrix.py`
-and commit it. `addons/tests/test_access_adversarial.py` makes a plain user try to read, write
+and commit it. `tests/test_access_adversarial.py` makes a plain user try to read, write
 and search outside their rights through RPC and REST.
 
 ## SQL

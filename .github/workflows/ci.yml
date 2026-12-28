@@ -79,7 +79,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        release: ["0.1.0", "0.2.0"]
+        release: ["0.1.0", "0.2.0", "0.3.0"]
     services:
       postgres:
         image: postgres:16
@@ -127,7 +127,7 @@ jobs:
           retention-days: 7
 
   wheel:
-    name: the wheels serve the web client and the example addons (no Node at runtime)
+    name: the wheels serve the web client and packaged addons (no Node at runtime)
     runs-on: ubuntu-latest
     needs: frontend
     steps:
@@ -140,7 +140,7 @@ jobs:
           name: web-client
           path: packages/modora/src/modora/addons/web/static/dist
       - run: uv build --package modora --wheel -o wheel
-      # the example addons' project folders are the addons: their wheels map them to
+      # the project folders in tests/addons are the addons: their wheels map them to
       # modora/addons/<name>/, which the editable installs of the test jobs never exercise
       - run: |
           for package in modora-shop modora-shop-discount modora-crm-shop modora-widget-example; do

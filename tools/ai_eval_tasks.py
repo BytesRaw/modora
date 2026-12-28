@@ -8,7 +8,7 @@ has a name, so a report says what went wrong, and a task passes when all of them
 
 Each task also carries a reference ``solution``: what a model that solves it does, as steps of
 :class:`modora.ai.FakeProvider`. ``--target reference`` plays them, which proves that the tools
-can do the task and that the checks accept a right answer; ``addons/tests/test_ai_evals.py``
+can do the task and that the checks accept a right answer; ``tests/test_ai_evals.py``
 runs that and, with a model that only says "I don't know.", that no task passes by itself.
 """
 

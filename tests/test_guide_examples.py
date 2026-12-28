@@ -35,7 +35,7 @@ from modora.orm import Environment, Registry
 from modora.tests import run_jobs
 from modora.tests.case import registry_provider
 
-DOCS = Path(__file__).parents[2] / "docs"
+DOCS = Path(__file__).parents[1] / "docs"
 GUIDES = ["guide/orm.md", "guide/modules.md", "guide/services.md", "guide/ai.md",
           "guide/discuss.md", "guide/crm.md", "guide/testing.md", "reference/ui.md",
           "deployment.md"]  # fmt: skip

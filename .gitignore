@@ -195,4 +195,4 @@ filestore/
 .modora/
 
 # Prebuilt widget modules of the example addons are written by hand and tracked
-!/addons/*/static/dist/
+!/tests/addons/*/static/dist/

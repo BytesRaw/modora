@@ -1,11 +1,11 @@
 # SPDX-License-Identifier: Apache-2.0
-"""P15.2, P24.1: a database of a released version upgrades to this checkout and loses nothing.
+"""P15.2, P24.1, P25.1: a database of a released version upgrades to this checkout and loses nothing.
 
-    uv run python tools/upgrade_check.py                       # from 0.2.0, SQLite
+    uv run python tools/upgrade_check.py                       # from 0.3.0, SQLite
     uv run python tools/upgrade_check.py --from 0.1.0
     uv run python tools/upgrade_check.py --pg-url postgresql://modora:modora@localhost/modora_test
 
-It installs the released package from PyPI (with the example addons of its tag) in an
+It installs the released package from PyPI (with the test addons of its tag) in an
 environment of its own, creates a database with contacts, messages, files and orders, upgrades
 it with this checkout's ``modora module upgrade``, and compares every record it wrote. From 0.2
 on, that is every column of every table, read from the database itself (``EXPECTED`` lists what an
@@ -27,11 +27,18 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-ADDONS = {"0.1.0": ("shop", "shop_discount"), "0.2.0": ("shop", "shop_discount", "crm_shop")}
+# the test addons of a release, from addons/ of its tag (tests/addons/ from 0.4 on)
+ADDONS = {
+    "0.1.0": ("shop", "shop_discount"),
+    "0.2.0": ("shop", "shop_discount", "crm_shop"),
+    "0.3.0": ("shop", "shop_discount", "crm_shop"),
+}
 MODULES = {
     "0.1.0": ("contact", "mail", "shop", "shop_discount"),
     "0.2.0": ("contact", "mail", "crm", "agenda", "discuss", "studio", "ai", "attribution",
               "discuss_ai", "shop", "shop_discount", "crm_shop"),
+    "0.3.0": ("contact", "mail", "crm", "agenda", "discuss", "studio", "ai", "attribution",
+              "discuss_ai", "discuss_agenda", "shop", "shop_discount", "crm_shop"),
 }  # fmt: skip
 
 FILL = """
@@ -317,7 +324,8 @@ def check(version: str, folder: Path, url: str) -> None:
         sys.exit("a model without records checks nothing")
 
     preview = checker.run(checker.new, "module", "upgrade", "--dry-run", "-d", url)
-    print(preview[preview.index("creates:") :].splitlines()[0])
+    print(next((line for line in preview.splitlines() if line.startswith("creates:")),
+               "creates: nothing"))  # fmt: skip
     if "drops: nothing" not in preview:
         sys.exit(f"the upgrade would delete data:\n{preview}")
     checker.run(checker.new, "module", "upgrade", "-d", url)
@@ -352,7 +360,7 @@ def check(version: str, folder: Path, url: str) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument(
-        "--from", dest="version", default="0.2.0", choices=MODULES, help="released version"
+        "--from", dest="version", default="0.3.0", choices=MODULES, help="released version"
     )
     parser.add_argument("--pg-url", help="a PostgreSQL database (default: a SQLite file)")
     options = parser.parse_args()

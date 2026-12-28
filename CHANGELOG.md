@@ -6,6 +6,11 @@ public APIs and a patch version (0.x.y) only fixes bugs.
 
 ## [Unreleased]
 
+### Changed
+- The example addons `shop`, `shop_discount`, `crm_shop` and `widget_example` moved from `addons/` to
+  `tests/addons/` of the repository (P25.1). They were never published; databases and modules of your
+  own are not affected.
+
 ## [0.3.0] - 2026-12-28
 
 Comfortable every day, on any screen and on more than one server: lines of a record as lists, boards

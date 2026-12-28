@@ -1,4 +1,5 @@
-# Workspace root: not a package itself. Packages live in packages/* and addons/*.
+# Workspace root: not a package itself. Packages live in packages/*, the addons of
+# the tests in tests/addons/*.
 [project]
 name = "modora-workspace"
 version = "0"
@@ -15,10 +16,9 @@ default-groups = ["dev", "pg", "web"]
 no-build-package = ["nodejs-wheel-binaries"]
 
 [tool.uv.workspace]
-members = ["packages/*", "addons/*"]
-# native code, built with maturin (needs Rust): not part of `uv sync`; addons/tests holds the
-# tests that use the example addons together, it is not a distribution
-exclude = ["packages/modora-speedups", "addons/tests"]
+members = ["packages/*", "tests/addons/*"]
+# native code, built with maturin (needs Rust): not part of `uv sync`
+exclude = ["packages/modora-speedups"]
 
 [tool.uv.sources]
 modora = { workspace = true }
@@ -30,10 +30,11 @@ modora-crm-shop = { workspace = true }
 [dependency-groups]
 dev = [
     "modora",
-    "modora-widget-example",  # example addon (addons/widget_example), used by the e2e tests
-    "modora-shop",            # reference app (addons/shop, PLAN P8)
-    "modora-shop-discount",   # its extension from a second module (addons/shop_discount)
-    "modora-crm-shop",        # quotations from the CRM's deals (addons/crm_shop)
+    # the addons of the tests (tests/addons/), packaged like those of third parties
+    "modora-widget-example",
+    "modora-shop",
+    "modora-shop-discount",
+    "modora-crm-shop",
     "pytest>=8.3",
     "pytest-xdist>=3.6",
     "pytest-cov>=6.0",
@@ -94,7 +95,7 @@ ignore = ["E501"]  # the formatter handles line length
 "**/tests/**" = ["S", "PERF", "PT011", "PT012", "PT018"]
 # addon tests are unittest classes (TransactionCase): self.assert* is their style
 "**/modora/addons/*/tests/**" = ["S", "PERF", "PT009", "PT027"]
-"addons/*/tests/**" = ["S", "PERF", "PT009", "PT027"]  # the example addons (addons/<name>/)
+"tests/addons/*/tests/**" = ["S", "PERF", "PT009", "PT027"]
 "tools/bench/**" = ["S", "PERF", "T20"]
 
 [tool.ruff.lint.isort]
@@ -106,9 +107,9 @@ quote-style = "double"
 # ---------------------------------------------------------------- pytest
 [tool.pytest.ini_options]
 minversion = "8.3"
-testpaths = ["packages", "addons"]
+testpaths = ["packages", "tests"]
 addopts = ["-ra", "--strict-markers", "--strict-config", "--import-mode=importlib"]
-# addon tests (addons/<name>/tests) import as modora.addons.<name>.tests (modora.tests.fixtures)
+# addon tests (<addon folder>/tests) import as modora.addons.<name>.tests (modora.tests.fixtures)
 consider_namespace_packages = true
 xfail_strict = true
 markers = [
@@ -121,7 +122,7 @@ filterwarnings = ["error::DeprecationWarning:modora.*"]
 
 # ---------------------------------------------------------------- pyright
 [tool.pyright]
-include = ["packages", "addons"]
+include = ["packages", "tests"]
 exclude = ["**/node_modules", "**/static/dist", "**/__pycache__", ".venv", "**/__manifest__.py",
            "packages/modora/hatch_build.py"]  # runs in the isolated build env (hatchling)
 pythonVersion = "3.13"

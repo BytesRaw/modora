@@ -18,7 +18,7 @@ from modora.addons.ai.models.provider import AiProvider
 from modora.ai import FakeProvider
 from modora.orm import Registry
 
-TOOLS = Path(__file__).parents[2] / "tools"
+TOOLS = Path(__file__).parents[1] / "tools"
 
 
 def _load(name: str) -> Any:

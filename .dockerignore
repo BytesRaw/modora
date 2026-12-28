@@ -4,7 +4,7 @@
 !pyproject.toml
 !uv.lock
 !packages/modora/
-!addons/*/pyproject.toml
+!tests/addons/*/pyproject.toml
 !frontend/
 !docker/modora.conf
 
