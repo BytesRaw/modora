@@ -113,7 +113,9 @@ test("two people talk in a room", async ({ browser }) => {
   await expect(said(demo, "are you coming?").locator(".md-mention-name")).toHaveText("@Administrator");
   await admin.getByRole("article", { name: `Demo User mentioned you in ${name}` }).getByRole("button", { name: "Open" }).click();
   await expect(said(admin, "are you coming?")).toBeVisible();
-  await expect(admin.getByRole("button", { name: /^Inbox(?!.*unread)/ })).toBeVisible(); // settled by reading
+  // settled by reading (other items may come meanwhile: a meeting of another test is about to begin)
+  const mention = [["summary", "=", `Demo User mentioned you in ${name}`]];
+  await expect.poll(async () => (await rpc(admin.request, "mail.inbox", "search_read", [mention, ["is_read"]])).map((item: { is_read: boolean }) => item.is_read)).toEqual([true]);
 
   // deleted for both
   await said(demo, "are you coming?").hover();
