@@ -126,8 +126,8 @@ def test_a_removed_field_added_again_takes_its_new_place() -> None:
 def test_only_what_the_studio_offers(wrong: Any) -> None:
     with pytest.raises(ValidationError):
         made(wrong)
-    with pytest.raises(ValidationError, match="does not change pivot"):
-        merge([], [change(f("name"), string="x")], "pivot")
+    with pytest.raises(ValidationError, match="does not change activity"):
+        merge([], [change(f("name"), string="x")], "activity")
 
 
 @pytest.mark.parametrize(

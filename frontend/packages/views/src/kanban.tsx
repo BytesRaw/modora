@@ -5,7 +5,7 @@
  * the lifted card follows the pointer and the target column is marked. A phone shows one column at
  * a time, the names of all above it, and moves cards from their menu too. */
 
-import { type Access, type ArchNode, call, type Fields, today, useKeptScroll, useSession, useUserSetting } from "@modora/core";
+import { type Access, type ArchNode, call, type Fields, type OnAction, today, useKeptScroll, useSession, useUserSetting } from "@modora/core";
 import { evalFlag, type Scope } from "@modora/expr";
 import { formatNumber, normalize } from "@modora/fields";
 import { Button, ChevronLeftIcon, ChevronRightIcon, cx, Menu, MoreIcon, PlusIcon, SkeletonCards, toneForState, usePhone, useToast } from "@modora/ui";
@@ -26,7 +26,7 @@ import { readSpec } from "./arch";
 import { Field } from "./field";
 import { boardColumns, type BoardColumn, columnKey } from "./kanban-data";
 import { QuickCreate } from "./quick-create";
-import { useRunning } from "./running";
+import { RowButton } from "./row-button";
 
 type Values = Record<string, any>;
 
@@ -45,45 +45,16 @@ export interface KanbanViewProps {
   /** The field a typed name goes to: cards are made in place. */
   recName?: string | null;
   onOpen: (id: number, ids: number[]) => void;
+  /** Opens the action a button of a card names or answers. */
+  onAction?: OnAction;
   /** Opens the form of a new record with these values. */
   onNew?: (values: Values) => void;
   /** Phones: what a new record of the column on the screen starts with. */
   onColumn?: (values: Values | null) => void;
 }
 
-/** A button of a card: it calls its method on the card's record, once at a time. */
-function CardButton({ node, record, props }: { node: ArchNode; record: Values; props: KanbanViewProps }) {
-  const client = useQueryClient();
-  const toast = useToast();
-  const { running, run } = useRunning<ArchNode>();
-  const press = async () => {
-    if (node.attrs.type === "action") return;
-    try {
-      await call(props.model, node.attrs.name, { ids: [record.id], context: props.context });
-      await client.invalidateQueries({ queryKey: ["records", props.model] });
-    } catch (err) {
-      toast.show({ message: err instanceof Error ? err.message : String(err), tone: "danger" });
-    }
-  };
-  return (
-    <Button
-      size="sm"
-      variant={/\bbtn-primary\b|\bmd-primary\b/.test(node.attrs.class ?? "") ? "primary" : "plain"}
-      className={node.attrs.class}
-      loading={running !== null}
-      onPointerDown={(event) => event.stopPropagation()}
-      onClick={(event) => {
-        event.stopPropagation();
-        void run(node, press);
-      }}
-    >
-      {node.attrs.string ?? node.attrs.name}
-    </Button>
-  );
-}
-
 function Card({ record, props, scope }: { record: Values; props: KanbanViewProps; scope: Scope }) {
-  return <CardLayout {...props} record={record} scope={scope} button={(node, key) => <CardButton key={key} node={node} record={record} props={props} />} />;
+  return <CardLayout {...props} record={record} scope={scope} button={(node, key) => <RowButton key={key} node={node} model={props.model} id={record.id} context={props.context} onAction={props.onAction} />} />;
 }
 
 /** What a card shows of a record: the layout of a kanban view. */

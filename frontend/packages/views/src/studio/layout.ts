@@ -103,7 +103,9 @@ export function placeAt(part: Part, target: Placed, position: Position, taken: I
   if (tag === "group") return AREAS.has(into) || (into === "group" && holdsGroups(holder)) ? put() : null;
   if (tag === "page") return into === "notebook" ? put() : null;
   if (tag === "notebook") return AREAS.has(into) ? put() : null;
-  if (tag === "button") return position !== "inside" && target.node.tag === "button" ? put() : null;
+  // a button: in the header, or on the form between its groups
+  if (tag === "button") return into === "header" || AREAS.has(into) ? put() : null;
+  if (tag === "stat_button") return into === "stat_buttons" ? put() : null;
   return null;
 }
 
@@ -121,7 +123,8 @@ export function stepFrom(root: Placed, placed: Placed, delta: -1 | 1): { target:
     };
     steps = stops(root);
   } else {
-    steps = (placed.parent?.children ?? []).filter((one) => one.item && (tag === "page" || tag === "button" ? one.node.tag === tag : true));
+    const alike = tag === "page" || tag === "stat_button" || placed.parent?.node.tag === "header";
+    steps = (placed.parent?.children ?? []).filter((one) => one.item && (!alike || one.node.tag === tag));
   }
   const target = steps[steps.indexOf(placed) + delta];
   if (!target || !steps.includes(placed)) return null;
@@ -141,6 +144,16 @@ export function insertion(root: Placed, selected: Placed | null, node: ArchNode,
   if (node.tag === "page") {
     tries.push([all.find((one) => one.node.tag === "notebook"), "inside"]);
     tries.push(...all.filter((one) => one.node.tag === "page").reverse().map((one): [Placed, Position] => [one, "after"]));
+  }
+  // buttons go to the header, counters to theirs: the server puts these on a form without
+  if (node.tag === "button" || node.tag === "stat_button") {
+    const holder = node.tag === "button" ? "header" : "stat_buttons";
+    const there = all.find((one) => one.node.tag === holder);
+    if (!there) {
+      const chosen = node.tag === "button" ? tries.map(([target, position]) => target && placeAt(part, target, position, taken)).find(Boolean) : null;
+      return chosen ?? [{ op: "add", node, target: { tag: holder }, position: "inside" }];
+    }
+    tries.push([there, "inside"]);
   }
   if (node.tag === "field") tries.push([all.find((one) => one.node.tag === "group" && one.item && !holdsGroups(one)), "inside"]);
   tries.push([all.find((one) => one.node.tag === "sheet"), "inside"], [root, "inside"]);

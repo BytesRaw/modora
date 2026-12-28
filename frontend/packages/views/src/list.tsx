@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 /** The list view interpreter: TanStack Table columns, virtualized rows, groups. */
 
-import { type Access, type Action, type ArchNode, type BatchAction, call, type Fields, type RecordAction, runMessage, runRecordAction, screen, useKept, useKeptScroll, useSession, useShellSlots, today } from "@modora/core";
+import { type Access, type Action, type ArchNode, type BatchAction, call, type Fields, type OnAction, type RecordAction, runMessage, runRecordAction, screen, useKept, useKeptScroll, useSession, useShellSlots, today } from "@modora/core";
 import { evalFlag, type Scope } from "@modora/expr";
 import { formatNumber, normalize } from "@modora/fields";
 import { ActionSheet, ArchiveIcon, Button, Checkbox, ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, ChevronUpIcon, CheckIcon, CloseIcon, Dialog, ExternalIcon, iconFor, Menu, type MenuEntry, MoreIcon, PencilIcon, RefreshIcon, SegmentedControl, Skeleton, SkeletonRows, TrashIcon, useConfirm, usePhone, useToast } from "@modora/ui";
@@ -15,6 +15,7 @@ import { cardParts, useHold } from "./cards";
 import { chosenColumns, ColumnChooser, ColumnSheet, useColumnChoice } from "./columns";
 import { Field } from "./field";
 import { groupLabel } from "./groups";
+import { RowButtons, rowButtons } from "./row-button";
 import { BulkEdit, bulkFields, EditRow, type RowEditing } from "./list-edit";
 
 type Values = Record<string, any>;
@@ -50,7 +51,7 @@ export interface ListViewProps {
   /** Actions made in Settings, offered for the selected records. */
   recordActions?: RecordAction[];
   /** Opens the action a batch action returned. */
-  onAction?: (action: Action) => void;
+  onAction?: OnAction;
   /** Counts the clicks on New: an editable list adds a row for each. */
   adding?: number;
   /** The last thing asked of the list from outside. */
@@ -138,6 +139,10 @@ function Records(props: ListViewProps & { columns: ArchNode[]; allColumns: ArchN
     if (command?.name === "choose") setChoosing(true);
     if (command?.name === "sort") setSorting(true);
   }, [command]);
+  // the buttons of each row, where records are worked on and not picked
+  const buttons = useMemo(() => (props.pick ? [] : rowButtons(arch)), [arch, props.pick]);
+  const session = useSession();
+  const rowScope: Scope = { context, uid: session.uid, today: today(session.tz) };
   const marking = choosing || selected.size > 0;
   const stopChoosing = () => {
     setSelected(new Set());
@@ -525,6 +530,7 @@ function Records(props: ListViewProps & { columns: ArchNode[]; allColumns: ArchN
                 {group.headers.map((header) => (
                   <th key={header.id}>{flexRender(header.column.columnDef.header, header.getContext())}</th>
                 ))}
+                {buttons.length ? <th className="md-row-actions" aria-label="Actions" /> : null}
                 {inPlace ? <th className="md-row-open" /> : null}
               </tr>
             ))}
@@ -578,6 +584,11 @@ function Records(props: ListViewProps & { columns: ArchNode[]; allColumns: ArchN
                       {flexRender(cell.column.columnDef.cell, cell.getContext())}
                     </td>
                   ))}
+                  {buttons.length ? (
+                    <td className="md-row-actions">
+                      <RowButtons nodes={buttons} scope={{ ...rowScope, values: normalize(row.original) }} model={model} id={row.original.id} context={context} onAction={props.onAction} disabled={editing !== null} />
+                    </td>
+                  ) : null}
                   {inPlace ? (
                     <td className="md-row-open" onClick={(event) => event.stopPropagation()}>
                       <button type="button" className="md-icon-button" aria-label={`Open ${row.original.display_name ?? row.original.id}`} title="Open" onClick={() => onOpen(row.original.id, records.map((r) => r.id))}>
@@ -593,7 +604,7 @@ function Records(props: ListViewProps & { columns: ArchNode[]; allColumns: ArchN
             {query.isLoading ? <SkeletonRows columns={columns.length} rows={props.nested ? 3 : 10} /> : null}
             {!query.isLoading && records.length === 0 && !newRow ? (
               <tr>
-                <td colSpan={columns.length + (inPlace ? 2 : 1)} className="md-empty">
+                <td colSpan={columns.length + 1 + (inPlace ? 1 : 0) + (buttons.length ? 1 : 0)} className="md-empty">
                   No records
                 </td>
               </tr>

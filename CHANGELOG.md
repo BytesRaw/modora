@@ -62,6 +62,18 @@ public APIs and a patch version (0.x.y) only fixes bugs.
   phone or computer while Modora is closed. The user chooses per kind, how much is said, and sees and
   removes the devices in the profile; quiet hours count. Modules send with `mail.device._tell`.
 
+- **Buttons made in the browser** (P22.2): the studio adds buttons to forms and to the rows of lists,
+  which change records, open a screen, print a report or open a link. They have groups, a condition
+  and a question; the server checks groups and condition each time one runs. They are part of the
+  screen's versions, survive upgrades and go along in an export.
+- **Counters made in the browser** (P22.3): a number at the top of a form that counts the records with
+  a link to this one, and opens them. Modules have them as `ui.stat_button(..., counts=True)`,
+  without a computed field: one query per model for all counters of a form, with the reader's rights.
+- `ui.button` works in lists, at the end of each row. A button may name its action in `action`, beside
+  a name of its own, and a button of the type `action` runs a `server` action on its record.
+- Window and link actions have a `condition` too, and the address of a link takes values of the record
+  (`{name}`) when the action says which model it is opened from (`from_model`).
+
 ### Changed
 - `modora` depends on `cryptography`, for the notifications on devices.
 - `client`, `export`, `hooks`, `personal-data` and `ready` are reserved: an action cannot have one of

@@ -115,6 +115,72 @@ def test_an_upgrade_that_removes_a_customized_field(make_loader, notes) -> None:
         assert arch(env) == original
 
 
+def put(tag: str, name: str, **attrs: Any) -> dict[str, Any]:
+    holder = "header" if tag == "button" else "stat_buttons"
+    return {"op": "add", "node": {"tag": tag, "attrs": {"name": name, **attrs}},
+            "target": {"tag": holder}, "position": "inside"}  # fmt: skip
+
+
+def buttons(env: Any) -> dict[str, str]:
+    """The buttons of the form with the actions they run."""
+    found = {}
+
+    def walk(node: Any) -> None:
+        if node["tag"] in ("button", "stat_button"):
+            found[node["attrs"]["string"]] = node["attrs"]["action"]
+        for child in node["children"]:
+            walk(child)
+
+    walk(arch(env))
+    return found
+
+
+def test_buttons_and_counters_survive_an_upgrade(make_loader, notes) -> None:
+    with_link = MODELS.replace(
+        "    state = fields.Char()\n",
+        """    state = fields.Char()
+    parent_id = fields.Many2one("notes.note")
+""",
+    )
+    notes(with_link)
+    loader = make_loader()
+    loader.init()
+    registry = loader.install(["notes", "studio"])
+    done = {"kind": "run", "steps": [{"kind": "set_values", "values": {"state": "done"}}]}
+    below = {"kind": "open", "model": "notes.note", "link": "parent_id"}
+    with registry.environment() as env:
+        admins = env.ref("base.group_admin").id
+        env["studio.customization"].apply("notes.note", "form", [
+            put("button", "studio_button_1", string="Mark as reviewed", does=done, groups=[admins]),
+            put("stat_button", "studio_stat_button_1", string="Below", does=below),
+        ])  # fmt: skip
+        before = buttons(env)
+    assert list(before) == ["Mark as reviewed", "Below"]
+
+    # the module's own form changes; the buttons and their very actions stay
+    notes(with_link.replace('placeholder="Title"', 'placeholder="What is it about?"'))
+    registry = loader.upgrade(["notes"])
+    with registry.environment() as env:
+        assert buttons(env) == before
+        note = env["notes.note"].create({"name": "One"})
+        env["notes.note"].create({"name": "Two", "parent_id": note.id})
+        action = env["sys.action"].browse(int(before["Mark as reviewed"].removeprefix("action-")))
+        assert action.group_ids.ids == [admins]
+        assert (action.run(note.ids)["count"], note.state) == (1, "done")
+        assert env["sys.action"].count_related([before["Below"]], note.id) == {before["Below"]: 1}
+
+    # the link goes, and with it the counter; the button stays
+    notes()
+    registry = loader.upgrade(["notes"])
+    with registry.environment() as env:
+        assert buttons(env) == {"Mark as reviewed": before["Mark as reviewed"]}
+        assert env["studio.customization"].search([]).broken[0]["change"] == "add stat_button Below"
+    registry = loader.uninstall(["studio"])
+    with registry.environment() as env:
+        assert buttons(env) == {}
+        assert not env["sys.action"].search([("name", "in", ["Mark as reviewed", "Below"])])
+
+
 def test_uninstalling_the_studio_or_the_module(make_loader, notes) -> None:
     loader = make_loader()
     loader.init()

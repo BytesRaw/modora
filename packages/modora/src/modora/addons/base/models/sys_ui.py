@@ -13,7 +13,9 @@ from __future__ import annotations
 import logging
 import re
 import time
+from collections.abc import Iterable
 from typing import Any
+from urllib.parse import quote
 
 from modora import ui, view
 from modora.addons.base.models.sys_automation import as_domain, check_condition
@@ -30,6 +32,7 @@ ACTION_TYPES = [
     ("server", "Server"),
     ("report", "Report"),
 ]
+MAX_COUNTERS = 100
 _logger = logging.getLogger(__name__)
 REPORT_FORMATS = {"pdf": "application/pdf", "html": "text/html; charset=utf-8"}
 
@@ -41,6 +44,7 @@ RESERVED_PATHS = frozenset({
 })  # fmt: skip
 _PATH = re.compile(r"[a-z][a-z0-9_-]*")
 _ID_PATH = re.compile(r"action-([0-9]+)")
+_PLACEHOLDER = re.compile(r"\{([a-z_][a-z0-9_]*)\}")  # a value of the record, in a URL action
 _MODEL_PATH = re.compile(r"model-([a-z][a-z0-9_]*(?:\.[a-z0-9_]+)+)")
 
 
@@ -81,8 +85,11 @@ class SysAction(models.Model):
                               "before, its steps).")  # fmt: skip
     step_ids = fields.One2many("sys.automation_action", "action_id", string="Steps", copy=True)
     condition = fields.Json(
-        help='Records a server action is for: a domain, e.g. [["state", "=", "draft"]].'
+        help='Records the action is for: a domain, e.g. [["state", "=", "draft"]]. For one that '
+        "opens records or an address, those of the model it is opened from."
     )
+    from_model = fields.Selection(_models, string="Opened from", help="The model of the record a "
+                                  "window or URL action is opened from (active_id).")  # fmt: skip
     in_list = fields.Boolean("In lists", default=True,
                              help="Offered for the records selected in a list.")  # fmt: skip
     in_form = fields.Boolean("In forms", default=True)
@@ -123,7 +130,7 @@ class SysAction(models.Model):
                 )
 
     @api.constrains("type", "res_model", "url", "method", "report", "tag", "step_ids",
-                    "condition")  # fmt: skip
+                    "condition", "from_model")  # fmt: skip
     def _check_type(self) -> None:
         for action in self:
             if action.type in ("window", "server", "report") and not action.res_model:
@@ -134,13 +141,16 @@ class SysAction(models.Model):
                 raise ValidationError(f"Action {action.name}: a URL action needs a URL.")
             if action.type == "client" and not action.tag:
                 raise ValidationError(f"Action {action.name}: a client action needs a tag.")
-            if action.type == "server":
-                if not action.method and not action.step_ids:
-                    raise ValidationError(
-                        f"Action {action.name}: a server action needs a step or a method."
-                    )
-                if action.res_model in self.env.registry:
-                    check_condition(self.env[action.res_model], action.condition)
+            if action.type == "server" and not action.method and not action.step_ids:
+                raise ValidationError(
+                    f"Action {action.name}: a server action needs a step or a method."
+                )
+            about = action._about()
+            if about and about in self.env.registry:
+                check_condition(self.env[about], action.condition)
+                for name in _PLACEHOLDER.findall(action.url or "") if action.from_model else ():
+                    if name not in self.env[about]._fields:
+                        raise ValidationError(f"Action {action.name}: there is no field {name}.")
             if action.type == "report" and not action.report:
                 raise ValidationError(f"Action {action.name}: a report action needs a report.")
 
@@ -168,7 +178,11 @@ class SysAction(models.Model):
         (``module.name``), a path, or ``model-<model name>`` for the records of any model the
         user may read (Settings opens those without a menu). A domain or context written as an
         expression is evaluated with ``active_id`` (the record the action is opened from, or
-        ``None``) and ``uid``."""
+        ``None``) and ``uid``.
+
+        An action with groups is for their members only, and one with a ``condition`` for the
+        records that meet it. ``{field}`` in the address of a URL action with ``from_model``
+        stands for a value of the record."""
         if isinstance(ref, str) and (by_model := _MODEL_PATH.fullmatch(ref)):
             return self._model_action(by_model.group(1))
         action = self.browse()
@@ -187,6 +201,9 @@ class SysAction(models.Model):
         fields_ = ["name", "type", "res_model", "view_mode", "domain", "context", "target",
                    "url", "method", "help", "path", "report", "tag"]  # fmt: skip
         values = action.read(fields_)[0]
+        about = action._about() if values["type"] != "server" else None
+        if about and about in self.env.registry and (action.condition or action.from_model):
+            values["url"] = action._for_record(self.env[about], active_id, values["url"])
         if "activity" in (values["view_mode"] or "") and not hasattr(
             self.env.registry.models.get(values["res_model"]), "activity_board"
         ):  # set by an addon since uninstalled
@@ -198,6 +215,94 @@ class SysAction(models.Model):
             if isinstance(values[name], str):
                 values[name] = safe_eval(values[name], names)
         return values
+
+    @api.private
+    def _about(self) -> str | None:
+        """The model whose records the action's condition is about."""
+        return self.from_model if self.type in ("window", "url") else self.res_model
+
+    @api.private
+    def _for_record(self, model: Any, res_id: Any, url: str | None) -> str | None:
+        """Raise unless this action is for the record ``res_id`` of ``model``; returns ``url``
+        with the record's values in it."""
+        record = model.with_context(active_test=False).browse(
+            [res_id] if isinstance(res_id, int) else []
+        )
+        if self.condition and not (
+            record and record.search_count([("id", "=", record.id), *as_domain(self.condition)])
+        ):
+            raise UserError(f"{self.name} is not for this record.")
+        names = list(dict.fromkeys(_PLACEHOLDER.findall(url or "")))
+        if not names:
+            return url
+        if not record:
+            raise UserError(f"{self.name} is opened from a record.")
+        row = record.read(names)[0]
+        for name in names:
+            field = model._fields[name]
+            if field.type == "many2one" and row[name]:
+                row[name] = record[name].display_name
+        return _PLACEHOLDER.sub(
+            lambda found: quote(str(row[found[1]] if row[found[1]] is not None else ""), safe=""),
+            url or "",
+        )
+
+    @api.private
+    def _offered_refs(self, refs: Iterable[str]) -> dict[str, dict[str, Any]]:
+        """The actions that buttons name (``refs``: external ids and ``action-<id>``) by those
+        names, without the ones that are gone, not offered to the user, or opening records of a
+        model the user may not read."""
+        ids = {ref: int(found[1]) for ref in refs if (found := _ID_PATH.fullmatch(ref))}
+        names = {tuple(ref.split(".", 1)): ref for ref in refs if ref not in ids}
+        if names:
+            rows = self.env["sys.external_id"].sudo().search_read(
+                [("model", "=", self._name), ("module", "in", sorted({m for m, _n in names})),
+                 ("name", "in", sorted({n for _m, n in names}))], ["module", "name", "res_id"],
+            )  # fmt: skip
+            for row in rows:
+                if ref := names.get((row["module"], row["name"])):
+                    ids[ref] = row["res_id"]
+        found = {row["id"]: row for row in self.search_read(
+            [("id", "in", sorted(set(ids.values())))], ["type", "res_model", "confirm", "domain", "context"]
+        )} if ids else {}  # fmt: skip
+        result = {}
+        for ref, id_ in ids.items():
+            action = found.get(id_)
+            if action is None:
+                continue
+            opens = action["res_model"] if action["type"] == "window" else None
+            if opens and (
+                opens not in self.env.registry or not self.env[opens]._access_info("read")[0]
+            ):
+                continue
+            result[ref] = action
+        return result
+
+    @api.readonly
+    def count_related(self, refs: list[str], active_id: int) -> dict[str, int]:
+        """How many records each of the window actions ``refs`` (as buttons name them) lists when
+        it is opened from the record ``active_id``: the numbers of a form's counters, with one
+        query for each model whose records they open. An action that the user is not offered is
+        left out."""
+        if not isinstance(refs, list) or not all(isinstance(ref, str) for ref in refs):
+            raise ValidationError("Give the names of the actions to count for.")
+        offered = {ref: row for ref, row in self._offered_refs(refs[:MAX_COUNTERS]).items()
+                   if row["type"] == "window"}  # fmt: skip
+        names = {"active_id": active_id, "uid": self.env.uid}
+        asked: dict[tuple[str, bool], list[tuple[str, Any]]] = {}
+        for ref, offer in offered.items():
+            domain, context = (
+                safe_eval(value, names) if isinstance(value, str) else value
+                for value in (offer["domain"], offer["context"])
+            )
+            active = bool((context or {}).get("active_test", True))
+            asked.setdefault((offer["res_model"], active), []).append((ref, domain))
+        counts: dict[str, int] = {}
+        for (model, active), pairs in asked.items():
+            records = self.env[model].with_context(active_test=active)
+            numbers = records._count_each([domain for _ref, domain in pairs])
+            counts.update(zip([ref for ref, _domain in pairs], numbers, strict=True))
+        return counts
 
     # ------------------------------------------------------------ actions on records
     @api.private
@@ -328,7 +433,8 @@ class SysAction(models.Model):
     def load_reports(self, model: str) -> list[dict[str, Any]]:
         """The report actions printing ``model`` (the form's Print menu)."""
         return self.search_read(
-            [("type", "=", "report"), ("res_model", "=", model)], ["name", "report"]
+            [("type", "=", "report"), ("res_model", "=", model), ("in_form", "=", True)],
+            ["name", "report"],
         )
 
     @api.private
@@ -358,7 +464,9 @@ class SysAction(models.Model):
     @api.private
     def _by_report(self, report: str) -> Any:
         """The report action printing ``report`` (an external id)."""
-        action = self.sudo().search([("type", "=", "report"), ("report", "=", report)], limit=1)
+        action = self.sudo().search(
+            [("type", "=", "report"), ("report", "=", report)], order="in_form desc, id", limit=1
+        )
         if not action:
             raise MissingError(f"Report {report} not found.")
         return action.with_env(self.env)
@@ -399,7 +507,9 @@ class SysAction(models.Model):
                         name="settings",
                     ),
                 ),
-                ui.group(ui.field("condition", string="Only for records", invisible=server,
+                ui.group(ui.field("from_model", invisible="type not in ('window', 'url')"),
+                         ui.field("condition", string="Only for records",
+                                  invisible="type != 'server' and not from_model",
                                   placeholder='[["state", "=", "draft"]]'),
                          ui.field("help", invisible=window), name="details"),
                 ui.notebook(

@@ -372,6 +372,7 @@ ELSEWHERE = {
     "auth.user.totp_enable": "own hands", "sys.script.try_code": "own hands",
     "discuss.message.cards": "client", "discuss.room.can_mention": "client",
     "discuss.room.history": "read_room", "discuss.room.typing": "client",
+    "sys.action.count_related": "client",
     "sys.action.load_action": "open_action", "sys.action.load_reports": "list_actions",
     "sys.action.matching_actions": "list_actions", "sys.action.run": "run_action",
     "sys.bus.announce": "client", "sys.import": "import_file",

@@ -2031,6 +2031,25 @@ class BaseModel(ClientMethods):
         row = self.env.cr.execute(stmt).one()
         return dict(zip(periods, row, strict=True))
 
+    @api.private
+    def _count_each(self, domains: Sequence[Any]) -> list[int]:
+        """How many records each of ``domains`` finds (what :meth:`search_count` gives for
+        them), in one query."""
+        self.check_access("read")
+        if not domains:
+            return []
+        self.env.flush_all()
+        query = Query(self)
+        found = [query.where(self._search_node(domain)) for domain in domains]
+        whole = [sa.true() if where is None else where for where in found]
+        count = sa.func.count()
+        stmt = (
+            sa.select(*(count.filter(where).label(f"n{i}") for i, where in enumerate(whole)))
+            .select_from(query.from_clause())
+            .where(sa.or_(*whole))
+        )
+        return list(self.env.cr.execute(stmt).one())
+
     # ================================================================ copy
     @api.readonly
     def copy_data(self, default: Mapping[str, Any] | None = None) -> list[dict[str, Any]]:

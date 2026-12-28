@@ -76,9 +76,10 @@ _ATTRS: dict[str, set[str]] = {
     "kpi": {"name", "string", "model", "domain", "measure", "aggregate", "date", "period",
             "good", "icon", "action"},
     "tile": {"name", "string", "model", "domain", "date", "last", "width", "action"},
-    "button": {"name", "string", "type", "class", "icon", "invisible", "context", "confirm",
-               "help"},
-    "stat_button": {"name", "string", "type", "icon", "count", "invisible", "context", "help"},
+    "button": {"name", "string", "type", "action", "class", "icon", "invisible", "context",
+               "confirm", "help"},
+    "stat_button": {"name", "string", "type", "action", "icon", "count", "counts", "invisible",
+                    "context", "help"},
     "stat_buttons": {"invisible"},
     "header": {"invisible"},
     "chatter": {"invisible"},
@@ -111,7 +112,7 @@ _SEARCH_FIELD_ATTRS = {"name", "string", "operator", "filter_domain", "context",
 _EXPRESSIONS = {"invisible", "readonly", "required", "column_invisible"}
 _DOMAINS = {"domain", "filter_domain"}
 _BOOLEANS = {"create", "delete", "edit", "quick_create", "nolabel", "settings", "stacked",
-             "cumulative", "filter"}  # fmt: skip
+             "cumulative", "filter", "counts"}  # fmt: skip
 _POSITIVE = {"limit", "col", "width"}
 _CHOICES = {
     "editable": ("top", "bottom"),
@@ -131,6 +132,7 @@ _X2MANY = {"one2many", "many2many"}
 SUBVIEWS = ("list", "form", "kanban")  # what shows the records of an x2many field
 _SWITCHED = ("list", "kanban")  # those a user switches between (a form opens one record)
 _VIEW_ID = re.compile(r"[a-z_][a-z0-9_]*\.[a-z_][a-z0-9_]*\Z")
+_ACTION_REF = re.compile(r"action-[1-9][0-9]*\Z")  # one made in the client, by its id
 _FILTERS = {"many2one", "many2many", "selection", "boolean"}  # calendars filter by these
 
 
@@ -493,9 +495,15 @@ class _Validator:
 
     def button(self, node: Node, model: type[BaseModel], path: str) -> None:
         name = node.attrs.get("name")
+        action = node.attrs.get("action")
         if node.attrs.get("type", "object") == "action":
-            if not isinstance(name, str) or "." not in name:
+            ref = name if action is None else action
+            if not isinstance(ref, str) or not ("." in ref or _ACTION_REF.match(ref)):
                 raise self.fail(path, "an action button names an external id (module.name)")
+            if action is not None and not isinstance(name, str):
+                raise self.fail(path, "a button with an action needs a name of its own")
+        elif action is not None or "counts" in node.attrs:
+            raise self.fail(path, 'action and counts need type="action"')
         elif not isinstance(name, str) or not is_public_method(model, name):
             raise self.fail(path, f"{model._name} has no public method {name!r}")
 

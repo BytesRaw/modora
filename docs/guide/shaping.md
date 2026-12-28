@@ -134,9 +134,41 @@ one person arranges for themselves (their columns, their favourites) stays their
   <kbd>Alt</kbd>+<kbd>↓</kbd>.
 - **Remove** it with *Remove* or <kbd>Delete</kbd>. Nothing is lost: it is listed under
   *Removed*, with *Bring back*. Removing a field from a form deletes no data.
-- **Add** groups, tabs, lines and the fields that are not on the form. New parts go beside the
+- **Add** groups, tabs, lines, buttons, counters and the fields that are not on the form. New parts go beside the
   part you chose last. *New field…* asks for a label and a kind and makes the field; it can then
   be used in filters, exports and rules like any other.
+
+### Buttons
+
+*Button…* asks for a label and what the button does:
+
+- **Change the record**: it sets fields to values you choose, runs something the module offers for
+  this (a method made for it), or both. Making such buttons needs the right to make actions
+  (administrators have it).
+- **Open a screen**: the records of a model, all of them, those of this record, or those matching
+  rules.
+- **Print a report** of the record.
+- **Open a link**: an address, in which `{name}` stands for the record's name and any other field
+  for its value: `https://example.com/search?q={name}`.
+- **Run an action that exists**: one made in Settings.
+
+A new button goes to the bar above the form, or after the part you chose last. *New button…* on
+the gear of a list puts one at the end of every row. Its settings are its icon, its looks, a
+question it *asks first*, and two that protect what it does:
+
+- **Only for** some groups: others do not see it.
+- **On** some records: those matching rules, like *Reference is not set*. On others it is not there.
+
+Both are checked when the button is pressed, not only when it is shown, so nobody gets around them.
+A button changes records with the rights of whoever presses it, unless you switch on *Also for
+people who may not change these records*: then say who it is for.
+
+### Counters
+
+*Counter…* adds a number to the top of the form: how many records have a link to this one, such as
+the meetings of a contact. Pressing it opens them. You choose what it counts from the links that
+exist, and rules if only some count. Everybody sees the number of records they may read, which is
+what the list then shows.
 
 ### Lists, boards and search
 
@@ -195,7 +227,7 @@ modora studio export our_customizations addons -d test
 modora module install our_customizations -d production --addons-path addons
 ```
 
-- **In it**: custom fields, changed screens, actions on records, automation rules and menus.
+- **In it**: custom fields, changed screens with their buttons and counters, actions on records, automation rules and menus.
   Scripts only when you ask for them (`--scripts`), by members of *Write scripts*; in the other
   database they run only if its server allows scripts.
 - **Not in it**: records, access rules, the addresses and secrets of webhooks, and versions.

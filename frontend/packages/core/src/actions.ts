@@ -40,6 +40,27 @@ export interface Action {
   res_ids?: number[];
 }
 
+/** How an action is opened: from a record (its `active_id`), on some of its records (those
+ * behind a number), or on one. */
+export interface ActionOptions {
+  from?: { model: string; id: number };
+  conditions?: unknown[];
+  label?: string;
+  id?: number;
+}
+
+/** Opens an action, or runs one on the record it is asked from: true when it ran there. */
+export type OnAction = (action: Action | string, options?: ActionOptions) => unknown;
+
+/** The action a button names (`type: "action"`). */
+export const actionOf = (node: { attrs: Record<string, any> }): string => node.attrs.action ?? node.attrs.name;
+
+/** How many records each of the actions `refs` lists when it is opened from a record: the
+ * numbers of a form's counters. */
+export function countRelated(refs: string[], activeId: number): Promise<Record<string, number>> {
+  return call<Record<string, number>>("sys.action", "count_related", { args: [refs, activeId], together: true });
+}
+
 /** A report of a model, as listed in the form's Print menu. */
 export interface ReportAction {
   id: number;

@@ -11,7 +11,8 @@ import { KanbanView } from "../kanban";
 import { ListView } from "../list";
 import { SearchView } from "../search";
 import { type EditorProps, HIDDEN_FIELDS, LoadStudio, StudioTop, useDraft } from "./draft";
-import { everyPlaced, type Item, keyOf, layoutOf, newNode, type Placed, reorder } from "./layout";
+import { ButtonDialog } from "./button";
+import { everyPlaced, freshName, type Item, keyOf, layoutOf, newNode, type Operation, type Placed, reorder } from "./layout";
 import { NewFieldDialog } from "./new-field";
 import { KIND_NAMES, PartSettings } from "./settings";
 
@@ -40,7 +41,7 @@ interface Section {
 }
 
 const SECTIONS: Record<ScreenType, Section[]> = {
-  list: [{ title: "Columns", tags: ["field"] }],
+  list: [{ title: "Columns", tags: ["field"] }, { title: "Buttons of each row", tags: ["button"] }],
   kanban: [{ title: "On the card", tags: ["field"] }],
   search: [
     { title: "Searched as you type", tags: ["field"] },
@@ -81,7 +82,7 @@ function Editor({ model, viewIds, models, domain, context, scope, onClose, loade
   const [chosen, setChosen] = useState<string | null>(null);
   const [dragged, setDragged] = useState<Placed | null>(null);
   const [over, setOver] = useState<{ key: string; position: "before" | "after" } | null>(null);
-  const [making, setMaking] = useState(false);
+  const [making, setMaking] = useState<"field" | "button" | null>(null);
   const [filtering, setFiltering] = useState<Placed | "new" | null>(null);
   const [text, setText] = useState("");
   const panel = useRef<HTMLElement>(null);
@@ -101,12 +102,13 @@ function Editor({ model, viewIds, models, domain, context, scope, onClose, loade
   const sectionOf = (placed: Placed) => SECTIONS[editing].find((one) => one.tags.includes(placed.node.tag)) as Section;
 
   // ------------------------------------------------------------ changes
-  const add = (node: ArchNode, label: string) => {
+  const addition = (node: ArchNode): Operation[] => {
     const same = parts.filter((one) => one.node.tag === node.tag && one.item);
     const last = same[same.length - 1];
     const at = last?.item ? { target: last.item, position: "after" as const } : { target: { tag: editing }, position: "inside" as const };
-    void act([{ op: "add", node, ...at }], `${label} added`);
+    return [{ op: "add", node, ...at }];
   };
+  const add = (node: ArchNode, label: string) => void act(addition(node), `${label} added`);
   const focusOn = (item: Item) => requestAnimationFrame(() => panel.current?.querySelector<HTMLElement>(`[data-part="${CSS.escape(keyOf(item))}"]`)?.focus());
   const step = (placed: Placed, delta: -1 | 1, focus = true) =>
     act(reorder(of(sectionOf(placed)), placed, delta), `${labelOf(placed.item, placed.node)} moved ${delta < 0 ? "up" : "down"}`).then((ok) => {
@@ -203,6 +205,10 @@ function Editor({ model, viewIds, models, domain, context, scope, onClose, loade
       </button>
     ) : tag === "group_by" ? (
       <Select aria-label="Add a grouping" value={null} placeholder="Add a grouping…" options={groupable} onChange={(name) => name && add(newNode("group_by", { field: name }), fields[name]?.string ?? name)} />
+    ) : tag === "button" ? (
+      <button type="button" className="md-studio-chip" onClick={() => setMaking("button")}>
+        <PlusIcon size={14} /> New button…
+      </button>
     ) : editing === "search" ? (
       <Select aria-label="Add a searched field" value={null} placeholder="Add a field…" options={available} onChange={(name) => name && add(newNode("field", { name }), fields[name]?.string ?? name)} />
     ) : null;
@@ -244,7 +250,9 @@ function Editor({ model, viewIds, models, domain, context, scope, onClose, loade
                 view={editing}
                 placed={selected}
                 item={selected.item}
+                model={model}
                 fields={fields}
+                models={all}
                 set={studio.setOf(selected.item)}
                 written={draft.expressions[keyOf(selected.item)] ?? {}}
                 changed={studio.isChanged(selected.item)}
@@ -278,7 +286,7 @@ function Editor({ model, viewIds, models, domain, context, scope, onClose, loade
                   ) : null}
                   <h3>Fields not shown</h3>
                   <div className="md-studio-new">
-                    <button type="button" className="md-studio-chip" disabled={!loaded.custom} title={loaded.custom ? undefined : "These records take no new fields"} onClick={() => setMaking(true)}>
+                    <button type="button" className="md-studio-chip" disabled={!loaded.custom} title={loaded.custom ? undefined : "These records take no new fields"} onClick={() => setMaking("field")}>
                       <PlusIcon size={14} /> New field…
                     </button>
                   </div>
@@ -311,13 +319,28 @@ function Editor({ model, viewIds, models, domain, context, scope, onClose, loade
           )}
         </aside>
       </div>
-      {making ? (
+      {making === "button" ? (
+        <ButtonDialog
+          model={model}
+          fields={fields}
+          models={all}
+          onClose={() => setMaking(null)}
+          onApply={(made) => {
+            setMaking(null);
+            // names of buttons that were removed are taken as well
+            const names = draft.operations.flatMap((one) => (one.op === "add" ? [String(one.node.attrs.name ?? "")] : []));
+            const name = freshName("button", [...names, ...parts.map((one) => String(one.node.attrs.name ?? ""))]);
+            void act(addition(newNode("button", { name, ...made })), `${made.string ?? ""} added`).then((ok) => ok && setChosen(`button:${name}`));
+          }}
+        />
+      ) : null}
+      {making === "field" ? (
         <NewFieldDialog
           model={model}
           relations={loaded.relations}
-          onClose={() => setMaking(false)}
+          onClose={() => setMaking(null)}
           onMade={(name, next) => {
-            setMaking(false);
+            setMaking(null);
             onLoaded({ ...loaded, fields: next });
             add(newNode("field", { name }), next[name]?.string ?? name);
           }}

@@ -36,7 +36,7 @@ _CUSTOM_FIELD = ("model", "string", "name", "field_type", "help", "selection", "
                  "indexed", "sequence")  # fmt: skip
 _ACTION = ("name", "type", "res_model", "view_mode", "domain", "context", "target", "url",
            "method", "condition", "in_list", "in_form", "group_ids", "run_as", "confirm", "tag",
-           "help", "report", "path")  # fmt: skip
+           "help", "report", "path", "from_model")  # fmt: skip
 _RULE = ("name", "active", "sequence", "model", "trigger", "write_fields", "event_name",
          "date_field", "offset", "offset_unit", "domain", "batch_size")  # fmt: skip
 _SCRIPT = ("name", "active", "model", "note", "code", "time_limit")
@@ -264,11 +264,23 @@ class _Collector:
             for one in row.broken or []:
                 self.leave(f"Screen {row.title}, {one['change']}", ValueError(one["reason"]))
             view = row.view_id
-            model = self.model(row.model)
-            fitting = []
-            for operation in self.own_places(row, operations):
+            self.model(row.model)
+            maker = row._maker()
+            plain = row._original(row.model, row.type, view, False)
+            operations = self.own_places(row, operations)
+            arch = maker.make(copy.deepcopy(plain), operations, {})[0]
+            made = {one.button: one for one in self.env["sys.action"].search(
+                [("customization_id", "=", row.id)])}  # fmt: skip
+            fitting: list[dict[str, Any]] = []
+            actions: dict[str, str] = {}  # of the buttons
+            for operation in operations:
+                place = ops.item_of(operation).get("in")
                 try:
-                    fitting.append(self.operation(model, operation))
+                    model = self.model(maker.model_at(arch, place))
+                    exported = self.operation(model, operation)
+                    if button := ops.buttons([operation]):
+                        actions |= self.button(model, made, *button.popitem())
+                    fitting.append(exported)
                 except Unnamed as why:
                     self.leave(f"Screen {row.title}, {ops.describe(operation)}", why)
             family = self.env["sys.view"].search([("model", "=", row.model),
@@ -288,7 +300,7 @@ class _Collector:
             self.add("views", Record(name, "sys.view", {
                 "name": f"{self.name}.{name}", "model": row.model, "type": row.type,
                 "mode": "extension", "inherit_id": self.ref("sys.view", view.id),
-                "arch": self.tree(ops.extension(fitting).to_json()),
+                "arch": self.tree(maker.make(plain, fitting, actions)[1].to_json()),
             }))  # fmt: skip
 
     def own_places(self, row: Any, operations: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -320,12 +332,22 @@ class _Collector:
         """``operation`` with conditions and filters that hold no record id."""
         found = copy.deepcopy(dict(operation))
 
+        def condition(value: Mapping[str, Any], refs: list[Ref]) -> str:
+            return ops.expression(self.domain(model, value["when"]), _placeholder(refs))
+
         def settle(attrs: dict[str, Any]) -> None:
+            only, hidden = attrs.pop("only", None), attrs.get("invisible")
+            if isinstance(only, Mapping) and hidden is not True:
+                # one expression: hidden, or not among the records the button is for
+                refs: list[Ref] = []
+                text = f"not ({condition(only, refs)})"
+                if isinstance(hidden, Mapping):
+                    text = f"({condition(hidden, refs)}) or {text}"
+                attrs["invisible"] = self.text(text, refs)
             for key, value in attrs.items():
                 if key in ops.CONDITIONS and isinstance(value, Mapping):
-                    refs: list[Ref] = []
-                    text = ops.expression(self.domain(model, value["when"]), _placeholder(refs))
-                    attrs[key] = self.later(Format(text, tuple(refs))) if refs else text.format()
+                    refs = []
+                    attrs[key] = self.text(condition(value, refs), refs)
                 elif key == "domain":
                     attrs[key] = self.later(self.domain(model, value))
             for name in (attrs.get("name"), attrs.get("field")):
@@ -342,6 +364,37 @@ class _Collector:
         elif found["op"] == "change":
             settle(found["set"])
         return found
+
+    def text(self, text: str, refs: list[Ref]) -> str:
+        """An expression written with :func:`_placeholder`, as it stands in a view."""
+        return self.later(Format(text, tuple(refs))) if refs else text.format()
+
+    def button(
+        self, model: Any, made: Mapping[str, Any], name: str, attrs: Mapping[str, Any]
+    ) -> dict[str, str]:
+        """The action of a button of the studio, by the button's name: exported with it, or the
+        one that existed."""
+        does = attrs["does"]
+        if does["kind"] == "action":
+            xml_id = self.ref("sys.action", does["action"]).xml_id
+        else:
+            row = made[name]
+            values = self.action(row)
+            if link := does.get("link"):
+                # written again: its text holds the ids of the records it compares with
+                target = self.model(does["model"])
+                self.path(target, link)
+                one = target._fields[link].type == "many2one"
+                refs: list[Ref] = []
+                write = _placeholder(refs)
+                terms = [f"['{link}', '=', active_id]" if one
+                         else f"['{link}', 'in', [active_id]]",
+                         *map(write, self.domain(target, does.get("domain") or []))]  # fmt: skip
+                text = f"[{', '.join(terms)}]"
+                values["domain"] = Format(text, tuple(refs)) if refs else text.format()
+            xml_id = self.give(row, "button", model._name, row.name)
+            self.add("actions", Record(xml_id, row._name, values))
+        return {name: xml_id if "." in xml_id else f"{self.name}.{xml_id}"}
 
     def later(self, value: Any) -> str:
         """What stands for ``value`` in a view, which holds no references, until it is written."""
@@ -389,21 +442,27 @@ class _Collector:
             found.append(values)
         return _Steps(found)
 
+    def action(self, row: Any) -> dict[str, Any]:
+        """The values of an action of this database."""
+        model = self.model(row.res_model) if row.res_model else None
+        about = self.model(row.from_model) if row.from_model else model
+        values = {name: row[name] for name in _ACTION if row[name] not in (None, False, "")}
+        for name in ("in_list", "in_form"):
+            values[name] = row[name]
+        for name, records in (("domain", model), ("condition", about)):
+            if name in values and records is not None:
+                values[name] = self.domain(records, values[name])
+        values.pop("group_ids", None)
+        if row.group_ids:
+            values["group_ids"] = self.groups(row.group_ids.ids)
+        if row.step_ids:
+            values["step_ids"] = self.steps(model, row.step_ids)
+        return values
+
     def actions(self) -> None:
-        for row in self.own("sys.action"):
+        for row in self.own("sys.action", [("customization_id", "=", False)]):
             try:
-                model = self.model(row.res_model) if row.res_model else None
-                values = {name: row[name] for name in _ACTION if row[name] not in (None, False, "")}
-                for name in ("in_list", "in_form"):
-                    values[name] = row[name]
-                for name in ("domain", "condition"):
-                    if name in values and model is not None:
-                        values[name] = self.domain(model, values[name])
-                values.pop("group_ids", None)
-                if row.group_ids:
-                    values["group_ids"] = self.groups(row.group_ids.ids)
-                if row.step_ids:
-                    values["step_ids"] = self.steps(model, row.step_ids)
+                values = self.action(row)
             except Unnamed as why:
                 self.leave(f"Action {row.name}", why)
                 continue
@@ -516,9 +575,9 @@ def export(
     title = " ".join((title or name.replace("_", " ").capitalize()).split())
     found = _Collector(env, name, scripts)
     found.custom_fields()
-    found.screens()
     found.write_scripts()
     found.actions()
+    found.screens()  # after the actions that their buttons run
     found.rules()
     found.menus()
     if not found.records:

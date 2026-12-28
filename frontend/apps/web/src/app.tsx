@@ -5,6 +5,7 @@
 
 import {
   type Action,
+  type ActionOptions,
   actionRef,
   bus,
   call,
@@ -37,7 +38,7 @@ import {
   runMessage,
   runRecordAction,
 } from "@modora/core";
-import type { Breadcrumb, Drill } from "@modora/views";
+import type { Breadcrumb } from "@modora/views";
 import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   createRootRoute,
@@ -892,8 +893,12 @@ function ActionPage() {
     return crumbs;
   });
 
-  const openAction = async (next: Action | string, drill?: Drill): Promise<unknown> => {
-    const resolved = typeof next === "string" ? await loadAction(next) : next;
+  const openAction = async (next: Action | string, options: ActionOptions = {}): Promise<unknown> => {
+    // the record it is asked from: the open one, a row of the list, the one in a dialog
+    const { from } = options;
+    const here = typeof step.id === "number" ? step.id : null;
+    const activeId = from?.id ?? here;
+    const resolved = typeof next === "string" ? await loadAction(next, activeId) : next;
     if (resolved.type === "url" && resolved.url) {
       if (resolved.target === "self") window.location.assign(resolved.url);
       else window.open(resolved.url, "_blank", "noopener");
@@ -901,37 +906,42 @@ function ActionPage() {
     }
     if (resolved.type === "server") {
       // a button naming an action on records: it runs on the record that is open
-      const id = steps[steps.length - 1].id;
-      if (typeof id !== "number") return false;
-      const run = await runRecordAction(resolved.id, [id]);
+      if (activeId === null) return false;
+      const run = await runRecordAction(resolved.id, [activeId]);
       if (run.state === "failed") throw new Error(runMessage(resolved.name, run));
-      if (run.action) await openAction(run.action);
+      if (run.action) await openAction(run.action, { from });
       return true; // it ran in place: the form reads its record again
     }
     if (resolved.type === "report" && resolved.report) {
-      const ids = resolved.res_ids ?? (resolved.res_id ? [resolved.res_id] : []);
+      const ids = resolved.res_ids ?? (resolved.res_id ? [resolved.res_id] : activeId !== null ? [activeId] : []);
       if (ids.length) window.open(reportUrl(resolved.report, ids), "_blank", "noopener");
       return;
     }
     if (resolved.type === "close") return;
-    const opened = { ref: actionRef(resolved), id: drill?.id ?? resolved.res_id ?? null };
+    const opened = { ref: actionRef(resolved), id: options.id ?? resolved.res_id ?? null };
+    // the trail goes through the record it is opened from
+    const model = actions[last]?.data?.res_model;
+    const through: Step[] =
+      !from || (from.model === model && from.id === here) ? steps
+      : from.model === model && here === null ? [...steps.slice(0, -1), { ref: step.ref, id: from.id }]
+      : [...steps, { ref: `model-${from.model}`, id: from.id }];
     if (resolved.target === "new" && resolved.type === "window" && opened.ref !== step.ref) {
       setDialog(resolved);
       return;
     }
-    if (!drill && opened.ref === step.ref && opened.id === step.id && typeof opened.id === "number" && resolved.res_model) {
+    if (!options.conditions && !options.id && opened.ref === step.ref && opened.id === step.id && typeof opened.id === "number" && resolved.res_model) {
       recordsChanged([resolved.res_model]); // the record on the screen: read it again
       return true;
     }
-    if (drill && !drill.id) {
+    if (options.conditions) {
       // its list, on the records behind a number
       const id = newScreenId();
-      screenMemory(id).set("drill", { conditions: drill.conditions, label: drill.label });
+      screenMemory(id).set("drill", { conditions: options.conditions, label: options.label ?? "" });
       go([...steps, opened], "list", [...ids, id]);
       return;
     }
     if (resolved.target === "main") go([opened], undefined, []);
-    else go([...steps, opened]);
+    else go([...through, opened]);
   };
 
   const action = current?.data;

@@ -1,14 +1,15 @@
 // SPDX-License-Identifier: Apache-2.0
 /** The form of a line in a dialog (a full page on phones), over the form of its record. */
 
-import { type Action, type ArchNode, call, type Fields, ScreenMemoryContext } from "@modora/core";
+import { type Action, actionOf, type ArchNode, call, type Fields, ScreenMemoryContext } from "@modora/core";
 import { evalAttr, evalFlag, type Scope } from "@modora/expr";
 import type { LineParent, Row } from "@modora/fields";
 import { Button, Dialog, useConfirm, ViewSkeleton } from "@modora/ui";
 import { type FormEvent, useEffect, useState } from "react";
 import { type Spec } from "./arch";
+import { buttonQuestion } from "./buttons";
 import { useDeveloper } from "./developer";
-import { buttonQuestion, type Ctx, type FormViewProps, renderNode, StatButtons, statButtonsOf } from "./form";
+import { type Ctx, type FormViewProps, renderNode, StatButtons, statButtonsOf } from "./form";
 import { type LineRecord, useLineRecord } from "./line-record";
 import { useRunning } from "./running";
 import { RecordServicesProvider } from "./services";
@@ -105,7 +106,7 @@ function LineForm(props: LineDialogProps & { onName: (name: string) => void }) {
   // a button works on the saved line, so it waits until there is nothing left to save
   const saved = Boolean(row.id) && !row.__state && !record.dirty;
   const press = async (node: ArchNode): Promise<void> => {
-    if (node.attrs.type === "action") return onAnswer({ reload: true, action: node.attrs.name });
+    if (node.attrs.type === "action") return onAnswer({ reload: true, action: actionOf(node) });
     setNotice(null);
     const extra = evalAttr(node.attrs.context, record.scope);
     try {

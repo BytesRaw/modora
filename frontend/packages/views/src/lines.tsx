@@ -6,7 +6,7 @@
 import { type Action, type ArchNode, call, type Fields, registry, today, useSession, useUserSetting } from "@modora/core";
 import { evalFlag, type Scope } from "@modora/expr";
 import { type FieldProps, formatValue, type LineParent, normalize, type Row, widgetFor } from "@modora/fields";
-import { Button, KanbanIcon, ListIcon, RecordCards, RecordTable, SegmentedControl, Skeleton, useMedia, useToast } from "@modora/ui";
+import { type Column, KanbanIcon, ListIcon, RecordCards, RecordTable, SegmentedControl, Skeleton, useMedia, useToast } from "@modora/ui";
 import { type ComponentType, type SyntheticEvent, useEffect, useMemo, useRef, useState } from "react";
 import { bothSpecs, fieldNodes, linesAtOnce, lineViews, readSpec, type Spec, unsavedValues, writeValues } from "./arch";
 import { CardLayout } from "./kanban";
@@ -14,7 +14,7 @@ import { type LineAnswer, LineDialog } from "./line";
 import { changedRow, editedNames, sameLine } from "./line-record";
 import { isEmpty, Pager } from "./list";
 import { askChange, blanks, onchangeNames, type Values } from "./record";
-import { useRunning } from "./running";
+import { RowButton, RowButtons, rowButtons } from "./row-button";
 
 let newKey = 0;
 
@@ -263,6 +263,7 @@ export function LinesField(props: FieldProps) {
   const views = useMemo(() => lineViews(node), [node]);
   const lines = useLines(props, views);
   const [opened, setOpened] = useState<Row | null>(null);
+  const toast = useToast();
   // how the user looks at these lines, in every record
   const [chosen, choose] = useUserSetting<string | null>(`lines.${record.model}.${name}`, null);
   const phone = useMedia("(max-width: 600px)");
@@ -276,20 +277,31 @@ export function LinesField(props: FieldProps) {
   const label = String(attrs.string ?? field.string ?? name);
   const inPlace = view.tag === "list" && Boolean(view.attrs.editable) && !phone;
   const may = (what: "create" | "edit" | "delete") => !readonly && view.attrs[what] !== false;
+  /** Runs or opens what a button of the line `id` asked for, then reads the record again. */
+  const act = async (action: Action | string | undefined, id: number) => {
+    try {
+      if (action) await record.link?.onAction?.(action, { from: { model: lines.model, id } });
+    } catch (err) {
+      toast.show({ message: err instanceof Error ? err.message : String(err), tone: "danger" });
+    }
+    await record.link?.reload();
+  };
   const answer = (given: LineAnswer) => {
     const row = opened;
     setOpened(null);
     if (!row) return;
     if ("remove" in given) lines.remove(row);
     else if ("reload" in given) {
-      void record.link?.reload();
-      if (given.action) record.link?.onAction?.(given.action);
+      void act(given.action, row.id);
     } else {
       if (given.row !== row) lines.put(given.row);
       if (given.another) setOpened(lines.blank());
     }
   };
   const columns = fieldNodes(view).filter((one) => lines.fields[one.attrs.name] && one.attrs.widget !== "handle" && !evalFlag(one.attrs.column_invisible, record.scope));
+  const buttons = view.tag === "list" ? rowButtons(view) : [];
+  const buttonsOf = (row: Row) => <RowButtons nodes={buttons} scope={lines.scope(row)} {...lineButton(row, lines, props)} />;
+  const buttonColumn: Column<Row> = { key: "__buttons", header: <span className="md-visually-hidden">Actions</span>, align: "end", cell: buttonsOf };
   const common = {
     label,
     rows: lines.rows ?? [],
@@ -354,7 +366,7 @@ export function LinesField(props: FieldProps) {
               models={models}
               record={row}
               scope={lines.scope(row)}
-              button={(button, key) => <LineButton key={key} node={button} row={row} lines={lines} field={props} />}
+              button={(button, key) => <RowButton key={key} node={button} {...lineButton(row, lines, props)} />}
             />
           )}
         />
@@ -377,6 +389,7 @@ export function LinesField(props: FieldProps) {
                       </div>
                     ))}
                 </dl>
+                {buttonsOf(row)}
               </>
             );
           }}
@@ -385,13 +398,16 @@ export function LinesField(props: FieldProps) {
         <RecordTable<Row>
           {...common}
           openRow={!inPlace || !may("edit")}
-          columns={columns.map((column) => ({
-            key: column.attrs.name,
-            header: headerOf(column),
-            align: ["integer", "float", "monetary"].includes(lines.fields[column.attrs.name].type) ? "end" : "start",
-            cell: (row: Row) => cell(column, row, inPlace && may("edit")),
-            total: totalOf(column),
-          }))}
+          columns={[
+            ...columns.map((column): Column<Row> => ({
+              key: column.attrs.name,
+              header: headerOf(column),
+              align: ["integer", "float", "monetary"].includes(lines.fields[column.attrs.name].type) ? "end" : "start",
+              cell: (row) => cell(column, row, inPlace && may("edit")),
+              total: totalOf(column),
+            })),
+            ...(buttons.length ? [buttonColumn] : []),
+          ]}
         />
       )}
       {(phone || view.tag === "kanban") && summed.length ? (
@@ -430,26 +446,10 @@ export function LinesField(props: FieldProps) {
   );
 }
 
-/** A button on the card of a line: it works on the line as it is saved. */
-function LineButton({ node, row, lines, field }: { node: ArchNode; row: Row; lines: Lines; field: FieldProps }) {
-  const toast = useToast();
-  const { running, run } = useRunning<ArchNode>();
+/** The buttons of a line: they work on the line as it is saved. */
+function lineButton(row: Row, lines: Lines, field: FieldProps) {
   const { link } = field.record;
-  const press = async () => {
-    if (node.attrs.type === "action") return void link?.onAction?.(node.attrs.name);
-    try {
-      const result = await call<unknown>(lines.model, node.attrs.name, { ids: [row.id], context: field.context });
-      if (result && typeof result === "object" && "type" in result) link?.onAction?.(result as Action);
-      await link?.reload();
-    } catch (err) {
-      toast.show({ message: err instanceof Error ? err.message : String(err), tone: "danger" });
-    }
-  };
-  return (
-    <Button size="sm" className={node.attrs.class} loading={running !== null} disabled={!row.id || Boolean(row.__state)} onClick={() => void run(node, press)}>
-      {node.attrs.string ?? node.attrs.name}
-    </Button>
-  );
+  return { model: lines.model, id: row.id || null, context: field.context ?? {}, onAction: link?.onAction, disabled: Boolean(row.__state), onDone: () => link?.reload() };
 }
 
 /** One field of a line, in a column of the list. */

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+from modora.addons.studio.models.action import SysActionStudio
 from modora.addons.studio.models.customization import (
     AuthUserStudio,
     StudioCustomization,
@@ -15,6 +16,7 @@ __all__ = [
     "StudioExport",
     "StudioMenu",
     "StudioVersion",
+    "SysActionStudio",
     "SysCustomFieldStudio",
     "SysMenuStudio",
     "SysViewStudio",

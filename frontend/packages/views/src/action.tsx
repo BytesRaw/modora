@@ -20,6 +20,7 @@ import {
   useSession,
   useShellSlots,
   viewTypes,
+  type OnAction,
 } from "@modora/core";
 import { evalAttr, type Scope } from "@modora/expr";
 import { BarChartIcon, Button, CalendarIcon, CheckCircleIcon, ChevronDownIcon, ClockIcon, ColumnsIcon, DashboardIcon, DownloadIcon, KanbanIcon, ListIcon, Menu, type MenuEntry, MoreIcon, PivotIcon, PlusIcon, SegmentedControl, SettingsIcon, UploadIcon, PhoneTrail, usePhone, ViewSkeleton } from "@modora/ui";
@@ -30,7 +31,7 @@ import { ActivityView } from "./activity";
 import { andDomains } from "./arch";
 import { CalendarView } from "./calendar";
 import { Presence } from "./conflict";
-import { DashboardView, type Drill } from "./dashboard";
+import { DashboardView } from "./dashboard";
 import { DeveloperDetails, useDeveloper } from "./developer";
 import { ExportDialog, ImportDialog } from "./exchange";
 import { FormView } from "./form";
@@ -56,7 +57,7 @@ export interface ActionViewProps {
   recordId: number | null;
   onNavigate: (state: { view: string; id: number | null }) => void;
   /** Open an action, on some of its records when `drill` names them. */
-  onAction: (action: Action | string, drill?: Drill) => unknown;
+  onAction: OnAction;
 }
 
 /** The editor of a form, loaded when somebody customizes one. */
@@ -468,6 +469,7 @@ export function ActionView({ action, breadcrumbs = [], view, recordId, onNavigat
           onColumn={setStartsWith}
           recName={descriptions.data.models[model]?.rec_name}
           onOpen={open}
+          onAction={onAction}
           onNew={openNew}
         />
       ) : current === "calendar" ? (

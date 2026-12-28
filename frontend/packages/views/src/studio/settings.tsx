@@ -6,6 +6,7 @@ import type { FieldInfo, Fields } from "@modora/core";
 import { Button, Field as Labelled, SegmentedControl, Select, Switch, TextInput } from "@modora/ui";
 import { useEffect, useState } from "react";
 import { type CustomFilter, CustomFilterDialog, filterDomain, filterLabel } from "../custom-filter";
+import { ButtonSettings } from "./button";
 import type { Item, Placed } from "./layout";
 
 /** When something holds: always, never, or for records matching rules. */
@@ -24,7 +25,7 @@ const WIDGETS: Record<string, { value: string; label: string }[]> = {
 };
 const TYPED = new Set(["char", "text", "html", "integer", "float", "monetary", "date", "datetime", "many2one"]);
 
-export const KIND_NAMES: Record<string, string> = { field: "Field", group: "Group", page: "Tab", notebook: "Tabs", separator: "Line", button: "Button", filter: "Filter", group_by: "Grouping" };
+export const KIND_NAMES: Record<string, string> = { field: "Field", group: "Group", page: "Tab", notebook: "Tabs", separator: "Line", button: "Button", stat_button: "Counter", filter: "Filter", group_by: "Grouping" };
 
 /** A text saved when it is left or Enter is pressed. */
 function LineInput({ label, value, placeholder, onSave }: { label: string; value: string; placeholder?: string; onSave: (value: string) => void }) {
@@ -106,7 +107,10 @@ export interface PartSettingsProps {
   onRules?: () => void;
   placed: Placed;
   item: Item;
+  /** The model of the records the view shows. */
+  model: string;
   fields: Fields;
+  models: Record<string, Fields>;
   /** What the studio set on it, else the attributes the view has. */
   set: Settings;
   /** The conditions modules wrote, as expressions. */
@@ -147,6 +151,9 @@ export function PartSettings(props: PartSettingsProps) {
         />
       ) : null}
       {props.onRules ? <Button size="sm" onClick={props.onRules}>{set.rules || !node.attrs.domain ? "Change what it finds…" : "Replace what it finds…"}</Button> : null}
+      {item.tag === "button" || item.tag === "stat_button" ? (
+        <ButtonSettings model={props.model} fields={fields} models={props.models} counter={item.tag === "stat_button"} set={set} text={text} onChange={onChange} />
+      ) : null}
       {field && view !== "search" && view !== "form" && widgets.length && known ? (
         <Labelled label="Show as">
           <Select value={widget || null} placeholder="As usual" options={widgets} onChange={(value) => onChange({ widget: value })} />
@@ -178,7 +185,8 @@ export function PartSettings(props: PartSettingsProps) {
           <Switch label="Without its label" checked={Boolean(attr("nolabel"))} onChange={(on) => onChange({ nolabel: on || null })} />
         </>
       ) : null}
-      {(view === "search" ? [] : CONDITIONS).filter((one) => one.name === "invisible" || (view === "form" && field && !field.readonly)).map((one) => (
+      {/* a button made here says on which records it is there */}
+      {(view === "search" || set.does ? [] : CONDITIONS).filter((one) => one.name === "invisible" || (view === "form" && field && !field.readonly)).map((one) => (
         <ConditionInput
           key={one.name}
           label={one.label}

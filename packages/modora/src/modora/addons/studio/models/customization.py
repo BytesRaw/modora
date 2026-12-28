@@ -17,14 +17,18 @@ operation left out is tried again at the next change, so it returns with what it
 
 from __future__ import annotations
 
+import copy
 import logging
 from collections.abc import Iterable, Iterator, Mapping, Sequence
 from typing import Any
 
 from modora import ui, view
+from modora.addons.base.models.sys_automation import check_condition
 from modora.addons.studio import operations as ops
+from modora.addons.studio.actions import action_values, links, protected
 from modora.exceptions import AccessError, ConflictError, MissingError, UserError, ValidationError
 from modora.orm import Environment, api, fields, models
+from modora.report import registry_reports
 from modora.tools.i18n import registry_catalog, translate_arch
 from modora.ui import Node
 from modora.views.expressions import compile_arch
@@ -43,34 +47,138 @@ def check_studio(env: Environment) -> None:
         raise AccessError("You are not allowed to customize screens.")
 
 
-def _outside_fields(arch: Node) -> Iterator[Node]:
-    """The nodes of a view, without those of its subviews."""
-    yield arch
-    if arch.tag != "field":
-        for child in arch.children:
-            yield from _outside_fields(child)
+def _placed(arch: Node, place: str = "") -> Iterator[tuple[ops.Item, Node]]:
+    """The nodes of a view with the items they are, those of the views in it included."""
+    item: ops.Item = {"tag": arch.tag}
+    if "name" in arch.attrs:
+        item["name"] = arch.attrs["name"]
+    if place:
+        item["in"] = place
+    yield item, arch
+    holds = arch.tag in ("field", "tile")
+    for child in arch.children:
+        inside = place
+        if holds:
+            holder = f"tile:{item.get('name')}" if arch.tag == "tile" else str(item.get("name"))
+            inside = f"{place}/{holder}/{child.tag}".lstrip("/")
+        yield from _placed(child, inside)
 
 
-def _fit(
-    arch: Node, operations: Iterable[dict[str, Any]], model: type[Any], view_type: str
-) -> tuple[Node, list[dict[str, Any]], list[dict[str, Any]]]:
-    """``arch`` with the ``operations`` that fit, made one after the other; those, and the
-    others as ``{"operation", "change", "reason"}``."""
-    fitting: list[dict[str, Any]] = []
-    broken: list[dict[str, Any]] = []
-    for operation in operations:
-        what = ops.describe(operation)
-        try:
-            changed = apply_changes(
-                Node.from_json(arch.to_json()), ops.extension([operation]), what
-            )
-            validate(changed, model, view_type, view=what)
-        except (ViewError, ValidationError) as error:
-            broken.append({"operation": operation, "change": what, "reason": str(error)})
-        else:
-            arch = changed
-            fitting.append(operation)
-    return arch, fitting, broken
+def _find(arch: Node, item: ops.Item) -> Node | None:
+    return next((node for found, node in _placed(arch) if found == item), None)
+
+
+class _Maker:
+    """Makes the operations of one view: what they put on it, and whether they fit."""
+
+    def __init__(self, env: Environment, model: str, view_type: str) -> None:
+        self.env = env(su=True)
+        self.model = model
+        self.view_type = view_type
+
+    def changes(
+        self, arch: Node, operation: dict[str, Any], actions: Mapping[str, str]
+    ) -> Node:  # fmt: skip
+        return ops.extension(
+            [operation], arch, actions, lambda item, type_: self.own(arch, item, type_)
+        )
+
+    def make(
+        self, arch: Node, operations: Iterable[dict[str, Any]], actions: Mapping[str, str]
+    ) -> tuple[Node, Node]:
+        """``arch`` (modified) with ``operations`` made one after the other, and the extension
+        that does the same."""
+        changes: list[Node] = []
+        for operation in operations:
+            made = self.changes(arch, operation, actions)
+            changes += made.children
+            arch = apply_changes(arch, made, ops.describe(operation))
+        return arch, Node("inherit", {}, changes)
+
+    def fit(
+        self, arch: Node, operations: Iterable[dict[str, Any]]
+    ) -> tuple[Node, list[dict[str, Any]], list[dict[str, Any]]]:
+        """``arch`` with the ``operations`` that fit; those, and the others as
+        ``{"operation", "change", "reason"}``."""
+        fitting: list[dict[str, Any]] = []
+        broken: list[dict[str, Any]] = []
+        for operation in operations:
+            what = ops.describe(operation)
+            try:
+                copy = Node.from_json(arch.to_json())
+                changed = apply_changes(copy, self.changes(arch, operation, {}), what)
+                validate(changed, self.env.registry[self.model], self.view_type, view=what)
+                self.check(changed, operation)
+            except (ViewError, ValidationError) as error:
+                broken.append({"operation": operation, "change": what, "reason": str(error)})
+            else:
+                arch = changed
+                fitting.append(operation)
+        return arch, fitting, broken
+
+    def check(self, arch: Node, operation: dict[str, Any]) -> None:
+        """Check what the validation of views does not: the actions of buttons, the views that
+        fields name and the records that tiles show. ``arch`` has ``operation`` made."""
+        if operation["op"] not in ("add", "change"):
+            return
+        item = ops.item_of(operation)
+        attrs = operation["node"]["attrs"] if operation["op"] == "add" else operation["set"]
+        if item["tag"] in ops.BUTTONS and "does" in attrs:
+            action_values(self.env, self.model_at(arch, item.get("in")), attrs)
+        if item["tag"] in ("kpi", "tile") and attrs.get("domain"):
+            node = _find(arch, item)
+            shown = node.attrs.get("model") if node else None
+            check_condition(self.env[shown or self.model], attrs["domain"])
+        for type_, name in (attrs.get("views") or {}).items():
+            comodel = self.comodel(arch, item)
+            found = self.env.ref(name, raise_if_not_found=False)
+            if (
+                found is None or found._name != "sys.view"
+                or (found.model, found.type, found.mode) != (comodel, type_, "primary")
+            ):  # fmt: skip
+                raise ValidationError(f"there is no {type_} view {name} of these lines")
+
+    def model_at(self, arch: Node, place: str | None) -> str:
+        """The model of the view at ``place`` (:mod:`~modora.addons.studio.operations`)."""
+        model = self.model
+        parts = (place or "").split("/")
+        for index in range(0, len(parts) - 1, 2):
+            holder = parts[index]
+            if holder.startswith("tile:"):
+                tile = _find(arch, {"tag": "tile", "name": holder[5:]})
+                model = (tile.attrs.get("model") if tile else None) or model
+                continue
+            model = self._target(model, holder)
+        return model
+
+    def comodel(self, arch: Node, item: ops.Item) -> str:
+        return self._target(self.model_at(arch, item.get("in")), item.get("name"))
+
+    def _target(self, model: str, name: Any) -> str:
+        field = self.env.registry[model]._fields.get(name)
+        if field is None or field.type not in ("one2many", "many2many"):
+            raise ValidationError(f"{model} has no lines {name!r}")
+        return field.comodel_name  # type: ignore[attr-defined]
+
+    def own(self, arch: Node, item: ops.Item, type_: str) -> Node | None:
+        """The view that the field ``item`` shows its lines with, as the modules define it now;
+        nothing when it holds one already."""
+        node = _find(arch, item)
+        if node is None:
+            raise ValidationError(f"there is no {item.get('name')} on the view any more")
+        if any(child.tag == type_ for child in node.children):
+            return None
+        views, comodel = self.env["sys.view"], self.comodel(arch, item)
+        primary = views.browse()
+        if name := (node.attrs.get("views") or {}).get(type_):
+            found = self.env.ref(name, raise_if_not_found=False)
+            if found is not None and found._name == "sys.view" and found.type == type_:
+                primary = found
+        customizations = self.env["studio.customization"]
+        primary = primary or customizations._primary(comodel, type_)
+        view = customizations._original(comodel, type_, primary)
+        view.attrs = {key: value for key, value in view.attrs.items() if key != "parent"}
+        return view
 
 
 def _refuse_new(broken: list[dict[str, Any]], known: Iterable[dict[str, Any]]) -> None:
@@ -221,9 +329,12 @@ class StudioCustomization(models.Model):
         if not isinstance(changes, list):
             raise ValidationError("Changes are a list of operations.")
         original = self._original(model, view_type, primary)
-        shown = {node.attrs["name"] for node in original.iter()
-                 if node.tag == "field" and "name" in node.attrs}  # fmt: skip
-        merged = ops.merge(row.operations or [], changes, view_type, shown)
+        shown = {ops.key_of(item) for item, _node in _placed(original)}
+        before = row.operations or []
+        merged = ops.merge(before, changes, view_type, shown)
+        known = protected(before)
+        if any(known.get(name) != made for name, made in protected(merged).items()):
+            self._check_may_run()
         if len(merged) > MAX_OPERATIONS:
             raise UserError("This screen has too many changes. Go back to the original first.")
         return merged
@@ -235,25 +346,70 @@ class StudioCustomization(models.Model):
     ) -> dict[str, Any]:  # fmt: skip
         """``operations`` made on the view the modules define; with ``known`` (the changes
         that did not fit before) any other that does not fit is an error."""
-        cls = self.env.registry[model]
+        maker = _Maker(self.env, model, view_type)
         original = self._original(model, view_type, primary)
         try:
-            arch = apply_changes(original, ops.extension(operations), "studio")
-            validate(arch, cls, view_type, view=f"{model} {view_type}")
-        except ViewError:
+            arch, _changes = maker.make(original, operations, {})
+            validate(arch, self.env.registry[model], view_type, view=f"{model} {view_type}")
+            for operation in operations:
+                maker.check(arch, operation)
+        except (ViewError, ValidationError):
             original = self._original(model, view_type, primary)
-            arch, _fitting, broken = _fit(original, operations, cls, view_type)
+            arch, _fitting, broken = maker.fit(original, operations)
             if known is not None:
                 _refuse_new(broken, known)
         expressions: dict[str, dict[str, str]] = {}
-        for node in _outside_fields(arch):
+        for item, node in _placed(arch):
             written = {k: v for k, v in node.attrs.items()
                        if k in ops.CONDITIONS and isinstance(v, str)}  # fmt: skip
             if written:
-                expressions[f"{node.tag}:{node.attrs.get('name', '')}"] = written
+                expressions[ops.key_of(item)] = written
         catalog = registry_catalog(self.pool, self.env.context.get("lang") or "")
         return {"arch": translate_arch(compile_arch(arch), catalog), "expressions": expressions,
                 "operations": operations}  # fmt: skip
+
+    @api.private
+    def _check_may_run(self) -> None:
+        """Buttons that change records work with the rights of whoever presses them, or with
+        every right: who may make actions on records makes them."""
+        if not self.env.su and not self.env["sys.action"]._access_info("create")[0]:
+            raise AccessError("Only those who may make actions add buttons that change records.")
+
+    @api.model
+    @api.readonly
+    @api.tool(listed=True)
+    def choices(self, model: str) -> dict[str, Any]:
+        """What the buttons of ``model``'s screens may do and be for: ``{"groups", "actions",
+        "reports", "methods", "models", "links", "may_run"}``. ``actions`` are those that exist
+        (``[id, name, type]``), ``links`` the fields of other models that point at these
+        records, ``may_run`` whether the user may make buttons that change records."""
+        self._check_studio()
+        if model not in self.env.registry:
+            raise MissingError(f"Unknown model {model}.")
+        cls = self.env.registry[model]
+        groups = self.env["auth.group"].sudo().search([], order="name")
+        actions = self.env["sys.action"].sudo().search_read(
+            [("customization_id", "=", False),
+             "|", ("type", "in", ["window", "url"]),
+             "&", ("type", "in", ["server", "report"]), ("res_model", "=", model)],
+            ["name", "type", "res_model"], order="name, id",
+        )  # fmt: skip
+        reports = registry_reports(self.env.registry)
+        methods = sorted(
+            name for name in dir(cls)
+            if not name.startswith("_") and api.is_automatable(cls, name)
+        )  # fmt: skip
+        return {
+            "groups": [[group.id, group.display_name] for group in groups],
+            "actions": [[row["id"], row["name"], row["type"]] for row in actions],
+            "reports": [[key, one.name] for key, one in sorted(reports.items())
+                        if one.model == model],
+            "methods": [[name, name.replace("action_", "").replace("_", " ").strip().capitalize()]
+                        for name in methods],
+            "models": self.env["studio.menu"]._openable(),
+            "links": links(self.env, model),
+            "may_run": self.env.su or self.env["sys.action"]._access_info("create")[0],
+        }  # fmt: skip
 
     @api.model
     @api.tool(confirm=True, listed=True)
@@ -381,7 +537,7 @@ class StudioCustomization(models.Model):
         """The view as the modules define it; ``custom``: with the custom fields it shows by
         itself."""
         if not primary:
-            return Node.from_json(self.env[model].sudo()._default_arch(view_type))
+            return Node.from_json(copy.deepcopy(self.env[model].sudo()._default_arch(view_type)))
         cls = self.env.registry[primary.model]
         rows = {i: r for i, r in primary._rows(primary.model).items() if not r.custom}
         arch = combine(rows, primary.id, cls)
@@ -394,9 +550,23 @@ class StudioCustomization(models.Model):
         """The ``operations`` that fit the view as the modules define it now, one after the
         other, and the others as ``{"operation", "change", "reason"}``."""
         primary = self.view_id
-        cls = self.env.registry[primary.model]
         original = self._original(primary.model, primary.type, primary)
-        return _fit(original, operations, cls, primary.type)[1:]
+        maker = _Maker(self.env, primary.model, primary.type)
+        return maker.fit(original, operations)[1:]
+
+    @api.private
+    def _maker(self) -> _Maker:
+        """What makes the operations of this customization."""
+        return _Maker(self.env, self.model, self.type)
+
+    @api.private
+    def _extension(self, operations: list[dict[str, Any]]) -> dict[str, Any]:
+        """The extension that makes ``operations`` (which fit), and the actions of their
+        buttons."""
+        primary = self.view_id
+        actions = self.env["sys.action"]._of_buttons(self, ops.buttons(operations))
+        original = self._original(primary.model, primary.type, primary)
+        return self._maker().make(original, operations, actions)[1].to_json()
 
     @api.private
     def _refit(self) -> Any:
@@ -414,7 +584,7 @@ class StudioCustomization(models.Model):
                 worse |= row
             if (row.broken or []) != broken:
                 row.broken = broken
-            values = {"arch": ops.extension(fitting).to_json(), "active": bool(fitting)}
+            values = {"arch": row._extension(fitting), "active": bool(fitting)}
             if row.extension_id:
                 row.extension_id.write(values)
             elif fitting:

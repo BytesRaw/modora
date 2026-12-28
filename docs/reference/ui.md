@@ -287,10 +287,10 @@ records. Without one, a click lists the records of the view's own model.
 | Function | Where | Attributes |
 |---|---|---|
 | `ui.field(name, *subviews, **attrs)` | all (pivots and graphs: only those above) | `string`, `widget`, `options`, `invisible`, `readonly`, `required`, `domain`, `context`, `help`, `placeholder`, plus the per-view ones above; `views` and `mode` for One2many and Many2many fields in forms and kanban cards |
-| `ui.button(name, **attrs)` | form, list, kanban | `string`, `type`, `class_`, `icon`, `invisible`, `context`, `confirm`, `help` |
+| `ui.button(name, **attrs)` | form, list, kanban | `string`, `type`, `action`, `class_`, `icon`, `invisible`, `context`, `confirm`, `help` |
 | `ui.header(*children)` | form | `invisible` |
 | `ui.stat_buttons(*buttons)` | form, first in the sheet | `invisible` |
-| `ui.stat_button(name, **attrs)` | inside `stat_buttons` | `string`, `count`, `icon`, `type`, `invisible`, `context`, `help` |
+| `ui.stat_button(name, **attrs)` | inside `stat_buttons` | `string`, `count`, `counts`, `icon`, `type`, `action`, `invisible`, `context`, `help` |
 | `ui.sheet(*children)` | form | `class_` |
 | `ui.group(*children)` | form | `name`, `string`, `col`, `invisible`, `class_` |
 | `ui.notebook(*pages)` | form | `name`, `invisible`, `class_` |
@@ -356,17 +356,26 @@ a method that must not run twice (a payment, a message sent) still checks the re
 | Attribute | Meaning |
 |---|---|
 | `type` | `"object"` (default): `name` is a method of the model. `"action"`: `name` is the external id of an action to open. |
+| `action` | With `type="action"`: the external id of the action, when `name` is a name of the button's own (for others to find it by). |
 | `class_` | `md-primary` for the main action of a form; `md-danger`, `md-success`, `md-link`. |
 | `icon` | An icon name of the client (`print`, `check`, `mail`…), or a short text, such as a symbol, shown before the label. |
 | `confirm` | A question the user must accept first. |
 | `context` | Context keys for the call. |
+
+An action (`type="action"`) opens or runs with the record of the button. A `server` action runs on
+it: its groups and its condition are checked then, and a button whose action the user is not
+offered is left out of the view. Its question (`confirm`) is asked when the button has none.
+
+`ui.button` in a `ui.list` stands at the end of each row and works on that row.
 
 ### Related-record buttons
 
 `ui.stat_button` shows an icon, a number and a label at the top of the sheet: the orders of a
 customer, the people of a company. `count` names a field of the model (usually a computed
 `Integer` counted for the whole batch with one `read_group`) whose value is the number; without
-it the button shows its label alone. Clicking it works like a `button`: it saves the record,
+it the button shows its label alone. With `type="action"` and `counts=True` no field is needed:
+the number is that of the records the action lists for this record, for the user who looks, and
+all such numbers of a form take one request with one query per model. Clicking it works like a `button`: it saves the record,
 then calls the method or opens the action.
 
 ```python

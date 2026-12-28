@@ -3,7 +3,7 @@
 import type { ArchNode, Fields } from "@modora/core";
 import { ConfirmProvider, ToastProvider } from "@modora/ui";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, configure, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, configure, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -24,11 +24,16 @@ vi.mock("@modora/core", async (original) => ({
       end = { ok: resolve, fail: (message) => reject(new Error(message)) };
     });
   }),
+  countRelated: vi.fn(async (refs: string[], id: number) => {
+    calls.push({ method: `counts ${refs}`, ids: [id] });
+    return { "action-7": 14, "action-9": 0 };
+  }),
   useSession: () => ({ uid: 2, tz: null }),
 }));
 
 const { FormView } = await import("../src/form");
 const { KanbanView } = await import("../src/kanban");
+const { ListView } = await import("../src/list");
 
 const info = (type: string) => ({ type, string: type, help: null, required: false, readonly: false, store: true, sortable: true, groupable: true }) as Fields[string];
 const node = (tag: string, attrs: Record<string, unknown> = {}, children: ArchNode[] = []): ArchNode => ({ tag, attrs, children });
@@ -63,6 +68,53 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 configure({ asyncUtilTimeout: 4000 }); // a loaded machine renders a form in more than the usual second
+
+describe("a button that names an action", () => {
+  // rows are drawn where the list has room for them
+  beforeEach(() => void vi.spyOn(Element.prototype, "clientHeight", "get").mockReturnValue(600));
+  afterEach(() => vi.restoreAllMocks());
+  const action = (tag: string, attrs = {}) => node(tag, { type: "action", action: "action-7", name: "studio_button_1", string: "Mark", ...attrs });
+  const from = (id: number) => ({ from: { model: "contact.tag", id } });
+  const shown = { model: "contact.tag", fields: FIELDS, models: MODELS, context: CONTEXT, domain: [], groupBy: [], onOpen: () => {} };
+
+  it("runs on the record of its form", async () => {
+    const onAction = vi.fn(async () => true);
+    show(<FormView model="contact.tag" id={8} arch={node("form", {}, [node("header", {}, [action("button")])])} fields={FIELDS} models={MODELS} context={CONTEXT} onAction={onAction} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Mark" }));
+    await waitFor(() => expect(onAction).toHaveBeenCalledWith("action-7", from(8)));
+  });
+
+  it("runs on the row it is in, and the row does not open", async () => {
+    const onAction = vi.fn(async () => true);
+    const onOpen = vi.fn();
+    const arch = node("list", {}, [node("field", { name: "name" }), action("button"), action("button", { name: "other", string: "Not here", invisible: true })]);
+    show(<ListView {...shown} arch={arch} onOpen={onOpen} onAction={onAction} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Mark" }));
+    await waitFor(() => expect(onAction).toHaveBeenCalledWith("action-7", from(8)));
+    expect(onOpen).not.toHaveBeenCalled();
+    expect(screen.queryByRole("button", { name: "Not here" })).toBeNull();
+    // what it changed is read again
+    await waitFor(() => expect(count("search_read_spec")).toBe(2));
+  });
+
+  it("asks the question of its action first", async () => {
+    const onAction = vi.fn(async () => true);
+    show(<ListView {...shown} arch={node("list", {}, [node("field", { name: "name" }), action("button", { confirm: "Sure?" })])} onAction={onAction} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Mark" }));
+    const dialog = await screen.findByRole("alertdialog");
+    expect(onAction).not.toHaveBeenCalled();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Mark" }));
+    await waitFor(() => expect(onAction).toHaveBeenCalledTimes(1));
+  });
+
+  it("counts what the counters of a form open, all in one call", async () => {
+    const counters = [action("stat_button", { counts: true, string: "Meetings" }), action("stat_button", { counts: true, string: "Tasks", action: "action-9" })];
+    show(<FormView model="contact.tag" id={8} arch={node("form", {}, [node("sheet", {}, [node("stat_buttons", {}, counters)])])} fields={FIELDS} models={MODELS} context={CONTEXT} />);
+    expect(await screen.findByRole("button", { name: /14\s*Meetings/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /0\s*Tasks/ })).toBeTruthy();
+    expect(calls.filter((made) => made.method.startsWith("counts"))).toEqual([{ method: "counts action-7,action-9", ids: [8] }]);
+  });
+});
 
 describe("a form's button", () => {
   it.each([

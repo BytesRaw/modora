@@ -2,7 +2,7 @@
 /** Developer details: where a field, a view or an action on the screen is defined, for the
  * administrators who turned them on in their profile (`sys.model.describe`). */
 
-import { type Action, call, useSession, useUserSetting } from "@modora/core";
+import { type Action, call, type OnAction, useSession, useUserSetting } from "@modora/core";
 import { CodeIcon, Popover } from "@modora/ui";
 import { useQuery } from "@tanstack/react-query";
 import { type ReactNode, useEffect, useRef, useState } from "react";
@@ -30,7 +30,7 @@ export interface DeveloperDetailsProps {
   action?: number | null;
   /** What the details are about, for the button's name. */
   label: string;
-  onAction?: (action: Action | string) => unknown;
+  onAction?: OnAction;
 }
 
 /** A small button whose details open on hover, on click and with the keyboard. */

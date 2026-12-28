@@ -314,10 +314,13 @@ def field(name: str, *children: Node, **attrs: Any) -> Node:
 
 def button(name: str, **attrs: Any) -> Node:
     """A button. With ``type="object"`` (the default) ``name`` is a public method of the
-    model, called on the record; with ``type="action"`` it is the external id of an action.
+    model, called on the record; with ``type="action"`` it is the external id of an action,
+    unless ``action`` gives that and ``name`` is only a name. An action on records (type
+    ``server``) runs on the record; the others open with its id as ``active_id``. A user who is
+    not offered the action (its ``group_ids``) does not get the button.
 
-    Attributes: ``string``, ``type``, ``class_``, ``icon``, ``invisible``, ``context``,
-    ``confirm`` (a question asked first).
+    Attributes: ``string``, ``type``, ``action``, ``class_``, ``icon``, ``invisible``,
+    ``context``, ``confirm`` (a question asked first).
     """
     return Node("button", {"name": name, **attrs})
 
@@ -346,6 +349,8 @@ def stat_button(name: str, **attrs: Any) -> Node:
     ``active_id`` in its domain and context.
 
     Attributes: ``string`` (the label), ``count`` (a field of the model shown as the number),
+    ``counts`` (instead of ``count``, with an action: the number of records it lists for this one),
+    ``action`` (the external id of the action, when ``name`` is a name of the button's own),
     ``icon`` (an icon name: ``users``, ``cart``, ``doc``…), ``type``, ``invisible``,
     ``context``, ``help``.
     """

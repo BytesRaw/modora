@@ -37,7 +37,7 @@
 from __future__ import annotations
 
 import itertools
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from datetime import date, timedelta
 from typing import TYPE_CHECKING, Any, ClassVar
 
@@ -201,6 +201,14 @@ def _period_end(start: date, granularity: str) -> date:
     return date(start.year + month // 12, month % 12 + 1, 1)
 
 
+def _action_of(node: Mapping[str, Any]) -> str | None:
+    """The action a button names (an external id, or ``action-<id>``), if it does."""
+    attrs = node["attrs"]
+    if node["tag"] not in ("button", "stat_button") or attrs.get("type") != "action":
+        return None
+    return attrs.get("action") or attrs.get("name")
+
+
 class ClientMethods:
     """Mixed into every model (``BaseModel``)."""
 
@@ -356,6 +364,7 @@ class ClientMethods:
         # a view of the model itself that was asked for is not repeated
         own = [f"{self._name}/{type_}" for view_id, type_ in views if view_id is None]
         subviews = self._client_subviews(wanted, models, own) if stored is not None else {}
+        self._client_buttons([view["arch"] for view in (*result.values(), *subviews.values())])
         return {"views": result, "subviews": subviews, "models": models}
 
     def _client_subviews(
@@ -381,6 +390,36 @@ class ClientMethods:
                     arch = records._client_arch(records._default_arch(ask[1]), models, wanted)
                     result[key] = {"id": None, "model": ask[0], "arch": arch}
         return {key: view for key, view in result.items() if view is not None}
+
+    def _client_buttons(self, archs: Iterable[dict[str, Any]]) -> None:
+        """Take the buttons out of ``archs`` whose action the user is not offered, and tell of
+        the others what their action is (``action_type``, ``action_id``) and asks first."""
+        holders: list[tuple[dict[str, Any], set[str]]] = []
+
+        def walk(node: dict[str, Any]) -> None:
+            refs = {ref for child in node["children"] if (ref := _action_of(child))}
+            if refs:
+                holders.append((node, refs))
+            for child in node["children"]:
+                walk(child)
+
+        for arch in archs:
+            walk(arch)
+        if not holders or "sys.action" not in self.env.registry:
+            return
+        found = self.env["sys.action"]._offered_refs(set().union(*(refs for _n, refs in holders)))
+        for node, _refs in holders:
+            children = []
+            for child in node["children"]:
+                if ref := _action_of(child):
+                    if ref not in found:
+                        continue
+                    action = found[ref]
+                    asks = {"confirm": action["confirm"]} if action["confirm"] else {}
+                    known = {"action_type": action["type"], "action_id": action["id"]}
+                    child = {**child, "attrs": {**asks, **child["attrs"], **known}}
+                children.append(child)
+            node["children"] = children
 
     def _field_views(
         self, node: Mapping[str, Any], wanted: dict[str, tuple[str, str, str | None]], root: str
@@ -430,6 +469,7 @@ class ClientMethods:
              "in_list": action.in_list, "in_form": action.in_form,
              "conditional": bool(action.condition)}
             for action in self.env["sys.action"]._for_records(self._name)
+            if action.in_list or action.in_form
         ]  # fmt: skip
 
     def _client_model(self) -> dict[str, Any]:

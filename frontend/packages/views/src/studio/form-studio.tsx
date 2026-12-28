@@ -11,6 +11,7 @@ import { Field } from "../field";
 import { useFormRecord } from "../record";
 import { type EditorProps, HIDDEN_FIELDS, LoadStudio, StudioTop, useDraft } from "./draft";
 import { everyPlaced, freshName, holdsGroups, insertion, type Item, keyOf, layoutOf, newNode, type Operation, type Part, type Placed, placeAt, type Position, stepFrom } from "./layout";
+import { ButtonDialog } from "./button";
 import { NewFieldDialog } from "./new-field";
 import { KIND_NAMES, PartSettings } from "./settings";
 
@@ -56,7 +57,7 @@ function Editor({ model, viewId, recordId, models, context, onClose, loaded, onL
     setPart(key);
     setNear(key);
   };
-  const [making, setMaking] = useState(false);
+  const [making, setMaking] = useState<"field" | "button" | "stat_button" | null>(null);
   const [text, setText] = useState("");
   const [dragged, setDragged] = useState<Part | null>(null);
   const [over, setOver] = useState<{ key: string; position: Position } | null>(null);
@@ -128,6 +129,7 @@ function Editor({ model, viewId, recordId, models, context, onClose, loaded, onL
     const share = sideways ? (event.clientX - box.left) / box.width : (event.clientY - box.top) / box.height;
     const beside: Position = share < 0.5 ? "before" : "after";
     const edge = share < 0.12 || share > 0.88;
+    if (["header", "stat_buttons"].includes(placed.node.tag)) return placeAt(dragged, placed, "inside", taken) ? "inside" : null;
     const order: Position[] = placed.node.tag === "group" && !edge ? ["inside", beside] : [beside, "inside"];
     return order.find((position) => placeAt(dragged, placed, position, taken)) ?? null;
   };
@@ -339,18 +341,22 @@ function Editor({ model, viewId, recordId, models, context, onClose, loaded, onL
       }
       case "separator":
         return part(placed, "md-studio-part md-studio-line", <div className="md-studio-name">{handle(placed, labelOf(placed.item, node))}<hr /></div>, i);
+      case "stat_buttons":
+        return children.length ? (
+          <div key={i} className="md-studio-bar" role="group" aria-label="Counters" {...dropOn(placed)}>{children.map(render)}</div>
+        ) : null;
       case "button":
+      case "stat_button":
         return part(placed, "md-studio-part md-studio-button", handle(placed, labelOf(placed.item, node)), i);
       case "header":
         return children.length ? (
-          <div key={i} className="md-studio-bar">
+          <div key={i} className="md-studio-bar" {...dropOn(placed)}>
             {children.map((one, at) => (one.node.tag === "button" ? render(one, at) : <span key={at} className="md-studio-fixed">{labelOf({ tag: one.node.tag, name: one.node.attrs.name }, one.node)}</span>))}
           </div>
         ) : null;
-      case "stat_buttons":
       case "chatter":
       case "label":
-        return <div key={i} className="md-studio-fixed">{{ stat_buttons: "Related records", chatter: "Messages and activities", label: `Label of ${labelOf({ tag: "field", name: node.attrs.for })}` }[node.tag]}</div>;
+        return <div key={i} className="md-studio-fixed">{{ chatter: "Messages and activities", label: `Label of ${labelOf({ tag: "field", name: node.attrs.for })}` }[node.tag]}</div>;
       case "sheet":
         return (
           <div key={i} className="md-sheet md-studio-sheet" {...dropOn(placed)}>
@@ -388,7 +394,9 @@ function Editor({ model, viewId, recordId, models, context, onClose, loaded, onL
                 key={chosen}
                 placed={selected}
                 item={selected.item}
+                model={model}
                 fields={fields}
+                models={models}
                 set={setOf(selected.item)}
                 written={draft.expressions[keyOf(selected.item)] ?? {}}
                 changed={isChanged(selected.item)}
@@ -414,8 +422,14 @@ function Editor({ model, viewId, recordId, models, context, onClose, loaded, onL
                     <PlusIcon size={14} /> {KIND_NAMES[tag]}
                   </button>
                 ))}
-                <button type="button" className="md-studio-chip" disabled={!loaded.custom} title={loaded.custom ? undefined : "These records take no new fields"} onClick={() => setMaking(true)}>
+                <button type="button" className="md-studio-chip" disabled={!loaded.custom} title={loaded.custom ? undefined : "These records take no new fields"} onClick={() => setMaking("field")}>
                   <PlusIcon size={14} /> New field…
+                </button>
+                <button type="button" className="md-studio-chip" onClick={() => setMaking("button")}>
+                  <PlusIcon size={14} /> Button…
+                </button>
+                <button type="button" className="md-studio-chip" onClick={() => setMaking("stat_button")}>
+                  <PlusIcon size={14} /> Counter…
                 </button>
               </div>
               <h3>Fields not on the form</h3>
@@ -450,13 +464,27 @@ function Editor({ model, viewId, recordId, models, context, onClose, loaded, onL
           )}
         </aside>
       </div>
-      {making ? (
+      {making === "button" || making === "stat_button" ? (
+        <ButtonDialog
+          model={model}
+          fields={fields}
+          models={models}
+          counter={making === "stat_button"}
+          onClose={() => setMaking(null)}
+          onApply={(made) => {
+            const label = made.string ?? "";
+            setMaking(null);
+            add(newNode(making, { name: freshName(making, taken), ...made }), label);
+          }}
+        />
+      ) : null}
+      {making === "field" ? (
         <NewFieldDialog
           model={model}
           relations={loaded.relations}
-          onClose={() => setMaking(false)}
+          onClose={() => setMaking(null)}
           onMade={(name, next) => {
-            setMaking(false);
+            setMaking(null);
             onLoaded({ ...loaded, fields: next });
             add(newNode("field", { name }), next[name]?.string ?? name);
           }}

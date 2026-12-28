@@ -619,6 +619,17 @@
   padding: 0 4px 0 0;
   text-align: right;
 }
+/* the buttons of a row, at its end */
+.md-table .md-row-actions {
+  width: 1%;
+  padding-block: 4px;
+  white-space: nowrap;
+}
+.md-row-buttons {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+}
 .md-record .md-row-open .md-icon-button {
   opacity: 0;
 }

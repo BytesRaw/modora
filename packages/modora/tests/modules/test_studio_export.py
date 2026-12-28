@@ -10,7 +10,7 @@ from typing import Any
 import pytest
 
 from modora.addons.studio import export as studio_export
-from modora.exceptions import UserError, ValidationError
+from modora.exceptions import AccessError, UserError, ValidationError
 from modora.modules import data_loader
 from modora.orm import Command
 
@@ -43,6 +43,23 @@ def customize(env: Any) -> None:
          [["industry_id", "in", [industry.id]]], "rules": {"rules": [{"id": industry.id}]}}},
          "target": {"tag": "search"}, "position": "inside"},
     ])  # fmt: skip
+    # buttons: with a condition on records, for a group, of what exists, and a counter
+    admins = env.ref("base.group_admin").id
+    farms = {"when": [["industry_id", "!=", industry.id]]}
+    header = {"target": {"tag": "header"}, "position": "inside"}
+    sets = {"kind": "set_values", "values": {"industry_id": industry.id, "ref": "Farm"}}
+    studio.apply(CONTACT, "form", [
+        {"op": "add", "node": {"tag": "button", "attrs": {"name": "studio_button_1",
+         "string": "Now a farm", "does": {"kind": "run", "steps": [sets]}, "groups": [admins],
+         "only": farms, "confirm": "Sure?"}}, **header},
+        {"op": "add", "node": {"tag": "button", "attrs": {"name": "studio_button_2",
+         "string": "Look up", "does": {"kind": "link", "url": "https://example.com/?q={name}"}}},
+         **header},
+        {"op": "add", "node": {"tag": "stat_button", "attrs": {"name": "studio_stat_button_1",
+         "string": "Farmers", "does": {"kind": "open", "model": CONTACT, "link": "parent_id",
+         "domain": [["industry_id", "=", industry.id]]}}},
+         "target": {"tag": "stat_buttons"}, "position": "inside"},
+    ], version=1)  # fmt: skip
     # custom fields a view shows by itself, one of them removed
     size = studio.add_field(CONTACT, {"string": "Hat size", "field_type": "number"})["name"]
     studio.add_field(CONTACT, {"string": "Glove size", "field_type": "char"})
@@ -93,7 +110,14 @@ def screens(env: Any) -> Any:
 
     # Technical has the studio's own menus in the first database only
     menus = [m for m in env["sys.menu"].load_menus() if m["name"] != "Settings"]
-    return {kind: view["arch"] for kind, view in views.items()}, board["arch"], names(menus)
+    return {kind: named(view["arch"]) for kind, view in views.items()}, board["arch"], names(menus)
+
+
+def named(node: Any) -> Any:
+    """A view without the names its actions have in this database only."""
+    attrs = {key: value for key, value in node["attrs"].items()
+             if key != "action_id" and not (key == "action" and "studio_" in node["attrs"]["name"])}  # fmt: skip
+    return {"tag": node["tag"], "attrs": attrs, "children": [*map(named, node["children"])]}
 
 
 @pytest.fixture
@@ -109,7 +133,7 @@ def exported(make_loader, tmp_path: Path) -> Any:
 
 def test_the_same_screens_in_an_empty_database(exported, other_loader, tmp_path) -> None:
     before, result = exported
-    assert result.counts == {"fields": 3, "views": 5, "actions": 2, "rules": 1, "menus": 4}
+    assert result.counts == {"fields": 3, "views": 5, "actions": 5, "rules": 1, "menus": 4}
     left = "\n".join(result.left_out)
     assert "change field mobile: Industry “Only here” was made in this database" in left
     assert "Automation rule Only for here" in left
@@ -140,7 +164,7 @@ def test_the_same_screens_in_an_empty_database(exported, other_loader, tmp_path)
         farm = env[CONTACT].create({"name": "Old MacDonald"})
         action = env["sys.action"].search([("name", "=", "Make it a farm")])
         assert action.step_ids.values == {"industry_id": env.ref("contact.industry_agriculture").id}
-        assert farm.exists()
+        buttons_work(env, farm)
 
     # and once more: nothing twice
     registry = loader.upgrade(["contact"])
@@ -151,6 +175,38 @@ def test_the_same_screens_in_an_empty_database(exported, other_loader, tmp_path)
                 node["attrs"].pop("invisible", None)
         assert again == after
         assert len(env["sys.action"].search([("name", "=", "Make it a farm")]).step_ids) == 1
+
+
+def buttons_work(env: Any, farm: Any) -> None:
+    """The buttons do in this database what they did where they were made, for whom they did."""
+    industry = env.ref("contact.industry_agriculture")
+    form = env[CONTACT].get_views([[None, "form"]])["views"]["form"]["arch"]
+    refs = {n["attrs"]["name"]: n["attrs"]["action"] for n in walk(form)
+            if str(n["attrs"].get("name")).startswith("studio_") and "action" in n["attrs"]}  # fmt: skip
+    assert all(ref.startswith("our_farm.button_") for ref in refs.values())
+    actions = env["sys.action"]
+    staff = env["auth.user"].create({
+        "name": "Sam", "login": "sam",
+        "group_ids": [Command.set([env.ref("base.group_user").id])]})  # fmt: skip
+    seen = env[CONTACT].with_user(staff).get_views([[None, "form"]])["views"]["form"]["arch"]
+    names = {n["attrs"].get("name") for n in walk(seen)}
+    assert "studio_button_1" not in names
+    assert {"studio_button_2", "studio_stat_button_1"} <= names
+    make = env.ref(refs["studio_button_1"])
+    with pytest.raises(AccessError):
+        make.with_user(staff).run([farm.id])
+    assert make.run([farm.id])["count"] == 1
+    assert (farm.industry_id, farm.ref) == (industry, "Farm")
+    with pytest.raises(UserError, match="not for the selected records"):
+        make.run([farm.id])  # it is one now
+    env[CONTACT].create([
+        {"name": "Hand", "parent_id": farm.id, "industry_id": industry.id},
+        {"name": "Lawyer", "parent_id": farm.id},
+    ])  # fmt: skip
+    counter = refs["studio_stat_button_1"]
+    assert actions.count_related([counter], farm.id) == {counter: 1}
+    found = actions.load_action(refs["studio_button_2"], farm.id)
+    assert found["url"] == "https://example.com/?q=Old%20MacDonald"
 
 
 def walk(node: Any) -> Any:

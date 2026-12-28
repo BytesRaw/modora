@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 /** The form view interpreter. */
 
-import { type Access, type Action, type ArchNode, call, type Fields, type FormToolProps, type RecordAction, registry, type ReportAction, reportUrl, runMessage, runRecordAction, useSession, useShellSlots } from "@modora/core";
+import { type Access, type Action, actionOf, type ArchNode, call, countRelated, type Fields, type FormToolProps, type OnAction, type RecordAction, registry, type ReportAction, reportUrl, runMessage, runRecordAction, useSession, useShellSlots } from "@modora/core";
 import { evalAttr, evalFlag } from "@modora/expr";
 import {
   ActionSheet,
@@ -25,7 +25,6 @@ import {
   StatButton,
   Tabs,
   TrashIcon,
-  type ConfirmOptions,
   useAboveKeyboard,
   useConfirm,
   usePhone,
@@ -42,6 +41,7 @@ import { RecordDetails } from "./details";
 import { useDeveloper, WithDetails } from "./developer";
 import { Field } from "./field";
 import { type FormRecord, useFormRecord } from "./record";
+import { buttonQuestion, variantOf } from "./buttons";
 import { useRunning } from "./running";
 
 export interface FormViewProps {
@@ -56,7 +56,7 @@ export interface FormViewProps {
   /** After every save (with the record's id) and after a delete (id `null`). */
   onSaved?: (id: number | null) => void;
   /** A button's method returned an action, or an action button was clicked. */
-  onAction?: (action: Action | string) => unknown;
+  onAction?: OnAction;
   onBack?: () => void;
   /** The record's name changed (for breadcrumbs). */
   onTitle?: (title: string) => void;
@@ -94,15 +94,6 @@ export interface Ctx {
   head?: ReactNode;
 }
 
-/** The look of a view button from its `class` (`md-primary`, `md-danger`, `md-link`). */
-function variantOf(node: ArchNode, fallback: ButtonVariant = "plain"): ButtonVariant {
-  const names = String(node.attrs.class ?? "").split(/\s+/);
-  if (names.includes("md-primary") || names.includes("btn-primary")) return "primary";
-  if (names.includes("md-danger")) return "danger";
-  if (names.includes("md-link")) return "link";
-  return fallback;
-}
-
 function ViewButton({ node, ctx, fallback }: { node: ArchNode; ctx: Ctx; fallback?: ButtonVariant }) {
   const icon = typeof node.attrs.icon === "string" ? node.attrs.icon : "";
   // an icon name of the library, or a short text (a symbol) shown before the label
@@ -118,19 +109,26 @@ function ViewButton({ node, ctx, fallback }: { node: ArchNode; ctx: Ctx; fallbac
 /** The related-record buttons of a form (`stat_buttons`): an icon, a count and a label. */
 export function StatButtons({ node, ctx }: { node: ArchNode; ctx: Ctx }) {
   const { record } = ctx;
-  if (evalFlag(node.attrs.invisible, record.scope)) return null;
   const shown = node.children.filter((child) => child.tag === "stat_button" && !evalFlag(child.attrs.invisible, record.scope));
+  const counted = shown.filter((child) => child.attrs.counts).map(actionOf);
+  // of the models they count as well: a change of theirs asks again
+  const counts = useQuery({
+    queryKey: ["records", ctx.props.model, "counts", record.id, counted, record.link?.reads],
+    queryFn: () => countRelated(counted, record.id as number),
+    enabled: counted.length > 0 && record.id !== null,
+    placeholderData: keepPreviousData,
+  });
   if (!shown.length) return null;
   return (
     <StatBar>
       {shown.map((child, i) => {
         const count = child.attrs.count as string | undefined;
-        const value = count ? record.values[count] : undefined;
+        const value = child.attrs.counts ? counts.data?.[actionOf(child)] : count ? record.values[count] : undefined;
         return (
           <StatButton
             key={child.attrs.name ?? i}
             icon={iconFor(child.attrs.icon as string | undefined, "doc")}
-            value={count ? (typeof value === "number" ? value.toLocaleString() : value === undefined ? null : String(value ?? 0)) : undefined}
+            value={count || child.attrs.counts ? (typeof value === "number" ? value.toLocaleString() : value === undefined ? null : String(value ?? 0)) : undefined}
             label={child.attrs.string ?? child.attrs.name}
             title={child.attrs.help}
             loading={ctx.running === child}
@@ -449,18 +447,6 @@ function SettingsForm(props: FormViewProps) {
   );
 }
 
-/** The question a button's `confirm` text asks: "Question? What follows." is split into the
- * title and the message; a plain statement becomes the message under "<Label>?". Words of
- * destruction (deleted, erased, cannot be undone) make it a danger question. */
-export function buttonQuestion(node: ArchNode): ConfirmOptions {
-  const text = String(node.attrs.confirm).trim();
-  const label = String(node.attrs.string ?? "Confirm");
-  const ask = text.indexOf("?");
-  const [title, message] = ask >= 0 ? [text.slice(0, ask + 1), text.slice(ask + 1).trim()] : [`${label}?`, text];
-  const danger = /undone|delet|eras|remov/i.test(text);
-  return { title, message: message || undefined, confirmLabel: label, tone: danger ? "danger" : "primary" };
-}
-
 /** The buttons of a form: a click saves the record, calls the button's method (or opens its
  * action) and reads the record again. One at a time: `running` is the button that works, and
  * no other click is taken until its call has ended. `setNotice` gets what went wrong. */
@@ -473,7 +459,7 @@ function useFormButtons(props: FormViewProps, record: FormRecord, save: () => Pr
     if (!id) return;
     if (node.attrs.type === "action") {
       try {
-        if ((await props.onAction?.(node.attrs.name)) === true) await record.reload();
+        if ((await props.onAction?.(actionOf(node), { from: { model: props.model, id } })) === true) await record.reload();
       } catch (err) {
         setNotice(err instanceof Error ? err.message : String(err));
       }
@@ -565,7 +551,7 @@ function RecordForm(props: FormViewProps) {
   const head = (
     <div className="md-sheet-head">
       {embedded || (phone && bar) ? null : <h2 className="md-form-title">{title}</h2>}
-      {stats ? <StatButtons node={stats} ctx={{ props, record, runButton, running, waiting }} /> : null}
+      {stats && !evalFlag(stats.attrs.invisible, record.scope) ? <StatButtons node={stats} ctx={{ props, record, runButton, running, waiting }} /> : null}
     </div>
   );
   // `edit=False` is about saved records: such a view may still be the one that creates them

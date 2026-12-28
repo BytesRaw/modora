@@ -3,7 +3,7 @@
  * with one question of its own, all asked at once, so a slow one holds up no other. A click
  * opens the records behind a number. */
 
-import { type Action, type ArchNode, call, type Fields, onRecordsChanged, today, useSession } from "@modora/core";
+import { type ArchNode, call, type Fields, type OnAction, onRecordsChanged, today, useSession } from "@modora/core";
 import { evalAttr, type Scope } from "@modora/expr";
 import { ArrowDownIcon, ArrowUpIcon, cx, EmptyState, iconFor, Skeleton } from "@modora/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -16,13 +16,6 @@ import { Field } from "./field";
 import { drawnMeasures, GraphFigure, graphStart, useGraph } from "./graph";
 import { PivotView } from "./pivot";
 
-/** What an action opened from a tile shows: some of its records, or one. */
-export interface Drill {
-  conditions: unknown[];
-  label: string;
-  id?: number;
-}
-
 export interface DashboardViewProps {
   model: string;
   arch: ArchNode;
@@ -34,7 +27,7 @@ export interface DashboardViewProps {
   onDrill: (conditions: unknown[], label: string) => void;
   /** One of them, in its form. */
   onOpen: (id: number, ids: number[]) => void;
-  onAction: (action: Action | string, drill?: Drill) => void;
+  onAction: OnAction;
 }
 
 interface TileProps extends Omit<DashboardViewProps, "arch" | "onAction"> {
@@ -81,7 +74,7 @@ function clicks(props: DashboardViewProps, node: ArchNode, of: string): Pick<Til
     return {
       opens: true,
       onDrill: (conditions, label) => props.onAction(action, { conditions, label }),
-      onOpen: (id) => props.onAction(action, { conditions: [], label: "", id }),
+      onOpen: (id) => props.onAction(action, { id }),
     };
   }
   if (of === props.model) return { opens: true, onDrill: props.onDrill, onOpen: props.onOpen };

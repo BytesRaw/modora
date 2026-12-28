@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import type { Action, ArchNode, FieldInfo, Fields } from "@modora/core";
+import type { OnAction, ArchNode, FieldInfo, Fields } from "@modora/core";
 import type { Scope } from "@modora/expr";
 
 /** A row of an x2many value being edited: read values plus the client's change state. */
@@ -37,7 +37,7 @@ export interface RecordLink {
   /** How many times the record was read: what was read beside it before is out of date. */
   reads: number;
   /** Open what a button of a line answers. */
-  onAction?: (action: Action | string) => unknown;
+  onAction?: OnAction;
 }
 
 export interface RecordData {

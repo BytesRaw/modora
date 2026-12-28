@@ -35,6 +35,22 @@ describe("names", () => {
   });
 });
 
+describe("buttons", () => {
+  const button = newNode("button", { name: "studio_button_1" });
+  const counter = newNode("stat_button", { name: "studio_stat_button_1" });
+
+  test("a new one goes to the header, or after what is chosen on the form", () => {
+    expect(insertion(root, null, button, [])).toEqual([{ op: "add", node: button, target: { tag: "header" }, position: "inside" }]);
+    expect(insertion(root, at("button:act"), button, [])).toEqual([{ op: "add", node: button, target: { tag: "button", name: "act" }, position: "after" }]);
+    expect(insertion(root, at("page:lines"), button, [])).toEqual([{ op: "add", node: button, target: { tag: "page", name: "lines" }, position: "inside" }]);
+  });
+
+  test("counters go together, on a form that has none as well", () => {
+    expect(insertion(root, at("field:phone"), counter, [])).toEqual([{ op: "add", node: counter, target: { tag: "stat_buttons" }, position: "inside" }]);
+    expect(placeAt({ node: counter }, at("header:"), "inside", [])).toBeNull();
+  });
+});
+
 describe("dropping", () => {
   const move = (key: string, target: string, position: "before" | "after" | "inside") => placeAt({ placed: at(key) }, at(target), position, []);
 
@@ -61,6 +77,8 @@ describe("dropping", () => {
     expect(move("page:notes", "group:left", "inside")).toBeNull();
     expect(move("field:phone", "page:notes", "before")).toBeNull();
     expect(move("field:phone", "button:act", "after")).toBeNull();
+    expect(move("button:act", "page:lines", "after")).toBeNull(); // among tabs
+    expect(move("button:act", "field:phone", "after")).toBeNull(); // among fields
     expect(move("page:notes", "page:lines", "before")).toHaveLength(1);
     expect(move("group:right", "group:left", "before")).toHaveLength(1);
   });

@@ -159,8 +159,12 @@ def offers(env: Any, model_name: str, ids: list[int]) -> dict[str, dict[str, Any
         records = model.with_context(active_test=False).browse(ids)
         described = call(env, model_name, "get_views", args=[[[None, "form"], [None, "list"]]])
         for attrs in _buttons(records, described):
-            name = str(attrs.get("name") or "")
+            name = str(attrs.get("action") or attrs.get("name") or "")
             is_method = attrs.get("type", "object") != "action"
+            if attrs.get("action_type") == "server":  # it runs on the records
+                add(f"action:{attrs['action_id']}", attrs.get("string"), False,
+                    help=attrs.get("help"), confirm=attrs.get("confirm"))  # fmt: skip
+                continue
             if is_method and not api.is_public_method(cls, name):
                 continue
             function = getattr(cls, name, None) if is_method else None
@@ -266,7 +270,7 @@ def _run(env: Any, model: str, ids: list[int], action: str, offer: dict[str, Any
             return {"failed": done.get("error")}
         opened = _opened(env, done.get("action"), model, ids)
         return {k: v for k, v in {**done, "action": opened}.items() if v not in (None, 0)}
-    if "." in action:  # a window action, for this record
+    if "." in action or action.startswith("action-"):  # a window action, for this record
         found = call(env, "sys.action", "load_action", args=[action, ids[0] if ids else None])
         return _opened(env, found, model, ids)
     cls = env.registry[model]

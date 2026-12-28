@@ -2,7 +2,7 @@
 /** The record services relation widgets use (`@modora/fields`' `useRecordServices`): a
  * record's form in a dialog, and a search for records in a dialog. */
 
-import { type Action, call, loadViews, ScreenMemoryContext, useSession, today } from "@modora/core";
+import { type Action, call, loadViews, type OnAction, ScreenMemoryContext, useSession, today } from "@modora/core";
 import { type NamedRecord, type RecordServices, RecordServicesContext } from "@modora/fields";
 import { Button, Dialog, Skeleton } from "@modora/ui";
 import { useQuery } from "@tanstack/react-query";
@@ -25,8 +25,6 @@ type Pending =
       context: Record<string, unknown>;
       resolve: (records: NamedRecord[]) => void;
     };
-
-type OnAction = (action: Action | string) => unknown;
 
 /** Gives the widgets inside it the record services; `onOpenRecord` goes to a record's form
  * (the action view adds it as a step), `onAction` opens what a button of a record's dialog
@@ -117,9 +115,9 @@ function EditDialog({ pending, onAction, onClose, onSaved }: { pending: Extract<
   const models = useMemo(() => fieldsByModel(views.data?.models), [views.data]);
   const [title, setTitle] = useState(pending.title);
   // what a button answers opens in the page, not over it
-  const act: OnAction = (action) => {
+  const act: OnAction = (action, options) => {
     onClose();
-    return onAction?.(action);
+    return onAction?.(action, options);
   };
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()} title={title || "Record"} size="lg" className="md-record-dialog">
@@ -161,9 +159,9 @@ export function ActionDialog({ action, onAction, onClose }: { action: Action; on
   const models = useMemo(() => fieldsByModel(views.data?.models), [views.data]);
   const context = useMemo(() => action.context ?? {}, [action.context]);
   const arch = views.data?.views.form?.arch;
-  const act: OnAction = (answer) => {
+  const act: OnAction = (answer, options) => {
     onClose();
-    return typeof answer === "object" && answer.type === "close" ? undefined : onAction?.(answer);
+    return typeof answer === "object" && answer.type === "close" ? undefined : onAction?.(answer, options);
   };
   // a form without its own Save is worked by its buttons, which save it first
   const buttons = arch?.attrs.create === false;

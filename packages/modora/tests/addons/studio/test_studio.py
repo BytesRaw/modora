@@ -126,8 +126,8 @@ def test_what_does_not_fit_is_refused(env, studio):
     for wrong in (remove("nope"), label("nope", "x")):
         with pytest.raises(ValidationError, match="does not fit"):
             studio.apply(MODEL, "form", [wrong])
-    with pytest.raises(UserError, match="does not change pivot"):
-        studio.apply(MODEL, "pivot", [remove("name")])
+    with pytest.raises(UserError, match="does not change activity"):
+        studio.apply(MODEL, "activity", [remove("name")])
 
 
 def test_adding_what_the_view_has_moves_it(env, studio):

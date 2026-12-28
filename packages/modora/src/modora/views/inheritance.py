@@ -3,7 +3,7 @@
 
 Each change is an ``xpath`` node with an XPath ``expr`` that must select exactly one node,
 a ``position`` (``before``, ``after``, ``inside``, ``replace``, ``attributes``) and the nodes
-to put there (or, for ``attributes``, the ``set`` attributes). The selectors that
+to put there (or, for ``attributes``, the ``set`` attributes; null takes one off). The selectors that
 ``ui.before``/``after``/``inside``/``replace``/``attributes`` generate are matched in Python;
 any other XPath runs on an lxml copy of the tree.
 
@@ -74,12 +74,16 @@ def _text(value: Any) -> str:
     return value if isinstance(value, str) else fast_json.dumps(value).decode()
 
 
-# The selectors ui.before/after/inside/replace/attributes generate are matched in Python;
-# other XPath expressions need lxml, which is imported only then (it enables the GIL on
-# free-threaded builds).
-_SIMPLE = re.compile(
-    r"//([A-Za-z_][\w-]*)(?:\[@(name|for)='([^']*)'\])?\[not\(ancestor::field\)\]\Z"
+# The selectors ui.before/after/inside/replace/attributes and the studio generate are matched
+# in Python; other XPath expressions need lxml, which is imported only then (it enables the
+# GIL on free-threaded builds). A step selects a node outside subviews, or below ``n`` fields;
+# ``/list`` after it is the view that the node holds.
+_STEP = (
+    r"//([A-Za-z_][\w-]*)(?:\[@(name|for)='([^']*)'\])?"
+    r"\[(?:not\(ancestor::field\)|count\(ancestor::field\)=([0-9]+))\](?:/([a-z]+))?"
 )
+_SIMPLE = re.compile(rf"(?:{_STEP})+\Z")
+_STEPS = re.compile(_STEP)
 
 
 class _Tree:
@@ -96,25 +100,48 @@ class _Tree:
 
     # ---- finding
     def find(self, expr: str, view: str) -> Node:
-        simple = _SIMPLE.match(expr)
-        found = self._match(*simple.groups()) if simple else self._xpath(expr, view)
+        found = self._match(expr) if _SIMPLE.match(expr) else self._xpath(expr, view)
         if len(found) != 1:
             what = "no node" if not found else f"{len(found)} nodes"
             raise InheritanceError(f"{view}: xpath {expr!r} matches {what} (it must match one)")
         return found[0]
 
-    def _match(self, tag: str, key: str | None, value: str | None) -> list[Node]:
-        found: list[Node] = []
-
-        def walk(node: Node) -> None:
-            if node.tag == tag and (key is None or node.attrs.get(key) == value):
-                found.append(node)
-            if node.tag != "field":  # not(ancestor::field): subviews are not searched
-                for child in node.children:
-                    walk(child)
-
-        walk(self.root)
+    def _match(self, expr: str) -> list[Node]:
+        found = [self.root]
+        for number, (tag, key, value, count, inner) in enumerate(_STEPS.findall(expr)):
+            wanted = int(count or 0)
+            found = [
+                node for start in found
+                for node, fields in self._below(start, wanted, itself=number == 0)
+                if fields == wanted and node.tag == tag
+                and (not key or node.attrs.get(key) == value)
+            ]  # fmt: skip
+            if inner:
+                found = [child for node in found for child in node.children if child.tag == inner]
         return found
+
+    def _below(self, start: Node, most: int, *, itself: bool) -> Iterator[tuple[Node, int]]:
+        """The nodes below ``start`` (``itself`` too) that at most ``most`` fields hold, each
+        with their number."""
+
+        def walk(node: Node, fields: int) -> Iterator[tuple[Node, int]]:
+            yield node, fields
+            fields += node.tag == "field"
+            if fields <= most:
+                for child in node.children:
+                    yield from walk(child, fields)
+
+        found = walk(start, self._fields_above(start))
+        if not itself:
+            next(found)
+        yield from found
+
+    def _fields_above(self, node: Node) -> int:
+        above, fields = self.parents.get(id(node)), 0
+        while above is not None:
+            fields += above.tag == "field"
+            above = self.parents.get(id(above))
+        return fields
 
     def _xpath(self, expr: str, view: str) -> list[Node]:
         from lxml import etree  # pyright: ignore[reportAttributeAccessIssue]
@@ -161,7 +188,8 @@ class _Tree:
         target = self.find(expr, view)
         self._xml = None
         if position == "attributes":
-            target.attrs.update(change.attrs["set"])
+            values = {**target.attrs, **change.attrs["set"]}
+            target.attrs = {name: value for name, value in values.items() if value is not None}
             return
         new = [
             self.take(child.attrs["expr"], target, view)

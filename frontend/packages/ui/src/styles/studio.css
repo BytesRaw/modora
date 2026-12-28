@@ -106,6 +106,18 @@
   flex-direction: column;
   gap: 14px;
 }
+/* the values a button sets: a field and its way out */
+.md-studio-values {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.md-studio-value-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 8px;
+}
 .md-studio-fields {
   display: flex;
   flex-direction: column;
