@@ -439,6 +439,7 @@ max-port=65535
 # external-ip=203.0.113.10/10.0.0.5
 
 # nobody reaches your own network through the relay
+no-tcp-relay
 no-multicast-peers
 denied-peer-ip=0.0.0.0-0.255.255.255
 denied-peer-ip=10.0.0.0-10.255.255.255
@@ -460,6 +461,20 @@ no-cli
 
 Open 3478 (UDP and TCP), 5349 (TCP) and the relay ports 49152–65535 (UDP) in the firewall. The user
 that runs coturn must be able to read the certificate.
+
+Where people you do not know can sign in (a public demo, a portal), let the relay join only its own
+callers: replace the `denied-peer-ip` lines by the following ones, and limit the bandwidth with
+`max-bps` and `bps-capacity` (bytes a second, of one connection and of all). Calls still connect,
+with both people on the relay.
+
+```ini
+denied-peer-ip=0.0.0.0-255.255.255.255
+denied-peer-ip=::-ffff:ffff:ffff:ffff:ffff:ffff:ffff:ffff
+# the address of the relay itself (behind a NAT: the private one)
+allowed-peer-ip=203.0.113.10
+```
+
+coturn reads the certificate when it starts: restart it after a renewal.
 
 Then, in **Settings > Discuss > Calls**:
 
