@@ -619,6 +619,8 @@ class Loader:
                     else None,
                 }
         self._sync_rows(env["sys.model.field"], field_rows, wanted_fields, ignore=("model_id",))
+        if "sys.custom_field" in registry:
+            env["sys.custom_field"]._link_models()
 
     @staticmethod
     def _sync_rows(

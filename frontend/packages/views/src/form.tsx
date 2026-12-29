@@ -148,11 +148,13 @@ export function statButtonsOf(arch: ArchNode): ArchNode | undefined {
   return sheet?.children.find((node) => node.tag === "stat_buttons");
 }
 
-function Label({ node, fields }: { node: ArchNode; fields: Fields }) {
+function Label({ node, ctx }: { node: ArchNode; ctx: Ctx }) {
   const name = node.attrs.name ?? node.attrs.for;
-  const field = fields[name];
+  const field = ctx.props.fields[name];
+  // of the model, or of this view while its condition holds
+  const required = field?.required || evalFlag(node.attrs.required, ctx.record.scope);
   return (
-    <label className={`md-label${field?.required ? " md-required" : ""}`} htmlFor={`f-${name}`} title={field?.help ?? undefined}>
+    <label className={`md-label${required ? " md-required" : ""}`} htmlFor={`f-${name}`} title={field?.help ?? undefined}>
       {node.attrs.string ?? field?.string ?? name}
     </label>
   );
@@ -255,13 +257,13 @@ function renderGroup(node: ArchNode, ctx: Ctx): ReactNode {
             const wide = type === "one2many" || (type === "many2many" && child.children.length > 0);
             return child.attrs.nolabel || wide ? (
               <div key={i} className="md-cell md-wide" id={`f-${child.attrs.name}`}>
-                {wide && !child.attrs.nolabel ? <Label node={child} fields={ctx.props.fields} /> : null}
+                {wide && !child.attrs.nolabel ? <Label node={child} ctx={ctx} /> : null}
                 {renderField(child, ctx)}
               </div>
             ) : (
               <div key={i} className="md-row">
                 <div className="md-label-cell">
-                  <Label node={child} fields={ctx.props.fields} />
+                  <Label node={child} ctx={ctx} />
                   <FieldMenu node={child} ctx={ctx} />
                 </div>
                 <div className="md-cell" id={`f-${child.attrs.name}`}>
@@ -320,7 +322,7 @@ export function renderNode(node: ArchNode, ctx: Ctx, key: number): ReactNode {
         </div>
       );
     case "label":
-      return <Label key={key} node={node} fields={ctx.props.fields} />;
+      return <Label key={key} node={node} ctx={ctx} />;
     case "button":
       return <ViewButton key={key} node={node} ctx={ctx} />;
     case "header":

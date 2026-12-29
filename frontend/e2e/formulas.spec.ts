@@ -38,7 +38,8 @@ test("a formula over lines, written with completion, follows the order while it 
     await rpc(page.request, "sys.custom_field", "create", [{ model: "shop.order.line", string: "My fee", field_type: "monetary", formula: "subtotal / 10" }]);
     await page.goto("/web/custom-fields");
     await page.getByRole("button", { name: "New", exact: true }).click();
-    await page.getByLabel("Model").selectOption("shop.order");
+    await page.getByRole("combobox", { name: "Model" }).fill("shop.order");
+    await page.getByRole("option", { name: "Shop order", exact: true }).click();
     await page.getByRole("textbox", { name: "Label" }).fill("My pieces");
     await page.getByLabel("Type").selectOption("number");
     await write(page, "sum(line_i");
@@ -178,7 +179,8 @@ test.describe("on a phone", () => {
     await login(page);
     await page.goto("/web/custom-fields");
     await page.getByRole("button", { name: "New", exact: true }).click();
-    await page.getByLabel("Model").selectOption("contact.contact");
+    await page.getByRole("combobox", { name: "Model" }).fill("contact.contact");
+    await page.getByRole("option", { name: "Contact", exact: true }).tap();
     await page.getByLabel("Type").selectOption("integer");
     await write(page, "count(child_");
     const option = page.getByRole("option", { name: /child_ids/ });

@@ -16,13 +16,6 @@ test("what is chosen in a list of a form stays, the first time", async ({ page }
 
   await page.goto("/web/custom-fields");
   await page.getByRole("button", { name: "New", exact: true }).click();
-  // a required one that is empty: its empty choice goes once it is set
-  const model = page.getByLabel("Model");
-  await expect(model).toHaveValue("");
-  await model.focus();
-  await page.keyboard.press("ArrowDown");
-  await expect(model).not.toHaveValue("");
-  const chosen = await model.inputValue();
   const type = page.getByLabel("Type");
   await expect(type).toHaveValue("char");
   await type.focus();
@@ -30,5 +23,11 @@ test("what is chosen in a list of a form stays, the first time", async ({ page }
   await expect(type).toHaveValue("text");
   await page.getByRole("textbox", { name: "Label" }).focus();
   await expect(type).toHaveValue("text");
-  await expect(model).toHaveValue(chosen);
+  // a required one that is empty: its empty choice goes once it is set
+  await type.selectOption("many2one");
+  const linked = page.getByLabel("Linked model");
+  await expect(linked).toHaveValue("");
+  await linked.focus();
+  await page.keyboard.press("ArrowDown");
+  await expect(linked).not.toHaveValue("");
 });

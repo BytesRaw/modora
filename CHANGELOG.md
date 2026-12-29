@@ -31,6 +31,9 @@ public APIs and a patch version (0.x.y) only fixes bugs.
 - **Rules for custom fields, on every business record** (P26.3): required, unique, read-only, a default
   and *Visible to* groups. Lines, teams, companies, events, activities, pipelines and the rest take
   custom fields now, not only contacts and deals. All of it is in an export as an addon.
+- **The model of a custom field is a link** (`model_id`): found by its label or its technical name, and
+  opened from the form. `model` keeps the technical name; code and data files that give it work as
+  before. Models are shown by their label, in the user's language.
 - **Arabic, and right to left** (P25.6): the web client, messages, emails, notifications and PDFs are
   translated into Arabic and mirrored; Hebrew, Persian and Urdu mirror too. Activate the language in Settings,
   then choose it in your profile. Countries and currencies have their names in every active language.
@@ -57,6 +60,7 @@ public APIs and a patch version (0.x.y) only fixes bugs.
 ### Fixed
 - A choice in a list of a form counts the first time: it went back to the old value, and only the
   second try stayed.
+- A field that only the view requires has its star in the form too, while the condition holds.
 - Job workers close all their connections when they stop or a database goes away (P25.6).
 - A scheduled action that is needed again starts at once; it could wait a second more (P25.6).
 

@@ -8,7 +8,8 @@ from datetime import date
 import pytest
 import sqlalchemy as sa
 
-from modora.exceptions import ValidationError
+from modora.exceptions import UserError, ValidationError
+from modora.modules import Loader
 from modora.orm import Environment
 from modora.orm import custom_fields as cf
 from modora.tests import assert_query_count
@@ -239,3 +240,52 @@ def test_filter_and_group_100000_records(env):
     page = contacts.search_read([*bulk, ("custom_score", ">=", 99)], ["custom_region"], limit=80,
                                 order="custom_score desc, id")  # fmt: skip
     assert len(page) == 80 and {row["custom_region"] for row in page} <= set(regions)
+
+
+def test_the_model_is_a_link_with_its_name_beside_it(env):
+    contacts = env["sys.model"].search([("name", "=", "contact.contact")])
+    fields = env["sys.custom_field"]
+    linked = fields.create({"model_id": contacts.id, "string": "By link"})
+    named = fields.create({"model": "contact.contact", "string": "By name"})
+    assert (linked | named).mapped("model") == ["contact.contact"] * 2
+    assert (linked | named).mapped("model_id") == contacts
+    # a form asks for what depends on the name while the link is chosen
+    assert fields.onchange({"model_id": contacts.id}, ["model_id"], ["model_id", "model"])[
+        "value"
+    ] == {"model": "contact.contact"}
+    # what it is a field of never changes; saying the same again does no harm
+    named.write({"model_id": contacts.id, "model": "contact.contact"})
+    other = env["sys.model"].search([("name", "=", "org.team")])
+    for vals in ({"model_id": other.id}, {"model": "org.team"}, {"model_id": False}):
+        with pytest.raises(ValidationError, match="cannot change"):
+            named.write(vals)
+    for model in ("auth.user", "no.model"):  # one that takes no fields, and none
+        with pytest.raises((UserError, ValidationError)), env.cr.savepoint():
+            fields.create({"model": model, "string": "Nowhere"})
+    [group] = fields.read_group([("id", "in", [linked.id, named.id])], ["model_id"], ["__count"])
+    assert (group["model_id"], group["__count"]) == (contacts.id, 2)
+    added = fields.with_context(field_of_model=contacts.id).create({"string": "From the model"})
+    assert (added.model, added.model_id) == ("contact.contact", contacts)
+
+
+def test_a_field_outlives_its_module(new_database, tmp_path):
+    with new_database() as db:
+        loader = Loader(db, addons_path=(), data_dir=tmp_path)
+        with loader.init(["contact"]).environment() as env:
+            made = _define(env, {"string": "Nickname"})["Nickname"].id
+
+        def link():
+            with loader.registry().environment() as env:
+                row = env["sys.custom_field"].browse(made)
+                return row.model, row.model_id.name
+
+        assert link() == ("contact.contact", "contact.contact")
+        loader.uninstall(["contact"])
+        assert link() == ("contact.contact", None)
+        loader.install(["contact"])
+        assert link() == ("contact.contact", "contact.contact")
+        with db.cursor() as cr:  # a database of before there was a link
+            cr.execute(sa.text("UPDATE sys_custom_field SET model_id = NULL"))
+            cr.commit()
+        loader.upgrade(["base"])
+        assert link() == ("contact.contact", "contact.contact")

@@ -1749,12 +1749,17 @@ msgstr "الوضع"
 
 #: field:sys.access.model field:sys.action.res_model field:sys.attachment.res_model
 #: field:sys.audit.model field:sys.automation_action.model field:sys.automation_rule.model
-#: field:sys.cron.model field:sys.custom_field.model field:sys.event.model field:sys.external_id.model
-#: field:sys.field_default.model field:sys.import.res_model field:sys.job.model
-#: field:sys.model.field.model field:sys.model.field.model_id field:sys.saved_search.model
-#: field:sys.script.model field:sys.view.model field:sys.webhook.inbound.model field:sys.webhook.model
+#: field:sys.cron.model field:sys.custom_field.model_id field:sys.event.model
+#: field:sys.external_id.model field:sys.field_default.model field:sys.import.res_model
+#: field:sys.job.model field:sys.model.field.model field:sys.model.field.model_id
+#: field:sys.saved_search.model field:sys.script.model field:sys.view.model
+#: field:sys.webhook.inbound.model field:sys.webhook.model
 msgid "Model"
 msgstr "النموذج"
+
+#: field:sys.custom_field.model
+msgid "Model name"
+msgstr "اسم النموذج"
 
 #: code:models/sys_model.py
 msgid "Model names must be unique."
@@ -2805,7 +2810,7 @@ msgstr "الحقل {field} معيَّن مرتين."
 msgid "The field “{name}” cannot be used in a formula."
 msgstr "لا يمكن استخدام الحقل «{name}» في صيغة."
 
-#: code:models/sys_custom_field.py
+#: code:models/auth.py
 #, python-brace-format
 msgid "The fields {fields} are visible to this group only. Change them first."
 msgstr "الحقول {fields} ظاهرة لهذه المجموعة فقط. غيّرها أولًا."
@@ -2932,6 +2937,10 @@ msgstr "العنوان العام للخادم، يُستخدم في الروا�
 msgid "The records it is for; without one it only suits a schedule."
 msgstr "السجلات التي يخصها؛ وبدونها يناسب الجدولة فقط."
 
+#: field:sys.custom_field.model_id
+msgid "The records that get the field."
+msgstr "السجلات التي يُضاف إليها الحقل."
+
 #: field:sys.error.place
 msgid "The request, the job or the page, the last time."
 msgstr "الطلب أو المهمة أو الصفحة، في آخر مرة."
@@ -2978,6 +2987,12 @@ msgstr "تعذّر الوصول إلى مزوّد تسجيل الدخول ({exc}
 #: field:sys.action.run_as
 msgid "The system: every right"
 msgstr "النظام: كل الصلاحيات"
+
+#: field:sys.custom_field.model
+msgid ""
+"The technical name of the model. It stays when the module of the model is uninstalled, and the "
+"field is back when it is again."
+msgstr "الاسم التقني للنموذج. يبقى عند إلغاء تثبيت وحدة النموذج، ويعود الحقل عند تثبيتها من جديد."
 
 #: code:models/sys_script.py
 #, python-brace-format

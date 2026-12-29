@@ -106,7 +106,28 @@ def test_add_a_field_knows_the_model(env: Environment, install_modules) -> None:
         contacts = _model(root, "contact.contact")
         assert contacts.takes_custom_fields
         defaults = root["sys.custom_field"].with_context(field_of_model=contacts.id)
-        assert defaults.default_get(["model"])["model"] == "contact.contact"
+        assert defaults.default_get(["model_id"])["model_id"] == contacts
         users = _model(root, "auth.user")
         other = root["sys.custom_field"].with_context(field_of_model=users.id)
-        assert not other.default_get(["model"]).get("model")
+        assert not other.default_get(["model_id"]).get("model_id")
+
+
+def test_a_model_is_shown_and_found_by_its_name_in_the_users_language(env: Environment) -> None:
+    users = _model(env, "auth.user")
+    models = env["sys.model"]
+    assert users.display_name == "User"
+    assert models.name_search("us", limit=1) == [[users.id, "User"]]  # the best match first
+    assert models.name_search("auth.us") == [[users.id, "User"]]  # and by the technical one
+    assert models.name_search("user", [("name", "=", "sys.lang")]) == []
+    assert users in models.search([("display_name", "ilike", "User")])
+    env.invalidate_all()
+    arabic = models.with_context(lang="ar_SA")
+    name = arabic.browse(users.id).display_name
+    assert name != "User" and [users.id, name] in arabic.name_search(name)
+
+
+def test_the_models_that_take_fields_are_found(env: Environment, admin: Environment) -> None:
+    found = admin["sys.model"].search([("takes_custom_fields", "=", True)])
+    assert "org.team" in found.mapped("name") and "auth.user" not in found.mapped("name")
+    others = admin["sys.model"].search([("takes_custom_fields", "=", False)])
+    assert not found & others and len(found) + len(others) == admin["sys.model"].search_count([])

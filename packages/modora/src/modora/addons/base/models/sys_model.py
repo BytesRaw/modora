@@ -15,6 +15,8 @@ from typing import Any
 from modora import _, ui, view
 from modora.exceptions import AccessError, MissingError
 from modora.orm import api, fields, models
+from modora.orm import custom_fields as cf
+from modora.tools.i18n import registry_catalog
 
 ADMIN = "base.group_admin"
 MAX_COUNT = 1_000_000
@@ -43,7 +45,8 @@ class SysModel(models.Model):
         "Records", compute="_compute_record_count", groups=ADMIN,
         help=f"Archived ones included; {MAX_COUNT:,} at most.",
     )  # fmt: skip
-    takes_custom_fields = fields.Boolean(compute="_compute_related", groups=ADMIN)
+    takes_custom_fields = fields.Boolean(compute="_compute_related", groups=ADMIN,
+                                         search="_search_takes_custom_fields")  # fmt: skip
     view_ids = fields.Many2many("sys.view", string="Views", compute="_compute_related",
                                 groups=ADMIN)  # fmt: skip
     access_ids = fields.Many2many("sys.access", string="Access rules", compute="_compute_related",
@@ -82,8 +85,47 @@ class SysModel(models.Model):
         for row in self:
             for field, by_model in found.items():
                 row[field] = by_model.get(row.name, [])
-            cls = self.env.registry.models.get(row.name)
-            row.takes_custom_fields = bool(getattr(cls, "_custom_fields", False))
+            row.takes_custom_fields = cf.takes_fields(self.env.registry, row.name)
+
+    def _search_takes_custom_fields(self, operator: str, value: Any) -> list[Any]:
+        registry = self.env.registry
+        names = [name for name in registry.models if cf.takes_fields(registry, name)]
+        return [("name", "in" if (operator == "=") == bool(value) else "not in", names)]
+
+    # ------------------------------------------------------------ names
+    @api.depends("name", "description")
+    def _compute_display_name(self) -> None:
+        """What people call the records, in their language; :attr:`name` is for code."""
+        terms = registry_catalog(self.env.registry, self.env.lang)
+        for row in self:
+            row.display_name = terms.get(row.description or "", row.description) or row.name
+
+    @api.private
+    def _called(self, text: str) -> list[str]:
+        """The models whose name, as shown or in code, contains ``text``."""
+        registry = self.env.registry
+        terms, text = registry_catalog(registry, self.env.lang), text.strip().lower()
+        return [
+            name for name, cls in registry.models.items()
+            if text in name or text in terms.get(cls._description or "", cls._description or "").lower()
+        ]  # fmt: skip
+
+    def _search_display_name(self, operator: str, value: Any) -> list[Any]:
+        if operator in ("ilike", "not ilike") and isinstance(value, str):
+            return [("name", "in" if operator == "ilike" else "not in", self._called(value))]
+        return super()._search_display_name(operator, value)
+
+    def name_search(
+        self, name: str = "", domain: Any = None, operator: str = "ilike", limit: int | None = 100
+    ) -> list[list[Any]]:
+        text = name.strip().lower()
+        if not text or operator != "ilike":
+            return super().name_search(name, domain, operator, limit)
+        found = super().name_search("", [*(domain or []), ("name", "in", self._called(text))],
+                                    limit=None)  # fmt: skip
+        # those called so come first, the shortest before the longer ones, then the others
+        found.sort(key=lambda row: (not row[1].lower().startswith(text), len(row[1]), row[1]))
+        return found[:limit]
 
     # ------------------------------------------------------------ the client
     @api.readonly

@@ -17,10 +17,22 @@ test("a custom field is added, filled, searched and grouped without a restart", 
   await page.getByRole("navigation", { name: "Menu" }).getByRole("link", { name: "Custom fields" }).click();
   await expect(page.locator(".md-breadcrumbs h1")).toHaveText("Custom fields");
   await page.getByRole("button", { name: "New" }).click();
-  await page.getByLabel("Model").selectOption({ label: "Contact" });
+  // the model is found by the name people know or by its technical one, and can be opened
+  const model = page.getByRole("combobox", { name: "Model" });
+  await expect(page.locator("label.md-required", { hasText: "Model" })).toBeVisible();
+  await model.fill("contact.con");
+  const offered = page.getByRole("listbox", { name: "Model" }).getByRole("option");
+  await expect(offered).toHaveText(["Contact"]); // not the wizards of contacts
+  await offered.first().click();
+  await expect(model).toHaveValue("Contact");
   await page.getByRole("textbox", { name: "Label" }).fill("Loyalty tier");
   await page.getByRole("button", { name: "Save" }).click();
   await expect(page.getByRole("textbox", { name: "Technical name" })).toHaveValue("custom_loyalty_tier");
+  await page.getByRole("button", { name: "Contact", exact: true }).click();
+  const about = page.getByRole("dialog", { name: "Contact" });
+  await expect(about.getByText("contact.contact", { exact: true }).first()).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(about).toBeHidden();
 
   // the contact form and list show it at once
   await page.goto("/web");

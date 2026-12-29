@@ -49,7 +49,7 @@ AT_ONCE = 1000
 BATCH = 5000
 """Records one job computes a formula for, before it queues the next."""
 
-_FIXED = ("model", "name", "field_type", "relation", "inverse_name", "related")
+_FIXED = ("model_id", "model", "name", "field_type", "relation", "inverse_name", "related")
 _PROGRESS = frozenset({"calculating", "calculation"})
 SETTINGS = (
     "string", "field_type", "help", "selection", "relation", "inverse_name", "related",
@@ -63,16 +63,6 @@ _ENTERED = "field_type in ['related', 'one2many'] or formula"
 def _is(*kinds: str) -> str:
     """The condition that the field is of none of ``kinds`` (for ``invisible``)."""
     return f"field_type not in [{', '.join(map(repr, sorted(kinds)))}]"
-
-
-def _models(model: Any) -> list[tuple[str, str]]:
-    """The models that take custom fields."""
-    registry = model.env.registry
-    return sorted(
-        (name, cls._description or name)
-        for name, cls in registry.models.items()
-        if cf.takes_fields(registry, name)
-    )
 
 
 def _relations(model: Any) -> list[tuple[str, str]]:
@@ -92,8 +82,14 @@ class SysCustomField(models.Model):
     _order = "model, sequence, id"
     _rec_name = "string"
 
-    model = fields.Selection(_models, required=True, index=True,
-                             default=lambda self: self._default_model())  # fmt: skip
+    model_id = fields.Many2one(
+        "sys.model", ondelete="set null", index=True, default=lambda self: self._default_model(),
+        help="The records that get the field.",
+    )  # fmt: skip
+    model = fields.Char(
+        "Model name", required=True, index=True, help="The technical name of the model. It stays "
+        "when the module of the model is uninstalled, and the field is back when it is again."
+    )  # fmt: skip
     string = fields.Char("Label", required=True)
     name = fields.Char(
         "Technical name", help="custom_ followed by lowercase letters, digits and underscores; "
@@ -148,13 +144,45 @@ class SysCustomField(models.Model):
         "model", "name", message="A model has one custom field of each name."
     )
 
-    def _default_model(self) -> str | None:
+    def _default_model(self) -> Any:
         """The model *Add a field* was chosen on (a ``sys.model`` id in the context)."""
         chosen = self.env.context.get("field_of_model")
         if not isinstance(chosen, int):
             return None
-        name = self.env["sys.model"].browse(chosen).exists().name
-        return name if name in dict(_models(self)) else None
+        model = self.env["sys.model"].browse(chosen).exists()
+        return model if cf.takes_fields(self.env.registry, model.name) else None
+
+    @api.onchange("model_id")
+    def _onchange_model(self) -> None:
+        self.model = self.model_id.name
+
+    @api.private
+    def _name_models(self, vals_list: list[dict[str, Any]]) -> None:
+        """Say in ``vals_list`` both the link to the model and its name, given one of them."""
+        models = self.env["sys.model"].sudo()
+        named = {str(vals["model"]) for vals in vals_list if vals.get("model")}
+        ids = {row.name: row.id for row in models.search([("name", "in", sorted(named))])}
+        for vals in vals_list:
+            if not vals.get("model_id") and not vals.get("model"):
+                vals["model_id"] = self.default_get(["model_id"]).get("model_id")
+            if vals.get("model_id"):
+                vals["model_id"] = getattr(vals["model_id"], "id", vals["model_id"])
+                vals["model"] = models.browse(vals["model_id"]).name
+            elif vals.get("model"):
+                vals["model_id"] = ids.get(vals["model"])
+            if vals.get("model") and not cf.takes_fields(self.env.registry, vals["model"]):
+                raise UserError(_("New fields cannot be added to these records."))
+
+    @api.private
+    def _link_models(self) -> None:
+        """Link the fields to their models by name: the loader does when the models change, as
+        those of an uninstalled module are gone, and new ones when it is installed again."""
+        self.flush_model()
+        table, models = self._sa_table, self.env["sys.model"]._sa_table
+        found = sa.select(models.c.id).where(models.c.name == table.c.model).scalar_subquery()
+        changed = table.c.model_id.is_distinct_from(found)
+        self.env.cr.execute(sa.update(table).where(changed).values(model_id=found))
+        self.invalidate_model()
 
     @api.depends("model", "name")
     def _compute_problem(self) -> None:
@@ -217,6 +245,7 @@ class SysCustomField(models.Model):
             if not vals.get("name") and vals.get("string"):
                 vals["name"] = self._name_for(str(vals["string"]))
             self._clear_unused(vals, vals.get("field_type") or "char")
+        self._name_models(vals_list)
         rows = super().create(vals_list)
         rows._check_author()
         rows._changed(indexes=rows.filtered("indexed"), unique=rows.filtered("unique"))
@@ -228,7 +257,11 @@ class SysCustomField(models.Model):
             return super().write(vals)
         fixed = [key for key in _FIXED if key in vals]
         for row in self:
-            if any((vals[key] or False) != (row[key] or False) for key in fixed):
+            if any(
+                getattr(vals[key] or None, "id", vals[key] or None)
+                != getattr(row[key] or None, "id", row[key] or None)
+                for key in fixed
+            ):
                 raise ValidationError(_("Custom field {row}: its model, name, type and linked model cannot change.", row=row.string))  # fmt: skip
             if vals.get("formula") and not row.formula and not row.calculation:
                 raise ValidationError(_("Custom field {row}: it holds values people entered. Make a new field for the formula.", row=row.string))  # fmt: skip
@@ -559,9 +592,10 @@ class SysCustomField(models.Model):
     @view(id="custom_field_list", type="list")
     def _view_list(self) -> Any:
         return ui.list(
-            ui.field("model"), ui.field("string"), ui.field("name"), ui.field("field_type"),
-            ui.field("formula", optional="hide"), ui.field("required", optional="hide"),
-            ui.field("indexed", optional="hide"), ui.field("problem"),
+            ui.field("model_id"), ui.field("string"), ui.field("name"), ui.field("field_type"),
+            ui.field("model", optional="hide"), ui.field("formula", optional="hide"),
+            ui.field("required", optional="hide"), ui.field("indexed", optional="hide"),
+            ui.field("problem"),
         )  # fmt: skip
 
     @view(id="custom_field_form", type="form")
@@ -573,7 +607,12 @@ class SysCustomField(models.Model):
                          name="state", invisible="not problem and not calculating"),
                 ui.group(
                     ui.group(
-                        ui.field("model"), ui.field("string"), ui.field("field_type"),
+                        ui.field("model_id", required=True, readonly="id",
+                                 invisible="id and not model_id", options={"no_create": True},
+                                 domain="[('takes_custom_fields', '=', True)]"),
+                        # of an uninstalled module: its name is all there is
+                        ui.field("model", readonly=True, invisible="not id or model_id"),
+                        ui.field("string"), ui.field("field_type"),
                         ui.field("relation", invisible=_is("many2one", "many2many", "one2many"),
                                  required="field_type in ['many2one', 'many2many', 'one2many']"),
                         ui.field("inverse_name", widget="model_field", invisible=_is("one2many"),
@@ -615,7 +654,8 @@ class SysCustomField(models.Model):
     @view(id="custom_field_search", type="search")
     def _view_search(self) -> Any:
         return ui.search(
-            ui.field("string"), ui.field("model"),
+            ui.field("string"),
+            ui.field("model_id", filter_domain="[('model_id.display_name', 'ilike', self)]"),
             ui.filter("computed", string="With a formula", domain=[("formula", "!=", False)]),
-            ui.group_by("model"), ui.group_by("field_type"),
+            ui.group_by("model_id"), ui.group_by("field_type"),
         )  # fmt: skip

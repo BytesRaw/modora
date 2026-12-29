@@ -143,7 +143,8 @@ class Member(models.Model):
         return ui.form(ui.sheet(ui.group(ui.field("name"), ui.custom_fields())))
 ```
 
-A custom field has a label, a technical name (`custom_` followed by lowercase letters, digits
+A custom field has a model (a link, `model_id`; code and data files may give its technical name as
+`model`), a label, a technical name (`custom_` followed by lowercase letters, digits
 and underscores; set from the label when empty) and a kind: every kind of field a module has, a
 field of a linked record, or a formula. [Your own fields](shaping.md#your-own-fields) describes
 them, and the rules a field can have (required, unique, read-only, a default, some groups only).
