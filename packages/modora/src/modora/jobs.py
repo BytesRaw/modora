@@ -302,6 +302,8 @@ class JobRunner:
         self._listeners: dict[str, Listener] = {}
         self._gone: dict[str, dict[str, float]] = {}
         self._stop = threading.Event()
+        self._ended = threading.Event()  # nothing runs: not started, or finished
+        self._ended.set()
         self._work = threading.Condition()
         self._served: dict[str, _Served] = {}
         self._last_recovery: dict[str, float] = {}
@@ -601,6 +603,7 @@ class JobRunner:
         """Run until :meth:`stop`: worker threads plus this thread, which watches the databases:
         when their next job or cron is due, and whether a worker of theirs is gone."""
         self._stop.clear()
+        self._ended.clear()
         self._doorbell, bell = socket.socketpair()
         self._doorbell.setblocking(False)
         bell.setblocking(False)
@@ -636,6 +639,7 @@ class JobRunner:
             doorbell, self._doorbell = self._doorbell, None
             doorbell.close()
             bell.close()
+            self._ended.set()
 
     def _follow_targets(self) -> None:
         """Take up new databases and let go of those that are gone."""
@@ -800,10 +804,12 @@ class JobRunner:
             self._work.notify_all()
         self._ring()
 
-    def stop(self) -> None:
-        """Ask :meth:`serve` to finish (the running jobs complete first)."""
+    def stop(self, wait: float = 0) -> bool:
+        """Ask :meth:`serve` to finish (the running jobs complete first), and give it ``wait``
+        seconds to: returns whether it has."""
         self._stop.set()
         self._wake()
+        return self._ended.wait(wait)
 
 
 def _no_table(exc: Exception) -> bool:

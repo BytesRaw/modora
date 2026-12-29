@@ -70,6 +70,7 @@ public APIs and a patch version (0.x.y) only fixes bugs.
 - A required custom field that a user may not see no longer stops them from creating records.
 - A field that only the view requires has its star in the form too, while the condition holds.
 - Job workers close all their connections when they stop or a database goes away (P25.6).
+- `modora run` waits up to 8 seconds for the jobs it is running when it stops; it cut them off.
 - A scheduled action that is needed again starts at once; it could wait a second more (P25.6).
 
 ## [0.3.0] - 2026-12-28

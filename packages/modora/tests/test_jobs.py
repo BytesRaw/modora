@@ -241,6 +241,33 @@ def test_runner_wakes_on_new_jobs(registry, runner):
         thread.join(timeout=30)
 
 
+def test_stopping_waits_for_the_running_jobs(registry, runner, monkeypatch):
+    """A process that ended under its job threads would cut the job off."""
+    assert runner.stop(wait=0)  # nothing was started
+    started, go_on, run_job = threading.Event(), threading.Event(), runner.run_job
+
+    def slow(*args):
+        started.set()
+        go_on.wait(30)
+        return run_job(*args)
+
+    monkeypatch.setattr(runner, "run_job", slow)
+    thread = threading.Thread(target=runner.serve)
+    thread.start()
+    try:
+        _record, job_id = _queue(registry, 1)
+        assert started.wait(60)
+        assert not runner.stop(wait=0.2)  # it is still at it
+        go_on.set()
+        assert runner.stop(wait=30)
+        assert _job_states(registry, [job_id]) == ["done"]
+        assert not runner._served  # and let go of the databases
+    finally:
+        go_on.set()
+        runner.stop()
+        thread.join(timeout=30)
+
+
 def test_lost_jobs_are_requeued(registry, runner):
     _record, job_id = _queue(registry, 1, queue="lost")
     runner = _queue_runner(runner, "lost")

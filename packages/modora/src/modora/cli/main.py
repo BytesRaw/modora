@@ -927,7 +927,9 @@ def run(
         serve(config, server=server, replace=runner is None)  # type: ignore[arg-type]
     finally:
         if runner is not None:
-            runner.stop()
+            # a process that ends under its threads cuts off the job they are at; one that takes
+            # longer is, and is done again
+            runner.stop(wait=JOBS_END)
             runner.registries.close()
 
 
@@ -992,6 +994,10 @@ def _serve_jobs(runner: Any) -> None:
     finally:
         for sig, handler in previous.items():
             signal.signal(sig, handler)
+
+
+JOBS_END = 8.0
+"""Seconds ``modora run`` gives its running jobs when it stops (containers get ten)."""
 
 
 def job_pool(config: Config, concurrency: int) -> dict[str, Any]:
