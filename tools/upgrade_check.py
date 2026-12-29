@@ -151,6 +151,8 @@ studio = admin["studio.customization"]
 now = studio.load("contact.contact", "form")
 undone = studio.undo("contact.contact", "form", now["version"])
 assert len(undone["operations"]) == len(now["operations"]) - 1, undone["operations"]
+size = env["sys.custom_field"].search([("string", "=", "Shoe size")])
+assert size.model == size.model_id.name == "contact.contact", "the model of a custom field"
 env.flush_all()
 env.cr.rollback()
 print("WORKS=yes")
@@ -162,7 +164,7 @@ EXPECTED: dict[str, set[str]] = {
     "auth_user": {"tz"},  # UTC was everybody's until they chose one (AFTER looks at it)
     # what describes the code of the modules
     "sys_model": {"modules"},
-    "sys_model_field": {"help", "selection"},
+    "sys_model_field": {"help", "selection", "string", "type"},
     "sys_module": {"version"},
     "sys_registry_signal": {"sequence"},
     "sys_view": {"arch"},  # SCREENS compares the ones changed in the studio
