@@ -4,6 +4,7 @@
  * email, reference… (the search fields of their model). What it does not find, Ora may answer.
  * The top bar's button opens it too. */
 
+import { t } from "@modora/i18n";
 import { call, type Menu, menuPlaces, searchMenus, useSession } from "@modora/core";
 import { ClockIcon, CommandPalette, MenuSearchIcon, Orb, type PaletteItem, FileIcon } from "@modora/ui";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
@@ -127,9 +128,9 @@ export function Palette({ menus }: { menus: Menu[] }) {
       <button
         type="button"
         className="md-icon-button md-palette-button"
-        aria-label="Search everything"
+        aria-label={t("Search everything")}
         aria-keyshortcuts="Control+K Meta+K"
-        title="Search everything (Ctrl+K)"
+        title={t("Search everything (Ctrl+K)")}
         onClick={() => show(true)}
       >
         <MenuSearchIcon />
@@ -137,12 +138,12 @@ export function Palette({ menus }: { menus: Menu[] }) {
       <CommandPalette
         open={open}
         onOpenChange={show}
-        label="Search everything"
-        placeholder="Search menus and records…"
+        label={t("Search everything")}
+        placeholder={t("Search menus and records…")}
         text={text}
         onTextChange={setText}
         items={rows}
-        empty={waiting ? "Searching…" : `Nothing matches “${question}”.`}
+        empty={waiting ? t("Searching…") : t("Nothing matches “{question}”.", { question })}
         onSelect={(item, { newTab }) => {
           const row = rows.find((one) => one.key === item.key);
           if (row?.ask) {

@@ -3,6 +3,7 @@
  * with Undo where the action can be undone. A toast leaves by itself, waits while the
  * pointer or the focus is on it, and is read out politely by screen readers. */
 
+import { t } from "@modora/i18n";
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { cx } from "./cx";
 import { CheckCircleIcon, CloseIcon, InfoIcon, AlertIcon } from "./icons";
@@ -42,7 +43,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   return (
     <ToastContext.Provider value={api}>
       {children}
-      <section className="md-toasts" aria-label="Notifications" aria-live="polite">
+      <section className="md-toasts" aria-label={t("Notifications")} aria-live="polite">
         {toasts.map((toast) => (
           <ToastItem key={toast.id} toast={toast} onDone={() => dismiss(toast.id)} />
         ))}
@@ -102,7 +103,7 @@ function ToastItem({ toast, onDone }: { toast: ShownToast; onDone: () => void })
           {toast.action.label}
         </button>
       ) : null}
-      <button type="button" className="md-toast-close" aria-label="Dismiss" onClick={() => setLeaving(true)}>
+      <button type="button" className="md-toast-close" aria-label={t("Dismiss")} onClick={() => setLeaving(true)}>
         <CloseIcon size={16} />
       </button>
     </div>

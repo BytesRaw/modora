@@ -22,7 +22,7 @@ import logging
 from datetime import date, datetime
 from typing import Any
 
-from modora import ui, view
+from modora import _, ui, view
 from modora.addons.base.models.sys_audit import masked
 from modora.addons.base.models.sys_backup import DEFAULTS, INTERVALS
 from modora.exceptions import AccessError, UserError
@@ -194,7 +194,7 @@ class SysSettings(models.TransientModel):
             result[field] = int(value) if name == "keep" else value
         if "backup_last" in names and self.env["sys.backup"]._access_info("read")[0]:
             last = self.env["sys.backup"].search([("state", "!=", "running")], limit=1)
-            result["backup_last"] = last._summary() if last else "None yet"
+            result["backup_last"] = last._summary() if last else _("None yet")
 
     @api.private
     def _get_values(self, names: Any) -> dict[str, Any]:
@@ -259,7 +259,7 @@ class SysSettings(models.TransientModel):
         action reloading the client when modules are installed (after the commit)."""
         self.ensure_one()
         if not (self.env.su or self.env.user.has_group("base.group_admin")):
-            raise AccessError("Only administrators change the settings.")
+            raise AccessError(_("Only administrators change the settings."))
         self.check_access("write")
         modules = self._set_values()
         if not modules:
@@ -289,7 +289,9 @@ class SysSettings(models.TransientModel):
                 continue
             group = su.ref(field.implies_group, raise_if_not_found=False)
             if not group:
-                raise UserError(f"Group {field.implies_group} does not exist.")
+                raise UserError(
+                    _("Group {implies_group} does not exist.", implies_group=field.implies_group)
+                )
             if self[field.name] and group.id not in implied:
                 links.append(Command.link(group.id))
             elif not self[field.name] and group.id in implied:
@@ -311,10 +313,12 @@ class SysSettings(models.TransientModel):
         transaction of its own)."""
         loader = self.env.registry.loader
         if loader is None:
-            raise UserError("Modules cannot be installed from here: use `modora module install`.")
+            raise UserError(
+                _("Modules cannot be installed from here: use `modora module install`.")
+            )
         unknown = [name for name in modules if name not in loader.addons]
         if unknown:
-            raise UserError(f"Module {', '.join(unknown)} is not available.")
+            raise UserError(_("Module {unknown} is not available.", unknown=", ".join(unknown)))
         names = list(modules)
 
         def install() -> None:

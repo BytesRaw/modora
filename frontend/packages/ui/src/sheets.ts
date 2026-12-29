@@ -4,6 +4,7 @@
  * back closes the top one before it leaves the page (`openSheets.closeTop`, called by the shell
  * that owns the history), and a swipe down on its head closes it (`useSwipeDown`).
  */
+import { isRtl } from "@modora/i18n";
 import { type PointerEvent, type RefObject, type TouchEvent, useEffect, useRef } from "react";
 
 const open: { close: () => void }[] = [];
@@ -85,7 +86,7 @@ export function useSwipeSideways(go: (by: 1 | -1) => void, enabled = true) {
       const end = event.changedTouches[0];
       if (!start || !end || event.defaultPrevented) return; // something was dragged
       const [dx, dy] = [end.clientX - start.x, end.clientY - start.y];
-      if (Math.abs(dx) > SIDEWAYS && Math.abs(dx) > 2 * Math.abs(dy)) go(dx < 0 ? 1 : -1);
+      if (Math.abs(dx) > SIDEWAYS && Math.abs(dx) > 2 * Math.abs(dy)) go(dx < 0 !== isRtl() ? 1 : -1);
     },
     onTouchCancel: () => void (from.current = null),
   };

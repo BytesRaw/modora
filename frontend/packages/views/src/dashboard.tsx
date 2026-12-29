@@ -3,6 +3,7 @@
  * with one question of its own, all asked at once, so a slow one holds up no other. A click
  * opens the records behind a number. */
 
+import { locale, t } from "@modora/i18n";
 import { type ArchNode, call, type Fields, type OnAction, onRecordsChanged, today, useSession } from "@modora/core";
 import { evalAttr, type Scope } from "@modora/expr";
 import { ArrowDownIcon, ArrowUpIcon, cx, EmptyState, iconFor, Skeleton } from "@modora/ui";
@@ -116,13 +117,13 @@ function Kpi(props: TileProps) {
       {query.error ? <span className="md-kpi-error">{(query.error as Error).message}</span> : <span className="md-kpi-value">{text}</span>}
       {change && spans ? (
         <span className={cx("md-kpi-change", change.direction !== "same" && (change.direction === good ? "md-kpi-good" : "md-kpi-bad"))}>
-          {change.direction === "same" ? "No change" : (
+          {change.direction === "same" ? t("No change") : (
             <span className="md-kpi-delta">
               <Arrow size={14} />
-              {change.ratio === null ? "New" : new Intl.NumberFormat(undefined, { style: "percent", maximumFractionDigits: 1, signDisplay: "exceptZero" }).format(change.ratio)}
+              {change.ratio === null ? t("New") : new Intl.NumberFormat(locale(), { style: "percent", maximumFractionDigits: 1, signDisplay: "exceptZero" }).format(change.ratio)}
             </span>
           )}
-          <span className="md-kpi-than">against {spanLabel(spans.previous)}</span>
+          <span className="md-kpi-than">{t("against {previous}", { previous: spanLabel(spans.previous) })}</span>
         </span>
       ) : null}
     </button>
@@ -151,7 +152,7 @@ function ViewTile(props: TileProps) {
     <section className={cx("md-dash-tile", `md-dash-wide-${width}`)} aria-label={title}>
       <h2 className="md-dash-title">
         {opens ? <button type="button" onClick={() => onDrill(domain, title)}>{title}</button> : title}
-        {last ? <span className="md-dash-last">Last {last}</span> : null}
+        {last ? <span className="md-dash-last">{t("Last {count}", { count: last })}</span> : null}
       </h2>
       {inner}
     </section>
@@ -165,7 +166,7 @@ function GraphTile({ view, model, fields, domain, context, title, onDrill }: Inn
   const shown = useMemo(() => drawnMeasures(state, measuresOf(view, fields)), [view, fields, state]);
   const { query, points } = useGraph({ model, fields, domain, context, state, measures: shown });
   if (query.error) return <div className="md-error" role="alert">{(query.error as Error).message}</div>;
-  if (!points) return <Skeleton lines={6} label={`Loading ${title}`} />;
+  if (!points) return <Skeleton lines={6} label={t("Loading {title}", { title })} />;
   return <GraphFigure points={points} state={state} measure={shown[0]} fields={fields} label={title} height={220} onDrill={onDrill} />;
 }
 
@@ -182,7 +183,7 @@ function ListTile({ view, model, fields, models, domain, context, scope, opens, 
   if (query.error) return <div className="md-error" role="alert">{(query.error as Error).message}</div>;
   if (!query.data) return <Skeleton lines={limit} />;
   const { records } = query.data;
-  if (!records.length) return <EmptyState title="Nothing to show" />;
+  if (!records.length) return <EmptyState title={t("Nothing to show")} />;
   return (
     <WideTable className="md-dash-list">
       <table>

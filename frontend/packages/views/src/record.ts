@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 /** The record of a form: loading, edits with `onchange`, saving (ARCHITECTURE §8). */
 
+import { t } from "@modora/i18n";
 import { type Access, type ArchNode, call, type Fields, FULL_ACCESS, onRecordsChanged, RpcError, today, useSession, useUnsaved } from "@modora/core";
 import type { Scope } from "@modora/expr";
 import { type LineParent, normalize, type RecordLink, type Row } from "@modora/fields";
@@ -264,7 +265,7 @@ export function useFormRecord(options: {
           loadRights(id),
         ]);
         if (seq !== loads.current) return;
-        if (!found) throw new Error("This record no longer exists.");
+        if (!found) throw new Error(t("This record no longer exists."));
         if (rights) setOwn(rights);
         // editing began while this was on its way, and it brings another value of a field being
         // edited: keep the version the user saw, so the save shows what changed

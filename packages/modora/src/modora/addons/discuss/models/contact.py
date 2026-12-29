@@ -6,7 +6,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from modora import ui, view
+from modora import _, ui, view
 from modora.exceptions import UserError
 from modora.orm import api, fields, models
 
@@ -42,7 +42,9 @@ class ContactDiscuss(models.Model):
         self.check_access("read")
         user = self._callable_users().get(self.id)
         if not user:
-            raise UserError(f"{self.name} does not use Modora: only users can be called.")
+            raise UserError(
+                _("{value} does not use Modora: only users can be called.", value=self.name)
+            )
         room = self.env["discuss.room"].open_direct([user])
         return {"type": "url", "url": f"/web/discuss/{room}?call=1", "target": "self"}
 

@@ -2,6 +2,7 @@
 /** Related-record buttons of a form (`StatButton`): an icon, a count and a label, opening
  * the related records; a row of them is a `StatBar` that scrolls sideways on small screens. */
 
+import { t } from "@modora/i18n";
 import type { ButtonHTMLAttributes, ComponentType, ReactNode } from "react";
 import { cx } from "./cx";
 import type { IconProps } from "./icons";
@@ -35,7 +36,7 @@ export function StatButton({ icon: Icon, value, label, loading = false, classNam
   );
 }
 
-export function StatBar({ children, label = "Related records", className }: { children: ReactNode; label?: string; className?: string }) {
+export function StatBar({ children, label = t("Related records"), className }: { children: ReactNode; label?: string; className?: string }) {
   return (
     <div className={cx("md-stat-bar", className)} role="group" aria-label={label}>
       {children}

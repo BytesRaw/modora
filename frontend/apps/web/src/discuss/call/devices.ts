@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+import { t } from "@modora/i18n";
 /** Microphones, cameras and loudspeakers: which to use, remembered in this browser. */
 
 export interface Choice {
@@ -72,10 +73,11 @@ export async function listDevices(): Promise<Devices> {
 }
 
 /** Why a device did not open, for the user. */
-export function whyNot(error: unknown, what: "microphone" | "camera" | "screen"): string {
+export function whyNot(error: unknown, device: "microphone" | "camera" | "screen"): string {
+  const what = { microphone: t("microphone"), camera: t("camera"), screen: t("screen") }[device];
   const name = error instanceof Error ? error.name : "";
-  if (name === "NotAllowedError" || name === "SecurityError") return `Your browser does not allow Modora to use the ${what}. Allow it in the settings of the browser for this site.`;
-  if (name === "NotFoundError" || name === "OverconstrainedError") return `No ${what} was found on this device.`;
-  if (name === "NotReadableError" || name === "AbortError") return `The ${what} is used by another program.`;
-  return `The ${what} cannot be used${error instanceof Error && error.message ? `: ${error.message}` : "."}`;
+  if (name === "NotAllowedError" || name === "SecurityError") return t("Your browser does not allow Modora to use the {what}. Allow it in the settings of the browser for this site.", { what });
+  if (name === "NotFoundError" || name === "OverconstrainedError") return t("No {what} was found on this device.", { what });
+  if (name === "NotReadableError" || name === "AbortError") return t("The {what} is used by another program.", { what });
+  return `${t("The {what} cannot be used.", { what })}${error instanceof Error && error.message ? ` (${error.message})` : ""}`;
 }

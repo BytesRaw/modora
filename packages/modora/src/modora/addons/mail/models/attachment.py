@@ -5,6 +5,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from modora import _
 from modora.exceptions import UserError
 from modora.orm import api, models
 
@@ -26,5 +27,5 @@ class SysAttachmentMail(models.Model):
 
     def unlink(self) -> bool:
         if not self.env.su and self._in_emails():
-            raise UserError("This file was sent by email and stays with its message.")
+            raise UserError(_("This file was sent by email and stays with its message."))
         return super().unlink()

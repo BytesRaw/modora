@@ -8,6 +8,7 @@
  * written), then import; errors come back with their row numbers.
  */
 
+import { plural, t } from "@modora/i18n";
 import { call, downloadFile, type Fields } from "@modora/core";
 import { Button, Checkbox, Dialog as GlassDialog, Field, Select, TextInput } from "@modora/ui";
 import { type ReactNode, useEffect, useState } from "react";
@@ -88,22 +89,22 @@ export function ExportDialog({ model, title, fields, initial, domain, onClose }:
 
   return (
     <Dialog
-      title={`Export ${title}`}
+      title={t("Export {title}", { title })}
       onClose={onClose}
       actions={
         <>
           <Select
-            aria-label="Format"
+            aria-label={t("Format")}
             block={false}
             value={format}
             options={[
-              { value: "xlsx", label: "Excel (XLSX)" },
-              { value: "csv", label: "CSV" },
+              { value: "xlsx", label: t("Excel (XLSX)") },
+              { value: "csv", label: "CSV" }, // not shown
             ]}
             onChange={(next) => next && setFormat(next as "xlsx" | "csv")}
           />
           <Button variant="primary" loading={busy} disabled={!chosen.length} onClick={run}>
-            Export
+            {t("Export")}
           </Button>
         </>
       }
@@ -111,10 +112,10 @@ export function ExportDialog({ model, title, fields, initial, domain, onClose }:
       <div className="md-export-lists">
         {lists.length ? (
           <Select
-            aria-label="Saved field lists"
+            aria-label={t("Saved field lists")}
             block={false}
             value={null}
-            placeholder="Saved lists…"
+            placeholder={t("Saved lists…")}
             options={lists.map((list) => ({ value: String(list.id), label: list.name }))}
             onChange={(id) => {
               const list = lists.find((l) => String(l.id) === id);
@@ -122,12 +123,12 @@ export function ExportDialog({ model, title, fields, initial, domain, onClose }:
             }}
           />
         ) : null}
-        <TextInput aria-label="List name" placeholder="Name of this list" value={listName} onChange={(event) => setListName(event.target.value)} />
+        <TextInput aria-label={t("List name")} placeholder={t("Name of this list")} value={listName} onChange={(event) => setListName(event.target.value)} />
         <Button disabled={!listName.trim() || !chosen.length} onClick={saveList}>
-          Save list
+          {t("Save list")}
         </Button>
       </div>
-      <div className="md-export-fields" role="group" aria-label="Fields to export">
+      <div className="md-export-fields" role="group" aria-label={t("Fields to export")}>
         {choices.map(([name, field]) => (
           <Checkbox key={name} label={field.string ?? name} checked={chosen.includes(name)} onChange={() => toggle(name)} />
         ))}
@@ -220,7 +221,7 @@ export function ImportDialog({ model, title, context, onClose, onDone }: ImportD
         field.relation
           ? [
               { value: field.name, label: field.string },
-              { value: `${field.name}/id`, label: `${field.string} (external id)` },
+              { value: `${field.name}/id`, label: t("{string} (external id)", { string: field.string }) },
             ]
           : [{ value: field.name, label: field.string }],
       )
@@ -229,33 +230,33 @@ export function ImportDialog({ model, title, context, onClose, onDone }: ImportD
 
   return (
     <Dialog
-      title={`Import ${title}`}
+      title={t("Import {title}", { title })}
       onClose={onClose}
       actions={
         preview ? (
           <>
             <Button loading={busy} onClick={() => execute(true)}>
-              Test
+              {t("Test")}
             </Button>
             <Button variant="primary" loading={busy} onClick={() => execute(false)}>
-              Import
+              {t("Import")}
             </Button>
           </>
         ) : undefined
       }
     >
-      <Field label="CSV or spreadsheet file">
+      <Field label={t("CSV or spreadsheet file")}>
         <input
           type="file"
           className="md-file-input"
           accept=".csv,.txt,.xlsx,.xls,.ods"
-          aria-label="File to import"
+          aria-label={t("File to import")}
           onChange={(e) => e.target.files?.[0] && load(e.target.files[0])}
         />
       </Field>
       {preview ? (
         <>
-          <p className="md-muted">{preview.count} row(s) to import. Check which field each column fills.</p>
+          <p className="md-muted">{plural(preview.count, "1 row to import. Check which field each column fills.", "{count} rows to import. Check which field each column fills.")}</p>
           <div className="md-import-preview">
             <table>
               <thead>
@@ -264,9 +265,9 @@ export function ImportDialog({ model, title, context, onClose, onDone }: ImportD
                     <th key={i}>
                       <div>{header}</div>
                       <Select
-                        aria-label={`Field for ${header}`}
+                        aria-label={t("Field for {header}", { header })}
                         value={mapping[i] ?? null}
-                        placeholder="— skip —"
+                        placeholder={t("— skip —")}
                         options={options}
                         onChange={(next) => setMapping((m) => m.map((v, j) => (j === i ? next : v)))}
                       />
@@ -300,8 +301,8 @@ export function ImportDialog({ model, title, context, onClose, onDone }: ImportD
         ) : (
           <div className="md-success" role="status">
             {result.dry_run
-              ? `Everything looks fine: ${result.created} record(s) would be created and ${result.updated} updated.`
-              : `${result.created} record(s) created and ${result.updated} updated.`}
+              ? t("Everything looks fine: {created} record(s) would be created and {updated} updated.", { created: result.created, updated: result.updated })
+              : t("{created} record(s) created and {updated} updated.", { created: result.created, updated: result.updated })}
           </div>
         )
       ) : null}

@@ -15,7 +15,7 @@ from collections import defaultdict
 from collections.abc import Mapping
 from typing import Any
 
-from modora import ui, view
+from modora import _, ui, view
 from modora.addons.mail.models.activity_kind import DELAY_UNITS, deadline_after
 from modora.exceptions import UserError, ValidationError
 from modora.orm import api, fields, models
@@ -51,17 +51,28 @@ class MailCadence(models.Model):
     def _check_model(self) -> None:
         for cadence in self:
             if cadence.model not in self.env:
-                raise ValidationError(f"Cadence {cadence.name}: unknown model {cadence.model!r}.")
+                raise ValidationError(
+                    _(
+                        "Cadence {cadence}: unknown model {model!r}.",
+                        cadence=cadence.name,
+                        model=cadence.model,
+                    )
+                )
             if "activity_schedule" not in dir(type(self.env[cadence.model])):
                 raise ValidationError(
-                    f"Cadence {cadence.name}: {cadence.model} records have no activities "
-                    "(the model does not inherit mail.thread)."
+                    _(
+                        "Cadence {cadence}: {model} records have no activities (the model does not inherit mail.thread).",
+                        cadence=cadence.name,
+                        model=cadence.model,
+                    )
                 )
             try:
                 domain = cadence._domain()
                 self.env[cadence.model].sudo().search_count(domain, limit=1)
             except (ExpressionError, ValueError, KeyError) as exc:
-                raise ValidationError(f"Cadence {cadence.name}: invalid domain ({exc}).") from None
+                raise ValidationError(
+                    _("Cadence {cadence}: invalid domain ({exc}).", cadence=cadence.name, exc=exc)
+                ) from None
 
     @api.private
     def _domain(self) -> list[Any]:
@@ -177,11 +188,16 @@ class MailCadenceStep(models.Model):
                 field = model._fields.get(step.assignee_field or "") if model is not None else None
                 if field is None or field.type != "many2one" or field.comodel_name != "auth.user":
                     raise ValidationError(
-                        f"Cadence step {step.display_name}: {step.assignee_field!r} is not a user "
-                        "field of the cadence's model."
+                        _(
+                            "Cadence step {step}: {assignee_field!r} is not a user field of the cadence's model.",
+                            step=step.display_name,
+                            assignee_field=step.assignee_field,
+                        )
                     )
             if step.assignee == "user" and not step.user_id:
-                raise ValidationError(f"Cadence step {step.display_name}: choose the user.")
+                raise ValidationError(
+                    _("Cadence step {step}: choose the user.", step=step.display_name)
+                )
 
     def _compute_display_name(self) -> None:
         for step in self:
@@ -260,5 +276,5 @@ def resolve_cadence(env: Any, cadence: Any) -> Any:
     else:
         found = cadence
     if not found or getattr(found, "_name", None) != "mail.cadence":
-        raise UserError(f"Cadence {cadence} not found.")
+        raise UserError(_("Cadence {cadence} not found.", cadence=cadence))
     return found

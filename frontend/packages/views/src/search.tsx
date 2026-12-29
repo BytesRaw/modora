@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 /** The search view interpreter: a search box with facets, filters and group-bys. */
 
+import { rich, t } from "@modora/i18n";
 import { type ArchNode, call, type Fields, useKept } from "@modora/core";
 import { evalAttr, evalFlag, type Scope } from "@modora/expr";
 import { Button, Checkbox, CheckIcon, CloseIcon, Dialog, FilterIcon, PivotIcon, PlusIcon, SearchIcon, Select, StarIcon, TextInput, usePhone } from "@modora/ui";
@@ -195,7 +196,7 @@ export function SearchView({ arch, fields, scope, defaults = [], onChange, favor
       {filters.length || filterable ? (
         <div className="md-search-column">
           <h4>
-            <FilterIcon size={16} /> Filters
+            <FilterIcon size={16} /> {t("Filters")}
           </h4>
           {filters.map((item, i) => (
             <div key={item.node.attrs.name}>
@@ -219,7 +220,7 @@ export function SearchView({ arch, fields, scope, defaults = [], onChange, favor
                 <span className="md-search-check" aria-hidden="true">
                   <PlusIcon size={16} />
                 </span>
-                <span className="md-search-choice-label">Custom filter…</span>
+                <span className="md-search-choice-label">{t("Custom filter…")}</span>
               </button>
             </>
           ) : null}
@@ -227,7 +228,7 @@ export function SearchView({ arch, fields, scope, defaults = [], onChange, favor
       ) : null}
       {groupBys.length || groupable.length ? (
         <div className="md-search-column">
-          <h4>Group by</h4>
+          <h4>{t("Group by")}</h4>
           {groupBys.map((node) => (
             <Choice key={node.attrs.name} checked={activeGroups.includes(node.attrs.field)} onClick={() => toggleGroup(node.attrs.field)}>
               {groupName(node.attrs.field)}
@@ -243,7 +244,7 @@ export function SearchView({ arch, fields, scope, defaults = [], onChange, favor
                 {isDate(fields[name]) ? (
                   <Select
                     block={false}
-                    aria-label={`Period of ${fields[name]?.string ?? name}`}
+                    aria-label={t("Period of {string}", { string: fields[name]?.string ?? name })}
                     value={period ?? "day"}
                     options={PERIODS}
                     onChange={(next) => next && changeGroups((specs) => specs.map((s) => (s === spec ? `${name}:${next}` : s)))}
@@ -255,9 +256,9 @@ export function SearchView({ arch, fields, scope, defaults = [], onChange, favor
           {groupable.length ? (
             <div className="md-custom-group">
               <Select
-                aria-label="Custom group"
+                aria-label={t("Custom group")}
                 value={null}
-                placeholder="Custom group…"
+                placeholder={t("Custom group…")}
                 options={groupable.filter(({ value }) => !activeGroups.some((spec) => spec.split(":")[0] === value))}
                 onChange={(name) => name && changeGroups((specs) => [...specs, defaultSpec(fields, name)])}
               />
@@ -281,7 +282,7 @@ export function SearchView({ arch, fields, scope, defaults = [], onChange, favor
     </>
   );
   const trigger = (
-    <button type="button" className="md-icon-button" aria-label="Filters and grouping" title="Filters and grouping">
+    <button type="button" className="md-icon-button" aria-label={t("Filters and grouping")} title={t("Filters and grouping")}>
       <FilterIcon />
     </button>
   );
@@ -298,7 +299,7 @@ export function SearchView({ arch, fields, scope, defaults = [], onChange, favor
                 <PivotIcon size={14} />
               </span>
               <span className="md-facet-text">{drill.label}</span>
-              <button type="button" aria-label="Remove facet" onClick={drill.onRemove}>
+              <button type="button" aria-label={t("Remove facet")} onClick={drill.onRemove}>
                 <CloseIcon size={14} />
               </button>
             </span>
@@ -313,14 +314,14 @@ export function SearchView({ arch, fields, scope, defaults = [], onChange, favor
                 ) : facet.kind === "favorite" ? (
                   <StarIcon size={14} />
                 ) : (
-                  "Group by"
+                  t("Group by")
                 )}
               </span>
               {facet.kind === "custom" ? (
                 <button
                   type="button"
                   className="md-facet-edit"
-                  title={`${filterLabel(facet.filter, fields)} (change)`}
+                  title={t("{fields} (change)", { fields: filterLabel(facet.filter, fields) })}
                   onClick={() => setEditing({ facet })}
                 >
                   {filterLabel(facet.filter, fields)}
@@ -334,7 +335,7 @@ export function SearchView({ arch, fields, scope, defaults = [], onChange, favor
                       : facet.labels.join(facet.kind === "filter" ? " or " : " > ")}
                 </span>
               )}
-              <button type="button" aria-label="Remove facet" onClick={() => setFacets(facets.filter((f) => f !== facet))}>
+              <button type="button" aria-label={t("Remove facet")} onClick={() => setFacets(facets.filter((f) => f !== facet))}>
                 <CloseIcon size={14} />
               </button>
             </span>
@@ -343,8 +344,8 @@ export function SearchView({ arch, fields, scope, defaults = [], onChange, favor
         <input
           className="md-search-input"
           type="search"
-          aria-label="Search"
-          placeholder={facets.length ? "" : "Search…"}
+          aria-label={t("Search")}
+          placeholder={facets.length ? "" : t("Search…")}
           value={text}
           autoComplete="off"
           onChange={(event) => {
@@ -365,13 +366,13 @@ export function SearchView({ arch, fields, scope, defaults = [], onChange, favor
             <Dialog
               variant="bottom"
               className="md-search-sheet"
-              title="Filters and grouping"
+              title={t("Filters and grouping")}
               open={panel}
               onOpenChange={setPanel}
               trigger={trigger}
               actions={
                 <Button variant="primary" onClick={() => setPanel(false)}>
-                  Show the results
+                  {t("Show the results")}
                 </Button>
               }
             >
@@ -386,7 +387,7 @@ export function SearchView({ arch, fields, scope, defaults = [], onChange, favor
                 align="end"
                 sideOffset={10}
                 collisionPadding={8}
-                aria-label="Filters and grouping"
+                aria-label={t("Filters and grouping")}
                 onCloseAutoFocus={(event) => {
                   // it comes a moment after closing: leave a user who is typing a search already
                   if (document.activeElement && document.activeElement !== document.body) event.preventDefault();
@@ -413,7 +414,7 @@ export function SearchView({ arch, fields, scope, defaults = [], onChange, favor
         />
       ) : null}
       {text ? (
-        <ul className="md-search-suggestions md-glass md-glass-float" role="listbox" aria-label="Search in">
+        <ul className="md-search-suggestions md-glass md-glass-float" role="listbox" aria-label={t("Search in")}>
           {visibleFields.map((node, i) => (
             <li
               key={node.attrs.name}
@@ -427,7 +428,7 @@ export function SearchView({ arch, fields, scope, defaults = [], onChange, favor
             >
               <SearchIcon size={16} />
               <span>
-                Search <b>{node.attrs.string ?? fields[node.attrs.name]?.string}</b> for: {text}
+                {rich("Search {string} for: {text}", { string: <b>{node.attrs.string ?? fields[node.attrs.name]?.string}</b>, text })}
               </span>
             </li>
           ))}
@@ -511,17 +512,17 @@ function FavoritesPanel({
   return (
     <div className="md-search-column md-favorites">
       <h4>
-        <StarIcon size={16} /> Favourites
+        <StarIcon size={16} /> {t("Favourites")}
       </h4>
       {favorites.items.map((favorite) => (
         <div key={favorite.id} className="md-favorite">
           <Choice checked={active === favorite.id} onClick={() => onApply(favorite)}>
             {favorite.name}
-            {favorite.is_default ? <span className="md-subtle"> (default)</span> : null}
-            {favorite.shared ? <span className="md-subtle"> (shared)</span> : null}
+            {favorite.is_default ? <span className="md-subtle"> {t("(default)")}</span> : null}
+            {favorite.shared ? <span className="md-subtle"> {t("(shared)")}</span> : null}
           </Choice>
           {!favorite.shared || favorites.canShare ? (
-            <button type="button" className="md-icon-button" aria-label={`Delete ${favorite.name}`} title="Delete" onClick={() => remove(favorite)}>
+            <button type="button" className="md-icon-button" aria-label={t("Delete {favorite}", { favorite: favorite.name })} title={t("Delete")} onClick={() => remove(favorite)}>
               <CloseIcon size={16} />
             </button>
           ) : null}
@@ -534,11 +535,11 @@ function FavoritesPanel({
           if (name.trim()) save();
         }}
       >
-        <TextInput aria-label="Name of the search" placeholder="Save current search as…" value={name} onChange={(e) => setName(e.target.value)} block />
-        <Checkbox label="Default" checked={isDefault} onChange={setIsDefault} />
-        {favorites.canShare ? <Checkbox label="Shared with everyone" checked={shared} onChange={setShared} /> : null}
+        <TextInput aria-label={t("Name of the search")} placeholder={t("Save current search as…")} value={name} onChange={(e) => setName(e.target.value)} block />
+        <Checkbox label={t("Default")} checked={isDefault} onChange={setIsDefault} />
+        {favorites.canShare ? <Checkbox label={t("Shared with everyone")} checked={shared} onChange={setShared} /> : null}
         <Button type="submit" disabled={!name.trim()}>
-          Save
+          {t("Save")}
         </Button>
         {error ? (
           <div className="md-error" role="alert">

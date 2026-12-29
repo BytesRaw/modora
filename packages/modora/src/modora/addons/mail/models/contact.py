@@ -6,7 +6,7 @@ from __future__ import annotations
 
 from typing import Any, ClassVar
 
-from modora import ui, view
+from modora import _, ui, view
 from modora.exceptions import UserError
 from modora.orm import api, fields, models
 
@@ -37,7 +37,9 @@ class ContactMail(models.Model):
         )
         if users:
             names = ", ".join(sorted(users.mapped("login")))
-            raise UserError(f"These contacts belong to users ({names}): remove the users first.")
+            raise UserError(
+                _("These contacts belong to users ({names}): remove the users first.", names=names)
+            )
         super()._erase_personal_data()
 
     @view(id="contact_form_mail", inherit_id="contact.contact_form")

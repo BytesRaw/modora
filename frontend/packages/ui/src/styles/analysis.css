@@ -25,7 +25,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 4px 12px;
-  margin-left: auto;
+  margin-inline-start: auto;
 }
 .md-analysis-end .md-btn[aria-pressed="true"] {
   background: var(--md-accent);
@@ -102,7 +102,7 @@
   padding: 0 4px;
   border-top: 0;
   border-bottom: 1px solid var(--md-line);
-  text-align: right;
+  text-align: end;
   white-space: nowrap;
 }
 .md-pivot thead th {
@@ -111,10 +111,10 @@
   text-align: center;
 }
 .md-pivot thead th + th {
-  border-left: 1px solid var(--md-line);
+  border-inline-start: 1px solid var(--md-line);
 }
 .md-pivot thead .md-pivot-measure {
-  text-align: right;
+  text-align: end;
 }
 .md-pivot .md-pivot-measure .md-th {
   justify-content: flex-end;
@@ -124,10 +124,10 @@
 .md-pivot tbody th,
 .md-pivot thead .md-pivot-corner {
   position: sticky;
-  left: 0;
+  inset-inline-start: 0;
   z-index: 1;
   background: var(--md-surface);
-  text-align: left;
+  text-align: start;
 }
 .md-pivot thead .md-pivot-corner:first-child {
   width: auto;
@@ -137,7 +137,7 @@
 .md-pivot tbody th:first-child {
   width: auto;
   max-width: min(420px, 50vw);
-  padding-left: calc(8px + var(--md-level, 0) * 20px);
+  padding-inline-start: calc(8px + var(--md-level, 0) * 20px);
   font-weight: var(--md-weight-medium);
 }
 .md-pivot .md-pivot-total,
@@ -154,7 +154,7 @@
   vertical-align: middle;
 }
 .md-pivot tbody .md-pivot-label {
-  padding-left: 26px;
+  padding-inline-start: 26px;
 }
 .md-pivot-toggle,
 .md-pivot-cell button {
@@ -171,12 +171,12 @@
   align-items: center;
   gap: 6px;
   max-width: 100%;
-  padding: 0 8px 0 4px;
+  padding-block: 0; padding-inline: 4px 8px;
 }
 .md-pivot-cell button {
   width: 100%;
   padding: 0 8px;
-  text-align: right;
+  text-align: end;
 }
 .md-pivot-toggle:hover,
 .md-pivot-cell button:hover {
@@ -299,8 +299,8 @@
   gap: 7px;
 }
 .md-chart-tip-row > :last-child {
-  margin-left: auto;
-  padding-left: 12px;
+  margin-inline-start: auto;
+  padding-inline-start: 12px;
   font-variant-numeric: tabular-nums;
 }
 .md-chart-tip-row[data-hot] {

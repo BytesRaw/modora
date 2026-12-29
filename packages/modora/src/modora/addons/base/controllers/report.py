@@ -7,6 +7,7 @@ from urllib.parse import quote
 
 from starlette.responses import Response
 
+from modora import _
 from modora.http import BadRequest, Controller, request, route
 
 #: Report HTML only needs its inline styles and embedded images.
@@ -21,9 +22,9 @@ class Reports(Controller):
         try:
             record_ids = [int(part) for part in ids.split(",") if part]
         except ValueError:
-            raise BadRequest("ids must be comma-separated record ids") from None
+            raise BadRequest(_("ids must be comma-separated record ids")) from None
         if not record_ids:
-            raise BadRequest("nothing to print")
+            raise BadRequest(_("nothing to print"))
         action = request.env["sys.action"]._by_report(report)
         content, filename, mimetype = action._render_report(record_ids, format)
         disposition = "attachment" if (download or "").lower() in ("1", "true") else "inline"

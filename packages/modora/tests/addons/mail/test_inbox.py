@@ -119,6 +119,24 @@ def test_mentions_reach_users_who_may_read(env, users):
     assert env["mail.inbox"].with_user(demo).unread_count() == 0
 
 
+def test_items_are_in_the_language_of_who_reads_them(env, users):
+    admin, demo = users
+    env["sys.lang"].with_context(active_test=False).search([("code", "=", "ar_SA")]).active = True
+    demo.lang = "ar_SA"
+    task = env["ibx.task"].with_user(admin).create({"name": "Fix the roof"})
+    task.with_user(admin).write({"user_id": demo.id})  # who may then read it
+    env.flush_all()
+    task.with_user(admin).message_post("@Demo can you check?", mention_ids=[demo.id])
+    items = _items(env, demo)
+    mention = items.filtered(lambda i: i.kind == "mention")
+    assert mention.summary == "أشار إليك Administrator"  # and the author reads English
+    assert mention._who() == "أشار إليك Administrator"
+    page = mention._build_email(demo, "x").get_body(("html",))
+    assert page is not None and "dir='rtl'" in page.get_content()
+    [assigned] = items.filtered(lambda i: i.kind == "assignment")
+    assert assigned.summary == "أُسند إليك Fix the roof"
+
+
 def test_followers_assignments_and_due_activities(env, users):
     admin, demo = users
     task = env["ibx.task"].with_user(demo).create({"name": "Order paint"})

@@ -7,6 +7,7 @@ from typing import Any
 
 import sqlalchemy as sa
 
+from modora import _for
 from modora.db.functions import in_ids
 from modora.orm import api, events, fields, models
 
@@ -16,6 +17,14 @@ REPLIES = [
     ("tentative", "Maybe"),
     ("declined", "Declined"),
 ]
+
+
+def _said(lang: str | None, reply: str, who: str, event: str) -> str:
+    if reply == "accepted":
+        return _for(lang, "{who} accepted {event}", who=who, event=event)
+    if reply == "tentative":
+        return _for(lang, "{who} may come to {event}", who=who, event=event)
+    return _for(lang, "{who} declined {event}", who=who, event=event)
 
 
 class AgendaAttendee(models.Model):
@@ -104,7 +113,8 @@ class AgendaAttendee(models.Model):
             items.append({
                 "user_id": attendee.user_id.id, "kind": "assignment", "author_id": self.env.uid,
                 "res_model": event._name, "res_id": event.id, "record_name": event.name,
-                "summary": f"{event.user_id.name} invited you: {event.name}",
+                "summary": _for(attendee.user_id.lang, "{who} invited you: {event}",
+                                who=event.user_id.name, event=event.name),
             })  # fmt: skip
         if items:
             self.env["mail.inbox"].sudo()._notify(items)
@@ -114,7 +124,6 @@ class AgendaAttendee(models.Model):
         """Take an answer, and tell the organizers."""
         self.write({"reply": reply, "replied_on": fields.Datetime.now(), "comment": comment or False})  # fmt: skip
         events.record_change(self.mapped("event_id"))  # open pages show the answer
-        said = {"accepted": "accepted", "tentative": "may come to", "declined": "declined"}[reply]
         told: set[Any] = set()
         items = []
         for attendee in self:
@@ -127,7 +136,7 @@ class AgendaAttendee(models.Model):
                 "user_id": event.user_id.id, "kind": "message",
                 "author_id": attendee.user_id.id or False,
                 "res_model": event._name, "res_id": event.id, "record_name": event.name,
-                "summary": f"{attendee.contact_id.name} {said} {event.name}",
+                "summary": _said(event.user_id.lang, reply, attendee.contact_id.name, event.name),
                 "body": comment or False,
             })  # fmt: skip
         if items:

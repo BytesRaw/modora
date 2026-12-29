@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 /** The user's profile: name, email, language, timezone, theme and password. */
 
+import { t } from "@modora/i18n";
 import {
   call,
   changePassword,
@@ -22,14 +23,14 @@ import { DevicesSection } from "./devices";
 import { applyGlass, applyTheme } from "./theme";
 
 const THEMES: { value: Theme; label: string; icon: typeof SunIcon }[] = [
-  { value: "system", label: "System", icon: MonitorIcon },
-  { value: "light", label: "Light", icon: SunIcon },
-  { value: "dark", label: "Dark", icon: MoonIcon },
+  { value: "system", label: t("System"), icon: MonitorIcon },
+  { value: "light", label: t("Light"), icon: SunIcon },
+  { value: "dark", label: t("Dark"), icon: MoonIcon },
 ];
 
 const GLASSES: { value: Glass; label: string }[] = [
-  { value: "clear", label: "Clear" },
-  { value: "tinted", label: "Tinted" },
+  { value: "clear", label: t("Clear") },
+  { value: "tinted", label: t("Tinted") },
 ];
 
 function timezones(current: string): string[] {
@@ -45,9 +46,9 @@ const hourOf = (text: string) => Math.round((Number(text.slice(0, 2)) + Number(t
 
 type NotifyBy = "inbox" | "email" | "digest";
 const NOTIFY_CHOICES: [NotifyBy, string][] = [
-  ["inbox", "In the app"],
-  ["email", "By email"],
-  ["digest", "Daily digest"],
+  ["inbox", t("In the app")],
+  ["email", t("By email")],
+  ["digest", t("Daily digest")],
 ];
 
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
@@ -133,37 +134,37 @@ export function ProfileDialog({ onClose }: { onClose: () => void }) {
   };
 
   return (
-    <Dialog open onOpenChange={(open) => !open && close()} title="My profile" size="lg" className="md-profile">
+    <Dialog open onOpenChange={(open) => !open && close()} title={t("My profile")} size="lg" className="md-profile">
       <div className="md-profile-who">
         <Avatar name={values.name || session.name} size="lg" />
         <span className="md-muted">{session.login}</span>
       </div>
-      <form className="md-prefs" onSubmit={save} aria-label="Preferences">
+      <form className="md-prefs" onSubmit={save} aria-label={t("Preferences")}>
         <section className="md-prefs-group">
-          <h3>Account</h3>
-          <Field label="Name">
+          <h3>{t("Account")}</h3>
+          <Field label={t("Name")}>
             <TextInput value={values.name} required onChange={(e) => set("name", e.target.value)} />
           </Field>
-          <Field label="Email">
+          <Field label={t("Email")}>
             <TextInput type="email" autoComplete="email" value={values.email} onChange={(e) => set("email", e.target.value)} />
           </Field>
         </section>
         <section className="md-prefs-group">
-          <h3>Preferences</h3>
+          <h3>{t("Preferences")}</h3>
           <div className="md-field-row">
-            <Field label="Language">
+            <Field label={t("Language")}>
               <Select
                 value={values.lang}
                 options={(langs.data ?? [{ code: values.lang, name: values.lang }]).map((lang) => ({ value: lang.code, label: lang.name }))}
                 onChange={(next) => next && set("lang", next)}
               />
             </Field>
-            <Field label="Timezone">
+            <Field label={t("Timezone")}>
               <Select value={values.tz} options={zones.map((zone) => ({ value: zone, label: zone }))} onChange={(next) => next && set("tz", next)} />
             </Field>
           </div>
           {hasMail ? (
-            <Field label="Notifications">
+            <Field label={t("Notifications")}>
               <Select
                 value={notifyBy ?? notify.data ?? "inbox"}
                 options={NOTIFY_CHOICES.map(([value, label]) => ({ value, label }))}
@@ -173,23 +174,23 @@ export function ProfileDialog({ onClose }: { onClose: () => void }) {
           ) : null}
           {hasMail ? (
             <div className="md-field">
-              <Switch label="Quiet hours" checked={quiet[0] !== quiet[1]} onChange={(on) => setQuiet(on ? [20, 7] : [0, 0])} />
+              <Switch label={t("Quiet hours")} checked={quiet[0] !== quiet[1]} onChange={(on) => setQuiet(on ? [20, 7] : [0, 0])} />
               {quiet[0] !== quiet[1] ? (
                 <div className="md-field-row">
-                  <Field label="From">
+                  <Field label={t("From")}>
                     <TextInput type="time" required value={hourText(quiet[0])} onChange={(e) => e.target.value && setQuiet([hourOf(e.target.value), quiet[1]])} />
                   </Field>
-                  <Field label="Until">
+                  <Field label={t("Until")}>
                     <TextInput type="time" required value={hourText(quiet[1])} onChange={(e) => e.target.value && setQuiet([quiet[0], hourOf(e.target.value)])} />
                   </Field>
                 </div>
               ) : null}
-              <p className="md-muted">No banners then; the inbox fills as usual.</p>
+              <p className="md-muted">{t("No banners then; the inbox fills as usual.")}</p>
             </div>
           ) : null}
-          <Choice label="Theme">
+          <Choice label={t("Theme")}>
             <SegmentedControl
-              label="Theme"
+              label={t("Theme")}
               value={values.theme}
               options={THEMES}
               onChange={(value) => {
@@ -198,9 +199,9 @@ export function ProfileDialog({ onClose }: { onClose: () => void }) {
               }}
             />
           </Choice>
-          <Choice label="Glass">
+          <Choice label={t("Glass")}>
             <SegmentedControl
-              label="Glass"
+              label={t("Glass")}
               value={values.glass}
               options={GLASSES}
               onChange={(value) => {
@@ -211,8 +212,8 @@ export function ProfileDialog({ onClose }: { onClose: () => void }) {
           </Choice>
           {session.is_admin ? (
             <div className="md-field">
-              <Switch label="Developer details" checked={details} onChange={setDetails} />
-              <p className="md-muted">Point at a field or a screen to see its technical name, its type and the module it comes from.</p>
+              <Switch label={t("Developer details")} checked={details} onChange={setDetails} />
+              <p className="md-muted">{t("Point at a field or a screen to see its technical name, its type and the module it comes from.")}</p>
             </div>
           ) : null}
         </section>
@@ -222,9 +223,9 @@ export function ProfileDialog({ onClose }: { onClose: () => void }) {
           </p>
         ) : null}
         <div className="md-prefs-actions">
-          <Button onClick={close}>Cancel</Button>
+          <Button onClick={close}>{t("Cancel")}</Button>
           <Button type="submit" variant="primary" loading={busy}>
-            Save
+            {t("Save")}
           </Button>
         </div>
       </form>
@@ -256,7 +257,7 @@ function PasswordForm() {
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     if (next !== confirm) {
-      setStatus({ ok: false, text: "The new passwords do not match." });
+      setStatus({ ok: false, text: t("The new passwords do not match.") });
       return;
     }
     setBusy(true);
@@ -266,7 +267,7 @@ function PasswordForm() {
       setCurrent("");
       setNext("");
       setConfirm("");
-      setStatus({ ok: true, text: "Password changed. Your other sessions were logged out." });
+      setStatus({ ok: true, text: t("Password changed. Your other sessions were logged out.") });
     } catch (err) {
       setStatus({ ok: false, text: message(err) });
     } finally {
@@ -274,16 +275,16 @@ function PasswordForm() {
     }
   };
   return (
-    <form className="md-prefs md-prefs-group" onSubmit={submit} aria-label="Change password">
-      <h3>Password</h3>
-      <Field label="Current password">
+    <form className="md-prefs md-prefs-group" onSubmit={submit} aria-label={t("Change password")}>
+      <h3>{t("Password")}</h3>
+      <Field label={t("Current password")}>
         <TextInput type="password" autoComplete="current-password" value={current} required onChange={(e) => setCurrent(e.target.value)} />
       </Field>
       <div className="md-field-row">
-        <Field label="New password">
+        <Field label={t("New password")}>
           <TextInput type="password" autoComplete="new-password" value={next} required onChange={(e) => setNext(e.target.value)} />
         </Field>
-        <Field label="Confirm new password">
+        <Field label={t("Confirm new password")}>
           <TextInput type="password" autoComplete="new-password" value={confirm} required onChange={(e) => setConfirm(e.target.value)} />
         </Field>
       </div>
@@ -294,7 +295,7 @@ function PasswordForm() {
       ) : null}
       <div className="md-prefs-actions">
         <Button type="submit" loading={busy}>
-          Change password
+          {t("Change password")}
         </Button>
       </div>
     </form>
@@ -331,32 +332,32 @@ function SecuritySection() {
   };
   const enabled = Boolean(session.totp_enabled);
   return (
-    <section className="md-prefs md-prefs-group" aria-label="Sign-in security">
-      <h3>Sign-in security</h3>
+    <section className="md-prefs md-prefs-group" aria-label={t("Sign-in security")}>
+      <h3>{t("Sign-in security")}</h3>
       <div className="md-security-row">
         <div>
-          <strong>Two-factor sign-in</strong>
-          <p className="md-muted">{enabled ? "On: signing in asks for a code from your authenticator app." : "Off: add a code from an authenticator app to your password."}</p>
+          <strong>{t("Two-factor sign-in")}</strong>
+          <p className="md-muted">{enabled ? t("On: signing in asks for a code from your authenticator app.") : t("Off: add a code from an authenticator app to your password.")}</p>
         </div>
         {!enabled && !setup ? (
           <Button
             disabled={busy}
             onClick={() => run(async () => {
               setSetup(await call<{ secret: string; uri: string }>("auth.user", "totp_begin"));
-              return "Add this key to your authenticator app, then enter the code it shows.";
+              return t("Add this key to your authenticator app, then enter the code it shows.");
             })}
           >
-            Turn on
+            {t("Turn on")}
           </Button>
         ) : null}
         {enabled && !disabling ? (
-          <Button onClick={() => setDisabling(true)}>Turn off</Button>
+          <Button onClick={() => setDisabling(true)}>{t("Turn off")}</Button>
         ) : null}
       </div>
       {setup ? (
         <form
           className="md-totp-setup"
-          aria-label="Two-factor setup"
+          aria-label={t("Two-factor setup")}
           onSubmit={(event) => {
             event.preventDefault();
             run(async () => {
@@ -364,31 +365,31 @@ function SecuritySection() {
               setSetup(null);
               setCode("");
               await refresh();
-              return "Two-factor sign-in is on.";
+              return t("Two-factor sign-in is on.");
             });
           }}
         >
           <div className="md-field">
-            <span className="md-field-label">Setup key</span>
+            <span className="md-field-label">{t("Setup key")}</span>
             <code className="md-totp-secret" data-testid="totp-secret">
               {setup.secret.replace(/(.{4})/g, "$1 ").trim()}
             </code>
           </div>
           <a className="md-link" href={setup.uri}>
-            Open in an authenticator app
+            {t("Open in an authenticator app")}
           </a>
-          <Field label="Code from the app">
+          <Field label={t("Code from the app")}>
             <TextInput inputMode="numeric" autoComplete="one-time-code" value={code} required onChange={(e) => setCode(e.target.value)} />
           </Field>
           <Button type="submit" variant="primary" loading={busy}>
-            Verify and turn on
+            {t("Verify and turn on")}
           </Button>
         </form>
       ) : null}
       {disabling ? (
         <form
           className="md-totp-setup"
-          aria-label="Turn off two-factor sign-in"
+          aria-label={t("Turn off two-factor sign-in")}
           onSubmit={(event) => {
             event.preventDefault();
             run(async () => {
@@ -396,51 +397,51 @@ function SecuritySection() {
               setDisabling(false);
               setPassword("");
               await refresh();
-              return "Two-factor sign-in is off.";
+              return t("Two-factor sign-in is off.");
             });
           }}
         >
-          <Field label="Password">
+          <Field label={t("Password")}>
             <TextInput type="password" autoComplete="current-password" value={password} required onChange={(e) => setPassword(e.target.value)} />
           </Field>
           <Button type="submit" loading={busy}>
-            Turn off
+            {t("Turn off")}
           </Button>
         </form>
       ) : null}
       <div className="md-security-row">
         <div>
-          <strong>Passkeys</strong>
-          <p className="md-muted">Sign in with your fingerprint, face or device PIN instead of a password.</p>
+          <strong>{t("Passkeys")}</strong>
+          <p className="md-muted">{t("Sign in with your fingerprint, face or device PIN instead of a password.")}</p>
         </div>
         {passkeysSupported() ? (
           <Button
             disabled={busy}
             onClick={() => run(async () => {
-              await registerPasskey(navigator.platform ? `Passkey (${navigator.platform})` : "Passkey");
+              await registerPasskey(navigator.platform ? t("Passkey ({platform})", { platform: navigator.platform }) : t("Passkey"));
               await client.invalidateQueries({ queryKey: ["profile-passkeys"] });
-              return "Passkey added.";
+              return t("Passkey added.");
             })}
           >
-            Add a passkey
+            {t("Add a passkey")}
           </Button>
         ) : null}
       </div>
       {passkeys.data?.length ? (
-        <ul className="md-passkeys" aria-label="Passkeys">
+        <ul className="md-passkeys" aria-label={t("Passkeys")}>
           {passkeys.data.map((key) => (
             <li key={key.id}>
               <span>{key.name}</span>
-              <span className="md-muted">{key.last_used ? `Last used ${key.last_used}` : "Not used yet"}</span>
+              <span className="md-muted">{key.last_used ? t("Last used {last_used}", { last_used: key.last_used }) : t("Not used yet")}</span>
               <Button
                 variant="link"
                 onClick={() => run(async () => {
                   await call("auth.passkey", "unlink", { ids: [key.id] });
                   await client.invalidateQueries({ queryKey: ["profile-passkeys"] });
-                  return "Passkey removed.";
+                  return t("Passkey removed.");
                 })}
               >
-                Remove
+                {t("Remove")}
               </Button>
             </li>
           ))}

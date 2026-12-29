@@ -37,6 +37,7 @@ from typing import Any
 
 import msgspec
 
+from modora import _
 from modora.ai import Tool
 from modora.exceptions import AccessError, UserError
 from modora.http.responses import RawJSON
@@ -148,12 +149,14 @@ def call(env: Any, model: str, method: str, ids: list[int] | None = None,
 # ---------------------------------------------------------------- fields Ora may not see
 def _model(env: Any, name: Any) -> Any:
     if not isinstance(name, str) or name not in env.registry:
-        raise UserError(f"Unknown model {name!r}.")
+        raise UserError(_("Unknown model {value!r}.", value=name))
     model = env[name]
     if model._abstract or model._transient:
-        raise UserError(f"{name} holds no records.")
+        raise UserError(_("{value} holds no records.", value=name))
     if not model._access_info("read")[0]:
-        raise AccessError(f"You are not allowed to read {model._description} records.")
+        raise AccessError(
+            _("You are not allowed to read {model} records.", model=model._description)
+        )
     return model
 
 
@@ -172,9 +175,17 @@ def check_paths(model: Any, paths: Iterable[str]) -> None:
             if field is None:
                 if name in ("id", "__count", "display_name"):
                     break
-                raise UserError(f"{current._name} has no field {name!r}.")
+                raise UserError(
+                    _("{current} has no field {value!r}.", current=current._name, value=name)
+                )
             if hidden(field):
-                raise AccessError(f"{current._name}.{name} is not available to the assistant.")
+                raise AccessError(
+                    _(
+                        "{current}.{value} is not available to the assistant.",
+                        current=current._name,
+                        value=name,
+                    )
+                )
             if not field.relational:
                 break
             current = model.env[field.comodel_name]
@@ -273,7 +284,7 @@ def _group_records(env: Any, arguments: dict[str, Any]) -> Any:
     groupby = list(arguments.get("groupby") or [])
     aggregates = list(arguments.get("aggregates") or ["__count"])
     if not groupby:
-        raise UserError("Group by at least one field.")
+        raise UserError(_("Group by at least one field."))
     check_paths(model, [*groupby, *aggregates, *domain_paths(domain)])
     result = call(env, model._name, "read_group_spec", kwargs={
         "domain": domain, "groupby": groupby, "aggregates": aggregates,
@@ -302,7 +313,9 @@ def _read_record(env: Any, arguments: dict[str, Any]) -> Any:
     check_paths(model, names)
     rows = call(env, model._name, "read_spec", ids=[record_id], args=[_spec(model, names)])
     if not rows:
-        raise UserError(f"{model._name} {record_id} does not exist.")
+        raise UserError(
+            _("{model} {record_id} does not exist.", model=model._name, record_id=record_id)
+        )
     row = rows[0]
     url = env["sys.action"]._record_paths(model._name, [record_id]).get(record_id)
     if url:
@@ -317,7 +330,7 @@ def _open_record(env: Any, arguments: dict[str, Any]) -> Any:
         call(env, model._name, "read", ids=[record_id], args=[["display_name"]])  # may read it
     paths = env["sys.action"]._record_paths(model._name, [record_id])
     if not paths:
-        raise UserError(f"The web client has no screen for {model._description}.")
+        raise UserError(_("The web client has no screen for {model}.", model=model._description))
     url = paths[record_id]
     return {"open": url if record_id else url.rsplit("/", 1)[0]}
 
@@ -356,7 +369,7 @@ MAX_PREVIEW_IMAGE = 2 * 1024 * 1024
 def _values_of(model: Any, values: Any) -> dict[str, Any]:
     """The values of a create or write, checked, with file contents as base64 text."""
     if not isinstance(values, dict) or not values:
-        raise UserError("Give the new values by field name.")
+        raise UserError(_("Give the new values by field name."))
     check_paths(model, values)
     result = dict(values)
     for name, value in values.items():
@@ -375,21 +388,28 @@ def _file_content(env: Any, name: str, value: Any) -> bytes:
         call(env, "sys.attachment", "read", ids=[attachment_id], args=[["name"]])
         content = env["sys.attachment"].browse(attachment_id).content or b""
         if not content:
-            raise UserError(f"Attachment {attachment_id} has no content.")
+            raise UserError(
+                _("Attachment {attachment_id} has no content.", attachment_id=attachment_id)
+            )
     elif isinstance(value, str):
         text = value.split(",", 1)[1] if value.startswith("data:") else value
         try:
             content = base64.b64decode(text, validate=True)
         except (binascii.Error, ValueError):
-            raise UserError(f"{name}: not valid base64 content.") from None
+            raise UserError(_("{value}: not valid base64 content.", value=name)) from None
     else:
-        raise UserError(f'{name}: give the file as base64 text or {{"attachment_id": id}}.')
+        raise UserError(
+            _('{value}: give the file as base64 text or {{"attachment_id": id}}.', value=name)
+        )
     info = image_info(content)
     if info is not None and info.width * info.height < MIN_IMAGE_PIXELS:
         raise UserError(
-            f"{name}: this is a {info.width}x{info.height} px placeholder, not a real image. "
-            "You cannot draw or download pictures: tell the user so, and offer to set it from "
-            'a file attached to the record or the chat ({"attachment_id": id}).'
+            _(
+                '{value}: this is a {width}x{height} px placeholder, not a real image. You cannot draw or download pictures: tell the user so, and offer to set it from a file attached to the record or the chat ({{"attachment_id": id}}).',
+                value=name,
+                width=info.width,
+                height=info.height,
+            )
         )
     return content
 
@@ -431,7 +451,9 @@ def _preview_create(env: Any, arguments: dict[str, Any]) -> str:
     model = _model(env, arguments.get("model"))
     values = _values_of(model, arguments.get("values"))
     if not model._access_info("create")[0]:
-        raise AccessError(f"You are not allowed to create {model._description} records.")
+        raise AccessError(
+            _("You are not allowed to create {model} records.", model=model._description)
+        )
     lines = [f"{_label(model, name)}: {_shown(value, model, name)}"
              for name, value in sorted(values.items())]  # fmt: skip
     return f"Create a {model._description} record:\n" + "\n".join(lines)
@@ -449,7 +471,9 @@ def _preview_update(env: Any, arguments: dict[str, Any]) -> str:
     ids = [int(i) for i in arguments["ids"]]
     values = _values_of(model, arguments.get("values"))
     if not model._access_info("write")[0]:
-        raise AccessError(f"You are not allowed to change {model._description} records.")
+        raise AccessError(
+            _("You are not allowed to change {model} records.", model=model._description)
+        )
     names = sorted(values)
     rows = call(env, model._name, "read", ids=ids, args=[["display_name", *names]])
     lines = []
@@ -472,7 +496,9 @@ def _preview_delete(env: Any, arguments: dict[str, Any]) -> str:
     ids = [int(i) for i in arguments["ids"]]
     rows = call(env, model._name, "read", ids=ids, args=[["display_name"]])
     if not model._access_info("unlink")[0]:
-        raise AccessError(f"You are not allowed to delete {model._description} records.")
+        raise AccessError(
+            _("You are not allowed to delete {model} records.", model=model._description)
+        )
     names = ", ".join(str(row.get("display_name") or row["id"]) for row in rows)
     return f"Delete {len(rows)} {model._description} record(s): {names}"
 
@@ -652,10 +678,10 @@ _TRIGGERS = ["create", "write", "create_or_write", "unlink", "time"]
 def _field_values(env: Any, arguments: dict[str, Any]) -> dict[str, Any]:
     model = _model(env, arguments.get("model"))
     if not getattr(type(model), "_custom_fields", False):
-        raise UserError(f"{model._description} records take no custom fields.")
+        raise UserError(_("{model} records take no custom fields.", model=model._description))
     kind = arguments.get("type")
     if kind not in _FIELD_TYPES:
-        raise UserError(f"Field types: {', '.join(_FIELD_TYPES)}.")
+        raise UserError(_("Field types: {FIELD_TYPES}.", FIELD_TYPES=", ".join(_FIELD_TYPES)))
     options = arguments.get("options") or []
     values: dict[str, Any] = {"model": model._name, "string": str(arguments.get("label") or ""),
                               "field_type": kind, "help": arguments.get("help") or False}  # fmt: skip
@@ -676,7 +702,7 @@ def _create_field(env: Any, arguments: dict[str, Any]) -> Any:
 def _preview_field(env: Any, arguments: dict[str, Any]) -> str:
     values = _field_values(env, arguments)
     if not env["sys.custom_field"]._access_info("create")[0]:
-        raise AccessError("Only administrators add custom fields.")
+        raise AccessError(_("Only administrators add custom fields."))
     detail = values["field_type"]
     if values.get("selection"):
         detail += ": " + values["selection"].replace("\n", ", ")
@@ -692,17 +718,19 @@ def _rule_values(env: Any, arguments: dict[str, Any]) -> dict[str, Any]:
     model = _model(env, arguments.get("model"))
     trigger = arguments.get("trigger") or "create"
     if trigger not in _TRIGGERS:
-        raise UserError(f"Triggers: {', '.join(_TRIGGERS)}.")
+        raise UserError(_("Triggers: {TRIGGERS}.", TRIGGERS=", ".join(_TRIGGERS)))
     actions = []
     for index, action in enumerate(arguments.get("actions") or []):
         kind = action.get("kind") if isinstance(action, dict) else None
         if kind not in RULE_ACTION_KEYS:
-            raise UserError(f"Action kinds: {', '.join(RULE_ACTION_KEYS)}.")
+            raise UserError(
+                _("Action kinds: {RULE_ACTION_KEYS}.", RULE_ACTION_KEYS=", ".join(RULE_ACTION_KEYS))
+            )
         values = {"kind": kind, "sequence": index + 1}
         values.update({k: action[k] for k in RULE_ACTION_KEYS[kind] if k in action})
         actions.append(values)
     if not actions:
-        raise UserError("A rule needs at least one action.")
+        raise UserError(_("A rule needs at least one action."))
     changed = arguments.get("changed_fields") or []
     condition = arguments.get("condition") or []
     check_paths(model, [*domain_paths(condition)])
@@ -724,7 +752,7 @@ def _create_rule(env: Any, arguments: dict[str, Any]) -> Any:
 def _preview_rule(env: Any, arguments: dict[str, Any]) -> str:
     values = _rule_values(env, arguments)
     if not env["sys.automation_rule"]._access_info("create")[0]:
-        raise AccessError("Only administrators make automation rules.")
+        raise AccessError(_("Only administrators make automation rules."))
     when = {"create": "a record is created", "write": "a record changes",
             "create_or_write": "a record is created or changes", "unlink": "a record is deleted",
             "time": "a date is reached"}[values["trigger"]]  # fmt: skip
@@ -759,7 +787,7 @@ def _create_search(env: Any, arguments: dict[str, Any]) -> Any:
 def _preview_search(env: Any, arguments: dict[str, Any]) -> str:
     values = _search_values(env, arguments)
     if not values["user_id"] and not env.user.has_group("base.group_admin"):
-        raise AccessError("Only administrators share saved searches.")
+        raise AccessError(_("Only administrators share saved searches."))
     who = "shared with everyone" if not values["user_id"] else "for you"
     grouped = f", grouped by {', '.join(values['group_by'])}" if values["group_by"] else ""
     return (
@@ -944,11 +972,17 @@ def tool_arguments(cls: type, model: str, method: str, values: Mapping[str, Any]
     unknown = sorted(set(values) - set(struct.__struct_fields__))
     if unknown:
         known = ", ".join(struct.__struct_fields__) or "none"
-        raise UserError(f"Unknown arguments: {', '.join(unknown)}. Arguments: {known}.")
+        raise UserError(
+            _(
+                "Unknown arguments: {unknown}. Arguments: {known}.",
+                unknown=", ".join(unknown),
+                known=known,
+            )
+        )
     try:
         converted = msgspec.convert(dict(values), struct)
     except msgspec.ValidationError as exc:
-        raise UserError(f"Invalid arguments: {exc}") from None
+        raise UserError(_("Invalid arguments: {exc}", exc=exc)) from None
     return {f: getattr(converted, f) for f in struct.__struct_fields__}
 
 

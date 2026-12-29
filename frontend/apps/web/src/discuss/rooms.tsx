@@ -2,6 +2,7 @@
 /** The user's rooms and direct chats, with one search for rooms, people and messages; and the
  * dialogs that make or find a room. */
 
+import { plural, t } from "@modora/i18n";
 import { call } from "@modora/core";
 import {
   Avatar, Button, CountBadge, cx, Dialog, EmptyState, Field, HashIcon, IconButton, LockIcon, Menu, PhoneIcon, PlusIcon, SearchIcon, SegmentedControl, Skeleton, TagInput,
@@ -80,31 +81,31 @@ export function RoomList({ uid, current, onOpen }: RoomListProps) {
   const all = (rooms.data ?? []).filter((room) => room.kind !== "direct" || room.last || room.mine || room.id === current);
   const matching = words ? all.filter((room) => room.name.toLowerCase().includes(words)) : all;
   const groups: [string, Room[]][] = words
-    ? [["Rooms and chats", matching]]
+    ? [[t("Rooms and chats"), matching]]
     : [
-        ["Pinned", matching.filter((room) => room.pinned)],
-        ["Rooms", matching.filter((room) => !room.pinned && room.kind !== "direct")],
-        ["Direct chats", matching.filter((room) => !room.pinned && room.kind === "direct")],
+        [t("Pinned"), matching.filter((room) => room.pinned)],
+        [t("Rooms"), matching.filter((room) => !room.pinned && room.kind !== "direct")],
+        [t("Direct chats"), matching.filter((room) => !room.pinned && room.kind === "direct")],
       ];
   return (
-    <nav className="md-rooms" aria-label="Rooms and chats">
+    <nav className="md-rooms" aria-label={t("Rooms and chats")}>
       <div className="md-rooms-head">
         <TextInput
           block
           type="search"
           prefix={<SearchIcon size={18} />}
-          aria-label="Search rooms, people and messages"
-          placeholder="Search"
+          aria-label={t("Search rooms, people and messages")}
+          placeholder={t("Search")}
           value={text}
           onChange={(event) => setText(event.target.value)}
           onKeyDown={(event) => event.key === "Escape" && text && (event.stopPropagation(), setText(""))}
         />
         <Menu
-          label="New"
-          trigger={<IconButton icon={PlusIcon} label="New room or browse" />}
+          label={t("New")}
+          trigger={<IconButton icon={PlusIcon} label={t("New room or browse")} />}
           entries={[
-            { label: "New room", icon: PlusIcon, onSelect: () => setDialog("new") },
-            { label: "Browse open rooms", icon: HashIcon, onSelect: () => setDialog("browse") },
+            { label: t("New room"), icon: PlusIcon, onSelect: () => setDialog("new") },
+            { label: t("Browse open rooms"), icon: HashIcon, onSelect: () => setDialog("browse") },
           ]}
         />
       </div>
@@ -112,8 +113,8 @@ export function RoomList({ uid, current, onOpen }: RoomListProps) {
         {rooms.isPending ? <Skeleton lines={5} /> : null}
         {rooms.error ? <div className="md-error">{errorText(rooms.error)}</div> : null}
         {rooms.data && !words && !all.length ? (
-          <EmptyState title="No conversations yet" action={<Button onClick={() => setDialog("browse")}>Browse open rooms</Button>}>
-            Search for a colleague to start a chat, or join a room.
+          <EmptyState title={t("No conversations yet")} action={<Button onClick={() => setDialog("browse")}>{t("Browse open rooms")}</Button>}>
+            {t("Search for a colleague to start a chat, or join a room.")}
           </EmptyState>
         ) : null}
         {groups.map(([title, entries]) =>
@@ -129,20 +130,20 @@ export function RoomList({ uid, current, onOpen }: RoomListProps) {
           ) : null,
         )}
         {words && people.data?.length ? (
-          <section aria-label="People">
-            <h2>People</h2>
+          <section aria-label={t("People")}>
+            <h2>{t("People")}</h2>
             <ul>
               {people.data.map((person) => (
                 <li key={person.id}>
-                  <PersonRow person={person} hint={person.id === uid ? "Notes to yourself" : undefined} onClick={() => void openDirect([person.id])} />
+                  <PersonRow person={person} hint={person.id === uid ? t("Notes to yourself") : undefined} onClick={() => void openDirect([person.id])} />
                 </li>
               ))}
             </ul>
           </section>
         ) : null}
         {words.length > 1 && found.data?.length ? (
-          <section aria-label="Messages found">
-            <h2>Messages</h2>
+          <section aria-label={t("Messages found")}>
+            <h2>{t("Messages")}</h2>
             <ul>
               {found.data.map((message) => (
                 <li key={message.id}>
@@ -150,10 +151,10 @@ export function RoomList({ uid, current, onOpen }: RoomListProps) {
                     <Avatar name={message.author?.name ?? "?"} size={30} />
                     <span className="md-room-text">
                       <span className="md-room-name">
-                        <strong>{message.author?.name ?? "Former user"}</strong>
+                        <strong>{message.author?.name ?? t("Former user")}</strong>
                         <time>{shortDate(message.date)}</time>
                       </span>
-                      <span className="md-room-last">{message.text}</span>
+                      <span className="md-room-last" dir="auto">{message.text}</span>
                       <small>{message.room}</small>
                     </span>
                   </button>
@@ -162,7 +163,7 @@ export function RoomList({ uid, current, onOpen }: RoomListProps) {
             </ul>
           </section>
         ) : null}
-        {words && !matching.length && people.data && !people.data.length && !found.data?.length ? <p className="md-rooms-none">Nothing found for “{text.trim()}”.</p> : null}
+        {words && !matching.length && people.data && !people.data.length && !found.data?.length ? <p className="md-rooms-none">{t("Nothing found for “{text}”.", { text: text.trim() })}</p> : null}
       </div>
       {dialog === "new" ? <NewRoom onClose={() => setDialog(null)} onOpen={onOpen} /> : null}
       {dialog === "browse" ? <BrowseRooms onClose={() => setDialog(null)} onOpen={onOpen} onNew={() => setDialog("new")} /> : null}
@@ -177,7 +178,7 @@ export function PersonRow({ person, hint, onClick }: { person: Person; hint?: st
       <Avatar name={person.name} size={30} presence={presence} />
       <span className="md-room-text">
         <strong>{person.name}</strong>
-        {hint || presence ? <small>{hint ?? (presence === "online" ? "Online" : "Away")}</small> : null}
+        {hint || presence ? <small>{hint ?? (presence === "online" ? t("Online") : t("Away"))}</small> : null}
       </span>
     </button>
   );
@@ -186,7 +187,7 @@ export function PersonRow({ person, hint, onClick }: { person: Person; hint?: st
 function RoomRow({ room, uid, current, onOpen }: { room: Room; uid: number; current: boolean; onOpen: () => void }) {
   const count = counted(room);
   const said = room.last
-    ? `${room.last.author_id === uid ? "You: " : room.kind === "direct" && room.people.length < 3 ? "" : `${room.last.author?.split(" ")[0] ?? "Someone"}: `}${room.last.text || "Files"}`
+    ? `${room.last.author_id === uid ? "You: " : room.kind === "direct" && room.people.length < 3 ? "" : `${room.last.author?.split(" ")[0] ?? t("Someone")}: `}${room.last.text || t("Files")}`
     : room.description;
   return (
     <li>
@@ -197,21 +198,21 @@ function RoomRow({ room, uid, current, onOpen }: { room: Room; uid: number; curr
             <strong>{room.name}</strong>
             <time>{shortDate(room.last?.date ?? null)}</time>
           </span>
-          <span className="md-room-last">{room.call ? "Call in progress" : said}</span>
+          <span className="md-room-last" dir="auto">{room.call ? t("Call in progress") : said}</span>
         </span>
         {room.call ? <PhoneIcon size={16} className="md-room-call" /> : null}
-        {count ? <CountBadge count={count} label={`${count > 99 ? "more than 99" : count} unread`} className={room.mentions ? "md-room-mentions" : undefined} /> : null}
+        {count ? <CountBadge count={count} label={t("{count} unread", { count: count > 99 ? t("more than 99") : count })} className={room.mentions ? "md-room-mentions" : undefined} /> : null}
       </button>
     </li>
   );
 }
 
 /** People to invite, as tags. */
-export function PeopleInput({ people, onChange, label = "People" }: { people: Person[]; onChange: (people: Person[]) => void; label?: string }) {
+export function PeopleInput({ people, onChange, label = t("People") }: { people: Person[]; onChange: (people: Person[]) => void; label?: string }) {
   return (
     <TagInput
       label={label}
-      placeholder="Add people…"
+      placeholder={t("Add people…")}
       tags={people.map((person) => ({ key: person.id, label: person.name }))}
       load={async (text) =>
         (await call<Person[]>("discuss.room", "find_people", { args: [text] }))
@@ -225,8 +226,8 @@ export function PeopleInput({ people, onChange, label = "People" }: { people: Pe
 }
 
 export const KINDS = [
-  { value: "open" as const, label: "Open", icon: HashIcon },
-  { value: "private" as const, label: "By invitation", icon: LockIcon },
+  { value: "open" as const, label: t("Open"), icon: HashIcon },
+  { value: "private" as const, label: t("By invitation"), icon: LockIcon },
 ];
 
 function NewRoom({ onClose, onOpen }: { onClose: () => void; onOpen: (room: number) => void }) {
@@ -252,17 +253,17 @@ function NewRoom({ onClose, onOpen }: { onClose: () => void; onOpen: (room: numb
     }
   };
   return (
-    <Dialog open onOpenChange={(open) => !open && onClose()} title="New room">
-      <form className="md-room-form" onSubmit={create} aria-label="New room">
-        <Field label="Name">
+    <Dialog open onOpenChange={(open) => !open && onClose()} title={t("New room")}>
+      <form className="md-room-form" onSubmit={create} aria-label={t("New room")}>
+        <Field label={t("Name")}>
           <TextInput value={name} required autoFocus maxLength={80} onChange={(event) => setName(event.target.value)} />
         </Field>
-        <Field label="What is it for?">
+        <Field label={t("What is it for?")}>
           <TextInput value={description} maxLength={200} onChange={(event) => setDescription(event.target.value)} />
         </Field>
         <div>
-          <SegmentedControl label="Who may join" value={kind} options={KINDS} onChange={setKind} />
-          <p className="md-muted">{kind === "open" ? "Everyone in the company can find and join it." : "Only the people invited see it."}</p>
+          <SegmentedControl label={t("Who may join")} value={kind} options={KINDS} onChange={setKind} />
+          <p className="md-muted">{kind === "open" ? t("Everyone in the company can find and join it.") : t("Only the people invited see it.")}</p>
         </div>
         <PeopleInput people={people} onChange={setPeople} />
         {error ? (
@@ -271,9 +272,9 @@ function NewRoom({ onClose, onOpen }: { onClose: () => void; onOpen: (room: numb
           </div>
         ) : null}
         <div className="md-prefs-actions">
-          <Button onClick={onClose}>Cancel</Button>
+          <Button onClick={onClose}>{t("Cancel")}</Button>
           <Button type="submit" variant="primary" loading={busy} disabled={!name.trim()}>
-            Create
+            {t("Create")}
           </Button>
         </div>
       </form>
@@ -303,26 +304,26 @@ function BrowseRooms({ onClose, onOpen, onNew }: { onClose: () => void; onOpen: 
     }
   };
   return (
-    <Dialog open onOpenChange={(open) => !open && onClose()} title="Open rooms">
-      <TextInput block type="search" aria-label="Find a room" placeholder="Find a room" value={text} onChange={(event) => setText(event.target.value)} />
+    <Dialog open onOpenChange={(open) => !open && onClose()} title={t("Open rooms")}>
+      <TextInput block type="search" aria-label={t("Find a room")} placeholder={t("Find a room")} value={text} onChange={(event) => setText(event.target.value)} />
       <ul className="md-browse">
         {rooms.data?.map((room) => (
           <li key={room.id}>
             <span className="md-room-text">
-              <strong>#{room.name}</strong>
+              <strong dir="auto">#{room.name}</strong>
               <small>
-                {room.members} {room.members === 1 ? "member" : "members"}
+                {plural(room.members, "1 member", "{count} members")}
                 {room.description ? ` · ${room.description}` : ""}
               </small>
             </span>
-            <Button size="sm" aria-label={`Join ${room.name}`} onClick={() => void join(room.id)}>
-              Join
+            <Button size="sm" aria-label={t("Join {room}", { room: room.name })} onClick={() => void join(room.id)}>
+              {t("Join")}
             </Button>
           </li>
         ))}
       </ul>
       {rooms.data && !rooms.data.length ? (
-        <EmptyState title={asked ? "No open room by this name" : "You are in every open room"} action={<Button onClick={onNew}>New room</Button>} />
+        <EmptyState title={asked ? t("No open room by this name") : t("You are in every open room")} action={<Button onClick={onNew}>{t("New room")}</Button>} />
       ) : null}
     </Dialog>
   );

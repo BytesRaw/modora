@@ -180,3 +180,18 @@ def test_menus_and_actions(client, login, rpc, env):
         root.unlink()
         action.unlink()
         env.cr.commit()
+
+
+def test_translations_of_the_client(client):
+    url = "/web/translations/ar_SA"
+    answer = client.get(url, headers={"Accept-Encoding": "gzip"})  # nobody signed in
+    assert answer.status_code == 200 and answer.headers["content-encoding"] == "gzip"
+    said = answer.json()
+    assert (said["lang"], said["direction"], said["terms"]["Save"]) == ("ar_SA", "rtl", "حفظ")
+    assert len(said["terms"]["1 record"]) == 6  # the plural forms of Arabic
+    again = client.get(url, headers={"If-None-Match": answer.headers["etag"]})
+    assert again.status_code == 304 and not again.content
+    plain = client.get(url, headers={"Accept-Encoding": "identity"})
+    assert "content-encoding" not in plain.headers and plain.json() == said
+    for lang in ("en_US", "xx_XX", "..%2F..%2Fweb", "ar%00"):
+        assert client.get(f"/web/translations/{lang}").status_code == 404, lang

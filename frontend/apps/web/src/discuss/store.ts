@@ -3,6 +3,7 @@
  * the query cache and changed by the bus; who is online; who is typing; and the state of the
  * panel beside other screens. */
 
+import { locale, t } from "@modora/i18n";
 import { call } from "@modora/core";
 import type { QueryClient } from "@tanstack/react-query";
 import { useQuery } from "@tanstack/react-query";
@@ -220,7 +221,7 @@ export function setPanel(next: Partial<PanelState>): void {
 sidePanel("discuss", () => panelStore.get().open && setPanel({ open: false }));
 
 // ------------------------------------------------------------------ drafts
-const draftKey = (room: number) => `modora.discuss.draft.${room}`;
+const draftKey = (room: number) => `modora.discuss.draft.${room}`; // not shown
 
 export function readDraft(room: number): string {
   try {
@@ -245,7 +246,7 @@ export function moment(date: string): Date {
 }
 
 export function clock(date: string): string {
-  return moment(date).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+  return moment(date).toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit" });
 }
 
 /** "Today", "Yesterday", the weekday within a week, else the date. */
@@ -253,18 +254,18 @@ export function dayName(date: string, now = new Date()): string {
   const day = moment(date);
   const start = (of: Date) => new Date(of.getFullYear(), of.getMonth(), of.getDate()).getTime();
   const days = Math.round((start(now) - start(day)) / 86_400_000);
-  if (days === 0) return "Today";
-  if (days === 1) return "Yesterday";
-  if (days > 1 && days < 7) return day.toLocaleDateString(undefined, { weekday: "long" });
-  return day.toLocaleDateString(undefined, { day: "numeric", month: "long", year: day.getFullYear() === now.getFullYear() ? undefined : "numeric" });
+  if (days === 0) return t("Today");
+  if (days === 1) return t("Yesterday");
+  if (days > 1 && days < 7) return day.toLocaleDateString(locale(), { weekday: "long" });
+  return day.toLocaleDateString(locale(), { day: "numeric", month: "long", year: day.getFullYear() === now.getFullYear() ? undefined : "numeric" });
 }
 
 /** The time of today, else the day: for lists. */
 export function shortDate(date: string | null): string {
   if (!date) return "";
   const name = dayName(date);
-  if (name === "Today") return clock(date);
-  return name === "Yesterday" ? name : moment(date).toLocaleDateString(undefined, { day: "numeric", month: "short" });
+  if (name === t("Today")) return clock(date);
+  return name === t("Yesterday") ? name : moment(date).toLocaleDateString(locale(), { day: "numeric", month: "short" });
 }
 
 export const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error));

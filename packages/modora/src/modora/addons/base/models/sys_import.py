@@ -7,6 +7,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
+from modora import _
 from modora.exceptions import UserError
 from modora.orm import api, fields, models
 from modora.tools.tabular import TabularError, read_table
@@ -34,7 +35,7 @@ class SysImport(models.TransientModel):
     def _rows(self, options: dict[str, Any]) -> list[list[Any]]:
         self.ensure_one()
         if not self.file:
-            raise UserError("Choose a file to import.")
+            raise UserError(_("Choose a file to import."))
         try:
             return read_table(
                 self.file,
@@ -44,7 +45,7 @@ class SysImport(models.TransientModel):
                 sheet=options.get("sheet"),
             )
         except (TabularError, UnicodeDecodeError, ValueError) as exc:
-            raise UserError(f"The file cannot be read: {exc}") from None
+            raise UserError(_("The file cannot be read: {exc}", exc=exc)) from None
 
     def preview(self, options: dict[str, Any] | None = None) -> dict[str, Any]:
         """The file's header, first rows and size, the importable fields and, for each

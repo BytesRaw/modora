@@ -1,4 +1,17 @@
 /* SPDX-License-Identifier: Apache-2.0 */
+/* what points along the line points the other way from right to left (`scale` is applied before
+ * a `transform` that turns the icon) */
+:root[dir="rtl"] .md-glyph:is([data-icon="chevron-right"], [data-icon="chevron-left"], [data-icon="arrow-right"], [data-icon="reply"], [data-icon="undo"], [data-icon="logout"], [data-icon="external"], [data-icon="sidebar"], [data-icon="list"], [data-icon="menu-search"]) {
+  scale: -1 1;
+}
+/* numbers and codes read from left to right in every language; charts keep their axes */
+:root[dir="rtl"] :is(code, pre, kbd, .md-chart svg, input[type="tel"], input[type="url"], input[type="email"], input[type="password"]) {
+  direction: ltr;
+}
+:root[dir="rtl"] :is(input[type="tel"], input[type="url"], input[type="email"], input[type="password"]) {
+  text-align: end;
+}
+
 /* The components of @modora/ui. Every rule uses the tokens of tokens.css; components set no
  * colour of their own outside this file. Touch targets are at least --md-target (44 px). */
 
@@ -99,7 +112,7 @@
   height: 16px;
   border-radius: 50%;
   border: 2px solid currentColor;
-  border-right-color: transparent;
+  border-inline-end-color: transparent;
   animation: md-spin 0.8s linear infinite;
 }
 @keyframes md-spin {
@@ -165,7 +178,7 @@
 }
 .md-icon-btn-label > span {
   display: inline-block;
-  padding-left: 7px;
+  padding-inline-start: 7px;
 }
 .md-expand-always .md-icon-btn-label,
 .md-expand-hover:focus-visible .md-icon-btn-label,
@@ -192,7 +205,7 @@
 .md-icon-btn-badge {
   position: absolute;
   top: 2px;
-  right: 2px;
+  inset-inline-end: 2px;
   min-width: 18px;
   height: 18px;
   padding: 0 5px;
@@ -391,7 +404,7 @@ textarea.md-input-control {
 .md-numfield .md-input-control,
 .md-input-control.md-numfield,
 .md-numfield input {
-  text-align: right;
+  text-align: end;
   font-variant-numeric: tabular-nums;
 }
 .md-code {
@@ -400,19 +413,19 @@ textarea.md-input-control {
 }
 .md-input-affix {
   flex: none;
-  padding-left: 12px;
+  padding-inline-start: 12px;
   color: var(--md-muted);
   font-weight: 550;
   white-space: nowrap;
 }
 .md-input-affix + .md-input-control {
-  padding-left: 6px;
+  padding-inline-start: 6px;
 }
 .md-input-suffix {
-  padding: 0 12px 0 0;
+  padding-block: 0; padding-inline: 0 12px;
 }
 .md-input-control + .md-input-suffix {
-  padding-left: 0;
+  padding-inline-start: 0;
 }
 .md-input-error {
   color: var(--md-danger);
@@ -425,7 +438,7 @@ textarea.md-input-control {
   flex: none;
   width: 40px;
   height: 40px;
-  margin-right: 2px;
+  margin-inline-end: 2px;
   border: 0;
   border-radius: 11px;
   background: none;
@@ -487,7 +500,7 @@ textarea.md-input-control {
 .md-switch-knob {
   position: absolute;
   top: 3px;
-  left: 3px;
+  inset-inline-start: 3px;
   width: 30px;
   height: 26px;
   border-radius: var(--md-radius-full);
@@ -499,13 +512,13 @@ textarea.md-input-control {
     width var(--md-duration) var(--md-ease);
 }
 .md-switch:has(input:checked) .md-switch-knob {
-  transform: translateX(16px);
+  transform: translateX(calc(16px * var(--md-dir)));
 }
 .md-switch:active .md-switch-knob {
   width: 34px;
 }
 .md-switch:has(input:checked):active .md-switch-knob {
-  transform: translateX(12px);
+  transform: translateX(calc(12px * var(--md-dir)));
 }
 .md-switch[data-disabled] {
   opacity: 0.5;
@@ -585,7 +598,7 @@ textarea.md-input-control {
   appearance: none;
   width: 100%;
   min-height: 40px;
-  padding: 0 40px 0 12px;
+  padding-block: 0; padding-inline: 12px 40px;
   border: 0;
   border-radius: var(--md-radius-sm);
   background: var(--md-fill);
@@ -621,7 +634,7 @@ textarea.md-input-control {
 }
 .md-select-chevron {
   position: absolute;
-  right: 12px;
+  inset-inline-end: 12px;
   color: var(--md-muted);
   pointer-events: none;
 }
@@ -643,7 +656,7 @@ textarea.md-input-control {
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  padding: 3px 12px 3px 10px;
+  padding-block: 3px; padding-inline: 10px 12px;
   border-radius: var(--md-radius-full);
   background: color-mix(in srgb, var(--md-tone) 18%, transparent);
   color: light-dark(color-mix(in srgb, var(--md-tone) 42%, #0b1030), color-mix(in srgb, var(--md-tone) 40%, #fff));
@@ -716,7 +729,7 @@ textarea.md-input-control {
   content: "";
   position: absolute;
   top: 12px;
-  right: calc(50% + 13px);
+  inset-inline-end: calc(50% + 13px);
   width: calc(100% - 26px);
   height: 2px;
   border-radius: 2px;
@@ -805,7 +818,7 @@ textarea.md-input-control {
 .md-presence-away::after {
   content: "";
   position: absolute;
-  right: -1px;
+  inset-inline-end: -1px;
   bottom: -1px;
   width: calc(var(--md-avatar-size, 36px) * 0.32);
   height: calc(var(--md-avatar-size, 36px) * 0.32);
@@ -857,7 +870,7 @@ textarea.md-input-control {
   place-items: center;
   width: 30px;
   height: 30px;
-  margin: 0 -10px 0 0;
+  margin-block: 0; margin-inline: 0 -10px;
   border: 0;
   border-radius: 50%;
   background: none;
@@ -1255,7 +1268,7 @@ textarea.md-input-control {
   display: flex;
   align-items: center;
   gap: var(--md-space-3);
-  padding: 14px 12px 6px 24px;
+  padding-block: 14px 6px; padding-inline: 24px 12px;
 }
 .md-modal-title {
   flex: 1;
@@ -1284,9 +1297,9 @@ textarea.md-input-control {
 }
 .md-modal-side {
   top: 12px;
-  right: 12px;
+  inset-inline-end: 12px;
   bottom: 12px;
-  left: auto;
+  inset-inline-start: auto;
   width: min(var(--md-dialog-w, 480px), calc(100vw - 24px));
   max-height: none;
   transform: none;
@@ -1294,15 +1307,15 @@ textarea.md-input-control {
 }
 @keyframes md-slide-in {
   from {
-    transform: translateX(calc(100% + 24px));
+    transform: translateX(calc((100% + 24px) * var(--md-dir)));
   }
 }
 .md-modal-bottom,
 .md-modal-side.md-modal-bottom {
   top: auto;
-  right: 8px;
+  inset-inline-end: 8px;
   bottom: 8px;
-  left: 8px;
+  inset-inline-start: 8px;
   width: auto;
   max-height: calc(100dvh - 56px);
   transform: none;
@@ -1318,22 +1331,22 @@ textarea.md-input-control {
   .md-modal-dialog,
   .md-modal-side {
     top: auto;
-    right: 6px;
+    inset-inline-end: 6px;
     bottom: 6px;
-    left: 6px;
+    inset-inline-start: 6px;
     width: auto;
     max-height: calc(100dvh - 48px);
-    border-radius: var(--md-radius-2xl) var(--md-radius-2xl) 22px 22px;
+    border-start-start-radius: var(--md-radius-2xl); border-start-end-radius: var(--md-radius-2xl); border-end-end-radius: 22px; border-end-start-radius: 22px;
     transform: none;
     animation: md-sheet-in 420ms var(--md-ease-settle);
   }
   .md-modal-head {
-    padding-left: 18px;
+    padding-inline-start: 18px;
   }
   .md-modal-body,
   .md-modal-description {
-    padding-left: 18px;
-    padding-right: 18px;
+    padding-inline-start: 18px;
+    padding-inline-end: 18px;
   }
   .md-modal-actions .md-btn {
     flex: 1;
@@ -1370,7 +1383,7 @@ textarea.md-input-control {
   flex: none;
   gap: 12px;
   min-height: 60px;
-  padding: 0 18px 0 20px;
+  padding-block: 0; padding-inline: 20px 18px;
   border-bottom: 1px solid var(--md-line);
   color: var(--md-muted);
 }
@@ -1439,7 +1452,7 @@ textarea.md-input-control {
 .md-palette-detail {
   flex: 0 1 auto;
   min-width: 0;
-  margin-left: auto;
+  margin-inline-start: auto;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1459,7 +1472,7 @@ textarea.md-input-control {
   justify-content: center;
   min-width: 44px;
   min-height: 44px;
-  margin-right: -8px;
+  margin-inline-end: -8px;
   padding: 0;
   border: 0;
   border-radius: var(--md-radius-sm);
@@ -1520,7 +1533,7 @@ textarea.md-input-control {
   align-items: center;
   gap: 11px;
   min-height: var(--md-target);
-  padding: 4px 12px 4px 10px;
+  padding-block: 4px; padding-inline: 10px 12px;
   border-radius: var(--md-radius);
   font-weight: 600;
   cursor: pointer;
@@ -1568,8 +1581,8 @@ textarea.md-input-control {
 .md-option-first-extra {
   margin-top: 6px;
   box-shadow: 0 -1px 0 var(--md-line);
-  border-top-left-radius: 0;
-  border-top-right-radius: 0;
+  border-start-start-radius: 0;
+  border-start-end-radius: 0;
 }
 .md-option-loading {
   color: var(--md-muted);
@@ -1614,7 +1627,7 @@ textarea.md-input-control {
 .md-calendar-title {
   flex: 1;
   margin: 0;
-  padding-left: 10px;
+  padding-inline-start: 10px;
   font-size: var(--md-text-lg);
   font-weight: 650;
 }
@@ -1743,7 +1756,7 @@ textarea.md-input-control {
   align-items: center;
   gap: 10px;
   width: 100%;
-  padding: 6px 6px 6px 12px;
+  padding-block: 6px; padding-inline: 12px 6px;
   border-radius: var(--md-radius-lg);
   background: var(--md-fill);
 }
@@ -1767,11 +1780,13 @@ textarea.md-input-control {
   font-size: var(--md-text-xs);
 }
 .md-image-field {
+  flex: none;
   display: inline-flex;
   align-items: flex-end;
   gap: var(--md-space-2);
 }
 .md-image-frame {
+  flex: none;
   display: grid;
   place-items: center;
   width: var(--md-image-size, 96px);
@@ -1813,11 +1828,11 @@ textarea.md-input-control {
   color: var(--md-muted);
   font-size: var(--md-text-xs);
   font-weight: 600;
-  text-align: left;
+  text-align: start;
   white-space: nowrap;
 }
 .md-record-table th.md-num {
-  text-align: right;
+  text-align: end;
 }
 .md-record-table td {
   height: 52px;
@@ -1825,7 +1840,7 @@ textarea.md-input-control {
   border-top: 1px solid var(--md-line);
 }
 .md-record-table td.md-num {
-  text-align: right;
+  text-align: end;
 }
 .md-record-table tbody tr:hover td {
   background: var(--md-hover);
@@ -1839,7 +1854,7 @@ textarea.md-input-control {
   width: 84px;
 }
 .md-record-table td.md-col-actions {
-  text-align: right;
+  text-align: end;
   white-space: nowrap;
 }
 .md-record-table .md-row-opens {
@@ -1911,14 +1926,14 @@ textarea.md-input-control {
   gap: 10px;
   flex: none;
   min-height: 48px;
-  padding: 0 15px 0 12px;
+  padding-block: 0; padding-inline: 12px 15px;
   border: 0;
   border-radius: 16px;
   background: none;
   color: var(--md-muted);
   font-size: var(--md-text-xs);
   line-height: 1.25;
-  text-align: left;
+  text-align: start;
   white-space: nowrap;
   cursor: pointer;
   transition:
@@ -1981,7 +1996,7 @@ textarea.md-input-control {
 .md-richtext ul,
 .md-richtext ol {
   margin: 0.3em 0 0.6em;
-  padding-left: 1.4em;
+  padding-inline-start: 1.4em;
 }
 .md-richtext a {
   color: var(--md-primary-strong);
@@ -1996,8 +2011,8 @@ textarea.md-input-control {
 }
 .md-richtext blockquote {
   margin: 0 0 0.6em;
-  padding-left: 12px;
-  border-left: 3px solid var(--md-line-strong);
+  padding-inline-start: 12px;
+  border-inline-start: 3px solid var(--md-line-strong);
   color: var(--md-muted);
 }
 .md-richtext code,
@@ -2071,7 +2086,7 @@ textarea.md-input-control {
   align-items: center;
   gap: 10px;
   min-height: 52px;
-  padding: 4px 6px 4px 18px;
+  padding-block: 4px; padding-inline: 18px 6px;
   border-radius: var(--md-radius-full);
   font-weight: 600;
   pointer-events: auto;
@@ -2145,7 +2160,7 @@ textarea.md-input-control {
   flex: none;
   width: 18px;
   height: 18px;
-  margin-right: 10px;
+  margin-inline-end: 10px;
   background: var(--md-danger);
   -webkit-mask: var(--md-alert-mask) center / contain no-repeat;
   mask: var(--md-alert-mask) center / contain no-repeat;
@@ -2154,11 +2169,11 @@ textarea.md-input-control {
 .md-input-multiline[data-invalid]::after {
   position: absolute;
   top: 10px;
-  right: 0;
+  inset-inline-end: 0;
 }
 .md-select[data-invalid]::after {
   position: absolute;
-  right: 34px;
+  inset-inline-end: 34px;
 }
 .md-rte[data-invalid] {
   position: relative;
@@ -2166,7 +2181,7 @@ textarea.md-input-control {
 .md-rte[data-invalid]::after {
   position: absolute;
   top: 12px;
-  right: 0;
+  inset-inline-end: 0;
 }
 :root {
   --md-alert-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 7.5v5.5M12 16.5h.01'/%3E%3C/svg%3E");
@@ -2223,7 +2238,7 @@ textarea.md-input-control {
   height: 32px;
   min-width: 32px;
   min-height: 32px;
-  margin-right: 4px;
+  margin-inline-end: 4px;
 }
 /* a related record shown read-only: picture or initials, then the name */
 .md-relation-link {
@@ -2272,7 +2287,7 @@ button.md-relation-link {
 .md-line-card {
   display: flex;
   gap: 4px;
-  padding: 10px 6px 10px 14px;
+  padding-block: 10px; padding-inline: 14px 6px;
 }
 .md-line-card-body {
   flex: 1;
@@ -2305,7 +2320,7 @@ button.md-relation-link {
   min-width: 0;
   margin: 0;
   overflow: hidden;
-  text-align: right;
+  text-align: end;
   text-overflow: ellipsis;
 }
 .md-lines-tools {
@@ -2352,11 +2367,11 @@ button.md-relation-link {
   gap: var(--md-space-2);
   margin: var(--md-space-3) -24px -16px;
   padding: 10px 24px 16px;
-  border-radius: 0 0 var(--md-radius-2xl) var(--md-radius-2xl);
+  border-start-start-radius: 0; border-start-end-radius: 0; border-end-end-radius: var(--md-radius-2xl); border-end-start-radius: var(--md-radius-2xl);
   background: linear-gradient(transparent, var(--md-surface) 12px);
 }
 .md-line-actions .md-line-remove {
-  margin-right: auto;
+  margin-inline-end: auto;
 }
 @media (max-width: 600px) {
   .md-line-dialog.md-modal-dialog {
@@ -2403,7 +2418,7 @@ button.md-relation-link {
   position: fixed;
   z-index: 85;
   top: 72px;
-  right: 16px;
+  inset-inline-end: 16px;
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -2419,13 +2434,13 @@ button.md-relation-link {
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: start;
   gap: 12px;
-  padding: 14px 10px 14px 14px;
+  padding-block: 14px; padding-inline: 14px 10px;
   pointer-events: auto;
   animation: md-banner-in var(--md-duration-slow, 420ms) var(--md-ease-spring);
 }
 .md-banner-leaving {
   opacity: 0;
-  transform: translateX(24px);
+  transform: translateX(calc(24px * var(--md-dir)));
   transition:
     opacity 300ms var(--md-ease),
     transform 300ms var(--md-ease);
@@ -2433,7 +2448,7 @@ button.md-relation-link {
 @keyframes md-banner-in {
   from {
     opacity: 0;
-    transform: translateX(32px) scale(0.98);
+    transform: translateX(calc(32px * var(--md-dir))) scale(0.98);
   }
 }
 .md-banner:not(:has(.md-banner-leading)) {
@@ -2464,7 +2479,7 @@ button.md-relation-link {
   display: flex;
   flex-wrap: wrap;
   gap: 4px;
-  margin: 6px 0 0 -10px;
+  margin-block: 6px 0; margin-inline: -10px 0;
 }
 .md-banner-action {
   min-height: 36px;
@@ -2504,6 +2519,19 @@ button.md-relation-link {
 @media (max-width: 600px) {
   .md-banners {
     top: 64px;
-    right: 12px;
+    inset-inline-end: 12px;
   }
+}
+
+/* people's own texts run in the direction of their language (`dir="auto"`) but keep the side the
+   page gives them: a block no wider than its text, or one that is aligned */
+:root[dir="rtl"] :is(.md-talk-body, .md-message-body)[dir="auto"] {
+  width: fit-content;
+  max-width: 100%;
+}
+:root[dir="rtl"] :is(.md-room-last, .md-talk-reply span, .md-notify-body)[dir="auto"] {
+  text-align: right;
+}
+:root:not([dir="rtl"]) :is(.md-room-last, .md-talk-reply span, .md-notify-body)[dir="auto"] {
+  text-align: left;
 }

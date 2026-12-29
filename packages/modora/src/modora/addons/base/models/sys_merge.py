@@ -24,6 +24,7 @@ from typing import Any
 
 import sqlalchemy as sa
 
+from modora import _
 from modora.addons.base.models.sys_audit import audit
 from modora.data import Command
 from modora.db.functions import in_ids
@@ -39,9 +40,9 @@ def merge_records(target: Any, sources: Any) -> Any:
     target.ensure_one()
     sources = sources - target
     if not sources:
-        raise UserError("Choose at least two different records to merge.")
+        raise UserError(_("Choose at least two different records to merge."))
     if sources._name != target._name:
-        raise UserError("Only records of the same model can be merged.")
+        raise UserError(_("Only records of the same model can be merged."))
     env = target.env
     target.check_access("write")
     sources.check_access("unlink")

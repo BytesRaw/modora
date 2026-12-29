@@ -472,11 +472,11 @@ class Loader:
         """Copy the module's data translations for the active languages."""
         if "sys.lang" not in env.registry:
             return
-        from modora.tools.i18n import SOURCE_LANG, load_record_translations
+        from modora.tools.i18n import SOURCE_LANG
 
-        langs = [code for code in env["sys.lang"]._active_codes() if code != SOURCE_LANG]
+        langs = env["sys.lang"].search([("active", "=", True), ("code", "!=", SOURCE_LANG)])
         if langs:
-            load_record_translations(env, name, langs)
+            langs._load_translations([name])
 
     def _with_auto_install(self, chosen: set[str]) -> list[str]:
         """``chosen`` plus the auto-install modules it triggers, dependencies first."""

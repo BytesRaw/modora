@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 /** *Will calls connect?* in Settings: this browser calls itself through the relay, and through
  * nothing else, so what works here works from any network that reaches the relay. */
+import { t } from "@modora/i18n";
 import { call as rpc } from "@modora/core";
 import type { FieldProps } from "@modora/fields";
 import { AlertIcon, Button, CheckCircleIcon } from "@modora/ui";
@@ -39,7 +40,7 @@ async function relayTrouble(server: RTCIceServer, url: string, seconds: number):
         else early.push([to, candidate]);
       };
       from.onicecandidateerror = (event) => {
-        if ([401, 403, 441].includes(event.errorCode)) refused = "refuses the name or password";
+        if ([401, 403, 441].includes(event.errorCode)) refused = t("refuses the name or password");
       };
     }
     await one.setLocalDescription(await one.createOffer());
@@ -52,7 +53,7 @@ async function relayTrouble(server: RTCIceServer, url: string, seconds: number):
     const late = new Promise<false>((done) => (timer = setTimeout(() => done(false), 1_000 * seconds)));
     const works = await Promise.race([through, late]).finally(() => clearTimeout(timer));
     if (works) return null;
-    return refused ?? (found ? "answers, but lets nothing through (are its relay ports open?)" : "cannot be reached");
+    return refused ?? (found ? t("answers, but lets nothing through (are its relay ports open?)") : "cannot be reached");
   } finally {
     one.close();
     two.close();
@@ -61,14 +62,14 @@ async function relayTrouble(server: RTCIceServer, url: string, seconds: number):
 
 /** Whether calls will connect with the saved settings, as seen from this browser. */
 export async function checkCalls(seconds = 8): Promise<Verdict[]> {
-  if (typeof RTCPeerConnection === "undefined") return [{ good: false, text: "This browser cannot make calls." }];
+  if (typeof RTCPeerConnection === "undefined") return [{ good: false, text: t("This browser cannot make calls.") }];
   const network = await rpc<Network>("discuss.call", "network");
   const relays = network.servers.flatMap((server) => list(server.urls).filter((url) => /^turn/i.test(url)).map((url) => ({ server, url })));
-  if (!relays.length) return [{ good: false, text: "No relay is set. Calls connect between devices in one network; between others often not." }];
+  if (!relays.length) return [{ good: false, text: t("No relay is set. Calls connect between devices in one network; between others often not.") }];
   return Promise.all(
     relays.map(async ({ server, url }) => {
       const trouble = await relayTrouble(server, url, seconds).catch((error: unknown) => `cannot be used: ${errorText(error)}`);
-      return trouble ? { good: false, text: `${url} ${trouble}.` } : { good: true, text: `${url} works.` };
+      return trouble ? { good: false, text: `${url} ${trouble}.` } : { good: true, text: t("{url} works.", { url }) };
     }),
   );
 }
@@ -85,9 +86,9 @@ export function CallCheck(_: FieldProps) {
   return (
     <div className="md-call-check">
       <Button size="sm" loading={busy} onClick={() => void check()}>
-        Check the saved settings
+        {t("Check the saved settings")}
       </Button>
-      <ul role="status" aria-label="Will calls connect?">
+      <ul role="status" aria-label={t("Will calls connect?")}>
         {verdicts?.map((verdict) => (
           <li key={verdict.text} data-good={verdict.good || undefined}>
             {verdict.good ? <CheckCircleIcon size={16} /> : <AlertIcon size={16} />} {verdict.text}

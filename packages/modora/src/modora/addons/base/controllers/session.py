@@ -18,7 +18,7 @@ from typing import Any
 
 import msgspec
 
-from modora import __version__
+from modora import _, __version__
 from modora.addons.base.models.auth_account import Throttled, throttle_keys
 from modora.addons.base.models.sys_session import SESSION_LIFETIME, csrf_token
 from modora.exceptions import AccessError
@@ -119,7 +119,7 @@ class SessionController(Controller):
         try:
             payload = msgspec.json.decode(request.body or b"{}", type=LoginPayload)
         except msgspec.DecodeError as exc:
-            raise BadRequest(f"invalid login request: {exc}") from None
+            raise BadRequest(_("invalid login request: {exc}", exc=exc)) from None
         root = root_env()
         keys = throttle_keys(payload.login, request.remote_addr)
         check_throttle(root, keys)
@@ -157,7 +157,7 @@ class SessionController(Controller):
         has one), for what a :class:`~modora.exceptions.ConfirmIdentity` error asked it for."""
         session = request.session
         if session is None:
-            raise BadRequest("Only browser sessions are confirmed.")
+            raise BadRequest(_("Only browser sessions are confirmed."))
         root = root_env()
         user = root["auth.user"].browse(request.uid)
         keys = [f"confirm:{user.id}", *throttle_keys(user.login, request.remote_addr)]
@@ -168,7 +168,7 @@ class SessionController(Controller):
             right = False
         if not right or (user.totp_enabled and not user._totp_check(str(code))):
             record_failure(root, keys, user.login, "Wrong password or code when confirming")
-            raise Forbidden("That is not right. Try again.")
+            raise Forbidden(_("That is not right. Try again."))
         root["auth.throttle"]._clear(keys[:2])
         root["sys.session"].browse(session.id)._confirm()
         return True
@@ -195,14 +195,14 @@ class SessionController(Controller):
             or not company_ids
             or not all(type(c) is int for c in company_ids)
         ):
-            raise BadRequest("company_ids must be a non-empty list of company ids")
+            raise BadRequest(_("company_ids must be a non-empty list of company ids"))
         session = request.session
         if session is None:
-            raise BadRequest("Only browser sessions choose companies.")
+            raise BadRequest(_("Only browser sessions choose companies."))
         root = root_env()
         allowed = set(root["auth.user"].browse(request.uid).company_ids.ids)
         if not set(company_ids) <= allowed:
-            raise Forbidden("You are not allowed to access these companies.")
+            raise Forbidden(_("You are not allowed to access these companies."))
         chosen = list(dict.fromkeys(company_ids))
         record = root["sys.session"].browse(session.id)
         record.write({"context": {**(record.context or {}), "allowed_company_ids": chosen}})

@@ -2,6 +2,7 @@
 /** A window action: search, view switcher, and the view of the current type. In the shell,
  * the breadcrumbs and the search go to the top bar (`useShellSlots`). */
 
+import { t } from "@modora/i18n";
 import {
   type Action,
   actionRef,
@@ -66,7 +67,7 @@ const FormStudio = lazy(() => import("./studio/form-studio"));
 /** The editor of a list or board and its search. */
 const ScreenStudio = lazy(() => import("./studio/screen-studio"));
 
-const LABELS: Record<string, string> = { list: "List", kanban: "Kanban", form: "Form", pivot: "Pivot", graph: "Graph", calendar: "Calendar", activity: "Activities", dashboard: "Dashboard" };
+const LABELS: Record<string, string> = { list: t("List"), kanban: t("Kanban"), form: t("Form"), pivot: t("Pivot"), graph: t("Graph"), calendar: t("Calendar"), activity: t("Activities"), dashboard: t("Dashboard") };
 const ICONS: Record<string, typeof ListIcon> = { list: ListIcon, kanban: KanbanIcon, pivot: PivotIcon, graph: BarChartIcon, calendar: CalendarIcon, activity: ClockIcon, dashboard: DashboardIcon };
 /** Views that show records, where a new one can be made; the others show groups. */
 const OF_RECORDS = new Set(["list", "kanban", "calendar"]);
@@ -226,17 +227,17 @@ export function ActionView({ action, breadcrumbs = [], view, recordId, onNavigat
   const Analysis = current === "pivot" ? PivotView : GraphView;
 
   const customizable = session.studio && !settings && !customizing && !studioOff();
-  const details = developer ? <DeveloperDetails model={model} view={views[current]?.id} action={action.id} label="this screen" onAction={onAction} /> : null;
+  const details = developer ? <DeveloperDetails model={model} view={views[current]?.id} action={action.id} label={t("this screen")} onAction={onAction} /> : null;
   const onForm = current === "form" && !settings;
   const before = breadcrumbs.at(-1);
   // a phone's top bar has room for the title: the step before it is the way back
   const crumbs: ReactNode = phone ? (
-    <PhoneTrail title={onForm ? (recordId ? title : "New") : action.name} back={onForm ? { label: action.name, onClick: back } : before}>
+    <PhoneTrail title={onForm ? (recordId ? title : t("New")) : action.name} back={onForm ? { label: action.name, onClick: back } : before}>
       {onForm ? <Presence others={others} /> : null}
       {details}
     </PhoneTrail>
   ) : (
-    <nav className="md-breadcrumbs" aria-label="Breadcrumbs">
+    <nav className="md-breadcrumbs" aria-label={t("Breadcrumbs")}>
       {breadcrumbs.map((crumb, i) => (
         <Fragment key={i}>
           <button type="button" className="md-crumb" onClick={crumb.onClick}>
@@ -251,14 +252,14 @@ export function ActionView({ action, breadcrumbs = [], view, recordId, onNavigat
             {action.name}
           </button>
           <span className="md-crumb-sep" aria-hidden="true">/</span>
-          <span className="md-crumb-here" aria-current="page">{recordId ? title : "New"}</span>
+          <span className="md-crumb-here" aria-current="page">{recordId ? title : t("New")}</span>
           <Presence others={others} />
         </>
       ) : (
         <h1 className="md-crumb-here">{action.name}</h1>
       )}
       {customizable ? (
-        <button type="button" className="md-icon-button md-customize" aria-label="Customize this screen" title="Customize this screen" onClick={() => setCustomizing(true)}>
+        <button type="button" className="md-icon-button md-customize" aria-label={t("Customize this screen")} title={t("Customize this screen")} onClick={() => setCustomizing(true)}>
           <SettingsIcon size={16} />
         </button>
       ) : null}
@@ -295,16 +296,16 @@ export function ActionView({ action, breadcrumbs = [], view, recordId, onNavigat
   const Icon = ICONS[current] ?? ListIcon;
   // a phone's toolbar: which view, how many records, everything else in a menu, and New
   const extras: MenuEntry[] = [
-    ...(current === "list" ? [{ label: "Choose records", icon: CheckCircleIcon, onSelect: ask("choose") }, ...(groupBy.length ? [] : [{ label: "Sort", icon: ListIcon, onSelect: ask("sort") }]), { label: "Columns", icon: ColumnsIcon, onSelect: ask("columns") }] : []),
-    ...(imports ? [{ label: "Import", icon: UploadIcon, onSelect: () => setExchange("import") }] : []),
-    ...(current === "list" ? [{ label: "Export", icon: DownloadIcon, onSelect: () => setExchange("export") }] : []),
-    ...(customizable ? [{ label: "Customize this screen", icon: SettingsIcon, onSelect: () => setCustomizing(true) }] : []),
+    ...(current === "list" ? [{ label: t("Choose records"), icon: CheckCircleIcon, onSelect: ask("choose") }, ...(groupBy.length ? [] : [{ label: t("Sort"), icon: ListIcon, onSelect: ask("sort") }]), { label: t("Columns"), icon: ColumnsIcon, onSelect: ask("columns") }] : []),
+    ...(imports ? [{ label: t("Import"), icon: UploadIcon, onSelect: () => setExchange("import") }] : []),
+    ...(current === "list" ? [{ label: t("Export"), icon: DownloadIcon, onSelect: () => setExchange("export") }] : []),
+    ...(customizable ? [{ label: t("Customize this screen"), icon: SettingsIcon, onSelect: () => setCustomizing(true) }] : []),
   ];
   const phoneToolbar = (
     <div className="md-phone-toolbar">
       {multi.length > 1 ? (
         <Menu
-          label="Views"
+          label={t("Views")}
           align="start"
           trigger={
             <button type="button" className="md-view-pick" aria-label={`View: ${LABELS[current] ?? current}`}>
@@ -319,16 +320,16 @@ export function ActionView({ action, breadcrumbs = [], view, recordId, onNavigat
       <div className="md-control-pager" ref={setPagerSlot} />
       {extras.length ? (
         <Menu
-          label="More"
+          label={t("More")}
           entries={extras}
           trigger={
-            <button type="button" className="md-icon-button" aria-label="More">
+            <button type="button" className="md-icon-button" aria-label={t("More")}>
               <MoreIcon />
             </button>
           }
         />
       ) : null}
-      {makes ? <Button variant="primary" icon={PlusIcon} className="md-round-new" aria-label="New" onClick={() => openNew(startsWith.current)} /> : null}
+      {makes ? <Button variant="primary" icon={PlusIcon} className="md-round-new" aria-label={t("New")} onClick={() => openNew(startsWith.current)} /> : null}
     </div>
   );
 
@@ -346,18 +347,18 @@ export function ActionView({ action, breadcrumbs = [], view, recordId, onNavigat
             <div className="md-control-actions">
               {makes ? (
                 <Button variant="primary" icon={PlusIcon} onClick={() => (inList ? setAdding((n) => n + 1) : openNew())}>
-                  New
+                  {t("New")}
                 </Button>
               ) : null}
               {current === "list" ? (
-                <div className="md-exchange" role="group" aria-label="Import and export">
+                <div className="md-exchange" role="group" aria-label={t("Import and export")}>
                   {imports ? (
                     <Button variant="quiet" icon={UploadIcon} onClick={() => setExchange("import")}>
-                      Import
+                      {t("Import")}
                     </Button>
                   ) : null}
                   <Button variant="quiet" icon={DownloadIcon} onClick={() => setExchange("export")}>
-                    Export
+                    {t("Export")}
                   </Button>
                 </div>
               ) : null}
@@ -369,7 +370,7 @@ export function ActionView({ action, breadcrumbs = [], view, recordId, onNavigat
               {multi.length > 1 ? (
                 <SegmentedControl
                   className="md-switcher"
-                  label="Views"
+                  label={t("Views")}
                   value={current}
                   options={multi.map((type) => ({ value: type, label: LABELS[type] ?? type, icon: ICONS[type], iconOnly: Boolean(ICONS[type]) }))}
                   onChange={showView}

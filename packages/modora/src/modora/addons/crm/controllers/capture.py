@@ -20,6 +20,7 @@ from urllib.parse import urlencode
 
 import msgspec
 
+from modora import _
 from modora.addons.base.controllers.session import root_env
 from modora.addons.base.models.auth_account import Throttled
 from modora.addons.crm.controllers.page import form_page, thanks_page
@@ -136,9 +137,9 @@ class Capture(Controller):
         try:
             entries = msgspec.convert(given, list[IntakeEntry])
         except msgspec.ValidationError as exc:
-            raise BadRequest(f"Invalid entry: {exc}") from None
+            raise BadRequest(_("Invalid entry: {exc}", exc=exc)) from None
         if not entries or len(entries) > MAX_ENTRIES:
-            raise BadRequest(f"Send 1 to {MAX_ENTRIES} entries")
+            raise BadRequest(_("Send 1 to {MAX_ENTRIES} entries", MAX_ENTRIES=MAX_ENTRIES))
         pipelines = self._pipelines(env, {e.pipeline for e in entries} - {None})
         rows = []
         for entry in entries:
@@ -163,7 +164,7 @@ class Capture(Controller):
                         found.setdefault(key, pipeline.id)
         unknown = sorted(str(key) for key in wanted if key not in found)
         if unknown:
-            raise BadRequest(f"No such pipeline: {', '.join(unknown)}")
+            raise BadRequest(_("No such pipeline: {unknown}", unknown=", ".join(unknown)))
         return found
 
     def _form(self, token: str) -> Any:

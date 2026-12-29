@@ -14,6 +14,8 @@
 * ``GET /web/sw.js``: the client's service worker (``static/dist/sw.js``), which keeps the
   files of the client on the device; it is told the reserved segments, whose addresses it
   leaves to the server (ARCHITECTURE §10.3);
+* ``GET /web/translations/<lang>``: the texts of the client in a language, those of all
+  installed addons; the client loads them before anything else (404: it stays English);
 * ``GET /``: redirects to ``/web``;
 * ``POST /web/client/error``: an error of the signed-in user's browser (an uncaught exception,
   a failed request), written to the server log (``modora.client``), so problems seen only in
@@ -28,6 +30,8 @@ chosen.
 
 from __future__ import annotations
 
+import gzip
+import hashlib
 import logging
 import mimetypes
 from pathlib import Path
@@ -40,6 +44,7 @@ from modora.addons.base.models.sys_ui import RESERVED_PATHS
 from modora.http import Controller, NotFound, request, route
 from modora.modules.discovery import import_addon
 from modora.tools import json
+from modora.tools.i18n import client_catalog, direction
 
 _client_logger = logging.getLogger("modora.client")
 _IMMUTABLE = "public, max-age=31536000, immutable"
@@ -144,6 +149,24 @@ class WebClient(Controller):
                 "X-Content-Type-Options": "nosniff",
             },
         )
+
+    @route("/web/translations/{lang}", type="http", auth="none", methods=["GET"])
+    def translations(self, lang: str) -> Response:
+        """What the client shows in ``lang``."""
+        registry = request.registry
+        modules = registry.modules if registry is not None else ("web",)
+        terms = client_catalog(modules, lang)
+        if not terms:
+            raise NotFound()
+        content = json.dumps({"lang": lang, "direction": direction(lang), "terms": terms})
+        etag = f'"{hashlib.sha256(content).hexdigest()[:32]}"'
+        headers = {"Cache-Control": _REVALIDATE, "ETag": etag, "Vary": "Accept-Encoding"}
+        if request.headers.get("if-none-match") == etag:
+            return Response(status_code=304, headers=headers)
+        if "gzip" in accepted_encodings(request.headers.get("accept-encoding")):
+            content = gzip.compress(content, 6, mtime=0)
+            headers["Content-Encoding"] = "gzip"
+        return Response(content, media_type="application/json", headers=headers)
 
     @route("/web/static/{addon}/{path:path}", type="http", auth="none", methods=["GET"])
     def static(self, addon: str, path: str) -> Response:

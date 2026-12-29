@@ -9,6 +9,7 @@
  * models reload.
  */
 
+import { t } from "@modora/i18n";
 import { call, type Screen, screen, useSession } from "@modora/core";
 import { Orb } from "@modora/ui";
 import { useQuery } from "@tanstack/react-query";
@@ -149,15 +150,15 @@ export function OraButton() {
     return () => window.removeEventListener("keydown", onKey);
   }, [available]);
   if (!available) return null;
-  const name = info.data?.name ?? "Ora";
+  const name = info.data?.name ?? t("Ora");
   return (
     <button
       type="button"
       className="md-icon-button md-ora-button"
-      aria-label={`Ask ${name}`}
+      aria-label={t("Ask {name}", { name })}
       aria-pressed={panel.open}
       aria-keyshortcuts="Control+J Meta+J"
-      title={`Ask ${name} (Ctrl+J)`}
+      title={t("Ask {name} (Ctrl+J)", { name })}
       onClick={() => setState({ open: !panel.open })}
     >
       <Orb size={26} busy={busy} />
@@ -179,7 +180,7 @@ export function useOraOpen(): boolean {
 export function useOra(): string | null {
   const installed = useSession().modules.includes("ai");
   const info = usePanelInfo(installed);
-  return installed && info.data?.available ? (info.data.name ?? "Ora") : null;
+  return installed && info.data?.available ? (info.data.name ?? t("Ora")) : null;
 }
 
 /** The side panel; renders nothing while closed. */

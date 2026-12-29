@@ -2,6 +2,7 @@
 /** The pivot view interpreter: groups on two axes, measures in the cells. Opening a header
  * asks one question (`read_group_spec`); totals add up from what is loaded. */
 
+import { t } from "@modora/i18n";
 import { downloadFile, useKept } from "@modora/core";
 import { Button, ChevronDownIcon, ChevronRightIcon, ChevronUpIcon, cx, DownloadIcon, EmptyState, ExpandIcon, FlipIcon, ViewSkeleton, useToast } from "@modora/ui";
 import { useQueries } from "@tanstack/react-query";
@@ -115,7 +116,7 @@ export function PivotView(props: AnalysisProps & { /** The table alone: a tile o
     });
   const drill = (row: Header, column: Header) => {
     const names = [...labelsTo(table.rows, row.path), ...labelsTo(table.columns, column.path)];
-    onDrill([...pathConditions(rows, row.path), ...pathConditions(columns, column.path)], names.join(" · ") || "All records");
+    onDrill([...pathConditions(rows, row.path), ...pathConditions(columns, column.path)], names.join(" · ") || t("All records"));
   };
   const download = async () => {
     const header = levels.map((_, level) => {
@@ -146,39 +147,39 @@ export function PivotView(props: AnalysisProps & { /** The table alone: a tile o
       {props.compact ? null : <AnalysisBar>
         <MeasureMenu available={available} chosen={state.measures} onChange={(keys) => setState((before) => ({ ...before, measures: keys, sort: before.sort && keys.includes(before.sort.measure) ? before.sort : null }))} />
         <GroupingChips
-          label="Rows"
+          label={t("Rows")}
           specs={state.rows}
           used={used}
           fields={fields}
           onChange={(next) => regroup(next, state.columns)}
           onMove={(spec) => regroup(state.rows.filter((one) => one !== spec), [...state.columns, spec])}
-          moveLabel="Move to columns"
+          moveLabel={t("Move to columns")}
         />
         <GroupingChips
-          label="Columns"
+          label={t("Columns")}
           specs={state.columns}
           used={used}
           fields={fields}
           onChange={(next) => regroup(state.rows, next)}
           onMove={(spec) => regroup([...state.rows, spec], state.columns.filter((one) => one !== spec))}
-          moveLabel="Move to rows"
+          moveLabel={t("Move to rows")}
         />
         <span className="md-analysis-end">
           <Button variant="quiet" icon={FlipIcon} onClick={() => regroup(state.columns, state.rows)}>
-            Flip
+            {t("Flip")}
           </Button>
           {expandable ? (
             <Button variant="quiet" icon={ExpandIcon} onClick={() => setState((before) => ({ ...before, loads: [{ r: [], rn: state.rows.length, c: [], cn: state.columns.length }], closed: [] }))}>
-              Expand all
+              {t("Expand all")}
             </Button>
           ) : null}
           <Button variant="quiet" icon={DownloadIcon} disabled={empty} onClick={download}>
-            Download
+            {t("Download")}
           </Button>
         </span>
       </AnalysisBar>}
       {empty ? (
-        <EmptyState title="No records" />
+        <EmptyState title={t("No records")} />
       ) : (
         <WideTable className="md-scroll md-pivot-scroll">
           <table className="md-table md-pivot" aria-busy={queries.some((query) => query.isFetching)} aria-label={title}>
@@ -227,7 +228,7 @@ export function PivotView(props: AnalysisProps & { /** The table alone: a tile o
                       return (
                         <td key={`${pathId(column.path)}${one.key}`} className={cx("md-pivot-cell", !column.path.length && "md-pivot-total")}>
                           {value === null ? null : (
-                            <button type="button" title="Show these records" onClick={() => drill(row, column)}>
+                            <button type="button" title={t("Show these records")} onClick={() => drill(row, column)}>
                               {formatMeasure(value, one, fields)}
                             </button>
                           )}

@@ -15,7 +15,7 @@ from typing import Any
 
 import sqlalchemy as sa
 
-from modora import ui, view
+from modora import _, _for, ui, view
 from modora.addons.agenda.calendar import one_event, replies, series
 from modora.addons.agenda.models.attendee import REPLIES
 from modora.exceptions import UserError, ValidationError
@@ -159,13 +159,13 @@ class AgendaEvent(models.Model):
     def _check_times(self) -> None:
         for event in self:
             if event.stop < event.start:
-                raise ValidationError(f"{event.name} ends before it begins.")
+                raise ValidationError(_("{event} ends before it begins.", event=event.name))
 
     @api.constrains("url")
     def _check_url(self) -> None:
         for event in self:
             if event.url and not event.url.lower().startswith(("https://", "http://")):
-                raise ValidationError("The address of an online meeting begins with https://.")
+                raise ValidationError(_("The address of an online meeting begins with https://."))
 
     @api.onchange("start", "all_day")
     def _onchange_start(self) -> None:
@@ -222,7 +222,8 @@ class AgendaEvent(models.Model):
             busy = self._busy_times(contacts.ids, event.start, event.until, without=own)
             names = [c.name for c in contacts if c.id in busy]
             if names:
-                event.busy_note = f"{', '.join(names)} {'are' if len(names) > 1 else 'is'} busy then."  # fmt: skip
+                event.busy_note = (_("{names} are busy then.", names=", ".join(names)) if len(names) > 1
+                                   else _("{name} is busy then.", name=names[0]))  # fmt: skip
 
     @api.depends("res_model", "res_id")
     def _compute_record_name(self) -> None:
@@ -447,7 +448,7 @@ class AgendaEvent(models.Model):
             if name in vals:
                 moment = fields.Datetime.to_datetime(vals[name])
                 if moment is None:
-                    raise ValidationError("An event has a start and an end.")
+                    raise ValidationError(_("An event has a start and an end."))
                 new = to_local(moment, target)
                 by = new - to_local(moved[name], moved._zone())
                 result[name] = to_utc(to_local(self[name], self._zone()) + by, target)
@@ -465,17 +466,21 @@ class AgendaEvent(models.Model):
             try:
                 return Rule.parse(self.repeat_rule or "")
             except ValueError as exc:
-                raise ValidationError(f"The rule cannot be read: {exc}.") from None
+                raise ValidationError(_("The rule cannot be read: {exc}.", exc=exc)) from None
         if not 1 <= every <= 1000:
-            raise ValidationError("An event repeats every 1 to 1000 days, weeks, months or years.")
+            raise ValidationError(
+                _("An event repeats every 1 to 1000 days, weeks, months or years.")
+            )
         parts = {"daily": "DAILY", "weekly": "WEEKLY", "yearly": "YEARLY"}
         text = f"FREQ={parts.get(self.repeat, 'MONTHLY')};INTERVAL={every}"
         if self.repeat == "weekly":
             days = [i for i, name in enumerate(DAYS) if self[name]] or [start.weekday()]
             if start.weekday() not in days:
                 raise ValidationError(
-                    f"The first event is on a {start:%A}: choose that day too, or begin on "
-                    "another day."
+                    _(
+                        "The first event is on a {start:%A}: choose that day too, or begin on another day.",
+                        start=start,
+                    )
                 )
             text += ";BYDAY=" + ",".join(WEEKDAYS[i] for i in days)
         elif self.repeat == "monthly":
@@ -485,11 +490,11 @@ class AgendaEvent(models.Model):
             text += f";BYDAY={position if position < 5 else -1}{WEEKDAYS[start.weekday()]}"
         if self.repeat_end == "count":
             if not 1 <= (self.repeat_count or 0) <= 1000:
-                raise ValidationError("An event can repeat 1 to 1000 times.")
+                raise ValidationError(_("An event can repeat 1 to 1000 times."))
             text += f";COUNT={self.repeat_count}"
         elif self.repeat_end == "until":
             if not self.repeat_until or self.repeat_until < start.date():
-                raise ValidationError("The last day is not before the first event.")
+                raise ValidationError(_("The last day is not before the first event."))
             text += f";UNTIL={self.repeat_until:%Y%m%d}T235959"
         return Rule.parse(text)
 
@@ -560,7 +565,7 @@ class AgendaEvent(models.Model):
         self.check_access("write")
         series_ = self.sudo().series_id
         if not series_:
-            raise UserError("This event does not repeat.")
+            raise UserError(_("This event does not repeat."))
         later = series_.event_ids.filtered(lambda e: e.origin > self.origin)
         self.browse(later.ids).check_access("write")
         told = later.mapped("attendee_ids").filtered(lambda a: a.sent_sequence >= 0)
@@ -576,7 +581,10 @@ class AgendaEvent(models.Model):
                     a.sent_sequence >= 0 for a in event.attendee_ids
                 ):  # fmt: skip
                     raise UserError(
-                        f"People were invited to {event.name}: cancel it first, so they are told."
+                        _(
+                            "People were invited to {event}: cancel it first, so they are told.",
+                            event=event.name,
+                        )
                     )
             for series_ in self.sudo().mapped("series_id"):
                 gone = self.filtered(lambda e, s=series_: e.series_id == s)
@@ -605,13 +613,13 @@ class AgendaEvent(models.Model):
         self.check_access("write")
         for event in self:
             if event.state != "confirmed":
-                raise UserError("This event is cancelled.")
+                raise UserError(_("This event is cancelled."))
             untold = event._untold()
             if not untold:
                 without = event.attendee_ids.filtered(lambda a: not a.contact_id.email)
                 raise UserError(
-                    f"No email address: {', '.join(without.mapped('contact_id.name'))}."
-                    if without else "Every attendee has been told already."
+                    _("No email address: {mapped}.", mapped=', '.join(without.mapped('contact_id.name')))
+                    if without else _("Every attendee has been told already.")
                 )  # fmt: skip
             whole = untold.browse()
             if event.series_id:
@@ -638,7 +646,8 @@ class AgendaEvent(models.Model):
         build = series if whole and event.series_id else one_event
         text = str(build(event, method, people))
         updated = any(a.sent_sequence >= 0 for a in people)
-        title = {"CANCEL": "Cancelled"}.get(method, "Updated" if updated else "Invitation")
+        title = (_("Cancelled") if method == "CANCEL" else _("Updated") if updated
+                 else _("Invitation"))  # fmt: skip
         organizer = event.user_id
         sender = email.utils.formataddr((organizer.name or "", organizer.email)) if organizer.email else None  # fmt: skip
         message = self._message_post(
@@ -675,7 +684,7 @@ class AgendaEvent(models.Model):
 
     @api.private
     def _invitation_html(self, whole: bool) -> str:
-        lines = [self.name, self._when() + (" (repeats)" if whole else "")]
+        lines = [self.name, self._when() + (f" ({_('repeats')})" if whole else "")]
         lines += [self.place] if self.place else []
         lines += [self.url] if self.url else []
         return text_to_html("\n".join(lines)) + (self.note or "")
@@ -697,7 +706,7 @@ class AgendaEvent(models.Model):
         source = self.sudo().series_id
         events = source.event_ids.filtered(lambda e: e.state == "confirmed")
         if not events:
-            raise UserError("This event does not repeat.")
+            raise UserError(_("This event does not repeat."))
         self.browse(events.ids).check_access("write")
         told = events.mapped("attendee_ids").filtered(lambda a: a.sent_sequence >= 0)
         top = max(events.mapped("sequence")) + 1
@@ -739,7 +748,8 @@ class AgendaEvent(models.Model):
             {
                 "user_id": user.id, "kind": "reminder", "res_model": event._name,
                 "res_id": event.id, "record_name": event.place or event.name,
-                "summary": f"{event.name} begins {_in_time(event.start - now)}",
+                "summary": _for(user.lang, "{event} begins {when}", event=event.name,
+                                when=_in_time(event.start - now, user.lang)),
                 **({"url": paths[event.id]} if event.id in paths else {}),
             }
             for event in soon for user in event._users()
@@ -774,7 +784,7 @@ class AgendaEvent(models.Model):
         su = self.sudo()
         mine = su.attendee_ids.filtered(lambda a: a.user_id.id == self.env.uid)
         if not mine or mine.is_organizer:
-            raise UserError("You are not invited to this event.")
+            raise UserError(_("You are not invited to this event."))
         if su.series_id:
             events = su.series_id.event_ids.filtered(lambda e: e.origin > su.origin)
             mine |= events.mapped("attendee_ids").filtered(
@@ -881,9 +891,9 @@ class AgendaEvent(models.Model):
             self.check_access("read")
         begins, ends = fields.Datetime.to_datetime(start), fields.Datetime.to_datetime(stop)
         if begins is None or ends is None or ends <= begins:
-            raise UserError("Give the time to look at, from start to stop.")
+            raise UserError(_("Give the time to look at, from start to stop."))
         if len(contact_ids) > 200 or ends - begins > timedelta(days=100):
-            raise UserError("At most 200 contacts and 100 days at once.")
+            raise UserError(_("At most 200 contacts and 100 days at once."))
         busy = self._busy_times([int(i) for i in contact_ids], begins, ends)
         return {
             str(contact): [[f"{a:%Y-%m-%d %H:%M:%S}", f"{b:%Y-%m-%d %H:%M:%S}"] for a, b in times]
@@ -896,10 +906,10 @@ class AgendaEvent(models.Model):
         """Open the record the event is about."""
         self.ensure_one()
         if not self.record_name:
-            raise UserError("This event is not about a record you can open.")
+            raise UserError(_("This event is not about a record you can open."))
         path = self.env["sys.action"]._record_paths(self.res_model, [self.res_id])
         if not path:
-            raise UserError("These records have no screen of their own.")
+            raise UserError(_("These records have no screen of their own."))
         return {"type": "url", "url": path[self.res_id], "target": "self"}
 
     @api.private
@@ -1021,13 +1031,12 @@ class AgendaEvent(models.Model):
         )  # fmt: skip
 
 
-def _in_time(left: timedelta) -> str:
-    """``now``, ``in 10 minutes``, ``in 1 hour``, ``in 1 day``."""
+def _in_time(left: timedelta, lang: str | None = None) -> str:
+    """``now``, ``in 10 minutes``, ``in 1 hour``, ``in 1 day`` (in the language ``lang``)."""
+    from babel.dates import format_timedelta
+
     minutes = max(0, round(left.total_seconds() / 60))
     if not minutes:
-        return "now"
-    for size, name in ((1440, "day"), (60, "hour")):
-        if minutes >= size:
-            minutes = round(minutes / size)
-            return f"in {minutes} {name}{'s' if minutes != 1 else ''}"
-    return f"in {minutes} minute{'s' if minutes != 1 else ''}"
+        return _for(lang, "now")
+    return format_timedelta(timedelta(minutes=minutes), granularity="minute", threshold=1,
+                            add_direction=True, locale=lang or "en_US")  # fmt: skip

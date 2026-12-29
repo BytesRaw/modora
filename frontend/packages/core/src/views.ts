@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 /** View descriptions from `get_views` (ARCHITECTURE §6). */
 
+import { locale, plural, t } from "@modora/i18n";
 import type { Action } from "./actions";
 import { call } from "./rpc";
 import { studioOff } from "./studio";
@@ -83,9 +84,9 @@ export function runRecordAction(action: number, ids: number[], context: Record<s
 
 /** What to tell the user after a run. */
 export function runMessage(name: string, run: ActionRun): string {
-  if (run.state === "failed") return run.error ?? `${name} failed.`;
-  const count = run.count === 1 ? "1 record" : `${run.count.toLocaleString()} records`;
-  const skipped = run.skipped ? `, ${run.skipped.toLocaleString()} left out` : "";
+  if (run.state === "failed") return run.error ?? t("{name} failed.", { name });
+  const count = plural(run.count, "1 record", "{count} records");
+  const skipped = run.skipped ? t(", {skipped} left out", { skipped: run.skipped.toLocaleString(locale()) }) : "";
   return `${name}: ${count}${skipped}${run.error ? `. ${run.error}` : ""}`;
 }
 

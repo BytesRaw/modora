@@ -5,6 +5,7 @@
  * the lifted card follows the pointer and the target column is marked. A phone shows one column at
  * a time, the names of all above it, and moves cards from their menu too. */
 
+import { lineKey, locale, plural, rich, t } from "@modora/i18n";
 import { type Access, type ArchNode, call, type Fields, type OnAction, today, useKeptScroll, useSession, useUserSetting } from "@modora/core";
 import { evalFlag, type Scope } from "@modora/expr";
 import { formatNumber, normalize } from "@modora/fields";
@@ -273,7 +274,7 @@ function useCardMoves(record: Values, scope: Scope, column: number | undefined, 
         Escape: () => board?.cancel(),
         Tab: () => board?.cancel(),
       };
-      const action = keys[event.key];
+      const action = keys[lineKey(event.key)];
       if (action) {
         if (event.key !== "Tab") event.preventDefault();
         action();
@@ -323,15 +324,15 @@ function CardShell({
         <Menu
           label={nameOf(record)}
           trigger={
-            <button type="button" className="md-icon-button" aria-label={`Actions of ${nameOf(record)}`}>
+            <button type="button" className="md-icon-button" aria-label={t("Actions of {record}", { record: nameOf(record) })}>
               <MoreIcon />
             </button>
           }
           entries={[
-            { label: "Open", onSelect: onOpen },
+            { label: t("Open"), onSelect: onOpen },
             {
               type: "radio",
-              label: "Move to",
+              label: t("Move to"),
               value: String(column),
               options: board.names.map((label, i) => ({ value: String(i), label })),
               onChange: (to) => board.move(record, column, Number(to)),
@@ -415,10 +416,10 @@ function Cards({ props, domain, column, count, first }: { props: KanbanViewProps
         />
       ))}
       {query.isLoading && !first ? <SkeletonCards count={column === undefined ? 8 : 3} /> : null}
-      {!query.isLoading && records.length === 0 ? <p className="md-empty">No records</p> : null}
+      {!query.isLoading && records.length === 0 ? <p className="md-empty">{t("No records")}</p> : null}
       {rest > 0 ? (
         <Button variant="quiet" className="md-more" loading={query.isFetchingNextPage || (more && query.isLoading)} onClick={() => (first && !more ? setMore(true) : query.fetchNextPage())}>
-          Show {Math.min(rest, limit)} more of {rest.toLocaleString()}
+          {rich("Show {limit} more of {rest}", { limit: Math.min(rest, limit), rest: rest.toLocaleString(locale()) })}
         </Button>
       ) : null}
     </div>
@@ -468,7 +469,7 @@ export function KanbanView(props: KanbanViewProps) {
   const valueOf = (column: BoardColumn) => (field?.type === "many2one" ? ((column.value as { id: number } | null)?.id ?? false) : (column.value ?? false));
   const create = async (column: BoardColumn, text: string) => {
     await call(model, "name_create", { args: [text], context: { ...context, [`default_${name}`]: valueOf(column) } });
-    setSaid(`Created ${text} in ${column.label}.`);
+    setSaid(t("Created {text} in {label}.", { text, label: column.label }));
     await client.invalidateQueries({ queryKey: ["records", model] });
   };
   const columnsRef = useRef(columns);
@@ -477,16 +478,16 @@ export function KanbanView(props: KanbanViewProps) {
   const board = useMemo<Board>(() => {
     const labelOf = (index: number | null) => (index === null ? "" : (columnsRef.current[index]?.label ?? ""));
     const move = async (record: Values, from: number, target: number) => {
-      if (target === from || !columnsRef.current[target]) return setSaid(`${nameOf(record)} stays in ${labelOf(from)}.`);
+      if (target === from || !columnsRef.current[target]) return setSaid(t("{record} stays in {from}.", { record: nameOf(record), from: labelOf(from) }));
       const value = columnsRef.current[target].value;
       const written = field?.type === "many2one" ? ((value as { id: number } | null)?.id ?? false) : (value ?? false);
       try {
         await call(model, "write", { ids: [record.id], args: [{ [name]: written }], context });
-        setSaid(`Moved ${nameOf(record)} to ${labelOf(target)}.`);
+        setSaid(t("Moved {record} to {target}.", { record: nameOf(record), target: labelOf(target) }));
       } catch (err) {
         // a record rule, or the model, refuses this card: it goes back and says why
         toast.show({ message: err instanceof Error ? err.message : String(err), tone: "danger" });
-        setSaid(`${nameOf(record)} stays in ${labelOf(from)}.`);
+        setSaid(t("{record} stays in {from}.", { record: nameOf(record), from: labelOf(from) }));
       } finally {
         await client.invalidateQueries({ queryKey: ["records", model] });
       }
@@ -495,7 +496,7 @@ export function KanbanView(props: KanbanViewProps) {
       names: columnsRef.current.map((column) => column.label),
       move: async (record, from, to) => {
         await move(record, from, to);
-        if (to !== from && columnsRef.current[to]) toast.show({ message: `Moved to ${labelOf(to)}`, tone: "success" });
+        if (to !== from && columnsRef.current[to]) toast.show({ message: t("Moved to {to}", { to: labelOf(to) }), tone: "success" });
       },
       movable,
       lifted,
@@ -503,8 +504,8 @@ export function KanbanView(props: KanbanViewProps) {
         setLifted(next);
         setSaid(
           next.by === "keyboard"
-            ? `Lifted ${nameOf(next.record)} in ${labelOf(next.from)}. Arrow keys choose the column, Space drops it, Escape cancels.`
-            : `Lifted ${nameOf(next.record)}.`,
+            ? t("Lifted {record} in {from}. Arrow keys choose the column, Space drops it, Escape cancels.", { record: nameOf(next.record), from: labelOf(next.from) })
+            : t("Lifted {record}.", { record: nameOf(next.record) }),
         );
       },
       follow: (x, y) =>
@@ -525,7 +526,7 @@ export function KanbanView(props: KanbanViewProps) {
         const current = liftedRef.current;
         setLifted(null);
         if (current) {
-          setSaid(`${nameOf(current.record)} stays in ${labelOf(current.from)}.`);
+          setSaid(t("{record} stays in {from}.", { record: nameOf(current.record), from: labelOf(current.from) }));
           if (current.by === "keyboard") focusCard(current.record.id);
         }
       },
@@ -600,7 +601,7 @@ export function KanbanView(props: KanbanViewProps) {
   };
   const follow = () => {
     const board = frame.current;
-    if (phone && board?.clientWidth) setShown(Math.round(board.scrollLeft / board.clientWidth));
+    if (phone && board?.clientWidth) setShown(Math.round(Math.abs(board.scrollLeft) / board.clientWidth));
   };
   const label = columns[at]?.label;
   useEffect(() => {
@@ -622,7 +623,7 @@ export function KanbanView(props: KanbanViewProps) {
   const help = (
     <>
       <p id="md-kanban-help" className="md-visually-hidden">
-        Press Space to move the card to another column; Enter opens it.
+        {t("Press Space to move the card to another column; Enter opens it.")}
       </p>
       <p className="md-visually-hidden" aria-live="assertive">
         {said}
@@ -641,7 +642,7 @@ export function KanbanView(props: KanbanViewProps) {
     <BoardContext.Provider value={board}>
       {phone && columns.length ? (
         <>
-          <div ref={tabs} className="md-board-tabs" role="group" aria-label="Columns">
+          <div ref={tabs} className="md-board-tabs" role="group" aria-label={t("Columns")}>
             {columns.map((column, index) => (
               <button key={column.key} type="button" aria-current={index === at} className={lifted && lifted.over === index && lifted.over !== lifted.from ? "md-drop" : undefined} onClick={() => showColumn(index)}>
                 {column.label} <b>{column.count}</b>
@@ -649,8 +650,7 @@ export function KanbanView(props: KanbanViewProps) {
             ))}
           </div>
           <p className="md-visually-hidden" role="status">
-            {label}: {columns[at]?.count} records
-          </p>
+            {`${columns[at]?.label ?? ""}: ${plural(columns[at]?.count ?? 0, "1 record", "{count} records")}`}</p>
         </>
       ) : null}
       <div ref={frame} className={cx("md-kanban md-kanban-grouped", lifted && "md-kanban-moving")} onScroll={phone ? follow : undefined}>
@@ -661,7 +661,7 @@ export function KanbanView(props: KanbanViewProps) {
             aria-label={column.label}
             data-column={index}
           >
-            <button type="button" className="md-column-unfold" aria-expanded={false} title={`Unfold ${column.label}`} onClick={() => setFolded(folded.filter((key) => key !== column.key))}>
+            <button type="button" className="md-column-unfold" aria-expanded={false} title={t("Unfold {label}", { label: column.label })} onClick={() => setFolded(folded.filter((key) => key !== column.key))}>
               <ChevronRightIcon size={16} />
               <span className="md-group-count">{column.count}</span>
               <span className="md-column-side">{column.label}</span>
@@ -678,15 +678,15 @@ export function KanbanView(props: KanbanViewProps) {
               <h3 className="md-column-title">
                 <span className="md-column-name">{column.label}</span> <span className="md-group-count">{column.count}</span>
               </h3>
-              <button type="button" className="md-icon-button" aria-label={`Fold ${column.label}`} title="Fold" onClick={() => setFolded([...folded, column.key])}>
+              <button type="button" className="md-icon-button" aria-label={t("Fold {label}", { label: column.label })} title={t("Fold")} onClick={() => setFolded([...folded, column.key])}>
                 <ChevronLeftIcon size={16} />
               </button>
               {creatable && (props.recName || props.onNew) ? (
                 <button
                   type="button"
                   className="md-icon-button"
-                  aria-label={`New in ${column.label}`}
-                  title="New"
+                  aria-label={t("New in {label}", { label: column.label })}
+                  title={t("New")}
                   onClick={() => (props.recName ? setMaking(making === column.key ? null : column.key) : props.onNew?.({ [name]: valueOf(column) }))}
                 >
                   <PlusIcon size={18} />
@@ -696,7 +696,7 @@ export function KanbanView(props: KanbanViewProps) {
             {sums.length ? (
               <p className="md-column-sum">
                 {sums.map((name, index) => (
-                  <span key={name} title={`Total ${fields[name]?.string ?? name}`}>
+                  <span key={name} title={t("Total {string}", { string: fields[name]?.string ?? name })}>
                     {index ? <small>{fields[name]?.string ?? name} </small> : null}
                     {formatNumber(column.sums[index], fields[name]?.type === "integer" || sums.length > 1 ? 0 : (fields[name]?.digits?.[1] ?? 2))}
                   </span>
@@ -713,7 +713,7 @@ export function KanbanView(props: KanbanViewProps) {
             {making === column.key ? (
               <div className="md-card md-quick-card" onKeyDown={(event) => event.key === "Escape" && setMaking(null)}>
                 <QuickCreate
-                  label={fields[props.recName ?? ""]?.string ?? "Name"}
+                  label={fields[props.recName ?? ""]?.string ?? t("Name")}
                   onCreate={(text) => create(column, text)}
                   onForm={(text) => props.onNew?.({ [name]: valueOf(column), ...(text && props.recName ? { [props.recName]: text } : {}) })}
                 />

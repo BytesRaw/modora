@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from modora import __version__
+from modora import _, __version__
 from modora.http import Controller, Forbidden, NotFound, request, route
 
 
@@ -35,5 +35,5 @@ class Server(Controller):
     def database_list(self) -> list[str]:
         """The databases this host may use (``list_db`` must be enabled)."""
         if not request.server.config.list_db:
-            raise Forbidden("Listing databases is disabled")
+            raise Forbidden(_("Listing databases is disabled"))
         return request.server.allowed_databases(request.host)

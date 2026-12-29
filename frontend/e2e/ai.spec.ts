@@ -53,7 +53,7 @@ test("an administrator configures a provider and tests it", async ({ page }) => 
   await expect(page.getByText("OK, Office model answered 'Ready to help.'")).toBeVisible();
   // loading the provider's list of models: the one it runs is already there
   await page.getByRole("button", { name: "Load models" }).click();
-  await expect(page.getByText("Loaded 0 new models; 1 already there.")).toBeVisible();
+  await expect(page.getByText("New models: 0. Already there: 1.")).toBeVisible();
 
   // the usage of the test is recorded
   await page.goto("/web/ai-usage");

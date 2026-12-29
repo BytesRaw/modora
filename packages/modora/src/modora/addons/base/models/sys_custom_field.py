@@ -15,7 +15,7 @@ from typing import Any
 
 import sqlalchemy as sa
 
-from modora import ui, view
+from modora import _, ui, view
 from modora.exceptions import ValidationError
 from modora.orm import api, fields, models
 from modora.orm import custom_fields as cf
@@ -92,16 +92,19 @@ class SysCustomField(models.Model):
     def _check_definition(self) -> None:
         for row in self:
             if not cf.valid_name(row.name or ""):
-                raise ValidationError(f"Custom field name {row.name!r}: use custom_ followed by "
-                                      "lowercase letters, digits and underscores.")  # fmt: skip
+                raise ValidationError(_("Custom field name {row!r}: use custom_ followed by lowercase letters, digits and underscores.", row=row.name))  # fmt: skip
             target = self.env.registry[row.model]
             existing = target._fields.get(row.name)
             if existing is not None and not existing.custom:
-                raise ValidationError(f"{row.model} already has a field {row.name}.")
+                raise ValidationError(
+                    _("{model} already has a field {row}.", model=row.model, row=row.name)
+                )
             if row.field_type == "selection" and not cf.parse_selection(row.selection or ""):
-                raise ValidationError(f"Custom field {row.string}: give the options.")
+                raise ValidationError(_("Custom field {row}: give the options.", row=row.string))
             if row.field_type == "many2one" and row.relation not in self.env.registry:
-                raise ValidationError(f"Custom field {row.string}: choose the linked model.")
+                raise ValidationError(
+                    _("Custom field {row}: choose the linked model.", row=row.string)
+                )
 
     # ------------------------------------------------------------ changes
     @api.private
@@ -127,8 +130,7 @@ class SysCustomField(models.Model):
         if fixed:
             for row in self:
                 if any(vals[key] != (row[key] or False) for key in fixed):
-                    raise ValidationError(f"Custom field {row.string}: its model, name, type and "
-                                          "linked model cannot change.")  # fmt: skip
+                    raise ValidationError(_("Custom field {row}: its model, name, type and linked model cannot change.", row=row.string))  # fmt: skip
         dropped = self.filtered("indexed") if vals.get("indexed") is False else self.browse()
         result = super().write(vals)
         added = self.filtered("indexed") if vals.get("indexed") else self.browse()

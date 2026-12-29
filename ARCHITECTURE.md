@@ -918,18 +918,21 @@ The built-in `agenda` addon (P13.10), shown to users as **Calendar** (the code k
 
 ### 9.4 i18n
 ```python
-from modora import _, _lt
+from modora import _, _for, _lt
 
 raise UserError(_("Order %s has no lines.", order.name))     # in the caller's env.lang
 STATES = {"draft": _lt("Draft")}                                # translated when shown
+subject = _for(user.lang, "Your invitation")                    # what somebody else will read
 name = fields.Char(translate=True)                              # one text per language
 ```
-- **Source language.** Code, views and data are written in English, `en_US` (`modora.orm.fields.SOURCE_LANG`). Each addon may ship `i18n/<lang>.po` (`fr.po` for every French variant, refined by `fr_CA.po`), read with Babel and cached until the file changes.
-- **Code strings.** `_(source, *args, **kwargs)` translates with the catalog of the caller's addon (from its module name) into the language of the caller's `self.env` (else of the HTTP request), then applies `%` arguments or `{name}` keywords. `_lt(source)` is a lazy `str` translated when shown, for module-level constants.
+- **Source language.** Code, views and data are written in English, `en_US` (`modora.tools.i18n.SOURCE_LANG`). Each addon may ship `i18n/<lang>.po` (`fr.po` for every French variant, refined by `fr_CA.po`), read with Babel and cached until the file changes.
+- **Code strings.** `_(source, *args, **kwargs)` translates with the catalog of the caller's addon (from its module name) into the language of the caller's `self.env` (else of the HTTP request), then applies `%` arguments or `{name}` keywords. `_lt(source)` is a lazy `str` translated when shown, for module-level constants. `_for(lang, source, …)` is for emails, inbox items and notifications: they are in the language of who reads them, not of who causes them. The messages of constraints (`message="…"`) are translated when they are raised. The security log and what the model reads stay in English.
 - **Interface strings.** Field labels, help texts and selection labels (`fields_get`) and the `string`, `help`, `placeholder` and `confirm` attributes of views are translated when the client reads them, with the merged catalogs of the modules installed in the database (later modules win); the combined-view cache is already per language.
 - **Translated fields.** `translate=True` (Char, Text, Html) stores `{"en_US": …, "fr_FR": …}` in a JSON column (`jsonb` on PostgreSQL). Records read the text of `env.lang`, else the source; `write` changes the text of `env.lang` only (and the source when it has none), a dict sets every language; `create` in another language sets that text as the source too. Domains and `ORDER BY` use `COALESCE(col->>lang, col->>'en_US')` (`JSON_EXTRACT` on SQLite), so searches and sorting follow the language. Making an existing text field translated converts its values to `{"en_US": text}` at schema sync. `sys.menu.name` and `sys.action.name` are translated; translated fields are left out of the DB-built JSON fast path (§8).
-- **Data translations.** At install and upgrade, and when a language is activated, the `.po` translations of a module's records are copied into their translated fields for the active languages, matched by their source text.
-- **Commands.** `modora i18n export <module> --lang fr [-o file]` writes every term of the module (code strings found with `ast`, view attributes, the labels of the fields it adds, the translated values of its records) with its locations, keeping translations already in the file; `modora i18n import <module> --lang fr_FR [--file po]` loads a file into the module's records.
+- **Data translations.** At install and upgrade, and when a language is activated, the `.po` translations of a module's records are copied into their translated fields for the active languages, matched by their source text. The names of countries and currencies are not in `.po` files: `locale` takes them from Unicode CLDR for each active language (`_own_translations`), and leaves names given by hand.
+- **The client** (P25.6). `@modora/i18n` has `t("Save")`, `plural(count, "1 record", "{count} records")` and `rich("Open {screen}.", {…})`; the first argument is always a plain string, so the texts are read out of the code. They are in the `.po` of the addon whose code has them (`web` for the client itself; places start with `client/`), and `GET /web/translations/<lang>` serves those of all installed addons (public, `ETag`, about 21 KB for Arabic). The page loads them before the rest of the client runs, so constants may use `t()` too; another language is another page load.
+- **Shipped languages.** Arabic (`ar.po`) comes with every built-in addon. CI fails when a text cannot be translated (`frontend/tools/texts.mjs` finds texts outside `t()`) or has no Arabic (`modora i18n check --lang ar`): whoever adds a text adds its translation, or asks for one in the pull request.
+- **Commands.** `modora i18n export <module> --lang fr [-o file]` writes every term of the module (code strings found with `ast`, view attributes, the labels of the fields it adds, the translated values of its records) with its locations, keeping translations already in the file; `modora i18n import <module> --lang fr_FR [--file po]` loads a file into the module's records; `modora i18n check --lang fr [modules]` lists what is not translated and exits with 1 when there is anything.
 
 ### 9.5 CLI
 ```
@@ -940,7 +943,7 @@ modora db      init|dump|load|drop|duplicate acme [--with-demo]
 modora host    add|remove|list acme.example.com acme [--main]
 modora jobs    -d acme --concurrency 4 [--queue mail] [--once]
 modora test    -d sqlite:///test.db --tags /shop
-modora i18n    export|import shop --lang fr
+modora i18n    export|import|check shop --lang fr
 modora scaffold library ./addons --model library.book [--title Library] [--license MIT]
 ```
 ```python
@@ -1158,6 +1161,19 @@ Web Push (P21.6), in `mail`: `modora/tools/webpush.py` encrypts (RFC 8291) and s
 - **Held back by the computer.** Windows and macOS can hide what a browser shows (*Do not disturb*, a Focus, notifications of the browser off) and tell the page nothing, so the profile says where to look.
 - **Failures.** 404 and 410 delete the device; 429, 5xx and no answer are tried again, for that device alone, up to five times.
 - The private key (`mail.push_private_key`) is made at first use and never changed: a new one ends every subscription.
+
+### 10.5 Right to left
+Arabic, Hebrew, Persian and Urdu mirror the page (`<html dir="rtl">`, P25.6). Styles use logical
+properties only (`margin-inline-start`, `inset-inline-end`, `text-align: start`); what moves along a line
+multiplies by `--md-dir` (1 or -1), and icons that point somewhere are mirrored. `lineKey(key)` turns the
+arrow keys around. Codes, addresses, phone numbers and charts stay left to right. People's own texts
+follow their own language (`dir="auto"`), and `t()` isolates a Latin name inside an Arabic sentence.
+Dates and numbers are those of the language with the Gregorian calendar and digits 0 to 9, as in PDFs.
+Noto Sans Arabic draws Arabic letters; it loads only when a page has some. The main screens are compared with
+pictures in Arabic (`e2e-screens/translated.spec.ts`).
+
+Reports have the direction of the language they are made in: Typst's `start` and `end`, and Noto
+Naskh Arabic beside the serif (`modora/fonts`).
 
 ---
 

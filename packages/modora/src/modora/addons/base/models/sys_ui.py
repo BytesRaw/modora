@@ -17,7 +17,7 @@ from collections.abc import Iterable
 from typing import Any
 from urllib.parse import quote
 
-from modora import ui, view
+from modora import _, ui, view
 from modora.addons.base.models.sys_automation import as_domain, check_condition
 from modora.addons.base.models.sys_script import collect_output
 from modora.db.errors import is_retryable
@@ -40,7 +40,7 @@ REPORT_FORMATS = {"pdf": "application/pdf", "html": "text/html; charset=utf-8"}
 #: ``new``, which opens a new record). The client's service worker leaves them to the server.
 RESERVED_PATHS = frozenset({
     "client", "content", "database", "export", "health", "hooks", "new", "personal-data", "ready",
-    "session", "static", "upload",
+    "session", "static", "translations", "upload",
 })  # fmt: skip
 _PATH = re.compile(r"[a-z][a-z0-9_-]*")
 _ID_PATH = re.compile(r"action-([0-9]+)")
@@ -128,9 +128,12 @@ class SysAction(models.Model):
                 continue
             if not _PATH.fullmatch(path) or path in RESERVED_PATHS or _ID_PATH.fullmatch(path):
                 raise ValidationError(
-                    f"Action {action.name}: the path {path!r} must start with a lowercase letter "
-                    "and hold only lowercase letters, digits, - and _; it cannot be "
-                    f"action-<number> or one of {', '.join(sorted(RESERVED_PATHS))}."
+                    _(
+                        "Action {action}: the path {path!r} must start with a lowercase letter and hold only lowercase letters, digits, - and _; it cannot be action-<number> or one of {RESERVED_PATHS}.",
+                        action=action.name,
+                        path=path,
+                        RESERVED_PATHS=", ".join(sorted(RESERVED_PATHS)),
+                    )
                 )
 
     @api.constrains("view_id", "view_mode", "res_model")
@@ -142,7 +145,12 @@ class SysAction(models.Model):
                 action.res_model, first, "primary"
             ):  # fmt: skip
                 raise ValidationError(
-                    f"Action {action.name}: {shown.name} is no {first} view of its records."
+                    _(
+                        "Action {action}: {shown} is no {first} view of its records.",
+                        action=action.name,
+                        shown=shown.name,
+                        first=first,
+                    )
                 )
 
     @api.constrains("type", "res_model", "url", "method", "report", "tag", "step_ids",
@@ -151,24 +159,43 @@ class SysAction(models.Model):
         for action in self:
             if action.type in ("window", "server", "report") and not action.res_model:
                 raise ValidationError(
-                    f"Action {action.name}: a {action.type} action needs a model."
+                    _(
+                        "Action {action}: a {type} action needs a model.",
+                        action=action.name,
+                        type=action.type,
+                    )
                 )
             if action.type == "url" and not action.url:
-                raise ValidationError(f"Action {action.name}: a URL action needs a URL.")
+                raise ValidationError(
+                    _("Action {action}: a URL action needs a URL.", action=action.name)
+                )
             if action.type == "client" and not action.tag:
-                raise ValidationError(f"Action {action.name}: a client action needs a tag.")
+                raise ValidationError(
+                    _("Action {action}: a client action needs a tag.", action=action.name)
+                )
             if action.type == "server" and not action.method and not action.step_ids:
                 raise ValidationError(
-                    f"Action {action.name}: a server action needs a step or a method."
+                    _(
+                        "Action {action}: a server action needs a step or a method.",
+                        action=action.name,
+                    )
                 )
             about = action._about()
             if about and about in self.env.registry:
                 check_condition(self.env[about], action.condition)
                 for name in _PLACEHOLDER.findall(action.url or "") if action.from_model else ():
                     if name not in self.env[about]._fields:
-                        raise ValidationError(f"Action {action.name}: there is no field {name}.")
+                        raise ValidationError(
+                            _(
+                                "Action {action}: there is no field {value}.",
+                                action=action.name,
+                                value=name,
+                            )
+                        )
             if action.type == "report" and not action.report:
-                raise ValidationError(f"Action {action.name}: a report action needs a report.")
+                raise ValidationError(
+                    _("Action {action}: a report action needs a report.", action=action.name)
+                )
 
     @api.constrains("domain", "context")
     def _check_expressions(self) -> None:
@@ -180,12 +207,21 @@ class SysAction(models.Model):
                         value = safe_eval(value, {"active_id": 0, "uid": 0})
                     except ExpressionError as error:
                         raise ValidationError(
-                            f"Action {action.name}: its {name} is not a valid expression: {error}"
+                            _(
+                                "Action {action}: its {value} is not a valid expression: {error}",
+                                action=action.name,
+                                value=name,
+                                error=error,
+                            )
                         ) from None
                 if value not in (None, False) and not isinstance(value, kind):
                     raise ValidationError(
-                        f"Action {action.name}: its {name} must be a "
-                        f"{'list' if kind is list else 'mapping'}."
+                        _(
+                            "Action {action}: its {value} must be a {list}.",
+                            action=action.name,
+                            value=name,
+                            list="list" if kind is list else "mapping",
+                        )
                     )
 
     @api.readonly
@@ -213,7 +249,7 @@ class SysAction(models.Model):
         elif isinstance(ref, str) and ref:
             action = self.search([("path", "=", ref)], limit=1)
         if not action:
-            raise MissingError(f"Action {ref} not found.")
+            raise MissingError(_("Action {ref} not found.", ref=ref))
         fields_ = ["name", "type", "res_model", "view_mode", "domain", "context", "target",
                    "url", "method", "help", "path", "report", "tag", "view_id"]  # fmt: skip
         values = action.read(fields_)[0]
@@ -247,12 +283,12 @@ class SysAction(models.Model):
         if self.condition and not (
             record and record.search_count([("id", "=", record.id), *as_domain(self.condition)])
         ):
-            raise UserError(f"{self.name} is not for this record.")
+            raise UserError(_("{value} is not for this record.", value=self.name))
         names = list(dict.fromkeys(_PLACEHOLDER.findall(url or "")))
         if not names:
             return url
         if not record:
-            raise UserError(f"{self.name} is opened from a record.")
+            raise UserError(_("{value} is opened from a record.", value=self.name))
         row = record.read(names)[0]
         for name in names:
             field = model._fields[name]
@@ -301,7 +337,7 @@ class SysAction(models.Model):
         query for each model whose records they open. An action that the user is not offered is
         left out."""
         if not isinstance(refs, list) or not all(isinstance(ref, str) for ref in refs):
-            raise ValidationError("Give the names of the actions to count for.")
+            raise ValidationError(_("Give the names of the actions to count for."))
         offered = {ref: row for ref, row in self._offered_refs(refs[:MAX_COUNTERS]).items()
                    if row["type"] == "window"}  # fmt: skip
         names = {"active_id": active_id, "uid": self.env.uid}
@@ -359,20 +395,24 @@ class SysAction(models.Model):
         self.ensure_one()
         definition = self.sudo().exists()
         if not definition or definition.type != "server":
-            raise MissingError("This action does not exist any more.")
+            raise MissingError(_("This action does not exist any more."))
         if not self._offered():
-            raise AccessError(f"You are not allowed to run {definition.name}.")
+            raise AccessError(
+                _("You are not allowed to run {definition}.", definition=definition.name)
+            )
         if definition.res_model not in self.env.registry:
-            raise MissingError(f"Unknown model {definition.res_model}.")
+            raise MissingError(_("Unknown model {res_model}.", res_model=definition.res_model))
         if not isinstance(ids, list) or not all(type(i) is int for i in ids):
-            raise ValidationError("Give the ids of the records to run the action on.")
+            raise ValidationError(_("Give the ids of the records to run the action on."))
         started = time.monotonic()
         model = self.env[definition.res_model].with_context(active_test=False)
         wanted = [("id", "in", list(dict.fromkeys(ids))), *as_domain(definition.condition)]
         records = model.search(wanted, order="id").with_env(self.env)
         skipped = len(set(ids)) - len(records)
         if not records:
-            raise UserError(f"{definition.name} is not for the selected records.")
+            raise UserError(
+                _("{definition} is not for the selected records.", definition=definition.name)
+            )
         if definition.run_as == "system":
             records = records.sudo()
         state, error, shown, opened = "done", "", "", None
@@ -381,7 +421,13 @@ class SysAction(models.Model):
                 with self.env.cr.savepoint():
                     if definition.method:
                         if not api.is_public_method(type(records), definition.method):
-                            raise UserError(f"{records._name} has no method {definition.method}.")
+                            raise UserError(
+                                _(
+                                    "{records} has no method {method}.",
+                                    records=records._name,
+                                    method=definition.method,
+                                )
+                            )
                         result = getattr(records, definition.method)()
                         opened = result if isinstance(result, dict) and "type" in result else None
                     notes = definition.step_ids._run_on(records)
@@ -390,8 +436,8 @@ class SysAction(models.Model):
                     raise
                 state, error, opened = "failed", f"{type(exc).__name__}: {exc}", None
                 shown = str(exc) if isinstance(exc, UserError) else (
-                    f"{definition.name} failed. An administrator finds why in Settings, "
-                    "Automation, Runs."
+                    _("{name} failed. An administrator finds why in Settings, Automation, Runs.",
+                      name=definition.name)
                 )  # fmt: skip
                 if not isinstance(exc, UserError):
                     _logger.exception("action %s (%s) failed", definition.name, definition.id)
@@ -412,7 +458,7 @@ class SysAction(models.Model):
         """A window action on every record of the model ``name``, stored nowhere."""
         cls = self.env.registry.models.get(name)
         if cls is None or cls._abstract:
-            raise MissingError(f"Unknown model {name}.")
+            raise MissingError(_("Unknown model {value}.", value=name))
         self.env[name].check_access("read")
         return {"id": 0, "name": cls._description or name, "type": "window", "res_model": name,
                 "view_mode": "list,form", "domain": None, "context": {}, "target": "current",
@@ -423,7 +469,7 @@ class SysAction(models.Model):
     def _open_record(self, model: str, res_id: int) -> dict[str, Any]:
         """The action opening one record in its form."""
         if model not in self.env.registry or not self.env[model].browse(res_id).exists():
-            raise MissingError("This record does not exist any more.")
+            raise MissingError(_("This record does not exist any more."))
         main = self._main_action(model)
         return {**self.load_action(main.id if main else f"model-{model}"), "res_id": res_id}
 
@@ -460,7 +506,7 @@ class SysAction(models.Model):
         self.ensure_one()
         definition = registry_reports(self.env.registry).get(self.report or "")
         if self.type != "report" or definition is None:
-            raise MissingError(f"Report {self.report or self.name} not found.")
+            raise MissingError(_("Report {report} not found.", report=self.report or self.name))
         return definition
 
     @api.private
@@ -468,11 +514,13 @@ class SysAction(models.Model):
         """Render the report of this action for records ``ids`` as the current user;
         returns ``(content, filename, mimetype)``."""
         if format not in REPORT_FORMATS:
-            raise ValidationError(f"Unknown report format {format!r} (pdf or html).")
+            raise ValidationError(
+                _("Unknown report format {format!r} (pdf or html).", format=format)
+            )
         definition = self._report_definition()
         docs = self.env[definition.model].browse(ids).exists()
         if not docs:
-            raise MissingError("Nothing to print.")
+            raise MissingError(_("Nothing to print."))
         docs.check_access("read")
         content = definition.render(docs, format)
         return content, definition.filename_for(docs, format), REPORT_FORMATS[format]
@@ -484,7 +532,7 @@ class SysAction(models.Model):
             [("type", "=", "report"), ("report", "=", report)], order="in_form desc, id", limit=1
         )
         if not action:
-            raise MissingError(f"Report {report} not found.")
+            raise MissingError(_("Report {report} not found.", report=report))
         return action.with_env(self.env)
 
     # ------------------------------------------------------------ views
@@ -627,6 +675,8 @@ class SysMenu(models.Model):
             parent = menu.parent_id
             while parent:
                 if parent.id in seen:
-                    raise ValidationError(f"Menu {menu.name} cannot be its own parent.")
+                    raise ValidationError(
+                        _("Menu {menu} cannot be its own parent.", menu=menu.name)
+                    )
                 seen.add(parent.id)
                 parent = parent.parent_id

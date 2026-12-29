@@ -28,7 +28,7 @@ from urllib.parse import quote, urlsplit
 
 import sqlalchemy as sa
 
-from modora import ui, view
+from modora import _, ui, view
 from modora.db import check_outside
 from modora.exceptions import UserError, ValidationError
 from modora.orm import api, fields, models
@@ -103,7 +103,7 @@ def _models(model: Any) -> list[tuple[str, str]]:
 def _check_url(url: str) -> None:
     parts = urlsplit(url or "")
     if parts.scheme not in ("http", "https") or not parts.netloc:
-        raise ValidationError("A webhook URL starts with http:// or https://.")
+        raise ValidationError(_("A webhook URL starts with http:// or https://."))
 
 
 def _iso(value: Any) -> str:
@@ -341,19 +341,24 @@ class SysWebhook(models.Model):
         for hook in self:
             _check_url(hook.url)
             if hook.model not in self.env.registry:
-                raise ValidationError(f"Unknown model {hook.model}.")
+                raise ValidationError(_("Unknown model {model}.", model=hook.model))
             model = self.env[hook.model]
             for label, text in (("Changed fields", hook.write_fields),
                                 ("Values sent", hook.field_names)):  # fmt: skip
                 unknown = [n for n in ev.parse_names(text) if n not in model._fields]
                 if unknown:
                     raise ValidationError(
-                        f"{label}: {', '.join(unknown)} not found on {hook.model}."
+                        _(
+                            "{label}: {unknown} not found on {model}.",
+                            label=label,
+                            unknown=", ".join(unknown),
+                            model=hook.model,
+                        )
                     )
             if any(name in ev.KINDS for name in ev.parse_names(hook.custom_events)):
-                raise ValidationError("Custom events cannot be named create, write or unlink.")
+                raise ValidationError(_("Custom events cannot be named create, write or unlink."))
             if hook.batch_size < 1 or hook.max_attempts < 1 or hook.timeout < 1:
-                raise ValidationError("Batch size, attempts and timeout are at least 1.")
+                raise ValidationError(_("Batch size, attempts and timeout are at least 1."))
 
     # subscriptions change what the ORM records: in this registry now, elsewhere after commit
     def create(self, vals_list: Any) -> Any:
@@ -509,7 +514,7 @@ class SysWebhookDelivery(models.Model):
         self.check_access("write")
         todo = self.filtered(lambda d: d.state != "done")
         if not todo:
-            raise UserError("These deliveries were sent already.")
+            raise UserError(_("These deliveries were sent already."))
         todo.write({"state": "pending", "attempts": 0, "next_try": fields.Datetime.now()})
         todo.sudo().with_delay(priority=10, description="Send webhooks")._send()
         return True
@@ -590,10 +595,14 @@ class SysWebhookInbound(models.Model):
     def _check_method(self) -> None:
         for hook in self:
             if hook.model not in self.env.registry:
-                raise ValidationError(f"Unknown model {hook.model}.")
+                raise ValidationError(_("Unknown model {model}.", model=hook.model))
             if not api.is_automatable(type(self.env[hook.model]), hook.method or ""):
                 raise ValidationError(
-                    f"{hook.model}.{hook.method} is not a method marked @api.automatable."
+                    _(
+                        "{model}.{method} is not a method marked @api.automatable.",
+                        model=hook.model,
+                        method=hook.method,
+                    )
                 )
 
     @api.private

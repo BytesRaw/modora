@@ -27,7 +27,7 @@ from typing import Any
 
 import sqlalchemy as sa
 
-from modora import ui, view
+from modora import _, ui, view
 from modora.addons.base.models.sys_audit import audit
 from modora.exceptions import ValidationError
 from modora.orm import api, fields, models
@@ -172,7 +172,7 @@ class SysAccess(models.Model):
             letter for op, letter in OPERATION_LETTERS.items() if boxes.get(op, letter in base)
         ]
         if not letters:
-            raise ValidationError("Choose what the access rule allows.")
+            raise ValidationError(_("Choose what the access rule allows."))
         return {**rest, "operations": "".join(letters)}
 
     @api.constrains("operations", "domain")
@@ -180,14 +180,14 @@ class SysAccess(models.Model):
         for rule in self:
             if set(rule.operations or "") - set("crud"):
                 raise ValidationError(
-                    f"Access rule {rule.name}: operations use the letters c, r, u, d."
+                    _("Access rule {rule}: operations use the letters c, r, u, d.", rule=rule.name)
                 )
             if rule.domain:
                 try:
                     parse(safe_eval(rule.domain, _placeholders()))
                 except (ExpressionError, ValueError) as exc:
                     raise ValidationError(
-                        f"Access rule {rule.name}: invalid domain ({exc})."
+                        _("Access rule {rule}: invalid domain ({exc}).", rule=rule.name, exc=exc)
                     ) from None
 
     # ------------------------------------------------------------ snapshot

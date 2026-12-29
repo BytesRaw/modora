@@ -2,6 +2,7 @@
 /** The record services relation widgets use (`@modora/fields`' `useRecordServices`): a
  * record's form in a dialog, and a search for records in a dialog. */
 
+import { t } from "@modora/i18n";
 import { type Action, call, loadViews, type OnAction, ScreenMemoryContext, useSession, today } from "@modora/core";
 import { type NamedRecord, type RecordServices, RecordServicesContext } from "@modora/fields";
 import { Button, Dialog, Skeleton } from "@modora/ui";
@@ -120,7 +121,7 @@ function EditDialog({ pending, onAction, onClose, onSaved }: { pending: Extract<
     return onAction?.(action, options);
   };
   return (
-    <Dialog open onOpenChange={(open) => !open && onClose()} title={title || "Record"} size="lg" className="md-record-dialog">
+    <Dialog open onOpenChange={(open) => !open && onClose()} title={title || t("Record")} size="lg" className="md-record-dialog">
       {views.error ? <p role="alert">{(views.error as Error).message}</p> : null}
       {views.data?.views.form ? (
         <RecordServicesProvider onAction={act}>
@@ -215,7 +216,7 @@ function SearchDialog({ pending, onClose, onPick }: { pending: Extract<Pending, 
       title={pending.title}
       size="xl"
       className="md-record-dialog"
-      actions={<Button onClick={onClose}>Cancel</Button>}
+      actions={<Button onClick={onClose}>{t("Cancel")}</Button>}
     >
       {data?.views.list ? (
         <>

@@ -1,0 +1,709 @@
+# Translations of the agenda module (ar).
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: agenda VERSION\n"
+"Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
+"Language: ar\n"
+"Plural-Forms: nplurals=6; plural=(n == 0 ? 0 : n == 1 ? 1 : n == 2 ? 2 : n % 100 >= 3 && n % 100 "
+"<= 10 ? 3 : n % 100 >= 11 && n % 100 <= 99 ? 4 : 5);\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Generated-By: Babel 2.19.0\n"
+
+#: field:agenda.event.remind
+msgid "1 day before"
+msgstr "قبل يوم"
+
+#: field:agenda.event.remind
+msgid "1 hour before"
+msgstr "قبل ساعة"
+
+#: field:agenda.event.remind
+msgid "10 minutes before"
+msgstr "قبل 10 دقائق"
+
+#: field:agenda.event.repeat_every
+msgid "2: every other day, week, month or year."
+msgstr "2: كل يومين أو أسبوعين أو شهرين أو سنتين."
+
+#: field:agenda.event.remind
+msgid "30 minutes before"
+msgstr "قبل 30 دقيقة"
+
+#: field:agenda.event.remind
+msgid "5 minutes before"
+msgstr "قبل 5 دقائق"
+
+#: code:models/feed.py
+msgid "A user has one feed."
+msgstr "للمستخدم رابط تقويم واحد."
+
+#: field:agenda.event.record_name field:agenda.feed.link.about view:agenda.event_form
+msgid "About"
+msgstr "حول"
+
+#: view:agenda.event_form
+msgid "Accept"
+msgstr "قبول"
+
+#: field:agenda.attendee.reply field:agenda.event.accepted_count field:agenda.event.my_reply
+msgid "Accepted"
+msgstr "مقبول"
+
+#: field:agenda.event.activity_user_ids
+msgid "Activities of"
+msgstr "أنشطة"
+
+#: field:agenda.event.activity_state
+msgid "Activity state"
+msgstr "حالة النشاط"
+
+#: field:agenda.feed.link.url
+msgid "Address"
+msgstr "العنوان"
+
+#: field:agenda.event.repeat_end
+msgid "After a number of times"
+msgstr "بعد عدد من المرات"
+
+#: field:agenda.event.all_day field:agenda.series.all_day
+msgid "All day"
+msgstr "طوال اليوم"
+
+#: field:agenda.event.apply_to
+msgid "All events"
+msgstr "كل الأحداث"
+
+#: view:agenda.feed_form
+msgid "An address made before stops working. Go on?"
+msgstr "يتوقف العنوان السابق عن العمل. هل تريد المتابعة؟"
+
+#: code:models/event.py
+msgid "An event can repeat 1 to 1000 times."
+msgstr "يمكن أن يتكرر الحدث من 1 إلى 1000 مرة."
+
+#: code:models/event.py
+msgid "An event has a start and an end."
+msgstr "للحدث بداية ونهاية."
+
+#: code:models/event.py
+msgid "An event repeats every 1 to 1000 days, weeks, months or years."
+msgstr "يتكرر الحدث كل 1 إلى 1000 يوم أو أسبوع أو شهر أو سنة."
+
+#: field:agenda.attendee.replied_on
+msgid "Answered on"
+msgstr "تاريخ الرد"
+
+#: code:models/event.py
+msgid "At most 200 contacts and 100 days at once."
+msgstr "200 جهة اتصال و100 يوم على الأكثر في المرة الواحدة."
+
+#: field:agenda.attendee.contact_id
+msgid "Attendee"
+msgstr "المشارك"
+
+#: field:agenda.event.attendee_ids view:agenda.event_form
+msgid "Attendees"
+msgstr "المشاركون"
+
+#: field:agenda.event.busy_note
+msgid "Attendees who have something else at that time."
+msgstr "المشاركون الذين لديهم شيء آخر في ذلك الوقت."
+
+#: field:agenda.event.to_send
+msgid "Attendees who were not told by email yet."
+msgstr "المشاركون الذين لم يُبلَّغوا بالبريد بعد."
+
+#: field:agenda.event.show_as
+msgid "Busy"
+msgstr "مشغول"
+
+#: field:mail.message.calendar model:sys.action,name:agenda.action_events
+#: model:sys.menu,name:agenda.menu_agenda
+msgid "Calendar"
+msgstr "التقويم"
+
+#: model:sys.action,name:agenda.action_feed model:sys.menu,name:agenda.menu_feed view:agenda.feed_form
+msgid "Calendar feed"
+msgstr "رابط التقويم"
+
+#: field:mail.message.calendar_method
+msgid "Calendar method"
+msgstr "طريقة التقويم"
+
+#: view:agenda.event_form
+msgid "Cancel every event of this series? Those who were invited are told by email."
+msgstr "إلغاء كل أحداث هذه السلسلة؟ يُبلَّغ المدعوون بالبريد الإلكتروني."
+
+#: view:agenda.event_form
+msgid "Cancel the event"
+msgstr "إلغاء الحدث"
+
+#: view:agenda.event_form
+msgid "Cancel the series"
+msgstr "إلغاء السلسلة"
+
+#: view:agenda.event_form
+msgid "Cancel this event? Those who were invited are told by email."
+msgstr "إلغاء هذا الحدث؟ يُبلَّغ المدعوون بالبريد الإلكتروني."
+
+#: code:models/event.py field:agenda.event.state
+msgid "Cancelled"
+msgstr "أُلغي"
+
+#: field:agenda.event.apply_to
+msgid "Changes apply to"
+msgstr "تُطبَّق التغييرات على"
+
+#: field:agenda.attendee.comment
+msgid "Comment"
+msgstr "ملاحظة"
+
+#: field:agenda.event.state
+msgid "Confirmed"
+msgstr "مؤكد"
+
+#: view:agenda.feed_form
+msgid "Create a new address"
+msgstr "إنشاء عنوان جديد"
+
+#: field:agenda.event.repeat
+msgid "Daily"
+msgstr "يوميًا"
+
+#: view:agenda.event_form
+msgid "Decline"
+msgstr "رفض"
+
+#: field:agenda.attendee.reply field:agenda.event.my_reply
+msgid "Declined"
+msgstr "تم الرفض"
+
+#: view:agenda.event_form
+msgid "Delete the events after this one?"
+msgstr "حذف الأحداث التي تلي هذا الحدث؟"
+
+#: field:agenda.event.note view:agenda.event_form
+msgid "Description"
+msgstr "الوصف"
+
+#: field:agenda.feed.digest
+msgid "Digest"
+msgstr "الملخص المشفّر"
+
+#: field:agenda.event.repeat
+msgid "Does not repeat"
+msgstr "لا يتكرر"
+
+#: field:agenda.attendee.email
+msgid "Email"
+msgstr "البريد الإلكتروني"
+
+#: field:agenda.event.stop
+msgid "End"
+msgstr "النهاية"
+
+#: view:agenda.event_form
+msgid "End the series here"
+msgstr "إنهاء السلسلة هنا"
+
+#: field:agenda.series.ended
+msgid "Ended"
+msgstr "انتهت"
+
+#: field:agenda.event.repeat_end
+msgid "Ends"
+msgstr "ينتهي"
+
+#: field:agenda.attendee.event_id field:mail.activity.event_id
+msgid "Event"
+msgstr "الحدث"
+
+#: field:agenda.series.event_ids
+msgid "Events"
+msgstr "الأحداث"
+
+#: field:agenda.event.repeat_every
+msgid "Every"
+msgstr "كل"
+
+#: code:models/event.py
+msgid "Every attendee has been told already."
+msgstr "أُبلغ كل المشاركين بالفعل."
+
+#: model:sys.menu,name:agenda.menu_events
+msgid "Everyone"
+msgstr "الجميع"
+
+#: field:agenda.series.start
+msgid "First start"
+msgstr "أول بداية"
+
+#: field:agenda.event.show_as
+msgid "Free"
+msgstr "متاح"
+
+#: field:agenda.event.fri
+msgid "Friday"
+msgstr "الجمعة"
+
+#: code:models/event.py
+msgid "Give the time to look at, from start to stop."
+msgstr "أدخل الوقت المراد النظر فيه، من البداية إلى النهاية."
+
+#: field:agenda.series.minutes
+msgid "In minutes."
+msgstr "بالدقائق."
+
+#: field:agenda.series.start
+msgid "In the time of the series' own time zone."
+msgstr "بتوقيت المنطقة الزمنية للسلسلة."
+
+#: code:models/event.py
+msgid "Invitation"
+msgstr "دعوة"
+
+#: field:agenda.event.repeat_until
+msgid "Last day"
+msgstr "اليوم الأخير"
+
+#: field:agenda.series.minutes
+msgid "Length"
+msgstr "المدة"
+
+#: field:agenda.series.made_until
+msgid "Made until"
+msgstr "أُنشئت حتى"
+
+#: field:agenda.attendee.reply field:agenda.event.my_reply view:agenda.event_form
+msgid "Maybe"
+msgstr "ربما"
+
+#: field:contact.contact.meeting_count model:sys.action,name:agenda.action_contact_events
+#: view:agenda.contact_form_agenda
+msgid "Meetings"
+msgstr "الاجتماعات"
+
+#: field:agenda.event.res_model
+msgid "Model of the record"
+msgstr "نموذج السجل"
+
+#: field:agenda.event.mon
+msgid "Monday"
+msgstr "الاثنين"
+
+#: field:agenda.event.repeat
+msgid "Monthly, on the same date"
+msgstr "شهريًا في التاريخ نفسه"
+
+#: field:agenda.event.repeat
+msgid "Monthly, on the same weekday"
+msgstr "شهريًا في يوم الأسبوع نفسه"
+
+#: field:agenda.event.my_reply
+msgid "My answer"
+msgstr "ردّي"
+
+#: model:sys.action,name:agenda.action_my_events model:sys.menu,name:agenda.menu_my_events
+#: view:agenda.event_search
+msgid "My events"
+msgstr "أحداثي"
+
+#: field:agenda.event.repeat_end
+msgid "Never"
+msgstr "أبدًا"
+
+#: field:agenda.event.activity_date
+msgid "Next activity"
+msgstr "النشاط التالي"
+
+#: field:agenda.attendee.reply field:agenda.event.my_reply
+msgid "No answer yet"
+msgstr "لا رد بعد"
+
+#: code:models/event.py
+#, python-brace-format
+msgid "No email address: {mapped}."
+msgstr "لا يوجد بريد إلكتروني: {mapped}."
+
+#: field:agenda.series.ended
+msgid "No more events will come."
+msgstr "لن تأتي أحداث أخرى."
+
+#: field:agenda.event.remind
+msgid "No reminder"
+msgstr "بلا تذكير"
+
+#: view:agenda.event_search
+msgid "Not cancelled"
+msgstr "غير ملغى"
+
+#: field:agenda.event.busy_note
+msgid "Not free"
+msgstr "غير متاح"
+
+#: field:agenda.event.activity_state
+msgid "Of the next activity: late, for today or planned."
+msgstr "للنشاط التالي: متأخر أو لليوم أو مخطط له."
+
+#: field:agenda.event.repeat_end
+msgid "On a date"
+msgstr "في تاريخ"
+
+#: field:agenda.event.url
+msgid "Online meeting"
+msgstr "اجتماع عبر الإنترنت"
+
+#: field:agenda.event.private
+msgid "Only the organizer and the attendees see it; others only see that they are busy."
+msgstr "يراه المنظّم والمشاركون فقط؛ ويرى الآخرون أنهم مشغولون فحسب."
+
+#: field:agenda.attendee.is_organizer field:agenda.event.user_id
+msgid "Organizer"
+msgstr "المنظّم"
+
+#: field:agenda.event.origin
+msgid "Origin"
+msgstr "الموعد الأصلي"
+
+#: field:agenda.event.activity_state
+msgid "Overdue"
+msgstr "متأخر"
+
+#: field:agenda.event.repeat
+msgid "Own rule"
+msgstr "قاعدة خاصة"
+
+#: code:models/event.py
+#, python-brace-format
+msgid "People were invited to {event}: cancel it first, so they are told."
+msgstr "دُعي أشخاص إلى {event}: ألغه أولًا ليُبلَّغوا."
+
+#: field:agenda.event.place
+msgid "Place"
+msgstr "المكان"
+
+#: field:agenda.event.activity_state
+msgid "Planned"
+msgstr "مخطط له"
+
+#: field:agenda.event.private
+msgid "Private"
+msgstr "خاص"
+
+#: field:agenda.event.repeat_rule
+msgid "RFC 5545, e.g. FREQ=MONTHLY;BYDAY=MO,TU,WE,TH,FR;BYSETPOS=-1 for the last working day."
+msgstr "RFC 5545، مثل FREQ=MONTHLY;BYDAY=MO,TU,WE,TH,FR;BYSETPOS=-1 لآخر يوم عمل."
+
+#: field:agenda.event.res_id
+msgid "Record ID"
+msgstr "معرّف السجل"
+
+#: field:agenda.event.remind_at
+msgid "Remind at"
+msgstr "التذكير في"
+
+#: field:agenda.event.reminded_for
+msgid "Reminded for"
+msgstr "ذُكّر به"
+
+#: field:agenda.event.remind
+msgid "Reminder"
+msgstr "تذكير"
+
+#: code:models/device.py
+msgid "Reminders of meetings"
+msgstr "تذكيرات الاجتماعات"
+
+#: field:agenda.event.repeat view:agenda.event_form
+msgid "Repeat"
+msgstr "التكرار"
+
+#: field:agenda.event.tz
+msgid "Repeated events keep their hour in this time zone."
+msgstr "تحافظ الأحداث المتكررة على ساعتها في هذه المنطقة الزمنية."
+
+#: field:agenda.attendee.reply
+msgid "Reply"
+msgstr "الرد"
+
+#: field:agenda.event.repeat_rule field:agenda.series.rule
+msgid "Rule"
+msgstr "القاعدة"
+
+#: field:agenda.event.sat
+msgid "Saturday"
+msgstr "السبت"
+
+#: view:agenda.event_form
+msgid "Send invitations"
+msgstr "إرسال الدعوات"
+
+#: field:agenda.attendee.sent_sequence
+msgid "Sent sequence"
+msgstr "تسلسل الإرسال"
+
+#: field:agenda.event.series_id
+msgid "Series"
+msgstr "السلسلة"
+
+#: field:agenda.event.show_as
+msgid "Show as"
+msgstr "العرض كـ"
+
+#: field:agenda.series.skipped
+msgid "Skipped"
+msgstr "المستثناة"
+
+#: field:agenda.event.start
+msgid "Start"
+msgstr "البداية"
+
+#: field:agenda.event.state
+msgid "State"
+msgstr "الحالة"
+
+#: field:agenda.event.sun
+msgid "Sunday"
+msgstr "الأحد"
+
+#: code:models/event.py
+msgid "The address of an online meeting begins with https://."
+msgstr "يبدأ عنوان الاجتماع عبر الإنترنت بـ https://."
+
+#: field:agenda.event.url
+msgid "The address of the call."
+msgstr "عنوان المكالمة."
+
+#: field:mail.message.calendar
+msgid "The calendar file sent with the email."
+msgstr "ملف التقويم المرسل مع البريد."
+
+#: field:agenda.event.until
+msgid "The end, after the last day of an event of whole days."
+msgstr "النهاية، بعد اليوم الأخير لحدث من أيام كاملة."
+
+#: code:models/event.py
+#, python-brace-format
+msgid "The first event is on a {start:%A}: choose that day too, or begin on another day."
+msgstr "الحدث الأول في يوم {start:%A}: اختر ذلك اليوم أيضًا، أو ابدأ في يوم آخر."
+
+#: code:models/event.py
+msgid "The last day is not before the first event."
+msgstr "اليوم الأخير ليس قبل الحدث الأول."
+
+#: field:agenda.series.rule
+msgid "The recurrence rule (RFC 5545)."
+msgstr "قاعدة التكرار (RFC 5545)."
+
+#: code:models/event.py
+#, python-brace-format
+msgid "The rule cannot be read: {exc}."
+msgstr "تعذّرت قراءة القاعدة: {exc}."
+
+#: field:agenda.event.reminded_for
+msgid "The start people were reminded of: a new time is another reminder."
+msgstr "البداية التي ذُكّر بها الأشخاص: الوقت الجديد تذكير آخر."
+
+#: field:agenda.event.origin
+msgid "The time the rule of the series gave it (local time)."
+msgstr "الوقت الذي أعطته له قاعدة السلسلة (بالتوقيت المحلي)."
+
+#: field:agenda.series.skipped
+msgid "The times left out, as events that were deleted."
+msgstr "الأوقات المستثناة، كأحداث حُذفت."
+
+#: field:agenda.attendee.user_id
+msgid "The user this contact is."
+msgstr "المستخدم الذي تمثله جهة الاتصال هذه."
+
+#: field:agenda.attendee.sent_sequence
+msgid "The version of the event they were last told by email (-1: they were not invited yet)."
+msgstr "إصدار الحدث الذي أُبلغ به آخر مرة بالبريد (-1: لم يُدعَ بعد)."
+
+#: field:agenda.event.time_sequence
+msgid "The version that last changed the time: earlier answers do not count."
+msgstr "الإصدار الذي غيّر الوقت آخر مرة: لا تُحتسب الردود الأسبق."
+
+#: code:models/event.py
+msgid "These records have no screen of their own."
+msgstr "ليست لهذه السجلات شاشة خاصة بها."
+
+#: field:agenda.event.apply_to
+msgid "This and the next ones"
+msgstr "هذا وما يليه"
+
+#: code:models/attendee.py
+msgid "This contact already takes part in the event."
+msgstr "تشارك جهة الاتصال هذه في الحدث بالفعل."
+
+#: field:agenda.event.apply_to
+msgid "This event"
+msgstr "هذا الحدث"
+
+#: code:models/event.py
+msgid "This event does not repeat."
+msgstr "هذا الحدث لا يتكرر."
+
+#: code:models/event.py
+msgid "This event is cancelled."
+msgstr "أُلغي هذا الحدث."
+
+#: code:models/event.py
+msgid "This event is not about a record you can open."
+msgstr "هذا الحدث ليس حول سجل يمكنك فتحه."
+
+#: field:agenda.event.thu
+msgid "Thursday"
+msgstr "الخميس"
+
+#: field:agenda.event.time_sequence
+msgid "Time sequence"
+msgstr "تسلسل الوقت"
+
+#: field:agenda.event.tz field:agenda.series.tz
+msgid "Time zone"
+msgstr "المنطقة الزمنية"
+
+#: field:agenda.event.repeat_count
+msgid "Times"
+msgstr "المرات"
+
+#: field:agenda.event.name view:agenda.event_form
+msgid "Title"
+msgstr "العنوان"
+
+#: view:agenda.event_search
+msgid "To answer"
+msgstr "بانتظار الرد"
+
+#: field:agenda.event.to_send
+msgid "To send"
+msgstr "للإرسال"
+
+#: field:agenda.event.activity_state
+msgid "Today"
+msgstr "اليوم"
+
+#: field:agenda.event.remind
+msgid "Told to the organizer and the attendees who are users, but not to who declined."
+msgstr "يُبلَّغ به المنظّم والمشاركون من المستخدمين، لا من رفض."
+
+#: field:agenda.event.tue
+msgid "Tuesday"
+msgstr "الثلاثاء"
+
+#: field:agenda.event.uid field:agenda.series.uid
+msgid "UID"
+msgstr "UID"
+
+#: field:agenda.event.until
+msgid "Until"
+msgstr "حتى"
+
+#: field:agenda.series.made_until
+msgid "Up to when events were made (local time)."
+msgstr "الوقت الذي أُنشئت الأحداث حتى بلوغه (بالتوقيت المحلي)."
+
+#: code:models/event.py
+msgid "Updated"
+msgstr "تحديث"
+
+#: field:agenda.attendee.user_id field:agenda.feed.user_id
+msgid "User"
+msgstr "المستخدم"
+
+#: field:agenda.event.sequence
+msgid "Version"
+msgstr "الإصدار"
+
+#: field:agenda.event.wed
+msgid "Wednesday"
+msgstr "الأربعاء"
+
+#: field:agenda.event.repeat
+msgid "Weekly"
+msgstr "أسبوعيًا"
+
+#: field:agenda.event.activity_summary
+msgid "What is next"
+msgstr "ما التالي"
+
+#: field:agenda.attendee.comment
+msgid "What they wrote with their answer."
+msgstr "ما كتبه مع رده."
+
+#: field:agenda.event.remind
+msgid "When it begins"
+msgstr "عند بدايته"
+
+#: field:agenda.event.remind_at
+msgid "When to remind people, while they were not."
+msgstr "متى يُذكَّر الأشخاص، ما لم يُذكَّروا بعد."
+
+#: field:agenda.event.activity_user_ids
+msgid "Who has something to do about the record."
+msgstr "من لديه ما يفعله بشأن السجل."
+
+#: field:agenda.event.repeat
+msgid "Yearly"
+msgstr "سنويًا"
+
+#: code:models/event.py
+msgid "You are not invited to this event."
+msgstr "لستَ مدعوًا إلى هذا الحدث."
+
+#: view:agenda.event_form
+msgid "https://"
+msgstr "https://"
+
+#: code:models/event.py
+msgid "now"
+msgstr "الآن"
+
+#: code:models/event.py
+msgid "repeats"
+msgstr "يتكرر"
+
+#: code:models/event.py
+#, python-brace-format
+msgid "{event} begins {when}"
+msgstr "يبدأ {event} {when}"
+
+#: code:models/event.py
+#, python-brace-format
+msgid "{event} ends before it begins."
+msgstr "ينتهي {event} قبل أن يبدأ."
+
+#: code:models/event.py
+#, python-brace-format
+msgid "{names} are busy then."
+msgstr "{names} مشغولون في ذلك الوقت."
+
+#: code:models/event.py
+#, python-brace-format
+msgid "{name} is busy then."
+msgstr "{name} مشغول في ذلك الوقت."
+
+#: code:models/attendee.py
+#, python-brace-format
+msgid "{who} accepted {event}"
+msgstr "قبل {who} الدعوة إلى {event}"
+
+#: code:models/attendee.py
+#, python-brace-format
+msgid "{who} declined {event}"
+msgstr "اعتذر {who} عن {event}"
+
+#: code:models/attendee.py
+#, python-brace-format
+msgid "{who} invited you: {event}"
+msgstr "دعاك {who}: {event}"
+
+#: code:models/attendee.py
+#, python-brace-format
+msgid "{who} may come to {event}"
+msgstr "قد يحضر {who} {event}"
+

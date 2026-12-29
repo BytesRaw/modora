@@ -4,6 +4,7 @@
  * stays in the input, the arrow keys move the active row, Enter picks it, Escape closes the
  * list and puts the text back. `TagInput` adds coloured tags with it. */
 
+import { t } from "@modora/i18n";
 import * as RadixPopover from "@radix-ui/react-popover";
 import {
   type ComponentType,
@@ -297,7 +298,7 @@ export const Combobox = forwardRef<HTMLInputElement, ComboboxProps>(function Com
             })}
             {loading && !rows.length ? (
               <li className="md-option md-option-loading" role="presentation">
-                Searching…
+                {t("Searching…")}
               </li>
             ) : null}
           </ul>
@@ -326,7 +327,7 @@ export function TagInput({ tags, onAdd, onRemove, readOnly, disabled, label, pla
           {...rest}
           label={label}
           value=""
-          placeholder={placeholder ?? "Add…"}
+          placeholder={placeholder ?? t("Add…")}
           clearOnSelect
           className="md-chip-combobox"
           onSelect={(option) => option && onAdd(option)}

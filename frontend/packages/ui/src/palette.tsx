@@ -3,6 +3,7 @@
  * input; the arrow keys move the active row, Enter picks it (with Ctrl or ⌘: in a new tab),
  * Escape or the close button closes. What it finds is up to the caller, which follows the text. */
 
+import { t } from "@modora/i18n";
 import * as RadixDialog from "@radix-ui/react-dialog";
 import { Fragment, type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { highlight } from "./combobox";
@@ -34,7 +35,7 @@ export interface CommandPaletteProps {
   empty?: ReactNode;
 }
 
-export function CommandPalette({ open, onOpenChange, label, placeholder, text, onTextChange, items, onSelect, empty = "Nothing found" }: CommandPaletteProps) {
+export function CommandPalette({ open, onOpenChange, label, placeholder, text, onTextChange, items, onSelect, empty = t("Nothing found") }: CommandPaletteProps) {
   useOpenSheet(usePhone() && open, () => onOpenChange(false));
   return (
     <RadixDialog.Root open={open} onOpenChange={onOpenChange}>
@@ -94,9 +95,9 @@ function Search({ label, placeholder, text, onTextChange, items, onSelect, empty
         />
         {/* the Escape key on keyboards; a cross to tap on touch screens */}
         <kbd className="md-kbd" aria-hidden="true">
-          Esc
+          {t("Esc")}
         </kbd>
-        <button type="button" className="md-palette-close" aria-label="Close" title="Close" onClick={onClose}>
+        <button type="button" className="md-palette-close" aria-label={t("Close")} title={t("Close")} onClick={onClose}>
           <CloseIcon />
         </button>
       </div>

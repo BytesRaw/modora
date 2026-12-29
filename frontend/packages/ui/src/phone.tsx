@@ -5,6 +5,7 @@
  * `useAboveKeyboard`, which keeps the bar at the bottom over the keyboard.
  */
 
+import { t } from "@modora/i18n";
 import { type ReactNode, useEffect, useState } from "react";
 import { Button } from "./button";
 import { cx } from "./cx";
@@ -21,9 +22,9 @@ export interface PhoneTrailProps {
 
 export function PhoneTrail({ title, back, children }: PhoneTrailProps) {
   return (
-    <nav className="md-breadcrumbs md-phone-trail" aria-label="Breadcrumbs">
+    <nav className="md-breadcrumbs md-phone-trail" aria-label={t("Breadcrumbs")}>
       {back ? (
-        <button type="button" className="md-icon-button md-back" aria-label={`Back to ${back.label}`} onClick={back.onClick}>
+        <button type="button" className="md-icon-button md-back" aria-label={t("Back to {label}", { label: back.label })} onClick={back.onClick}>
           <ChevronLeftIcon />
         </button>
       ) : null}
@@ -42,7 +43,7 @@ export interface ActionSheetProps {
 }
 
 /** Buttons in a sheet from the bottom, one a line. Pressing any of them closes it. */
-export function ActionSheet({ title = "More actions", trigger, entries = [], children }: ActionSheetProps) {
+export function ActionSheet({ title = t("More actions"), trigger, entries = [], children }: ActionSheetProps) {
   const [open, setOpen] = useState(false);
   return (
     <Dialog variant="bottom" className="md-action-sheet" title={title} trigger={trigger} open={open} onOpenChange={setOpen}>

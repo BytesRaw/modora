@@ -28,6 +28,7 @@ from modora import __version__
 from modora.http.errors import BadRequest, NotFound, PreconditionFailed
 from modora.http.responses import RawJSON, dumps
 from modora.orm.models import MAGIC_FIELDS
+from modora.tools.i18n import _
 
 __all__ = [
     "DEFAULT_LIMIT",
@@ -59,9 +60,9 @@ def _int(params: Mapping[str, str], name: str, default: int, maximum: int | None
     try:
         value = int(raw)
     except ValueError:
-        raise BadRequest(f"{name} must be an integer") from None
+        raise BadRequest(_("{value} must be an integer", value=name)) from None
     if value < 0 or (maximum is not None and value > maximum):
-        raise BadRequest(f"{name} must be between 0 and {maximum}")
+        raise BadRequest(_("{value} must be between 0 and {maximum}", value=name, maximum=maximum))
     return value
 
 
@@ -72,7 +73,13 @@ def _fields(model: Any, params: Mapping[str, str]) -> list[str] | None:
     names = [name.strip() for name in raw.split(",") if name.strip()]
     unknown = [name for name in names if name not in model._fields]
     if unknown:
-        raise BadRequest(f"unknown field(s) of {model._name}: {', '.join(unknown)}")
+        raise BadRequest(
+            _(
+                "unknown field(s) of {model}: {unknown}",
+                model=model._name,
+                unknown=", ".join(unknown),
+            )
+        )
     return names
 
 
@@ -85,9 +92,9 @@ def _domain(params: Mapping[str, str]) -> list[Any]:
     try:
         domain = fast_json.loads(raw)
     except (fast_json.JSONDecodeError, UnicodeDecodeError):
-        raise BadRequest("domain must be a JSON list") from None
+        raise BadRequest(_("domain must be a JSON list")) from None
     if not isinstance(domain, list):
-        raise BadRequest("domain must be a JSON list")
+        raise BadRequest(_("domain must be a JSON list"))
     return domain
 
 
@@ -137,7 +144,9 @@ def _check_match(record: Any, if_match: str | None) -> None:
         return
     version = record._versions(lock=True).get(record.id)
     if version is None:
-        raise BadRequest(f"{record._name} does not log its changes: If-Match cannot be checked")
+        raise BadRequest(
+            _("{record} does not log its changes: If-Match cannot be checked", record=record._name)
+        )
     if _tag(version) not in [tag.strip() for tag in if_match.split(",")]:
         raise PreconditionFailed()
 
@@ -159,7 +168,7 @@ def _values(body: Any) -> list[dict[str, Any]]:
         return [body]
     if isinstance(body, list) and body and all(isinstance(item, dict) for item in body):
         return body
-    raise BadRequest("the body must be a JSON object or a list of objects")
+    raise BadRequest(_("the body must be a JSON object or a list of objects"))
 
 
 def create_records(env: Any, model: str, body: Any) -> tuple[Any, list[int]]:
@@ -180,7 +189,7 @@ def update_record(
     """Write ``body``; with ``if_match`` only when the record is still that version."""
     records = _model(env, model)
     if not isinstance(body, dict):
-        raise BadRequest("the body must be a JSON object")
+        raise BadRequest(_("the body must be a JSON object"))
     record = records.browse(record_id)
     if not record.exists():
         raise NotFound(f"{model} {record_id} not found")

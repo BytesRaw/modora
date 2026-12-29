@@ -1,10 +1,13 @@
 # SPDX-License-Identifier: Apache-2.0
 """P25.3: one runner serves the jobs of many databases, in fair turns, and unloads idle ones."""
 
+import gc
+import os
 import threading
 import time
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from datetime import timedelta
+from pathlib import Path
 
 import pytest
 import sqlalchemy as sa
@@ -71,6 +74,19 @@ def _queue(url, count=1, **options):
 def _states(url, ids):
     with _env(url) as env:
         return env["sys.job"].browse(ids).mapped("state")
+
+
+def _open_files(urls):
+    """The files of these SQLite databases that this process has open (Linux)."""
+    folder = Path("/proc/self/fd")
+    names = [database_name(url) or "" for url in urls]
+    found = []
+    for link in folder.iterdir() if folder.is_dir() else ():
+        with suppress(OSError):  # the one of the listing itself
+            target = os.readlink(link)
+            if any(name in target for name in names):
+                found.append(target)
+    return found
 
 
 @contextmanager
@@ -167,12 +183,10 @@ def test_maintenance_leaves_nothing_behind(urls):
         _until(lambda: not any(runner.registries.peek(url) for url in urls))
         asked = _queue(urls[0])
         _until(lambda: _states(urls[0], asked) == ["done"])
-        time.sleep(0.5)
         registry = runner.registries.peek(urls[0])
-        assert registry is not None  # somebody works with it
-        assert (
-            "Connections in pool: 0" in registry.database.engine.pool.status()
-        )  # but its connections are closed
+        assert registry is not None  # somebody works with it, but its connections get closed
+        _until(lambda: "Connections in pool: 0" in registry.database.engine.pool.status())
+        assert runner.registries.peek(urls[0]) is registry
 
 
 def test_only_so_many_are_loaded_at_a_time(urls, monkeypatch):
@@ -191,6 +205,22 @@ def test_only_so_many_are_loaded_at_a_time(urls, monkeypatch):
     with _serving(urls, concurrency=1, idle=3600):
         _until(lambda: all(set(_states(u, i)) == {"done"} for u, i in ids.items()))
     assert max(most) == 2
+
+
+def test_a_runner_that_stopped_has_no_connection_left(urls, db_kind):
+    """Windows cannot delete a file that is open, and PostgreSQL counts connections."""
+    if db_kind == "pg":
+        pytest.skip("read from the open files")
+    gc.collect()  # what other tests left
+    assert not _open_files(urls)
+    ids = {url: _queue(url, 2) for url in urls}
+    gc.disable()
+    try:
+        with _serving(urls, concurrency=2):
+            _until(lambda: all(set(_states(u, i)) == {"done"} for u, i in ids.items()))
+        assert not _open_files(urls)
+    finally:
+        gc.enable()
 
 
 def test_waiting_asks_little(urls, monkeypatch):

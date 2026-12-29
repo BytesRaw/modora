@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 /** The list view interpreter: TanStack Table columns, virtualized rows, groups. */
 
+import { locale, plural, rich, t } from "@modora/i18n";
 import { type Access, type Action, type ArchNode, type BatchAction, call, type Fields, type OnAction, type RecordAction, runMessage, runRecordAction, screen, useKept, useKeptScroll, useSession, useShellSlots, today } from "@modora/core";
 import { evalFlag, type Scope } from "@modora/expr";
 import { formatNumber, normalize } from "@modora/fields";
@@ -194,7 +195,7 @@ function Records(props: ListViewProps & { columns: ArchNode[]; allColumns: ArchN
           <span className="md-select-cell">
             <Checkbox
               round
-              aria-label="Select all"
+              aria-label={t("Select all")}
               checked={records.length > 0 && selected.size === records.length}
               indeterminate={selected.size > 0 && selected.size < records.length}
               onChange={(checked) => setSelected(checked ? new Set(records.map((r) => r.id)) : new Set())}
@@ -205,7 +206,7 @@ function Records(props: ListViewProps & { columns: ArchNode[]; allColumns: ArchN
           <span className="md-select-cell" onClick={(e) => e.stopPropagation()}>
             <Checkbox
               round
-              aria-label={`Select ${row.original.display_name ?? row.original.id}`}
+              aria-label={t("Select {id}", { id: row.original.display_name ?? row.original.id })}
               checked={selected.has(row.original.id)}
               onChange={(checked) => {
                 const next = new Set(selected);
@@ -231,7 +232,7 @@ function Records(props: ListViewProps & { columns: ArchNode[]; allColumns: ArchN
                 className="md-th"
                 disabled={!sortable}
                 aria-sort={direction === "asc" ? "ascending" : direction === "desc" ? "descending" : undefined}
-                onClick={() => setOrder(direction === "asc" ? `${name} desc` : name)}
+                onClick={() => setOrder(direction === "asc" ? t("{name} desc", { name }) : name)}
               >
                 {node.attrs.string ?? fields[name]?.string}
                 {direction ? <Arrow size={14} /> : null}
@@ -301,7 +302,7 @@ function Records(props: ListViewProps & { columns: ArchNode[]; allColumns: ArchN
       const result = await run(ids);
       setSelected(new Set());
       if (result && typeof result === "object" && "type" in result) props.onAction?.(result as Action);
-      else toast.show({ message: `${label}: ${ids.length === 1 ? "1 record" : `${ids.length.toLocaleString()} records`}`, tone: "success" });
+      else toast.show({ message: `${label}: ${plural(ids.length, "1 record", "{count} records")}`, tone: "success" });
     } catch (err) {
       toast.show({ message: err instanceof Error ? err.message : String(err), tone: "danger" });
     } finally {
@@ -343,25 +344,25 @@ function Records(props: ListViewProps & { columns: ArchNode[]; allColumns: ArchN
     });
   }
   if (writable && fields.active?.store && !fields.active.readonly) {
-    const archive = (active: boolean) => () => onSelected(active ? "Restored" : "Archived", (ids) => call(model, "write", { ids, args: [{ active }], context }));
+    const archive = (active: boolean) => () => onSelected(active ? t("Restored") : t("Archived"), (ids) => call(model, "write", { ids, args: [{ active }], context }));
     if (batch.length) batch.push({ type: "separator" });
-    batch.push({ label: "Archive", icon: ArchiveIcon, onSelect: archive(false) }, { label: "Restore", icon: RefreshIcon, onSelect: archive(true) });
+    batch.push({ label: t("Archive"), icon: ArchiveIcon, onSelect: archive(false) }, { label: t("Restore"), icon: RefreshIcon, onSelect: archive(true) });
   }
 
   const removeSelected = async () => {
     const ids = [...selected];
-    const what = ids.length === 1 ? "this record" : `${ids.length} records`;
+    
     const deleted = await confirm({
-      title: `Delete ${what}?`,
-      message: "This cannot be undone.",
-      confirmLabel: "Delete",
+      title: plural(ids.length, "Delete 1 record?", "Delete {count} records?"),
+      message: t("This cannot be undone."),
+      confirmLabel: t("Delete"),
       tone: "danger",
       action: () => call(model, "unlink", { ids, context }),
     });
     if (!deleted) return;
     setSelected(new Set());
     client.invalidateQueries({ queryKey: ["records", model] });
-    toast.show({ message: ids.length === 1 ? "Record deleted" : `${ids.length} records deleted`, tone: "success" });
+    toast.show({ message: plural(ids.length, "1 record deleted", "{count} records deleted"), tone: "success" });
   };
 
   if (query.error) return <div className="md-error" role="alert">{String((query.error as Error).message)}</div>;
@@ -399,13 +400,13 @@ function Records(props: ListViewProps & { columns: ArchNode[]; allColumns: ArchN
       <>
         {createPortal(
           <div className="md-phone-choosing">
-            <button type="button" className="md-icon-button md-back" aria-label="Clear the selection" onClick={stopChoosing}>
+            <button type="button" className="md-icon-button md-back" aria-label={t("Clear the selection")} onClick={stopChoosing}>
               <ChevronLeftIcon />
             </button>
-            <strong role="status">{selected.size} selected</strong>
+            <strong role="status">{t("{count} selected", { count: selected.size })}</strong>
             {length > selected.size ? (
-              <Button variant="link" aria-label={`Select all ${length}`} onClick={selectAll}>
-                All {length >= MAX_SELECTED ? MAX_SELECTED.toLocaleString() : length.toLocaleString()}
+              <Button variant="link" aria-label={t("Select all {count}", { count: length })} onClick={selectAll}>
+                {rich("All {count}", { count: length >= MAX_SELECTED ? MAX_SELECTED.toLocaleString(locale()) : length.toLocaleString(locale()) })}
               </Button>
             ) : null}
           </div>,
@@ -413,21 +414,21 @@ function Records(props: ListViewProps & { columns: ArchNode[]; allColumns: ArchN
         )}
         {selected.size
           ? createPortal(
-              <div className="md-phone-actions" role="toolbar" aria-label="Selection">
+              <div className="md-phone-actions" role="toolbar" aria-label={t("Selection")}>
                 <ActionSheet
                   trigger={
-                    <button type="button" className="md-icon-button" aria-label="More actions" disabled={running}>
+                    <button type="button" className="md-icon-button" aria-label={t("More actions")} disabled={running}>
                       <MoreIcon />
                     </button>
                   }
                   entries={[
                     ...batch.filter((entry) => entry !== main),
-                    ...(deletable ? [{ label: "Delete", icon: TrashIcon, danger: true, onSelect: () => void removeSelected() }] : []),
+                    ...(deletable ? [{ label: t("Delete"), icon: TrashIcon, danger: true, onSelect: () => void removeSelected() }] : []),
                   ]}
                 />
                 {editable ? (
                   <Button variant={main ? "quiet" : "primary"} disabled={running} onClick={() => setBulk(true)}>
-                    Edit
+                    {t("Edit")}
                   </Button>
                 ) : null}
                 {main ? (
@@ -454,7 +455,7 @@ function Records(props: ListViewProps & { columns: ArchNode[]; allColumns: ArchN
     <div className="md-list">
       {phoneSelection}
       {props.nested ? null : phone && props.pagerTarget ? (
-        createPortal(<span className="md-count">{query.data ? `${length.toLocaleString()}${length >= MAX_SELECTED ? "+" : ""} ${length === 1 ? "record" : "records"}` : ""}</span>, props.pagerTarget)
+        createPortal(<span className="md-count">{query.data ? plural(length, "1 record", "{count} records", length >= MAX_SELECTED ? { count: `${length.toLocaleString(locale())}+` } : undefined) : ""}</span>, props.pagerTarget)
       ) : props.pagerTarget ? (
         createPortal(pager, props.pagerTarget)
       ) : (
@@ -464,43 +465,43 @@ function Records(props: ListViewProps & { columns: ArchNode[]; allColumns: ArchN
         <SortSheet columns={columns} fields={fields} order={order} onChange={setOrder} onClose={() => setSorting(false)} />
       ) : null}
       {selected.size > 0 && !onBar ? (
-        <div className="md-selection-bar md-glass md-capsule" role="toolbar" aria-label="Selection">
-          <span className="md-selection-count">{selected.size} selected</span>
+        <div className="md-selection-bar md-glass md-capsule" role="toolbar" aria-label={t("Selection")}>
+          <span className="md-selection-count">{t("{count} selected", { count: selected.size })}</span>
           {props.pick ? (
             <Button variant="primary" onClick={() => props.pick?.onPick([...selected])}>
-              Select {selected.size}
+              {t("Select {count}", { count: selected.size })}
             </Button>
           ) : (
             <>
               {selected.size === records.length && length > records.length ? (
                 <Button variant="link" className="md-select-all" onClick={selectAll}>
-                  Select all {length >= MAX_SELECTED ? `${MAX_SELECTED.toLocaleString()}` : length.toLocaleString()}
+                  {rich("Select all {count}", { count: length >= MAX_SELECTED ? `${MAX_SELECTED.toLocaleString(locale())}` : length.toLocaleString(locale()) })}
                 </Button>
               ) : null}
               {editable ? (
                 <Button variant="quiet" icon={PencilIcon} disabled={running} onClick={() => setBulk(true)}>
-                  Edit
+                  {t("Edit")}
                 </Button>
               ) : null}
               {batch.length ? (
                 <Menu
-                  label="Actions"
+                  label={t("Actions")}
                   entries={batch}
                   trigger={
                     <Button variant="quiet" icon={MoreIcon} loading={running}>
-                      Actions
+                      {t("Actions")}
                     </Button>
                   }
                 />
               ) : null}
               {deletable ? (
                 <Button variant="danger" icon={TrashIcon} onClick={removeSelected}>
-                  Delete
+                  {t("Delete")}
                 </Button>
               ) : null}
             </>
           )}
-          <button type="button" className="md-icon-button" aria-label="Clear the selection" title="Clear the selection" onClick={() => setSelected(new Set())}>
+          <button type="button" className="md-icon-button" aria-label={t("Clear the selection")} title={t("Clear the selection")} onClick={() => setSelected(new Set())}>
             <CloseIcon />
           </button>
         </div>
@@ -530,7 +531,7 @@ function Records(props: ListViewProps & { columns: ArchNode[]; allColumns: ArchN
                 {group.headers.map((header) => (
                   <th key={header.id}>{flexRender(header.column.columnDef.header, header.getContext())}</th>
                 ))}
-                {buttons.length ? <th className="md-row-actions" aria-label="Actions" /> : null}
+                {buttons.length ? <th className="md-row-actions" aria-label={t("Actions")} /> : null}
                 {inPlace ? <th className="md-row-open" /> : null}
               </tr>
             ))}
@@ -591,7 +592,7 @@ function Records(props: ListViewProps & { columns: ArchNode[]; allColumns: ArchN
                   ) : null}
                   {inPlace ? (
                     <td className="md-row-open" onClick={(event) => event.stopPropagation()}>
-                      <button type="button" className="md-icon-button" aria-label={`Open ${row.original.display_name ?? row.original.id}`} title="Open" onClick={() => onOpen(row.original.id, records.map((r) => r.id))}>
+                      <button type="button" className="md-icon-button" aria-label={t("Open {id}", { id: row.original.display_name ?? row.original.id })} title={t("Open")} onClick={() => onOpen(row.original.id, records.map((r) => r.id))}>
                         <ExternalIcon size={18} />
                       </button>
                     </td>
@@ -605,7 +606,7 @@ function Records(props: ListViewProps & { columns: ArchNode[]; allColumns: ArchN
             {!query.isLoading && records.length === 0 && !newRow ? (
               <tr>
                 <td colSpan={columns.length + 1 + (inPlace ? 1 : 0) + (buttons.length ? 1 : 0)} className="md-empty">
-                  No records
+                  {t("No records")}
                 </td>
               </tr>
             ) : null}
@@ -641,21 +642,21 @@ function SortSheet({ columns, fields, order, onChange, onClose }: { columns: Arc
   const [by = "", way = "asc"] = (order ?? "").split(",")[0].trim().split(/\s+/);
   const sortable = columns.filter((node) => fields[node.attrs.name]?.sortable && node.attrs.widget !== "handle");
   return (
-    <Dialog open onOpenChange={(open) => !open && onClose()} variant="bottom" title="Sort">
+    <Dialog open onOpenChange={(open) => !open && onClose()} variant="bottom" title={t("Sort")}>
       <SegmentedControl
-        label="Direction"
+        label={t("Direction")}
         value={way.toLowerCase()}
         options={[
-          { value: "asc", label: "Ascending" },
-          { value: "desc", label: "Descending" },
+          { value: "asc", label: t("Ascending") },
+          { value: "desc", label: t("Descending") },
         ]}
-        onChange={(next) => by && onChange(next === "desc" ? `${by} desc` : by)}
+        onChange={(next) => by && onChange(next === "desc" ? t("{by} desc", { by }) : by)}
       />
-      <div className="md-choice-list" role="radiogroup" aria-label="Sort by">
+      <div className="md-choice-list" role="radiogroup" aria-label={t("Sort by")}>
         {sortable.map((node) => {
           const name = node.attrs.name as string;
           return (
-            <button key={name} type="button" role="radio" aria-checked={name === by} className="md-sort-choice" onClick={() => onChange(way.toLowerCase() === "desc" ? `${name} desc` : name)}>
+            <button key={name} type="button" role="radio" aria-checked={name === by} className="md-sort-choice" onClick={() => onChange(way.toLowerCase() === "desc" ? t("{name} desc", { name }) : name)}>
               {node.attrs.string ?? fields[name]?.string}
               {name === by ? <CheckIcon size={18} /> : null}
             </button>
@@ -681,13 +682,13 @@ export function Pager({ offset, limit, length, onChange }: { offset: number; lim
     onChange(first - 1, Math.min(last - first + 1, 10000));
   };
   return (
-    <div className="md-pager" aria-label="Pager" role="group">
+    <div className="md-pager" aria-label={t("Pager")} role="group">
       {length === 0 ? (
         <span className="md-pager-range">0</span>
       ) : editing ? (
         <input
           className="md-pager-input"
-          aria-label="Records shown"
+          aria-label={t("Records shown")}
           autoFocus
           value={draft}
           onChange={(event) => setDraft(event.target.value)}
@@ -701,7 +702,7 @@ export function Pager({ offset, limit, length, onChange }: { offset: number; lim
         <button
           type="button"
           className="md-pager-range"
-          aria-label={`Records ${range} of ${length}: change`}
+          aria-label={t("Records {range} of {count}: change", { range, count: length })}
           onClick={() => {
             setDraft(range);
             setEditing(true);
@@ -711,10 +712,10 @@ export function Pager({ offset, limit, length, onChange }: { offset: number; lim
         </button>
       )}
       {length > 0 ? <span className="md-pager-total">/ {length}</span> : null}
-      <button type="button" className="md-icon-button md-pager-step" aria-label="Previous page" disabled={offset === 0} onClick={() => onChange(Math.max(0, offset - limit), limit)}>
+      <button type="button" className="md-icon-button md-pager-step" aria-label={t("Previous page")} disabled={offset === 0} onClick={() => onChange(Math.max(0, offset - limit), limit)}>
         <ChevronLeftIcon />
       </button>
-      <button type="button" className="md-icon-button md-pager-step" aria-label="Next page" disabled={offset + limit >= length} onClick={() => onChange(offset + limit, limit)}>
+      <button type="button" className="md-icon-button md-pager-step" aria-label={t("Next page")} disabled={offset + limit >= length} onClick={() => onChange(offset + limit, limit)}>
         <ChevronRightIcon />
       </button>
     </div>
@@ -737,7 +738,7 @@ function Groups(props: ListViewProps & { columns: ArchNode[]; allColumns: ArchNo
   const frame = useRef<HTMLDivElement>(null);
   useKeptScroll("group-scroll", level === 0 && Boolean(query.data), () => frame.current?.closest<HTMLElement>(".md-main") ?? null, JSON.stringify([domain, groupBy]));
   if (query.error) return <div className="md-error" role="alert">{String((query.error as Error).message)}</div>;
-  if (query.isLoading) return <Skeleton lines={level ? 2 : 5} label="Loading groups" className="md-groups-loading" />;
+  if (query.isLoading) return <Skeleton lines={level ? 2 : 5} label={t("Loading groups")} className="md-groups-loading" />;
   return (
     <div className="md-groups" ref={frame}>
       {(query.data?.groups ?? []).map((group, index) => {
@@ -756,7 +757,7 @@ function Groups(props: ListViewProps & { columns: ArchNode[]; allColumns: ArchNo
                 <ChevronRightIcon size={16} />
               </span>
               <span className="md-group-label">{groupLabel(fields, spec, group[spec])}</span>
-              <span className="md-group-count" aria-label={`${group.__count} records`}>
+              <span className="md-group-count" aria-label={t("{count} records", { count: group.__count })}>
                 {group.__count}
               </span>
               {totals(columns).map((total) => (

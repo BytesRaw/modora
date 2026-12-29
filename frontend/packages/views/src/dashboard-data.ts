@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 /** The periods of a dashboard's numbers and tiles, in the user's time. */
 
+import { locale } from "@modora/i18n";
 import { toServerDatetime } from "@modora/fields";
 
 export type Unit = "day" | "week" | "month" | "quarter" | "year";
@@ -43,7 +44,7 @@ export function bound(day: string, type: string): string {
 /** "1 – 22 Nov": what a number is compared with. */
 export function spanLabel([from, until]: Span): string {
   const last = days(local(until), -1);
-  const format = new Intl.DateTimeFormat(undefined, { day: "numeric", month: "short" });
+  const format = new Intl.DateTimeFormat(locale(), { day: "numeric", month: "short" });
   return iso(last) === from ? format.format(last) : format.formatRange(local(from), last);
 }
 

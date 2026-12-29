@@ -8,6 +8,7 @@
   "types": "src/index.ts",
   "dependencies": {
     "@modora/expr": "workspace:*",
+    "@modora/i18n": "workspace:*",
     "@tanstack/react-query": "5.108.4"
   },
   "peerDependencies": {

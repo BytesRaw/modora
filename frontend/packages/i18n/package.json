@@ -1,0 +1,12 @@
+{
+  "name": "@modora/i18n",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "license": "Apache-2.0",
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "peerDependencies": {
+    "react": "^19.2.0"
+  }
+}

@@ -22,7 +22,7 @@ import logging
 from collections.abc import Iterable, Iterator, Mapping, Sequence
 from typing import Any
 
-from modora import ui, view
+from modora import _, _for, ui, view
 from modora.addons.base.models.sys_automation import check_condition
 from modora.addons.studio import operations as ops
 from modora.addons.studio.actions import action_values, links, protected
@@ -45,7 +45,7 @@ MAX_OPERATIONS = 1000
 def check_studio(env: Environment) -> None:
     """Raise unless the user may customize screens."""
     if not env.su and not env.user.has_group(GROUP):
-        raise AccessError("You are not allowed to customize screens.")
+        raise AccessError(_("You are not allowed to customize screens."))
 
 
 def _placed(arch: Node, place: str = "") -> Iterator[tuple[ops.Item, Node]]:
@@ -137,7 +137,9 @@ class _Maker:
                 found is None or found._name != "sys.view"
                 or (found.model, found.type, found.mode) != (comodel, type_, "primary")
             ):  # fmt: skip
-                raise ValidationError(f"there is no {type_} view {name} of these lines")
+                raise ValidationError(
+                    _("there is no {type} view {value} of these lines", type=type_, value=name)
+                )
 
     def model_at(self, arch: Node, place: str | None) -> str:
         """The model of the view at ``place`` (:mod:`~modora.addons.studio.operations`)."""
@@ -158,7 +160,7 @@ class _Maker:
     def _target(self, model: str, name: Any) -> str:
         field = self.env.registry[model]._fields.get(name)
         if field is None or field.type not in ("one2many", "many2many"):
-            raise ValidationError(f"{model} has no lines {name!r}")
+            raise ValidationError(_("{model} has no lines {value!r}", model=model, value=name))
         return field.comodel_name  # type: ignore[attr-defined]
 
     def own(self, arch: Node, item: ops.Item, type_: str) -> Node | None:
@@ -166,7 +168,7 @@ class _Maker:
         nothing when it holds one already."""
         node = _find(arch, item)
         if node is None:
-            raise ValidationError(f"there is no {item.get('name')} on the view any more")
+            raise ValidationError(_("there is no {get} on the view any more", get=item.get("name")))
         if any(child.tag == type_ for child in node.children):
             return None
         views, comodel = self.env["sys.view"], self.comodel(arch, item)
@@ -187,7 +189,7 @@ def _refuse_new(broken: list[dict[str, Any]], known: Iterable[dict[str, Any]]) -
     before = [b["operation"] for b in known]
     for one in broken:
         if one["operation"] not in before:
-            raise ValidationError(f"This change does not fit: {one['reason']}")
+            raise ValidationError(_("This change does not fit: {one}", one=one["reason"]))
 
 
 class StudioCustomization(models.Model):
@@ -242,9 +244,9 @@ class StudioCustomization(models.Model):
     def _primary(self, model: str, view_type: str, view_id: int | None = None) -> Any:
         """The primary view the client shows (as superuser), empty when it is generated."""
         if model not in self.env.registry:
-            raise MissingError(f"Unknown model {model}.")
+            raise MissingError(_("Unknown model {model}.", model=model))
         if view_type not in ops.ADDABLE:
-            raise UserError(f"The studio does not change {view_type} views.")
+            raise UserError(_("The studio does not change {view_type} views.", view_type=view_type))
         views = self.env["sys.view"].sudo()
         domain: list[Any] = [("model", "=", model), ("type", "=", view_type),
                              ("mode", "=", "primary")]  # fmt: skip
@@ -252,7 +254,7 @@ class StudioCustomization(models.Model):
             domain.append(("id", "=", view_id))
         found = views.search(domain, limit=1)
         if view_id and not found:
-            raise MissingError("This view does not exist any more.")
+            raise MissingError(_("This view does not exist any more."))
         return found
 
     @api.model
@@ -313,7 +315,7 @@ class StudioCustomization(models.Model):
         ``version`` is the one the editor started from. Returns what :meth:`load` does."""
         self._check_studio()
         if not changes:
-            raise ValidationError("There is nothing to change.")
+            raise ValidationError(_("There is nothing to change."))
         primary = self._primary(model, view_type, view_id)
         row = self._locked(primary, version)
         merged = self._merged(model, view_type, primary, row, changes)
@@ -330,7 +332,7 @@ class StudioCustomization(models.Model):
     ) -> list[dict[str, Any]]:  # fmt: skip
         """The operations of ``row`` and then ``changes`` (checked)."""
         if not isinstance(changes, list):
-            raise ValidationError("Changes are a list of operations.")
+            raise ValidationError(_("Changes are a list of operations."))
         original = self._original(model, view_type, primary)
         shown = {ops.key_of(item) for item, _node in _placed(original)}
         before = row.operations or []
@@ -339,7 +341,7 @@ class StudioCustomization(models.Model):
         if any(known.get(name) != made for name, made in protected(merged).items()):
             self._check_may_run()
         if len(merged) > MAX_OPERATIONS:
-            raise UserError("This screen has too many changes. Go back to the original first.")
+            raise UserError(_("This screen has too many changes. Go back to the original first."))
         return merged
 
     @api.private
@@ -376,7 +378,7 @@ class StudioCustomization(models.Model):
         """Buttons that change records work with the rights of whoever presses them, or with
         every right: who may make actions on records makes them."""
         if not self.env.su and not self.env["sys.action"]._access_info("create")[0]:
-            raise AccessError("Only those who may make actions add buttons that change records.")
+            raise AccessError(_("Only those who may make actions add buttons that change records."))
 
     @api.model
     @api.readonly
@@ -388,7 +390,7 @@ class StudioCustomization(models.Model):
         records, ``may_run`` whether the user may make buttons that change records."""
         self._check_studio()
         if model not in self.env.registry:
-            raise MissingError(f"Unknown model {model}.")
+            raise MissingError(_("Unknown model {model}.", model=model))
         cls = self.env.registry[model]
         groups = self.env["auth.group"].sudo().search([], order="name")
         actions = self.env["sys.action"].sudo().search_read(
@@ -425,7 +427,7 @@ class StudioCustomization(models.Model):
         actions) and the views to choose from (``[external id, name]``)."""
         self._check_studio()
         if model not in self.env.registry:
-            raise MissingError(f"Unknown model {model}.")
+            raise MissingError(_("Unknown model {model}.", model=model))
         stored = self.env["sys.view"].sudo()
         names = {id_: name for name, id_ in stored._by_external_id().items()}
         ids = {name: id_ for id_, name in names.items()}
@@ -454,10 +456,10 @@ class StudioCustomization(models.Model):
         self._check_studio()
         cls = self.env.registry.models.get(model)
         if cls is None or not getattr(cls, "_custom_fields", False):
-            raise UserError("New fields cannot be added to these records.")
+            raise UserError(_("New fields cannot be added to these records."))
         unknown = set(values) - {"string", "field_type", "selection", "relation", "help"}
         if unknown or not str(values.get("string") or "").strip():
-            raise ValidationError("A new field needs a label.")
+            raise ValidationError(_("A new field needs a label."))
         custom = self.env["sys.custom_field"].sudo()
         base = custom._name_for(str(values["string"]))
         name, number = base, 1
@@ -478,7 +480,7 @@ class StudioCustomization(models.Model):
         row = self._locked(primary, version)
         previous = row.version_id.previous_id
         if not previous:
-            raise UserError("There is nothing to undo.")
+            raise UserError(_("There is nothing to undo."))
         known = protected(row.operations or [])
         if any(known.get(name) != made
                for name, made in protected(previous.operations or []).items()):  # fmt: skip
@@ -521,7 +523,7 @@ class StudioCustomization(models.Model):
         row = self._of(primary)
         if (row.version or 0) != version:
             raise ConflictError(
-                "Somebody else changed this screen meanwhile. Reload it to go on from there."
+                _("Somebody else changed this screen meanwhile. Reload it to go on from there.")
             )
         return row
 
@@ -653,7 +655,9 @@ class StudioCustomization(models.Model):
         self.env["mail.inbox"]._notify(
             {"user_id": user.id, "kind": "message", "res_model": row._name, "res_id": row.id,
              "record_name": row.title,
-             "summary": f"Some changes to a screen no longer fit and are off: {row.title}"}
+             "summary": _for(
+                 user.lang, "Some changes to a screen no longer fit and are off: {title}",
+                 title=row.title)}
             for row in self for user in users
         )  # fmt: skip
 

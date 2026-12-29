@@ -6,6 +6,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from modora import _
 from modora.addons.ai.tools import AiTool
 from modora.exceptions import UserError
 from modora.orm import api, models
@@ -59,7 +60,7 @@ def read_room(env: Any, arguments: dict[str, Any]) -> Any:
     found = [room for room in rooms
              if name in (str(room["id"]), room["name"].casefold())]  # fmt: skip
     if not found:
-        raise UserError(f"No room {wanted!r} among those that can be read here.")
+        raise UserError(_("No room {wanted!r} among those that can be read here.", wanted=wanted))
     room = found[0]
     limit = min(max(int(arguments.get("limit") or 50), 1), MAX_MESSAGES)
     after = arguments.get("after")

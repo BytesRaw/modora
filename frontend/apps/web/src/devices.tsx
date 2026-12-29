@@ -2,6 +2,7 @@
 /** The profile's *Notifications on your devices*: this device on or off, what is sent and how
  * much of it is said, and the list of devices. Each choice counts at once. */
 
+import { t } from "@modora/i18n";
 import { call, updatePreferences, useSession } from "@modora/core";
 import { Button, Checkbox, Field, Select } from "@modora/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -9,8 +10,8 @@ import { useState } from "react";
 import { DEVICES, type Devices, loadDevices, pushSupport, turnOff, turnOn, whereHeldBack, whyDenied } from "./push";
 
 const WHY_NOT = {
-  install: "On iPhone and iPad, notifications need the installed app: open your browser's share menu, choose \"Add to Home Screen\", then open Modora from there.",
-  none: "This browser cannot be told of news while Modora is closed.",
+  install: t("On iPhone and iPad, notifications need the installed app: open your browser's share menu, choose \"Add to Home Screen\", then open Modora from there."),
+  none: t("This browser cannot be told of news while Modora is closed."),
 };
 
 export function DevicesSection() {
@@ -41,28 +42,28 @@ export function DevicesSection() {
     void run(() => updatePreferences(values as never));
   };
   return (
-    <section className="md-prefs md-prefs-group" aria-label="Notifications on your devices">
-      <h3>Notifications on your devices</h3>
+    <section className="md-prefs md-prefs-group" aria-label={t("Notifications on your devices")}>
+      <h3>{t("Notifications on your devices")}</h3>
       <div className="md-security-row">
         <div>
-          <strong>This device</strong>
-          <p className="md-muted">{here ? "On: it tells you also while Modora is closed." : support === "ready" ? "Off: turn it on to hear of news while Modora is closed." : support === "denied" ? whyDenied() : WHY_NOT[support]}</p>
+          <strong>{t("This device")}</strong>
+          <p className="md-muted">{here ? t("On: it tells you also while Modora is closed.") : support === "ready" ? t("Off: turn it on to hear of news while Modora is closed.") : support === "denied" ? whyDenied() : WHY_NOT[support]}</p>
           {here && whereHeldBack() ? <p className="md-muted">{whereHeldBack()}</p> : null}
         </div>
         {here ? (
           <Button disabled={busy} onClick={() => run(turnOff)}>
-            Turn off
+            {t("Turn off")}
           </Button>
         ) : support === "ready" ? (
-          <Button disabled={busy} onClick={() => run(() => turnOn(session, found.key), "On. The first notification is on its way.")}>
-            Turn on
+          <Button disabled={busy} onClick={() => run(() => turnOn(session, found.key), t("On. The first notification is on its way."))}>
+            {t("Turn on")}
           </Button>
         ) : null}
       </div>
       {found.devices.length ? (
         <>
           <fieldset className="md-device-kinds">
-            <legend className="md-field-label">Tell me of</legend>
+            <legend className="md-field-label">{t("Tell me of")}</legend>
             {found.kinds.map((kind) => (
               <Checkbox
                 key={kind.name}
@@ -75,22 +76,22 @@ export function DevicesSection() {
               />
             ))}
           </fieldset>
-          <Field label="A notification says">
+          <Field label={t("A notification says")}>
             <Select value={found.text} options={found.texts} onChange={(text) => text && prefer({ text }, { push_text: text })} />
           </Field>
-          <p className="md-muted">None are sent in your quiet hours.</p>
-          <ul className="md-passkeys" aria-label="Devices">
+          <p className="md-muted">{t("None are sent in your quiet hours.")}</p>
+          <ul className="md-passkeys" aria-label={t("Devices")}>
             {found.devices.map((device) => (
               <li key={device.id}>
                 <span>
                   {device.name}
-                  {device.here ? <span className="md-muted"> · this device</span> : null}
+                  {device.here ? <span className="md-muted"> {t("· this device")}</span> : null}
                 </span>
-                <Button variant="link" disabled={busy} onClick={() => run(() => call("mail.device", "test", { ids: [device.id] }), `Sent to ${device.name}.`)}>
-                  Test
+                <Button variant="link" disabled={busy} onClick={() => run(() => call("mail.device", "test", { ids: [device.id] }), t("Sent to {device}.", { device: device.name }))}>
+                  {t("Test")}
                 </Button>
-                <Button variant="link" disabled={busy} onClick={() => run(device.here ? turnOff : () => call("mail.device", "unlink", { ids: [device.id] }), "Device removed.")}>
-                  Remove
+                <Button variant="link" disabled={busy} onClick={() => run(device.here ? turnOff : () => call("mail.device", "unlink", { ids: [device.id] }), t("Device removed."))}>
+                  {t("Remove")}
                 </Button>
               </li>
             ))}

@@ -393,12 +393,12 @@ def test_load_models_adds_the_chat_models_the_provider_lists(env, users, monkeyp
     assert new.kind == "openai" and new.context_window == 131072 and new.active
     assert new.company_ids == company and "set its prices" in new.note
     assert catalogue.provider_id == provider and catalogue.price_input == 0.75  # linked, kept
-    assert provider.last_test == ("Loaded 1 new models, linked 1 of the catalogue; 0 already "
-                                  "there; left out 1 that are not chat models.")  # fmt: skip
+    assert provider.last_test == ("New models: 1. Linked to the catalogue: 1. Already there: 0. "
+                                  "Left out, not chat models: 1.")  # fmt: skip
     # again: nothing new, nothing twice
     provider.action_load_models()
     assert len(provider.llm_ids) == 2
-    assert provider.last_test.startswith("Loaded 0 new models; 2 already there")
+    assert provider.last_test.startswith("New models: 0. Already there: 2.")
     # a test can use them now
     assert provider.llm_ids.filtered("active")[:1]
 

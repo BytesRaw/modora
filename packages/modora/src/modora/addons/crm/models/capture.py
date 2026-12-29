@@ -249,7 +249,7 @@ class CrmCaptureField(models.Model):
     @api.private
     def _shown(self) -> str:
         """How the page asks: ``text``, ``email``, ``tel``, ``long``, ``choice``, ``check``."""
-        known = {"email": "email", "phone": "tel", "message": "long"}
+        known = {"email": "email", "phone": "tel", "message": _("long")}
         if self.asks == "other":
             return "text" if self.kind == "choice" and not self._choices() else self.kind
         return known.get(self.asks, "text")

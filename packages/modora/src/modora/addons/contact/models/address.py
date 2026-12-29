@@ -7,7 +7,7 @@ from __future__ import annotations
 from collections import defaultdict
 from typing import Any
 
-from modora import ui, view
+from modora import _, ui, view
 from modora.addons.contact.models.checks import normalize_phone
 from modora.exceptions import ValidationError
 from modora.orm import api, fields, models
@@ -42,7 +42,13 @@ class AddressMixin(models.AbstractModel):
             state = record.state_id
             if state and state.country_id != record.country_id:
                 problems[record.id].append(
-                    f"{state.name} is not a state of {record.country_id.name or 'no country'}."
+                    _(
+                        "{state} is not a state of {country}.",
+                        state=state.name,
+                        country=record.country_id.name,
+                    )
+                    if record.country_id
+                    else _("{state} needs its country.", state=state.name)
                 )
         return problems
 

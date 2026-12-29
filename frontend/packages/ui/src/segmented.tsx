@@ -2,6 +2,7 @@
 /** A choice with a sliding pill: `SegmentedControl` (one value of a few, a radio group) and
  * `Tabs` (pages of one panel). Arrow keys, Home and End move the choice; the pill follows. */
 
+import { lineKey } from "@modora/i18n";
 import {
   type ComponentType,
   type KeyboardEvent,
@@ -71,6 +72,7 @@ export function moveIndex(key: string, index: number, items: { disabled?: boolea
   };
   const forward = vertical ? "ArrowDown" : "ArrowRight";
   const back = vertical ? "ArrowUp" : "ArrowLeft";
+  if (!vertical) key = lineKey(key);
   if (key === forward) return step(index, 1);
   if (key === back) return step(index, -1);
   if (key === "Home") return step(-1, 1);

@@ -26,6 +26,7 @@ from functools import partial
 from pathlib import Path
 from typing import Any
 
+from modora import _
 from modora.db import check_outside
 from modora.exceptions import UserError
 
@@ -38,7 +39,7 @@ def mail_folder(env: Any) -> Path:
     """Where the ``file`` transport writes emails of the current database."""
     registry = env.registry
     if registry.data_dir is None:
-        raise UserError("The file mail transport needs a data_dir.")
+        raise UserError(_("The file mail transport needs a data_dir."))
     return Path(registry.data_dir) / "mail" / registry.database.name
 
 
@@ -62,7 +63,9 @@ def mailer(env: Any) -> Callable[[EmailMessage], None]:
     if transport == "file":
         return partial(_write, mail_folder(env))
     if transport != "smtp":
-        raise UserError(f"Unknown mail transport {transport!r} (smtp, file or none).")
+        raise UserError(
+            _("Unknown mail transport {transport!r} (smtp, file or none).", transport=transport)
+        )
     host = config.get_param("mail.smtp_host") or "localhost"
     encryption = (config.get_param("mail.smtp_encryption") or "none").lower()
     default_port = {"ssl": 465, "starttls": 587}.get(encryption, 25)

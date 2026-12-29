@@ -2,6 +2,7 @@
 /** The Discuss app: the rooms, the conversation and what there is to know about it. A phone
  * shows one of them at a time. */
 
+import { t } from "@modora/i18n";
 import { type ScreenProps, useSession, useShellSlots } from "@modora/core";
 import { ChatIcon, ChevronLeftIcon, EmptyState, IconButton, InfoIcon, PhoneTrail, PinIcon, useMedia, usePhone } from "@modora/ui";
 import { useEffect, useState } from "react";
@@ -34,14 +35,14 @@ export default function DiscussScreen({ action, id, query, onOpen }: ScreenProps
   // once: going back to this address, or a reload, does not ask again
   useAskedToCall(room, query.get("call"), () => void navigate({ ...routeOf(window.location.pathname), replace: true }));
   const title = <h1 className="md-crumb-here">{room && phone ? room.name : action.name}</h1>;
-  const about = <IconButton icon={InfoIcon} label="About this conversation" pressed={details} onClick={() => setDetails(!details)} />;
+  const about = <IconButton icon={InfoIcon} label={t("About this conversation")} pressed={details} onClick={() => setDetails(!details)} />;
   const trail = narrow ? (
     <PhoneTrail title={room?.name ?? action.name} back={room ? { label: "all rooms", onClick: () => (details ? setDetails(false) : open(null)) } : undefined}>
       {room ? <CallButtons room={room} /> : null}
       {room ? about : null}
     </PhoneTrail>
   ) : (
-    <nav className="md-breadcrumbs" aria-label="Breadcrumbs">{title}</nav>
+    <nav className="md-breadcrumbs" aria-label={t("Breadcrumbs")}>{title}</nav>
   );
   return (
     <div className="md-discuss" data-room={room ? "" : undefined} data-details={room && details ? "" : undefined}>
@@ -51,7 +52,7 @@ export default function DiscussScreen({ action, id, query, onOpen }: ScreenProps
         <div className="md-discuss-room">
           {narrow ? null : (
             <header className="md-discuss-head">
-              {phone ? <IconButton icon={ChevronLeftIcon} label="All rooms" onClick={() => open(null)} /> : null}
+              {phone ? <IconButton icon={ChevronLeftIcon} label={t("All rooms")} onClick={() => open(null)} /> : null}
               <RoomTitle room={room} uid={session.uid} />
               <CallButtons room={room} />
               {about}
@@ -61,12 +62,12 @@ export default function DiscussScreen({ action, id, query, onOpen }: ScreenProps
         </div>
       ) : !phone && !rooms.isPending ? (
         <div className="md-discuss-room">
-          <EmptyState icon={ChatIcon} title={id !== null ? "You are not in this room" : "Pick a conversation"}>
-            {id !== null ? "It may be by invitation, or closed." : "Or search for a colleague to start one."}
+          <EmptyState icon={ChatIcon} title={id !== null ? t("You are not in this room") : t("Pick a conversation")}>
+            {id !== null ? t("It may be by invitation, or closed.") : t("Or search for a colleague to start one.")}
           </EmptyState>
         </div>
       ) : null}
-      {phone && id !== null && !room && !rooms.isPending ? <p className="md-rooms-none">You are not in this room.</p> : null}
+      {phone && id !== null && !room && !rooms.isPending ? <p className="md-rooms-none">{t("You are not in this room.")}</p> : null}
       {room && details ? (
         <RoomDetails
           key={room.id}
@@ -90,13 +91,13 @@ export default function DiscussScreen({ action, id, query, onOpen }: ScreenProps
 export function RoomTitle({ room, uid }: { room: Room; uid: number }) {
   const other = room.kind === "direct" && room.people.length === 2 ? room.people.find((person) => person.id !== uid) : null;
   const presence = usePresenceOf(other?.id);
-  const hint = other ? (presence === "online" ? "Online" : presence === "away" ? "Away" : "Offline") : room.description;
+  const hint = other ? (presence === "online" ? t("Online") : presence === "away" ? t("Away") : t("Offline")) : room.description;
   return (
     <div className="md-discuss-title">
       <RoomFace room={room} uid={uid} size={34} />
       <div>
         <strong>
-          {room.name} {room.pinned ? <PinIcon size={14} aria-label="Pinned" /> : null}
+          {room.name} {room.pinned ? <PinIcon size={14} aria-label={t("Pinned")} /> : null}
         </strong>
         {hint ? <small>{hint}</small> : null}
       </div>

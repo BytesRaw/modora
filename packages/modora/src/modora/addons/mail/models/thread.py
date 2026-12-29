@@ -27,6 +27,7 @@ from typing import Any
 
 import sqlalchemy as sa
 
+from modora import _, _for
 from modora.addons.mail.models.activity import ACTIVITY_STATES, activity_state
 from modora.addons.mail.models.message_change import change_values
 from modora.exceptions import AccessError, UserError
@@ -352,7 +353,7 @@ class MailThread(models.AbstractModel):
         users following the record.
         """
         if message_type not in ("comment", "note"):
-            raise UserError("Post a comment or a note.")
+            raise UserError(_("Post a comment or a note."))
         attachments = self.env["sys.attachment"].browse(list(attachment_ids or []))
         if attachments:
             self.check_access("read")  # before the files become the record's
@@ -464,7 +465,7 @@ class MailThread(models.AbstractModel):
             except AccessError:
                 continue
             items.append({**common, "user_id": user.id, "kind": "mention",
-                          "summary": f"{author_name} mentioned you"})  # fmt: skip
+                          "summary": _for(user.lang, "{author} mentioned you", author=author_name)})  # fmt: skip
         if message.message_type in ("comment", "note", "email"):
             contacts = (
                 su["mail.follower"]
@@ -475,7 +476,8 @@ class MailThread(models.AbstractModel):
                 users = su["auth.user"].search([("contact_id", "in", contacts.ids)])
                 items.extend(
                     {**common, "user_id": user.id, "kind": "message",
-                     "summary": f"{author_name} wrote on {message.record_name}",
+                     "summary": _for(user.lang, "{author} wrote on {record}", author=author_name,
+                                     record=message.record_name),
                      "emailed": user.contact_id.id in emailed}
                     for user in users
                 )  # fmt: skip
@@ -508,10 +510,10 @@ class MailThread(models.AbstractModel):
         self.check_access("write")
         files = self.env["sys.attachment"].browse([int(i) for i in attachment_ids]).exists()
         if not files:
-            raise UserError("Choose a file first.")
+            raise UserError(_("Choose a file first."))
         files._attach_to(self)
         if any((f.res_model, f.res_id) != (self._name, self.id) for f in files.sudo()):
-            raise UserError("Only files you uploaded can be added.")
+            raise UserError(_("Only files you uploaded can be added."))
         self._notify_thread("mail.thread/files", {})
         return True
 
@@ -526,11 +528,11 @@ class MailThread(models.AbstractModel):
              ("res_id", "=", self.id), ("res_field", "=", False)]
         )  # fmt: skip
         if not file:
-            raise UserError("This file is no longer here.")
+            raise UserError(_("This file is no longer here."))
         if not self._message_owner()(file.create_uid):
-            raise AccessError("Only who added a file, or an administrator, can delete it.")
+            raise AccessError(_("Only who added a file, or an administrator, can delete it."))
         if file._in_emails():
-            raise UserError("This file was sent by email and stays with its message.")
+            raise UserError(_("This file was sent by email and stays with its message."))
         file.unlink()
         self._notify_thread("mail.thread/files", {})
         return True
@@ -548,12 +550,12 @@ class MailThread(models.AbstractModel):
              ("res_id", "=", self.id), ("deleted_date", "=", False)]
         )  # fmt: skip
         if not message:
-            raise UserError("This message is no longer here.")
+            raise UserError(_("This message is no longer here."))
         may = self._message_owner()
         if message.message_type not in ("comment", "note") or message._emailed():
-            raise UserError("Emails and changes are part of the record's history and stay.")
+            raise UserError(_("Emails and changes are part of the record's history and stay."))
         if not may(message.author_id):
-            raise AccessError("Only its author, or an administrator, can delete a message.")
+            raise AccessError(_("Only its author, or an administrator, can delete a message."))
         files = message.attachment_ids
         # not the files another message shows too, nor those of others
         others = su["mail.message"].search(
@@ -642,7 +644,7 @@ class MailThread(models.AbstractModel):
         else:
             record = su["mail.template"].browse(template).exists()
         if not record or record._name != "mail.template":
-            raise UserError(f"Email template {template} not found.")
+            raise UserError(_("Email template {template} not found.", template=template))
         record.with_env(self.env).check_access("read")
         return [record.with_env(self.env)._post(rec).id for rec in self]
 
@@ -696,10 +698,18 @@ class MailThread(models.AbstractModel):
         ])  # fmt: skip
         changed = su[self._name].browse([record.id for record, _uid, _diffs in entries])
         changed._notify_thread("mail.message/new", {})
+        people = {
+            new
+            for _record, _uid, diffs in entries
+            for field, _old, new in diffs
+            if field.type == "many2one" and field.comodel_name == "auth.user" and new
+        }
+        langs = {user.id: user.lang for user in su["auth.user"].browse(sorted(people))}
         assigned = [
             {"user_id": new, "kind": "assignment", "author_id": uid, "res_model": self._name,
              "res_id": record.id, "record_name": record.display_name, "message_id": message_id,
-             "summary": f"{record.display_name} was assigned to you"}
+             "summary": _for(langs[new], "{record} was assigned to you",
+                             record=record.display_name)}
             for message_id, (record, uid, diffs) in zip(messages.ids, entries, strict=True)
             for field, _old, new in diffs
             if field.type == "many2one" and field.comodel_name == "auth.user" and new
@@ -784,7 +794,7 @@ class MailThread(models.AbstractModel):
         if not summary:
             summary = (kind_record.summary or kind_record.name) if kind_record else None
         if not summary:
-            raise UserError("An activity needs a summary or a kind.")
+            raise UserError(_("An activity needs a summary or a kind."))
         if not date_deadline:
             date_deadline = kind_record._deadline() if kind_record else fields.Date.today(self)
         values = [
@@ -812,7 +822,7 @@ class MailThread(models.AbstractModel):
         else:
             found = self.env(su=True)["mail.activity.kind"].browse(int(kind)).exists()
         if not found or found._name != "mail.activity.kind":
-            raise UserError(f"Activity kind {kind} not found.")
+            raise UserError(_("Activity kind {kind} not found.", kind=kind))
         return found
 
     # ------------------------------------------------------------ cadences
@@ -826,10 +836,12 @@ class MailThread(models.AbstractModel):
         self.check_access("read")
         found = resolve_cadence(self.env(su=True), cadence)
         if found.model != self._name:
-            raise UserError(f"Cadence {found.name} runs on {found.model} records.")
+            raise UserError(
+                _("Cadence {found} runs on {model} records.", found=found.name, model=found.model)
+            )
         steps = found._steps()
         if not steps:
-            raise UserError(f"Cadence {found.name} has no steps.")
+            raise UserError(_("Cadence {found} has no steps.", found=found.name))
         records = found._matching(self)
         running = set(found._open_activities(records.ids).mapped("res_id"))
         records = records.browse([i for i in records.ids if i not in running])
@@ -867,12 +879,14 @@ class MailThread(models.AbstractModel):
     def _cadence_log(self, cadence: Any, event: str) -> None:
         """Log a cadence event (started, finished, left, stopped) on the records, in one batch."""
         texts = {
-            "started": "Cadence started: {}",
-            "finished": "Cadence finished: {}",
-            "left": "Cadence stopped: {} (the record no longer matches it)",
-            "stopped": "Cadence stopped: {}",
+            "started": _("Cadence started: {name}", name=cadence.name),
+            "finished": _("Cadence finished: {name}", name=cadence.name),
+            "left": _(
+                "Cadence stopped: {name} (the record no longer matches it)", name=cadence.name
+            ),
+            "stopped": _("Cadence stopped: {name}", name=cadence.name),
         }
-        body = text_to_html(texts[event].format(cadence.name))
+        body = text_to_html(texts[event])
         self._message_log_many(dict.fromkeys(self.ids, body))
         self._notify_thread("mail.activity/changed", {})
 

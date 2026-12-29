@@ -2,6 +2,7 @@
 /** The part of calls that is always there: who is calling, the sound of the call this page is
  * in, and its window (loaded with the first call). It is outside the router, so changing
  * screens does not touch it. */
+import { t } from "@modora/i18n";
 import { call as rpc, isQuiet, useSession, useUnsaved } from "@modora/core";
 import { Avatar, Button, PhoneIcon, PhoneOffIcon, useToast, VideoIcon } from "@modora/ui";
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
@@ -36,7 +37,7 @@ export function CallLive({ onOpen }: { onOpen: (room: number) => void }) {
     <>
       <Sounds />
       {ringing.length ? (
-        <section className="md-rings" aria-label="Incoming calls">
+        <section className="md-rings" aria-label={t("Incoming calls")}>
           {ringing.map((room) => (
             <Ring key={(room.call as Call).id} room={room} call={room.call as Call} onOpen={onOpen} />
           ))}
@@ -59,7 +60,7 @@ function Sounds() {
   return (
     <>
       {Object.entries(call.people).map(([id, view]) => (view.audio ? <Sound key={id} track={view.audio} speaker={call.speaker} onSilent={setSilent} /> : null))}
-      {silent ? <p className="md-call-silent" role="alert">Press anywhere to hear the others.</p> : null}
+      {silent ? <p className="md-call-silent" role="alert">{t("Press anywhere to hear the others.")}</p> : null}
     </>
   );
 }
@@ -84,29 +85,29 @@ function Ring({ room, call, onOpen }: { room: Room; call: Call; onOpen: (room: n
     onOpen(room.id);
     start(room.id, session.uid, { video }).catch(failed);
   };
-  const caller = me?.by ?? call.by?.name ?? "Somebody";
+  const caller = me?.by ?? call.by?.name ?? t("Somebody");
   return (
-    <div className="md-ring md-glass md-glass-float" role="alertdialog" aria-label={`${caller} is calling you`}>
+    <div className="md-ring md-glass md-glass-float" role="alertdialog" aria-label={t("{caller} is calling you", { caller })}>
       <Avatar name={caller} size={48} />
       <div className="md-ring-text">
         <strong>{caller}</strong>
         <span>
-          {call.video ? "Video call" : "Call"}
-          {room.kind === "direct" && room.people.length < 3 ? "" : ` in ${room.name}`}
+          {call.video ? t("Video call") : t("Call")}
+          {room.kind === "direct" && room.people.length < 3 ? "" : t(" in {room}", { room: room.name })}
           {busy ? " · answering ends the call you are in" : ""}
         </span>
       </div>
       <div className="md-ring-actions">
         <Button variant="danger" icon={PhoneOffIcon} onClick={() => rpc("discuss.call", "decline", { ids: [call.id] }).catch(failed)}>
-          Decline
+          {t("Decline")}
         </Button>
         {canCall() ? (
           <>
             <Button icon={VideoIcon} onClick={() => answer(true)}>
-              With video
+              {t("With video")}
             </Button>
             <Button variant="primary" icon={PhoneIcon} onClick={() => answer(false)}>
-              Answer
+              {t("Answer")}
             </Button>
           </>
         ) : null}

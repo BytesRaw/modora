@@ -24,6 +24,7 @@ from urllib.parse import urlencode, urlsplit
 
 from starlette.responses import RedirectResponse
 
+from modora import _
 from modora.addons.base.controllers.session import (
     check_throttle,
     open_session,
@@ -77,7 +78,7 @@ class Account(Controller):
     @route("/web/session/password", type="json", auth="public", methods=["POST"], csrf=False)
     def password(self, token: str = "", password: str = "") -> dict[str, Any]:
         if not isinstance(password, str) or not password:
-            raise BadRequest("The password cannot be empty.")
+            raise BadRequest(_("The password cannot be empty."))
         root = root_env()
         try:
             user, _data = root["auth.token"]._consume(token, ["invite", "reset"])
@@ -136,10 +137,10 @@ class Account(Controller):
     def passkey_confirm(self, ticket: str = "", credential: Any = None) -> bool:
         """Prove again who is signed in (``/web/session/confirm``), with a passkey."""
         if request.session is None:
-            raise BadRequest("Only browser sessions are confirmed.")
+            raise BadRequest(_("Only browser sessions are confirmed."))
         root = root_env()
         if self._passkey_user(root, ticket, credential).id != request.uid:
-            raise Forbidden("This passkey belongs to somebody else.")
+            raise Forbidden(_("This passkey belongs to somebody else."))
         root["sys.session"].browse(request.session.id)._confirm()
         return True
 
@@ -179,7 +180,7 @@ class Account(Controller):
         except AccessError as exc:
             raise BadRequest(exc.message) from None
         if user.id != request.uid:
-            raise Forbidden("This challenge belongs to another user.")
+            raise Forbidden(_("This challenge belongs to another user."))
         try:
             if not isinstance(credential, dict):
                 raise WebAuthnError("no credential")
@@ -188,7 +189,7 @@ class Account(Controller):
                 origin=origin, rp_id=rp_id,
             )  # fmt: skip
         except (WebAuthnError, KeyError, TypeError) as exc:
-            raise BadRequest(f"The passkey could not be added: {exc}") from None
+            raise BadRequest(_("The passkey could not be added: {exc}", exc=exc)) from None
         passkey = root["auth.passkey"].create({
             "name": (name or "Passkey")[:100], "user_id": user.id,
             "credential_id": found.credential_id,

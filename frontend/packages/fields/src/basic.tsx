@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 /** Widgets of scalar fields, on the component library (`@modora/ui`). */
 
+import { t } from "@modora/i18n";
 import {
   Checkbox,
   DatePicker,
@@ -33,7 +34,7 @@ export function labelOf({ attrs, field, name }: Pick<FieldProps, "attrs" | "fiel
 /** A value shown read-only; in a form it lines up with the inputs of other fields. */
 function Text({ text, className, form = false }: { text: string; className?: string; form?: boolean }) {
   const classes = ["md-readout", form && "md-readout-field", !text && "md-readout-empty", className].filter(Boolean).join(" ");
-  return <span className={classes}>{text}</span>;
+  return <span className={classes} dir="auto">{text}</span>;
 }
 
 /** Commits on blur or Enter, so typing does not call onchange per key. */
@@ -56,10 +57,10 @@ function useDraft(value: string, commit: (text: string) => void, multiline = fal
 /** What a line of text is, by its widget: the keyboard a phone shows for it, and where a tap on
  * it leads. */
 const KINDS = {
-  email: { type: "email", keys: "email", icon: MailIcon, does: "Write to", href: (value: string) => `mailto:${value}` },
-  phone: { type: "tel", keys: "tel", icon: PhoneIcon, does: "Call", href: (value: string) => `tel:${value.replace(/[^\d+*#,;]/g, "")}` },
+  email: { type: "email", keys: "email", icon: MailIcon, does: t("Write to"), href: (value: string) => `mailto:${value}` },
+  phone: { type: "tel", keys: "tel", icon: PhoneIcon, does: t("Call"), href: (value: string) => `tel:${value.replace(/[^\d+*#,;]/g, "")}` },
   // only addresses of the web: a stored `javascript:` is text
-  url: { type: "text", keys: "url", icon: ExternalIcon, does: "Open", href: (value: string) => (/^https?:\/\//i.test(value) ? value : /^[a-z][a-z0-9+.-]*:(?!\d)/i.test(value) ? null : `https://${value}`) },
+  url: { type: "text", keys: "url", icon: ExternalIcon, does: t("Open"), href: (value: string) => (/^https?:\/\//i.test(value) ? value : /^[a-z][a-z0-9+.-]*:(?!\d)/i.test(value) ? null : `https://${value}`) },
 } as const;
 
 export function CharField(props: FieldProps) {
@@ -72,7 +73,7 @@ export function CharField(props: FieldProps) {
   if (readonly) {
     if (href) {
       return (
-        <a className={`md-readout md-readout-link${props.mode === "form" ? " md-readout-field" : ""}`} href={href} {...outside} onClick={(event) => event.stopPropagation()}>
+        <a dir="ltr" className={`md-readout md-readout-link${props.mode === "form" ? " md-readout-field" : ""}`} href={href} {...outside} onClick={(event) => event.stopPropagation()}>
           {value}
         </a>
       );
@@ -316,7 +317,7 @@ export function JsonField(props: FieldProps) {
       aria-label={labelOf(props)}
       rows={4}
       invalid={invalid}
-      error={bad ? "This is not valid JSON." : undefined}
+      error={bad ? t("This is not valid JSON.") : undefined}
       {...draft}
     />
   );

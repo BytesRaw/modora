@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 /** The call on the screen: over the page, or a small window beside the work. */
+import { rich, t } from "@modora/i18n";
 import { call as rpc, useSession } from "@modora/core";
 import {
   Avatar, Button, cx, Dialog, ExpandIcon, MicIcon, MicOffIcon, PhoneOffIcon, PlusIcon, ScreenIcon, SettingsIcon, ShrinkIcon, useOpenSheet, usePhone, VideoIcon, VideoOffIcon,
@@ -25,9 +26,9 @@ function Clock({ since }: { since: number }) {
 }
 
 function status(call: InCall): string {
-  if (call.phase === "joining" || !call.call) return "Connecting…";
-  if (call.call.people.some((person) => person.state === "ringing")) return "Ringing…";
-  return joined(call.call).length < 2 ? "Waiting for the others" : "";
+  if (call.phase === "joining" || !call.call) return t("Connecting…");
+  if (call.call.people.some((person) => person.state === "ringing")) return t("Ringing…");
+  return joined(call.call).length < 2 ? t("Waiting for the others") : "";
 }
 
 interface Shown {
@@ -47,7 +48,7 @@ function everybody(call: InCall, uid: number, name: string): Shown[] {
     .filter((person) => person.id !== uid && (person.state === "joined" || person.state === "ringing"))
     .map((person): Shown => {
       const view = call.people[person.id];
-      const note = person.state === "ringing" ? "Ringing…" : !view || view.link === "connecting" ? "Connecting…" : view.link === "lost" ? "Reconnecting…" : view.weak ? "Weak connection" : null;
+      const note = person.state === "ringing" ? t("Ringing…") : !view || view.link === "connecting" ? t("Connecting…") : view.link === "lost" ? t("Reconnecting…") : view.weak ? t("Weak connection") : null;
       return { id: person.id, name: person.name, mine: false, video: view?.camera && view.link !== "connecting" ? view.video : null, mic: view?.mic ?? true, note, weak: Boolean(view?.weak || view?.link === "lost") };
     });
   return [...others, me];
@@ -55,11 +56,11 @@ function everybody(call: InCall, uid: number, name: string): Shown[] {
 
 function Tile({ person, speaking }: { person: Shown; speaking: boolean }) {
   return (
-    <li className="md-call-tile" data-person={person.id} data-speaking={speaking || undefined} aria-label={`${person.mine ? "You" : person.name}${speaking ? ", speaking" : ""}`}>
-      {person.video ? <Picture track={person.video} mirrored={person.mine} label={person.mine ? "Your picture" : `Picture of ${person.name}`} /> : <Avatar name={person.name} size={84} />}
+    <li className="md-call-tile" data-person={person.id} data-speaking={speaking || undefined} aria-label={`${person.mine ? t("You") : person.name}${speaking ? ", speaking" : ""}`}>
+      {person.video ? <Picture track={person.video} mirrored={person.mine} label={person.mine ? t("Your picture") : t("Picture of {person}", { person: person.name })} /> : <Avatar name={person.name} size={84} />}
       <span className="md-call-name">
-        {person.mic ? null : <MicOffIcon size={15} aria-label="Microphone off" />}
-        <span>{person.mine ? "You" : person.name}</span>
+        {person.mic ? null : <MicOffIcon size={15} aria-label={t("Microphone off")} />}
+        <span>{person.mine ? t("You") : person.name}</span>
         {person.note ? (
           <em data-weak={person.weak || undefined}>
             {person.weak ? <WeakIcon size={14} /> : null}
@@ -82,7 +83,7 @@ export default function CallWindow() {
   useOpenSheet(Boolean(phone && large), () => resize("small"));
   if (!call) return null;
   const room = rooms.data?.find((known) => known.id === call.room);
-  const name = room?.name ?? "Call";
+  const name = room?.name ?? t("Call");
   const people = everybody(call, session.uid, session.name);
   const sharer = call.call?.sharing ?? null;
   const theirs = sharer !== null && sharer !== session.uid ? call.people[sharer]?.screen : null;
@@ -91,32 +92,32 @@ export default function CallWindow() {
   const state = text || (call.since ? <Clock since={call.since} /> : null);
   const buttons = (
     <>
-      <Round icon={call.mic ? MicIcon : MicOffIcon} label={call.mic ? "Turn the microphone off" : "Turn the microphone on"} off={!call.mic} onClick={() => void toggleMic()} />
-      <Round icon={call.camera ? VideoIcon : VideoOffIcon} label={call.camera ? "Turn the camera off" : "Turn the camera on"} off={!call.camera} onClick={() => void toggleCamera()} />
+      <Round icon={call.mic ? MicIcon : MicOffIcon} label={call.mic ? t("Turn the microphone off") : t("Turn the microphone on")} off={!call.mic} onClick={() => void toggleMic()} />
+      <Round icon={call.camera ? VideoIcon : VideoOffIcon} label={call.camera ? t("Turn the camera off") : t("Turn the camera on")} off={!call.camera} onClick={() => void toggleCamera()} />
     </>
   );
-  const hangUp = <Round icon={PhoneOffIcon} label="Hang up" tone="danger" onClick={() => void leave()} />;
+  const hangUp = <Round icon={PhoneOffIcon} label={t("Hang up")} tone="danger" onClick={() => void leave()} />;
   const notes = (
     <>
       {call.sharing ? (
         <div className="md-call-sharing" role="status">
           <ScreenIcon size={18} />
-          <span>The others see your screen</span>
+          <span>{t("The others see your screen")}</span>
           <Button size="sm" variant="danger" onClick={() => void stopSharing()}>
-            Stop sharing
+            {t("Stop sharing")}
           </Button>
         </div>
       ) : null}
       {call.offline ? (
         <div className="md-call-trouble" role="status">
-          <WeakIcon size={18} /> <span>No connection to the server. Trying again…</span>
+          <WeakIcon size={18} /> <span>{t("No connection to the server. Trying again…")}</span>
         </div>
       ) : null}
       {call.trouble ? (
         <div className="md-call-trouble" role="alert">
           <span>{call.trouble}</span>
           <Button size="sm" onClick={forgetTrouble}>
-            OK
+            {t("OK")}
           </Button>
         </div>
       ) : null}
@@ -134,18 +135,18 @@ export default function CallWindow() {
     const first = others.find((person) => call.speaking.includes(person.id) && person.video) ?? others.find((person) => person.video) ?? others[0];
     return (
       <Small name={name}>
-        {theirs ? <Picture track={theirs} className="md-call-screen" label={`Screen of ${sharerName}`} /> : first?.video ? <Picture track={first.video} label={`Picture of ${first.name}`} /> : null}
+        {theirs ? <Picture track={theirs} className="md-call-screen" label={t("Screen of {sharerName}", { sharerName })} /> : first?.video ? <Picture track={first.video} label={t("Picture of {first}", { first: first.name })} /> : null}
         <div className="md-call-small-head">
           {!theirs && !first?.video ? <Avatar name={first?.name ?? name} size={36} /> : null}
           <div>
             <strong>{name}</strong>
-            <small>{others.some((person) => person.weak) ? "Weak connection" : state}</small>
+            <small>{others.some((person) => person.weak) ? t("Weak connection") : state}</small>
           </div>
         </div>
         {notes}
         <div className="md-call-bar">
           {buttons}
-          <Round icon={ExpandIcon} label="Show the call large" onClick={() => resize("large")} />
+          <Round icon={ExpandIcon} label={t("Show the call large")} onClick={() => resize("large")} />
           {hangUp}
         </div>
         {dialogs}
@@ -160,33 +161,33 @@ export default function CallWindow() {
           <strong>{name}</strong>
           <small role="status">{state}</small>
         </div>
-        <Round icon={ShrinkIcon} label="Go on working, with the call in a small window" onClick={() => resize("small")} />
+        <Round icon={ShrinkIcon} label={t("Go on working, with the call in a small window")} onClick={() => resize("small")} />
       </header>
       {notes}
       {theirs ? (
         <div className="md-call-stage">
-          <Picture track={theirs} className="md-call-screen" label={`Screen of ${sharerName}`} />
-          <span className="md-call-name">{sharerName} shares their screen</span>
+          <Picture track={theirs} className="md-call-screen" label={t("Screen of {sharerName}", { sharerName })} />
+          <span className="md-call-name">{rich("{sharerName} shares their screen", { sharerName })}</span>
         </div>
       ) : null}
-      <ul className="md-call-people" data-count={people.length} data-strip={theirs ? "" : undefined} aria-label="People in the call">
+      <ul className="md-call-people" data-count={people.length} data-strip={theirs ? "" : undefined} aria-label={t("People in the call")}>
         {people.map((person) => (
           <Tile key={person.id} person={person} speaking={call.speaking.includes(person.id)} />
         ))}
       </ul>
-      <footer className="md-call-bar" role="toolbar" aria-label="Call">
+      <footer className="md-call-bar" role="toolbar" aria-label={t("Call")}>
         {buttons}
         {canShare() ? (
           <Round
             icon={ScreenIcon}
-            label={call.sharing ? "Stop sharing your screen" : sharer !== null ? `${sharerName ?? "Somebody"} is sharing already` : "Share your screen"}
+            label={call.sharing ? t("Stop sharing your screen") : sharer !== null ? t("{Somebody} is sharing already", { Somebody: sharerName ?? t("Somebody") }) : t("Share your screen")}
             tone={call.sharing ? "on" : undefined}
             disabled={!call.call || (sharer !== null && !call.sharing)}
             onClick={() => void (call.sharing ? stopSharing() : share())}
           />
         ) : null}
-        <Round icon={PlusIcon} label={full ? "The call is full" : "Add people"} disabled={full || !call.call} onClick={() => setAdding(true)} />
-        <Round icon={SettingsIcon} label="Microphone and camera" onClick={() => setDevices(true)} />
+        <Round icon={PlusIcon} label={full ? t("The call is full") : t("Add people")} disabled={full || !call.call} onClick={() => setAdding(true)} />
+        <Round icon={SettingsIcon} label={t("Microphone and camera")} onClick={() => setDevices(true)} />
         {hangUp}
       </footer>
       {dialogs}
@@ -234,16 +235,16 @@ function AddPeople({ call, onClose }: { call: InCall; onClose: () => void }) {
   const others = members.data?.members.filter((person) => !there.has(person.id));
   const ring = (id: number) => ringPeople([id]).then(onClose, (reason: unknown) => setError(errorText(reason)));
   return (
-    <Dialog open onOpenChange={(open) => !open && onClose()} title="Add people" size="sm">
+    <Dialog open onOpenChange={(open) => !open && onClose()} title={t("Add people")} size="sm">
       {error ? <p className="md-error" role="alert">{error}</p> : null}
-      {others && !others.length ? <p>Everybody of this conversation is in the call. Invite others into the room first.</p> : null}
+      {others && !others.length ? <p>{t("Everybody of this conversation is in the call. Invite others into the room first.")}</p> : null}
       <ul className={cx("md-call-add")}>
         {others?.map((person) => (
           <li key={person.id}>
             <Avatar name={person.name} size={30} />
             <span>{person.name}</span>
             <Button size="sm" onClick={() => void ring(person.id)}>
-              Ring
+              {t("Ring")}
             </Button>
           </li>
         ))}

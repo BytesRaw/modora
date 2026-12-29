@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 /** Display formats of field values. */
 
+import { locale, t } from "@modora/i18n";
 import type { FieldInfo } from "@modora/core";
 
-const locale = () => (typeof navigator !== "undefined" ? navigator.language : "en-US");
 
 /** A server datetime (UTC, `YYYY-MM-DDTHH:MM:SS` or with a space) as a Date. */
 export function parseDatetime(value: string): Date {
@@ -70,7 +70,7 @@ export function formatValue(field: FieldInfo, value: unknown): string {
     case "one2many":
     case "many2many":
       return Array.isArray(value)
-        ? `${value.filter((row) => row?.__state !== "removed").length} records`
+        ? t("{removed} records", { removed: value.filter((row) => row?.__state !== "removed").length })
         : "";
     case "json":
       return JSON.stringify(value);

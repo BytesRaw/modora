@@ -69,6 +69,7 @@ from modora.modules.discovery import ModuleError
 from modora.modules.loader import DatabaseNewer, DatabaseOutdated
 from modora.orm import SUPERUSER_ID, Environment
 from modora.orm.fields import Datetime
+from modora.tools.i18n import _
 from modora.tools.memory import FreeMemory
 
 if TYPE_CHECKING:
@@ -191,7 +192,13 @@ def perform(cr: Cursor, job_id: int) -> Any:
     kwargs = decode_value(env, values["kwargs"] or {})
     allowed = type(records)._job_methods
     if allowed is not None and values["method"] not in allowed:
-        raise AccessError(f"{records._name}.{values['method']} does not run as a job.")
+        raise AccessError(
+            _(
+                "{records}.{values} does not run as a job.",
+                records=records._name,
+                values=values["method"],
+            )
+        )
     result = getattr(records, values["method"])(*args, **kwargs)
     try:
         stored = encode_value(result)
@@ -624,7 +631,7 @@ class JobRunner:
                 thread.join(timeout=30)
             self._listeners.clear()
             for served in self._served.values():  # last: others may take what still runs from now
-                served.listener.close()
+                self._hang_up(served)
             self._served.clear()
             doorbell, self._doorbell = self._doorbell, None
             doorbell.close()
@@ -642,7 +649,7 @@ class JobRunner:
             with self._work:
                 served = self._served.pop(key)
             self._listeners.pop(served.name, None)
-            served.listener.close()
+            self._hang_up(served)
             if isinstance(served.target, str):
                 self.registries.discard(served.target)
             _logger.info("jobs of %s are no longer served", served.name)
@@ -655,6 +662,13 @@ class JobRunner:
             self._listeners[served.name] = listener
             with self._work:
                 self._served[key] = served
+
+    @staticmethod
+    def _hang_up(served: _Served) -> None:
+        """Stop listening to a database, and close the connection made for it."""
+        served.listener.close()
+        if isinstance(served.target, str):
+            served.listener.database.dispose()
 
     def _heard(self, served: _Served) -> bool:
         """Whether the database told of new jobs (nothing to look for while some are known)."""
@@ -722,6 +736,8 @@ class JobRunner:
         if now - self._last_recovery.get(served.name, -RECOVER_EVERY) < RECOVER_EVERY:
             return
         self._last_recovery[served.name] = now
+        with self._work:
+            served.running += 1  # nobody closes the connections meanwhile
         try:
             if self.recover(self.registry(served.target)):
                 served.look_at = 0.0
@@ -729,6 +745,10 @@ class JobRunner:
             pass
         except Exception:
             _logger.exception("looking for lost jobs of %s failed", served.name)
+        finally:
+            with self._work:
+                served.running -= 1
+                self._disconnect(served)
 
     def _unload(self, served: _Served) -> None:
         """Give back the memory and the connections of a database without work for long."""

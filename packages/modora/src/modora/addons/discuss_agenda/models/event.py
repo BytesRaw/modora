@@ -6,7 +6,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from modora import ui, view
+from modora import _, ui, view
 from modora.addons.discuss.models.room import MAX_PEOPLE
 from modora.exceptions import UserError
 from modora.orm import api, fields, models
@@ -46,12 +46,14 @@ class AgendaEventCall(models.Model):
         self.ensure_one()
         self.check_access("read")
         if not self.in_discuss or self.state != "confirmed":
-            raise UserError("This event has no call.")
+            raise UserError(_("This event has no call."))
         if self.env.uid not in self.sudo()._users().ids:
-            raise UserError("Only those who take part can join the call.")
+            raise UserError(_("Only those who take part can join the call."))
         room = self._call_room()
         if not room:
-            raise UserError(f"A call needs 2 to {MAX_PEOPLE} attendees who use Modora.")
+            raise UserError(
+                _("A call needs 2 to {MAX_PEOPLE} attendees who use Modora.", MAX_PEOPLE=MAX_PEOPLE)
+            )
         return {"type": "url", "url": f"/web/discuss/{room}?call=meet", "target": "self"}
 
     @api.private

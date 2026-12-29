@@ -3,6 +3,7 @@
  * §10). Lines are edited in place (`editable`) or in their form, added, removed and moved; all
  * of it stays in the form of the record, which saves its lines with itself. */
 
+import { plural, t } from "@modora/i18n";
 import { type Action, type ArchNode, call, type Fields, registry, today, useSession, useUserSetting } from "@modora/core";
 import { evalFlag, type Scope } from "@modora/expr";
 import { type FieldProps, formatValue, type LineParent, normalize, type Row, widgetFor } from "@modora/fields";
@@ -255,7 +256,7 @@ const NO_FIELDS: Fields = {};
 
 const stop = (event: SyntheticEvent) => event.stopPropagation();
 
-const SWITCH = { list: { label: "List", icon: ListIcon }, kanban: { label: "Board", icon: KanbanIcon } };
+const SWITCH = { list: { label: t("List"), icon: ListIcon }, kanban: { label: t("Board"), icon: KanbanIcon } };
 
 export function LinesField(props: FieldProps) {
   const { value, field, readonly, subviews, record, name, mode, context, models, attrs } = props;
@@ -265,14 +266,14 @@ export function LinesField(props: FieldProps) {
   const [opened, setOpened] = useState<Row | null>(null);
   const toast = useToast();
   // how the user looks at these lines, in every record
-  const [chosen, choose] = useUserSetting<string | null>(`lines.${record.model}.${name}`, null);
+  const [chosen, choose] = useUserSetting<string | null>(`lines.${record.model}.${name}`, null); // not shown
   const phone = useMedia("(max-width: 600px)");
   const columnsFrom = subviews.list ?? views[0];
   const form = useMemo(() => subviews.form ?? (columnsFrom ? formOfColumns(columnsFrom) : NO_FORM), [subviews.form, columnsFrom]);
   if (mode !== "form") return <span className="md-readout">{formatValue(field, value)}</span>;
   // cards read better than a table on a phone: the board, or the columns of the list as cards
   const view = phone ? (views.find((one) => one.tag === "kanban") ?? views[0]) : (views.find((one) => one.tag === chosen) ?? views[0]);
-  if (!view) return <span className="md-readout md-readout-field">{lines.count} records</span>;
+  if (!view) return <span className="md-readout md-readout-field">{plural(lines.count, "1 record", "{count} records")}</span>;
 
   const label = String(attrs.string ?? field.string ?? name);
   const inPlace = view.tag === "list" && Boolean(view.attrs.editable) && !phone;
@@ -301,7 +302,7 @@ export function LinesField(props: FieldProps) {
   const columns = fieldNodes(view).filter((one) => lines.fields[one.attrs.name] && one.attrs.widget !== "handle" && !evalFlag(one.attrs.column_invisible, record.scope));
   const buttons = view.tag === "list" ? rowButtons(view) : [];
   const buttonsOf = (row: Row) => <RowButtons nodes={buttons} scope={lines.scope(row)} {...lineButton(row, lines, props)} />;
-  const buttonColumn: Column<Row> = { key: "__buttons", header: <span className="md-visually-hidden">Actions</span>, align: "end", cell: buttonsOf };
+  const buttonColumn: Column<Row> = { key: "__buttons", header: <span className="md-visually-hidden">{t("Actions")}</span>, align: "end", cell: buttonsOf };
   const common = {
     label,
     rows: lines.rows ?? [],
@@ -315,7 +316,7 @@ export function LinesField(props: FieldProps) {
     // edited in place: the form is worth a button when it is another than the list's columns
     onOpen: inPlace && !subviews.form ? undefined : setOpened,
     onAdd: may("create") ? (inPlace ? lines.add : () => setOpened(lines.blank())) : undefined,
-    addLabel: "Add a line",
+    addLabel: t("Add a line"),
   };
   const cell = (column: ArchNode, row: Row, editable = false) => <LineCell node={column} row={row} lines={lines} field={props} editable={editable} />;
   const headerOf = (column: ArchNode) => column.attrs.string ?? lines.fields[column.attrs.name].string;
@@ -340,7 +341,7 @@ export function LinesField(props: FieldProps) {
           {views.length > 1 && !phone ? (
             <SegmentedControl
               size="sm"
-              label={`View of ${label}`}
+              label={t("View of {label}", { label })}
               value={view.tag}
               options={views.map((one) => ({ value: one.tag, iconOnly: true, ...SWITCH[one.tag as keyof typeof SWITCH] }))}
               onChange={(tag) => choose(tag === views[0].tag ? null : tag)}
@@ -353,7 +354,7 @@ export function LinesField(props: FieldProps) {
           {lines.error}
         </div>
       ) : lines.rows === null ? (
-        <Skeleton lines={8} label="Loading lines" />
+        <Skeleton lines={8} label={t("Loading lines")} />
       ) : view.tag === "kanban" ? (
         <RecordCards<Row>
           {...common}

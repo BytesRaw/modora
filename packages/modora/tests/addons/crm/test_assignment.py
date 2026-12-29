@@ -113,7 +113,8 @@ def test_sharing_out_rests_without_a_rule(env, rule):
     assert crons._schedule_due() == 0
     assert cron.nextcall > fields.Datetime.now() + timedelta(minutes=50)
     rule.active = True
-    assert crons._schedule_due() == 1
+    # also when the clock moves on while it is asked
+    assert crons._schedule_due(cron.nextcall) == 1
 
 
 def test_the_button_assigns_what_the_user_may_change(env, rule, people):

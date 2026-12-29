@@ -2,6 +2,7 @@
 /** *Arrange menus* (ARCHITECTURE §6.6): the apps and their menus as a tree, to rename, move,
  * hide and add to. A draft until *Save*; then every user has these menus. */
 
+import { lineKey, plural, rich, t } from "@modora/i18n";
 import { call, type Fields } from "@modora/core";
 import {
   Button,
@@ -87,12 +88,12 @@ function Editor({ loaded, onLoaded }: { loaded: Loaded; onLoaded: (loaded: Loade
     }
   };
   const original = async () => {
-    const sure = await confirm({ title: "Back to the original?", message: "Every menu of a module is again as the module has it. Menus made here stay.", confirmLabel: "Back to the original", tone: "danger" });
+    const sure = await confirm({ title: t("Back to the original?"), message: t("Every menu of a module is again as the module has it. Menus made here stay."), confirmLabel: t("Back to the original"), tone: "danger" });
     if (sure) await send({ restore: loaded.menus.filter((one) => one.changed).map((one) => one.id) }, "The menus are as their modules have them");
   };
 
   const rows = (parent: number | null) => (
-    <ul className="md-menu-tree" aria-label={parent === null ? "Apps" : `Menus of ${pathOf(parent)}`}>
+    <ul className="md-menu-tree" aria-label={parent === null ? t("Apps") : t("Menus of {parent}", { parent: pathOf(parent) })}>
       {childrenOf(menus, parent).map((one) => {
         const whereOn = (event: DragEvent<HTMLElement>): Place | null => {
           if (dragged === null) return null;
@@ -129,7 +130,7 @@ function Editor({ loaded, onLoaded }: { loaded: Loaded; onLoaded: (loaded: Loade
                 const where = whereOn(event);
                 if (!where || dragged === null) return;
                 event.preventDefault();
-                act(place(menus, dragged, one.id, where), "Moved");
+                act(place(menus, dragged, one.id, where), t("Moved"));
                 setDragged(null);
                 setOver(null);
               }}
@@ -142,12 +143,12 @@ function Editor({ loaded, onLoaded }: { loaded: Loaded; onLoaded: (loaded: Loade
                 aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown Alt+ArrowLeft Alt+ArrowRight"
                 onClick={() => setChosen(one.id)}
                 onKeyDown={(event: KeyboardEvent) => {
-                  const key = event.altKey ? KEYS[event.key] : undefined;
+                  const key = event.altKey ? KEYS[lineKey(event.key)] : undefined;
                   if (!key) return;
                   event.preventDefault();
                   const next = stepMenu(menus, one.id, key);
                   if (!next) return;
-                  act(next, `${one.name} moved ${key}`);
+                  act(next, t("{menu} moved", { menu: one.name }));
                   // it is somewhere else in the page now: the keyboard stays with it
                   requestAnimationFrame(() => tree.current?.querySelector<HTMLElement>(`[data-menu="${one.id}"]`)?.focus());
                 }}
@@ -155,8 +156,8 @@ function Editor({ loaded, onLoaded }: { loaded: Loaded; onLoaded: (loaded: Loade
                 <GripIcon size={14} />
                 <span>{one.name}</span>
               </button>
-              {one.hidden ? <span className="md-studio-mark">Hidden</span> : null}
-              {one.group_ids.length ? <span className="md-studio-mark">Some groups</span> : null}
+              {one.hidden ? <span className="md-studio-mark">{t("Hidden")}</span> : null}
+              {one.group_ids.length ? <span className="md-studio-mark">{t("Some groups")}</span> : null}
             </div>
             {childrenOf(menus, one.id).length ? rows(one.id) : null}
           </li>
@@ -167,55 +168,55 @@ function Editor({ loaded, onLoaded }: { loaded: Loaded; onLoaded: (loaded: Loade
 
   return (
     <div className="md-studio">
-      <div className="md-studio-top md-glass md-capsule" role="toolbar" aria-label="Menus">
-        <strong>Arrange menus</strong>
-        <span className="md-studio-count" role="status">{unsaved ? `${unsaved} unsaved ${unsaved === 1 ? "change" : "changes"}` : "For everyone"}</span>
-        <Button variant="quiet" icon={PlusIcon} onClick={() => setAdding(true)}>New menu…</Button>
-        <Button variant="quiet" icon={UndoIcon} disabled={!unsaved || busy} onClick={() => { setHistory(history.slice(0, -1)); setSaid("Undone"); }}>Undo</Button>
-        {loaded.menus.some((one) => one.changed) ? <Button variant="quiet" disabled={busy || unsaved > 0} onClick={() => void original()}>Back to the original</Button> : null}
-        <Button variant="primary" loading={busy} disabled={!unsaved} onClick={() => void send(menuChanges(loaded.menus, menus), "Saved: everyone has these menus")}>Save</Button>
+      <div className="md-studio-top md-glass md-capsule" role="toolbar" aria-label={t("Menus")}>
+        <strong>{t("Arrange menus")}</strong>
+        <span className="md-studio-count" role="status">{unsaved ? plural(unsaved, "1 unsaved change", "{count} unsaved changes") : t("For everyone")}</span>
+        <Button variant="quiet" icon={PlusIcon} onClick={() => setAdding(true)}>{t("New menu…")}</Button>
+        <Button variant="quiet" icon={UndoIcon} disabled={!unsaved || busy} onClick={() => { setHistory(history.slice(0, -1)); setSaid(t("Undone")); }}>{t("Undo")}</Button>
+        {loaded.menus.some((one) => one.changed) ? <Button variant="quiet" disabled={busy || unsaved > 0} onClick={() => void original()}>{t("Back to the original")}</Button> : null}
+        <Button variant="primary" loading={busy} disabled={!unsaved} onClick={() => void send(menuChanges(loaded.menus, menus), "Saved: everyone has these menus")}>{t("Save")}</Button>
       </div>
       <p className="md-visually-hidden" role="status">{said}</p>
       {notice ? <div className="md-error" role="alert">{notice}</div> : null}
       <div className="md-studio-body">
-        <div ref={tree} className="md-studio-canvas" role="region" aria-label="The menus">{rows(null)}</div>
-        <aside className="md-studio-panel md-glass" aria-label="The chosen menu">
+        <div ref={tree} className="md-studio-canvas" role="region" aria-label={t("The menus")}>{rows(null)}</div>
+        <aside className="md-studio-panel md-glass" aria-label={t("The chosen menu")}>
           {menu ? (
-            <section className="md-studio-settings" aria-label={`${menu.name} settings`}>
+            <section className="md-studio-settings" aria-label={t("{menu} settings", { menu: menu.name })}>
               <h2>{menu.name}</h2>
-              <p className="md-field-hint">{menu.opens ? `Opens ${menu.opens}` : "Holds other menus"}</p>
-              <NameInput key={menu.id} value={menu.name} onSave={(name) => change(menu.id, { name }, "Renamed")} />
-              <Labelled label="Under">
+              <p className="md-field-hint">{menu.opens ? t("Opens {opens}", { opens: menu.opens }) : t("Holds other menus")}</p>
+              <NameInput key={menu.id} value={menu.name} onSave={(name) => change(menu.id, { name }, t("Renamed"))} />
+              <Labelled label={t("Under")}>
                 <Select
                   value={menu.parent_id === null ? null : String(menu.parent_id)}
-                  placeholder="Nothing: it is an app"
+                  placeholder={t("Nothing: it is an app")}
                   options={menus.filter((one) => !isBelow(menus, one.id, menu.id)).map((one) => ({ value: String(one.id), label: pathOf(one.id) })).sort((a, b) => a.label.localeCompare(b.label))}
-                  onChange={(value) => act(place(menus, menu.id, value === null ? null : Number(value), "inside"), "Moved")}
+                  onChange={(value) => act(place(menus, menu.id, value === null ? null : Number(value), "inside"), t("Moved"))}
                 />
               </Labelled>
-              <Switch label="Hidden" checked={menu.hidden} onChange={(hidden) => change(menu.id, { hidden }, hidden ? "Hidden" : "Shown")} />
-              <Labelled label="Only for" hint="Empty: for everyone. This hides the menu, not the records.">
+              <Switch label={t("Hidden")} checked={menu.hidden} onChange={(hidden) => change(menu.id, { hidden }, hidden ? t("Hidden") : t("Shown"))} />
+              <Labelled label={t("Only for")} hint={t("Empty: for everyone. This hides the menu, not the records.")}>
                 <TagInput
-                  label="Only for"
+                  label={t("Only for")}
                   tags={menu.group_ids.map((id) => ({ key: id, label: loaded.groups.find(([one]) => one === id)?.[1] ?? String(id) }))}
                   load={async (typed) => loaded.groups.filter(([id, name]) => !menu.group_ids.includes(id) && name.toLowerCase().includes(typed.trim().toLowerCase())).map(([key, label]) => ({ key, label }))}
-                  onAdd={(option) => change(menu.id, { group_ids: [...menu.group_ids, Number(option.key)] }, "Groups changed")}
-                  onRemove={(key) => change(menu.id, { group_ids: menu.group_ids.filter((id) => id !== key) }, "Groups changed")}
+                  onAdd={(option) => change(menu.id, { group_ids: [...menu.group_ids, Number(option.key)] }, t("Groups changed"))}
+                  onRemove={(key) => change(menu.id, { group_ids: menu.group_ids.filter((id) => id !== key) }, t("Groups changed"))}
                 />
               </Labelled>
               <div className="md-studio-actions">
-                <Button size="sm" disabled={!stepMenu(menus, menu.id, "up")} onClick={() => act(stepMenu(menus, menu.id, "up"), "Moved up")}>Move up</Button>
-                <Button size="sm" disabled={!stepMenu(menus, menu.id, "down")} onClick={() => act(stepMenu(menus, menu.id, "down"), "Moved down")}>Move down</Button>
-                {menu.changed && !menu.made ? <Button size="sm" onClick={() => act(restored(menus, menu.id), "As its module has it")}>As its module has it</Button> : null}
+                <Button size="sm" disabled={!stepMenu(menus, menu.id, "up")} onClick={() => act(stepMenu(menus, menu.id, "up"), t("Moved up"))}>{t("Move up")}</Button>
+                <Button size="sm" disabled={!stepMenu(menus, menu.id, "down")} onClick={() => act(stepMenu(menus, menu.id, "down"), t("Moved down"))}>{t("Move down")}</Button>
+                {menu.changed && !menu.made ? <Button size="sm" onClick={() => act(restored(menus, menu.id), t("As its module has it"))}>{t("As its module has it")}</Button> : null}
                 {menu.made && !childrenOf(menus, menu.id).length ? (
-                  <Button size="sm" variant="danger" onClick={() => { act(menus.filter((one) => one.id !== menu.id), `${menu.name} deleted`); setChosen(null); }}>Delete</Button>
+                  <Button size="sm" variant="danger" onClick={() => { act(menus.filter((one) => one.id !== menu.id), t("{menu} deleted", { menu: menu.name })); setChosen(null); }}>{t("Delete")}</Button>
                 ) : null}
               </div>
             </section>
           ) : (
             <>
-              <h2>Menus</h2>
-              <p className="md-field-hint">Press a menu to change it. Drag it to its place, or use Alt with the arrow keys.</p>
+              <h2>{t("Menus")}</h2>
+              <p className="md-field-hint">{t("Press a menu to change it. Drag it to its place, or use Alt with the arrow keys.")}</p>
             </>
           )}
         </aside>
@@ -230,7 +231,7 @@ function Editor({ loaded, onLoaded }: { loaded: Loaded; onLoaded: (loaded: Loade
             const id = Math.min(0, ...menus.map((one) => one.id)) - 1;
             const sequence = Math.max(0, ...childrenOf(menus, parent_id).map((one) => one.sequence)) + 10;
             const state = { name: made.name, parent_id, sequence, hidden: false, group_ids: [] };
-            act([...menus, { id, ...state, ...made, made: true, changed: false, original: state }], `${made.name} added`);
+            act([...menus, { id, ...state, ...made, made: true, changed: false, original: state }], t("{made} added", { made: made.name }));
             setChosen(id);
             setAdding(false);
           }}
@@ -246,7 +247,7 @@ function NameInput({ value, onSave }: { value: string; onSave: (value: string) =
   useEffect(() => setText(value), [value]);
   const save = () => (text.trim() ? text.trim() !== value && onSave(text.trim()) : setText(value));
   return (
-    <Labelled label="Name">
+    <Labelled label={t("Name")}>
       <TextInput block value={text} onChange={(event) => setText(event.target.value)} onBlur={save} onKeyDown={(event) => event.key === "Enter" && save()} />
     </Labelled>
   );
@@ -262,7 +263,7 @@ interface NewMenu {
   dashboard?: boolean;
 }
 
-const OPENS = [{ value: "records", label: "The records" }, { value: "dashboard", label: "A new dashboard" }];
+const OPENS = [{ value: "records", label: t("The records") }, { value: "dashboard", label: t("A new dashboard") }];
 
 function NewMenuDialog({ models, under, onAdd, onClose }: { models: [string, string][]; under: string; onAdd: (menu: NewMenu) => void; onClose: () => void }) {
   const form = useId();
@@ -287,7 +288,7 @@ function NewMenuDialog({ models, under, onAdd, onClose }: { models: [string, str
   const submit = (event: FormEvent) => {
     event.preventDefault();
     event.stopPropagation();
-    if (!name.trim()) return setError("Give the menu a name.");
+    if (!name.trim()) return setError(t("Give the menu a name."));
     onAdd({ name: name.trim(), opens: model ? name.trim() : null, ...(model ? { model, domain: rules && fields ? filterDomain(rules, fields) : [], rules: rules ?? undefined, ...(as === "dashboard" ? { dashboard: true } : {}) } : {}) });
   };
   return (
@@ -295,29 +296,29 @@ function NewMenuDialog({ models, under, onAdd, onClose }: { models: [string, str
       <Dialog
         open
         onOpenChange={(open) => !open && onClose()}
-        title="New menu"
-        description={under ? `Under ${under}` : "A new app. Choose a menu first to add one below it."}
+        title={t("New menu")}
+        description={under ? t("Under {under}", { under }) : t("A new app. Choose a menu first to add one below it.")}
         actions={
           <>
-            <Button onClick={onClose}>Cancel</Button>
-            <Button variant="primary" type="submit" form={form}>Add the menu</Button>
+            <Button onClick={onClose}>{t("Cancel")}</Button>
+            <Button variant="primary" type="submit" form={form}>{t("Add the menu")}</Button>
           </>
         }
       >
         <form id={form} className="md-studio-newfield" onSubmit={submit} noValidate>
-          <Labelled label="Name">
+          <Labelled label={t("Name")}>
             <TextInput block autoFocus value={name} onChange={(event) => setName(event.target.value)} />
           </Labelled>
-          <Labelled label="Opens">
-            <Select value={model} placeholder="Nothing: it holds other menus" options={options} onChange={setModel} />
+          <Labelled label={t("Opens")}>
+            <Select value={model} placeholder={t("Nothing: it holds other menus")} options={options} onChange={setModel} />
           </Labelled>
-          {model ? <SegmentedControl label="Shown as" value={as} options={OPENS} onChange={setAs} /> : null}
-          {model && as === "dashboard" ? <p className="md-field-hint">It starts with one number. Open it and choose <em>Customize this screen</em> to fill it, with other records too.</p> : null}
+          {model ? <SegmentedControl label={t("Shown as")} value={as} options={OPENS} onChange={setAs} /> : null}
+          {model && as === "dashboard" ? <p className="md-field-hint">{rich("It starts with one number. Open it and choose {screen} to fill it, with other records too.", { screen: <em>{t("Customize this screen")}</em> })}</p> : null}
           {model ? (
             <p className="md-field-hint">
-              {rules && fields ? `Records where ${filterLabel(rules, fields)}` : "All records"}{" "}
+              {rules && fields ? t("Records where {fields}", { fields: filterLabel(rules, fields) }) : t("All records")}{" "}
               <button type="button" className="md-link" disabled={!fields} onClick={() => setChoosing(true)}>
-                {rules ? "Change" : "Only some…"}
+                {rules ? t("Change") : t("Only some…")}
               </button>
             </p>
           ) : null}
@@ -327,7 +328,7 @@ function NewMenuDialog({ models, under, onAdd, onClose }: { models: [string, str
       {choosing && fields ? (
         <CustomFilterDialog
           fields={fields}
-          title="The records it opens"
+          title={t("The records it opens")}
           filter={rules ?? undefined}
           onClose={() => setChoosing(false)}
           onApply={(filter) => {

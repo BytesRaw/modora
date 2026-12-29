@@ -9,6 +9,7 @@
  * client: `import { Button, StatusPill } from "@modora/web";`.
  */
 export { call, type FieldInfo, jsonRequest, Registry, RpcError, registry, useSession } from "@modora/core";
+export { currentLanguage, isRtl, locale, plural, rich, t } from "@modora/i18n";
 export { evalAttr, evalFlag, evaluate } from "@modora/expr";
 export { type FieldProps, formatNumber, formatValue, type RecordData, selectionLabel, widgetFor } from "@modora/fields";
 export * from "@modora/ui";

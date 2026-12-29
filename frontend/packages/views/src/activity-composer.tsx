@@ -2,6 +2,7 @@
 /** Plan an activity on a record, or change one: its kind, what to do, by when and for whom.
  * Used by the chatter (PLAN P16.8) and the activity view (P13.4). */
 
+import { t } from "@modora/i18n";
 import { call, useSession } from "@modora/core";
 import { Many2oneField } from "@modora/fields";
 import { Button, DatePicker, iconFor, TextInput, ToggleBar } from "@modora/ui";
@@ -80,10 +81,10 @@ export function ActivityComposer({ model, id, editing = null, kind: startKind = 
   // Shift+Tab from the summary reaches them
   if (kinds.isPending) return null;
   return (
-    <div className="md-composer md-composer-activity" role="group" aria-label={editing ? "Edit the activity" : "New activity"}>
+    <div className="md-composer md-composer-activity" role="group" aria-label={editing ? t("Edit the activity") : t("New activity")}>
       {choices.length ? (
         <ToggleBar
-          label="Activity kind"
+          label={t("Activity kind")}
           className="md-activity-kinds"
           value={kind === null ? null : String(kind)}
           onChange={(value) => setKind(value === null ? null : Number(value))}
@@ -92,9 +93,9 @@ export function ActivityComposer({ model, id, editing = null, kind: startKind = 
       ) : null}
       <TextInput
         block
-        aria-label="Activity summary"
+        aria-label={t("Activity summary")}
         autoFocus
-        placeholder={chosen?.summary || chosen?.name || "What to do…"}
+        placeholder={chosen?.summary || chosen?.name || t("What to do…")}
         value={summary}
         onChange={(e) => setSummary(e.target.value)}
         onKeyDown={(e) => {
@@ -105,13 +106,13 @@ export function ActivityComposer({ model, id, editing = null, kind: startKind = 
         }}
       />
       <div className="md-composer-row">
-        <DatePicker label="Due date" value={deadline} onChange={(day) => setDeadline(day)} placeholder="Due date" />
+        <DatePicker label={t("Due date")} value={deadline} onChange={(day) => setDeadline(day)} placeholder={t("Due date")} />
         <div className="md-composer-user">
           <Many2oneField
             name="user_id"
             value={assignee}
             field={{ type: "many2one", string: "Assigned to", relation: "auth.user", help: null, required: false, readonly: false, store: true, sortable: true, groupable: true }}
-            attrs={{ placeholder: `Assigned to ${editing ? "" : "me"}`.trim(), options: { no_create: true, no_open: true } }}
+            attrs={{ placeholder: t("Assigned to {me}", { me: editing ? "" : "me" }).trim(), options: { no_create: true, no_open: true } }}
             readonly={false}
             required={false}
             mode="form"
@@ -131,10 +132,10 @@ export function ActivityComposer({ model, id, editing = null, kind: startKind = 
       ) : null}
       <div className="md-composer-buttons">
         <Button variant="quiet" onClick={onCancel}>
-          Cancel
+          {t("Cancel")}
         </Button>
         <Button variant="primary" loading={busy} disabled={!summary.trim() && !kind} onClick={save}>
-          {editing ? "Save the activity" : "Schedule"}
+          {editing ? t("Save the activity") : t("Schedule")}
         </Button>
       </div>
     </div>

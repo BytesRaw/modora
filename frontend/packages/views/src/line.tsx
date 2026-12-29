@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 /** The form of a line in a dialog (a full page on phones), over the form of its record. */
 
+import { t } from "@modora/i18n";
 import { type Action, actionOf, type ArchNode, call, type Fields, ScreenMemoryContext } from "@modora/core";
 import { evalAttr, evalFlag, type Scope } from "@modora/expr";
 import type { LineParent, Row } from "@modora/fields";
@@ -128,7 +129,7 @@ function LineForm(props: LineDialogProps & { onName: (name: string) => void }) {
   const base: Ctx = { props: form, record, readonly, developer, runButton, running, waiting, missing: new Set(missing) };
   const stats = row.id ? statButtonsOf(arch) : undefined;
   const ctx: Ctx = { ...base, head: stats ? <div className="md-sheet-head"><StatButtons node={stats} ctx={base} /></div> : undefined };
-  const problem = record.error ?? notice ?? (missing.length ? `To fill in: ${missing.map((field) => fields[field].string).join(", ")}.` : null);
+  const problem = record.error ?? notice ?? (missing.length ? t("To fill in: {string}.", { string: missing.map((field) => fields[field].string).join(", ") }) : null);
   return (
     <form
       className="md-form md-form-embedded md-line-form"
@@ -147,24 +148,24 @@ function LineForm(props: LineDialogProps & { onName: (name: string) => void }) {
       <div className="md-form-body">{arch.children.map((child, i) => renderNode(child, ctx, i))}</div>
       <div className="md-line-actions">
         {readonly ? (
-          <Button onClick={onClose}>Close</Button>
+          <Button onClick={onClose}>{t("Close")}</Button>
         ) : (
           <>
             {removable ? (
               <Button variant="quiet" className="md-line-remove" disabled={busy} onClick={() => onAnswer({ remove: true })}>
-                Remove
+                {t("Remove")}
               </Button>
             ) : null}
             <Button variant="quiet" disabled={busy} onClick={onClose}>
-              Cancel
+              {t("Cancel")}
             </Button>
             {row.__state === "new" ? (
               <Button disabled={busy} onClick={() => void done(true)}>
-                Done, add another
+                {t("Done, add another")}
               </Button>
             ) : null}
             <Button type="submit" variant="primary" loading={busy}>
-              Done
+              {t("Done")}
             </Button>
           </>
         )}

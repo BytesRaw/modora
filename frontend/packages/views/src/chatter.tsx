@@ -5,6 +5,7 @@
  * followers) and internal notes, refreshed live through the bus channel of the thread.
  */
 
+import { locale, rich, t } from "@modora/i18n";
 import { bus, call, useUnsaved, useUploads } from "@modora/core";
 import { Avatar, Button, ChatIcon, Checkbox, CheckIcon, ChosenFile, ClipIcon, ClockIcon, FileIcon, IconButton, iconFor, LockIcon, MessageFiles, PencilIcon, TextArea, TextInput, ToggleBar, TrashIcon, useConfirm } from "@modora/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -77,15 +78,15 @@ export interface ChatterProps {
 
 type Mode = "comment" | "note" | "activity" | "files";
 
-const EMAIL_LABELS: Record<string, string> = { outgoing: "Sending", sent: "Sent", failed: "Not sent" };
+const EMAIL_LABELS: Record<string, string> = { outgoing: t("Sending"), sent: t("Sent"), failed: t("Not sent") };
 
 function shown(change: ChatterChange, value: unknown): string {
-  if (value === null || value === undefined || value === false) return change.type === "boolean" ? "No" : "—";
-  if (value === true) return "Yes";
+  if (value === null || value === undefined || value === false) return change.type === "boolean" ? t("No") : "—";
+  if (value === true) return t("Yes");
   if (Array.isArray(value)) return String(value[1] ?? value[0]);
   if (change.type === "datetime" && typeof value === "string") return when(value);
   if (typeof value === "number" && (change.type === "float" || change.type === "monetary")) {
-    return value.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    return value.toLocaleString(locale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   }
   return String(value);
 }
@@ -93,14 +94,14 @@ function shown(change: ChatterChange, value: unknown): string {
 function when(date: string | null): string {
   if (!date) return "";
   const moment = new Date(`${date.replace(" ", "T")}Z`);
-  return Number.isNaN(moment.getTime()) ? date : moment.toLocaleString();
+  return Number.isNaN(moment.getTime()) ? date : moment.toLocaleString(locale());
 }
 
 /** What stands for the content of a message that has none left. */
 function gone(message: ChatterMessage): string | null {
-  if (message.deleted) return message.message_type === "note" ? "Note deleted" : "Message deleted";
+  if (message.deleted) return message.message_type === "note" ? t("Note deleted") : t("Message deleted");
   const written = message.message_type === "comment" || message.message_type === "note";
-  return written && !message.body && !message.subject && !message.attachments.length ? "File deleted" : null;
+  return written && !message.body && !message.subject && !message.attachments.length ? t("File deleted") : null;
 }
 
 /** The query of a record's thread: the form asks for it along with the record. */
@@ -187,9 +188,9 @@ export function Chatter({ model, id, context }: ChatterProps) {
   const takeBack = (message: ChatterMessage) => {
     const note = message.message_type === "note";
     return confirm({
-      title: note ? "Delete this note?" : "Delete this message?",
-      message: `Its text and files are removed for everyone, and “${note ? "Note" : "Message"} deleted” stays in its place. This cannot be undone.`,
-      confirmLabel: "Delete",
+      title: note ? t("Delete this note?") : t("Delete this message?"),
+      message: t("Its text and files are removed for everyone, and “{Message} deleted” stays in its place. This cannot be undone.", { Message: note ? t("Note") : t("Message") }),
+      confirmLabel: t("Delete"),
       tone: "danger",
       action: async () => {
         await call(model, "message_delete", { ids: [id], args: [message.id], context });
@@ -241,18 +242,18 @@ export function Chatter({ model, id, context }: ChatterProps) {
   const data = query.data;
   const note = mode === "note";
   return (
-    <section className="md-chatter" aria-label="Discussion">
+    <section className="md-chatter" aria-label={t("Discussion")}>
       <div className="md-chatter-bar">
         <ToggleBar
-          label="Write"
+          label={t("Write")}
           className="md-chatter-modes"
           value={mode}
           onChange={choose}
           items={[
-            { value: "comment", label: "Send message", icon: ChatIcon },
-            { value: "note", label: "Log note", icon: LockIcon },
-            { value: "activity", label: "Activity", icon: ClockIcon },
-            { value: "files", label: "Files", icon: FileIcon, badge: data?.files?.length },
+            { value: "comment", label: t("Send message"), icon: ChatIcon },
+            { value: "note", label: t("Log note"), icon: LockIcon },
+            { value: "activity", label: t("Activity"), icon: ClockIcon },
+            { value: "files", label: t("Files"), icon: FileIcon, badge: data?.files?.length },
           ]}
         />
         <div className="md-chatter-people">
@@ -264,14 +265,14 @@ export function Chatter({ model, id, context }: ChatterProps) {
               aria-pressed={data.following}
               onClick={() => run(() => call(model, data.following ? "message_unfollow" : "message_follow", { ids: [id], context }))}
             >
-              {data.following ? "Following" : "Follow"}
+              {data.following ? t("Following") : t("Follow")}
             </Button>
           ) : null}
           <span className="md-chatter-followers">
-            {data?.followers.length ? `Followers: ${data.followers.map((f) => f.name).join(", ")}` : "No followers"}
+            {data?.followers.length ? `Followers: ${data.followers.map((f) => f.name).join(", ")}` : t("No followers")}
             {search === null ? (
               <Button variant="link" size="sm" onClick={() => setSearch("")}>
-                Add
+                {t("Add")}
               </Button>
             ) : null}
           </span>
@@ -280,8 +281,8 @@ export function Chatter({ model, id, context }: ChatterProps) {
       {search !== null ? (
         <div className="md-chatter-follow">
           <TextInput
-            aria-label="Add a follower"
-            placeholder="Contact name…"
+            aria-label={t("Add a follower")}
+            placeholder={t("Contact name…")}
             value={search}
             autoFocus
             onChange={(e) => setSearch(e.target.value)}
@@ -299,7 +300,7 @@ export function Chatter({ model, id, context }: ChatterProps) {
             </Button>
           ))}
           <Button variant="link" size="sm" onClick={() => setSearch(null)}>
-            Cancel
+            {t("Cancel")}
           </Button>
         </div>
       ) : null}
@@ -307,7 +308,7 @@ export function Chatter({ model, id, context }: ChatterProps) {
         <div
           className={`md-composer${note ? " md-composer-note" : ""}`}
           role="group"
-          aria-label={note ? "New note" : "New message"}
+          aria-label={note ? t("New note") : t("New message")}
           data-dropping={dropping || undefined}
           onDragOver={(event) => {
             if (!event.dataTransfer.types.includes("Files")) return;
@@ -324,13 +325,13 @@ export function Chatter({ model, id, context }: ChatterProps) {
         >
           {note ? (
             <span className="md-team-only">
-              <LockIcon size={16} /> Team only
+              <LockIcon size={16} /> {t("Team only")}
             </span>
           ) : null}
           <TextArea
             block
-            aria-label={note ? "Note" : "Message"}
-            placeholder={note ? "Log an internal note… (@ to mention)" : "Write to the followers… (@ to mention)"}
+            aria-label={note ? t("Note") : t("Message")}
+            placeholder={note ? t("Log an internal note… (@ to mention)") : t("Write to the followers… (@ to mention)")}
             value={text}
             autoFocus
             onChange={(e) => setText(e.target.value)}
@@ -349,7 +350,7 @@ export function Chatter({ model, id, context }: ChatterProps) {
             rows={3}
           />
           {mentionMatches.length ? (
-            <div className="md-mention-list" role="listbox" aria-label="Mention">
+            <div className="md-mention-list" role="listbox" aria-label={t("Mention")}>
               {mentionMatches.map((match) => (
                 <button key={match[0]} type="button" role="option" aria-selected={false} className="md-mention" onClick={() => mention(match)}>
                   <Avatar name={match[1]} size={24} />@{match[1]}
@@ -358,19 +359,19 @@ export function Chatter({ model, id, context }: ChatterProps) {
             </div>
           ) : null}
           {!note && data?.suggested?.length ? (
-            <div className="md-composer-also" role="group" aria-label="Also email">
+            <div className="md-composer-also" role="group" aria-label={t("Also email")}>
               {data.suggested.map(({ contact_id, name, email }) => (
                 <Checkbox
                   key={contact_id}
                   checked={also.includes(contact_id)}
                   onChange={(on) => setAlso(on ? [...also, contact_id] : also.filter((other) => other !== contact_id))}
-                  label={`Email ${name} (${email})`}
+                  label={t("Email {name} ({email})", { name, email })}
                 />
               ))}
             </div>
           ) : null}
           {uploads.files.length ? (
-            <ul className="md-say-files" aria-label={note ? "Kept with the note" : "Sent with the message"}>
+            <ul className="md-say-files" aria-label={note ? t("Kept with the note") : t("Sent with the message")}>
               {uploads.files.map((file) => (
                 <ChosenFile key={file.key} name={file.name} size={file.size} sending={file.id === null} onRemove={() => uploads.remove(file.key)} />
               ))}
@@ -382,20 +383,20 @@ export function Chatter({ model, id, context }: ChatterProps) {
               type="file"
               multiple
               hidden
-              aria-label={note ? "Files to keep" : "Files to send"}
+              aria-label={note ? t("Files to keep") : t("Files to send")}
               onChange={(event) => {
                 addFiles([...(event.target.files ?? [])]);
                 event.target.value = "";
               }}
             />
             <span className="md-composer-attach">
-              <IconButton icon={ClipIcon} label="Attach files" onClick={() => picker.current?.click()} />
+              <IconButton icon={ClipIcon} label={t("Attach files")} onClick={() => picker.current?.click()} />
             </span>
             <Button variant="quiet" onClick={() => choose(null)}>
-              Cancel
+              {t("Cancel")}
             </Button>
             <Button variant="primary" loading={busy} disabled={!written || uploads.uploading} onClick={post}>
-              {note ? "Log" : "Send"}
+              {note ? t("Log") : t("Send")}
             </Button>
           </div>
         </div>
@@ -423,7 +424,7 @@ export function Chatter({ model, id, context }: ChatterProps) {
         </div>
       ) : null}
       {data?.activities.length ? (
-        <ul className="md-activities" aria-label="Activities">
+        <ul className="md-activities" aria-label={t("Activities")}>
           {data.activities.map((activity) => {
             const Icon = iconFor(activity.icon, "check");
             return (
@@ -442,13 +443,13 @@ export function Chatter({ model, id, context }: ChatterProps) {
                 </div>
                 <div className="md-activity-buttons">
                   {activity.url ? (
-                    <a className="md-btn md-btn-quiet md-btn-sm" href={activity.url} aria-label={`Open ${activity.summary}`}>
-                      Open
+                    <a className="md-btn md-btn-quiet md-btn-sm" href={activity.url} aria-label={t("Open {summary}", { summary: activity.summary })}>
+                      {t("Open")}
                     </a>
                   ) : null}
-                  <IconButton icon={PencilIcon} label={`Edit ${activity.summary}`} onClick={() => edit(activity)} />
+                  <IconButton icon={PencilIcon} label={t("Edit {summary}", { summary: activity.summary })} onClick={() => edit(activity)} />
                   <Button variant="quiet" size="sm" icon={CheckIcon} onClick={() => run(() => call("mail.activity", "action_done", { ids: [activity.id] }))}>
-                    Done
+                    {t("Done")}
                   </Button>
                 </div>
               </li>
@@ -457,7 +458,7 @@ export function Chatter({ model, id, context }: ChatterProps) {
         </ul>
       ) : null}
       {query.error ? <div className="md-error">{(query.error as Error).message}</div> : null}
-      <ol className="md-messages" aria-label="Messages">
+      <ol className="md-messages" aria-label={t("Messages")}>
         {data?.messages.map((message) => (
           <li key={message.id} className={`md-message md-message-${message.message_type}`}>
             <Avatar name={message.author || "?"} size={36} className="md-message-avatar" />
@@ -466,22 +467,22 @@ export function Chatter({ model, id, context }: ChatterProps) {
                 <strong>{message.author}</strong> <time>{when(message.date)}</time>
                 {message.message_type === "note" ? (
                   <span className="md-team-only">
-                    <LockIcon size={14} /> Team only
+                    <LockIcon size={14} /> {t("Team only")}
                   </span>
                 ) : null}
                 {message.email_state ? (
                   <span className={`md-email-state md-email-${message.email_state}`}>{EMAIL_LABELS[message.email_state]}</span>
                 ) : null}
                 {message.deletable ? (
-                  <IconButton className="md-message-delete" icon={TrashIcon} label={message.message_type === "note" ? "Delete note" : "Delete message"} onClick={() => takeBack(message)} />
+                  <IconButton className="md-message-delete" icon={TrashIcon} label={message.message_type === "note" ? t("Delete note") : t("Delete message")} onClick={() => takeBack(message)} />
                 ) : null}
               </div>
               {message.subject ? <div className="md-message-subject">{message.subject}</div> : null}
               {/* sanitized by the server when stored (modora.tools.html) */}
-              {message.body ? <div className="md-message-body" dangerouslySetInnerHTML={{ __html: message.body }} /> : null}
+              {message.body ? <div className="md-message-body" dir="auto" dangerouslySetInnerHTML={{ __html: message.body }} /> : null}
               {gone(message) ? <p className="md-message-gone">{gone(message)}</p> : null}
               {message.changes?.length ? (
-                <ul className="md-message-changes" aria-label="Changes">
+                <ul className="md-message-changes" aria-label={t("Changes")}>
                   {message.changes.map((change) => (
                     <li key={change.field} data-field={change.field}>
                       <span className="md-change-old">{shown(change, change.old)}</span>
@@ -492,7 +493,7 @@ export function Chatter({ model, id, context }: ChatterProps) {
                   ))}
                 </ul>
               ) : null}
-              {message.recipients.length ? <div className="md-message-to">To: {message.recipients.join(", ")}</div> : null}
+              {message.recipients.length ? <div className="md-message-to">{rich("To: {recipients}", { recipients: message.recipients.join(", ") })}</div> : null}
               {message.attachments.length ? (
                 <MessageFiles
                   files={message.attachments.map(({ id, name, mimetype, size }) => ({ id, name, size, type: mimetype, src: `/web/content/${id}`, download: `/web/content/${id}?download=1` }))}

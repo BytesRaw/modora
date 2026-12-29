@@ -2,6 +2,7 @@
 /** What the app says about itself: that the device is offline, that another release is ready
  * (`./pwa`), and once installed, that it can notify its user (`./push`). */
 
+import { t } from "@modora/i18n";
 import { signedOut, unsaved, useSession } from "@modora/core";
 import { AlertIcon, BellIcon, Button, RefreshIcon, UserIcon } from "@modora/ui";
 import { useQueryClient } from "@tanstack/react-query";
@@ -53,11 +54,11 @@ function OfferNotifications() {
   return (
     <p className="md-notice-bar md-glass md-glass-float">
       <BellIcon size={18} />
-      <span>{state === "on" ? "Notifications are on. The first one is on its way." : error || "Hear of messages and mentions while Modora is closed?"}</span>
+      <span>{state === "on" ? t("Notifications are on. The first one is on its way.") : error || t("Hear of messages and mentions while Modora is closed?")}</span>
       {state === "on" ? null : (
         <>
           <Button variant="primary" disabled={state === "busy"} onClick={accept}>
-            {error ? "Try again" : "Turn on"}
+            {error ? t("Try again") : t("Turn on")}
           </Button>
           <Button
             variant="quiet"
@@ -67,7 +68,7 @@ function OfferNotifications() {
               setState("");
             }}
           >
-            Not now
+            {t("Not now")}
           </Button>
         </>
       )}
@@ -86,31 +87,30 @@ export function AppNotices() {
       {online ? null : (
         <p className="md-notice-bar md-glass md-glass-float">
           <AlertIcon size={18} />
-          <span>You are offline. What you write stays here; save it once you are connected again.</span>
+          <span>{t("You are offline. What you write stays here; save it once you are connected again.")}</span>
         </p>
       )}
       {online && ended ? (
         <p className="md-notice-bar md-glass md-glass-float">
           <UserIcon size={18} />
           <span>
-            You are signed out here: nothing new arrives on this page.
-            {writing ? " Copy what you are writing before you sign in again." : ""}
+            {t("You are signed out here: nothing new arrives on this page.")}{writing ? ` ${t("Copy what you are writing before you sign in again.")}` : ""}
           </span>
           {/* the login page at this address, or this page again if another tab signed in */}
           <Button variant="primary" onClick={() => window.location.reload()}>
-            Sign in
+            {t("Sign in")}
           </Button>
         </p>
       ) : null}
       {online && ready && !later ? (
         <p className="md-notice-bar md-glass md-glass-float">
           <RefreshIcon size={18} />
-          <span>{writing ? "A new version is ready. Save what you are writing, then update." : "A new version is ready."}</span>
+          <span>{writing ? t("A new version is ready. Save what you are writing, then update.") : t("A new version is ready.")}</span>
           <Button variant="primary" disabled={writing} onClick={moveToRelease}>
-            Update
+            {t("Update")}
           </Button>
           <Button variant="quiet" onClick={() => setLater(true)}>
-            Later
+            {t("Later")}
           </Button>
         </p>
       ) : null}
@@ -125,10 +125,10 @@ export function Unreachable({ onRetry }: { onRetry: () => void }) {
   return (
     <main className="md-unreachable">
       <div className="md-glass md-glass-float">
-        <h1>{online ? "Modora does not answer" : "You are offline"}</h1>
-        <p>{online ? "The server cannot be reached. It may be starting again." : "Your records are on the server: they show once you are connected."}</p>
+        <h1>{online ? t("Modora does not answer") : t("You are offline")}</h1>
+        <p>{online ? t("The server cannot be reached. It may be starting again.") : t("Your records are on the server: they show once you are connected.")}</p>
         <Button variant="primary" icon={RefreshIcon} onClick={onRetry}>
-          Try again
+          {t("Try again")}
         </Button>
       </div>
     </main>

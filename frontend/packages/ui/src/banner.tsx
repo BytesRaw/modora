@@ -5,6 +5,7 @@
  * instead), and is read out by screen readers. Short confirmations are toasts (`useToast`),
  * not banners. */
 
+import { t } from "@modora/i18n";
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { cx } from "./cx";
 import { CloseIcon } from "./icons";
@@ -87,7 +88,7 @@ export function BannerProvider({ children }: { children: ReactNode }) {
   return (
     <BannerContext.Provider value={api}>
       {children}
-      <section ref={stack} className={cx("md-banners", low && "md-banners-low")} aria-label="News" aria-live="polite">
+      <section ref={stack} className={cx("md-banners", low && "md-banners-low")} aria-label={t("News")} aria-live="polite">
         {banners.map((banner) => (
           <BannerItem key={banner.id} banner={banner} onDone={() => dismiss(banner.id)} />
         ))}
@@ -154,7 +155,7 @@ function BannerItem({ banner, onDone }: { banner: ShownBanner; onDone: () => voi
           </div>
         ) : null}
       </div>
-      <button type="button" className="md-banner-close" aria-label="Dismiss" onClick={() => setLeaving(true)}>
+      <button type="button" className="md-banner-close" aria-label={t("Dismiss")} onClick={() => setLeaving(true)}>
         <CloseIcon size={18} />
       </button>
     </article>

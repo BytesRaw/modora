@@ -14,6 +14,7 @@ import hashlib
 import hmac
 from typing import Any
 
+from modora import _
 from modora.http import BadRequest, Controller, Forbidden, request, route
 
 SIGNATURE_HEADER = "X-Modora-Signature"
@@ -33,8 +34,8 @@ class Inbound(Controller):
         secret = env["sys.config"].sudo().get_param("mail.inbound_secret")
         sent = request.headers.get(SIGNATURE_HEADER, "")
         if not secret or not hmac.compare_digest(sent, sign(secret, request.body)):
-            raise Forbidden("Missing or invalid signature")
+            raise Forbidden(_("Missing or invalid signature"))
         if not request.body:
-            raise BadRequest("Send the email as the request body (message/rfc822)")
+            raise BadRequest(_("Send the email as the request body (message/rfc822)"))
         result = env["mail.route"].sudo()._receive(request.body, source="http")
         return {key: value for key, value in result.items() if key in ("action", "model", "res_id")}

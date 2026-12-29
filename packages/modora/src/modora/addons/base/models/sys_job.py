@@ -17,7 +17,7 @@ from typing import Any
 
 import sqlalchemy as sa
 
-from modora import ui, view
+from modora import _, ui, view
 from modora.db.listen import notify
 from modora.exceptions import UserError
 from modora.orm import api, fields, models
@@ -171,7 +171,13 @@ class SysJob(models.Model):
         """Cancel jobs that have not run yet (or failed)."""
         for job in self:
             if job.state not in ("pending", "failed"):
-                raise UserError(f"Job {job.name} is {job.state} and cannot be cancelled.")
+                raise UserError(
+                    _(
+                        "Job {job} is {state} and cannot be cancelled.",
+                        job=job.name,
+                        state=job.state,
+                    )
+                )
         self.write({"state": "cancelled"})
         return True
 

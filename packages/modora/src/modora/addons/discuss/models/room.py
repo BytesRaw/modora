@@ -18,6 +18,7 @@ from urllib.parse import urlsplit
 
 import sqlalchemy as sa
 
+from modora import _, _for
 from modora.addons.discuss.models.bus import room_channel
 from modora.addons.discuss.models.member import NOTIFY
 from modora.addons.discuss.text import RECORD, links, to_html
@@ -61,7 +62,7 @@ class DiscussRoom(models.Model):
     def _check_name(self) -> None:
         for room in self:
             if room.kind != "direct" and not (room.name or "").strip():
-                raise ValidationError("A room needs a name.")
+                raise ValidationError(_("A room needs a name."))
 
     @api.depends("name", "kind", "member_ids.user_id")
     def _compute_display_name(self) -> None:
@@ -71,7 +72,7 @@ class DiscussRoom(models.Model):
                 continue
             people = room.sudo().member_ids.mapped("user_id")
             others = people.filtered(lambda user: user.id != self.env.uid) or people
-            room.display_name = ", ".join(others.mapped("name")) or "Direct chat"
+            room.display_name = ", ".join(others.mapped("name")) or _("Direct chat")
 
     # ------------------------------------------------------------ rights
     @api.private
@@ -83,7 +84,7 @@ class DiscussRoom(models.Model):
             [("room_id", "=", self.id), ("user_id", "=", self.env.uid)], limit=1
         )  # fmt: skip
         if not member:
-            raise AccessError("You are not a member of this room.")
+            raise AccessError(_("You are not a member of this room."))
         return member
 
     @api.private
@@ -91,9 +92,9 @@ class DiscussRoom(models.Model):
         """Owners run a room; one that lost its last owner is run by its members."""
         me = self._me()
         if self.sudo().kind == "direct":
-            raise UserError("A direct chat has nothing to set.")
+            raise UserError(_("A direct chat has nothing to set."))
         if me.role != "owner" and self.sudo().member_ids.filtered(lambda m: m.role == "owner"):
-            raise AccessError("Only an owner of the room may do this.")
+            raise AccessError(_("Only an owner of the room may do this."))
 
     @api.private
     def _people(self, user_ids: Iterable[Any]) -> Any:
@@ -244,9 +245,14 @@ class DiscussRoom(models.Model):
         same one whoever opens it). Alone: notes to oneself."""
         people = self._people([*user_ids, self.env.uid])
         if self.env.uid not in people.ids or len(people) < len({*user_ids, self.env.uid}):
-            raise UserError("Direct chats are for the active users of this database.")
+            raise UserError(_("Direct chats are for the active users of this database."))
         if len(people) > MAX_PEOPLE:
-            raise UserError(f"A direct chat has at most {MAX_PEOPLE} people: make a room.")
+            raise UserError(
+                _(
+                    "A direct chat has at most {MAX_PEOPLE} people: make a room.",
+                    MAX_PEOPLE=MAX_PEOPLE,
+                )
+            )
         key = ",".join(str(uid) for uid in sorted(people.ids))
         rooms = self.sudo().with_context(active_test=False)
         found = rooms.search([("direct_key", "=", key)], limit=1)
@@ -280,10 +286,10 @@ class DiscussRoom(models.Model):
     ) -> int:
         """A new room owned by the current user, with ``user_ids`` invited; returns its id."""
         if kind not in ("open", "private"):
-            raise UserError("A room is open or private.")
+            raise UserError(_("A room is open or private."))
         [me] = self._people([self.env.uid]) or [None]
         if me is None:
-            raise AccessError("Rooms are made by the users of this database.")
+            raise AccessError(_("Rooms are made by the users of this database."))
         room = self.sudo().create({
             "kind": kind, "member_ids": [("create", 0, {"user_id": me.id, "role": "owner"})],
             **self._settings({"name": name, "description": description, "company_id": company_id,
@@ -300,17 +306,19 @@ class DiscussRoom(models.Model):
         """The values an owner may set, checked."""
         unknown = set(values) - {"name", "description", "kind", "company_id", "group_ids"}
         if unknown:
-            raise UserError(f"A room has no setting {', '.join(sorted(unknown))}.")
+            raise UserError(
+                _("A room has no setting {unknown}.", unknown=", ".join(sorted(unknown)))
+            )
         result = dict(values)
         for name in ("name", "description"):
             if name in result:
                 result[name] = str(result[name] or "").strip()[:200] or False
         if result.get("kind", "open") not in ("open", "private"):
-            raise UserError("A room is open or private.")
+            raise UserError(_("A room is open or private."))
         if result.get("company_id"):
             company = self.env["org.company"].browse(int(result["company_id"]))
             if company.id not in self.env.user.sudo().company_ids.ids:
-                raise AccessError("You do not work in this company.")
+                raise AccessError(_("You do not work in this company."))
         if "group_ids" in result:
             groups = self.env["auth.group"].browse([int(g) for g in result["group_ids"] or []])
             groups.check_access("read")
@@ -374,7 +382,7 @@ class DiscussRoom(models.Model):
         self.check_access("read")
         room = self.sudo().exists()
         if not room or not room.active or room.kind != "open" or not self._people([self.env.uid]):
-            raise AccessError("This room is by invitation.")
+            raise AccessError(_("This room is by invitation."))
         self._add([self.env.uid])
         return True
 
@@ -383,7 +391,7 @@ class DiscussRoom(models.Model):
         """Leave a room (a direct chat stays with its people)."""
         me = self._me()
         if self.sudo().kind == "direct":
-            raise UserError("A direct chat cannot be left; mute it instead.")
+            raise UserError(_("A direct chat cannot be left; mute it instead."))
         self._drop(me)
         return True
 
@@ -392,7 +400,7 @@ class DiscussRoom(models.Model):
         """Any member invites others; returns those who were not in the room yet."""
         self._me()
         if self.sudo().kind == "direct":
-            raise UserError("Open a direct chat with everybody instead, or make a room.")
+            raise UserError(_("Open a direct chat with everybody instead, or make a room."))
         return self._add(self._people(user_ids).ids)
 
     @api.tool(confirm=True, listed=True)
@@ -420,7 +428,7 @@ class DiscussRoom(models.Model):
         """An owner makes a member an owner, or an ordinary member again."""
         self._check_owner()
         if role not in ("owner", "member"):
-            raise UserError("A member is an owner or a member.")
+            raise UserError(_("A member is an owner or a member."))
         self.sudo().member_ids.filtered(lambda m: m.user_id.id == user_id).write({"role": role})
         self._tell("discuss.room/members", {"id": self.id})
         return True
@@ -460,7 +468,7 @@ class DiscussRoom(models.Model):
         values: dict[str, Any] = {}
         if notify is not None:
             if notify not in dict(NOTIFY):
-                raise UserError("Choose all messages, mentions or nothing.")
+                raise UserError(_("Choose all messages, mentions or nothing."))
             values["notify"] = notify
         if muted is not None:
             values["muted"] = bool(muted)
@@ -573,7 +581,7 @@ class DiscussRoom(models.Model):
         self._me()
         room = self.sudo()
         if not room.active:
-            raise UserError("This room is closed.")
+            raise UserError(_("This room is closed."))
         call = room.env["discuss.call"]._join(room, self.env.uid, key, video, ring)
         mine = call.person_ids.filtered(lambda p: p.user_id.id == self.env.uid)
         return {"call": call._payload()[0], "seat": mine.seat,
@@ -620,10 +628,10 @@ class DiscussRoom(models.Model):
     def _check_files(self, files: Any) -> None:
         """Only files of one's own that belong to nothing yet can be posted."""
         if len(files) > MAX_FILES:
-            raise UserError(f"Send at most {MAX_FILES} files at once.")
+            raise UserError(_("Send at most {MAX_FILES} files at once.", MAX_FILES=MAX_FILES))
         for file in files.sudo().exists():
             if file.create_uid.id != self.env.uid or file.res_model:
-                raise AccessError("Only files you uploaded can be sent.")
+                raise AccessError(_("Only files you uploaded can be sent."))
 
     @api.private
     def _post(
@@ -644,15 +652,17 @@ class DiscussRoom(models.Model):
         self.ensure_one()
         room = self.sudo()
         if not room.active:  # (a MissingError when it was deleted)
-            raise UserError("This room is closed.")
+            raise UserError(_("This room is closed."))
         env = room.env
         text = (text or "").strip()
         files = env["sys.attachment"].browse(list(attachment_ids)).exists()
         found = self._records(text, records)
         if body_html is None and not (text or files or found):
-            raise UserError("Write something first.")
+            raise UserError(_("Write something first."))
         if len(text) > MAX_TEXT:
-            raise UserError(f"Messages are limited to {MAX_TEXT:,} characters.")
+            raise UserError(
+                _("Messages are limited to {MAX_TEXT:,} characters.", MAX_TEXT=MAX_TEXT)
+            )
         answered = env["discuss.message"].browse(int(reply_to)).exists() if reply_to else None
         if answered and (answered.room_id != room or answered.deleted_date):
             answered = None
@@ -738,13 +748,17 @@ class DiscussRoom(models.Model):
         if len(excerpt) > EXCERPT:
             excerpt = excerpt[: EXCERPT - 1].rstrip() + "…"
         name = self.name if self.kind != "direct" else ""
+        langs = {user.id: user.lang for user in self.env["auth.user"].sudo().browse(list(users))}
         self.env["mail.inbox"]._notify(
             {
                 "user_id": uid, "kind": "mention", "author_id": author.id or False,
-                "summary": f"{author.name or 'Someone'} mentioned you"
-                           + (f" in {name}" if name else ""),
+                "summary": (
+                    _for(langs[uid], "{author} mentioned you in {room}", author=said, room=name)
+                    if (said := author.name or _for(langs[uid], "Someone")) and name
+                    else _for(langs[uid], "{author} mentioned you", author=said)
+                ),
                 "body": text_to_html(excerpt), "res_model": self._name, "res_id": self.id,
-                "record_name": name or "Direct chat",
+                "record_name": name or _for(langs[uid], "Direct chat"),
                 "url": f"/web/discuss/{self.id}?message={message.id}",
                 "push": uid not in hushed,
             }

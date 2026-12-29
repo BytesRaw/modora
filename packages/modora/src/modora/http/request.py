@@ -17,6 +17,7 @@ from starlette.responses import RedirectResponse, Response
 
 from modora.http.errors import BadRequest
 from modora.tools import json as fast_json
+from modora.tools.i18n import _
 
 if TYPE_CHECKING:
     from starlette.requests import Request as StarletteRequest
@@ -144,7 +145,7 @@ class Request:
                 try:
                     self._json = fast_json.loads(self.body)
                 except (fast_json.JSONDecodeError, UnicodeDecodeError) as exc:
-                    raise BadRequest(f"invalid JSON body: {exc}") from None
+                    raise BadRequest(_("invalid JSON body: {exc}", exc=exc)) from None
         return self._json
 
     @property

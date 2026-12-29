@@ -3,6 +3,7 @@
  * operator and a value, all or any of which must hold. A filter becomes a domain, so it
  * combines with the other facets and is saved with a favourite like them. */
 
+import { t } from "@modora/i18n";
 import { call, type FieldInfo, type Fields } from "@modora/core";
 import { formatNumber, toServerDatetime } from "@modora/fields";
 import { addDays, Button, CloseIcon, DatePicker, Dialog, formatDay, IconButton, NumberInput, PlusIcon, SegmentedControl, Select, TagInput, TextInput } from "@modora/ui";
@@ -47,44 +48,44 @@ const KINDS: Record<string, Kind> = {
 };
 
 const SET = [
-  { value: "set", label: "is set" },
-  { value: "unset", label: "is not set" },
+  { value: "set", label: t("is set") },
+  { value: "unset", label: t("is not set") },
 ];
 /** The operators of each kind of field, the first one chosen at first. */
 const OPERATORS: Record<Kind, { value: string; label: string }[]> = {
   text: [
-    { value: "contains", label: "contains" },
-    { value: "lacks", label: "does not contain" },
-    { value: "is", label: "is" },
-    { value: "not", label: "is not" },
+    { value: "contains", label: t("contains") },
+    { value: "lacks", label: t("does not contain") },
+    { value: "is", label: t("is") },
+    { value: "not", label: t("is not") },
     ...SET,
   ],
   number: [
-    { value: "is", label: "is" },
-    { value: "not", label: "is not" },
-    { value: "over", label: "is more than" },
-    { value: "least", label: "is at least" },
-    { value: "under", label: "is less than" },
-    { value: "most", label: "is at most" },
-    { value: "between", label: "is between" },
+    { value: "is", label: t("is") },
+    { value: "not", label: t("is not") },
+    { value: "over", label: t("is more than") },
+    { value: "least", label: t("is at least") },
+    { value: "under", label: t("is less than") },
+    { value: "most", label: t("is at most") },
+    { value: "between", label: t("is between") },
     ...SET,
   ],
   date: [
-    { value: "is", label: "is on" },
-    { value: "under", label: "is before" },
-    { value: "over", label: "is after" },
-    { value: "between", label: "is between" },
+    { value: "is", label: t("is on") },
+    { value: "under", label: t("is before") },
+    { value: "over", label: t("is after") },
+    { value: "between", label: t("is between") },
     ...SET,
   ],
   boolean: [
-    { value: "yes", label: "is yes" },
-    { value: "no", label: "is no" },
+    { value: "yes", label: t("is yes") },
+    { value: "no", label: t("is no") },
   ],
-  selection: [{ value: "in", label: "is" }, { value: "not in", label: "is not" }, ...SET],
+  selection: [{ value: "in", label: t("is") }, { value: "not in", label: t("is not") }, ...SET],
   relation: [
-    { value: "in", label: "is" },
-    { value: "not in", label: "is not" },
-    { value: "contains", label: "contains" },
+    { value: "in", label: t("is") },
+    { value: "not in", label: t("is not") },
+    { value: "contains", label: t("contains") },
     ...SET,
   ],
 };
@@ -216,13 +217,13 @@ export function CustomFilterDialog({ fields, filter, first, condition, title, on
     <Dialog
       open
       onOpenChange={(open) => !open && onClose()}
-      title={condition ?? title ?? "Custom filter"}
+      title={condition ?? title ?? t("Custom filter")}
       size="lg"
       actions={
         <>
-          <Button onClick={onClose}>Cancel</Button>
+          <Button onClick={onClose}>{t("Cancel")}</Button>
           <Button variant="primary" type="submit" form={form}>
-            Apply
+            {t("Apply")}
           </Button>
         </>
       }
@@ -230,26 +231,26 @@ export function CustomFilterDialog({ fields, filter, first, condition, title, on
       <form id={form} className="md-filter-form" onSubmit={submit} noValidate>
         {rules.length > 1 ? (
           <SegmentedControl
-            label={condition ? "The record matches" : "Records match"}
+            label={condition ? t("The record matches") : t("Records match")}
             size="sm"
             value={match}
             options={[
-              { value: "all", label: "All of these" },
-              { value: "any", label: "Any of these" },
+              { value: "all", label: t("All of these") },
+              { value: "any", label: t("Any of these") },
             ]}
             onChange={setMatch}
           />
         ) : null}
         {rules.map((rule, i) => (
-          <div key={rule.key} className="md-filter-rule" role="group" aria-label={`Rule ${i + 1}`}>
+          <div key={rule.key} className="md-filter-rule" role="group" aria-label={t("Rule {i}", { i: i + 1 })}>
             <Select
-              aria-label="Field"
+              aria-label={t("Field")}
               value={rule.field}
               options={options}
               onChange={(name) => name && change(rule.key, { value: null, to: null, ...newRule(fields, name, Boolean(condition)) })}
             />
             <Select
-              aria-label="Condition"
+              aria-label={t("Condition")}
               value={rule.operator}
               options={operatorsOf(fields[rule.field], Boolean(condition))}
               onChange={(operator) =>
@@ -264,7 +265,7 @@ export function CustomFilterDialog({ fields, filter, first, condition, title, on
             <div className="md-filter-value">
               <RuleValue rule={rule} field={fields[rule.field]} invalid={tried && !isComplete(rule)} onChange={(part) => change(rule.key, part)} />
             </div>
-            <IconButton icon={CloseIcon} label="Remove the rule" disabled={rules.length === 1} onClick={() => setRules(rules.filter((one) => one !== rule))} />
+            <IconButton icon={CloseIcon} label={t("Remove the rule")} disabled={rules.length === 1} onClick={() => setRules(rules.filter((one) => one !== rule))} />
           </div>
         ))}
         <Button
@@ -272,11 +273,11 @@ export function CustomFilterDialog({ fields, filter, first, condition, title, on
           icon={PlusIcon}
           onClick={() => setRules([...rules, { ...newRule(fields, rules[rules.length - 1]?.field ?? start, Boolean(condition)), key: Math.max(-1, ...rules.map((rule) => rule.key)) + 1 }])}
         >
-          Add a rule
+          {t("Add a rule")}
         </Button>
         {tried && !rules.every(isComplete) ? (
           <p className="md-error" role="alert">
-            Give every rule a value, or remove it.
+            {t("Give every rule a value, or remove it.")}
           </p>
         ) : null}
       </form>
@@ -303,7 +304,7 @@ function RuleValue({ rule, field, invalid, onChange }: { rule: Rule; field: Fiel
     };
     return (
       <TagInput
-        label="Value"
+        label={t("Value")}
         invalid={invalid}
         tags={chosen.map((choice) => ({ key: choice.id, label: choice.label }))}
         load={load}
@@ -332,12 +333,12 @@ function RuleValue({ rule, field, invalid, onChange }: { rule: Rule; field: Fiel
     }
     return <TextInput aria-label={label} block value={String(value ?? "")} invalid={bad} onChange={(event) => onChange({ [part]: event.target.value })} />;
   };
-  if (rule.operator !== "between") return input("value", "Value");
+  if (rule.operator !== "between") return input("value", t("Value"));
   return (
     <>
-      {input("value", "From")}
+      {input("value", t("From"))}
       <span aria-hidden="true">–</span>
-      {input("to", "To")}
+      {input("to", t("To"))}
     </>
   );
 }

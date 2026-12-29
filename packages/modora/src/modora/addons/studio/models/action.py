@@ -6,6 +6,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any
 
+from modora import _
 from modora.addons.base.models.sys_view import PLAIN
 from modora.addons.studio.actions import action_values
 from modora.exceptions import UserError
@@ -92,5 +93,7 @@ class SysActionStudio(models.Model):
 
     def write(self, vals: Any) -> bool:
         if not self.env.context.get(MADE_BY_STUDIO) and self.sudo().filtered("customization_id"):
-            raise UserError("This belongs to a button of a screen: customize the screen instead.")
+            raise UserError(
+                _("This belongs to a button of a screen: customize the screen instead.")
+            )
         return super().write(vals)

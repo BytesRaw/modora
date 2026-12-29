@@ -27,8 +27,8 @@ from sqlalchemy.schema import AddConstraint, CreateColumn, CreateIndex, DropCons
 
 from modora.db import Cursor
 from modora.db import errors as db_errors
-from modora.orm.fields import SOURCE_LANG
 from modora.orm.search_index import drop_search, sync_search
+from modora.tools.i18n import SOURCE_LANG
 
 if TYPE_CHECKING:
     from modora.orm.registry import Registry

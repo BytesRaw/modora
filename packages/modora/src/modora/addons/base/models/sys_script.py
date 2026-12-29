@@ -35,7 +35,7 @@ from typing import Any
 
 import sqlalchemy as sa
 
-from modora import ui, view
+from modora import _, ui, view
 from modora.addons.base.models.sys_event import _models
 from modora.addons.base.models.sys_session import require_confirmation
 from modora.db.errors import is_retryable
@@ -140,7 +140,12 @@ class SysScript(models.Model):
     def _check_time_limit(self) -> None:
         for script in self:
             if not 1 <= script.time_limit <= MAX_SECONDS:
-                raise ValidationError(f"The time limit is between 1 and {MAX_SECONDS} seconds.")
+                raise ValidationError(
+                    _(
+                        "The time limit is between 1 and {MAX_SECONDS} seconds.",
+                        MAX_SECONDS=MAX_SECONDS,
+                    )
+                )
 
     # ------------------------------------------------------------ writing
     @api.private
@@ -154,17 +159,19 @@ class SysScript(models.Model):
         user = self.env.user
         author = self.env.su or user.has_group(GROUP)
         refused = AccessError(
-            'You are not allowed to write scripts: only members of the group "Write scripts" are.'
+            _(
+                'You are not allowed to write scripts: only members of the group "Write scripts" are.'
+            )
         )
         if not author and not user.has_group("base.group_admin"):
             raise refused
         if not self.env.registry.allow_scripts:
             raise AccessError(
-                "Scripts are off on this server: its configuration needs allow_scripts = true."
+                _("Scripts are off on this server: its configuration needs allow_scripts = true.")
             )
         path = request.path if request else ""
         if self.env.su or path not in {f"/rpc/{model}/{method}" for method in methods}:
-            raise AccessError("Scripts are written in their own form of the web client only.")
+            raise AccessError(_("Scripts are written in their own form of the web client only."))
         if not author:
             raise refused
         require_confirmation(self.env, "Sign in again to save or try a script.")
@@ -190,7 +197,7 @@ class SysScript(models.Model):
             self._check_code(vals["code"])
         self._check_author("save", "write")
         if "version" in vals or "version_ids" in vals:
-            raise AccessError("Changing versions is not allowed: the server keeps them.")
+            raise AccessError(_("Changing versions is not allowed: the server keeps them."))
         return self._store(vals, "changed")
 
     @api.private
@@ -231,8 +238,10 @@ class SysScript(models.Model):
         if not self:
             return True
         raise AccessError(
-            "Deleting scripts is not allowed: they are kept with their versions. "
-            "Archive the script instead."
+            _(
+                "Deleting scripts is not allowed: they are kept with their versions. "
+                "Archive the script instead."
+            )
         )
 
     # ------------------------------------------------------------ running
@@ -243,9 +252,9 @@ class SysScript(models.Model):
         self.ensure_one()
         script = self.sudo()
         if not script.active:
-            raise UserError(f"The script {script.name} is archived.")
+            raise UserError(_("The script {script} is archived.", script=script.name))
         if script.model and script.model != records._name:
-            raise UserError(f"The script {script.name} is for other records.")
+            raise UserError(_("The script {script} is for other records.", script=script.name))
         self._execute(self._compiled(script), records, script.time_limit)
 
     @api.private
@@ -263,7 +272,7 @@ class SysScript(models.Model):
         """Run ``code``: the only place a script runs."""
         env = records.env
         if not env.registry.allow_scripts:
-            raise UserError("Scripts are switched off on this server.")
+            raise UserError(_("Scripts are switched off on this server."))
         started = time.monotonic()
         postgres = env.cr.dialect == "postgresql"
         try:
@@ -332,9 +341,11 @@ class SysScript(models.Model):
         self._check_code(code)
         self._check_author("try_code")
         if model and model not in self.env.registry:
-            raise ValidationError(f"Unknown model {model}.")
+            raise ValidationError(_("Unknown model {model}.", model=model))
         if not 1 <= time_limit <= MAX_SECONDS:
-            raise ValidationError(f"The time limit is between 1 and {MAX_SECONDS} seconds.")
+            raise ValidationError(
+                _("The time limit is between 1 and {MAX_SECONDS} seconds.", MAX_SECONDS=MAX_SECONDS)
+            )
         env = self.env(su=True) if as_system else self.env
         records = env[model or self._name].with_context(active_test=False)
         records = records.search([("id", "in", list(ids or []))], order="id").with_env(env)
@@ -501,16 +512,16 @@ class SysScriptVersion(models.Model):
 
     def create(self, vals_list: Any) -> Any:
         if not _versioning.get():
-            raise AccessError("Changing versions is not allowed: the server keeps them.")
+            raise AccessError(_("Changing versions is not allowed: the server keeps them."))
         return super().create(vals_list)
 
     def write(self, vals: Any) -> bool:
-        raise AccessError("A version never changes.")
+        raise AccessError(_("A version never changes."))
 
     def unlink(self) -> bool:
         if not self:
             return True
-        raise AccessError("Deleting versions is not allowed: every one is kept.")
+        raise AccessError(_("Deleting versions is not allowed: every one is kept."))
 
     def action_restore(self) -> dict[str, Any]:
         """Make this version's code the script's again (as a new version); opens the script."""

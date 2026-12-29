@@ -16,6 +16,7 @@ PostgreSQL it works in a schema of its own, dropped at the end.
 from __future__ import annotations
 
 import argparse
+import ast
 import io
 import json
 import os
@@ -284,6 +285,20 @@ def read_tables(url: str) -> Tables:
     return found
 
 
+def _translated(before: str, after: str) -> bool:
+    """Whether the text is now the source text of a field with one text per language."""
+    text = ast.literal_eval(before) if before[:1] in "'\"" else before
+    for read in (ast.literal_eval, json.loads):
+        try:
+            now = read(after)
+            now = json.loads(now) if isinstance(now, str) else now
+        except (ValueError, SyntaxError):
+            continue
+        if isinstance(now, dict):
+            return now.get("en_US") == text
+    return False
+
+
 def differences(before: Tables, after: Tables) -> list[str]:
     """What is gone or changed, except for what is ``EXPECTED``: each kind once, with how often."""
     found: dict[tuple[str, str], list[str]] = {}
@@ -297,7 +312,7 @@ def differences(before: Tables, after: Tables) -> list[str]:
                 continue
             for column, value in values.items():
                 new = now.get(column, "no such column")
-                if column not in expected and new != value:
+                if column not in expected and new != value and not _translated(value, new):
                     change = f"{key}: {value[:120]} -> {new[:120]}"
                     found.setdefault((table, column), []).append(change)
     return [f"{table} {what} ({len(cases)}): {cases[0]}"

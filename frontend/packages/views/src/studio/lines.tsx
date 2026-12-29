@@ -2,6 +2,7 @@
 /** How a field shows its lines, in the studio (ARCHITECTURE §6.6): as a list or cards, and the
  * view of each kind: changed where it is, made the field's own, or shared with other places. */
 
+import { t } from "@modora/i18n";
 import { type ArchNode, call, type Fields } from "@modora/core";
 import { Button, SegmentedControl, Select } from "@modora/ui";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
@@ -10,7 +11,7 @@ import { inPlace, type Item, keyOf } from "./layout";
 
 export type LineType = "list" | "kanban" | "form";
 
-export const LINE_VIEW_NAMES: Record<LineType, string> = { list: "List", kanban: "Cards", form: "Form of a line" };
+export const LINE_VIEW_NAMES: Record<LineType, string> = { list: t("List"), kanban: t("Cards"), form: t("Form of a line") };
 
 interface SharedView {
   view_id: number | null;
@@ -37,9 +38,9 @@ export function useLineViews(model: string | null, views: Record<string, string>
 }
 
 const MODES = [
-  { value: "list", label: "List" },
-  { value: "kanban", label: "Cards" },
-  { value: "both", label: "Both" },
+  { value: "list", label: t("List") },
+  { value: "kanban", label: t("Cards") },
+  { value: "both", label: t("Both") },
 ];
 
 export interface LinesSettingsProps {
@@ -63,7 +64,7 @@ export function LinesSettings({ node, item, model, studio, onInside, onElsewhere
   const change = (set: Record<string, unknown>, done: string) => void studio.act([{ op: "change", item, set }], done);
   const show = (next: string) => {
     const other = modes[0] === "kanban" ? "list" : "kanban";
-    change({ mode: next === "both" ? `${modes[0]},${other}` : next }, "The lines are shown another way");
+    change({ mode: next === "both" ? `${modes[0]},${other}` : next }, t("The lines are shown another way"));
   };
   const place = `${item.in ? `${item.in}/` : ""}${item.name}`;
   const row = (type: LineType) => {
@@ -74,45 +75,45 @@ export function LinesSettings({ node, item, model, studio, onInside, onElsewhere
       return (
         <div key={type} className="md-studio-condition" role="group" aria-label={name}>
           <span className="md-field-label">{name}</span>
-          <p className="md-field-hint">Only for this field.</p>
+          <p className="md-field-hint">{t("Only for this field.")}</p>
           <div className="md-studio-actions">
-            <Button size="sm" onClick={() => onInside(type)}>Change…</Button>
+            <Button size="sm" onClick={() => onInside(type)}>{t("Change…")}</Button>
             {made ? (
-              <Button size="sm" variant="quiet" onClick={() => void studio.act([{ op: "restore", item: inPlace({ tag: type }, `${place}/${type}`) }], `${name} as everywhere`)}>As everywhere</Button>
+              <Button size="sm" variant="quiet" onClick={() => void studio.act([{ op: "restore", item: inPlace({ tag: type }, `${place}/${type}`) }], t("{name} as everywhere", { name }))}>{t("As everywhere")}</Button>
             ) : null}
           </div>
         </div>
       );
     }
-    const where = [...(shared?.lines ?? []), ...(shared?.screens ?? []).map((screen) => `the screen ${screen}`)];
+    const where = [...(shared?.lines ?? []), ...(shared?.screens ?? []).map((screen) => t("the screen {screen}", { screen }))];
     return (
       <div key={type} className="md-studio-condition" role="group" aria-label={name}>
         <span className="md-field-label">{name}</span>
         {shared && shared.choices.length > 1 ? (
           <Select
-            aria-label={`${name}: which one`}
+            aria-label={t("{name}: which one", { name })}
             value={views[type] ?? null}
-            placeholder="The usual one"
+            placeholder={t("The usual one")}
             options={shared.choices.map(([value, label]) => ({ value, label }))}
             onChange={(next) => {
               const { [type]: _before, ...others } = views;
               const named = next ? { ...others, [type]: next } : others;
-              change({ views: Object.keys(named).length ? named : null }, `${name} changed`);
+              change({ views: Object.keys(named).length ? named : null }, t("{name} changed", { name }));
             }}
           />
         ) : null}
-        <p className="md-field-hint">{where.length > 1 ? `Shared. It shows in: ${where.join(", ")}.` : "The usual one of these records."}</p>
+        <p className="md-field-hint">{where.length > 1 ? t("Shared. It shows in: {where}.", { where: where.join(", ") }) : t("The usual one of these records.")}</p>
         <div className="md-studio-actions">
-          <Button size="sm" onClick={() => void studio.act([{ op: "own", item, type }], `${name} of its own`).then((ok) => ok && onInside(type))}>Change it here only…</Button>
-          <Button size="sm" variant="quiet" disabled={!shared} onClick={() => onElsewhere(type, shared?.view_id ?? null)}>Everywhere…</Button>
+          <Button size="sm" onClick={() => void studio.act([{ op: "own", item, type }], t("{name} of its own", { name })).then((ok) => ok && onInside(type))}>{t("Change it here only…")}</Button>
+          <Button size="sm" variant="quiet" disabled={!shared} onClick={() => onElsewhere(type, shared?.view_id ?? null)}>{t("Everywhere…")}</Button>
         </div>
       </div>
     );
   };
   return (
-    <section className="md-studio-lines" aria-label="Its lines">
-      <h3>Its lines</h3>
-      <SegmentedControl size="sm" label="Shown as" value={modes.length > 1 ? "both" : modes[0]} options={MODES} onChange={show} />
+    <section className="md-studio-lines" aria-label={t("Its lines")}>
+      <h3>{t("Its lines")}</h3>
+      <SegmentedControl size="sm" label={t("Shown as")} value={modes.length > 1 ? "both" : modes[0]} options={MODES} onChange={show} />
       {(["list", "kanban", "form"] as const).filter((type) => type === "form" || modes.includes(type)).map(row)}
     </section>
   );

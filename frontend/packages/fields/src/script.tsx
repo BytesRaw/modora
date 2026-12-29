@@ -2,6 +2,7 @@
 /** The code of a script (`widget="script"`): an editor with line numbers, what the code can
  * use, and *Try it*, which runs it on chosen records, tells what would change and undoes it. */
 
+import { rich, t } from "@modora/i18n";
 import { call, type FieldInfo } from "@modora/core";
 import { Button, TextArea } from "@modora/ui";
 import { type KeyboardEvent, useEffect, useRef, useState } from "react";
@@ -28,14 +29,14 @@ interface Trial {
   counts: { kind: Change["kind"]; label: string; count: number }[];
 }
 
-const KINDS = { create: "Created", write: "Changed", unlink: "Deleted" };
+const KINDS = { create: t("Created"), write: t("Changed"), unlink: t("Deleted") };
 const HELP: [string, string][] = [
-  ["records", "the records it runs on"],
+  ["records", t("the records it runs on")],
   ["env", "every other model: env[\"contact.contact\"].search([...])"],
-  ["log(...)", "a line in the run log"],
-  ["UserError(...)", "raise it to stop with a message for the user"],
-  ["today(), now()", "the date where you are, and the time in UTC"],
-  ["date, datetime, timedelta, Decimal", "as in Python"],
+  ["log(...)", t("a line in the run log")],
+  ["UserError(...)", t("raise it to stop with a message for the user")],
+  ["today(), now()", t("the date where you are, and the time in UTC")],
+  [t("date, datetime, timedelta, Decimal"), t("as in Python")],
 ];
 
 /** Text of a fixed width with line numbers. Tab indents; Escape first lets it leave the field. */
@@ -122,8 +123,7 @@ export function ScriptField(props: FieldProps) {
     <div className="md-script">
       {scripts && !allowed ? (
         <p className="md-script-off" role="status">
-          Scripts are off on this server. Its operator turns them on with <code>allow_scripts = true</code> in the server's configuration. Until then nothing here runs.
-        </p>
+          {rich("Scripts are off on this server. Its operator turns them on with {code} in the server's configuration. Until then nothing here runs.", { code: <code>{t("allow_scripts = true")}</code> })}</p>
       ) : null}
       <CodeArea
         name={name}
@@ -137,7 +137,7 @@ export function ScriptField(props: FieldProps) {
       {scripts ? (
         <>
           <details className="md-script-help">
-            <summary>What a script can use</summary>
+            <summary>{t("What a script can use")}</summary>
             <dl className="md-details">
               {HELP.map(([term, text]) => (
                 <div key={term}>
@@ -161,16 +161,16 @@ export function ScriptVersionsField({ value, models, field }: FieldProps) {
   const services = useRecordServices();
   const versions: Row[] = Array.isArray(value) ? value : [];
   const date = models[field.relation ?? ""]?.create_date ?? ({ type: "datetime" } as FieldInfo);
-  if (!versions.length) return <p className="md-readout md-readout-empty">Saved versions are listed here.</p>;
+  if (!versions.length) return <p className="md-readout md-readout-empty">{t("Saved versions are listed here.")}</p>;
   return (
-    <ul className="md-script-versions" aria-label="Versions">
+    <ul className="md-script-versions" aria-label={t("Versions")}>
       {versions.map((version, index) => (
         <li key={version.id}>
           <button type="button" className="md-readout-link md-relation-link" onClick={() => services?.openRecord(field.relation ?? "", version.id)}>
-            Version {version.number}
+            {rich("Version {number}", { number: version.number })}
           </button>
           <span>
-            {[version.create_uid?.display_name, formatValue(date, version.create_date), index === 0 ? "in use" : ""].filter(Boolean).join(", ")}
+            {[version.create_uid?.display_name, formatValue(date, version.create_date), index === 0 ? t("in use") : ""].filter(Boolean).join(", ")}
           </span>
         </li>
       ))}
@@ -206,16 +206,16 @@ function TryIt({ code, record, ...props }: FieldProps & { code: string }) {
     }
   };
   return (
-    <section className="md-script-try" aria-label="Try it">
-      <h3>Try it</h3>
-      <p>Runs the code above and undoes everything it did: nothing is saved, sent or queued.</p>
+    <section className="md-script-try" aria-label={t("Try it")}>
+      <h3>{t("Try it")}</h3>
+      <p>{t("Runs the code above and undoes everything it did: nothing is saved, sent or queued.")}</p>
       {model ? (
         <Many2manyTagsField
           {...props}
           record={record}
           name="try_records"
           field={{ type: "many2many", string: "Records to try it on", relation: model } as FieldInfo}
-          attrs={{ placeholder: "Records to try it on…" }}
+          attrs={{ placeholder: t("Records to try it on…") }}
           value={chosen}
           readonly={false}
           required={false}
@@ -226,7 +226,7 @@ function TryIt({ code, record, ...props }: FieldProps & { code: string }) {
         />
       ) : null}
       <Button onClick={() => void run()} loading={busy} disabled={Boolean(model) && !chosen.length}>
-        Try it
+        {t("Try it")}
       </Button>
       {error ? (
         <p className="md-error" role="alert">
@@ -245,7 +245,7 @@ function TrialResult({ trial }: { trial: Trial }) {
       {trial.state === "failed" ? <p className="md-error">{trial.error}</p> : null}
       {trial.output.length ? <pre className="md-script-output">{trial.output.join("\n")}</pre> : null}
       {trial.state === "done" ? (
-        <p>{trial.counts.length ? `It would have: ${trial.counts.map((row) => `${KINDS[row.kind].toLowerCase()} ${row.count} × ${row.label}`).join(", ")}.` : "It would change nothing."}</p>
+        <p>{trial.counts.length ? t("It would have: {label}.", { label: trial.counts.map((row) => `${KINDS[row.kind].toLowerCase()} ${row.count} × ${row.label}`).join(", ") }) : t("It would change nothing.")}</p>
       ) : null}
       {trial.changes.map((change) => (
         <div key={`${change.model}-${change.id}`} className="md-script-change">
@@ -256,9 +256,9 @@ function TrialResult({ trial }: { trial: Trial }) {
             <table>
               <thead>
                 <tr>
-                  <th scope="col">Field</th>
-                  <th scope="col">Before</th>
-                  <th scope="col">After</th>
+                  <th scope="col">{t("Field")}</th>
+                  <th scope="col">{t("Before")}</th>
+                  <th scope="col">{t("After")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -274,7 +274,7 @@ function TrialResult({ trial }: { trial: Trial }) {
           ) : null}
         </div>
       ))}
-      {total > trial.changes.length && trial.state === "done" ? <p>Only the first records are listed.</p> : null}
+      {total > trial.changes.length && trial.state === "done" ? <p>{t("Only the first records are listed.")}</p> : null}
     </div>
   );
 }

@@ -37,6 +37,7 @@ from starlette.types import Receive, Scope, Send
 
 from modora.http.errors import BadRequest, NotFound
 from modora.tools.filestore import CHUNK, FileStore, StoreError
+from modora.tools.i18n import _
 
 if TYPE_CHECKING:
     from modora.tools.bucket import BucketStore
@@ -284,7 +285,7 @@ def upload_files(
     attachments.check_access("create")
     if res_model:
         if res_model not in env.registry:
-            raise BadRequest(f"Unknown model {res_model!r}")
+            raise BadRequest(_("Unknown model {res_model!r}", res_model=res_model))
         if res_id:
             target = env[res_model].browse(res_id)
             if not target.exists():

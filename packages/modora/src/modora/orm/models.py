@@ -46,6 +46,7 @@ from modora.orm.domains import (
     paths_in,
 )
 from modora.orm.environment import Environment, NewId
+from modora.tools.i18n import _, registry_catalog
 
 if TYPE_CHECKING:
     from modora.orm.registry import Registry
@@ -149,6 +150,9 @@ class BaseModel(ClientMethods):
     """The only methods jobs may call on the model, when it must not take just any (a job can
     name private methods); ``None``: no limit."""
     _personal_data: ClassVar[bool] = False
+    #: Whether something else than ``.po`` files translates the records of the modules' data
+    #: (the names of countries come from CLDR).
+    _own_translations: ClassVar[bool] = False
     """Records describe people: their data can be exported and erased
     (``modora.addons.base.models.sys_privacy``; implement :meth:`_erase_personal_data`)."""
     _duplicate_keys: ClassVar[Mapping[str, str]] = {}
@@ -523,7 +527,11 @@ class BaseModel(ClientMethods):
         allowed, rule = self._access_info(operation)
         if not allowed:
             raise AccessError(
-                f"You are not allowed to {operation} '{self._description or self._name}' records."
+                _(
+                    "You are not allowed to {operation} '{value}' records.",
+                    operation=operation,
+                    value=self._description or self._name,
+                )
             )
         real = [i for i in self._ids if type(i) is int]
         if rule is None or not real:
@@ -546,8 +554,12 @@ class BaseModel(ClientMethods):
             seen.update(permitted)
         if len(permitted) < len(set(real)):
             raise AccessError(
-                f"You are not allowed to {operation} some '{self._description or self._name}' "
-                f"records ({sorted(set(real) - permitted)[:10]})."
+                _(
+                    "You are not allowed to {operation} some '{value}' records ({permitted}).",
+                    operation=operation,
+                    value=self._description or self._name,
+                    permitted=sorted(set(real) - permitted)[:10],
+                )
             )
 
     def _seen(self, operation: str = "read") -> set[int]:
@@ -592,7 +604,10 @@ class BaseModel(ClientMethods):
         allowed, rule = self._access_info("read")
         if not allowed:
             raise AccessError(
-                f"You are not allowed to read '{self._description or self._name}' records."
+                _(
+                    "You are not allowed to read '{value}' records.",
+                    value=self._description or self._name,
+                )
             )
         batch = [id_]
         for other in self._prefetch_ids:
@@ -620,7 +635,13 @@ class BaseModel(ClientMethods):
             if field is None:
                 continue
             if field.private or (field.groups and not self._user_in_groups(field.groups)):
-                raise AccessError(f"You are not allowed to {operation} the field '{field.string}'.")
+                raise AccessError(
+                    _(
+                        "You are not allowed to {operation} the field '{field}'.",
+                        operation=operation,
+                        field=field.string,
+                    )
+                )
 
     def _check_domain_access(self, node: Node) -> None:
         """Raise unless the user may read every field the domain mentions, so a search cannot
@@ -665,8 +686,16 @@ class BaseModel(ClientMethods):
 
     def _raise_unreadable(self, field: f.Field[Any]) -> None:
         if not self.sudo().exists():
-            raise MissingError(f"Record does not exist or has been deleted: {self!r}")
-        raise AccessError(f"You are not allowed to read {self!r} (field {field.name}).")
+            raise MissingError(
+                _("Record does not exist or has been deleted: {value!r}", value=self)
+            )
+        raise AccessError(
+            _(
+                "You are not allowed to read {value!r} (field {field}).",
+                value=self,
+                field=field.name,
+            )
+        )
 
     # ================================================================ fetching
     def _prefetch_batch(self, field: f.Field[Any]) -> list[int]:
@@ -1100,7 +1129,11 @@ class BaseModel(ClientMethods):
                     value = field.convert_to_cache(field.implicit_default(), self, validate=False)
                 if value is None and field.required and not field.compute:
                     raise ValidationError(
-                        f"Field '{field.string}' of {self._description or self._name} is required."
+                        _(
+                            "Field '{field}' of {value} is required.",
+                            field=field.string,
+                            value=self._description or self._name,
+                        )
                     )
                 cached[field] = value
             if self._log_access:
@@ -1292,7 +1325,7 @@ class BaseModel(ClientMethods):
         fails before any answer came back.
         """
         if "ai.extract" not in self.env.registry:
-            raise UserError("Install the AI app to ask the assistant.")
+            raise UserError(_("Install the AI app to ask the assistant."))
         result = self.env["ai.extract"]._run(self, schema, sources, instructions=instructions,
                                              batch_size=batch_size)  # fmt: skip
         if result.stopped and not result.values:
@@ -1412,7 +1445,11 @@ class BaseModel(ClientMethods):
             cached = field.convert_to_cache(value, self)
             if cached is None and field.required and not field.compute:
                 raise ValidationError(
-                    f"Field '{field.string}' of {self._description or self._name} is required."
+                    _(
+                        "Field '{field}' of {value} is required.",
+                        field=field.string,
+                        value=self._description or self._name,
+                    )
                 )
             cache = transaction.cache[field]
             for id_ in ids:
@@ -2125,9 +2162,14 @@ class BaseModel(ClientMethods):
                     company = record.company_id
                 if target.company_id != company:
                     raise ValidationError(
-                        f"{record.display_name}: {field.string} {target.display_name!r} belongs "
-                        f"to {target.company_id.name}, not to "
-                        f"{company.name if company else 'every company'}."
+                        _(
+                            "{record}: {field} {target!r} belongs to {company_id}, not to {company}.",
+                            record=record.display_name,
+                            field=field.string,
+                            target=target.display_name,
+                            company_id=target.company_id.name,
+                            company=company.name if company else "every company",
+                        )
                     )
 
     def _validate_constraints(self, names: set[str]) -> None:
@@ -2388,7 +2430,8 @@ class _SqlErrors:
             if message is None and isinstance(exc, db_errors.UniqueViolation):
                 message = pool.match_unique_message(str(exc))
             if message:
-                raise ValidationError(message) from exc
+                terms = registry_catalog(pool, self.model.env.context.get("lang"))
+                raise ValidationError(terms.get(message, message)) from exc
         return False
 
 
@@ -2438,8 +2481,7 @@ class QueryModel(BaseModel):
         raise NotImplementedError(f"{cls._name}: define _query")
 
     def _refuse(self) -> NoReturn:
-        raise UserError(f"{self._description or self._name}: these records are the result of a "
-                        "query and cannot be changed.")  # fmt: skip
+        raise UserError(_("{value}: these records are the result of a query and cannot be changed.", value=self._description or self._name))  # fmt: skip
 
     def create(self, vals_list: Any) -> Self:
         self._refuse()

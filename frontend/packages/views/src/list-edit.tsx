@@ -2,6 +2,7 @@
 /** Editing in a list: a row in place (`editable` lists), and one field of all the selected
  * records at once. */
 
+import { plural, t } from "@modora/i18n";
 import { type Access, type ArchNode, call, type Fields, useSession, today } from "@modora/core";
 import { evalFlag, type Scope } from "@modora/expr";
 import { normalize } from "@modora/fields";
@@ -145,10 +146,10 @@ export function EditRow(props: {
   };
   const readonly = props.record ? props.access?.write === false : false;
   return (
-    <tr ref={row} className="md-record md-editing" data-id={props.record?.id} aria-label={props.record ? "Editing" : "New record"} onKeyDown={onKeyDown} onClick={(event) => event.stopPropagation()}>
+    <tr ref={row} className="md-record md-editing" data-id={props.record?.id} aria-label={props.record ? t("Editing") : t("New record")} onKeyDown={onKeyDown} onClick={(event) => event.stopPropagation()}>
       <td>
         <span className="md-select-cell">
-          <button type="button" className="md-icon-button" aria-label="Save" title="Save (Enter)" onClick={() => void done(false)}>
+          <button type="button" className="md-icon-button" aria-label={t("Save")} title={t("Save (Enter)")} onClick={() => void done(false)}>
             <CheckIcon size={18} />
           </button>
         </span>
@@ -175,7 +176,7 @@ export function EditRow(props: {
         </td>
       ))}
       <td className="md-row-open">
-        <button type="button" className="md-icon-button" aria-label="Discard" title="Discard (Escape)" onClick={discard}>
+        <button type="button" className="md-icon-button" aria-label={t("Discard")} title={t("Discard (Escape)")} onClick={discard}>
           <CloseIcon size={18} />
         </button>
       </td>
@@ -226,7 +227,7 @@ export function BulkEdit(props: {
     setError(null);
     try {
       await call(model, "write", { ids, args: [{ [name]: toWrite(value, fields[name].type, models[fields[name].relation ?? ""], models) }], context: props.context });
-      toast.show({ message: `${label(node)} changed on ${ids.length === 1 ? "1 record" : `${ids.length.toLocaleString()} records`}`, tone: "success" });
+      toast.show({ message: t("{field} changed on {records}", { field: label(node), records: plural(ids.length, "1 record", "{count} records") }), tone: "success" });
       onDone();
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
@@ -238,22 +239,22 @@ export function BulkEdit(props: {
       open
       onOpenChange={(open) => !open && onClose()}
       size="sm"
-      title={ids.length === 1 ? "Edit 1 record" : `Edit ${ids.length.toLocaleString()} records`}
+      title={plural(ids.length, "Edit 1 record", "Edit {count} records")}
       actions={
         <>
-          <Button onClick={onClose}>Cancel</Button>
+          <Button onClick={onClose}>{t("Cancel")}</Button>
           <Button variant="primary" disabled={!node || busy || refusing > 0 || missing} loading={busy} onClick={apply}>
-            Change
+            {t("Change")}
           </Button>
         </>
       }
     >
       <div className="md-bulk">
-        <span className="md-label" id="md-bulk-field">Field</span>
+        <span className="md-label" id="md-bulk-field">{t("Field")}</span>
         <Select
           aria-labelledby="md-bulk-field"
           value={name}
-          placeholder="Choose what to change"
+          placeholder={t("Choose what to change")}
           options={offered.map((one) => ({ value: one.attrs.name as string, label: label(one) }))}
           onChange={(next) => {
             setName(next);
@@ -263,7 +264,7 @@ export function BulkEdit(props: {
         />
         {node && name ? (
           <>
-            <span className="md-label">New value</span>
+            <span className="md-label">{t("New value")}</span>
             <Field
               key={name}
               node={{ ...node, attrs: { ...node.attrs, readonly: undefined, widget: node.attrs.widget === "badge" ? undefined : node.attrs.widget } }}
@@ -280,8 +281,7 @@ export function BulkEdit(props: {
         ) : null}
         {refusing > 0 ? (
           <p className="md-error" role="alert">
-            {refusing === 1 ? "1 of the selected records does" : `${refusing} of the selected records do`} not allow changing this field.
-          </p>
+            {plural(refusing, "1 of the selected records does not allow changing this field.", "{count} of the selected records do not allow changing this field.")}</p>
         ) : null}
         {error ? <p className="md-error" role="alert">{error}</p> : null}
       </div>

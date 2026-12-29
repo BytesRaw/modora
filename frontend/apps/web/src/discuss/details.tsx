@@ -2,6 +2,7 @@
 /** About a room: what the user wants to hear of it, who is in it, what is pinned, and for its
  * owners its name and who may join. */
 
+import { t } from "@modora/i18n";
 import { call } from "@modora/core";
 import {
   Avatar, BellIcon, BellOffIcon, Button, CloseIcon, Dialog, Field, IconButton, Menu, MoreIcon, SegmentedControl, Select, Switch, TextInput, useConfirm, useToast,
@@ -14,9 +15,9 @@ import { errorText, membersKey, type Message, patchRoom, type Person, pinnedKey,
 type Member = Person & { role: "owner" | "member" };
 
 const NOTIFY = [
-  { value: "all", label: "All messages" },
-  { value: "mentions", label: "Only mentions" },
-  { value: "none", label: "Nothing" },
+  { value: "all", label: t("All messages") },
+  { value: "mentions", label: t("Only mentions") },
+  { value: "none", label: t("Nothing") },
 ];
 
 export function RoomDetails({ room, uid, onClose, onJump, onLeft }: { room: Room; uid: number; onClose: () => void; onJump: (message: number) => void; onLeft: () => void }) {
@@ -52,9 +53,9 @@ export function RoomDetails({ room, uid, onClose, onJump, onLeft }: { room: Room
   const runs = !direct && (room.role === "owner" || Boolean(members.data && !members.data.members.some((member) => member.role === "owner")));
   const leave = async () => {
     const sure = await confirm({
-      title: `Leave ${room.name}?`,
-      message: room.kind === "private" ? "You need an invitation to come back." : "You can join again at any time.",
-      confirmLabel: "Leave",
+      title: t("Leave {room}?", { room: room.name }),
+      message: room.kind === "private" ? t("You need an invitation to come back.") : t("You can join again at any time."),
+      confirmLabel: t("Leave"),
       tone: "warning",
     });
     if (sure && (await run("leave"))) {
@@ -63,34 +64,34 @@ export function RoomDetails({ room, uid, onClose, onJump, onLeft }: { room: Room
     }
   };
   const close = async () => {
-    const sure = await confirm({ title: `Close ${room.name}?`, message: "The room leaves everybody's list and nobody can write in it any more.", confirmLabel: "Close the room", tone: "danger" });
+    const sure = await confirm({ title: t("Close {room}?", { room: room.name }), message: t("The room leaves everybody's list and nobody can write in it any more."), confirmLabel: t("Close the room"), tone: "danger" });
     if (sure && (await run("archive_room"))) {
       await client.invalidateQueries({ queryKey: ROOMS });
       onLeft();
     }
   };
   return (
-    <aside className="md-room-details" aria-label="About this conversation">
+    <aside className="md-room-details" aria-label={t("About this conversation")}>
       <header>
-        <h2>About</h2>
-        <IconButton icon={CloseIcon} label="Close details" onClick={onClose} />
+        <h2>{t("About")}</h2>
+        <IconButton icon={CloseIcon} label={t("Close details")} onClick={onClose} />
       </header>
       {room.description ? <p>{room.description}</p> : null}
       <section>
-        <h3>Notifications</h3>
-        <Select aria-label="Notify me about" block value={room.notify} options={NOTIFY} onChange={(value) => value && void choose({ notify: value as Room["notify"] })} />
-        <Switch label="Mute" checked={room.muted} onChange={(muted) => void choose({ muted })} />
-        <Switch label="Keep at the top" checked={room.pinned} onChange={(value) => void choose({ pinned: value })} />
+        <h3>{t("Notifications")}</h3>
+        <Select aria-label={t("Notify me about")} block value={room.notify} options={NOTIFY} onChange={(value) => value && void choose({ notify: value as Room["notify"] })} />
+        <Switch label={t("Mute")} checked={room.muted} onChange={(muted) => void choose({ muted })} />
+        <Switch label={t("Keep at the top")} checked={room.pinned} onChange={(value) => void choose({ pinned: value })} />
         <BrowserNotifications />
       </section>
       {pinned.data?.length ? (
         <section>
-          <h3>Pinned</h3>
+          <h3>{t("Pinned")}</h3>
           <ul className="md-room-pins">
             {pinned.data.map((message) => (
               <li key={message.id}>
                 <button type="button" onClick={() => onJump(message.id)}>
-                  <strong>{message.author?.name ?? "Former user"}</strong> <time>{shortDate(message.date)}</time>
+                  <strong>{message.author?.name ?? t("Former user")}</strong> <time>{shortDate(message.date)}</time>
                   <span>{message.text || message.files.map((file) => file.name).join(", ")}</span>
                 </button>
               </li>
@@ -100,10 +101,10 @@ export function RoomDetails({ room, uid, onClose, onJump, onLeft }: { room: Room
       ) : null}
       <section>
         <h3>
-          People {members.data ? <span className="md-muted">{members.data.length}</span> : null}
+          {t("People")} {members.data ? <span className="md-muted">{members.data.length}</span> : null}
           {direct ? null : (
             <Button size="sm" variant="link" onClick={() => setAdding(true)}>
-              Add
+              {t("Add")}
             </Button>
           )}
         </h3>
@@ -117,7 +118,7 @@ export function RoomDetails({ room, uid, onClose, onJump, onLeft }: { room: Room
               onRemove={
                 runs && member.id !== uid
                   ? async () => {
-                      if (await confirm({ title: `Remove ${member.name}?`, message: "They no longer see the room.", confirmLabel: "Remove", tone: "danger" })) void run("remove_member", [member.id]);
+                      if (await confirm({ title: t("Remove {member}?", { member: member.name }), message: t("They no longer see the room."), confirmLabel: t("Remove"), tone: "danger" })) void run("remove_member", [member.id]);
                     }
                   : undefined
               }
@@ -126,20 +127,20 @@ export function RoomDetails({ room, uid, onClose, onJump, onLeft }: { room: Room
         </ul>
         {members.data && members.data.length > members.data.members.length ? (
           <Button size="sm" variant="link" onClick={() => setLimit(limit + 100)}>
-            Show more
+            {t("Show more")}
           </Button>
         ) : null}
       </section>
       {direct ? null : (
         <footer>
-          {runs ? <Button onClick={() => setEditing(true)}>Room settings</Button> : null}
+          {runs ? <Button onClick={() => setEditing(true)}>{t("Room settings")}</Button> : null}
           {runs ? (
             <Button variant="quiet" onClick={() => void close()}>
-              Close the room
+              {t("Close the room")}
             </Button>
           ) : null}
           <Button variant="quiet" onClick={() => void leave()}>
-            Leave
+            {t("Leave")}
           </Button>
         </footer>
       )}
@@ -152,8 +153,8 @@ export function RoomDetails({ room, uid, onClose, onJump, onLeft }: { room: Room
 function MemberRow({ member, you, onRole, onRemove }: { member: Member; you: boolean; onRole?: (role: "owner" | "member") => void; onRemove?: () => void }) {
   const presence = usePresenceOf(member.id);
   const entries = [
-    ...(onRole ? [member.role === "owner" ? { label: "Make a member", onSelect: () => onRole("member") } : { label: "Make an owner", onSelect: () => onRole("owner") }] : []),
-    ...(onRemove ? [{ label: "Remove", danger: true, onSelect: onRemove }] : []),
+    ...(onRole ? [member.role === "owner" ? { label: t("Make a member"), onSelect: () => onRole("member") } : { label: t("Make an owner"), onSelect: () => onRole("owner") }] : []),
+    ...(onRemove ? [{ label: t("Remove"), danger: true, onSelect: onRemove }] : []),
   ];
   return (
     <li>
@@ -163,20 +164,20 @@ function MemberRow({ member, you, onRole, onRemove }: { member: Member; you: boo
           {member.name}
           {you ? " (you)" : ""}
         </strong>
-        {member.role === "owner" ? <small>Owner</small> : null}
+        {member.role === "owner" ? <small>{t("Owner")}</small> : null}
       </span>
-      {entries.length ? <Menu label={member.name} trigger={<IconButton icon={MoreIcon} label={`Change ${member.name}`} />} entries={entries} /> : null}
+      {entries.length ? <Menu label={member.name} trigger={<IconButton icon={MoreIcon} label={t("Change {member}", { member: member.name })} />} entries={entries} /> : null}
     </li>
   );
 }
 
 function BrowserNotifications() {
   const [state, setState] = useState(() => (typeof Notification === "undefined" ? "denied" : Notification.permission));
-  if (state === "granted") return <p className="md-muted md-room-notify"><BellIcon size={16} /> This browser tells you while Modora is in the background.</p>;
-  if (state === "denied") return <p className="md-muted md-room-notify"><BellOffIcon size={16} /> This browser does not allow notifications for this site.</p>;
+  if (state === "granted") return <p className="md-muted md-room-notify"><BellIcon size={16} /> {t("This browser tells you while Modora is in the background.")}</p>;
+  if (state === "denied") return <p className="md-muted md-room-notify"><BellOffIcon size={16} /> {t("This browser does not allow notifications for this site.")}</p>;
   return (
     <Button size="sm" icon={BellIcon} onClick={async () => setState(await Notification.requestPermission())}>
-      Notify me in this browser
+      {t("Notify me in this browser")}
     </Button>
   );
 }
@@ -187,13 +188,13 @@ function AddPeople({ onClose, onAdd }: { onClose: () => void; onAdd: (people: Pe
     <Dialog
       open
       onOpenChange={(open) => !open && onClose()}
-      title="Add people"
-      description="They can read everything said in the room so far."
+      title={t("Add people")}
+      description={t("They can read everything said in the room so far.")}
       actions={
         <>
-          <Button onClick={onClose}>Cancel</Button>
+          <Button onClick={onClose}>{t("Cancel")}</Button>
           <Button variant="primary" disabled={!people.length} onClick={async () => (await onAdd(people)) && onClose()}>
-            Add
+            {t("Add")}
           </Button>
         </>
       }
@@ -214,7 +215,7 @@ interface RoomSettings {
 function Settings({ room, onClose }: { room: Room; onClose: () => void }) {
   const query = useQuery({ queryKey: ["discuss", "settings", room.id], staleTime: 0, gcTime: 0, queryFn: () => call<RoomSettings>("discuss.room", "room_settings", { ids: [room.id] }) });
   return (
-    <Dialog open onOpenChange={(open) => !open && onClose()} title="Room settings">
+    <Dialog open onOpenChange={(open) => !open && onClose()} title={t("Room settings")}>
       {query.data ? <SettingsForm room={room} initial={query.data} onClose={onClose} /> : null}
       {query.error ? <div className="md-error">{errorText(query.error)}</div> : null}
     </Dialog>
@@ -235,24 +236,24 @@ function SettingsForm({ room, initial, onClose }: { room: Room; initial: RoomSet
     }
   };
   return (
-    <form className="md-room-form" onSubmit={save} aria-label="Room settings">
-      <Field label="Name">
+    <form className="md-room-form" onSubmit={save} aria-label={t("Room settings")}>
+      <Field label={t("Name")}>
         <TextInput value={values.name} required maxLength={80} onChange={(event) => set({ name: event.target.value })} />
       </Field>
-      <Field label="What is it for?">
+      <Field label={t("What is it for?")}>
         <TextInput value={values.description} maxLength={200} onChange={(event) => set({ description: event.target.value })} />
       </Field>
-      <SegmentedControl label="Who may join" value={values.kind} options={KINDS} onChange={(kind) => set({ kind })} />
-      {values.kind === "open" && values.group_ids.length ? <p className="md-muted">Only for {values.group_ids.map(([, name]) => name).join(", ")}.</p> : null}
+      <SegmentedControl label={t("Who may join")} value={values.kind} options={KINDS} onChange={(kind) => set({ kind })} />
+      {values.kind === "open" && values.group_ids.length ? <p className="md-muted">{t("Only for {groups}.", { groups: values.group_ids.map(([, name]) => name).join(", ") })}</p> : null}
       {error ? (
         <div className="md-error" role="alert">
           {error}
         </div>
       ) : null}
       <div className="md-prefs-actions">
-        <Button onClick={onClose}>Cancel</Button>
+        <Button onClick={onClose}>{t("Cancel")}</Button>
         <Button type="submit" variant="primary" disabled={!values.name.trim()}>
-          Save
+          {t("Save")}
         </Button>
       </div>
     </form>

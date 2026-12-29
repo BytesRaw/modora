@@ -13,7 +13,7 @@ from typing import Any
 
 import sqlalchemy as sa
 
-from modora import ui, view
+from modora import _, ui, view
 from modora.addons.base.models.sys_privacy import scrub
 from modora.addons.mail.models.route import reply_address
 from modora.addons.mail.models.thread import MESSAGE_TYPES
@@ -136,11 +136,11 @@ class MailMessage(models.Model):
         """An email that only shows that emails arrive."""
         msg = EmailMessage()
         msg["From"], msg["To"] = self._default_sender(), address
-        msg["Subject"] = "Test email from Modora"
+        msg["Subject"] = _("Test email from Modora")
         msg["Date"] = email.utils.format_datetime(fields.Datetime.now().replace(tzinfo=UTC))
         domain = (msg["From"].rsplit("@", 1)[-1].strip("> ") or "localhost").lower()
         msg["Message-ID"] = email.utils.make_msgid(domain=domain)
-        msg.set_content("Emails from Modora arrive. There is nothing to do.\n")
+        msg.set_content(_("Emails from Modora arrive. There is nothing to do.") + "\n")
         return msg
 
     @api.private

@@ -13,7 +13,7 @@ from datetime import date, datetime
 from typing import Any
 
 from modora.orm import api, fields, models
-from modora.orm.fields import SOURCE_LANG
+from modora.tools.i18n import SOURCE_LANG
 
 KINDS = {
     "char": "char", "text": "char", "html": "char", "selection": "char",

@@ -10,6 +10,7 @@ from typing import Any
 
 import sqlalchemy as sa
 
+from modora import _, _for
 from modora.addons.base.models.sys_privacy import EXPORT_LIMIT, scrub
 from modora.addons.discuss.models.settings import KEEP
 from modora.addons.discuss.text import to_html
@@ -71,11 +72,13 @@ class DiscussMessage(models.Model):
             ["user_id"],
         )  # fmt: skip
         author = message.author_id.name or "Someone"
+        langs = {user.id: user.lang for user in self.env["auth.user"].sudo().browse(user_ids)}
         text = (message.text or "").strip() or ", ".join(message.attachment_ids.mapped("name"))
         return self.env["mail.device"]._send(
             {
                 "user_id": row["user_id"], "kind": "direct", "tag": f"discuss-{message.id}",
-                "who": f"{author} wrote to you", "title": author, "body": text or "sent something",
+                "who": _for(langs[row["user_id"]], "{author} wrote to you", author=author),
+                "title": author, "body": text or _for(langs[row["user_id"]], "sent something"),
                 "url": f"/web/discuss/{room.id}?message={message.id}",
             }
             for row in waiting
@@ -134,10 +137,10 @@ class DiscussMessage(models.Model):
         self.ensure_one()
         message = self.sudo().exists()
         if not message:
-            raise AccessError("You are not a member of this room.")
+            raise AccessError(_("You are not a member of this room."))
         message.room_id.with_env(self.env)._me()
         if message.deleted_date:
-            raise UserError("This message was deleted.")
+            raise UserError(_("This message was deleted."))
         return message
 
     @api.private
@@ -155,16 +158,18 @@ class DiscussMessage(models.Model):
         mentioned before are not told twice."""
         message = self._here()
         if message.author_id.id != self.env.uid:
-            raise AccessError("Only the author may change a message.")
+            raise AccessError(_("Only the author may change a message."))
         if not message.source:
-            raise UserError("This message was not typed, so it cannot be edited.")
+            raise UserError(_("This message was not typed, so it cannot be edited."))
         from modora.addons.discuss.models.room import MAX_TEXT
 
         text = (text or "").strip()
         if not (text or message.attachment_ids or message.reference_ids):
-            raise UserError("Write something first, or delete the message.")
+            raise UserError(_("Write something first, or delete the message."))
         if len(text) > MAX_TEXT:
-            raise UserError(f"Messages are limited to {MAX_TEXT:,} characters.")
+            raise UserError(
+                _("Messages are limited to {MAX_TEXT:,} characters.", MAX_TEXT=MAX_TEXT)
+            )
         room = message.room_id
         before = set(message.mentions or [])
         mentioned, names = room._mentioned(mention_ids or ())
@@ -202,13 +207,13 @@ class DiscussMessage(models.Model):
         message = self._here()
         emoji = str(emoji or "").strip()
         if not 0 < len(emoji) <= 12 or any(c.isascii() and c not in "#*0123456789" for c in emoji):
-            raise UserError("React with an emoji.")
+            raise UserError(_("React with an emoji."))
         given = message.reaction_ids.filtered(lambda r: r.emoji == emoji)
         mine = given.filtered(lambda r: r.user_id.id == self.env.uid)
         if mine:
             mine.unlink()
         elif not given and len(set(message.reaction_ids.mapped("emoji"))) >= MAX_REACTIONS:
-            raise UserError("This message has enough different reactions.")
+            raise UserError(_("This message has enough different reactions."))
         else:
             message.reaction_ids.create(
                 {"message_id": message.id, "user_id": self.env.uid, "emoji": emoji}
@@ -258,7 +263,7 @@ class DiscussMessage(models.Model):
         """What was said about a record the user may read, in the rooms they are in, newest
         first (each message with its ``room`` name)."""
         if model not in self.env.registry or self.env.registry[model]._abstract:
-            raise UserError(f"Unknown model {model!r}.")
+            raise UserError(_("Unknown model {model!r}.", model=model))
         self.env[model].browse(int(res_id)).check_access("read")
         found = self.search(
             [("reference_ids.res_model", "=", model), ("reference_ids.res_id", "=", int(res_id)),

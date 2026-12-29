@@ -142,7 +142,7 @@
 .md-call-name {
   position: absolute;
   bottom: 8px;
-  left: 8px;
+  inset-inline-start: 8px;
   display: flex;
   align-items: center;
   gap: 6px;
@@ -272,7 +272,7 @@
 .md-call-small {
   position: fixed;
   z-index: 57;
-  right: 16px;
+  inset-inline-end: 16px;
   bottom: 16px;
   display: grid;
   gap: 10px;

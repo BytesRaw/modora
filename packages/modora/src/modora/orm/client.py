@@ -49,6 +49,7 @@ from modora.orm import api
 from modora.orm.domains import And, Matches, Query, parse
 from modora.orm.search_index import MIN_WORD
 from modora.tools import json
+from modora.tools.i18n import _
 
 if TYPE_CHECKING:
     from modora.orm.environment import Environment
@@ -832,7 +833,7 @@ class ClientMethods:
         user = model.sudo().write_uid
         name = user.display_name if user else None
         raise ConflictError(
-            f"{name or 'Someone'} changed this record while you were editing it.",
+            _("{value} changed this record while you were editing it.", value=name or "Someone"),
             {"user": name, "values": values},
         )
 

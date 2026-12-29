@@ -4,6 +4,7 @@
  * screens does not touch it (ARCHITECTURE §9.10). Components read it with {@link useCall};
  * the news of the room comes in through {@link heard}.
  */
+import { t } from "@modora/i18n";
 import { bus, type BusMessage, call as rpc, type CallOptions, RpcError } from "@modora/core";
 import { useSyncExternalStore } from "react";
 import { type Choice, openCamera, openMic, openScreen, remember, remembered, whyNot } from "./devices";
@@ -112,7 +113,7 @@ export async function start(room: number, uid: number, { video = false, ring = t
   emit();
   let trouble: string | null = null;
   const [audio, camera] = await Promise.all([
-    openMic().catch((error: unknown) => void (trouble = `${whyNot(error, "microphone")} The others cannot hear you.`)),
+    openMic().catch((error: unknown) => void (trouble = t("{microphone} The others cannot hear you.", { microphone: whyNot(error, "microphone") }))),
     video ? openCamera().catch((error: unknown) => void (trouble ??= whyNot(error, "camera"))) : undefined,
   ]);
   if (mine !== current) return [audio, camera].forEach((track) => track?.stop());
@@ -137,7 +138,7 @@ export async function start(room: number, uid: number, { video = false, ring = t
 function follow(): Promise<void> {
   const channel = `discuss.call:${me}:${key}`;
   return new Promise((done, failed) => {
-    const timer = setTimeout(() => failed(new Error("The live connection to the server is missing. Try again in a moment.")), 10_000);
+    const timer = setTimeout(() => failed(new Error(t("The live connection to the server is missing. Try again in a moment."))), 10_000);
     const given = bus.whenFollowing(channel, () => {
       clearTimeout(timer);
       done();
@@ -231,11 +232,11 @@ function take(call: Call): void {
   if (!state || (state.call && call.version < state.call.version)) return;
   if (!isLive(call)) {
     const declined = call.people.some((person) => person.state === "declined");
-    finish(call.state === "missed" ? { message: declined ? "The call was declined." : "Nobody answered." } : null);
+    finish(call.state === "missed" ? { message: declined ? t("The call was declined.") : t("Nobody answered.") } : null);
     return;
   }
   const mine = call.people.find((person) => person.id === me);
-  if (mine?.state === "joined" && mine.seat !== state.seat) return finish({ message: "The call goes on on your other device." });
+  if (mine?.state === "joined" && mine.seat !== state.seat) return finish({ message: t("The call goes on on your other device.") });
   if (mine?.state !== "joined") return void rejoin();
   const since = call.seconds === null ? null : (state.since ?? Date.now() - 1_000 * call.seconds);
   // somebody else shares now, or the server took it back
@@ -283,7 +284,7 @@ const showPeople = () => set({ people: Object.fromEntries([...peers].map(([id, {
 function private_(message: BusMessage): void {
   const said = message.payload as { id: number; from: number; seat: number; data: Signal };
   if (message.type === "discuss.call/moved") {
-    if (state?.call?.id === said.id) finish({ message: "The call goes on on your other device." });
+    if (state?.call?.id === said.id) finish({ message: t("The call goes on on your other device.") });
   } else if (message.type === "discuss.call/signal" && state?.call?.id === said.id) {
     const known = peers.get(said.from);
     if (known && known.seat > said.seat) return; // of a page that left
@@ -316,7 +317,7 @@ async function rejoin(): Promise<void> {
   try {
     const now = await rpc<{ call: Call | null }>("discuss.room", "room_info", { ids: [room] });
     if (mine !== current) return;
-    if (now.call?.id !== call.id) return finish({ message: "The call has ended." });
+    if (now.call?.id !== call.id) return finish({ message: t("The call has ended.") });
     peers.forEach(({ peer }) => peer.close());
     peers = new Map();
     state = { ...state, call: null };

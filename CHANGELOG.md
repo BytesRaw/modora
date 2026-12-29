@@ -21,9 +21,16 @@ public APIs and a patch version (0.x.y) only fixes bugs.
 - **Jobs for every database** (P25.3): `modora jobs` and `job_workers` serve all databases with a host
   name or matching a `dbfilter` you set, in fair turns, where they served one. Databases nobody uses
   are unloaded after `db_idle` minutes (15), in web workers too.
+- **Arabic, and right to left** (P25.6): the web client, messages, emails, notifications and PDFs are
+  translated into Arabic and mirrored; Hebrew, Persian and Urdu mirror too. Activate the language in Settings,
+  then choose it in your profile. Countries and currencies have their names in every active language.
+- `t`, `plural`, `rich`, `isRtl` and `locale` in `@modora/sdk` for the texts of client modules, `_for(lang, …)`
+  for texts somebody else reads, and `modora i18n check --lang ar` to list what is not translated.
 - `@api.needed` lets a method called by a scheduled action say when it has something to do next (P25.3).
 
 ### Changed
+- Emails, inbox items and notifications are in the language of who gets them (P25.6).
+- `locale.country.name` and `locale.currency.full_name` have a text per language (P25.6); the upgrade converts them.
 - `modora db dump` no longer reads whole files into memory, and writes tables of more than 2 GB (P25.5).
 - If you set `dbfilter` and ran one `modora jobs` per database, one is enough now (P25.3); `modora jobs
   -d <name>` still serves that database alone.
@@ -32,6 +39,10 @@ public APIs and a patch version (0.x.y) only fixes bugs.
 - The example addons `shop`, `shop_discount`, `crm_shop` and `widget_example` moved from `addons/` to
   `tests/addons/` of the repository (P25.1). They were never published; databases and modules of your
   own are not affected.
+
+### Fixed
+- Job workers close all their connections when they stop or a database goes away (P25.6).
+- A scheduled action that is needed again starts at once; it could wait a second more (P25.6).
 
 ## [0.3.0] - 2026-12-28
 

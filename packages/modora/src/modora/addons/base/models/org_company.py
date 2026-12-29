@@ -6,7 +6,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any
 
-from modora import ui, view
+from modora import _, ui, view
 from modora.addons.base.models.sys_access import access_changed
 from modora.exceptions import ValidationError
 from modora.orm import api, fields, models
@@ -58,7 +58,9 @@ class OrgCompany(models.Model):
             seen = {company.id}
             while parent:
                 if parent.id in seen:
-                    raise ValidationError(f"Company {company.name} cannot be its own parent.")
+                    raise ValidationError(
+                        _("Company {company} cannot be its own parent.", company=company.name)
+                    )
                 seen.add(parent.id)
                 parent = parent.parent_id
 

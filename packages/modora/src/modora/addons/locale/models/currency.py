@@ -15,7 +15,7 @@ from typing import Any
 
 import sqlalchemy as sa
 
-from modora import ui, view
+from modora import _, ui, view
 from modora.exceptions import ValidationError
 from modora.orm import api, fields, models
 from modora.tools.rounding import round_half_up, round_to_step
@@ -27,9 +27,10 @@ class Currency(models.Model):
     _name = "locale.currency"
     _description = "Currency"
     _order = "active desc, name, id"
+    _own_translations = True  # see lang.py
 
     name = fields.Char(required=True, size=3, help="ISO 4217 code, e.g. EUR.")
-    full_name = fields.Char(help="e.g. Euro")
+    full_name = fields.Char(translate=True, help="e.g. Euro")
     symbol = fields.Char()
     position = fields.Selection(
         [("before", "Before the amount"), ("after", "After the amount")],
@@ -54,9 +55,16 @@ class Currency(models.Model):
     def _check_rounding(self) -> None:
         for currency in self:
             if not 0 <= currency.decimal_places <= 12:
-                raise ValidationError(f"Currency {currency.name}: decimal places must be 0 to 12.")
+                raise ValidationError(
+                    _(
+                        "Currency {currency}: decimal places must be 0 to 12.",
+                        currency=currency.name,
+                    )
+                )
             if currency.rounding < 0:
-                raise ValidationError(f"Currency {currency.name}: rounding cannot be negative.")
+                raise ValidationError(
+                    _("Currency {currency}: rounding cannot be negative.", currency=currency.name)
+                )
 
     @api.depends("rate_ids.rate", "rate_ids.date", "rate_ids.company_id")
     def _compute_rate(self) -> None:
@@ -228,4 +236,4 @@ class CurrencyRate(models.Model):
     def _check_rate(self) -> None:
         for rate in self:
             if rate.rate <= 0:
-                raise ValidationError("Currency rates must be positive.")
+                raise ValidationError(_("Currency rates must be positive."))

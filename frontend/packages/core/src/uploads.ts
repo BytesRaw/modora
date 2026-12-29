@@ -2,6 +2,7 @@
 /** Files that go with a message: sent to the server as they are chosen, and part of the message
  * once it is posted with their ids (`attachment_ids`). */
 
+import { t } from "@modora/i18n";
 import { type Dispatch, type SetStateAction, useRef, useState } from "react";
 import { call, connection, PAGE, RpcError } from "./rpc";
 
@@ -14,7 +15,7 @@ export async function uploadFile(file: File): Promise<number> {
   if (connection.database) headers["X-Modora-Database"] = connection.database;
   const response = await fetch("/web/upload", { method: "POST", headers, credentials: "same-origin", body: form });
   const data = await response.json().catch(() => null);
-  if (!response.ok) throw new RpcError(data?.error?.message ?? `Could not send ${file.name}`, "UploadError", response.status);
+  if (!response.ok) throw new RpcError(data?.error?.message ?? t("Could not send {file}", { file: file.name }), "UploadError", response.status);
   return (data as { id: number }[])[0].id;
 }
 

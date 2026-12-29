@@ -160,6 +160,7 @@ module it comes from.
 |---|---|
 | `modora i18n export <module> --lang fr [-o file]` | Write the module's terms (code, views, fields, data) to `i18n/fr.po`, keeping existing translations. |
 | `modora i18n import <module> --lang fr_FR [-f file]` | Load the translations of the module's records into the database. |
+| `modora i18n check [modules] --lang ar` | List the texts without a translation, of every installed module or the ones named. The exit code is 1 when there are any. |
 
 ### `modora config`
 

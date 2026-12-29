@@ -3,6 +3,7 @@
  * app, the user menu, and the actions opened in turn (`/web/<action>[/<id>]…`, see
  * `@modora/core` address.ts). */
 
+import { locale, rememberLanguage, rich, t } from "@modora/i18n";
 import {
   type Action,
   type ActionOptions,
@@ -159,6 +160,7 @@ export function App() {
   const [session, setSession] = useState<SessionInfo | null | undefined>(undefined);
   const [unreachable, setUnreachable] = useState(false);
   const start = useCallback(async (info: SessionInfo | null) => {
+    if (info && rememberLanguage(info.lang)) return window.location.reload(); // in the language of the user
     if (info) {
       rememberScreensOf(`${connection.database ?? ""}:${info.uid}`);
       applyTheme(info.theme ?? "system");
@@ -170,6 +172,7 @@ export function App() {
   }, []);
   const refresh = useCallback(async () => {
     const info = await loadSession();
+    if (info && rememberLanguage(info.lang)) return window.location.reload();
     if (info) {
       applyTheme(info.theme ?? "system");
       applyGlass(info.glass ?? "clear");
@@ -192,7 +195,7 @@ export function App() {
   const onLoginPage = window.location.pathname === "/web/login";
   const linkToken = onLoginPage && new URLSearchParams(window.location.search).has("token");
   if (unreachable) return <Unreachable onRetry={begin} />;
-  if (session === undefined) return <div className="md-loading">Loading…</div>;
+  if (session === undefined) return <div className="md-loading">{t("Loading…")}</div>;
   if (session === null || linkToken) {
     return (
       <Login
@@ -337,19 +340,19 @@ function SideSection({ menu, active, onPick }: { menu: Menu; active?: number; on
 function Sidebar({ app, active, onPick }: { app: Menu; active?: number; onPick: () => void }) {
   const { studio } = useSession();
   return (
-    <aside className="md-sidebar md-glass" aria-label={`${app.name} menu`}>
+    <aside className="md-sidebar md-glass" aria-label={t("{app} menu", { app: app.name })}>
       <MenuLink target={menuTarget(app)} className="md-sidebar-head" onClick={onPick}>
         <AppIcon menu={app} size="sm" />
         <span className="md-sidebar-title">{app.name}</span>
       </MenuLink>
-      <nav className="md-sidenav" aria-label="Menu">
+      <nav className="md-sidenav" aria-label={t("Menu")}>
         <SideItems menus={app.children} active={active} onPick={onPick} />
       </nav>
       <div className="md-sidebar-foot">
         <Logo size={18} />
-        <span>Modora</span>
+        <span>{t("Modora")}</span>
         {studio && !studioOff() ? (
-          <MenuLink target="arrange-menus" className="md-icon-button md-customize" aria-label="Arrange the menus" title="Arrange the menus" onClick={onPick}>
+          <MenuLink target="arrange-menus" className="md-icon-button md-customize" aria-label={t("Arrange the menus")} title={t("Arrange the menus")} onClick={onPick}>
             <SettingsIcon size={16} />
           </MenuLink>
         ) : null}
@@ -368,19 +371,19 @@ function MenuSheet({ app, active, open, onOpenChange }: { app?: Menu; active?: n
   const { studio } = useSession();
   const close = () => onOpenChange(false);
   return (
-    <Dialog variant="bottom" className="md-menus" open={open} onOpenChange={onOpenChange} title={app?.name ?? "Menu"}>
+    <Dialog variant="bottom" className="md-menus" open={open} onOpenChange={onOpenChange} title={app?.name ?? t("Menu")}>
       {app?.children.length ? (
-        <nav className="md-sidenav" aria-label="Menu">
+        <nav className="md-sidenav" aria-label={t("Menu")}>
           <SideItems menus={app.children} active={active} onPick={close} />
         </nav>
       ) : null}
       <div className="md-menus-foot">
         <Link to="/web" className="md-sidenav-link" onClick={close}>
-          <AppsIcon /> All apps
+          <AppsIcon /> {t("All apps")}
         </Link>
         {app && studio && !studioOff() ? (
           <MenuLink target="arrange-menus" className="md-sidenav-link" onClick={close}>
-            <SettingsIcon /> Arrange the menus
+            <SettingsIcon /> {t("Arrange the menus")}
           </MenuLink>
         ) : null}
       </div>
@@ -396,14 +399,14 @@ function PhoneBar({ app, active, actionsRef }: { app?: Menu; active?: number; ac
   const shown = (app?.children ?? []).filter((menu) => menuTarget(menu) && !menu.children.length).slice(0, 3);
   return (
     <>
-      <nav className="md-bottombar md-phonebar md-glass md-capsule" aria-label="Sections">
+      <nav className="md-bottombar md-phonebar md-glass md-capsule" aria-label={t("Sections")}>
         <div className="md-phonebar-actions" ref={actionsRef} />
         {shown.map((menu) => (
           <MenuLink key={menu.id} target={menuTarget(menu)} className="md-bottombar-link" aria-current={holds(menu, active) ? "page" : undefined}>
             <span>{menu.name}</span>
           </MenuLink>
         ))}
-        <button type="button" className="md-icon-button md-phonebar-menu" aria-label="Menu" aria-haspopup="dialog" aria-expanded={menus} onClick={() => setMenus(true)}>
+        <button type="button" className="md-icon-button md-phonebar-menu" aria-label={t("Menu")} aria-haspopup="dialog" aria-expanded={menus} onClick={() => setMenus(true)}>
           <SidebarIcon />
         </button>
       </nav>
@@ -418,7 +421,7 @@ function BottomBar({ app, active, onMenu }: { app: Menu; active?: number; onMenu
   const many = entries.length > 3 || entries.some((menu) => menu.children.length > 0);
   const shown = many ? entries.filter((menu) => !menu.children.length).slice(0, 3) : entries;
   return (
-    <nav className="md-bottombar md-glass md-capsule" aria-label="Sections">
+    <nav className="md-bottombar md-glass md-capsule" aria-label={t("Sections")}>
       {shown.map((menu) => (
         <MenuLink
           key={menu.id}
@@ -431,7 +434,7 @@ function BottomBar({ app, active, onMenu }: { app: Menu; active?: number; onMenu
       ))}
       {many ? (
         <button type="button" className="md-bottombar-link" onClick={onMenu}>
-          <MoreIcon /> Menu
+          <MoreIcon /> {t("Menu")}
         </button>
       ) : null}
     </nav>
@@ -444,7 +447,7 @@ function BottomBar({ app, active, onMenu }: { app: Menu; active?: number; onMenu
 function ThemeButton() {
   const night = useNight();
   const { setTheme } = usePreferences();
-  const label = night ? "Switch to light" : "Switch to dark";
+  const label = night ? t("Switch to light") : t("Switch to dark");
   return (
     <button
       type="button"
@@ -470,7 +473,7 @@ function UserMenu() {
   return (
     <>
       <Popover
-        label="User menu"
+        label={t("User menu")}
         align="end"
         className="md-user-pop"
         open={open}
@@ -480,7 +483,7 @@ function UserMenu() {
             <Avatar name={session.name} />
             {/* the name says what the button is for (WCAG 2.5.3) */}
             <span className="md-visually-hidden">
-              User menu: <span className="md-user-name">{session.name}</span>
+              {rich("User menu: {session}", { session: <span className="md-user-name">{session.name}</span> })}
             </span>
           </button>
         }
@@ -493,20 +496,20 @@ function UserMenu() {
           </div>
         </div>
         <div className="md-user-choice">
-          <span aria-hidden="true">Theme</span>
+          <span aria-hidden="true">{t("Theme")}</span>
           <SegmentedControl
             size="sm"
-            label="Theme"
+            label={t("Theme")}
             value={session.theme ?? "system"}
             options={THEMES}
             onChange={(value) => setTheme(value)}
           />
         </div>
         <div className="md-user-choice">
-          <span aria-hidden="true">Glass</span>
+          <span aria-hidden="true">{t("Glass")}</span>
           <SegmentedControl
             size="sm"
-            label="Glass"
+            label={t("Glass")}
             value={session.glass ?? "clear"}
             options={GLASSES}
             onChange={(value) => setGlass(value)}
@@ -521,7 +524,7 @@ function UserMenu() {
               setProfile(true);
             }}
           >
-            <UserIcon /> My profile
+            <UserIcon /> {t("My profile")}
           </button>
           {install ? (
             <button
@@ -533,7 +536,7 @@ function UserMenu() {
                 else install();
               }}
             >
-              <DownloadIcon /> Install the app
+              <DownloadIcon /> {t("Install the app")}
             </button>
           ) : null}
           <button
@@ -544,7 +547,7 @@ function UserMenu() {
               window.location.assign("/web");
             }}
           >
-            <LogoutIcon /> Log out
+            <LogoutIcon /> {t("Log out")}
           </button>
         </div>
       </Popover>
@@ -598,14 +601,14 @@ function Topbar({
           <button
             type="button"
             className="md-icon-button md-sidebar-toggle"
-            aria-label="Toggle sidebar"
-            title="Toggle sidebar"
+            aria-label={t("Toggle sidebar")}
+            title={t("Toggle sidebar")}
             onClick={onToggleSidebar}
           >
             <SidebarIcon />
           </button>
         ) : null}
-        <Link to="/web" className="md-icon-button md-apps" aria-label="Apps" title="All apps">
+        <Link to="/web" className="md-icon-button md-apps" aria-label={t("Apps")} title={t("All apps")}>
           <AppsIcon />
         </Link>
         <div className="md-trail">
@@ -619,7 +622,7 @@ function Topbar({
             )
           ) : (
             <span className="md-trail-brand">
-              <Logo size={22} /> Modora
+              <Logo size={22} /> {t("Modora")}
             </span>
           )}
           <span className="md-trail-slot" ref={crumbsRef} />
@@ -650,10 +653,10 @@ function Topbar({
 // ------------------------------------------------------------------ home
 
 function greeting(hour: number): string {
-  if (hour < 5) return "Good evening";
-  if (hour < 12) return "Good morning";
-  if (hour < 18) return "Good afternoon";
-  return "Good evening";
+  if (hour < 5) return t("Good evening");
+  if (hour < 12) return t("Good morning");
+  if (hour < 18) return t("Good afternoon");
+  return t("Good evening");
 }
 
 /** The panels addons put beside the tiles (`registry.homePanels`, ARCHITECTURE §10). */
@@ -673,7 +676,7 @@ function HomePanels() {
 function Home({ menus, loading }: { menus: Menu[]; loading: boolean }) {
   const session = useSession();
   const now = new Date();
-  const date = new Intl.DateTimeFormat(undefined, {
+  const date = new Intl.DateTimeFormat(locale(), {
     weekday: "long",
     month: "long",
     day: "numeric",
@@ -685,11 +688,11 @@ function Home({ menus, loading }: { menus: Menu[]; loading: boolean }) {
       <div className="md-home-head">
         <p className="md-home-date">{date}</p>
         <h1>
-          {greeting(now.getHours())}, {session.name.split(" ")[0]}
+          {t("{greeting}, {name}", { greeting: greeting(now.getHours()), name: session.name.split(" ")[0] })}
         </h1>
       </div>
       <div className="md-home-deck">
-        <nav className="md-app-grid md-glass" aria-label="Apps">
+        <nav className="md-app-grid md-glass" aria-label={t("Apps")}>
           {menus.map((menu) => (
             <MenuLink key={menu.id} target={menuTarget(menu)} className="md-app-tile">
               <AppIcon menu={menu} />
@@ -699,7 +702,7 @@ function Home({ menus, loading }: { menus: Menu[]; loading: boolean }) {
         </nav>
         <HomePanels />
       </div>
-      {!loading && menus.length === 0 ? <p className="md-empty">No apps installed yet.</p> : null}
+      {!loading && menus.length === 0 ? <p className="md-empty">{t("No apps installed yet.")}</p> : null}
     </div>
   );
 }
@@ -891,7 +894,7 @@ function ActionPage() {
       { label: actions[i]?.data?.name ?? "…", onClick: () => go([...steps.slice(0, i), { ref: earlier.ref, id: null }], leftIn(i)) },
     ];
     if (earlier.id !== null) {
-      const label = earlier.id === "new" ? "New" : (names[i]?.data ?? "…");
+      const label = earlier.id === "new" ? t("New") : (names[i]?.data ?? "…");
       crumbs.push({ label, onClick: () => go(steps.slice(0, i + 1)) });
     }
     return crumbs;
@@ -959,10 +962,9 @@ function ActionPage() {
       {menus.error ? <div className="md-error">{errorText(menus.error)}</div> : null}
       {studioOff() ? (
         <p className="md-notice md-studio-off" role="status">
-          Screens are shown without the changes made in the studio.{" "}
-          <button type="button" className="md-link" onClick={() => window.location.assign(`${window.location.pathname}?studio=on`)}>
-            Show them
-          </button>
+          {t("Screens are shown without the changes made in the studio.")} {<button type="button" className="md-link" onClick={() => window.location.assign(`${window.location.pathname}?studio=on`)}>
+            {t("Show them")}
+          </button>}
         </p>
       ) : null}
       {current?.error ? (
@@ -1000,7 +1002,7 @@ function ActionPage() {
           />
         </Suspense>
       ) : (
-        <div className="md-empty">This action type opens nothing here.</div>
+        <div className="md-empty">{t("This action type opens nothing here.")}</div>
       )}
       {dialog ? (
         <Suspense fallback={null}>

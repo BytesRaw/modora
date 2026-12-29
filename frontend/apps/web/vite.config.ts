@@ -100,15 +100,39 @@ function serviceWorker(): Plugin {
   };
 }
 
+/** Lets the browser fetch the client together with the first script, which imports it only once
+ * the language is known. */
+function preloadStart(): Plugin {
+  return {
+    name: "modora-preload-start",
+    apply: "build",
+    transformIndexHtml: {
+      order: "post",
+      handler(_html, { bundle }) {
+        const chunks = Object.values(bundle ?? {}).filter((file) => file.type === "chunk");
+        const start = chunks.find((chunk) => chunk.name === "start");
+        const wanted = new Set<string>();
+        const follow = (fileName: string) => {
+          if (wanted.has(fileName)) return;
+          wanted.add(fileName);
+          chunks.find((chunk) => chunk.fileName === fileName)?.imports.forEach(follow);
+        };
+        if (start) follow(start.fileName);
+        return [...wanted].map((fileName) => ({ tag: "link", attrs: { rel: "modulepreload", crossorigin: true, href: `/web/static/web/dist/${fileName}` }, injectTo: "head" as const }));
+      },
+    },
+  };
+}
+
 export default defineConfig({
   base: "/web/static/web/dist/",
-  plugins: [react(), thirdPartyLicenses(), serviceWorker(), precompress()],
+  plugins: [react(), preloadStart(), thirdPartyLicenses(), serviceWorker(), precompress()],
   resolve: {
     alias: { "@modora/web": here("./src/sdk.ts") },
   },
   server: {
     proxy: {
-      "^/(rpc|api|web/(session|database|content|upload|health))": "http://localhost:8069",
+      "^/(rpc|api|web/(translations|session|database|content|upload|health))": "http://localhost:8069",
     },
   },
   build: {

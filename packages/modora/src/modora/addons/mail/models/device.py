@@ -20,6 +20,7 @@ from datetime import timedelta
 from typing import Any
 from urllib.parse import urlsplit
 
+from modora import _, _for
 from modora.exceptions import AccessError, UserError, ValidationError
 from modora.orm import api, fields, models
 from modora.tools import json, webpush
@@ -72,8 +73,8 @@ class MailDevice(models.Model):
     def _push_kinds(self) -> list[tuple[str, str]]:
         """What is sent to devices, for the user to choose from (modules add theirs)."""
         return [
-            ("mention", "Mentions"),
-            ("activity", "Activities given to you or due"),
+            ("mention", _("Mentions")),
+            ("activity", _("Activities given to you or due")),
         ]
 
     @api.model
@@ -98,7 +99,7 @@ class MailDevice(models.Model):
         what it gave (``PushSubscription.toJSON()``). Returns the id of the device."""
         session = self.env.context.get("session_id")
         if not session:
-            raise AccessError("Only a browser that is signed in can be told of news.")
+            raise AccessError(_("Only a browser that is signed in can be told of news."))
         keys = subscription.get("keys") if isinstance(subscription, Mapping) else None
         given = {
             "endpoint": subscription.get("endpoint") if keys else None,
@@ -111,7 +112,9 @@ class MailDevice(models.Model):
             webpush.check_endpoint(given["endpoint"], self._more_hosts())
             webpush.encrypt(b"", given["p256dh"], given["auth"])  # the keys are usable
         except ValueError as exc:
-            raise ValidationError(f"This browser's subscription cannot be used: {exc}.") from exc
+            raise ValidationError(
+                _("This browser's subscription cannot be used: {exc}.", exc=exc)
+            ) from exc
         self._remember_address()
         own = self.sudo()
         values = {**given, "user_id": self.env.uid, "session_id": session,
@@ -143,8 +146,8 @@ class MailDevice(models.Model):
         """Send a notification to these devices of the current user now."""
         own = self.sudo().filtered(lambda device: device.user_id.id == self.env.uid)
         if not own:
-            raise UserError("This device is not on your list any more.")
-        said = {"title": "Modora", "body": "Notifications reach this device.", "url": "/web"}
+            raise UserError(_("This device is not on your list any more."))
+        said = {"title": "Modora", "body": _("Notifications reach this device."), "url": "/web"}
         own.with_delay(queue="mail", priority=5, description="Test notification")._deliver(
             [[self.env.uid, said]]
         )
@@ -246,7 +249,9 @@ class MailDevice(models.Model):
             elif text == "who":
                 said.update(title="Modora", body=_short(one["who"], MAX_BODY))
             else:
-                vague = one.get("vague") or "There is something new for you."
+                vague = one.get("vague") or _for(
+                    wanting[uid].lang, "There is something new for you."
+                )
                 said.update(title="Modora", body=vague)
             said.update({key: True for key in ("ring", "over") if one.get(key)})
             messages.append([uid, said])

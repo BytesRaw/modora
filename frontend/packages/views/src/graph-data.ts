@@ -2,6 +2,7 @@
 /** The points of a graph, from the groups of one question: the first grouping is the axis,
  * the second makes the series, or else each of several measures does. */
 
+import { t } from "@modora/i18n";
 import type { ChartData, ChartType } from "@modora/charts";
 import type { Fields } from "@modora/core";
 import { addTotals, adds, compareGroups, groupConditions, groupKey, type GroupRow, type Measure, measured, nextPeriod, type Totals } from "./analysis";
@@ -50,7 +51,7 @@ function fold(found: Bucket[], size: (key: string) => number, most: number): Buc
   if (found.length <= most) return found;
   const largest = new Set([...found].sort((a, b) => size(b.keys[0]) - size(a.keys[0])).slice(0, most - 1).map((one) => one.keys[0]));
   const rest = found.filter((one) => !largest.has(one.keys[0]));
-  return [...found.filter((one) => largest.has(one.keys[0])), { keys: rest.map((one) => one.keys[0]), value: undefined, label: `Other (${rest.length})` }];
+  return [...found.filter((one) => largest.has(one.keys[0])), { keys: rest.map((one) => one.keys[0]), value: undefined, label: t("Other ({count})", { count: rest.length }) }];
 }
 
 export function graphPoints(options: {
@@ -79,7 +80,7 @@ export function graphPoints(options: {
     add(`x:${x}`, row);
   }
   const size = (prefix: string) => (key: string) => Math.abs(measured(cells.get(`${prefix}:${key}`), measure) ?? 0);
-  let points: Bucket[] = axis ? buckets(groups, axis, fields, type !== "pie") : [{ keys: [""], value: null, label: "All" }];
+  let points: Bucket[] = axis ? buckets(groups, axis, fields, type !== "pie") : [{ keys: [""], value: null, label: t("All") }];
   if (type === "pie") points = fold(points.filter((one) => size("x")(one.keys[0]) > 0), size("x"), MOST_SERIES);
   const series: Bucket[] = split ? fold(buckets(groups, split, fields, false), size("s"), MOST_SERIES) : [{ keys: [""], value: null, label: measure.label }];
   // several numbers of the same points stand side by side

@@ -10,6 +10,8 @@ import string
 
 import phonenumbers
 
+from modora import _
+
 _SEPARATORS = str.maketrans("", "", " .-/()\t")
 _LETTERS = {c: str(i) for i, c in enumerate(string.ascii_uppercase, start=10)}
 
@@ -61,13 +63,16 @@ def iban_problem(value: str | None) -> str | None:
     """Why ``value`` is not a valid IBAN, or None (country length and ISO 7064 mod 97-10)."""
     text = compact(value)
     if not text.isalnum() or not 15 <= len(text) <= 34:
-        return "An IBAN has 15 to 34 letters and digits."
+        return _("An IBAN has 15 to 34 letters and digits.")
     expected = IBAN_LENGTHS.get(text[:2])
     if expected and len(text) != expected:
-        return f"An IBAN of {text[:2]} has {expected} characters, not {len(text)}."
+        return _(
+            "An IBAN of {country} has {expected} characters, not {count}.",
+            country=text[:2], expected=expected, count=len(text),
+        )  # fmt: skip
     digits = "".join(_LETTERS.get(c, c) for c in text[4:] + text[:4])
     if int(digits) % 97 != 1:
-        return "The IBAN's check digits are wrong: check for a typing error."
+        return _("The IBAN's check digits are wrong: check for a typing error.")
     return None
 
 
@@ -84,9 +89,10 @@ def tax_id_problem(value: str | None, country_code: str | None) -> str | None:
     if not text:
         return None
     if not text.isalnum() or not 4 <= len(text) <= 20:
-        return "A tax id has 4 to 20 letters and digits."
+        return _("A tax id has 4 to 20 letters and digits.")
     if country_code and text[:2].isalpha() and text[2:3].isdigit():
         prefix = TAX_PREFIXES.get(country_code.upper(), country_code.upper())
         if text[:2] != prefix:
-            return f"A tax id of this country starts with {prefix}, not {text[:2]}."
+            return _("A tax id of this country starts with {prefix}, not {found}.",
+                     prefix=prefix, found=text[:2])  # fmt: skip
     return None

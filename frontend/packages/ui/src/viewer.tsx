@@ -5,6 +5,7 @@
  * moved by dragging it. `FileLink` opens it, and stays a link: with Ctrl or the middle
  * button it opens a tab, and a file that cannot be shown is downloaded. */
 
+import { lineKey, locale, t } from "@modora/i18n";
 import * as RadixDialog from "@radix-ui/react-dialog";
 import { type CSSProperties, type MouseEvent, type PointerEvent, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { csvRows } from "./csv";
@@ -76,7 +77,7 @@ function Table({ text }: { text: string }) {
           ))}
         </tbody>
       </table>
-      {more ? <p>The first {MOST_ROWS.toLocaleString()} rows. Download the file to see them all.</p> : null}
+      {more ? <p>{t("The first {count} rows. Download the file to see them all.", { count: MOST_ROWS.toLocaleString(locale()) })}</p> : null}
     </>
   );
 }
@@ -102,7 +103,7 @@ function TextFile({ file, scale, onFail }: { file: ViewedFile; scale: number; on
       </div>
     );
   }
-  return <pre {...shown}>{text ?? "Loading…"}</pre>;
+  return <pre {...shown}>{text ?? t("Loading…")}</pre>;
 }
 
 /** A drag shorter than this is a press. */
@@ -148,7 +149,7 @@ function Picture({ file, zoomed, change, press, onFail }: { file: ViewedFile; zo
       data-zoomed={large || undefined}
       data-held={held || undefined}
       aria-pressed={large}
-      aria-label={large ? "Fit to the screen" : "Show in full size"}
+      aria-label={large ? t("Fit to the screen") : t("Show in full size")}
       style={{ transform: `translate(${zoomed.x}px, ${zoomed.y}px) scale(${zoomed.scale})` }}
       onPointerDown={(event) => {
         if (event.button !== 0) return;
@@ -276,33 +277,33 @@ export function FileViewer({ files, index, onIndex }: FileViewerProps) {
               event.preventDefault();
               return change((now) => ({ ...now, x: now.x - way[0] * 80, y: now.y - way[1] * 80 }));
             }
-            if (event.key === "ArrowLeft") go(-1);
-            if (event.key === "ArrowRight") go(1);
+            if (lineKey(event.key) === "ArrowLeft") go(-1);
+            if (lineKey(event.key) === "ArrowRight") go(1);
           }}
           {...swipe}
         >
           <div className="md-viewer-head md-glass md-capsule">
             <RadixDialog.Title className="md-viewer-name">{file.name}</RadixDialog.Title>
             <span className="md-viewer-note">
-              {[files.length > 1 ? `${index + 1} of ${files.length}` : "", formatBytes(file.size)].filter(Boolean).join(" · ")}
+              {[files.length > 1 ? t("{index} of {count}", { index: index + 1, count: files.length }) : "", formatBytes(file.size)].filter(Boolean).join(" · ")}
             </span>
             {zooms ? (
-              <span className="md-viewer-zoom" role="group" aria-label="Size">
-                <button type="button" className="md-icon-btn md-icon-btn-plain" aria-label="Smaller" title="Smaller (-)" disabled={zoomed.scale <= 1} onClick={() => change((now) => zoomedTo(now, now.scale / STEP))}>
+              <span className="md-viewer-zoom" role="group" aria-label={t("Size")}>
+                <button type="button" className="md-icon-btn md-icon-btn-plain" aria-label={t("Smaller")} title={t("Smaller (-)")} disabled={zoomed.scale <= 1} onClick={() => change((now) => zoomedTo(now, now.scale / STEP))}>
                   <MinusIcon />
                 </button>
-                <button type="button" className="md-icon-btn md-icon-btn-plain" aria-label="Larger" title={kind === "image" ? "Larger (+, or the wheel)" : "Larger (+, or Ctrl and the wheel)"} disabled={zoomed.scale >= MOST_ZOOM} onClick={() => change((now) => zoomedTo(now, now.scale * STEP))}>
+                <button type="button" className="md-icon-btn md-icon-btn-plain" aria-label={t("Larger")} title={kind === "image" ? t("Larger (+, or the wheel)") : t("Larger (+, or Ctrl and the wheel)")} disabled={zoomed.scale >= MOST_ZOOM} onClick={() => change((now) => zoomedTo(now, now.scale * STEP))}>
                   <PlusIcon />
                 </button>
               </span>
             ) : null}
-            <a className="md-icon-btn md-icon-btn-plain" href={file.src} target="_blank" rel="noopener" aria-label="Open in a new tab" title="Open in a new tab">
+            <a className="md-icon-btn md-icon-btn-plain" href={file.src} target="_blank" rel="noopener" aria-label={t("Open in a new tab")} title={t("Open in a new tab")}>
               <ExternalIcon />
             </a>
-            <a className="md-icon-btn md-icon-btn-plain" href={file.download} aria-label="Download" title="Download">
+            <a className="md-icon-btn md-icon-btn-plain" href={file.download} aria-label={t("Download")} title={t("Download")}>
               <DownloadIcon />
             </a>
-            <RadixDialog.Close className="md-icon-btn md-icon-btn-plain" aria-label="Close" title="Close">
+            <RadixDialog.Close className="md-icon-btn md-icon-btn-plain" aria-label={t("Close")} title={t("Close")}>
               <CloseIcon />
             </RadixDialog.Close>
           </div>
@@ -311,7 +312,7 @@ export function FileViewer({ files, index, onIndex }: FileViewerProps) {
             {failed === file.src ? (
               <div className="md-viewer-failed" role="alert">
                 <FileIcon size={32} />
-                <p>This file cannot be shown here. Download it to open it with another program.</p>
+                <p>{t("This file cannot be shown here. Download it to open it with another program.")}</p>
               </div>
             ) : (
               <Shown key={file.src} file={file} onFail={() => setFailed(file.src)} zoomed={zoomed} change={change} press={press} />
@@ -319,10 +320,10 @@ export function FileViewer({ files, index, onIndex }: FileViewerProps) {
           </div>
           {files.length > 1 ? (
             <>
-              <button type="button" className="md-icon-btn md-glass md-viewer-before" aria-label="Previous file" disabled={index === 0} onClick={() => go(-1)}>
+              <button type="button" className="md-icon-btn md-glass md-viewer-before" aria-label={t("Previous file")} disabled={index === 0} onClick={() => go(-1)}>
                 <ChevronLeftIcon />
               </button>
-              <button type="button" className="md-icon-btn md-glass md-viewer-after" aria-label="Next file" disabled={index === files.length - 1} onClick={() => go(1)}>
+              <button type="button" className="md-icon-btn md-glass md-viewer-after" aria-label={t("Next file")} disabled={index === files.length - 1} onClick={() => go(1)}>
                 <ChevronRightIcon />
               </button>
             </>

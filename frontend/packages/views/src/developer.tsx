@@ -2,6 +2,7 @@
 /** Developer details: where a field, a view or an action on the screen is defined, for the
  * administrators who turned them on in their profile (`sys.model.describe`). */
 
+import { t } from "@modora/i18n";
 import { type Action, call, type OnAction, useSession, useUserSetting } from "@modora/core";
 import { CodeIcon, Popover } from "@modora/ui";
 import { useQuery } from "@tanstack/react-query";
@@ -51,7 +52,7 @@ export function DeveloperDetails({ model, field, view, action, label, onAction }
   };
   return (
     <Popover
-      label={`Details of ${label}`}
+      label={t("Details of {label}", { label })}
       className="md-developer"
       keepFocus
       open={open}
@@ -63,7 +64,7 @@ export function DeveloperDetails({ model, field, view, action, label, onAction }
         <button
           type="button"
           className="md-developer-button"
-          aria-label={`Details of ${label}`}
+          aria-label={t("Details of {label}", { label })}
           onPointerEnter={(event) => event.pointerType === "mouse" && later(true, 250)}
           onPointerLeave={(event) => event.pointerType === "mouse" && later(false, 300)}
         >

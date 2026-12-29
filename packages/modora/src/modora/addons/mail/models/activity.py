@@ -6,7 +6,7 @@ from __future__ import annotations
 from datetime import date, timedelta
 from typing import Any
 
-from modora import ui, view
+from modora import _, _for, ui, view
 from modora.exceptions import AccessError
 from modora.orm import api, fields, models
 from modora.tools.html import text_to_html
@@ -107,7 +107,7 @@ class MailActivity(models.Model):
             return 0
         self.env["mail.inbox"].sudo()._notify(
             {"user_id": a.user_id.id, "kind": "activity", "activity_id": a.id,
-             "res_model": a.res_model, "res_id": a.res_id, "summary": f"Due: {a.summary}"}
+             "res_model": a.res_model, "res_id": a.res_id, "summary": _for(a.user_id.lang, "Due: {summary}", summary=a.summary)}
             for a in due
         )  # fmt: skip
         due.write({"due_notified": True})
@@ -216,7 +216,9 @@ class MailActivity(models.Model):
             for activity in items:
                 if activity.res_id not in alive:
                     continue
-                text = f"Done: {activity.summary}" + (f"\n\n{feedback}" if feedback else "")
+                text = _("Done: {summary}", summary=activity.summary) + (
+                    f"\n\n{feedback}" if feedback else ""
+                )
                 bodies.setdefault(activity.res_id, "")
                 bodies[activity.res_id] += text_to_html(text)
                 done.append(activity.id)
@@ -234,7 +236,7 @@ class MailActivity(models.Model):
         if not self.env.su:
             for activity in self.sudo():
                 if activity.user_id.id != self.env.uid and activity.create_uid.id != self.env.uid:
-                    raise AccessError("Only the assignee or the author may delete an activity.")
+                    raise AccessError(_("Only the assignee or the author may delete an activity."))
         self.sudo()._announce()
         self.env["mail.inbox"]._settle(self.ids)
         return super().unlink()

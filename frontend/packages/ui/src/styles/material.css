@@ -6,6 +6,7 @@
  * (`.md-paper`), which is nearly opaque, so they read the same over any wallpaper. */
 
 @import "@fontsource-variable/inter/opsz.css";
+@import "@fontsource-variable/noto-sans-arabic/wght.css"; /* loaded only where Arabic is shown */
 
 /* ---------------------------------------------------------------- the page */
 *,

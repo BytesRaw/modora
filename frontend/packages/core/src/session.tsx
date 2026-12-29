@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 /** The logged-in user: session info, login and logout (`/web/session/*`). */
 
+import { t } from "@modora/i18n";
 import { createContext, type ReactNode, useContext } from "react";
 import { forgetUser, runSignOut } from "./device";
 import { sendWaitingErrors } from "./errors";
@@ -159,7 +160,7 @@ async function passkeyAnswer(): Promise<{ ticket: string; credential: unknown }>
   const credential = (await navigator.credentials.get({
     publicKey: { ...start.options, challenge: fromBase64Url(start.options.challenge) },
   })) as PublicKeyCredential | null;
-  if (!credential) throw new Error("No passkey was chosen.");
+  if (!credential) throw new Error(t("No passkey was chosen."));
   const response = credential.response as AuthenticatorAssertionResponse;
   return {
     ticket: start.ticket,
@@ -205,7 +206,7 @@ export async function registerPasskey(name: string): Promise<{ id: number; name:
       })),
     },
   })) as PublicKeyCredential | null;
-  if (!credential) throw new Error("No passkey was created.");
+  if (!credential) throw new Error(t("No passkey was created."));
   const response = credential.response as AuthenticatorAttestationResponse;
   return jsonRequest("/web/session/passkey/register", {
     ticket: begun.ticket,
@@ -301,7 +302,7 @@ export function SessionProvider({
 
 function useSessionState(): SessionState {
   const state = useContext(SessionContext);
-  if (!state) throw new Error("useSession() outside of a SessionProvider");
+  if (!state) throw new Error(t("useSession() outside of a SessionProvider"));
   return state;
 }
 

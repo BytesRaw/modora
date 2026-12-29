@@ -2,6 +2,7 @@
 /** The graph view interpreter: bars, lines or a ring of the groups one `read_group_spec`
  * gives. The charts (`@modora/charts`) load when the first one shows. */
 
+import { t } from "@modora/i18n";
 import { type ArchNode, type Fields, useKept } from "@modora/core";
 import type { ChartType } from "@modora/charts";
 import { BarChartIcon, Button, Checkbox, EmptyState, LineChartIcon, PieChartIcon, SegmentedControl, Skeleton, TableIcon } from "@modora/ui";
@@ -15,9 +16,9 @@ import { specLabel } from "./groups";
 const Chart = lazy(() => import("@modora/charts").then((charts) => ({ default: charts.Chart })));
 
 const TYPES: { value: ChartType; label: string; icon: typeof BarChartIcon; iconOnly: true }[] = [
-  { value: "bar", label: "Bars", icon: BarChartIcon, iconOnly: true },
-  { value: "line", label: "Lines", icon: LineChartIcon, iconOnly: true },
-  { value: "pie", label: "Pie", icon: PieChartIcon, iconOnly: true },
+  { value: "bar", label: t("Bars"), icon: BarChartIcon, iconOnly: true },
+  { value: "line", label: t("Lines"), icon: LineChartIcon, iconOnly: true },
+  { value: "pie", label: t("Pie"), icon: PieChartIcon, iconOnly: true },
 ];
 
 export interface GraphState {
@@ -71,7 +72,7 @@ export function GraphFigure({ points, state, measure, fields, label, height, onD
     const names = [points.labels[point], ...(points.series.length > 1 ? [points.series[series].name] : [])];
     onDrill(points.conditions(series, point), names.join(" · "));
   };
-  if (!points.labels.length || points.series.every((one) => one.values.every((value) => value === null))) return <EmptyState title="Nothing to show" />;
+  if (!points.labels.length || points.series.every((one) => one.values.every((value) => value === null))) return <EmptyState title={t("Nothing to show")} />;
   if (state.table) {
     return (
       <WideTable className="md-scroll md-pivot-scroll">
@@ -95,7 +96,7 @@ export function GraphFigure({ points, state, measure, fields, label, height, onD
                 {points.series.map((one, s) => (
                   <td key={s} className="md-pivot-cell">
                     {one.values[p] === null ? null : (
-                      <button type="button" title="Show these records" onClick={() => pick(s, p)}>
+                      <button type="button" title={t("Show these records")} onClick={() => pick(s, p)}>
                         {format(one.values[p] as number)}
                       </button>
                     )}
@@ -134,22 +135,22 @@ export function GraphView(props: AnalysisProps) {
   const [measure] = measures;
   const one = state.type === "pie" || state.groups.length > 1;
   const { query, points } = useGraph({ model, fields, domain, context, state, measures });
-  const name = `${title}: ${measures.map((each) => each.label).join(", ")}${state.groups.length ? ` by ${state.groups.map((spec) => specLabel(fields, spec)).join(" and ")}` : ""}`;
+  const name = `${title}: ${measures.map((each) => each.label).join(", ")}${state.groups.length ? t(" by {spec}", { spec: state.groups.map((spec) => specLabel(fields, spec)).join(" and ") }) : ""}`;
   return (
     <div className="md-analysis">
       <AnalysisBar>
-        <SegmentedControl label="Chart" value={state.type} options={TYPES} onChange={(type) => change({ type })} />
+        <SegmentedControl label={t("Chart")} value={state.type} options={TYPES} onChange={(type) => change({ type })} />
         <MeasureMenu single={one} available={available} chosen={measures.map((each) => each.key)} onChange={(keys) => change({ measures: keys })} />
-        <GroupingChips label="Group by" specs={state.type === "pie" ? state.groups.slice(0, 1) : state.groups} used={state.groups} fields={fields} most={state.type === "pie" ? 1 : 2} onChange={(groups) => change({ groups })} />
+        <GroupingChips label={t("Group by")} specs={state.type === "pie" ? state.groups.slice(0, 1) : state.groups} used={state.groups} fields={fields} most={state.type === "pie" ? 1 : 2} onChange={(groups) => change({ groups })} />
         <span className="md-analysis-end">
           {state.type !== "pie" && adds(measure) ? (
             <>
-              {state.groups.length > 1 ? <Checkbox label="Stacked" checked={state.stacked} onChange={(stacked) => change({ stacked })} /> : null}
-              <Checkbox label="Cumulative" checked={state.cumulative} onChange={(cumulative) => change({ cumulative })} />
+              {state.groups.length > 1 ? <Checkbox label={t("Stacked")} checked={state.stacked} onChange={(stacked) => change({ stacked })} /> : null}
+              <Checkbox label={t("Cumulative")} checked={state.cumulative} onChange={(cumulative) => change({ cumulative })} />
             </>
           ) : null}
           <Button variant="quiet" icon={TableIcon} aria-pressed={state.table} onClick={() => change({ table: !state.table })}>
-            Table
+            {t("Table")}
           </Button>
         </span>
       </AnalysisBar>
@@ -162,7 +163,7 @@ export function GraphView(props: AnalysisProps) {
           <GraphFigure points={points} state={state} measure={measure} fields={fields} label={name} onDrill={onDrill} />
         </figure>
       ) : (
-        <Skeleton lines={8} label="Loading the graph" />
+        <Skeleton lines={8} label={t("Loading the graph")} />
       )}
     </div>
   );

@@ -9,6 +9,7 @@
   "dependencies": {
     "@modora/core": "workspace:*",
     "@modora/expr": "workspace:*",
+    "@modora/i18n": "workspace:*",
     "@modora/ui": "workspace:*",
     "@tanstack/react-query": "5.108.4"
   },

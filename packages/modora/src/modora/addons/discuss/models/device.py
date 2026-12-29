@@ -4,6 +4,7 @@
 
 from __future__ import annotations
 
+from modora import _
 from modora.orm import api, models
 
 
@@ -12,4 +13,4 @@ class MailDeviceDiscuss(models.Model):
 
     @api.private
     def _push_kinds(self) -> list[tuple[str, str]]:
-        return [*super()._push_kinds(), ("direct", "Direct messages"), ("call", "Calls")]
+        return [*super()._push_kinds(), ("direct", _("Direct messages")), ("call", _("Calls"))]

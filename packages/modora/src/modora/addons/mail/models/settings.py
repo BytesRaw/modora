@@ -7,7 +7,7 @@ import ssl
 from smtplib import SMTPAuthenticationError, SMTPException, SMTPRecipientsRefused, SMTPSenderRefused
 from typing import Any
 
-from modora import ui, view
+from modora import _, ui, view
 from modora.addons.mail.transport import mailer
 from modora.exceptions import AccessError, UserError
 from modora.orm import fields, models
@@ -104,9 +104,9 @@ class SysSettingsMail(models.TransientModel):
         self.ensure_one()
         user = self.env.user
         if not user.has_group("base.group_admin"):
-            raise AccessError("Only administrators send test emails.")
+            raise AccessError(_("Only administrators send test emails."))
         if not user.email:
-            raise UserError("Your user has no email address to send it to. Add one first.")
+            raise UserError(_("Your user has no email address to send it to. Add one first."))
         # the settings are tried first and stay as they were when no email leaves with them
         cr = self.env.cr
         try:
@@ -114,7 +114,7 @@ class SysSettingsMail(models.TransientModel):
                 self.execute()
                 transport = self.env["sys.config"].sudo().get_param("mail.transport") or "smtp"
                 if transport == "none":
-                    raise UserError("Emails are not sent: choose how under *Outgoing* first.")
+                    raise UserError(_("Emails are not sent: choose how under *Outgoing* first."))
                 message = self.env["mail.message"].sudo()._test_email(user.email)
                 send, address = mailer(self.env), user.email
                 raise _Tried
@@ -128,8 +128,9 @@ class SysSettingsMail(models.TransientModel):
         opened = self.execute()
         when = fields.Datetime.now().strftime("%H:%M:%S UTC")
         self.mail_test_result = (
-            f"Written to a file in the data folder at {when}." if transport == "file" else
-            f"Sent to {address} at {when}. If it does not arrive, look in the spam folder."
+            _("Written to a file in the data folder at {when}.", when=when) if transport == "file" else
+            _("Sent to {address} at {when}. If it does not arrive, look in the spam folder.",
+              address=address, when=when)
         )  # fmt: skip
         return opened
 

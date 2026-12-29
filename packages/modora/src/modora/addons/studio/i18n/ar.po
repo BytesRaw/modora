@@ -1,0 +1,436 @@
+# Translations of the studio module (ar).
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: studio VERSION\n"
+"Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
+"Language: ar\n"
+"Plural-Forms: nplurals=6; plural=(n == 0 ? 0 : n == 1 ? 1 : n == 2 ? 2 : n % 100 >= 3 && n % 100 "
+"<= 10 ? 3 : n % 100 >= 11 && n % 100 <= 99 ? 4 : 5);\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Generated-By: Babel 2.19.0\n"
+
+#: code:models/menu.py
+msgid "A menu cannot be placed below itself."
+msgstr "لا يمكن وضع قائمة تحت نفسها."
+
+#: code:models/menu.py
+msgid "A menu has one set of changes."
+msgstr "للقائمة مجموعة تغييرات واحدة."
+
+#: code:models/menu.py
+msgid "A menu needs a name."
+msgstr "تحتاج القائمة إلى اسم."
+
+#: code:models/menu.py
+msgid "A menu of a module can be hidden, not deleted."
+msgstr "يمكن إخفاء قائمة تابعة لوحدة، لا حذفها."
+
+#: code:export.py
+#, python-brace-format
+msgid "A module named {value} is installed here. Choose another name."
+msgstr "توجد هنا وحدة مثبّتة باسم {value}. اختر اسمًا آخر."
+
+#: code:models/customization.py
+msgid "A new field needs a label."
+msgstr "يحتاج الحقل الجديد إلى تسمية."
+
+#: code:models/customization.py
+msgid "A view has one customization."
+msgstr "للعرض تخصيص واحد."
+
+#: field:studio.customization.type
+msgid "Activity"
+msgstr "نشاط"
+
+#: model:sys.action,name:studio.action_menus model:sys.menu,name:studio.menu_menus
+msgid "Arrange menus"
+msgstr "ترتيب القوائم"
+
+#: view:studio.customization_form
+msgid "Back to the original"
+msgstr "العودة إلى الأصل"
+
+#: field:studio.customization.broken
+msgid "Broken"
+msgstr "معطوب"
+
+#: field:sys.action.button
+msgid "Button"
+msgstr "زر"
+
+#: field:sys.action.customization_id
+msgid "Button of"
+msgstr "زر في"
+
+#: view:studio.customization_form view:studio.customization_list
+msgid "By"
+msgstr "بواسطة"
+
+#: field:studio.customization.type
+msgid "Calendar"
+msgstr "التقويم"
+
+#: field:studio.customization.change_count field:studio.customization.extension_id
+#: field:studio.menu.changes field:studio.version.change_count
+msgid "Changes"
+msgstr "التغييرات"
+
+#: code:models/customization.py
+msgid "Changes are a list of operations."
+msgstr "التغييرات قائمة من العمليات."
+
+#: code:models/menu.py
+msgid "Choose what the menu opens."
+msgstr "اختر ما تفتحه القائمة."
+
+#: field:studio.version.customization_id
+msgid "Customization"
+msgstr "التخصيص"
+
+#: model:sys.action,name:studio.action_customizations model:sys.menu,name:studio.menu_customizations
+msgid "Customized screens"
+msgstr "الشاشات المخصصة"
+
+#: field:studio.customization.type
+msgid "Dashboard"
+msgstr "لوحة المعلومات"
+
+#: view:studio.customization_form view:studio.customization_list
+msgid "Date"
+msgstr "التاريخ"
+
+#: view:studio.export_form
+msgid "Download"
+msgstr "تنزيل"
+
+#: model:sys.action,name:studio.action_export model:sys.menu,name:studio.menu_export
+msgid "Export customizations"
+msgstr "تصدير التخصيصات"
+
+#: field:studio.customization.type
+msgid "Form"
+msgstr "نموذج"
+
+#: field:studio.customization.generated
+msgid "Generated"
+msgstr "مُنشأ تلقائيًا"
+
+#: field:studio.customization.type
+msgid "Graph"
+msgstr "مخطط"
+
+#: field:studio.customization.state
+msgid "In use"
+msgstr "مستخدم"
+
+#: code:export.py
+#, python-brace-format
+msgid "Invalid module name {value!r}: use lowercase letters, digits and underscores."
+msgstr "اسم وحدة غير صالح {value!r}: استخدم أحرفًا إنجليزية صغيرة وأرقامًا وشرطات سفلية."
+
+#: field:studio.customization.type
+msgid "Kanban"
+msgstr "كانبان"
+
+#: field:studio.customization.type
+msgid "List"
+msgstr "قائمة"
+
+#: field:studio.menu.made
+msgid "Made"
+msgstr "منشأة هنا"
+
+#: field:sys.action.made_from
+msgid "Made from"
+msgstr "مأخوذ من"
+
+#: field:studio.menu.menu_id
+msgid "Menu"
+msgstr "القائمة"
+
+#: field:studio.customization.model
+msgid "Model"
+msgstr "النموذج"
+
+#: field:studio.export.title
+msgid "Name"
+msgstr "الاسم"
+
+#: code:models/customization.py
+msgid "New fields cannot be added to these records."
+msgstr "لا يمكن إضافة حقول جديدة إلى هذه السجلات."
+
+#: field:studio.customization.generated
+msgid "No module defines the view: it was made from the model's fields to change it."
+msgstr "لا تعرّف أي وحدة هذا العرض: أُنشئ من حقول النموذج لتغييره."
+
+#: field:studio.export.name
+msgid "Of the module: lowercase letters, digits and underscores."
+msgstr "للوحدة: أحرف إنجليزية صغيرة وأرقام وشرطات سفلية."
+
+#: code:models/export.py
+msgid "Only administrators export customizations."
+msgstr "يصدّر المسؤولون وحدهم التخصيصات."
+
+#: code:models/export.py
+msgid "Only members of the group \"Write scripts\" export scripts."
+msgstr "لا يصدّر النصوص البرمجية إلا أعضاء مجموعة «كتابة النصوص البرمجية»."
+
+#: code:models/customization.py
+msgid "Only those who may make actions add buttons that change records."
+msgstr "لا يضيف الأزرار التي تغيّر السجلات إلا من يحق له إنشاء الإجراءات."
+
+#: field:studio.customization.operations field:studio.version.operations
+msgid "Operations"
+msgstr "العمليات"
+
+#: field:studio.customization.state
+msgid "Partly switched off"
+msgstr "معطّل جزئيًا"
+
+#: field:studio.customization.type
+msgid "Pivot"
+msgstr "جدول محوري"
+
+#: field:studio.version.previous_id
+msgid "Previous"
+msgstr "السابق"
+
+#: field:studio.menu.rules
+msgid "Rules"
+msgstr "القواعد"
+
+#: view:studio.customization_list
+msgid "Screen"
+msgstr "الشاشة"
+
+#: field:studio.customization.type
+msgid "Search"
+msgstr "بحث"
+
+#: view:studio.customization_form
+msgid "Show this screen as its module defines it?"
+msgstr "عرض هذه الشاشة كما تعرّفها وحدتها؟"
+
+#: code:models/customization.py
+#, python-brace-format
+msgid "Some changes to a screen no longer fit and are off: {title}"
+msgstr "لم تعد بعض التغييرات على شاشة مناسبة وقد أُوقفت: {title}"
+
+#: code:models/customization.py
+msgid "Somebody else changed this screen meanwhile. Reload it to go on from there."
+msgstr "غيّر شخص آخر هذه الشاشة في هذه الأثناء. أعد تحميلها للمتابعة من هناك."
+
+#: field:studio.customization.state
+msgid "State"
+msgstr "الحالة"
+
+#: field:studio.customization.problems
+msgid "Switched off"
+msgstr "معطّل"
+
+#: field:studio.export.name
+msgid "Technical name"
+msgstr "الاسم التقني"
+
+#: field:studio.customization.broken
+msgid "The changes that no longer fit, with the reason of each."
+msgstr "التغييرات التي لم تعد ملائمة، مع سبب كل منها."
+
+#: code:models/menu.py
+msgid "The groups of a menu are a list."
+msgstr "مجموعات القائمة هي قائمة."
+
+#: code:models/menu.py
+msgid "The menu above it does not exist any more."
+msgstr "لم تعد القائمة التي فوقها موجودة."
+
+#: field:studio.menu.made
+msgid "The menu was made in the client: it belongs to no module."
+msgstr "أُنشئت القائمة في الواجهة: لا تنتمي إلى أي وحدة."
+
+#: code:models/menu.py
+msgid "The order of a menu is a number."
+msgstr "ترتيب القائمة رقم."
+
+#: field:studio.customization.state
+msgid "The original"
+msgstr "الأصل"
+
+#: field:studio.menu.rules
+msgid "The rules its records are chosen by, as the editor shows them."
+msgstr "القواعد التي تُختار بها سجلاتها، كما يعرضها المحرّر."
+
+#: code:models/customization.py
+#, python-brace-format
+msgid "The studio does not change {view_type} views."
+msgstr "لا يغيّر الاستوديو عروض {view_type}."
+
+#: code:models/customization.py
+msgid "There is nothing to change."
+msgstr "لا يوجد ما يُغيَّر."
+
+#: code:export.py
+msgid "There is nothing to export: nothing was customized in this database."
+msgstr "لا يوجد ما يُصدَّر: لم يُخصَّص شيء في قاعدة البيانات هذه."
+
+#: code:models/customization.py
+msgid "There is nothing to undo."
+msgstr "لا يوجد ما يُتراجع عنه."
+
+#: code:models/menu.py
+msgid "These groups do not exist any more."
+msgstr "لم تعد هذه المجموعات موجودة."
+
+#: code:models/action.py
+msgid "This belongs to a button of a screen: customize the screen instead."
+msgstr "هذا يخص زرًا في شاشة: خصّص الشاشة بدلًا من ذلك."
+
+#: code:models/customization.py
+#, python-brace-format
+msgid "This change does not fit: {one}"
+msgstr "هذا التغيير غير ملائم: {one}"
+
+#: code:models/menu.py
+msgid "This menu does not exist any more. Reload the menus."
+msgstr "لم تعد هذه القائمة موجودة. أعد تحميل القوائم."
+
+#: code:models/customization.py
+msgid "This screen has too many changes. Go back to the original first."
+msgstr "على هذه الشاشة تغييرات أكثر من اللازم. عُد إلى الأصل أولًا."
+
+#: code:models/customization.py
+msgid "This view does not exist any more."
+msgstr "لم يعد هذا العرض موجودًا."
+
+#: field:studio.customization.title
+msgid "Title"
+msgstr "العنوان"
+
+#: field:studio.customization.type
+msgid "Type"
+msgstr "النوع"
+
+#: code:models/menu.py
+msgid "Unknown changes of a menu."
+msgstr "تغييرات غير معروفة لقائمة."
+
+#: code:models/menu.py
+msgid "Unknown changes of the menus."
+msgstr "تغييرات غير معروفة للقوائم."
+
+#: code:models/customization.py
+#, python-brace-format
+msgid "Unknown model {model}."
+msgstr "نموذج غير معروف {model}."
+
+#: code:models/menu.py
+msgid "Unknown settings of a new menu."
+msgstr "إعدادات غير معروفة لقائمة جديدة."
+
+#: field:studio.customization.version field:studio.version.number
+msgid "Version"
+msgstr "الإصدار"
+
+#: field:studio.customization.version_id
+msgid "Version in use"
+msgstr "الإصدار المستخدم"
+
+#: field:studio.customization.version_ids view:studio.customization_form
+msgid "Versions"
+msgstr "الإصدارات"
+
+#: field:studio.customization.view_id
+msgid "View"
+msgstr "العرض"
+
+#: field:studio.export.content
+msgid "What it holds"
+msgstr "ما تحتويه"
+
+#: field:studio.export.left_out
+msgid "What stays here"
+msgstr "ما يبقى هنا"
+
+#: field:studio.export.scripts
+msgid "Whoever installs the module gets their code."
+msgstr "يحصل من يثبّت الوحدة على شيفرتها."
+
+#: field:studio.export.scripts
+msgid "With the scripts"
+msgstr "مع النصوص البرمجية"
+
+#: code:models/customization.py
+msgid "You are not allowed to customize screens."
+msgstr "لا يُسمح لك بتخصيص الشاشات."
+
+#: code:actions.py
+msgid "its action is gone"
+msgstr "لم يعد إجراؤه موجودًا"
+
+#: code:actions.py
+msgid "the groups it was for are gone"
+msgstr "لم تعد المجموعات التي كان لها موجودة"
+
+#: code:actions.py
+msgid "the groups of an action that exists are set in Settings"
+msgstr "تُحدَّد مجموعات الإجراء الموجود في الإعدادات"
+
+#: code:actions.py
+#, python-brace-format
+msgid "there are no {value} records any more"
+msgstr "لم تعد هناك سجلات {value}"
+
+#: code:actions.py
+#, python-brace-format
+msgid "there is no report {does} of these records"
+msgstr "لا يوجد تقرير {does} لهذه السجلات"
+
+#: code:models/customization.py
+#, python-brace-format
+msgid "there is no {get} on the view any more"
+msgstr "لم يعد {get} موجودًا في العرض"
+
+#: code:models/customization.py
+#, python-brace-format
+msgid "there is no {type} view {value} of these lines"
+msgstr "لا يوجد عرض {type} باسم {value} لهذه الأسطر"
+
+#: code:models/menu.py
+#, python-brace-format
+msgid "{menu} has menus below it. Move them first."
+msgstr "تحت {menu} قوائم. انقلها أولًا."
+
+#: code:actions.py
+#, python-brace-format
+msgid "{model} has no field {value!r}"
+msgstr "لا يحتوي {model} على الحقل {value!r}"
+
+#: code:models/customization.py
+#, python-brace-format
+msgid "{model} has no lines {value!r}"
+msgstr "ليست في {model} أسطر {value!r}"
+
+#: code:actions.py
+#, python-brace-format
+msgid "{model} has no method {step} for this"
+msgstr "ليست في {model} دالة {step} لهذا"
+
+#: code:export.py
+#, python-brace-format
+msgid "{target} exists already."
+msgstr "{target} موجود بالفعل."
+
+#: code:actions.py
+#, python-brace-format
+msgid "{target} has no field {link!r} that links it here"
+msgstr "ليس في {target} حقل {link!r} يربطه بهذا المكان"
+
+#: code:actions.py
+#, python-brace-format
+msgid "{value} cannot be set by a button"
+msgstr "لا يمكن لزر أن يعيّن {value}"
+

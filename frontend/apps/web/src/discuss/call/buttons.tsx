@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 /** Calling from a conversation: the buttons in its head, the bar while a call goes on, and what
  * its line says afterwards. */
+import { t } from "@modora/i18n";
 import { useSession } from "@modora/core";
 import { Avatar, Button, IconButton, PhoneIcon, useToast, VideoIcon } from "@modora/ui";
 import { useEffect } from "react";
@@ -32,8 +33,8 @@ export function CallButtons({ room }: { room: Room }) {
   if (!callable(room, uid) || here === room.id || isLive(room.call)) return null;
   return (
     <>
-      <IconButton icon={PhoneIcon} label="Call" onClick={() => callIn()} />
-      <IconButton icon={VideoIcon} label="Video call" onClick={() => askFirst({ room, verb: "Call", video: true, ring: true })} />
+      <IconButton icon={PhoneIcon} label={t("Call")} onClick={() => callIn()} />
+      <IconButton icon={VideoIcon} label={t("Video call")} onClick={() => askFirst({ room, verb: "Call", video: true, ring: true })} />
     </>
   );
 }
@@ -54,14 +55,14 @@ export function CallBar({ room }: { room: Room }) {
           <Avatar key={person.id} name={person.name} size={24} />
         ))}
       </span>
-      <span>{elsewhere ? "You are in this call on another device" : full ? `The call is full: ${call.limit} people are in it` : `Call: ${people.map((person) => (person.id === uid ? "you" : person.name)).join(", ")}`}</span>
+      <span>{elsewhere ? t("You are in this call on another device") : full ? t("The call is full: {limit} people are in it", { limit: call.limit }) : `Call: ${people.map((person) => (person.id === uid ? "you" : person.name)).join(", ")}`}</span>
       {here === room.id ? (
         <Button size="sm" onClick={() => resize("large")}>
-          Show
+          {t("Show")}
         </Button>
       ) : canCall() && !full ? (
         <Button size="sm" variant="primary" icon={PhoneIcon} onClick={() => askFirst({ room, verb: verbOf(room, uid), video: call.video, ring: false })}>
-          {elsewhere ? "Go on here" : verbOf(room, uid)}
+          {elsewhere ? t("Go on here") : { Call: t("Call"), Join: t("Join"), Answer: t("Answer") }[verbOf(room, uid)]}
         </Button>
       ) : null}
     </div>
@@ -73,7 +74,7 @@ export function CallMessage({ message, line, room }: { message: Message; line: C
   const { uid } = useSession();
   const callIn = useCallIn(room);
   const missed = line.state === "missed";
-  const text = new DOMParser().parseFromString(message.body, "text/html").body.textContent?.trim() || message.text || "Call";
+  const text = new DOMParser().parseFromString(message.body, "text/html").body.textContent?.trim() || message.text || t("Call");
   const idle = useOfCall((state) => state === null);
   const Icon = line.video ? VideoIcon : PhoneIcon;
   return (
@@ -82,7 +83,7 @@ export function CallMessage({ message, line, room }: { message: Message; line: C
       <span>{text}</span>
       {idle && callable(room, uid) && !isLive(room.call) ? (
         <Button size="sm" onClick={() => callIn()}>
-          {missed && message.author?.id !== uid ? "Call back" : "Call again"}
+          {missed && message.author?.id !== uid ? t("Call back") : t("Call again")}
         </Button>
       ) : null}
     </div>

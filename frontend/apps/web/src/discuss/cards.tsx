@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 /** Records shown in messages: what the reader may see of them, asked for together. */
 
+import { t } from "@modora/i18n";
 import { call } from "@modora/core";
 import { LinkIcon, LockIcon } from "@modora/ui";
 import { useQuery } from "@tanstack/react-query";
@@ -52,7 +53,7 @@ export function RecordCard({ of, onGo }: { of: RecordRef; onGo: (url: string) =>
   if (!card) {
     return (
       <span className="md-talk-card md-talk-card-off">
-        <LockIcon size={16} /> A record you cannot open
+        <LockIcon size={16} /> {t("A record you cannot open")}
       </span>
     );
   }

@@ -6,11 +6,11 @@
 
 ## Now
 
-0.3.0 is released (2026-12-28). **P25**, the first phase of 0.4.0, is in progress.
+0.3.0 is released (2026-12-28). **P25**, the first phase of 0.4.0, is done; **P26** is next.
 
 | Release | Theme | Phases | Status |
 |---|---|---|---|
-| **0.4.0** | Sell and buy | P25 Platform · P26 Fields without code · P27 Catalogue · P28 Sales · P29 Purchasing · P30 Release | P25 in progress |
+| **0.4.0** | Sell and buy | P25 Platform · P26 Fields without code · P27 Catalogue · P28 Sales · P29 Purchasing · P30 Release | P25 done, P26 next |
 | **0.5.0** | Money | P31 Ledger · P32 Invoices and payments · P33 Reports and closing · P34 Countries and connections · P35 Release | |
 | **0.6.0** | Goods and the counter | P36 Inventory · P37 Connections of stock · P38 Point of sale · P39 Release | |
 | **0.7.0** | Online | P40 Portal · P41 Website · P42 Online shop · P43 Release | |
@@ -49,7 +49,7 @@ The order follows what depends on what: sales and purchasing need products and t
 - [x] **P25.3 Jobs for every database.** `modora jobs` and `job_workers` served one database, so the others sent no email and ran no scheduled actions. They serve all that the server serves, in fair turns, and databases nobody uses give their memory and connections back. Measured with 50: a wait of at most 1.9 s behind a full queue, 380 MB at most, 0.9 MB for each idle one. *Done when:* 50 databases on one server all run their jobs, a full queue in one does not delay another by more than a few seconds, and the memory of idle ones is measured.
 - [x] **P25.4 `modora service`.** `install`, `uninstall`, `start`, `stop`, `status`, `logs` for the web server and the jobs: systemd on Linux, launchd on macOS, a service on Windows. `--print` shows the files without installing them. Runs as a user without special rights and starts again after a failure or a reboot. *Done when:* CI installs, restarts and removes it on all three systems, and the guide needs no unit written by hand.
 - [x] **P25.5 Backups.** Scheduled per database, to a folder or a bucket, with how many to keep, files included, and a warning to administrators when one fails. *Done when:* `modora backup verify` restores the last one into a scratch database and compares it.
-- [ ] **P25.6 Languages and right-to-left.** The client mirrors for right-to-left languages, reports too; translations ship with the package, starting with Arabic. Done before the new apps, since each new screen would add to the work. *Done when:* the pictures of the main screens exist in Arabic, and CI reports texts that are not translated.
+- [x] **P25.6 Languages and right-to-left.** The client mirrors for right-to-left languages, reports too; translations ship with the package, starting with Arabic. Done before the new apps, since each new screen would add to the work. *Done when:* the pictures of the main screens exist in Arabic, and CI reports texts that are not translated.
 
 ### P26: Fields without code
 Custom fields have six types today, only on contacts and deals, and compute nothing.

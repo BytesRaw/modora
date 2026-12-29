@@ -1,0 +1,535 @@
+# Translations of the contact module (ar).
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: contact VERSION\n"
+"Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
+"Language: ar\n"
+"Plural-Forms: nplurals=6; plural=(n == 0 ? 0 : n == 1 ? 1 : n == 2 ? 2 : n % 100 >= 3 && n % 100 "
+"<= 10 ? 3 : n % 100 >= 11 && n % 100 <= 99 ? 4 : 5);\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Generated-By: Babel 2.19.0\n"
+
+#: field:contact.industry.full_name
+msgid "A longer description of the industry."
+msgstr "وصف أطول للقطاع."
+
+#: field:contact.contact.parent_id
+msgid "A person's company, or the group a company belongs to."
+msgstr "شركة الشخص، أو المجموعة التي تنتمي إليها الشركة."
+
+#: code:models/checks.py
+msgid "A tax id has 4 to 20 letters and digits."
+msgstr "يتكوّن الرقم الضريبي من 4 إلى 20 حرفًا ورقمًا."
+
+#: code:models/checks.py
+#, python-brace-format
+msgid "A tax id of this country starts with {prefix}, not {found}."
+msgstr "يبدأ الرقم الضريبي لهذا البلد بـ {prefix}، لا بـ {found}."
+
+#: field:contact.bank_account.acc_number
+msgid "Account number"
+msgstr "رقم الحساب"
+
+#: field:contact.address.active field:contact.bank_account.active field:contact.contact.active
+#: field:contact.industry.active
+msgid "Active"
+msgstr "مفعّل"
+
+#: view:contact.contact_form
+msgid "Address"
+msgstr "العنوان"
+
+#: field:contact.contact.address_ids view:contact.contact_form
+msgid "Addresses"
+msgstr "العناوين"
+
+#: model:contact.industry,name:contact.industry_agriculture
+msgid "Agriculture"
+msgstr "الزراعة"
+
+#: code:models/checks.py
+msgid "An IBAN has 15 to 34 letters and digits."
+msgstr "يتكوّن رقم IBAN من 15 إلى 34 حرفًا ورقمًا."
+
+#: field:contact.bank_account.acc_number
+msgid "An IBAN is checked and stored without spaces."
+msgstr "يُفحص رقم IBAN ويُحفظ دون مسافات."
+
+#: code:models/checks.py
+#, python-brace-format
+msgid "An IBAN of {country} has {expected} characters, not {count}."
+msgstr "يتكوّن رقم IBAN للبلد {country} من {expected} خانة، لا {count}."
+
+#: view:contact.contact_search view:contact.industry_search
+msgid "Archived"
+msgstr "مؤرشف"
+
+#: field:contact.bank_account.bic
+msgid "BIC"
+msgstr "BIC"
+
+#: field:contact.bank_account.bank_name
+msgid "Bank"
+msgstr "البنك"
+
+#: field:contact.contact.bank_ids view:contact.contact_form
+msgid "Bank accounts"
+msgstr "الحسابات البنكية"
+
+#: model:contact.industry,full_name:contact.industry_finance
+msgid "Banking, insurance and investment"
+msgstr "المصارف والتأمين والاستثمار"
+
+#: field:contact.address.type
+msgid "Billing"
+msgstr "الفوترة"
+
+#: model:contact.industry,full_name:contact.industry_construction
+msgid "Building and civil engineering"
+msgstr "البناء والهندسة المدنية"
+
+#: model:contact.industry,full_name:contact.industry_real_estate
+msgid "Buying, selling and renting property"
+msgstr "شراء العقارات وبيعها وتأجيرها"
+
+#: model:contact.industry,full_name:contact.industry_nonprofit
+msgid "Charities and associations"
+msgstr "الجمعيات والهيئات الخيرية"
+
+#: code:models/contact.py
+msgid "Choose the contact to keep among the contacts to merge."
+msgstr "اختر جهة الاتصال التي ستبقى من بين جهات الاتصال المراد دمجها."
+
+#: field:contact.address.city field:contact.address.mixin.city field:contact.contact.city
+msgid "City"
+msgstr "المدينة"
+
+#: field:contact.contact.color field:contact.tag.color
+msgid "Color"
+msgstr "اللون"
+
+#: view:contact.contact_search
+msgid "Companies"
+msgstr "الشركات"
+
+#: field:contact.contact.parent_id view:contact.contact_form view:contact.contact_search
+msgid "Company"
+msgstr "الشركة"
+
+#: view:contact.contact_search
+msgid "Company or person"
+msgstr "شركة أو شخص"
+
+#: model:sys.menu,name:contact.menu_configuration
+msgid "Configuration"
+msgstr "الإعدادات والتهيئة"
+
+#: model:contact.industry,name:contact.industry_construction
+msgid "Construction"
+msgstr "الإنشاءات"
+
+#: model:contact.industry,full_name:contact.industry_services
+msgid "Consulting, legal, accounting and design"
+msgstr "الاستشارات والقانون والمحاسبة والتصميم"
+
+#: field:contact.address.contact_id
+msgid "Contact"
+msgstr "جهة الاتصال"
+
+#: model:sys.action,name:contact.action_tags
+msgid "Contact tags"
+msgstr "وسوم جهات الاتصال"
+
+#: field:contact.contact.child_ids field:contact.contact.contact_count field:contact.tag.contact_ids
+#: model:sys.action,name:contact.action_contacts model:sys.menu,name:contact.menu_contacts
+#: model:sys.menu,name:contact.menu_root view:contact.contact_form
+msgid "Contacts"
+msgstr "جهات الاتصال"
+
+#: model:sys.action,name:contact.action_company_contacts
+msgid "Contacts of the company"
+msgstr "جهات اتصال الشركة"
+
+#: field:contact.merge.contact_ids
+msgid "Contacts to merge"
+msgstr "جهات الاتصال المراد دمجها"
+
+#: model:sys.menu,name:contact.menu_countries
+msgid "Countries"
+msgstr "البلدان"
+
+#: field:contact.address.country_id field:contact.address.mixin.country_id
+#: field:contact.contact.country_id
+msgid "Country"
+msgstr "البلد"
+
+#: field:contact.bank_account.currency_id
+msgid "Currency"
+msgstr "العملة"
+
+#: field:contact.contact.custom
+msgid "Custom fields"
+msgstr "الحقول المخصصة"
+
+#: field:contact.address.type
+msgid "Delivery"
+msgstr "التسليم"
+
+#: model:contact.industry,name:contact.industry_education
+msgid "Education"
+msgstr "التعليم"
+
+#: model:contact.industry,full_name:contact.industry_energy
+msgid "Electricity, gas, water and waste"
+msgstr "الكهرباء والغاز والمياه والنفايات"
+
+#: field:contact.address.email field:contact.contact.email
+msgid "Email"
+msgstr "البريد الإلكتروني"
+
+#: field:contact.address.name
+msgid "Empty: the contact's name."
+msgstr "فارغ: اسم جهة الاتصال."
+
+#: field:contact.bank_account.holder_name
+msgid "Empty: the holder's name."
+msgstr "فارغ: اسم صاحب الحساب."
+
+#: model:contact.industry,name:contact.industry_energy
+msgid "Energy"
+msgstr "الطاقة"
+
+#: view:contact.contact_form
+msgid "Erase personal data"
+msgstr "محو البيانات الشخصية"
+
+#: view:contact.contact_form
+msgid "Erase this contact's personal data everywhere? This cannot be undone."
+msgstr "محو البيانات الشخصية لجهة الاتصال هذه من كل مكان؟ لا يمكن التراجع عن ذلك."
+
+#: view:contact.contact_form
+msgid "Export personal data"
+msgstr "تصدير البيانات الشخصية"
+
+#: model:contact.industry,full_name:contact.industry_agriculture
+msgid "Farming, forestry and fishing"
+msgstr "الزراعة والغابات وصيد الأسماك"
+
+#: model:contact.industry,name:contact.industry_finance
+msgid "Finance and insurance"
+msgstr "المال والتأمين"
+
+#: field:contact.industry.full_name
+msgid "Full name"
+msgstr "الاسم الكامل"
+
+#: model:contact.industry,full_name:contact.industry_public
+msgid "Government and public bodies"
+msgstr "الحكومة والهيئات العامة"
+
+#: field:contact.contact.root_company_id
+msgid "Group"
+msgstr "المجموعة"
+
+#: model:contact.industry,name:contact.industry_health
+msgid "Health and social care"
+msgstr "الصحة والرعاية الاجتماعية"
+
+#: field:contact.bank_account.contact_id
+msgid "Holder"
+msgstr "صاحب الحساب"
+
+#: field:contact.bank_account.holder_name
+msgid "Holder name"
+msgstr "اسم صاحب الحساب"
+
+#: model:contact.industry,name:contact.industry_hospitality
+msgid "Hospitality"
+msgstr "الضيافة"
+
+#: model:contact.industry,full_name:contact.industry_health
+msgid "Hospitals, clinics and care"
+msgstr "المستشفيات والعيادات والرعاية"
+
+#: model:contact.industry,full_name:contact.industry_hospitality
+msgid "Hotels, restaurants and catering"
+msgstr "الفنادق والمطاعم وخدمات الطعام"
+
+#: field:contact.bank_account.acc_type
+msgid "IBAN"
+msgstr "IBAN"
+
+#: field:contact.contact.image
+msgid "Image"
+msgstr "الصورة"
+
+#: model:sys.action,name:contact.action_industries model:sys.menu,name:contact.menu_industries
+msgid "Industries"
+msgstr "القطاعات"
+
+#: field:contact.contact.industry_id
+msgid "Industry"
+msgstr "القطاع"
+
+#: code:models/bank.py
+msgid "Industry names must be unique."
+msgstr "يجب أن تكون أسماء القطاعات فريدة."
+
+#: field:contact.contact.is_company
+msgid "Is a company"
+msgstr "شركة"
+
+#: field:contact.contact.function
+msgid "Job position"
+msgstr "المسمى الوظيفي"
+
+#: field:contact.merge.target_id
+msgid "Keep"
+msgstr "الإبقاء على"
+
+#: model:contact.industry,full_name:contact.industry_manufacturing
+msgid "Making and assembling goods"
+msgstr "صنع السلع وتجميعها"
+
+#: model:contact.industry,name:contact.industry_manufacturing
+msgid "Manufacturing"
+msgstr "الصناعة"
+
+#: model:contact.industry,name:contact.industry_media
+msgid "Media and entertainment"
+msgstr "الإعلام والترفيه"
+
+#: view:contact.contact_merge_form
+msgid "Merge"
+msgstr "دمج"
+
+#: model:sys.action,name:contact.action_merge view:contact.contact_merge_form
+msgid "Merge contacts"
+msgstr "دمج جهات الاتصال"
+
+#: view:contact.contact_form
+msgid "Merge duplicates"
+msgstr "دمج المكررات"
+
+#: model:contact.industry,name:contact.industry_mining
+msgid "Mining"
+msgstr "التعدين"
+
+#: model:contact.industry,full_name:contact.industry_mining
+msgid "Mining, quarrying and extraction"
+msgstr "التعدين والمحاجر والاستخراج"
+
+#: field:contact.contact.mobile
+msgid "Mobile"
+msgstr "الجوال"
+
+#: model:contact.industry,full_name:contact.industry_transport
+msgid "Moving and storing goods and people"
+msgstr "نقل السلع والأشخاص والتخزين"
+
+#: field:contact.contact.name field:contact.industry.name field:contact.tag.name
+#: view:contact.contact_form view:contact.contact_list
+msgid "Name"
+msgstr "الاسم"
+
+#: model:contact.industry,full_name:contact.industry_telecom
+msgid "Networks and communication services"
+msgstr "الشبكات وخدمات الاتصال"
+
+#: model:contact.industry,name:contact.industry_nonprofit
+msgid "Non-profit"
+msgstr "غير ربحي"
+
+#: field:contact.contact.comment view:contact.contact_form
+msgid "Notes"
+msgstr "الملاحظات"
+
+#: field:contact.address.type field:contact.bank_account.acc_type view:contact.contact_form
+msgid "Other"
+msgstr "أخرى"
+
+#: view:contact.contact_search
+msgid "People"
+msgstr "أشخاص"
+
+#: field:contact.contact.erased
+msgid "Personal data erased"
+msgstr "مُحيت البيانات الشخصية"
+
+#: field:contact.address.phone field:contact.contact.phone
+msgid "Phone"
+msgstr "الهاتف"
+
+#: model:contact.industry,name:contact.industry_services
+msgid "Professional services"
+msgstr "الخدمات المهنية"
+
+#: model:contact.industry,name:contact.industry_public
+msgid "Public administration"
+msgstr "الإدارة العامة"
+
+#: model:contact.industry,full_name:contact.industry_media
+msgid "Publishing, broadcasting, arts and sport"
+msgstr "النشر والبث والفنون والرياضة"
+
+#: model:contact.industry,name:contact.industry_real_estate
+msgid "Real estate"
+msgstr "العقارات"
+
+#: field:contact.address.name
+msgid "Recipient"
+msgstr "المستلم"
+
+#: field:contact.contact.ref
+msgid "Reference"
+msgstr "المرجع"
+
+#: model:contact.industry,name:contact.industry_retail
+msgid "Retail and wholesale"
+msgstr "تجارة التجزئة والجملة"
+
+#: model:contact.industry,full_name:contact.industry_education
+msgid "Schools, universities and training"
+msgstr "المدارس والجامعات والتدريب"
+
+#: model:contact.industry,full_name:contact.industry_retail
+msgid "Selling goods to businesses and consumers"
+msgstr "بيع السلع للشركات والمستهلكين"
+
+#: field:contact.address.sequence field:contact.bank_account.sequence
+msgid "Sequence"
+msgstr "التسلسل"
+
+#: model:contact.industry,name:contact.industry_software
+msgid "Software and IT"
+msgstr "البرمجيات وتقنية المعلومات"
+
+#: model:contact.industry,full_name:contact.industry_software
+msgid "Software, hosting and IT services"
+msgstr "البرمجيات والاستضافة وخدمات تقنية المعلومات"
+
+#: field:contact.address.mixin.state_id field:contact.address.state_id field:contact.contact.state_id
+msgid "State"
+msgstr "الحالة"
+
+#: field:contact.contact.mobile field:contact.contact.phone
+msgid "Stored in international format (E.164) when it is a valid number."
+msgstr "يُحفظ بالصيغة الدولية (E.164) عندما يكون رقمًا صالحًا."
+
+#: field:contact.address.mixin.street field:contact.address.street field:contact.contact.street
+#: view:contact.contact_form
+msgid "Street"
+msgstr "الشارع"
+
+#: view:contact.contact_form
+msgid "Street 2"
+msgstr "الشارع 2"
+
+#: field:contact.address.mixin.street2 field:contact.address.street2 field:contact.contact.street2
+msgid "Street2"
+msgstr "الشارع 2"
+
+#: field:contact.contact.subsidiary_ids view:contact.contact_form
+msgid "Subsidiaries"
+msgstr "الشركات التابعة"
+
+#: code:models/contact.py
+msgid "Tag names must be unique."
+msgstr "يجب أن تكون أسماء الوسوم فريدة."
+
+#: field:contact.contact.tag_ids model:sys.menu,name:contact.menu_tags
+msgid "Tags"
+msgstr "الوسوم"
+
+#: field:contact.contact.tax_id
+msgid "Tax ID"
+msgstr "الرقم الضريبي"
+
+#: model:contact.industry,name:contact.industry_telecom
+msgid "Telecommunications"
+msgstr "الاتصالات"
+
+#: code:models/checks.py
+msgid "The IBAN's check digits are wrong: check for a typing error."
+msgstr "رقما التحقق في رقم IBAN غير صحيحين: ابحث عن خطأ في الكتابة."
+
+#: field:contact.bank_account.bic
+msgid "The bank's SWIFT/BIC code."
+msgstr "رمز SWIFT/BIC للبنك."
+
+#: field:contact.contact.root_company_id
+msgid "The company at the top of this contact's hierarchy."
+msgstr "الشركة التي في أعلى التسلسل الهرمي لجهة الاتصال هذه."
+
+#: code:models/bank.py
+msgid "The contact already has this account."
+msgstr "لدى جهة الاتصال هذا الحساب بالفعل."
+
+#: field:contact.merge.target_id
+msgid "The contact that stays; the others are merged into it."
+msgstr "جهة الاتصال الباقية؛ وتُدمج الأخرى فيها."
+
+#: view:contact.contact_merge_form
+msgid "The other contacts are deleted once merged."
+msgstr "تُحذف جهات الاتصال الأخرى بعد الدمج."
+
+#: model:contact.industry,name:contact.industry_transport
+msgid "Transport and logistics"
+msgstr "النقل والخدمات اللوجستية"
+
+#: field:contact.address.type field:contact.bank_account.acc_type
+msgid "Type"
+msgstr "النوع"
+
+#: field:contact.contact.tax_id
+msgid "VAT or other tax number, stored without spaces."
+msgstr "رقم ضريبة القيمة المضافة أو رقم ضريبي آخر، يُحفظ دون مسافات."
+
+#: field:contact.contact.custom
+msgid "Values of the custom fields (sys.custom_field)."
+msgstr "قيم الحقول المخصصة (sys.custom_field)."
+
+#: field:contact.contact.website
+msgid "Website"
+msgstr "الموقع الإلكتروني"
+
+#: field:contact.merge.reasons
+msgid "Why they match"
+msgstr "سبب التطابق"
+
+#: field:contact.address.mixin.zip field:contact.address.zip field:contact.contact.zip
+msgid "Zip"
+msgstr "الرمز البريدي"
+
+#: view:contact.contact_form
+msgid "e.g. Sales Director"
+msgstr "مثل: مدير المبيعات"
+
+#: code:models/bank.py
+#, python-brace-format
+msgid "{acc_number}: {problem}"
+msgstr "{acc_number}: {problem}"
+
+#: code:models/bank.py
+#, python-brace-format
+msgid "{bic} is not a BIC: 8 or 11 letters and digits."
+msgstr "{bic} ليس رمز BIC: يتكون من 8 أو 11 حرفًا ورقمًا."
+
+#: code:models/contact.py
+#, python-brace-format
+msgid "{contact} cannot belong to itself."
+msgstr "لا يمكن أن تنتمي {contact} إلى نفسها."
+
+#: code:models/address.py
+#, python-brace-format
+msgid "{state} is not a state of {country}."
+msgstr "{state} ليست من ولايات {country}."
+
+#: code:models/address.py
+#, python-brace-format
+msgid "{state} needs its country."
+msgstr "{state} تحتاج إلى بلدها."
+

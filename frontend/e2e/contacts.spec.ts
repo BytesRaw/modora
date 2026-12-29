@@ -151,7 +151,7 @@ test("the list fills the stage; deleting asks in the client's own dialog", async
 
   await rows.nth(0).getByRole("checkbox").check();
   await page.getByRole("toolbar", { name: "Selection" }).getByRole("button", { name: "Delete" }).click();
-  const dialog = page.getByRole("alertdialog", { name: "Delete this record?" });
+  const dialog = page.getByRole("alertdialog", { name: "Delete 1 record?" });
   await expect(dialog).toContainText("This cannot be undone.");
   // a destructive question starts on Cancel: Enter never deletes by accident
   await expect(dialog.getByRole("button", { name: "Cancel" })).toBeFocused();

@@ -18,7 +18,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any
 
-from modora import ui, view
+from modora import _, ui, view
 from modora.addons.base.models.sys_access import access_changed, shared
 from modora.addons.base.models.sys_audit import audit
 from modora.exceptions import AccessError, ValidationError
@@ -110,7 +110,9 @@ class AuthGroup(models.Model):
             todo = group.implied_ids
             while todo:
                 if group.id in todo.ids:
-                    raise ValidationError(f"Group {group.full_name} implies itself.")
+                    raise ValidationError(
+                        _("Group {full_name} implies itself.", full_name=group.full_name)
+                    )
                 new = todo.filtered(lambda g, seen=seen: g.id not in seen)
                 seen.update(new.ids)
                 todo = new.mapped("implied_ids")
@@ -231,7 +233,10 @@ class AuthUser(models.Model):
         for user in self:
             if user.company_id and user.company_id not in user.company_ids:
                 raise ValidationError(
-                    f"User {user.name}: the default company must be one of the allowed companies."
+                    _(
+                        "User {user}: the default company must be one of the allowed companies.",
+                        user=user.name,
+                    )
                 )
 
     @api.constrains("lang")
@@ -243,7 +248,9 @@ class AuthUser(models.Model):
             return
         for user in self:
             if user.lang and user.lang not in codes:
-                raise ValidationError(f"User {user.name}: language {user.lang} is not active.")
+                raise ValidationError(
+                    _("User {user}: language {lang} is not active.", user=user.name, lang=user.lang)
+                )
 
     @api.constrains("tz")
     def _check_tz(self) -> None:
@@ -254,7 +261,9 @@ class AuthUser(models.Model):
             if user.tz and user.tz != "UTC":
                 zones = zones if zones is not None else available_timezones()
                 if user.tz not in zones:
-                    raise ValidationError(f"User {user.name}: unknown timezone {user.tz!r}.")
+                    raise ValidationError(
+                        _("User {user}: unknown timezone {tz!r}.", user=user.name, tz=user.tz)
+                    )
 
     @api.private
     def _effective_group_ids(self) -> set[int]:
@@ -346,7 +355,7 @@ class AuthUser(models.Model):
         """Store the hash of ``password`` (``None``/``False``: no password, so no login) and end
         the users' sessions except ``keep_sessions``. One hash per user (each is salted)."""
         if password is not None and password is not False and not isinstance(password, str):
-            raise ValidationError("A password must be text.")
+            raise ValidationError(_("A password must be text."))
         for user in self:
             hashed = passwords.hash_password(password) if password else None
             user.sudo().write({"password_hash": hashed})
@@ -365,7 +374,7 @@ class AuthUser(models.Model):
         user = self.sudo().search_fetch([("login", "=", login)], ["password_hash"], limit=1)
         valid, new_hash = passwords.verify(user.password_hash if user else None, password)
         if not (user and valid):
-            raise AccessError("Wrong login or password.")
+            raise AccessError(_("Wrong login or password."))
         if new_hash:
             user.sudo().write({"password_hash": new_hash})
         return user.id
@@ -388,10 +397,12 @@ class AuthUser(models.Model):
         """Change the current user's own preferences (only :data:`SELF_WRITEABLE` fields), also
         when the user may not write users."""
         if not isinstance(values, Mapping):
-            raise ValidationError("Preferences must be an object.")
+            raise ValidationError(_("Preferences must be an object."))
         refused = sorted(set(values) - self._self_writeable())
         if refused:
-            raise AccessError(f"You cannot change {', '.join(refused)} of your user.")
+            raise AccessError(
+                _("You cannot change {refused} of your user.", refused=", ".join(refused))
+            )
         if values:
             self.env.user.sudo().write(dict(values))
         return True
@@ -402,7 +413,7 @@ class AuthUser(models.Model):
         user = self.env.user
         self._authenticate(user.login, old_password)
         if not new_password or not isinstance(new_password, str):
-            raise ValidationError("The new password cannot be empty.")
+            raise ValidationError(_("The new password cannot be empty."))
         keep = self.env.context.get("session_id")
         user._set_password(new_password, keep_sessions=[keep] if keep else None)
         return True

@@ -5,6 +5,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from modora import _
 from modora.exceptions import ValidationError
 from modora.tools.expr import ExpressionError, safe_eval
 
@@ -31,5 +32,10 @@ def check_domains(records: Any, field: str, model: str = "crm.deal") -> None:
             records.env[model].sudo().search_count(domain, limit=1)
         except (ExpressionError, ValueError, KeyError) as exc:
             raise ValidationError(
-                f"{record.display_name}: this is not a domain of {model} ({exc})."
+                _(
+                    "{record}: this is not a domain of {model} ({exc}).",
+                    record=record.display_name,
+                    model=model,
+                    exc=exc,
+                )
             ) from None

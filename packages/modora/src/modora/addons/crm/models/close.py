@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from modora import ui, view
+from modora import _, ui, view
 from modora.exceptions import UserError
 from modora.orm import Command, fields, models
 
@@ -34,7 +34,7 @@ class CrmDealClose(models.TransientModel):
         """Close the deals."""
         self.ensure_one()
         if not self.deal_ids:
-            raise UserError("Choose the deals to close.")
+            raise UserError(_("Choose the deals to close."))
         self.deal_ids._close(self.outcome, self.reason_id.id, self.note)
         return {"type": "close"}
 

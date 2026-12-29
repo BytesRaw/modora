@@ -15,7 +15,7 @@ export interface Recent {
 
 const KEPT = 12;
 
-const keyOf = (session: SessionInfo) => `modora.recent.${session.db ?? ""}.${session.uid}`;
+const keyOf = (session: SessionInfo) => `modora.recent.${session.db ?? ""}.${session.uid}`; // not shown
 
 export function readRecents(session: SessionInfo): Recent[] {
   try {

@@ -1,0 +1,43 @@
+# Translations of the discuss_agenda module (ar).
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: discuss_agenda VERSION\n"
+"Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
+"Language: ar\n"
+"Plural-Forms: nplurals=6; plural=(n == 0 ? 0 : n == 1 ? 1 : n == 2 ? 2 : n % 100 >= 3 && n % 100 "
+"<= 10 ? 3 : n % 100 >= 11 && n % 100 <= 99 ? 4 : 5);\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Generated-By: Babel 2.19.0\n"
+
+#: code:models/event.py
+#, python-brace-format
+msgid "A call needs 2 to {MAX_PEOPLE} attendees who use Modora."
+msgstr "تحتاج المكالمة إلى مشاركين من 2 إلى {MAX_PEOPLE} يستخدمون Modora."
+
+#: field:agenda.event.in_discuss
+msgid "Call in Modora"
+msgstr "مكالمة في Modora"
+
+#: field:agenda.event.can_join
+msgid "Can join"
+msgstr "يمكنه الانضمام"
+
+#: view:discuss_agenda.event_form_call
+msgid "Join the call"
+msgstr "الانضمام إلى المكالمة"
+
+#: code:models/event.py
+msgid "Only those who take part can join the call."
+msgstr "لا ينضم إلى المكالمة إلا المشاركون."
+
+#: field:agenda.event.in_discuss
+msgid "The attendees who are users meet in a call; it takes place in their direct chat."
+msgstr "يلتقي المشاركون من المستخدمين في مكالمة تجري في دردشتهم المباشرة."
+
+#: code:models/event.py
+msgid "This event has no call."
+msgstr "ليست لهذا الحدث مكالمة."
+

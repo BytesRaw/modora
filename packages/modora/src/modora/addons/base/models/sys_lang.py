@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+from modora import _
 from modora.exceptions import ValidationError
 from modora.orm import api, fields, models
 
@@ -32,7 +33,9 @@ class SysLang(models.Model):
     def _check_week_start(self) -> None:
         for lang in self:
             if not 1 <= lang.week_start <= 7:
-                raise ValidationError(f"Language {lang.name}: week start must be 1 to 7.")
+                raise ValidationError(
+                    _("Language {lang}: week start must be 1 to 7.", lang=lang.name)
+                )
 
     @api.private
     def _active_codes(self) -> set[str]:
@@ -53,7 +56,7 @@ class SysLang(models.Model):
             and not vals["active"]
             and not self.search_count([("active", "=", True)])
         ):
-            raise ValidationError("At least one language must stay active.")
+            raise ValidationError(_("At least one language must stay active."))
         if activated:
             activated._load_translations()
         return result

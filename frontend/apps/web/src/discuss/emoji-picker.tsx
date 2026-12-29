@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+import { t } from "@modora/i18n";
 import { Popover, TextInput } from "@modora/ui";
 import { type ReactNode, useState } from "react";
 import { EMOJI } from "./emoji";
@@ -14,11 +15,11 @@ export function EmojiPicker({ open, onOpenChange, onPick, trigger }: { open: boo
     onPick(emoji);
   };
   return (
-    <Popover open={open} onOpenChange={onOpenChange} trigger={trigger} label="Emoji" align="end" side="top" className="md-emoji">
+    <Popover open={open} onOpenChange={onOpenChange} trigger={trigger} label={t("Emoji")} align="end" side="top" className="md-emoji">
       <TextInput
         block
-        aria-label="Find an emoji"
-        placeholder="Find an emoji"
+        aria-label={t("Find an emoji")}
+        placeholder={t("Find an emoji")}
         value={text}
         onChange={(event) => setText(event.target.value)}
         onKeyDown={(event) => {
@@ -34,7 +35,7 @@ export function EmojiPicker({ open, onOpenChange, onPick, trigger }: { open: boo
           </button>
         ))}
       </div>
-      {found.length ? null : <p className="md-emoji-none">None found; any emoji can be typed.</p>}
+      {found.length ? null : <p className="md-emoji-none">{t("None found; any emoji can be typed.")}</p>}
     </Popover>
   );
 }

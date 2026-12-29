@@ -193,6 +193,27 @@ def test_components(env):
         r.typst_source(r.table(invoice.line_ids, cols=["nope"]), env)
 
 
+def test_right_to_left(env):
+    invoice = _invoice(env).with_context(lang="ar_SA")
+    env["org.company"].browse(1).write({"email": "office@acme.example", "phone": "+966 11 000"})
+    tree = r.document(
+        r.title("فاتورة"), r.columns(r.address(invoice.env.company), r.text("مرحبا")),
+        r.table(invoice.line_ids, cols=["product", "quantity", "price"]),
+        r.fields(invoice.env.company, ["name", "phone"]),
+    )  # fmt: skip
+    source, _images = r.typst_source(tree, invoice.env)
+    assert 'strong("الهاتف"), box(text(dir: ltr, "+966 11 000"))' in source  # the plus stays
+    assert 'lang: "ar"' in source and "dir: rtl" in source and "Noto Naskh Arabic" in source
+    assert "align: right" not in source  # sides follow the direction: start and end
+    english, _images = r.typst_source(tree, env)
+    assert "dir: rtl" not in english
+    pdf = r.render_pdf(tree, invoice.env)
+    assert pdf.startswith(b"%PDF") and b"NotoNaskhArabic" in pdf  # the letters are there
+    html = r.render_html(tree, invoice.env)
+    assert '<html lang="ar-SA" dir="rtl">' in html and '<bdi dir="ltr">+966 11 000</bdi>' in html
+    assert '<html lang="en-US" dir="ltr">' in r.render_html(tree, env)
+
+
 def test_report_action_and_rendering(env):
     action = env.ref("reptest.report_invoice")
     assert (action.type, action.res_model, action.report) == (

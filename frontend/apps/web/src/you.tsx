@@ -5,6 +5,7 @@
  * two taps away. The face counts what waits for the user in all of them.
  */
 
+import { t } from "@modora/i18n";
 import { logout, useSession } from "@modora/core";
 import { BellIcon, ChatIcon, CountBadge, Dialog, DownloadIcon, LogoutIcon, Orb, SegmentedControl, UserIcon } from "@modora/ui";
 import { lazy, type ReactNode, Suspense, useState } from "react";
@@ -42,7 +43,7 @@ export function You({ inChat }: { inChat: boolean }) {
       {icon}
       <span className="md-user-link-text">{label}</span>
       <CountBadge count={count} />
-      {count ? <span className="md-visually-hidden"> new</span> : null}
+      {count ? <span className="md-visually-hidden"> {t("new")}</span> : null}
     </button>
   );
   return (
@@ -59,35 +60,35 @@ export function You({ inChat }: { inChat: boolean }) {
             {/* the name holds what is seen: "User menu: Ana, 3 new" (WCAG 2.5.3) */}
             <span className="md-visually-hidden">{`User menu: ${session.name}${waiting ? ", " : ""}`}</span>
             <CountBadge count={waiting} className="md-inbox-badge" />
-            {waiting ? <span className="md-visually-hidden"> new</span> : null}
+            {waiting ? <span className="md-visually-hidden"> {t("new")}</span> : null}
           </button>
         }
       >
         <div className="md-user-links">
-          {inbox ? row(<BellIcon />, "Inbox", () => inbox.setOpen(true), inbox.count) : null}
-          {chat === null || inChat ? null : row(<ChatIcon />, "Chat", openChat, chat)}
-          {ora ? row(<Orb size={20} />, `Ask ${ora}`, () => setOra({ open: true })) : null}
+          {inbox ? row(<BellIcon />, t("Inbox"), () => inbox.setOpen(true), inbox.count) : null}
+          {chat === null || inChat ? null : row(<ChatIcon />, t("Chat"), openChat, chat)}
+          {ora ? row(<Orb size={20} />, t("Ask {ora}", { ora }), () => setOra({ open: true })) : null}
           <CompanySwitcher />
-          {row(<UserIcon />, "My profile", () => setProfile(true))}
-          {install ? row(<DownloadIcon />, "Install the app", () => (typeof install === "string" ? setHow(install) : install())) : null}
+          {row(<UserIcon />, t("My profile"), () => setProfile(true))}
+          {install ? row(<DownloadIcon />, t("Install the app"), () => (typeof install === "string" ? setHow(install) : install())) : null}
         </div>
         <div className="md-user-choice">
-          <span aria-hidden="true">Theme</span>
-          <SegmentedControl label="Theme" value={session.theme ?? "system"} options={THEMES} onChange={setTheme} />
+          <span aria-hidden="true">{t("Theme")}</span>
+          <SegmentedControl label={t("Theme")} value={session.theme ?? "system"} options={THEMES} onChange={setTheme} />
         </div>
         <div className="md-user-choice">
-          <span aria-hidden="true">Glass</span>
-          <SegmentedControl label="Glass" value={session.glass ?? "clear"} options={GLASSES} onChange={setGlass} />
+          <span aria-hidden="true">{t("Glass")}</span>
+          <SegmentedControl label={t("Glass")} value={session.glass ?? "clear"} options={GLASSES} onChange={setGlass} />
         </div>
         <div className="md-user-links">
-          {row(<LogoutIcon />, "Log out", async () => {
+          {row(<LogoutIcon />, t("Log out"), async () => {
             await logout();
             window.location.assign("/web");
           })}
         </div>
       </Dialog>
       {inbox ? (
-        <Dialog variant="bottom" className="md-notify-sheet" open={inbox.open} onOpenChange={inbox.setOpen} title="Notifications">
+        <Dialog variant="bottom" className="md-notify-sheet" open={inbox.open} onOpenChange={inbox.setOpen} title={t("Notifications")}>
           {inbox.content}
         </Dialog>
       ) : null}
@@ -102,14 +103,14 @@ export function You({ inChat }: { inChat: boolean }) {
 }
 
 const STEPS = {
-  ios: ["Open the menu of your browser with its share button.", 'Choose "Add to Home Screen".', "Open Modora from your home screen. There it can also send you notifications."],
-  mac: ['In the menu bar, open "File".', 'Choose "Add to Dock".', "Open Modora from the Dock. It has a window of its own there."],
+  ios: [t("Open the menu of your browser with its share button."), t("Choose \"Add to Home Screen\"."), t("Open Modora from your home screen. There it can also send you notifications.")],
+  mac: [t("In the menu bar, open \"File\"."), t("Choose \"Add to Dock\"."), t("Open Modora from the Dock. It has a window of its own there.")],
 };
 
 /** Safari installs apps from its own menus only. */
 export function HowToInstall({ on, onClose }: { on: "ios" | "mac"; onClose: () => void }) {
   return (
-    <Dialog open onOpenChange={(open) => !open && onClose()} variant="bottom" title="Install the app">
+    <Dialog open onOpenChange={(open) => !open && onClose()} variant="bottom" title={t("Install the app")}>
       <ol className="md-install-steps">
         {STEPS[on].map((step) => (
           <li key={step}>{step}</li>

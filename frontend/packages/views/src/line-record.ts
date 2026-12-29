@@ -2,6 +2,7 @@
 /** A line in its form (ARCHITECTURE §10): the row of a parent record is read, changed and given
  * back to the parent, which saves it (or not) with itself. */
 
+import { t } from "@modora/i18n";
 import { type ArchNode, call, type Fields, useSession, today } from "@modora/core";
 import type { Scope } from "@modora/expr";
 import { type LineParent, normalize, type RecordLink, type Row } from "@modora/fields";
@@ -83,7 +84,7 @@ export function useLineRecord(options: {
         // what the changes made in the list compute in the fields only the form shows
         own.length ? askChange({ ...line, spec: Object.fromEntries(Object.entries(spec).filter(([name]) => fields[name]?.readonly && !fields[name].type.endsWith("2many"))) }, given, []) : {},
       ]);
-      if (!found) throw new Error("This line no longer exists.");
+      if (!found) throw new Error(t("This line no longer exists."));
       return { ...found, ...computed, ...local };
     };
     read()

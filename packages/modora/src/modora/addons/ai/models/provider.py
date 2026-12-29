@@ -11,7 +11,7 @@ from typing import Any
 
 import sqlalchemy as sa
 
-from modora import ui, view
+from modora import _, ui, view
 from modora.ai import PROTOCOLS, Message, Provider, ProviderError, Request, make_provider
 from modora.db.errors import LockNotAvailable
 from modora.exceptions import UserError
@@ -79,7 +79,12 @@ class AiProvider(models.Model):
     def _check_key_env(self) -> None:
         for provider in self:
             if provider.key_env and not provider.key_env.startswith(KEY_ENV_PREFIX):
-                raise UserError(f"The key's environment variable must start with {KEY_ENV_PREFIX}.")
+                raise UserError(
+                    _(
+                        "The key's environment variable must start with {KEY_ENV_PREFIX}.",
+                        KEY_ENV_PREFIX=KEY_ENV_PREFIX,
+                    )
+                )
 
     # ------------------------------------------------------------ the key
     def _compute_new_api_key(self) -> None:
@@ -110,7 +115,7 @@ class AiProvider(models.Model):
         self.ensure_one()
         provider = self.sudo()
         if provider.kind not in PROTOCOLS:
-            raise UserError(f"Unknown AI protocol {provider.kind!r}.")
+            raise UserError(_("Unknown AI protocol {kind!r}.", kind=provider.kind))
         capabilities = {
             llm.model_id: llm._capabilities()
             for llm in provider.with_context(active_test=False).llm_ids
@@ -129,7 +134,9 @@ class AiProvider(models.Model):
                                    repeat_last=True, capabilities=capabilities or None)  # fmt: skip
         else:
             if not key_value and not provider.base_url:
-                raise UserError(f"The AI provider {provider.name} has no API key.")
+                raise UserError(
+                    _("The AI provider {provider} has no API key.", provider=provider.name)
+                )
             timeout = float(provider.timeout or 300)
             client = make_provider(
                 provider.kind,
@@ -156,7 +163,7 @@ class AiProvider(models.Model):
                 self.env.cr.execute(stmt)
         except LockNotAvailable:
             raise UserError(
-                "This provider is busy: a save of it is still running. Try again in a moment."
+                _("This provider is busy: a save of it is still running. Try again in a moment.")
             ) from None
 
     def action_test(self) -> bool:
@@ -177,10 +184,10 @@ class AiProvider(models.Model):
                 finally:
                     client.close()
                 chat = len({info.id for info in listed if info.chat})
-                provider.sudo().last_test = (
-                    f"Connected: {provider.name} lists {chat} chat models. Load models to add "
-                    "them, then test again to ask the first one."
-                )
+                provider.sudo().last_test = _(
+                    "Connected: {name} lists {count} chat models. Load models to add them, then "
+                    "test again to ask the first one.", name=provider.name, count=chat,
+                )  # fmt: skip
                 continue
             request = Request(llm.model_id, [Message.user("Reply with the word OK.")],
                               max_tokens=16, cache=False)  # fmt: skip
@@ -210,7 +217,7 @@ class AiProvider(models.Model):
                 with self.env.cr.outside():
                     listed = client.models()
             except ProviderError as error:
-                provider.sudo().last_test = f"Loading the models failed: {error}"
+                provider.sudo().last_test = _("Loading the models failed: {error}", error=error)
                 continue
             finally:
                 client.close()
@@ -241,21 +248,21 @@ class AiProvider(models.Model):
                     "supports_structured_output": caps.structured_output,
                     "supports_prompt_caching": caps.prompt_caching,
                     "company_ids": [provider.company_id.id] if provider.company_id else [],
-                    "note": f"Listed by {provider.name} on {today}: set its prices, and check "
-                            "its capabilities.",
+                    "note": _("Listed by {name} on {date}: set its prices, and check its "
+                              "capabilities.", name=provider.name, date=today),
                 }
                 for index, info in enumerate(
                     i for i in chat if i.id not in runs and i.id not in free)
             ]  # fmt: skip
             if new:
                 llms.create(new)
-            provider.sudo().last_test = (
-                f"Loaded {len(new)} new models"
-                + (f", linked {len(linked)} of the catalogue" if linked else "")
-                + f"; {len(runs)} already there"
-                + (f"; left out {skipped} that are not chat models" if skipped else "")
-                + "."
-            )  # fmt: skip
+            said = [
+                _("New models: {count}.", count=len(new)),
+                _("Linked to the catalogue: {count}.", count=len(linked)) if linked else "",
+                _("Already there: {count}.", count=len(runs)),
+                _("Left out, not chat models: {count}.", count=skipped) if skipped else "",
+            ]
+            provider.sudo().last_test = " ".join(filter(None, said))  # fmt: skip
         return True
 
     @view(id="provider_list", type="list")
@@ -294,7 +301,11 @@ def _clean_key(value: str, provider: str | None = None) -> str:
             of = f" of {provider}" if provider else ""
             kind = "a space" if char.isspace() else "a character that is not plain ASCII"
             raise UserError(
-                f"The API key{of} has {kind} at character {position}: it looks like more than "
-                "the key was pasted. Paste only the key again."
+                _(
+                    "The API key{of} has {kind} at character {position}: it looks like more than the key was pasted. Paste only the key again.",
+                    of=of,
+                    kind=kind,
+                    position=position,
+                )
             )
     return key

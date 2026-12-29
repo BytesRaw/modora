@@ -5,6 +5,7 @@
  * subscription belongs to who made it: signing out ends it, another user of the same browser
  * does not inherit it.
  */
+import { t } from "@modora/i18n";
 import { call, connection, onSignOut, reportClientError, type SessionInfo } from "@modora/core";
 import { appWorker, isApple, isInstalled } from "./pwa";
 import { readFlag, writeFlag } from "./theme";
@@ -45,18 +46,18 @@ export function keyBytes(key: string): Uint8Array<ArrayBuffer> {
 /** The browser and the system, for the list of devices. */
 export function deviceName(agent = navigator.userAgent): string {
   const find = (known: [RegExp, string][], other: string) => known.find(([pattern]) => pattern.test(agent))?.[1] ?? other;
-  const browser = find([[/Edg/, "Edge"], [/OPR|Opera/, "Opera"], [/Firefox|FxiOS/, "Firefox"], [/Chrome|CriOS/, "Chrome"], [/Safari/, "Safari"]], "Browser");
-  const system = find([[/iPhone/, "iPhone"], [/iPad/, "iPad"], [/Android/, "Android"], [/Windows/, "Windows"], [/Mac OS/, "Mac"], [/Linux/, "Linux"]], "");
-  return system ? `${browser} on ${system}` : browser;
+  const browser = find([[/Edg/, t("Edge")], [/OPR|Opera/, t("Opera")], [/Firefox|FxiOS/, t("Firefox")], [/Chrome|CriOS/, t("Chrome")], [/Safari/, t("Safari")]], t("Browser"));
+  const system = find([[/iPhone/, "iPhone"], [/iPad/, "iPad"], [/Android/, t("Android")], [/Windows/, t("Windows")], [/Mac OS/, t("Mac")], [/Linux/, t("Linux")]], "");
+  return system ? t("{browser} on {system}", { browser, system }) : browser;
 }
 
 /** Where a computer holds back what the browser shows: it says nothing of it to the page. */
 export function whereHeldBack(agent = navigator.userAgent): string {
   const browser = deviceName(agent).split(" on ")[0];
   if (/Windows/.test(agent))
-    return `Nothing appears? In the settings of Windows, under System, Notifications, turn on notifications and those of ${browser} (or Modora, once installed), and turn off "Do not disturb".`;
+    return t("Nothing appears? In the settings of Windows, under System, Notifications, turn on notifications and those of {browser} (or Modora, once installed), and turn off \"Do not disturb\".", { browser });
   if (/Mac OS/.test(agent) && !/iPhone|iPad/.test(agent) && !isApple())
-    return `Nothing appears? In the settings of the Mac, under Notifications, allow ${browser} (or Modora, once installed), and check that no Focus is on.`;
+    return t("Nothing appears? In the settings of the Mac, under Notifications, allow {browser} (or Modora, once installed), and check that no Focus is on.", { browser });
   return "";
 }
 
@@ -87,7 +88,7 @@ const register = (made: PushSubscription) => call<number>("mail.device", "regist
 function inTime<T>(step: Promise<T>, seconds: number): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const late = new Promise<never>((_, reject) => {
-    timer = setTimeout(() => reject(new Error("Your browser did not answer. Close Modora, open it again and try once more.")), seconds * 1000);
+    timer = setTimeout(() => reject(new Error(t("Your browser did not answer. Close Modora, open it again and try once more."))), seconds * 1000);
   });
   return Promise.race([step, late]).finally(() => clearTimeout(timer));
 }
@@ -98,12 +99,12 @@ function inTime<T>(step: Promise<T>, seconds: number): Promise<T> {
 export async function turnOn(session: SessionInfo, key: string): Promise<void> {
   const allowed = await Notification.requestPermission();
   if (allowed === "denied") throw new Error(whyDenied());
-  if (allowed !== "granted") throw new Error("Notifications stay off until you allow them.");
+  if (allowed !== "granted") throw new Error(t("Notifications stay off until you allow them."));
   let step = "worker";
   let made: PushSubscription | undefined;
   try {
     const worker = await inTime(appWorker(), 15);
-    if (!worker) throw new Error("Notifications need a secure address (https).");
+    if (!worker) throw new Error(t("Notifications need a secure address (https)."));
     step = "old subscription";
     const old = await inTime(worker.pushManager.getSubscription(), 15);
     if (old) await inTime(old.unsubscribe(), 15); // it may be of another key
@@ -125,8 +126,8 @@ export async function turnOn(session: SessionInfo, key: string): Promise<void> {
 /** Where the user allows again what they refused. */
 export const whyDenied = () =>
   isInstalled()
-    ? "Notifications of Modora are not allowed on this device. Allow them in its settings, under Notifications."
-    : "Your browser does not allow notifications for Modora. Allow them in the settings of the browser for this site.";
+    ? t("Notifications of Modora are not allowed on this device. Allow them in its settings, under Notifications.")
+    : t("Your browser does not allow notifications for Modora. Allow them in the settings of the browser for this site.");
 
 /** Whether the installed app asks its user to turn notifications on: they are off, possible,
  * and the user has not said "not now" since signing in. */

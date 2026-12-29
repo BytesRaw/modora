@@ -49,7 +49,7 @@ test("import contacts from a CSV file with a mapping preview", async ({ page }) 
   const dialog = page.getByRole("dialog", { name: "Import Contacts" });
   const csv = "Name,Email,Country,Unrelated\nImported One,one@import.example,France,x\nImported Two,,Atlantis,y\n";
   await dialog.getByLabel("File to import").setInputFiles({ name: "contacts.csv", mimeType: "text/csv", buffer: Buffer.from(csv) });
-  await expect(dialog.getByText("2 row(s) to import")).toBeVisible();
+  await expect(dialog.getByText("2 rows to import")).toBeVisible();
   await expect(dialog.getByLabel("Field for Name")).toHaveValue("name");
   await expect(dialog.getByLabel("Field for Unrelated")).toHaveValue("");
   // the unknown country is reported with its row, and nothing is imported

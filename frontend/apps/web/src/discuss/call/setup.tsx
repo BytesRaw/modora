@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 /** Choosing the microphone, camera and loudspeaker, with one's own picture and how loud one
  * is; and the dialog that shows it before a call. */
+import { t } from "@modora/i18n";
 import { useSession } from "@modora/core";
 import { Button, cx, Dialog, Field, MicIcon, MicOffIcon, PhoneIcon, Select, useToast, VideoIcon, VideoOffIcon } from "@modora/ui";
 import { useEffect, useRef, useState } from "react";
@@ -111,22 +112,22 @@ export function Ready({ asked }: { asked: Asked }) {
     <Dialog
       open
       onOpenChange={(open) => !open && close()}
-      title={`${asked.verb === "Answer" ? "Answer" : asked.verb === "Join" ? "Join the call" : "Call"}: ${asked.room.name}`}
+      title={`${asked.verb === "Answer" ? t("Answer") : asked.verb === "Join" ? t("Join the call") : t("Call")}: ${asked.room.name}`}
       actions={
         <>
-          <Button onClick={close}>Cancel</Button>
+          <Button onClick={close}>{t("Cancel")}</Button>
           <Button variant="primary" icon={PhoneIcon} onClick={go}>
-            {asked.verb}
+            {asked.verb === "Answer" ? t("Answer") : asked.verb === "Join" ? t("Join") : t("Call")}
           </Button>
         </>
       }
     >
       <div className="md-call-setup">
         <div className="md-call-preview">
-          {camera.track ? <Picture track={camera.track} mirrored label="Your picture" /> : <p>{camera.error ?? (video ? "Starting the camera…" : "Your camera is off")}</p>}
+          {camera.track ? <Picture track={camera.track} mirrored label={t("Your picture")} /> : <p>{camera.error ?? (video ? t("Starting the camera…") : t("Your camera is off"))}</p>}
           <div className="md-call-preview-bar">
-            <Round icon={mic ? MicIcon : MicOffIcon} label={mic ? "Turn the microphone off" : "Turn the microphone on"} off={!mic} onClick={() => setMic(!mic)} />
-            <Round icon={video ? VideoIcon : VideoOffIcon} label={video ? "Turn the camera off" : "Turn the camera on"} off={!video} onClick={() => setVideo(!video)} />
+            <Round icon={mic ? MicIcon : MicOffIcon} label={mic ? t("Turn the microphone off") : t("Turn the microphone on")} off={!mic} onClick={() => setMic(!mic)} />
+            <Round icon={video ? VideoIcon : VideoOffIcon} label={video ? t("Turn the camera off") : t("Turn the camera on")} off={!video} onClick={() => setVideo(!video)} />
           </div>
         </div>
         {sound.error ? (
@@ -144,9 +145,9 @@ export function Ready({ asked }: { asked: Asked }) {
 function DeviceSelects({ devices, choice, onChange }: { devices: Devices; choice: Choice; onChange: (choice: Choice) => void }) {
   return (
     <>
-      <DeviceSelect label="Microphone" devices={devices.mics} value={choice.mic} onChange={(mic) => onChange({ mic })} />
-      <DeviceSelect label="Camera" devices={devices.cameras} value={choice.camera} onChange={(camera) => onChange({ camera })} />
-      {canChooseSpeaker() ? <DeviceSelect label="Loudspeaker" devices={devices.speakers} value={choice.speaker} onChange={(speaker) => onChange({ speaker })} /> : null}
+      <DeviceSelect label={t("Microphone")} devices={devices.mics} value={choice.mic} onChange={(mic) => onChange({ mic })} />
+      <DeviceSelect label={t("Camera")} devices={devices.cameras} value={choice.camera} onChange={(camera) => onChange({ camera })} />
+      {canChooseSpeaker() ? <DeviceSelect label={t("Loudspeaker")} devices={devices.speakers} value={choice.speaker} onChange={(speaker) => onChange({ speaker })} /> : null}
     </>
   );
 }
@@ -158,11 +159,11 @@ export function ChangeDevices({ onClose }: { onClose: () => void }) {
   const devices = useDevices(call?.picture);
   if (!call) return null;
   return (
-    <Dialog open onOpenChange={(open) => !open && onClose()} title="Microphone and camera" size="sm" actions={<Button onClick={onClose}>Done</Button>}>
+    <Dialog open onOpenChange={(open) => !open && onClose()} title={t("Microphone and camera")} size="sm" actions={<Button onClick={onClose}>{t("Done")}</Button>}>
       <div className="md-call-setup">
         {call.picture ? (
           <div className="md-call-preview">
-            <Picture track={call.picture} mirrored label="Your picture" />
+            <Picture track={call.picture} mirrored label={t("Your picture")} />
           </div>
         ) : null}
         <DeviceSelects

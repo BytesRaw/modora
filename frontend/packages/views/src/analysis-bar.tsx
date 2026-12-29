@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 /** The controls above a pivot or graph: the measures shown and the groupings of each axis. */
 
+import { isRtl, t } from "@modora/i18n";
 import type { Fields } from "@modora/core";
 import { Button, ChevronDownIcon, cx, Dialog, Menu, type MenuEntry, PlusIcon, SettingsIcon, usePhone } from "@modora/ui";
 import { type ReactNode, useEffect, useRef, useState } from "react";
@@ -32,11 +33,11 @@ export function MeasureMenu({ available, chosen, onChange, single = false }: { a
         disabled: chosen.length === 1 && chosen[0] === key,
         onChange: (checked) => onChange(checked ? available.filter((one) => one.key === key || chosen.includes(one.key)).map((one) => one.key) : chosen.filter((one) => one !== key)),
       }));
-  const name = single ? (available.find((one) => one.key === chosen[0])?.label ?? "Measure") : "Measures";
+  const name = single ? (available.find((one) => one.key === chosen[0])?.label ?? t("Measure")) : t("Measures");
   return (
     <Menu
       align="start"
-      label="Measures"
+      label={t("Measures")}
       entries={entries}
       trigger={
         <Button aria-haspopup="menu" className="md-analysis-menu">
@@ -85,7 +86,7 @@ export function GroupingChips({
           entries.push(
             {
               type: "radio",
-              label: "Period",
+              label: t("Period"),
               value: period,
               options: PERIODS.filter(({ value }) => value === period || !used.includes(`${name}:${value}`)),
               onChange: (value) => onChange(specs.map((one) => (one === spec ? `${name}:${value}` : one))),
@@ -93,9 +94,9 @@ export function GroupingChips({
             { type: "separator" },
           );
         }
-        if (at > 0) entries.push({ label: "Move outwards", onSelect: () => onChange([...specs.slice(0, at - 1), spec, specs[at - 1], ...specs.slice(at + 1)]) });
+        if (at > 0) entries.push({ label: t("Move outwards"), onSelect: () => onChange([...specs.slice(0, at - 1), spec, specs[at - 1], ...specs.slice(at + 1)]) });
         if (onMove && moveLabel) entries.push({ label: moveLabel, onSelect: () => onMove(spec) });
-        entries.push({ label: "Remove", onSelect: () => onChange(specs.filter((one) => one !== spec)) });
+        entries.push({ label: t("Remove"), onSelect: () => onChange(specs.filter((one) => one !== spec)) });
         return (
           <Menu
             key={spec}
@@ -113,11 +114,11 @@ export function GroupingChips({
       {specs.length < most && free.length ? (
         <Menu
           align="start"
-          label={`Add to ${label.toLowerCase()}`}
+          label={t("Add to {label}", { label: label.toLowerCase() })}
           className="md-axis-fields"
           entries={free.map(({ value, label: text }) => ({ label: text, onSelect: () => onChange([...specs, firstFree(value)]) }))}
           trigger={
-            <button type="button" className="md-axis-add" aria-haspopup="menu" aria-label={`Add to ${label.toLowerCase()}`} title={`Add to ${label.toLowerCase()}`}>
+            <button type="button" className="md-axis-add" aria-haspopup="menu" aria-label={t("Add to {label}", { label: label.toLowerCase() })} title={t("Add to {label}", { label: label.toLowerCase() })}>
               <PlusIcon size={16} />
             </button>
           }
@@ -134,10 +135,10 @@ export function AnalysisBar({ children }: { children: ReactNode }) {
     <div className="md-analysis-bar">
       <Dialog
         variant="bottom"
-        title="Measures and groups"
+        title={t("Measures and groups")}
         trigger={
           <Button className="md-analysis-menu" icon={SettingsIcon}>
-            Measures and groups
+            {t("Measures and groups")}
           </Button>
         }
       >
@@ -160,9 +161,14 @@ export function WideTable({ className, children, unit = "columns" }: { className
       const heads = [...(element.querySelector("thead tr:last-child")?.children ?? [])].slice(1) as HTMLElement[];
       const fixed = (element.querySelector("tbody th, tbody td") as HTMLElement | null)?.offsetWidth ?? 0;
       if (element.scrollWidth <= element.clientWidth + 1 || !heads.length) return setSeen(null);
-      const [from, to] = [element.scrollLeft + fixed, element.scrollLeft + element.clientWidth];
+      const box = element.getBoundingClientRect();
+      const [from, to] = isRtl() ? [box.left, box.right - fixed] : [box.left + fixed, box.left + element.clientWidth];
       // a column counts once half of it shows
-      const shown = heads.flatMap((head, i) => (head.offsetLeft + head.offsetWidth / 2 >= from && head.offsetLeft + head.offsetWidth / 2 <= to ? [i + 1] : []));
+      const shown = heads.flatMap((head, i) => {
+        const cell = head.getBoundingClientRect();
+        const middle = cell.left + cell.width / 2;
+        return middle >= from && middle <= to ? [i + 1] : [];
+      });
       const next = { first: shown[0] ?? 1, last: shown.at(-1) ?? 1, of: heads.length };
       setSeen((before) => (before && before.first === next.first && before.last === next.last && before.of === next.of ? before : next));
     };
@@ -176,16 +182,16 @@ export function WideTable({ className, children, unit = "columns" }: { className
       element.removeEventListener("scroll", measure);
     };
   }, [phone]);
+  const shown = seen ? { shown: seen.first === seen.last ? seen.first : `${seen.first}–${seen.last}`, count: seen.of } : undefined;
   return (
     <>
       {/* a keyboard scrolls it too */}
-      <div ref={frame} className={cx(className, "md-wide")} data-more={(seen && seen.last < seen.of) || undefined} tabIndex={seen ? 0 : undefined} role={seen ? "region" : undefined} aria-label={seen ? "Table, scrolls sideways" : undefined}>
+      <div ref={frame} className={cx(className, "md-wide")} data-more={(seen && seen.last < seen.of) || undefined} tabIndex={seen ? 0 : undefined} role={seen ? "region" : undefined} aria-label={seen ? t("Table, scrolls sideways") : undefined}>
         {children}
       </div>
       {seen ? (
         <p className="md-wide-hint">
-          {seen.first === seen.last ? `${unit[0].toUpperCase()}${unit.slice(1, -1)} ${seen.first}` : `${unit[0].toUpperCase()}${unit.slice(1)} ${seen.first}–${seen.last}`} of {seen.of} · swipe for more
-        </p>
+          {unit === "columns" ? t("Columns {shown} of {count} · swipe for more", shown) : t("Rows {shown} of {count} · swipe for more", shown)}</p>
       ) : null}
     </>
   );

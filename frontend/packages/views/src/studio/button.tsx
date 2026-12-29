@@ -2,6 +2,7 @@
 /** The studio's buttons and counters (ARCHITECTURE §6.6): what they do (a dialog), and for
  * whom, on which records and after which question (their settings). */
 
+import { t } from "@modora/i18n";
 import { call, type FieldInfo, type Fields, today, useSession } from "@modora/core";
 import { normalize } from "@modora/fields";
 import { Button, CloseIcon, Dialog, Field as Labelled, IconButton, SegmentedControl, Select, Switch, TagInput, TextInput } from "@modora/ui";
@@ -43,11 +44,11 @@ export const useFields = (model: string | null) =>
   useQuery({ queryKey: ["studio", "fields", model], queryFn: () => call<Fields>(model as string, "fields_get", {}), enabled: Boolean(model), staleTime: 60_000 });
 
 const KINDS = [
-  { value: "run", label: "Change the record" },
-  { value: "open", label: "Open a screen" },
-  { value: "print", label: "Print a report" },
-  { value: "link", label: "Open a link" },
-  { value: "action", label: "Run an action that exists" },
+  { value: "run", label: t("Change the record") },
+  { value: "open", label: t("Open a screen") },
+  { value: "print", label: t("Print a report") },
+  { value: "link", label: t("Open a link") },
+  { value: "action", label: t("Run an action that exists") },
 ] as const;
 
 const SETTABLE = new Set(["char", "text", "integer", "float", "monetary", "date", "datetime", "boolean", "selection", "many2one"]);
@@ -61,18 +62,18 @@ export function describeDoes(does: Does, choices: Choices | undefined, fields: F
       const parts = does.steps.map((step) =>
         step.kind === "call_method"
           ? (labelIn(choices?.methods ?? [], step.method) ?? step.method)
-          : `sets ${Object.keys(step.values).map((name) => fields[name]?.string ?? name).join(", ")}`,
+          : t("sets {string}", { string: Object.keys(step.values).map((name) => fields[name]?.string ?? name).join(", ") }),
       );
       return `Changes the record: ${parts.join(", then ")}${does.run_as === "system" ? " (with every right)" : ""}`;
     }
     case "open":
-      return `Opens ${labelIn(choices?.models ?? [], does.model) ?? does.model}${does.link ? " of this record" : ""}${does.domain?.length ? ", filtered" : ""}`;
+      return t("Opens {model}{record}{filtered}", { model: labelIn(choices?.models ?? [], does.model) ?? does.model, record: does.link ? " of this record" : "", filtered: does.domain?.length ? ", filtered" : "" });
     case "print":
-      return `Prints ${labelIn(choices?.reports ?? [], does.report) ?? does.report}`;
+      return t("Prints {report}", { report: labelIn(choices?.reports ?? [], does.report) ?? does.report });
     case "link":
-      return `Opens ${does.url}`;
+      return t("Opens {url}", { url: does.url });
     case "action":
-      return `Runs ${labelIn(choices?.actions ?? [], does.action) ?? "an action"}`;
+      return t("Runs {action}", { action: labelIn(choices?.actions ?? [], does.action) ?? "an action" });
   }
 }
 
@@ -118,25 +119,25 @@ export function ButtonDialog({ model, fields, models, counter = false, does, onA
         const set = Object.entries(values);
         if (set.length) steps.push({ kind: "set_values", values: Object.fromEntries(set.map(([name, value]) => [name, toWrite(value, fields[name]?.type ?? "char", undefined, models)])) });
         if (method) steps.push({ kind: "call_method", method });
-        if (!steps.length) return "Choose a value to set, or something to do.";
+        if (!steps.length) return t("Choose a value to set, or something to do.");
         return { kind, steps, run_as: system ? "system" : "user" };
       }
       case "open":
-        if (counter && !link) return "Choose what it counts.";
-        if (!target) return "Choose what it opens.";
+        if (counter && !link) return t("Choose what it counts.");
+        if (!target) return t("Choose what it opens.");
         return { kind, model: target, ...(link ? { link } : {}), ...(filter ? { domain: filter.domain, ...(filter.rules ? { rules: filter.rules } : {}) } : {}), ...(open?.views ? { views: open.views } : {}) };
       case "print":
-        return report ? { kind, report } : "Choose the report.";
+        return report ? { kind, report } : t("Choose the report.");
       case "link":
-        return url.trim() ? { kind, url: url.trim() } : "Give the address.";
+        return url.trim() ? { kind, url: url.trim() } : t("Give the address.");
       case "action":
-        return action ? { kind, action: Number(action) } : "Choose the action.";
+        return action ? { kind, action: Number(action) } : t("Choose the action.");
     }
   };
   const submit = (event: FormEvent) => {
     event.preventDefault();
     event.stopPropagation();
-    if (!does && !label.trim()) return setError(`Give the ${counter ? "counter" : "button"} a label.`);
+    if (!does && !label.trim()) return setError(t("Give the {button} a label.", { button: counter ? "counter" : "button" }));
     const what = made();
     if (typeof what === "string") return setError(what);
     onApply({ does: what, ...(does ? {} : { string: label.trim() }) });
@@ -147,25 +148,25 @@ export function ButtonDialog({ model, fields, models, counter = false, does, onA
       <Dialog
         open
         onOpenChange={(next) => !next && onClose()}
-        title={does ? (counter ? "What it counts" : "What the button does") : `New ${thing}`}
+        title={does ? (counter ? t("What it counts") : t("What the button does")) : t("New {thing}", { thing })}
         actions={
           <>
-            <Button onClick={onClose}>Cancel</Button>
-            <Button variant="primary" type="submit" form={form} disabled={!known}>{does ? "Apply" : `Add the ${thing}`}</Button>
+            <Button onClick={onClose}>{t("Cancel")}</Button>
+            <Button variant="primary" type="submit" form={form} disabled={!known}>{does ? t("Apply") : t("Add the {thing}", { thing })}</Button>
           </>
         }
       >
         <form id={form} className="md-studio-newfield" onSubmit={submit} noValidate>
           {does ? null : (
-            <Labelled label="Label">
+            <Labelled label={t("Label")}>
               <TextInput block autoFocus value={label} onChange={(event) => setLabel(event.target.value)} />
             </Labelled>
           )}
           {counter ? (
-            <Labelled label="Counts" hint="Records that have a link to this one">
+            <Labelled label={t("Counts")} hint={t("Records that have a link to this one")}>
               <Select
                 value={target && link ? `${target}/${link}` : null}
-                placeholder="Choose…"
+                placeholder={t("Choose…")}
                 options={links.map((one) => ({ value: `${one.model}/${one.field}`, label: one.label }))}
                 onChange={(next) => {
                   const [to = null, by = null] = next?.split("/") ?? [];
@@ -177,7 +178,7 @@ export function ButtonDialog({ model, fields, models, counter = false, does, onA
               />
             </Labelled>
           ) : (
-            <Labelled label="What it does">
+            <Labelled label={t("What it does")}>
               <Select value={kind} options={kinds.map(({ value, label: text }) => ({ value, label: text }))} onChange={(next) => next && setKind(next as Does["kind"])} />
             </Labelled>
           )}
@@ -185,20 +186,20 @@ export function ButtonDialog({ model, fields, models, counter = false, does, onA
             <>
               <ValuesInput model={model} fields={fields} models={models} values={values} onChange={setValues} />
               {known?.methods.length ? (
-                <Labelled label={Object.keys(values).length ? "Then" : "Do"}>
-                  <Select value={method} placeholder="Nothing else" options={pairs(known.methods)} onChange={setMethod} />
+                <Labelled label={Object.keys(values).length ? t("Then") : t("Do")}>
+                  <Select value={method} placeholder={t("Nothing else")} options={pairs(known.methods)} onChange={setMethod} />
                 </Labelled>
               ) : null}
-              <Switch label="Also for people who may not change these records" checked={system} onChange={setSystem} />
-              {system ? <p className="md-field-hint">It then works with every right. Say below who may use it.</p> : null}
+              <Switch label={t("Also for people who may not change these records")} checked={system} onChange={setSystem} />
+              {system ? <p className="md-field-hint">{t("It then works with every right. Say below who may use it.")}</p> : null}
             </>
           ) : null}
           {kind === "open" && !counter ? (
             <>
-              <Labelled label="Opens">
+              <Labelled label={t("Opens")}>
                 <Select
                   value={target}
-                  placeholder="Choose…"
+                  placeholder={t("Choose…")}
                   options={pairs(known?.models ?? [])}
                   onChange={(next) => {
                     setTarget(next);
@@ -208,35 +209,35 @@ export function ButtonDialog({ model, fields, models, counter = false, does, onA
                 />
               </Labelled>
               {links.length ? (
-                <Labelled label="Which ones">
-                  <Select value={link} placeholder="All of them" options={links.map((one) => ({ value: one.field, label: `Of this record: ${one.label}` }))} onChange={setLink} />
+                <Labelled label={t("Which ones")}>
+                  <Select value={link} placeholder={t("All of them")} options={links.map((one) => ({ value: one.field, label: `Of this record: ${one.label}` }))} onChange={setLink} />
                 </Labelled>
               ) : null}
             </>
           ) : null}
           {kind === "open" && target ? (
-            <div className="md-studio-condition" role="group" aria-label="Filter">
-              <span className="md-field-label">{counter ? "Only those" : "Filter"}</span>
+            <div className="md-studio-condition" role="group" aria-label={t("Filter")}>
+              <span className="md-field-label">{counter ? t("Only those") : t("Filter")}</span>
               <p className="md-field-hint">
-                {filter ? (filter.rules ? filterLabel(filter.rules, theirs.data ?? {}) : "Rules made elsewhere") : "All of them."}{" "}
-                <button type="button" className="md-link" disabled={!theirs.data} onClick={() => setFiltering(true)}>{filter ? "Change" : "Choose…"}</button>{" "}
-                {filter ? <button type="button" className="md-link" onClick={() => setFilter(null)}>All of them</button> : null}
+                {filter ? (filter.rules ? filterLabel(filter.rules, theirs.data ?? {}) : t("Rules made elsewhere")) : t("All of them.")}{" "}
+                <button type="button" className="md-link" disabled={!theirs.data} onClick={() => setFiltering(true)}>{filter ? t("Change") : t("Choose…")}</button>{" "}
+                {filter ? <button type="button" className="md-link" onClick={() => setFilter(null)}>{t("All of them")}</button> : null}
               </p>
             </div>
           ) : null}
           {kind === "print" ? (
-            <Labelled label="Report">
-              <Select value={report} placeholder="Choose…" options={pairs(known?.reports ?? [])} onChange={setReport} />
+            <Labelled label={t("Report")}>
+              <Select value={report} placeholder={t("Choose…")} options={pairs(known?.reports ?? [])} onChange={setReport} />
             </Labelled>
           ) : null}
           {kind === "link" ? (
-            <Labelled label="Address" hint="{name} stands for a field of the record">
-              <TextInput block value={url} placeholder="https://" onChange={(event) => setUrl(event.target.value)} />
+            <Labelled label={t("Address")} hint={t("{name} stands for a field of the record")}>
+              <TextInput block value={url} placeholder={t("https://")} onChange={(event) => setUrl(event.target.value)} />
             </Labelled>
           ) : null}
           {kind === "action" ? (
-            <Labelled label="Action">
-              <Select value={action} placeholder="Choose…" options={(known?.actions ?? []).map(([id, name]) => ({ value: String(id), label: name }))} onChange={setAction} />
+            <Labelled label={t("Action")}>
+              <Select value={action} placeholder={t("Choose…")} options={(known?.actions ?? []).map(([id, name]) => ({ value: String(id), label: name }))} onChange={setAction} />
             </Labelled>
           ) : null}
           {error || choices.error ? <p className="md-error" role="alert">{error ?? errorText(choices.error)}</p> : null}
@@ -245,7 +246,7 @@ export function ButtonDialog({ model, fields, models, counter = false, does, onA
       {filtering && theirs.data ? (
         <CustomFilterDialog
           fields={theirs.data}
-          title="Which records"
+          title={t("Which records")}
           filter={filter?.rules}
           onClose={() => setFiltering(false)}
           onApply={(rules) => {
@@ -285,8 +286,8 @@ function ValuesInput({ model, fields, models, values, onChange }: { model: strin
   const offered = labelled(fields, (name, field: FieldInfo) => SETTABLE.has(field.type) && !(name in values) && !["id", "display_name", "create_uid", "create_date", "write_uid", "write_date"].includes(name) && !field.readonly);
   const without = (name: string) => Object.fromEntries(Object.entries(values).filter(([one]) => one !== name));
   return (
-    <div className="md-studio-values" role="group" aria-label="Values it sets">
-      <span className="md-field-label">Sets</span>
+    <div className="md-studio-values" role="group" aria-label={t("Values it sets")}>
+      <span className="md-field-label">{t("Sets")}</span>
       {Object.keys(values).map((name) => (
         <div key={name} className="md-studio-value-row">
           <div>
@@ -303,13 +304,13 @@ function ValuesInput({ model, fields, models, values, onChange }: { model: strin
               onChange={(field, value) => onChange({ ...values, [field]: value })}
             />
           </div>
-          <IconButton icon={CloseIcon} label={`Do not set ${fields[name]?.string ?? name}`} onClick={() => onChange(without(name))} />
+          <IconButton icon={CloseIcon} label={t("Do not set {string}", { string: fields[name]?.string ?? name })} onClick={() => onChange(without(name))} />
         </div>
       ))}
       <Select
-        aria-label="Add a value"
+        aria-label={t("Add a value")}
         value={null}
-        placeholder="Add a value…"
+        placeholder={t("Add a value…")}
         options={offered}
         onChange={(name) => name && onChange({ ...values, [name]: fields[name].type === "boolean" ? true : fields[name].type === "selection" ? (fields[name].selection?.[0]?.[0] ?? null) : null })}
       />
@@ -318,17 +319,17 @@ function ValuesInput({ model, fields, models, values, onChange }: { model: strin
 }
 
 const STYLES = [
-  { value: "usual", label: "Usual" },
-  { value: "md-primary", label: "Main" },
-  { value: "md-danger", label: "Danger" },
-  { value: "md-link", label: "Text" },
+  { value: "usual", label: t("Usual") },
+  { value: "md-primary", label: t("Main") },
+  { value: "md-danger", label: t("Danger") },
+  { value: "md-link", label: t("Text") },
 ];
 /** The icons to choose from, in words. */
 export const BUTTON_ICONS: Record<string, string> = {
-  check: "Check mark", "check-circle": "Check in a circle", star: "Star", bell: "Bell", calendar: "Calendar", clock: "Clock", phone: "Phone", mail: "Envelope", chat: "Message",
-  user: "Person", users: "People", building: "Building", tag: "Tag", box: "Box", cart: "Cart", doc: "Document", file: "File", print: "Printer", image: "Picture", camera: "Camera",
-  list: "List", table: "Table", graph: "Chart", dashboard: "Dashboard", search: "Magnifier", plus: "Plus", pencil: "Pencil", copy: "Copies", archive: "Archive", trash: "Bin",
-  lock: "Lock", alert: "Warning", info: "Information", refresh: "Arrows in a circle", history: "History", external: "Arrow out", download: "Download", upload: "Upload", settings: "Gear", spark: "Spark",
+  check: t("Check mark"), "check-circle": t("Check in a circle"), star: t("Star"), bell: t("Bell"), calendar: t("Calendar"), clock: t("Clock"), phone: t("Phone"), mail: t("Envelope"), chat: t("Message"),
+  user: t("Person"), users: t("People"), building: t("Building"), tag: "Tag", box: t("Box"), cart: t("Cart"), doc: t("Document"), file: t("File"), print: t("Printer"), image: t("Picture"), camera: t("Camera"),
+  list: t("List"), table: t("Table"), graph: t("Chart"), dashboard: t("Dashboard"), search: t("Magnifier"), plus: t("Plus"), pencil: t("Pencil"), copy: t("Copies"), archive: t("Archive"), trash: t("Bin"),
+  lock: t("Lock"), alert: t("Warning"), info: t("Information"), refresh: t("Arrows in a circle"), history: t("History"), external: t("Arrow out"), download: t("Download"), upload: t("Upload"), settings: t("Gear"), spark: t("Spark"),
 };
 
 export interface ButtonSettingsProps {
@@ -359,24 +360,24 @@ export function ButtonSettings({ model, fields, models, counter, set, text, onCh
   return (
     <>
       {does ? (
-        <div className="md-studio-condition" role="group" aria-label={counter ? "What it counts" : "What it does"}>
-          <span className="md-field-label">{counter ? "Counts" : "Does"}</span>
+        <div className="md-studio-condition" role="group" aria-label={counter ? t("What it counts") : t("What it does")}>
+          <span className="md-field-label">{counter ? t("Counts") : t("Does")}</span>
           <p className="md-field-hint">
             {describeDoes(does, known, fields)}.{" "}
-            <button type="button" className="md-link" disabled={fixed || !known} onClick={() => setDoing(true)}>Change</button>
+            <button type="button" className="md-link" disabled={fixed || !known} onClick={() => setDoing(true)}>{t("Change")}</button>
           </p>
         </div>
       ) : (
-        <p className="md-field-hint">Its module says what it does.</p>
+        <p className="md-field-hint">{t("Its module says what it does.")}</p>
       )}
-      <Labelled label="Icon">
-        <Select value={icon || null} placeholder="None" options={Object.entries({ ...(icon && !BUTTON_ICONS[icon] ? { [icon]: icon } : {}), ...BUTTON_ICONS }).map(([value, label]) => ({ value, label }))} onChange={(value) => onChange({ icon: value })} />
+      <Labelled label={t("Icon")}>
+        <Select value={icon || null} placeholder={t("None")} options={Object.entries({ ...(icon && !BUTTON_ICONS[icon] ? { [icon]: icon } : {}), ...BUTTON_ICONS }).map(([value, label]) => ({ value, label }))} onChange={(value) => onChange({ icon: value })} />
       </Labelled>
       {counter ? null : (
         <>
           <div className="md-studio-condition">
-            <span className="md-field-label">Looks</span>
-            <SegmentedControl size="sm" label="Looks" value={look} options={STYLES} onChange={(value) => onChange({ class: value === "usual" ? null : value })} />
+            <span className="md-field-label">{t("Looks")}</span>
+            <SegmentedControl size="sm" label={t("Looks")} value={look} options={STYLES} onChange={(value) => onChange({ class: value === "usual" ? null : value })} />
           </div>
           <Question value={text("confirm")} onSave={(value) => onChange({ confirm: value || null })} />
         </>
@@ -384,12 +385,12 @@ export function ButtonSettings({ model, fields, models, counter, set, text, onCh
       {does ? (
         <>
           {does.kind === "action" ? (
-            <p className="md-field-hint">Settings, Actions says who may run it.</p>
+            <p className="md-field-hint">{t("Settings, Actions says who may run it.")}</p>
           ) : (
-            <Labelled label="Only for" hint={groups.length ? "Others neither see nor can use it." : "Everybody who sees the record."}>
+            <Labelled label={t("Only for")} hint={groups.length ? t("Others neither see nor can use it.") : t("Everybody who sees the record.")}>
               <TagInput
-                label="Only for"
-                placeholder="Add a group…"
+                label={t("Only for")}
+                placeholder={t("Add a group…")}
                 readOnly={fixed}
                 tags={groups.map((id) => ({ key: id, label: labelIn(known?.groups ?? [], id) ?? `${id}` }))}
                 load={async (typed) =>
@@ -403,13 +404,13 @@ export function ButtonSettings({ model, fields, models, counter, set, text, onCh
               />
             </Labelled>
           )}
-          <div className="md-studio-condition" role="group" aria-label="On which records">
-            <span className="md-field-label">On</span>
-            <SegmentedControl size="sm" label="On which records" value={only ? "some" : "all"} options={[{ value: "all", label: "Every record" }, { value: "some", label: "Some…" }]} onChange={(next) => (fixed ? undefined : next === "some" ? setAsking(true) : onChange({ only: null }))} />
+          <div className="md-studio-condition" role="group" aria-label={t("On which records")}>
+            <span className="md-field-label">{t("On")}</span>
+            <SegmentedControl size="sm" label={t("On which records")} value={only ? "some" : "all"} options={[{ value: "all", label: t("Every record") }, { value: "some", label: t("Some…") }]} onChange={(next) => (fixed ? undefined : next === "some" ? setAsking(true) : onChange({ only: null }))} />
             {only ? (
               <p className="md-field-hint">
-                {only.filter ? filterLabel(only.filter, fields) : "Rules made elsewhere"}{" "}
-                <button type="button" className="md-link" disabled={fixed} onClick={() => setAsking(true)}>Change</button>
+                {only.filter ? filterLabel(only.filter, fields) : t("Rules made elsewhere")}{" "}
+                <button type="button" className="md-link" disabled={fixed} onClick={() => setAsking(true)}>{t("Change")}</button>
               </p>
             ) : null}
           </div>
@@ -432,7 +433,7 @@ export function ButtonSettings({ model, fields, models, counter, set, text, onCh
       {asking ? (
         <CustomFilterDialog
           fields={fields}
-          condition="Offer it on records where"
+          condition={t("Offer it on records where")}
           filter={only?.filter}
           onClose={() => setAsking(false)}
           onApply={(filter) => {
@@ -450,11 +451,11 @@ function Question({ value, onSave }: { value: string; onSave: (value: string) =>
   useEffect(() => setText(value), [value]);
   const save = () => text.trim() !== value && onSave(text.trim());
   return (
-    <Labelled label="Asks first">
+    <Labelled label={t("Asks first")}>
       <TextInput
         block
         value={text}
-        placeholder="Nothing"
+        placeholder={t("Nothing")}
         onChange={(event) => setText(event.target.value)}
         onBlur={save}
         onKeyDown={(event) => {

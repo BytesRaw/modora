@@ -20,7 +20,7 @@ import urllib.parse
 import urllib.request
 from typing import Any
 
-from modora import ui, view
+from modora import _, ui, view
 from modora.db import check_outside
 from modora.exceptions import AccessError, UserError
 from modora.orm import api, fields, models
@@ -33,7 +33,7 @@ CACHE_SECONDS = 3600
 def _fetch_json(url: str, data: dict[str, str] | None = None) -> dict[str, Any]:
     """GET (or POST ``data`` as a form) and parse the JSON answer."""
     if not url.startswith(("https://", "http://")):
-        raise UserError(f"Not a web address: {url}")
+        raise UserError(_("Not a web address: {url}", url=url))
     check_outside("the sign-in provider")
     body = urllib.parse.urlencode(data).encode() if data is not None else None
     headers = {"Accept": "application/json"}
@@ -45,9 +45,11 @@ def _fetch_json(url: str, data: dict[str, str] | None = None) -> dict[str, Any]:
             return json.loads(response.read())
     except urllib.error.HTTPError as exc:
         detail = exc.read()[:300].decode("utf-8", "replace")
-        raise UserError(f"The sign-in provider answered {exc.code}: {detail}") from None
+        raise UserError(
+            _("The sign-in provider answered {code}: {detail}", code=exc.code, detail=detail)
+        ) from None
     except (OSError, ValueError) as exc:
-        raise UserError(f"The sign-in provider cannot be reached ({exc}).") from None
+        raise UserError(_("The sign-in provider cannot be reached ({exc}).", exc=exc)) from None
 
 
 class AuthOidcProvider(models.Model):
@@ -89,7 +91,7 @@ class AuthOidcProvider(models.Model):
         with self.env.cr.outside():
             document = _fetch_json(f"{issuer}/.well-known/openid-configuration")
         if document.get("issuer", "").rstrip("/") != issuer:
-            raise UserError("The provider's discovery document names another issuer.")
+            raise UserError(_("The provider's discovery document names another issuer."))
         cache[key] = (time.time() + CACHE_SECONDS, document)
         return document
 
@@ -136,7 +138,7 @@ class AuthOidcProvider(models.Model):
         _user, data = self.env["auth.token"]._consume(state, ["oidc"])
         provider = self.sudo().browse(data.get("provider")).exists()
         if not provider or not provider.active:
-            raise AccessError("This sign-in provider is not available.")
+            raise AccessError(_("This sign-in provider is not available."))
         endpoint = provider._metadata()["token_endpoint"]
         form = {
             "grant_type": "authorization_code", "code": code,
@@ -147,7 +149,7 @@ class AuthOidcProvider(models.Model):
             tokens = _fetch_json(endpoint, form)
         id_token = tokens.get("id_token")
         if not isinstance(id_token, str):
-            raise AccessError("The provider sent no ID token.")
+            raise AccessError(_("The provider sent no ID token."))
         issuer = provider._metadata()["issuer"]
         try:
             try:
@@ -157,9 +159,9 @@ class AuthOidcProvider(models.Model):
                 claims = jwt_decode(id_token, provider._keys(refresh=True), issuer=issuer,
                                     audience=provider.client_id)  # fmt: skip
         except SignatureError as exc:
-            raise AccessError(f"The provider's ID token is not valid: {exc}.") from None
+            raise AccessError(_("The provider's ID token is not valid: {exc}.", exc=exc)) from None
         if claims.get("nonce") != data["nonce"]:
-            raise AccessError("The provider's ID token answers another sign-in.")
+            raise AccessError(_("The provider's ID token answers another sign-in."))
         return provider._user_for(claims), data.get("after") or "/web"
 
     @api.private
@@ -167,13 +169,13 @@ class AuthOidcProvider(models.Model):
         self.ensure_one()
         subject = str(claims.get("sub") or "")
         if not subject:
-            raise AccessError("The provider's ID token names no subject.")
+            raise AccessError(_("The provider's ID token names no subject."))
         identities = self.env["auth.oidc_identity"].sudo()
         users = self.env["auth.user"].sudo()
         found = identities.search([("provider_id", "=", self.id), ("subject", "=", subject)])
         if found:
             if not found.user_id.active:
-                raise AccessError("This user is archived.")
+                raise AccessError(_("This user is archived."))
             return found.user_id.id
         address = str(claims.get("email") or "").strip().lower()
         verified = claims.get("email_verified") in (True, "true")
@@ -187,7 +189,9 @@ class AuthOidcProvider(models.Model):
                 "group_ids": [("set", 0, [self.env.ref("base.group_user").id])],
             })  # fmt: skip
         if not user:
-            raise AccessError("No user matches this account. Ask an administrator to invite you.")
+            raise AccessError(
+                _("No user matches this account. Ask an administrator to invite you.")
+            )
         identities.create({"provider_id": self.id, "user_id": user.id, "subject": subject})
         return user.id
 

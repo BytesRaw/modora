@@ -22,7 +22,7 @@ from typing import Any
 
 import msgspec
 
-from modora import ui, view
+from modora import _, ui, view
 from modora.addons.ai.tools import check_paths
 from modora.ai import Message, ProviderError, Request
 from modora.ai.schema import errors as schema_errors
@@ -69,7 +69,7 @@ def field_schema(model: Any, name: str, *, nullable: bool = True) -> dict[str, A
     """The JSON Schema of a value Ora may write into field ``name``."""
     field_ = model._fields.get(name)
     if field_ is None:
-        raise ValidationError(f"{model._name} has no field {name!r}.")
+        raise ValidationError(_("{model} has no field {value!r}.", model=model._name, value=name))
     if field_.type == "selection":
         choices = [key for key, _label in field_.get_values(model)]
         labels = "; ".join(f"{key}: {label}" for key, label in field_.get_values(model))
@@ -80,7 +80,9 @@ def field_schema(model: Any, name: str, *, nullable: bool = True) -> dict[str, A
         if field_.type == "char" and getattr(field_, "size", None):
             schema["maxLength"] = field_.size
     else:
-        raise ValidationError(f"Ora cannot fill {field_.type} fields such as {name}.")
+        raise ValidationError(
+            _("Ora cannot fill {type} fields such as {value}.", type=field_.type, value=name)
+        )
     if field_.help:
         schema["description"] += f" {field_.help}"
     if nullable:
@@ -97,7 +99,7 @@ def schema_of(schema: Any) -> dict[str, Any]:
         definitions = generated.get("$defs", {})
         schema = definitions.get(schema.__name__, generated)
     if not isinstance(schema, Mapping) or schema.get("type") != "object":
-        raise UserError("Describe one record's answer as a JSON Schema object.")
+        raise UserError(_("Describe one record's answer as a JSON Schema object."))
     return dict(schema)
 
 
@@ -263,9 +265,9 @@ class AutomationActionAi(models.Model):
             return None
         model = self.env[model_name]
         if not self.ai_user_id:
-            raise ValidationError("Choose the user Ora runs as.")
+            raise ValidationError(_("Choose the user Ora runs as."))
         if self.ai_batch_size < 1 or self.ai_batch_size > 200:
-            raise ValidationError("Send 1 to 200 records per request.")
+            raise ValidationError(_("Send 1 to 200 records per request."))
         try:
             check_paths(model, names_of(self.ai_sources))
         except UserError as exc:
@@ -273,19 +275,21 @@ class AutomationActionAi(models.Model):
         targets = names_of(self.ai_targets)
         if self.ai_task == "classify":
             if len(targets) != 1:
-                raise ValidationError("Classify into exactly one field.")
+                raise ValidationError(_("Classify into exactly one field."))
             field_ = model._fields.get(targets[0])
             if field_ is None or field_.type not in ("selection", "boolean"):
-                raise ValidationError("Classify into a selection or boolean field.")
+                raise ValidationError(_("Classify into a selection or boolean field."))
         elif self.ai_task == "extract":
             if not targets:
-                raise ValidationError("Name the fields Ora fills.")
+                raise ValidationError(_("Name the fields Ora fills."))
         elif not targets and not hasattr(model, "message_post"):
-            raise ValidationError(f"{model_name} records have no notes: name a text field.")
+            raise ValidationError(
+                _("{model_name} records have no notes: name a text field.", model_name=model_name)
+            )
         for name in targets:
             field_schema(model, name)  # raises for fields Ora cannot fill
             if model._fields[name].compute and not model._fields[name].inverse:
-                raise ValidationError(f"{name} is computed: Ora cannot fill it.")
+                raise ValidationError(_("{value} is computed: Ora cannot fill it.", value=name))
         return None
 
     def _apply(self, records: Any) -> str | None:
@@ -296,7 +300,7 @@ class AutomationActionAi(models.Model):
         mine = model.search([("id", "in", records.ids)], order="id") if model._access_info(
             "read")[0] else model  # fmt: skip
         if not mine:
-            return f"Ora: {self.ai_user_id.name} may read none of these records."
+            return _("Ora: {name} may read none of these records.", name=self.ai_user_id.name)
         targets = names_of(self.ai_targets)
         task = self.ai_task or "classify"
         prompt = (self.ai_prompt or "").strip()
@@ -320,11 +324,17 @@ class AutomationActionAi(models.Model):
         self._write_results(mine, task, targets, result)
         notes = []
         if result.errors:
-            notes.append(f"Ora gave no valid answer for {len(result.errors)} record(s): "
-                         + ", ".join(f"{i} ({e})" for i, e in list(result.errors.items())[:5]))  # fmt: skip
+            notes.append(_("Ora gave no valid answer for {count} record(s):", count=len(result.errors))
+                         + " " + ", ".join(f"{i} ({e})" for i, e in list(result.errors.items())[:5]))  # fmt: skip
         if result.stopped:
             left = len(mine) - len(result.values) - len(result.errors)
-            notes.append(f"Ora stopped with {left} record(s) left: {result.stopped}")
+            notes.append(
+                _(
+                    "Ora stopped with {left} record(s) left: {reason}",
+                    left=left,
+                    reason=result.stopped,
+                )
+            )
         return "\n".join(notes) or None
 
     @api.private

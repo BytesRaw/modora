@@ -17,7 +17,7 @@ from typing import Any
 
 import sqlalchemy as sa
 
-from modora import ui, view
+from modora import _, ui, view
 from modora.exceptions import ValidationError
 from modora.orm import SUPERUSER_ID, api, fields, models
 
@@ -108,14 +108,25 @@ class SysCron(models.Model):
     def _check_target(self) -> None:
         for cron in self:
             if cron.interval_number < 1:
-                raise ValidationError(f"{cron.name}: the interval must be at least 1.")
+                raise ValidationError(_("{cron}: the interval must be at least 1.", cron=cron.name))
             if cron.model not in self.env.registry:
-                raise ValidationError(f"{cron.name}: unknown model {cron.model!r}.")
+                raise ValidationError(
+                    _("{cron}: unknown model {model!r}.", cron=cron.name, model=cron.model)
+                )
             target = getattr(self.env.registry[cron.model], cron.method or "", None)
             if not cron.method or cron.method.startswith("__") or not callable(target):
-                raise ValidationError(f"{cron.name}: {cron.model} has no method {cron.method!r}.")
+                raise ValidationError(
+                    _(
+                        "{cron}: {model} has no method {method!r}.",
+                        cron=cron.name,
+                        model=cron.model,
+                        method=cron.method,
+                    )
+                )
             if (cron.model == "sys.script") != bool(cron.script_id):
-                raise ValidationError(f"{cron.name}: choose either a script or a method.")
+                raise ValidationError(
+                    _("{cron}: choose either a script or a method.", cron=cron.name)
+                )
 
     # ------------------------------------------------------------ running
     def run_now(self) -> bool:
@@ -191,7 +202,8 @@ class SysCron(models.Model):
         if when is None:
             return None
         moment = getattr(self.env[model].sudo(), when)()
-        if moment is not None and moment <= now:
+        # "now" said by the method can be a second later than the one asked about
+        if moment is not None and moment <= now + timedelta(seconds=1):
             return None
         return min(moment or now + REST, now + REST)
 

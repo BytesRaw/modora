@@ -5,6 +5,7 @@
  * drops, Escape cancels); its end edge changes its length. A click or a drag on free room
  * makes a new record, for which a name is enough. */
 
+import { lineKey, locale, plural, t } from "@modora/i18n";
 import { type Access, type ArchNode, call, type Fields, today as todayIn, useKept, useSession } from "@modora/core";
 import { evalFlag } from "@modora/expr";
 import { normalize } from "@modora/fields";
@@ -84,15 +85,15 @@ export interface CalendarViewProps {
 /** Where a phone keeps how its user reads calendars. */
 const PHONE_MODE = "modora.calendar";
 const PHONE_MODES: { value: Mode; label: string }[] = [
-  { value: "day", label: "Day" },
-  { value: "agenda", label: "Agenda" },
-  { value: "week", label: "Week" },
-  { value: "month", label: "Month" },
+  { value: "day", label: t("Day") },
+  { value: "agenda", label: t("Agenda") },
+  { value: "week", label: t("Week") },
+  { value: "month", label: t("Month") },
 ];
 const MODES: { value: Mode; label: string }[] = [
-  { value: "month", label: "Month" },
-  { value: "week", label: "Week" },
-  { value: "day", label: "Day" },
+  { value: "month", label: t("Month") },
+  { value: "week", label: t("Week") },
+  { value: "day", label: t("Day") },
 ];
 /** Records one calendar shows at once; past it a note says that some are missing. */
 const MOST = 2000;
@@ -101,7 +102,7 @@ const HOLD_MS = 350;
 const SLOP = 6;
 
 const format = (options: Intl.DateTimeFormatOptions) => {
-  const formatter = new Intl.DateTimeFormat(navigator.language, options);
+  const formatter = new Intl.DateTimeFormat(locale(), options);
   return (day: string) => formatter.format(fromDay(day));
 };
 
@@ -119,7 +120,7 @@ function titleOf(mode: Mode, days: string[], day: string): string {
   if (mode === "month") return format({ month: "long", year: "numeric" })(day);
   if (mode === "day") return format({ weekday: "long", month: "long", day: "numeric", year: "numeric" })(day);
   if (!days.length) return "";
-  const formatter = new Intl.DateTimeFormat(navigator.language, { month: "short", day: "numeric", year: "numeric" });
+  const formatter = new Intl.DateTimeFormat(locale(), { month: "short", day: "numeric", year: "numeric" });
   return formatter.formatRange(fromDay(days[0]), fromDay(days[days.length - 1]));
 }
 
@@ -287,9 +288,9 @@ export function CalendarView(props: CalendarViewProps) {
   const [draft, setDraft] = useState<{ span: Span; anchor: DOMRect } | null>(null);
   // the element once it is there: the view starts as a skeleton
   const [root, setRoot] = useState<HTMLDivElement | null>(null);
-  const days = useMemo(() => shownDays(mode, day, navigator.language), [mode, day]);
+  const days = useMemo(() => shownDays(mode, day, locale()), [mode, day]);
   // the week above a phone's day says which days have something
-  const week = useMemo(() => (phone && mode === "day" ? shownDays("week", day, navigator.language) : null), [phone, mode, day]);
+  const week = useMemo(() => (phone && mode === "day" ? shownDays("week", day, locale()) : null), [phone, mode, day]);
   const read = week ?? days;
   const swipe = useSwipeSideways((by) => setDay(turn(mode, day, by)), phone && (mode === "day" || mode === "month")); // a week scrolls sideways itself
 
@@ -346,7 +347,7 @@ export function CalendarView(props: CalendarViewProps) {
       setSaid(`${event.title}: ${spanText(span)}.`);
     } catch (err) {
       toast.show({ message: err instanceof Error ? err.message : String(err), tone: "danger" });
-      setSaid(`${event.title} stays at ${spanText(event)}.`);
+      setSaid(t("{title} stays at {event}.", { title: event.title, event: spanText(event) }));
     } finally {
       await client.invalidateQueries({ queryKey: ["records", model] });
       setPlaced(null);
@@ -443,7 +444,7 @@ export function CalendarView(props: CalendarViewProps) {
         ArrowUp: hours ? [0, -STEP] : [mode === "month" ? -7 : 0, 0],
         ArrowDown: hours ? [0, STEP] : [mode === "month" ? 7 : 0, 0],
       };
-      const step = steps[event.key];
+      const step = steps[lineKey(event.key)];
       if (step) {
         event.preventDefault();
         const span = event.shiftKey ? (resizable ? resizeSpan(held.span, ...step) : held.span) : moveSpan(held.span, ...step);
@@ -456,7 +457,7 @@ export function CalendarView(props: CalendarViewProps) {
       } else if (event.key === "Escape" || event.key === "Tab") {
         if (event.key === "Escape") event.preventDefault();
         setHeld(null);
-        setSaid(`${item.title} stays where it was.`);
+        setSaid(t("{title} stays where it was.", { title: item.title }));
       }
       return;
     }
@@ -467,7 +468,7 @@ export function CalendarView(props: CalendarViewProps) {
       event.preventDefault();
       if (!movable) return;
       setHeld({ kind: "move", by: "keyboard", event: item, span: item });
-      setSaid(`Lifted ${item.title}. Arrow keys move it${resizable ? ", with Shift they change its length" : ""}; Space drops it, Escape cancels.`);
+      setSaid(`Lifted ${item.title}. Arrow keys move it${resizable ? t(", with Shift they change its length") : ""}; Space drops it, Escape cancels.`);
     }
   };
   // a move may draw the record elsewhere: the focus goes along
@@ -482,7 +483,7 @@ export function CalendarView(props: CalendarViewProps) {
     return () => document.documentElement.classList.remove("md-dragging");
   }, [held?.by]);
 
-  if (!setup) return <div className="md-error" role="alert">You may not read the date this calendar is about.</div>;
+  if (!setup) return <div className="md-error" role="alert">{t("You may not read the date this calendar is about.")}</div>;
   if (query.error) return <div className="md-error" role="alert">{(query.error as Error).message}</div>;
   if (!query.data) return <ViewSkeleton kind="calendar" />;
 
@@ -491,7 +492,7 @@ export function CalendarView(props: CalendarViewProps) {
     "data-event": event.id,
     role: "button",
     tabIndex: 0,
-    "aria-roledescription": movable ? "movable record" : undefined,
+    "aria-roledescription": movable ? t("movable record") : undefined,
     "aria-describedby": movable ? "md-calendar-help" : undefined,
     "aria-label": `${event.title}, ${spanText(event)}`,
     className: cx("md-cal-event", tone(event), (event.allDay || lastDay(event) !== event.from.day || hours) && "md-cal-filled", held?.event?.id === event.id && "md-cal-held"),
@@ -511,7 +512,7 @@ export function CalendarView(props: CalendarViewProps) {
     await call(model, "create", { args: [{ ...values, [props.recName as string]: name }], context });
     await client.invalidateQueries({ queryKey: ["records", model] });
     setDraft(null);
-    setSaid(`Created ${name}.`);
+    setSaid(t("Created {name}.", { name }));
   };
   const quick = props.recName && fields[props.recName] && arch.attrs.quick_create !== false;
   const picks = filters.length ? <Filters names={filters.map((node) => node.attrs.name as string)} color={setup.color} fields={fields} events={all} hidden={hidden} onChange={setHidden} /> : null;
@@ -524,9 +525,9 @@ export function CalendarView(props: CalendarViewProps) {
         {phone && picks ? (
           <Dialog
             variant="bottom"
-            title="Shown on the calendar"
+            title={t("Shown on the calendar")}
             trigger={
-              <button type="button" className="md-icon-button" aria-label="Who and what is shown">
+              <button type="button" className="md-icon-button" aria-label={t("Who and what is shown")}>
                 <FilterIcon />
               </button>
             }
@@ -535,13 +536,13 @@ export function CalendarView(props: CalendarViewProps) {
           </Dialog>
         ) : null}
         <span className="md-cal-turn">
-          <IconButton label={mode === "agenda" ? "Earlier" : `Previous ${mode}`} icon={ChevronLeftIcon} onClick={() => setDay(turn(mode, day, -1))} />
-          <Button onClick={() => setDay(today)}>Today</Button>
-          <IconButton label={mode === "agenda" ? "Later" : `Next ${mode}`} icon={ChevronRightIcon} onClick={() => setDay(turn(mode, day, 1))} />
+          <IconButton label={mode === "agenda" ? t("Earlier") : t("Previous {mode}", { mode })} icon={ChevronLeftIcon} onClick={() => setDay(turn(mode, day, -1))} />
+          <Button onClick={() => setDay(today)}>{t("Today")}</Button>
+          <IconButton label={mode === "agenda" ? t("Later") : t("Next {mode}", { mode })} icon={ChevronRightIcon} onClick={() => setDay(turn(mode, day, 1))} />
         </span>
         {phone ? (
           <Menu
-            label="Show"
+            label={t("Show")}
             trigger={
               <button type="button" className="md-view-pick" aria-label={`Show: ${modes.find((one) => one.value === mode)?.label}`}>
                 {modes.find((one) => one.value === mode)?.label}
@@ -551,12 +552,12 @@ export function CalendarView(props: CalendarViewProps) {
             entries={[{ type: "radio", value: mode, options: modes, onChange: (next) => setMode(next as Mode) }]}
           />
         ) : (
-          <SegmentedControl label="Show" value={mode} options={modes} onChange={setMode} />
+          <SegmentedControl label={t("Show")} value={mode} options={modes} onChange={setMode} />
         )}
       </div>
       {phone ? null : picks}
       {week ? <WeekStrip days={week} day={day} today={today} events={events} onDay={setDay} /> : null}
-      {more ? <p className="md-cal-note" role="status">Only the first {query.data.records.length} of {query.data.length} records show. Filter them to see the others.</p> : null}
+      {more ? <p className="md-cal-note" role="status">{t("Only the first {count} of {total} records show. Filter them to see the others.", { count: query.data.records.length, total: query.data.length })}</p> : null}
       {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events -- each day has a button for the keyboard */}
       <div onClick={onFree} {...swipe}>
         {mode === "agenda" ? (
@@ -568,7 +569,7 @@ export function CalendarView(props: CalendarViewProps) {
         )}
       </div>
       <p id="md-calendar-help" className="md-visually-hidden">
-        Enter shows the record; Space lifts it to move it with the arrow keys.
+        {t("Enter shows the record; Space lifts it to move it with the arrow keys.")}
       </p>
       <p className="md-visually-hidden" aria-live="assertive">
         {said}
@@ -594,7 +595,7 @@ export function CalendarView(props: CalendarViewProps) {
           </dl>
           <div className="md-cal-actions">
             <Button variant="primary" onClick={() => onOpen(card.event.id, events.map((one) => one.id))}>
-              Open
+              {t("Open")}
             </Button>
             {access?.unlink !== false && arch.attrs.delete !== false ? (
               <Button
@@ -603,8 +604,8 @@ export function CalendarView(props: CalendarViewProps) {
                   const { event } = card;
                   setCard(null);
                   await confirm({
-                    title: `Delete ${event.title}?`,
-                    confirmLabel: "Delete",
+                    title: t("Delete {title}?", { title: event.title }),
+                    confirmLabel: t("Delete"),
                     tone: "danger",
                     action: async () => {
                       await call(model, "unlink", { ids: [event.id], context });
@@ -613,7 +614,7 @@ export function CalendarView(props: CalendarViewProps) {
                   });
                 }}
               >
-                Delete
+                {t("Delete")}
               </Button>
             ) : null}
           </div>
@@ -621,7 +622,7 @@ export function CalendarView(props: CalendarViewProps) {
       ) : null}
       {draft ? (
         quick ? (
-          <Card anchor={draft.anchor} onClose={() => setDraft(null)} title="New" when={spanText(draft.span)}>
+          <Card anchor={draft.anchor} onClose={() => setDraft(null)} title={t("New")} when={spanText(draft.span)}>
             <QuickCreate
               label={fields[props.recName as string].string}
               onCreate={(name) => create(spanValues(setup, draft.span), name)}
@@ -650,11 +651,11 @@ function WeekStrip({ days, day, today, events, onDay }: { days: string[]; day: s
   const weekday = format({ weekday: "narrow" });
   const full = format({ weekday: "long", month: "long", day: "numeric" });
   return (
-    <div className="md-cal-strip" role="group" aria-label="Days">
+    <div className="md-cal-strip" role="group" aria-label={t("Days")}>
       {days.map((one) => {
         const count = events.filter((event) => event.from.day <= one && lastDay(event) >= one).length;
         return (
-          <button key={one} type="button" aria-label={`${full(one)}: ${count} ${count === 1 ? "record" : "records"}`} aria-current={one === day ? "date" : undefined} data-today={one === today || undefined} onClick={() => onDay(one)}>
+          <button key={one} type="button" aria-label={`${full(one)}: ${plural(count, "1 record", "{count} records")}`} aria-current={one === day ? "date" : undefined} data-today={one === today || undefined} onClick={() => onDay(one)}>
             <span aria-hidden="true">{weekday(one)}</span>
             <b>{fromDay(one).getDate()}</b>
             <i data-none={!count || undefined} />
@@ -672,17 +673,17 @@ function Agenda({ days, today, events, mark, showDay }: Pick<Grid, "days" | "tod
     const own = events.filter((event) => event.from.day <= day && lastDay(event) >= day).sort((a, b) => Number(b.allDay) - Number(a.allDay) || between(b.from, a.from) || a.id - b.id);
     return own.length ? [{ day, own }] : [];
   });
-  if (!groups.length) return <p className="md-cal-none">Nothing in these four weeks.</p>;
+  if (!groups.length) return <p className="md-cal-none">{t("Nothing in these four weeks.")}</p>;
   return (
     <div className="md-cal-agenda">
       {groups.map(({ day, own }) => (
         <section key={day} aria-label={full(day)}>
-          <h3>{showDay ? <button type="button" onClick={() => showDay(day)}>{day === today ? `Today, ${full(day)}` : full(day)}</button> : day === today ? `Today, ${full(day)}` : full(day)}</h3>
+          <h3>{showDay ? <button type="button" onClick={() => showDay(day)}>{day === today ? t("Today, {day}", { day: full(day) }) : full(day)}</button> : day === today ? t("Today, {day}", { day: full(day) }) : full(day)}</h3>
           {own.map((event) => {
             const { className, ...rest } = mark(event);
             return (
               <div key={event.id} {...rest} className={cx(className, "md-cal-entry")}>
-                <span className="md-cal-time">{event.allDay || event.from.day < day ? "All day" : formatTime(clock(event.from.minute))}</span>
+                <span className="md-cal-time">{event.allDay || event.from.day < day ? t("All day") : formatTime(clock(event.from.minute))}</span>
                 <span className="md-cal-title">{event.title}</span>
               </div>
             );
@@ -711,7 +712,7 @@ function Card({ anchor, onClose, title, when, children }: { anchor: DOMRect; onC
           <header>
             <h3>{title}</h3>
             <Popover.Close asChild>
-              <IconButton label="Close" icon={CloseIcon} />
+              <IconButton label={t("Close")} icon={CloseIcon} />
             </Popover.Close>
           </header>
           <p className="md-cal-when">{when}</p>
@@ -758,14 +759,14 @@ function Filters({ names, color, fields, events, hidden, onChange }: { names: st
                 entries={choices.slice(8).map(([key, { label }]) => ({ type: "check", label, checked: !hidden.includes(`${name}:${key}`), onChange: () => toggle(`${name}:${key}`) }))}
                 trigger={
                   <button type="button" className="md-axis-chip" aria-haspopup="menu">
-                    {choices.length - 8} more <ChevronDownIcon size={14} />
+                    {choices.length - 8} {t("more")} <ChevronDownIcon size={14} />
                   </button>
                 }
               />
             ) : null}
             {choices.length > 1 ? (
               <Button variant="link" size="sm" onClick={() => onChange(away.length ? others : [...others, ...own])}>
-                {away.length ? "All" : "None"}
+                {away.length ? t("All") : t("None")}
               </Button>
             ) : null}
           </div>
@@ -788,7 +789,7 @@ interface Grid {
   timed: boolean;
 }
 
-const asEvent = (span: Span): CalendarEvent => ({ ...span, id: 0, title: "New", record: {} });
+const asEvent = (span: Span): CalendarEvent => ({ ...span, id: 0, title: t("New"), record: {} });
 
 /** Rows of days with bars over them. */
 function Bars({ days, bars, mark, resizable }: Pick<Grid, "days" | "mark" | "resizable"> & { bars: Bar[] }) {
@@ -796,7 +797,7 @@ function Bars({ days, bars, mark, resizable }: Pick<Grid, "days" | "mark" | "res
     <div className="md-cal-bars" style={{ "--md-columns": days.length } as CSSProperties}>
       {bars.map(({ event, column, span, lane, before, after }) => {
         const place = { gridColumn: `${column + 1} / span ${span}`, gridRow: lane + 1 };
-        if (event.id === 0) return <div key="draft" className="md-cal-event md-cal-filled md-cal-draft md-tone-1" style={place}><span className="md-cal-title">New</span></div>;
+        if (event.id === 0) return <div key="draft" className="md-cal-event md-cal-filled md-cal-draft md-tone-1" style={place}><span className="md-cal-title">{t("New")}</span></div>;
         const single = !event.allDay && span === 1 && !before && !after;
         return (
           <div key={event.id} {...mark(event)} style={place} data-before={before || undefined} data-after={after || undefined}>
@@ -847,18 +848,17 @@ function Month(props: Grid & { onAdd?: (day: string, anchor: DOMRect) => void })
             {week.map((one, i) => {
               return (
                 <div key={one} className="md-cal-day" data-day={one} data-outside={(count > 1 && !one.startsWith(month)) || undefined} data-today={one === today || undefined} role="group" aria-label={full(one)}>
-                  <button type="button" className="md-cal-number" aria-label={`${full(one)}: ${counts[i]} ${counts[i] === 1 ? "record" : "records"}`} aria-current={one === today ? "date" : undefined} disabled={!props.timed} onClick={() => showDay(one)}>
+                  <button type="button" className="md-cal-number" aria-label={`${full(one)}: ${plural(counts[i], "1 record", "{count} records")}`} aria-current={one === today ? "date" : undefined} disabled={!props.timed} onClick={() => showDay(one)}>
                     {fromDay(one).getDate()}
                   </button>
                   {onAdd ? (
-                    <button type="button" className="md-cal-add" aria-label={`New on ${full(one)}`} onClick={(event) => onAdd(one, event.currentTarget.getBoundingClientRect())}>
+                    <button type="button" className="md-cal-add" aria-label={t("New on {day}", { day: full(one) })} onClick={(event) => onAdd(one, event.currentTarget.getBoundingClientRect())}>
                       <PlusIcon size={15} />
                     </button>
                   ) : null}
                   {under[i] ? (
                     <button type="button" className="md-cal-more" disabled={!props.timed} onClick={() => showDay(one)}>
-                      {under[i]} more
-                    </button>
+                      {t("{count} more", { count: under[i] })}</button>
                   ) : null}
                 </div>
               );
@@ -898,10 +898,10 @@ function Hours(props: Grid) {
             {weekday(one)} <b>{fromDay(one).getDate()}</b>
           </button>
         ))}
-        <span className="md-cal-gutter">All day</span>
+        <span className="md-cal-gutter">{t("All day")}</span>
         <div className="md-cal-whole">
           {days.map((one) => (
-            <div key={one} data-day={one} role="group" aria-label={`${full(one)}, all day`} />
+            <div key={one} data-day={one} role="group" aria-label={t("{day}, all day", { day: full(one) })} />
           ))}
           <Bars {...props} bars={bars} />
         </div>
@@ -920,11 +920,11 @@ function Hours(props: Grid) {
               const place = {
                 top: `${(top / DAY) * 100}%`,
                 height: `calc(${((bottom - top) / DAY) * 100}% - 2px)`,
-                left: `calc(${left * 100}% + 1px)`,
+                insetInlineStart: `calc(${left * 100}% + 1px)`,
                 width: `calc(${width * 100}% - 3px)`,
               };
               const short = bottom - top < 45;
-              if (event.id === 0) return <div key="draft" className="md-cal-event md-cal-filled md-cal-draft md-tone-1" style={place}><span className="md-cal-title">New</span></div>;
+              if (event.id === 0) return <div key="draft" className="md-cal-event md-cal-filled md-cal-draft md-tone-1" style={place}><span className="md-cal-title">{t("New")}</span></div>;
               return (
                 <div key={event.id} {...mark(event, true)} style={place} data-short={short || undefined}>
                   <span className="md-cal-title">{event.title}</span>

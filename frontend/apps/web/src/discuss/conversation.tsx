@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 /** The messages of a room, from the last ones back, and the composer below them. */
 
+import { locale, t } from "@modora/i18n";
 import { bus, call, useSession } from "@modora/core";
 import {
   ArrowDownIcon, Avatar, ChatIcon, cx, EmptyState, IconButton, LinkIcon, Menu, MessageFiles, MoreIcon, Orb, PencilIcon, PinIcon, ReplyIcon, Skeleton,
@@ -58,7 +59,7 @@ export function Conversation({ room, onGo, around = null, record, onRecordGone, 
   const summarise = useMemo(
     () =>
       ora && missed
-        ? () => setState({ open: true, chatId: null, ask: `Summarise what I missed in ${room.name} (room ${room.id}, after message ${readTo ?? 0}).` })
+        ? () => setState({ open: true, chatId: null, ask: t("Summarise what I missed in {room} (room {id}, after message {readTo}).", { room: room.name, id: room.id, readTo: readTo ?? 0 }) })
         : undefined,
     [ora, missed, room.name, room.id, readTo],
   );
@@ -126,7 +127,7 @@ export function Conversation({ room, onGo, around = null, record, onRecordGone, 
         const page = await fetchHistory(room.id, { around: id });
         client.setQueryData<History>(historyKey(room.id), page);
         requestAnimationFrame(() => {
-          if (!reveal(id)) toast.show("This message is no longer there.");
+          if (!reveal(id)) toast.show(t("This message is no longer there."));
         });
       } catch (error) {
         toast.show({ message: errorText(error), tone: "danger" });
@@ -220,10 +221,10 @@ export function Conversation({ room, onGo, around = null, record, onRecordGone, 
       pin: (message) => void change(message, "pin", [!message.pinned]),
       copy: (message) => {
         const url = `${window.location.origin}/web/discuss/${message.room_id}?message=${message.id}`;
-        navigator.clipboard?.writeText(url).then(() => toast.show("Link copied"), () => toast.show(url));
+        navigator.clipboard?.writeText(url).then(() => toast.show(t("Link copied")), () => toast.show(url));
       },
       remove: async (message) => {
-        const sure = await confirm({ title: "Delete this message?", message: "Its text and files are gone for everyone.", confirmLabel: "Delete", tone: "danger" });
+        const sure = await confirm({ title: t("Delete this message?"), message: t("Its text and files are gone for everyone."), confirmLabel: t("Delete"), tone: "danger" });
         if (sure) void change(message, "remove");
       },
       jump: (id) => void jump(id),
@@ -275,7 +276,7 @@ export function Conversation({ room, onGo, around = null, record, onRecordGone, 
       }}
     >
       <CallBar room={room} />
-      <div className="md-talk-list" ref={list} onScroll={onScroll} onClick={onClick} role="log" aria-label="Messages" aria-live="polite" tabIndex={0}>
+      <div className="md-talk-list" ref={list} onScroll={onScroll} onClick={onClick} role="log" aria-label={t("Messages")} aria-live="polite" tabIndex={0}>
         {query.isPending ? <Skeleton lines={6} /> : null}
         {query.error ? (
           <div className="md-error" role="alert">
@@ -283,8 +284,8 @@ export function Conversation({ room, onGo, around = null, record, onRecordGone, 
           </div>
         ) : null}
         {history && !messages?.length && !pending.length ? (
-          <EmptyState icon={ChatIcon} title={room.kind === "direct" ? "Say hello" : `This is the beginning of ${name}`}>
-            {room.description || "Nothing was said here yet."}
+          <EmptyState icon={ChatIcon} title={room.kind === "direct" ? t("Say hello") : t("This is the beginning of {name}", { name })}>
+            {room.description || t("Nothing was said here yet.")}
           </EmptyState>
         ) : null}
         <div className="md-talk-messages" ref={inside} onPointerLeave={() => setActive(null)}>
@@ -316,7 +317,7 @@ export function Conversation({ room, onGo, around = null, record, onRecordGone, 
             <div key={`p${mine.key}`} className="md-talk-message md-talk-pending" aria-busy="true">
               <Avatar name={session.name} size={36} />
               <div className="md-talk-body">
-                <p>{mine.text || "Sending…"}</p>
+                <p>{mine.text || t("Sending…")}</p>
               </div>
             </div>
           ))}
@@ -324,14 +325,14 @@ export function Conversation({ room, onGo, around = null, record, onRecordGone, 
       </div>
       {atEnd ? null : (
         <button type="button" className="md-talk-latest md-glass md-glass-float" onClick={() => void latest()}>
-          <ArrowDownIcon size={18} /> {room.unread ? `${room.unread > 99 ? "99+" : room.unread} new` : "Latest"}
+          <ArrowDownIcon size={18} /> {room.unread ? t("{unread} new", { unread: room.unread > 99 ? "99+" : room.unread }) : t("Latest")}
         </button>
       )}
       <Typing room={room.id} />
       <Composer
         ref={composer}
         room={room}
-        label={`Message ${name}`}
+        label={t("Message {name}", { name })}
         reply={reply}
         editing={editing}
         record={record}
@@ -353,7 +354,7 @@ function Typing({ room }: { room: number }) {
   const names = who.map((person) => person.name.split(" ")[0]);
   return (
     <p className="md-talk-typing" aria-live="polite">
-      {names.length === 0 ? "" : names.length === 1 ? `${names[0]} is typing…` : names.length === 2 ? `${names[0]} and ${names[1]} are typing…` : "Several people are typing…"}
+      {names.length === 0 ? "" : names.length === 1 ? t("{name} is typing…", { name: names[0] }) : names.length === 2 ? t("{first} and {second} are typing…", { first: names[0], second: names[1] }) : t("Several people are typing…")}
     </p>
   );
 }
@@ -388,7 +389,7 @@ const Row = memo(function Row({
   onSummarise?: () => void;
 }) {
   const presence = usePresenceOf(message.author?.id);
-  const name = message.author?.name ?? "Former user";
+  const name = message.author?.name ?? t("Former user");
   const mentioned = message.everyone || message.mentions.includes(uid);
   return (
     <>
@@ -398,13 +399,13 @@ const Row = memo(function Row({
         </div>
       ) : null}
       {fresh ? (
-        <div className="md-talk-new" role="separator" aria-label="New messages">
+        <div className="md-talk-new" role="separator" aria-label={t("New messages")}>
           {onSummarise ? (
             <button type="button" onClick={onSummarise}>
-              <Orb size={16} /> Summarise
+              <Orb size={16} /> {t("Summarise")}
             </button>
           ) : null}
-          <span>New</span>
+          <span>{t("New")}</span>
         </div>
       ) : null}
       <div
@@ -420,28 +421,28 @@ const Row = memo(function Row({
           {goesOn ? null : (
             <div className="md-talk-head">
               <strong>{name}</strong>
-              <time dateTime={message.date} title={moment(message.date).toLocaleString()}>
+              <time dateTime={message.date} title={moment(message.date).toLocaleString(locale())}>
                 {clock(message.date)}
               </time>
-              {message.pinned ? <PinIcon size={14} aria-label="Pinned" /> : null}
+              {message.pinned ? <PinIcon size={14} aria-label={t("Pinned")} /> : null}
             </div>
           )}
           {message.reply ? (
             <button type="button" className="md-talk-reply" onClick={() => actions.jump((message.reply as { id: number }).id)}>
               <ReplyIcon size={14} />
-              <strong>{message.reply.author ?? "Former user"}</strong>
-              <span>{message.reply.text === null ? "Deleted message" : message.reply.text || "Files"}</span>
+              <strong>{message.reply.author ?? t("Former user")}</strong>
+              <span dir="auto">{message.reply.text === null ? t("Deleted message") : message.reply.text || t("Files")}</span>
             </button>
           ) : null}
           {message.deleted ? (
-            <p className="md-talk-gone">Message deleted</p>
+            <p className="md-talk-gone">{t("Message deleted")}</p>
           ) : message.call && room ? (
             <CallMessage message={message} line={message.call} room={room} />
           ) : (
             <>
               {/* made by the server from the escaped text (discuss.text), or sanitized there */}
-              {message.body ? <div className="md-talk-body" dangerouslySetInnerHTML={{ __html: message.body }} /> : null}
-              {message.edited ? <small className="md-talk-edited">edited</small> : null}
+              {message.body ? <div className="md-talk-body" dir="auto" dangerouslySetInnerHTML={{ __html: message.body }} /> : null}
+              {message.edited ? <small className="md-talk-edited">{t("edited")}</small> : null}
               {message.records.map((record) => (
                 <RecordCard key={`${record.model}:${record.id}`} of={record} onGo={actions.go} />
               ))}
@@ -449,7 +450,7 @@ const Row = memo(function Row({
               {message.reactions.length ? (
                 <div className="md-talk-reactions">
                   {message.reactions.map(({ emoji, users }) => {
-                    const names = users.map((user) => (user.id === uid ? "You" : user.name)).join(", ");
+                    const names = users.map((user) => (user.id === uid ? t("You") : user.name)).join(", ");
                     return (
                       <button
                         key={emoji}
@@ -474,7 +475,7 @@ const Row = memo(function Row({
             <Tools message={message} mine={message.author?.id === uid} owner={owner} actions={actions} />
           ) : (
             // the keyboard gets here, and the tools appear
-            <button type="button" className="md-talk-tools-hook" aria-label={`Actions on the message of ${name}`} onFocus={() => actions.activate(message.id)} />
+            <button type="button" className="md-talk-tools-hook" aria-label={t("Actions on the message of {name}", { name })} onFocus={() => actions.activate(message.id)} />
           )
         ) : null}
       </div>
@@ -485,22 +486,22 @@ const Row = memo(function Row({
 function Tools({ message, mine, owner, actions }: { message: Message; mine: boolean; owner: boolean; actions: MessageActions }) {
   const [emoji, setEmoji] = useState(false);
   return (
-    <div className="md-talk-tools md-glass md-glass-float" role="toolbar" aria-label="Message">
+    <div className="md-talk-tools md-glass md-glass-float" role="toolbar" aria-label={t("Message")}>
       {QUICK.slice(0, 3).map((value) => (
-        <button key={value} type="button" className="md-talk-quick" aria-label={`React with ${value}`} onClick={() => actions.react(message, value)}>
+        <button key={value} type="button" className="md-talk-quick" aria-label={t("React with {value}", { value })} onClick={() => actions.react(message, value)}>
           {value}
         </button>
       ))}
-      <EmojiPicker open={emoji} onOpenChange={setEmoji} onPick={(value) => actions.react(message, value)} trigger={<IconButton icon={SmileIcon} label="React" />} />
-      <IconButton icon={ReplyIcon} label="Answer" onClick={() => actions.reply(message)} />
+      <EmojiPicker open={emoji} onOpenChange={setEmoji} onPick={(value) => actions.react(message, value)} trigger={<IconButton icon={SmileIcon} label={t("React")} />} />
+      <IconButton icon={ReplyIcon} label={t("Answer")} onClick={() => actions.reply(message)} />
       <Menu
-        label="Message"
-        trigger={<IconButton icon={MoreIcon} label="More" />}
+        label={t("Message")}
+        trigger={<IconButton icon={MoreIcon} label={t("More")} />}
         entries={[
-          { label: "Copy link", icon: LinkIcon, onSelect: () => actions.copy(message) },
-          { label: message.pinned ? "Unpin" : "Pin", icon: PinIcon, onSelect: () => actions.pin(message) },
-          ...(mine && message.text !== null ? [{ label: "Edit", icon: PencilIcon, onSelect: () => actions.edit(message) }] : []),
-          ...(mine || owner ? [{ label: "Delete", icon: TrashIcon, danger: true, onSelect: () => actions.remove(message) }] : []),
+          { label: t("Copy link"), icon: LinkIcon, onSelect: () => actions.copy(message) },
+          { label: message.pinned ? t("Unpin") : t("Pin"), icon: PinIcon, onSelect: () => actions.pin(message) },
+          ...(mine && message.text !== null ? [{ label: t("Edit"), icon: PencilIcon, onSelect: () => actions.edit(message) }] : []),
+          ...(mine || owner ? [{ label: t("Delete"), icon: TrashIcon, danger: true, onSelect: () => actions.remove(message) }] : []),
         ]}
       />
     </div>

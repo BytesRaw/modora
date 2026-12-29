@@ -11,7 +11,7 @@ from __future__ import annotations
 from datetime import timedelta
 from typing import Any
 
-from modora import ui, view
+from modora import _, ui, view
 from modora.orm import api, fields, models
 
 SOURCES = [("server", "Server"), ("job", "Job"), ("client", "Browser")]
@@ -47,22 +47,22 @@ class SysError(models.Model):
     def _compute_advice(self) -> None:
         for error in self:
             if error.source == "client":
-                text = "It happened in the browser. Open the page and do the same again."
+                text = _("It happened in the browser. Open the page and do the same again.")
             elif error.source == "job":
-                text = ("The job stopped trying. Once the cause is gone, start it again in "
-                        "Technical, Jobs.")  # fmt: skip
+                text = _("The job stopped trying. Once the cause is gone, start it again in "
+                         "Technical, Jobs.")  # fmt: skip
             elif error.kind in (
                 "OperationalError",
                 "ConnectionLost",
                 "Unreachable",
                 "TimeoutError",
             ):
-                text = "The database or another server did not answer. See if it runs."
+                text = _("The database or another server did not answer. See if it runs.")
             else:
-                text = "Nothing was saved. Doing the same again will probably fail again."
+                text = _("Nothing was saved. Doing the same again will probably fail again.")
             if error.module:
-                text += (f" The code is in the module {error.module}: send its author the "
-                         "details.")  # fmt: skip
+                text += " " + _("The code is in the module {module}: send its author the details.",
+                                module=error.module)  # fmt: skip
             error.advice = text
 
     @api.batch_action("Done", icon="check", access="read")

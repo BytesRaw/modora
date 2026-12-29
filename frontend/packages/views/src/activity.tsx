@@ -3,6 +3,7 @@
  * record with activities, those due first on top, a column per kind of activity; a cell says
  * when the next one is due and opens them, to finish, change or plan one. */
 
+import { locale, t } from "@modora/i18n";
 import { type ArchNode, bus, call, type Fields, onRecordsChanged, today, useKept, useSession } from "@modora/core";
 import { Button, CheckIcon, cx, IconButton, iconFor, PencilIcon, PlusIcon, Popover, SegmentedControl, TextInput, useToast, ViewSkeleton } from "@modora/ui";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -46,11 +47,11 @@ export interface ActivityViewProps {
 
 /** When something is due, in words that need no year while it is the current one. */
 export function dueLabel(due: string | null, state: BoardActivity["state"], now = new Date()): string {
-  if (state === "today" || !due) return "Today";
+  if (state === "today" || !due) return t("Today");
   const day = new Date(`${due}T00:00:00`);
   if (Number.isNaN(day.getTime())) return due;
   const year = day.getFullYear() === now.getFullYear() ? undefined : "numeric";
-  return day.toLocaleDateString(undefined, { day: "numeric", month: "short", year });
+  return day.toLocaleDateString(locale(), { day: "numeric", month: "short", year });
 }
 
 /** The activities of the board by cell (`<record>:<kind>`, kind 0 for none), soonest first. */
@@ -109,9 +110,9 @@ export function ActivityView(props: ActivityViewProps) {
       {pagerTarget ? createPortal(pager, pagerTarget) : null}
       <div className="md-act-bar">
         <SegmentedControl
-          label="Activities of"
+          label={t("Activities of")}
           value={mine ? "mine" : "all"}
-          options={[{ value: "all", label: "Everyone" }, { value: "mine", label: "Mine" }]}
+          options={[{ value: "all", label: t("Everyone") }, { value: "mine", label: t("Mine") }]}
           onChange={(value) => setMine(value === "mine")}
         />
         {pagerTarget ? null : pager}
@@ -121,7 +122,7 @@ export function ActivityView(props: ActivityViewProps) {
           <table className="md-act-table">
             <thead>
               <tr>
-                <th scope="col">Record</th>
+                <th scope="col">{t("Record")}</th>
                 {columns.map((kind) => {
                   const Icon = iconFor(kind.icon, "check");
                   return (
@@ -166,7 +167,7 @@ export function ActivityView(props: ActivityViewProps) {
           </table>
         </div>
       ) : (
-        <p className="md-empty">{mine ? "You have nothing planned here." : "Nothing planned. Plan an activity from a record's discussion."}</p>
+        <p className="md-empty">{mine ? t("You have nothing planned here.") : t("Nothing planned. Plan an activity from a record's discussion.")}</p>
       )}
     </div>
   );
@@ -217,7 +218,7 @@ function Cell({ model, id, name, kind, activities, context, onChanged }: CellPro
       className="md-act-panel"
       trigger={
         first ? (
-          <button type="button" data-kind={kind.name} className={cx("md-act-cell", `md-act-${first.state}`)} aria-label={`${kind.name}, ${name}: ${activities.length}, next ${due}`}>
+          <button type="button" data-kind={kind.name} className={cx("md-act-cell", `md-act-${first.state}`)} aria-label={t("{kind}, {name}: {count}, next one: {due}", { kind: kind.name, name, count: activities.length, due })}>
             {due}
             {activities.length > 1 ? <span className="md-act-count">{activities.length}</span> : null}
           </button>
@@ -258,9 +259,9 @@ function Cell({ model, id, name, kind, activities, context, onChanged }: CellPro
                   </div>
                   {finishing === activity.id ? null : (
                     <div className="md-activity-buttons">
-                      <IconButton icon={PencilIcon} label={`Edit ${activity.summary}`} onClick={() => setForm(activity)} />
+                      <IconButton icon={PencilIcon} label={t("Edit {summary}", { summary: activity.summary })} onClick={() => setForm(activity)} />
                       <Button variant="quiet" size="sm" icon={CheckIcon} aria-label={`Done: ${activity.summary}`} onClick={() => setFinishing(activity.id)}>
-                        Done
+                        {t("Done")}
                       </Button>
                     </div>
                   )}
@@ -269,20 +270,20 @@ function Cell({ model, id, name, kind, activities, context, onChanged }: CellPro
                       <TextInput
                         block
                         autoFocus
-                        aria-label="How it went"
-                        placeholder="How it went (optional)"
+                        aria-label={t("How it went")}
+                        placeholder={t("How it went (optional)")}
                         value={feedback}
                         onChange={(e) => setFeedback(e.target.value)}
                         onKeyDown={(e) => e.key === "Enter" && finish(activity)}
                       />
-                      <Button variant="primary" size="sm" onClick={() => finish(activity)}>Mark done</Button>
+                      <Button variant="primary" size="sm" onClick={() => finish(activity)}>{t("Mark done")}</Button>
                     </div>
                   ) : null}
                 </li>
               );
             })}
           </ul>
-          <Button variant="quiet" size="sm" icon={PlusIcon} onClick={() => setForm("new")}>Plan another</Button>
+          <Button variant="quiet" size="sm" icon={PlusIcon} onClick={() => setForm("new")}>{t("Plan another")}</Button>
         </>
       )}
     </Popover>

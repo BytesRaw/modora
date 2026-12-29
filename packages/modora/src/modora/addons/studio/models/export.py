@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from modora import ui, view
+from modora import _, ui, view
 from modora.addons.studio.export import Export, export
 from modora.exceptions import AccessError, UserError, ValidationError
 from modora.orm import api, fields, models
@@ -35,9 +35,9 @@ class StudioExport(models.TransientModel):
         """The addon, for administrators: it tells what every rule and menu is about."""
         self.ensure_one()
         if not self.env.su and not self.env.user.has_group(ADMIN):
-            raise AccessError("Only administrators export customizations.")
+            raise AccessError(_("Only administrators export customizations."))
         if self.scripts and not self.env.su and not self.env.user.has_group(SCRIPTS):
-            raise AccessError('Only members of the group "Write scripts" export scripts.')
+            raise AccessError(_('Only members of the group "Write scripts" export scripts.'))
         return export(self.env, self.name or "", title=self.title, scripts=bool(self.scripts))
 
     @api.depends("name", "scripts")

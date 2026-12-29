@@ -759,7 +759,7 @@ def _value_column(model: BaseModel, field: Field[Any], column: Any) -> Any:
         return item.as_string()
     if not field.translate:
         return column
-    from modora.orm.fields import SOURCE_LANG
+    from modora.tools.i18n import SOURCE_LANG
 
     lang = model.env.lang or SOURCE_LANG
     source = column[SOURCE_LANG].as_string()

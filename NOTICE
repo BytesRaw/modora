@@ -35,7 +35,12 @@ and itoa (https://github.com/dtolnay/itoa, MIT OR Apache-2.0).
 
 The web client bundles the Inter typeface (https://rsms.me/inter/, by Rasmus Andersson and the
 Inter project authors), SIL Open Font License 1.1, through the `@fontsource-variable/inter` npm
-package. The license text ships with the client in `THIRD-PARTY-LICENSES.txt`.
+package, and Noto Sans Arabic (https://github.com/notofonts/arabic, Copyright The Noto Project
+Authors), the same license, through `@fontsource-variable/noto-sans-arabic`. The license texts ship
+with the client in `THIRD-PARTY-LICENSES.txt`.
+
+PDF reports show Arabic in Noto Naskh Arabic (https://github.com/notofonts/arabic, Copyright The
+Noto Project Authors), SIL Open Font License 1.1: `modora/fonts/`, with its license text.
 
 The web client's charts (frontend/packages/charts) use d3-scale and d3-shape
 (https://github.com/d3, by Mike Bostock, ISC License) and the packages these need: d3-array,

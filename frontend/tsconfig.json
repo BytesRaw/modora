@@ -16,6 +16,7 @@
     "types": ["node"],
     "paths": {
       "@modora/expr": ["./packages/expr/src/index.ts"],
+      "@modora/i18n": ["./packages/i18n/src/index.ts"],
       "@modora/core": ["./packages/core/src/index.ts"],
       "@modora/fields": ["./packages/fields/src/index.ts"],
       "@modora/views": ["./packages/views/src/index.ts"],

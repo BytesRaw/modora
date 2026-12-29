@@ -8,7 +8,7 @@ from __future__ import annotations
 from datetime import timedelta
 from typing import Any
 
-from modora import ui, view
+from modora import _, ui, view
 from modora.exceptions import ValidationError
 from modora.orm import fields, models
 
@@ -55,19 +55,25 @@ class AutomationActionMail(models.Model):
             return super()._check_kind()
         model_name = self.model
         if model_name in self.env.registry and not hasattr(self.env[model_name], "message_post"):
-            raise ValidationError(f"{model_name} records have no messages or activities.")
+            raise ValidationError(
+                _("{model_name} records have no messages or activities.", model_name=model_name)
+            )
         if self.kind == "message" and not (self.body or "").strip():
-            raise ValidationError("Write the message to post.")
+            raise ValidationError(_("Write the message to post."))
         if self.kind == "activity" and not (self.activity_summary or self.activity_kind_id):
-            raise ValidationError("An activity needs a summary or a kind.")
+            raise ValidationError(_("An activity needs a summary or a kind."))
         if self.kind == "cadence" and (
             not self.cadence_id or self.cadence_id.model != model_name
         ):  # fmt: skip
-            raise ValidationError(f"Choose a cadence of {model_name} records.")
+            raise ValidationError(
+                _("Choose a cadence of {model_name} records.", model_name=model_name)
+            )
         if self.kind == "template" and (
             not self.template_id or self.template_id.model != model_name
         ):  # fmt: skip
-            raise ValidationError(f"Choose an email template of {model_name} records.")
+            raise ValidationError(
+                _("Choose an email template of {model_name} records.", model_name=model_name)
+            )
         return None
 
     def _apply(self, records: Any) -> str | None:

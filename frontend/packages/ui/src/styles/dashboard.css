@@ -25,7 +25,7 @@
   box-shadow: var(--md-raised);
   color: var(--md-text);
   font: inherit;
-  text-align: left;
+  text-align: start;
 }
 .md-dash-wide-1 {
   grid-column: span 1;
@@ -130,7 +130,7 @@
   background: none;
   color: inherit;
   font: inherit;
-  text-align: left;
+  text-align: start;
   cursor: pointer;
 }
 .md-dash-title button:hover,
@@ -153,11 +153,11 @@
   color: var(--md-muted);
   font-size: var(--md-text-sm);
   font-weight: 600;
-  text-align: left;
+  text-align: start;
 }
 .md-dash-list th,
 .md-dash-list td {
-  padding: 8px 8px 8px 0;
+  padding-block: 8px; padding-inline: 0 8px;
   border-bottom: 1px solid var(--md-border);
 }
 .md-dash-list tr:last-child td {
@@ -168,7 +168,7 @@
 }
 .md-dash-list .md-dash-number {
   font-variant-numeric: tabular-nums;
-  text-align: right;
+  text-align: end;
 }
 .md-dash-tile .md-pivot-scroll {
   max-height: 320px;

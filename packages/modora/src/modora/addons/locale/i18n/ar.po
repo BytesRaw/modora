@@ -1,0 +1,198 @@
+# Translations of the locale module (ar).
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: locale VERSION\n"
+"Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
+"Language: ar\n"
+"Plural-Forms: nplurals=6; plural=(n == 0 ? 0 : n == 1 ? 1 : n == 2 ? 2 : n % 100 >= 3 && n % 100 "
+"<= 10 ? 3 : n % 100 >= 11 && n % 100 <= 99 ? 4 : 5);\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Generated-By: Babel 2.19.0\n"
+
+#: code:models/currency.py
+msgid "A currency has one rate per day and company."
+msgstr "للعملة سعر واحد لكل يوم وشركة."
+
+#: field:locale.country.active field:locale.currency.active view:locale.currency_search
+msgid "Active"
+msgstr "مفعّل"
+
+#: field:locale.currency.position
+msgid "After the amount"
+msgstr "بعد المبلغ"
+
+#: field:locale.currency.position
+msgid "Before the amount"
+msgstr "قبل المبلغ"
+
+#: field:locale.country.code field:locale.country.state.code
+msgid "Code"
+msgstr "الرمز"
+
+#: field:locale.country.code3
+msgid "Code3"
+msgstr "الرمز الثلاثي"
+
+#: field:locale.currency.rate.company_id
+msgid "Company"
+msgstr "الشركة"
+
+#: model:sys.action,name:locale.action_countries model:sys.menu,name:locale.menu_countries
+msgid "Countries"
+msgstr "البلدان"
+
+#: field:locale.country.state.country_id field:org.company.country_id
+#: field:sys.settings.company_country_id
+msgid "Country"
+msgstr "البلد"
+
+#: code:models/country.py
+msgid "Country codes must be unique."
+msgstr "يجب أن تكون رموز البلدان فريدة."
+
+#: model:sys.action,name:locale.action_currencies model:sys.menu,name:locale.menu_currencies
+msgid "Currencies"
+msgstr "العملات"
+
+#: field:locale.country.currency_id field:locale.currency.rate.currency_id
+#: field:org.company.currency_id field:sys.settings.company_currency_id
+msgid "Currency"
+msgstr "العملة"
+
+#: code:models/currency.py
+msgid "Currency codes must be unique."
+msgstr "يجب أن تكون رموز العملات فريدة."
+
+#: code:models/currency.py
+msgid "Currency rates must be positive."
+msgstr "يجب أن تكون أسعار العملات موجبة."
+
+#: code:models/currency.py
+#, python-brace-format
+msgid "Currency {currency}: decimal places must be 0 to 12."
+msgstr "العملة {currency}: يجب أن تكون المنازل العشرية من 0 إلى 12."
+
+#: code:models/currency.py
+#, python-brace-format
+msgid "Currency {currency}: rounding cannot be negative."
+msgstr "العملة {currency}: لا يمكن أن يكون التقريب سالبًا."
+
+#: field:locale.currency.rate.date
+msgid "Date"
+msgstr "التاريخ"
+
+#: field:locale.currency.decimal_places
+msgid "Decimal places"
+msgstr "المنازل العشرية"
+
+#: field:locale.currency.full_name
+msgid "Full name"
+msgstr "الاسم الكامل"
+
+#: field:locale.country.code
+msgid "ISO 3166-1 alpha-2 code, e.g. FR."
+msgstr "رمز ISO 3166-1 من حرفين، مثل FR."
+
+#: field:locale.country.code3
+msgid "ISO 3166-1 alpha-3 code, e.g. FRA."
+msgstr "رمز ISO 3166-1 من ثلاثة أحرف، مثل FRA."
+
+#: field:locale.country.numeric_code
+msgid "ISO 3166-1 numeric code, e.g. 250."
+msgstr "رمز ISO 3166-1 الرقمي، مثل 250."
+
+#: field:locale.currency.name
+msgid "ISO 4217 code, e.g. EUR."
+msgstr "رمز ISO 4217، مثل EUR."
+
+#: field:locale.currency.numeric_code
+msgid "ISO 4217 numeric code, e.g. 978."
+msgstr "رمز ISO 4217 الرقمي، مثل 978."
+
+#: view:locale.currency_search
+msgid "Inactive"
+msgstr "غير مفعّل"
+
+#: field:locale.country.state.type
+msgid "Kind of subdivision: state, province, region, …"
+msgstr "نوع التقسيم: ولاية، محافظة، منطقة، …"
+
+#: model:sys.menu,name:locale.menu_localization view:locale.settings_form_locale
+msgid "Localization"
+msgstr "التوطين"
+
+#: field:sys.settings.group_multi_currency
+msgid "Multiple currencies"
+msgstr "عملات متعددة"
+
+#: field:locale.country.name field:locale.country.state.name field:locale.currency.name
+msgid "Name"
+msgstr "الاسم"
+
+#: field:locale.country.numeric_code field:locale.currency.numeric_code
+msgid "Numeric code"
+msgstr "الرمز الرقمي"
+
+#: field:locale.country.official_name
+msgid "Official name"
+msgstr "الاسم الرسمي"
+
+#: field:locale.currency.rate field:locale.currency.rate.rate
+msgid "Rate"
+msgstr "السعر"
+
+#: field:locale.currency.rate
+msgid "Rate on the context date for the company."
+msgstr "السعر في تاريخ السياق للشركة."
+
+#: field:locale.currency.rate_ids view:locale.currency_form
+msgid "Rates"
+msgstr "الأسعار"
+
+#: field:locale.currency.rounding
+msgid "Rounding"
+msgstr "التقريب"
+
+#: field:sys.settings.group_multi_currency
+msgid "Show currencies and exchange rates to users."
+msgstr "إظهار العملات وأسعار الصرف للمستخدمين."
+
+#: field:locale.currency.rounding
+msgid "Smallest amount step (default: one unit of the last decimal place)."
+msgstr "أصغر خطوة للمبلغ (الافتراضي: وحدة واحدة من آخر منزلة عشرية)."
+
+#: code:models/country.py
+msgid "State codes must be unique per country."
+msgstr "يجب أن تكون رموز الولايات فريدة داخل كل بلد."
+
+#: field:locale.country.state_ids view:locale.country_form
+msgid "States"
+msgstr "الولايات"
+
+#: field:locale.country.state.code
+msgid "Subdivision code within the country, e.g. CA."
+msgstr "رمز التقسيم داخل البلد، مثل CA."
+
+#: field:locale.currency.symbol
+msgid "Symbol"
+msgstr "الرمز"
+
+#: field:locale.currency.position
+msgid "Symbol position"
+msgstr "موضع الرمز"
+
+#: field:sys.settings.company_currency_id
+msgid "The currency the company keeps its accounts in."
+msgstr "العملة التي تمسك بها الشركة حساباتها."
+
+#: field:locale.country.state.type
+msgid "Type"
+msgstr "النوع"
+
+#: field:locale.currency.full_name
+msgid "e.g. Euro"
+msgstr "مثل: يورو"
+

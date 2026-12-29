@@ -6,7 +6,7 @@ from __future__ import annotations
 import time
 from typing import Any
 
-from modora import ui, view
+from modora import _, ui, view
 from modora.ai import Capabilities, ProviderError, Request, Response, Usage
 from modora.exceptions import UserError
 from modora.orm import api, fields, models
@@ -73,8 +73,8 @@ class AiLlm(models.Model):
                     llm = candidate
                     break
         if not llm:
-            raise UserError("Ora is not set up yet: an administrator adds an AI provider and a "
-                            "model in Settings.")  # fmt: skip
+            raise UserError(_("Ora is not set up yet: an administrator adds an AI provider and a "
+                            "model in Settings."))  # fmt: skip
         return llm.with_env(self.env)
 
     @api.private
@@ -87,8 +87,7 @@ class AiLlm(models.Model):
     @api.private
     def _check_allowed(self) -> None:
         if not self._allowed():
-            raise UserError(f"{self.sudo().name} is not one of the models {self.env.company.name} "
-                            "lets Ora use.")  # fmt: skip
+            raise UserError(_("{sudo} is not one of the models {company} lets Ora use.", sudo=self.sudo().name, company=self.env.company.name))  # fmt: skip
 
     @api.private
     def _provider(self, raise_if_none: bool = True) -> Any:
@@ -104,7 +103,7 @@ class AiLlm(models.Model):
              ("company_id", "=", company)], limit=1,
         )  # fmt: skip
         if not provider and raise_if_none:
-            raise UserError(f"No active AI provider runs {llm.name}.")
+            raise UserError(_("No active AI provider runs {llm}.", llm=llm.name))
         return provider
 
     @api.private

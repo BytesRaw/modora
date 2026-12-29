@@ -2,6 +2,7 @@
 /** Which columns a list shows: those of its view, as the user chose them (`optional` columns
  * start hidden or shown). The choice is the user's, kept on the server per view. */
 
+import { t } from "@modora/i18n";
 import { type ArchNode, type Fields, useUserSetting } from "@modora/core";
 import { Button, Checkbox, ColumnsIcon, Dialog, Menu } from "@modora/ui";
 
@@ -48,9 +49,9 @@ export function ColumnSheet({ columns, fields, choice, onChange, onClose }: { co
       open
       onOpenChange={(open) => !open && onClose()}
       variant="bottom"
-      title="Columns"
-      description="A card shows the first four that have a value."
-      actions={changed ? <Button onClick={() => onChange(null)}>Back to the usual columns</Button> : undefined}
+      title={t("Columns")}
+      description={t("A card shows the first four that have a value.")}
+      actions={changed ? <Button onClick={() => onChange(null)}>{t("Back to the usual columns")}</Button> : undefined}
     >
       <div className="md-choice-list">
         {offered.map((node) => {
@@ -68,14 +69,14 @@ export function ColumnChooser({ columns, fields, choice, onChange }: { columns: 
   const shown = new Set(chosenColumns(columns, choice).map((node) => node.attrs.name as string));
   return (
     <Menu
-      label="Columns"
+      label={t("Columns")}
       trigger={
-        <button type="button" className="md-icon-button md-column-chooser" aria-label="Columns" title="Choose the columns">
+        <button type="button" className="md-icon-button md-column-chooser" aria-label={t("Columns")} title={t("Choose the columns")}>
           <ColumnsIcon />
         </button>
       }
       entries={[
-        { type: "label", label: "Columns" },
+        { type: "label", label: t("Columns") },
         ...offered.map((node) => {
           const name = node.attrs.name as string;
           return {
@@ -85,7 +86,7 @@ export function ColumnChooser({ columns, fields, choice, onChange }: { columns: 
             onChange: (checked: boolean) => onChange(toggleColumn(node, choice, checked)),
           };
         }),
-        ...(choice.show?.length || choice.hide?.length ? [{ type: "separator" as const }, { label: "Back to the usual columns", onSelect: () => onChange(null) }] : []),
+        ...(choice.show?.length || choice.hide?.length ? [{ type: "separator" as const }, { label: t("Back to the usual columns"), onSelect: () => onChange(null) }] : []),
       ]}
     />
   );

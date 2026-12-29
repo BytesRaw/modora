@@ -16,7 +16,7 @@ from collections.abc import Iterable, Mapping
 from datetime import timedelta
 from typing import Any
 
-from modora import ui, view
+from modora import _, _for, ui, view
 from modora.addons.base.models.sys_audit import audit
 from modora.addons.base.models.sys_session import token_hash
 from modora.exceptions import AccessError, UserError, ValidationError
@@ -55,7 +55,9 @@ class Throttled(AccessError):
     """Too many failed attempts; ``retry_after`` seconds to wait."""
 
     def __init__(self, retry_after: int) -> None:
-        super().__init__(f"Too many attempts. Try again in {max(1, retry_after)} seconds.")
+        super().__init__(
+            _("Too many attempts. Try again in {count} seconds.", count=max(1, retry_after))
+        )
         self.retry_after = max(1, retry_after)
 
 
@@ -109,7 +111,7 @@ class AuthToken(models.Model):
         for; raises :class:`AccessError` when it is unknown, expired or already used."""
         found = self._peek(token, purposes)
         if not found:
-            raise AccessError("This link or step has expired or was already used.")
+            raise AccessError(_("This link or step has expired or was already used."))
         user, data = found.user_id, dict(found.data or {})
         data["purpose"] = found.purpose
         found.unlink()
@@ -242,13 +244,19 @@ class AuthUserAccount(models.Model):
         self.check_access("write")
         missing = self.filtered(lambda u: not u.email)
         if missing:
-            raise UserError(f"{', '.join(missing.mapped('name'))}: no email address to invite.")
+            raise UserError(
+                _("{mapped}: no email address to invite.", mapped=", ".join(missing.mapped("name")))
+            )
         for user in self.sudo():
             link = user._token_link("invite")
-            text = (f"Hello {user.name},\n\nYou are invited to sign in. Choose your password "
-                    f"here (the link works for 7 days):\n\n{link}\n\nYour login: {user.login}\n")  # fmt: skip
-            if not user._account_email("Your invitation", text):
-                raise UserError("Invitations are sent by email: install the Mail module.")
+            text = _for(
+                user.lang,
+                "Hello {name},\n\nYou are invited to sign in. Choose your password here (the "
+                "link works for 7 days):\n\n{link}\n\nYour login: {login}\n",
+                name=user.name, link=link, login=user.login,
+            )  # fmt: skip
+            if not user._account_email(_for(user.lang, "Your invitation"), text):
+                raise UserError(_("Invitations are sent by email: install the Mail module."))
         return True
 
     def invite_link(self) -> str:
@@ -268,10 +276,14 @@ class AuthUserAccount(models.Model):
         for user in users.filtered(lambda u: u.email and u.active)[:1]:
             link = user._token_link("reset")
             user._account_email(
-                "Reset your password",
-                f"Hello {user.name},\n\nTo choose a new password, open this link (it works for "
-                f"one hour):\n\n{link}\n\nIf you did not ask for it, ignore this email.\n",
-            )
+                _for(user.lang, "Reset your password"),
+                _for(
+                    user.lang,
+                    "Hello {name},\n\nTo choose a new password, open this link (it works for one "
+                    "hour):\n\n{link}\n\nIf you did not ask for it, ignore this email.\n",
+                    name=user.name, link=link,
+                ),
+            )  # fmt: skip
 
     # ------------------------------------------------------------ two-factor codes
     @api.model
@@ -289,7 +301,7 @@ class AuthUserAccount(models.Model):
         """Turn two-factor codes on with a first code from the app."""
         user = self.env.user.sudo()
         if not user.totp_pending or totp.verify(user.totp_pending, code) is None:
-            raise ValidationError("That code is not right. Check the app and try again.")
+            raise ValidationError(_("That code is not right. Check the app and try again."))
         user.write({"totp_secret": user.totp_pending, "totp_pending": False,
                     "totp_last_step": 0})  # fmt: skip
         audit(self.env, {"event": "two_factor", "model": "auth.user", "res_id": user.id,

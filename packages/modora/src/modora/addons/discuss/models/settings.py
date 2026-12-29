@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from modora import ui, view
+from modora import _, ui, view
 from modora.addons.discuss.models.call import (
     RELAY_ONLY_PARAM,
     RELAY_PARAM,
@@ -60,11 +60,11 @@ class SysSettingsDiscuss(models.TransientModel):
                 found = server_list(settings.discuss_relay_servers)
             except ValueError as exc:
                 raise ValidationError(
-                    f"{exc} is no address of a relay: write turn:relay.example.com:3478."
+                    _("{exc} is no address of a relay: write turn:relay.example.com:3478.", exc=exc)
                 ) from None
             relays = [address for address in found if address.lower().startswith("turn")]
             if settings.discuss_relay_only and not relays:
-                raise ValidationError("Calls cannot go through a relay without one (turn:…).")
+                raise ValidationError(_("Calls cannot go through a relay without one (turn:…)."))
 
     @view(id="settings_form_discuss", inherit_id="base.settings_form")
     def _view_settings_form(self) -> Any:

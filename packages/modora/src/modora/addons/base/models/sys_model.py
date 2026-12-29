@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from modora import ui, view
+from modora import _, ui, view
 from modora.exceptions import AccessError, MissingError
 from modora.orm import api, fields, models
 
@@ -102,7 +102,7 @@ class SysModel(models.Model):
         ``view`` and the action ``action``. ``path`` and ``id`` address the record that defines
         it in the client (``null`` when there is nothing to open)."""
         if not (self.env.su or self.env.user.has_group(ADMIN)):
-            raise AccessError("Only administrators see the developer details.")
+            raise AccessError(_("Only administrators see the developer details."))
         rows: list[dict[str, Any]] = []
 
         def add(label: str, value: Any, path: str | None = None, id_: int | None = None) -> None:
@@ -111,11 +111,11 @@ class SysModel(models.Model):
 
         about = self.search([("name", "=", model)], limit=1)
         if not about:
-            raise MissingError(f"Unknown model {model}.")
+            raise MissingError(_("Unknown model {model}.", model=model))
         if field is not None:
             defined = self.env[model]._fields.get(field)
             if defined is None:
-                raise MissingError(f"{model} has no field {field}.")
+                raise MissingError(_("{model} has no field {field}.", model=model, field=field))
             kind = defined.type
             if getattr(defined, "comodel_name", None):
                 kind = f"{kind} ({defined.comodel_name})"

@@ -3,6 +3,7 @@
  * user's format with steps and a unit (`NumberInput`), hours and minutes (`DurationInput`).
  * Each takes a prefix, a suffix and an error text, read out with the input. */
 
+import { locale as pageLocale, t } from "@modora/i18n";
 import {
   forwardRef,
   type InputHTMLAttributes,
@@ -116,8 +117,8 @@ export const TextArea = forwardRef<HTMLTextAreaElement, TextAreaProps>(function 
 const separators = new Map<string, { group: string; decimal: string }>();
 
 /** The group and decimal separators of a locale (`1,234.5` in English, `1.234,5` in German). */
-export function numberSeparators(locale?: string): { group: string; decimal: string } {
-  const key = locale ?? "";
+export function numberSeparators(locale = pageLocale()): { group: string; decimal: string } {
+  const key = locale;
   let found = separators.get(key);
   if (!found) {
     const parts = new Intl.NumberFormat(locale).formatToParts(12345.6);
@@ -133,7 +134,7 @@ export function numberSeparators(locale?: string): { group: string; decimal: str
 /** Read a number typed in the locale's format; empty text is null, anything else unreadable
  * is NaN. Without the locale's decimal mark, a group mark followed by other than three digits
  * is taken as the decimal mark (`2.5` in German is 2.5, `1.234` is 1234). */
-export function parseLocaleNumber(text: string, locale?: string): number | null {
+export function parseLocaleNumber(text: string, locale = pageLocale()): number | null {
   let value = text.trim().replace(/[\s\u00a0\u202f']/g, "");
   if (!value) return null;
   const { group, decimal } = numberSeparators(locale);
@@ -147,7 +148,7 @@ export function parseLocaleNumber(text: string, locale?: string): number | null 
   return Number(value);
 }
 
-export function formatLocaleNumber(value: number, digits: number | undefined, locale?: string): string {
+export function formatLocaleNumber(value: number, digits: number | undefined, locale = pageLocale()): string {
   return new Intl.NumberFormat(locale, {
     minimumFractionDigits: digits ?? 0,
     maximumFractionDigits: digits ?? 20,
@@ -170,7 +171,7 @@ export interface NumberInputProps
 }
 
 export const NumberInput = forwardRef<HTMLInputElement, NumberInputProps>(function NumberInput(
-  { value, onChange, digits, integer = false, step = 1, locale, onInvalid, onBlur, onKeyDown, error, invalid, ...rest },
+  { value, onChange, digits, integer = false, step = 1, locale = pageLocale(), onInvalid, onBlur, onKeyDown, error, invalid, ...rest },
   ref,
 ) {
   const shown = value === null || value === undefined ? "" : formatLocaleNumber(value, integer ? 0 : digits, locale);
@@ -281,7 +282,7 @@ export const DurationInput = forwardRef<HTMLInputElement, DurationInputProps>(fu
     <TextInput
       ref={ref}
       inputMode="decimal"
-      placeholder={clock ? "hh:mm" : "h:mm"}
+      placeholder={clock ? t("hh:mm") : t("h:mm")}
       className="md-numfield"
       value={text}
       invalid={invalid || bad}

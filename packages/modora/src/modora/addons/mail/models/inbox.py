@@ -18,11 +18,12 @@ from typing import Any
 
 import sqlalchemy as sa
 
-from modora import ui, view
+from modora import _for, ui, view
 from modora.addons.base.models.sys_privacy import scrub
 from modora.addons.mail.transport import deliver
 from modora.orm import api, fields, models
 from modora.tools.html import html_to_text
+from modora.tools.i18n import direction
 
 KINDS = [
     ("mention", "Mention"),
@@ -156,12 +157,13 @@ class MailInbox(models.Model):
     @api.private
     def _who(self) -> str:
         """The item in a line that tells nothing of its content."""
-        author = self.author_id.name or "Someone"
+        lang = self.user_id.lang
+        author = self.author_id.name or _for(lang, "Someone")
         return {
-            "mention": f"{author} mentioned you",
-            "assignment": f"{author} gave you an activity",
-            "reminder": "Something begins soon",
-        }.get(self.kind, "An activity is due")
+            "mention": _for(lang, "{author} mentioned you", author=author),
+            "assignment": _for(lang, "{author} gave you an activity", author=author),
+            "reminder": _for(lang, "Something begins soon"),
+        }.get(self.kind) or _for(lang, "An activity is due")
 
     @api.private
     def _push_counts(self, user_ids: Iterable[int]) -> None:
@@ -287,7 +289,8 @@ class MailInbox(models.Model):
                 continue
             records = su.browse([item.id for item in items])
             count = len(items)
-            subject = f"{count} new notification{'s' if count != 1 else ''}"
+            subject = (_for(user.lang, "1 new notification") if count == 1
+                       else _for(user.lang, "{count} new notifications", count=count))  # fmt: skip
             deliver(self.env, records._build_email(user, subject))
             records.write({"email_state": "sent"})
             user.digest_date = today
@@ -319,7 +322,7 @@ class MailInbox(models.Model):
         msg["Message-ID"] = email.utils.make_msgid(domain=domain)
         msg.set_content("\n".join(parts_text) or " ")
         msg.add_alternative(
-            f"<!doctype html><html><body><ul>{''.join(parts_html)}</ul></body></html>",
+            f"<!doctype html><html dir='{direction(user.lang)}'><body><ul>{''.join(parts_html)}</ul></body></html>",
             subtype="html",
         )
         return msg

@@ -20,6 +20,7 @@ from collections.abc import Callable, Iterator, Mapping
 from typing import Any
 from urllib.parse import quote
 
+from modora import _
 from modora.addons.ai.tools import (
     _DOMAIN,
     _FIELDS,
@@ -62,7 +63,7 @@ def _target(env: Any, name: Any) -> Any:
     """The model ``name`` for its actions: one of records the user may read, or one without
     records (it has only the methods it lists)."""
     if not isinstance(name, str) or name not in env.registry:
-        raise UserError(f"Unknown model {name!r}.")
+        raise UserError(_("Unknown model {value!r}.", value=name))
     if env[name]._abstract:
         return env[name]
     return _model(env, name)
@@ -75,7 +76,12 @@ def _kept(model: str, method: str = "") -> bool:
 def _ids(arguments: Mapping[str, Any]) -> list[int]:
     ids = list(dict.fromkeys(int(i) for i in arguments.get("ids") or []))
     if len(ids) > MAX_ACTION_RECORDS:
-        raise UserError(f"Run it on at most {MAX_ACTION_RECORDS} records at once.")
+        raise UserError(
+            _(
+                "Run it on at most {MAX_ACTION_RECORDS} records at once.",
+                MAX_ACTION_RECORDS=MAX_ACTION_RECORDS,
+            )
+        )
     return ids
 
 
@@ -116,7 +122,9 @@ def _tree_values(records: Any, trees: list[Any]) -> list[dict[str, Any]]:
     rows = call(records.env, records._name, "read_spec", ids=records.ids,
                 args=[{name: {} for name in sorted(names)}])  # fmt: skip
     if len(rows) < len(records):
-        raise UserError(f"Some of these {records._description} records do not exist.")
+        raise UserError(
+            _("Some of these {records} records do not exist.", records=records._description)
+        )
     return rows
 
 
@@ -250,12 +258,20 @@ def _offer(env: Any, arguments: dict[str, Any]) -> tuple[str, list[int], str, di
     found = offers(env, model, ids)
     if action not in found:
         known = ", ".join(found) or "none"
-        raise UserError(f"{action!r} is not offered for these records. Offered: {known}.")
+        raise UserError(
+            _(
+                "{action!r} is not offered for these records. Offered: {known}.",
+                action=action,
+                known=known,
+            )
+        )
     method = getattr(env.registry[model], action, None)
     if not ids and not getattr(method, "_api_model", False):
         raise UserError(
-            f'Say on which {env[model]._description} records: add "ids": [the record id] beside '
-            '"model" and "action" (not in "arguments").'
+            _(
+                'Say on which {model} records: add "ids": [the record id] beside "model" and "action" (not in "arguments").',
+                model=env[model]._description,
+            )
         )
     return model, ids, action, found[action]
 
@@ -275,7 +291,7 @@ def _run(env: Any, model: str, ids: list[int], action: str, offer: dict[str, Any
         return _opened(env, found, model, ids)
     cls = env.registry[model]
     if given and "arguments" not in offer:
-        raise UserError(f"{action} takes no arguments.")
+        raise UserError(_("{action} takes no arguments.", action=action))
     kwargs = tool_arguments(cls, model, action, given) if "arguments" in offer else {}
     if getattr(getattr(cls, action), "_api_model", False):
         ids = []
@@ -286,7 +302,7 @@ def _run(env: Any, model: str, ids: list[int], action: str, offer: dict[str, Any
 def _open_action(env: Any, arguments: dict[str, Any]) -> Any:
     model, ids, action, offer = _offer(env, arguments)
     if not offer["reads"]:
-        raise UserError(f"{action} may change data: use run_action.")
+        raise UserError(_("{action} may change data: use run_action.", action=action))
     return _run(env, model, ids, action, offer, arguments.get("arguments"))
 
 
@@ -301,7 +317,7 @@ def _preview_action(env: Any, arguments: dict[str, Any]) -> str:
     if "arguments" in offer:  # refused before asking; shown with what is left to its default
         given = tool_arguments(env.registry[model], model, action, given)
     elif given:
-        raise UserError(f"{action} takes no arguments.")
+        raise UserError(_("{action} takes no arguments.", action=action))
     on = _names(env, model, ids)
     lines = [f"{env[model]._description}: {offer['label']}" + (f" — {on}" if on else "")]
     if offer.get("help"):
@@ -367,12 +383,12 @@ def _opened(
 # ---------------------------------------------------------------- dialogs
 def _dialog_model(env: Any, name: Any) -> Any:
     if not isinstance(name, str) or name not in env.registry or not env[name]._transient:
-        raise UserError(f"{name!r} is not a dialog.")
+        raise UserError(_("{value!r} is not a dialog.", value=name))
     if _kept(name) or name in ("sys.settings", "sys.import"):
-        raise AccessError(_KEPT if _kept(name) else "Use the settings and import tools.")
+        raise AccessError(_KEPT if _kept(name) else _("Use the settings and import tools."))
     model = env[name]
     if not model._access_info("create")[0]:
-        raise AccessError(f"You are not allowed to use {model._description}.")
+        raise AccessError(_("You are not allowed to use {model}.", model=model._description))
     return model
 
 
@@ -454,26 +470,30 @@ def _submission(env: Any, arguments: dict[str, Any]) -> tuple[Any, dict[str, Any
     if arguments.get("action"):
         model, ids, action, offer = _offer(env, arguments)
         if not offer["reads"]:
-            raise UserError(f"{action} opens no dialog: use run_action.")
+            raise UserError(_("{action} opens no dialog: use run_action.", action=action))
         answer = call(env, model, action, ids=ids)
         name = answer.get("res_model") if isinstance(answer, dict) else None
         if name not in env.registry or not env[name]._transient:
-            raise UserError(f"{action} opens no dialog.")
+            raise UserError(_("{action} opens no dialog.", action=action))
         context, id_ = answer.get("context") or {}, int(answer.get("res_id") or 0)
     dialog = _dialog_model(env, name)
     check_api_scope(dialog._name, write=True)
     if not isinstance(context, dict):
-        raise UserError("Name the action that opens the dialog, with the model and ids.")
+        raise UserError(_("Name the action that opens the dialog, with the model and ids."))
     names, buttons = _dialog_parts(env, dialog)
     wanted = arguments.get("button") or (buttons[0]["name"] if len(buttons) == 1 else None)
     button = next((b for b in buttons if b.get("name") == wanted), None)
     if button is None:
-        raise UserError(f"Buttons: {', '.join(str(b.get('name')) for b in buttons)}.")
+        raise UserError(
+            _("Buttons: {buttons}.", buttons=", ".join(str(b.get("name")) for b in buttons))
+        )
     given = arguments.get("values") or {}
     given = _values_of(dialog, given) if given else {}
     unknown = sorted(set(given) - set(names))
     if unknown:
-        raise UserError(f"{dialog._description} has no {', '.join(unknown)}.")
+        raise UserError(
+            _("{dialog} has no {unknown}.", dialog=dialog._description, unknown=", ".join(unknown))
+        )
     values = {**_dialog_values(env, dialog, names, context, id_), **given}
     return dialog, values, button, id_, context
 
@@ -506,7 +526,7 @@ def _preview_dialog(env: Any, arguments: dict[str, Any]) -> str:
     missing = [_label(model, n) for n, v in values.items()
                if model._fields[n].required and v in (None, False, "", [])]  # fmt: skip
     if missing:
-        raise UserError(f"Fill in {', '.join(missing)} first.")
+        raise UserError(_("Fill in {missing} first.", missing=", ".join(missing)))
     lines = [f"{model._description}: {button.get('string') or button['name']}"]
     if button.get("confirm") and button["confirm"] is not True:
         lines.append(str(button["confirm"]))
@@ -565,13 +585,13 @@ def _report_url(report: Any, ids: list[int]) -> str:
 def _print_records(env: Any, arguments: dict[str, Any]) -> Any:
     model, ids = _model(env, arguments.get("model"))._name, _ids(arguments)
     if not ids:
-        raise UserError("Give the ids of the records to print.")
+        raise UserError(_("Give the ids of the records to print."))
     _names(env, model, ids, len(ids))  # the user may read them
     reports = _reports(env, model)
     wanted = arguments.get("report")
     found = [r for r in reports if not wanted or wanted in (r["report"], r["name"])]
     if not found:
-        raise UserError(f"{env[model]._description} records have no such report.")
+        raise UserError(_("{model} records have no such report.", model=env[model]._description))
     return {"files": [{"name": r["name"], "url": _report_url(r["report"], ids)} for r in found]}
 
 
@@ -582,7 +602,7 @@ def _export(env: Any, arguments: dict[str, Any]) -> tuple[Any, list[str], str]:
     names = [str(n) for n in arguments.get("fields") or []]
     domain = arguments.get("domain") or []
     if not names:
-        raise UserError("Name the fields to export.")
+        raise UserError(_("Name the fields to export."))
     check_paths(model, [*(n.replace("/", ".").removesuffix(".id") for n in names),
                         *domain_paths(domain)])  # fmt: skip
     ids = [int(i) for i in arguments.get("ids") or []]
@@ -590,7 +610,7 @@ def _export(env: Any, arguments: dict[str, Any]) -> tuple[Any, list[str], str]:
         domain = [("id", "in", ids)]
     kind = arguments.get("format") or "xlsx"
     if kind not in ("xlsx", "csv"):
-        raise UserError("Export to xlsx or csv.")
+        raise UserError(_("Export to xlsx or csv."))
     return model.search(domain, limit=MAX_EXPORT), names, kind
 
 
@@ -612,7 +632,7 @@ def _export_records(env: Any, arguments: dict[str, Any]) -> Any:
 def _preview_export(env: Any, arguments: dict[str, Any]) -> str:
     records, names, kind = _export(env, arguments)
     if not records:
-        raise UserError("There are no such records to export.")
+        raise UserError(_("There are no such records to export."))
     fields_ = ", ".join(_label(records, n) if "/" not in n else n for n in names)
     return f"Make a {kind} file of {len(records)} {records._description} records: {fields_}"
 
@@ -630,12 +650,11 @@ def _import(env: Any, arguments: dict[str, Any]) -> tuple[int, dict[str, Any]]:
 def _import_columns(env: Any, arguments: dict[str, Any], found: dict[str, Any]) -> list[Any]:
     columns = list(arguments.get("fields") or found["mapping"])
     if len(columns) != len(found["headers"]):
-        raise UserError(f"Name a field, or null, for each of the {len(found['headers'])} columns: "
-                        f"{', '.join(found['headers'])}.")  # fmt: skip
+        raise UserError(_("Name a field, or null, for each of the {count} columns: {found}.", count=len(found['headers']), found=', '.join(found['headers'])))  # fmt: skip
     model = env[arguments["model"]]
     check_paths(model, [str(c).partition("/")[0] for c in columns if c and c not in ("id", ".id")])
     if not any(columns):
-        raise UserError("No column matches a field: name the fields.")
+        raise UserError(_("No column matches a field: name the fields."))
     return columns
 
 
@@ -675,7 +694,7 @@ def _preview_import(env: Any, arguments: dict[str, Any]) -> str:
 def _read_messages(env: Any, arguments: dict[str, Any]) -> Any:
     model = _model(env, arguments.get("model"))
     if not hasattr(model, "message_fetch"):
-        raise UserError(f"{model._description} records have no messages.")
+        raise UserError(_("{model} records have no messages.", model=model._description))
     limit = min(max(int(arguments.get("limit") or 20), 1), 100)
     found = call(env, model._name, "message_fetch", ids=[int(arguments["id"])],
                  kwargs={"limit": limit})  # fmt: skip
@@ -737,7 +756,7 @@ def _settings(env: Any) -> dict[str, Any]:
     """The settings Ora may see: ``{name: field}``, without secrets."""
     model = env["sys.settings"]
     if not env.user.has_group("base.group_admin"):
-        raise AccessError("Only administrators change the settings.")
+        raise AccessError(_("Only administrators change the settings."))
     return {field.name: field for field in model._settings_fields()
             if not hidden(field) and not is_secret(field)}  # fmt: skip
 
@@ -756,10 +775,12 @@ def _read_settings(env: Any, arguments: dict[str, Any]) -> Any:
 def _new_settings(env: Any, arguments: dict[str, Any]) -> dict[str, Any]:
     known, values = _settings(env), arguments.get("values")
     if not isinstance(values, dict) or not values:
-        raise UserError("Give the new values by the names read_settings lists.")
+        raise UserError(_("Give the new values by the names read_settings lists."))
     unknown = sorted(set(values) - set(known))
     if unknown:
-        raise UserError(f"No such settings, or left to the user: {', '.join(unknown)}.")
+        raise UserError(
+            _("No such settings, or left to the user: {unknown}.", unknown=", ".join(unknown))
+        )
     return values
 
 

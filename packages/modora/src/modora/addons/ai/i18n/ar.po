@@ -1,0 +1,1107 @@
+# Translations of the ai module (ar).
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: ai VERSION\n"
+"Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
+"Language: ar\n"
+"Plural-Forms: nplurals=6; plural=(n == 0 ? 0 : n == 1 ? 1 : n == 2 ? 2 : n % 100 >= 3 && n % 100 "
+"<= 10 ? 3 : n % 100 >= 11 && n % 100 <= 99 ? 4 : 5);\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Generated-By: Babel 2.19.0\n"
+
+#: field:ai.provider.fake_script
+#, python-brace-format
+msgid ""
+"(Scripted providers) the answers in order: texts, or objects such as {\"tool\": \"search\", "
+"\"arguments\": {...}}. The last answer repeats."
+msgstr ""
+"(للمزوّدين المكتوبين مسبقًا) الإجابات بالترتيب: نصوص، أو كائنات مثل {\"tool\": \"search\", "
+"\"arguments\": {...}}. وتتكرر الإجابة الأخيرة."
+
+#: code:models/chat.py
+msgid "A chat cannot be handed to another user."
+msgstr "لا يمكن تسليم الدردشة إلى مستخدم آخر."
+
+#: field:sys.settings.ai_llm_fast
+msgid "A cheaper model for short tasks: titles, classification, extraction."
+msgstr "نموذج أرخص للمهام القصيرة: العناوين والتصنيف والاستخراج."
+
+#: code:tools.py
+msgid "A rule needs at least one action."
+msgstr "تحتاج القاعدة إلى إجراء واحد على الأقل."
+
+#: model:sys.menu,name:ai.menu_ai view:ai.settings_form_ai
+msgid "AI"
+msgstr "الذكاء الاصطناعي"
+
+#: model:sys.action,name:ai.action_budgets
+msgid "AI budgets"
+msgstr "ميزانيات الذكاء الاصطناعي"
+
+#: model:sys.action,name:ai.action_llms
+msgid "AI models"
+msgstr "نماذج الذكاء الاصطناعي"
+
+#: model:sys.action,name:ai.action_providers
+msgid "AI providers"
+msgstr "مزوّدو الذكاء الاصطناعي"
+
+#: model:sys.action,name:ai.action_runs
+msgid "AI usage"
+msgstr "استخدام الذكاء الاصطناعي"
+
+#: field:ai.provider.new_api_key
+msgid "API key"
+msgstr "مفتاح API"
+
+#: code:tools.py
+#, python-brace-format
+msgid "Action kinds: {RULE_ACTION_KEYS}."
+msgstr "أنواع الإجراءات: {RULE_ACTION_KEYS}."
+
+#: field:ai.budget.active field:ai.llm.active field:ai.provider.active
+msgid "Active"
+msgstr "مفعّل"
+
+#: field:ai.run.tokens
+msgid "All tokens of the run."
+msgstr "كل رموز التشغيل."
+
+#: code:models/provider.py
+#, python-brace-format
+msgid "Already there: {count}."
+msgstr "موجودة من قبل: {count}."
+
+#: field:ai.llm.kind field:ai.provider.kind
+msgid "Anthropic Messages API"
+msgstr "Anthropic Messages API"
+
+#: view:ai.action_form
+msgid "Approve"
+msgstr "موافقة"
+
+#: field:ai.action.state
+msgid "Approved"
+msgstr "تمت الموافقة"
+
+#: field:ai.action.arguments
+msgid "Arguments"
+msgstr "المعاملات"
+
+#: field:sys.settings.ai_llm_agent
+msgid "Assistant model"
+msgstr "نموذج المساعدة"
+
+#: field:sys.settings.ai_ora_name
+msgid "Assistant's name"
+msgstr "اسم المساعدة"
+
+#: code:tools.py
+#, python-brace-format
+msgid "Attachment {attachment_id} has no content."
+msgstr "ليس للمرفق {attachment_id} محتوى."
+
+#: field:ai.provider.base_url
+msgid "Base URL"
+msgstr "العنوان الأساسي"
+
+#: code:models/run.py
+msgid "Budget limits cannot be negative."
+msgstr "لا يمكن أن تكون حدود الميزانية سالبة."
+
+#: model:sys.menu,name:ai.menu_budgets
+msgid "Budgets"
+msgstr "الميزانيات"
+
+#: code:actions.py
+#, python-brace-format
+msgid "Buttons: {buttons}."
+msgstr "الأزرار: {buttons}."
+
+#: field:ai.llm.price_cache_write
+msgid "Cache write price"
+msgstr "سعر الكتابة في الذاكرة المؤقتة"
+
+#: field:ai.run.cache_write_tokens
+msgid "Cache write tokens"
+msgstr "رموز الكتابة في الذاكرة المؤقتة"
+
+#: field:ai.llm.price_cache_read
+msgid "Cached input price"
+msgstr "سعر المدخلات المخزّنة مؤقتًا"
+
+#: field:ai.run.cache_read_tokens
+msgid "Cached input tokens"
+msgstr "رموز المدخلات المخزّنة مؤقتًا"
+
+#: field:ai.action.call_id
+msgid "Call id"
+msgstr "معرّف الاستدعاء"
+
+#: field:ai.run.steps
+msgid "Calls to the model in the run."
+msgstr "استدعاءات النموذج في التشغيل."
+
+#: field:ai.run.outcome
+msgid "Cancelled"
+msgstr "أُلغي"
+
+#: view:ai.llm_form
+msgid "Capabilities"
+msgstr "القدرات"
+
+#: field:ai.action.chat_id field:ai.chat.message.chat_id field:ai.run.chat_id
+msgid "Chat"
+msgstr "دردشة"
+
+#: model:sys.menu,name:ai.menu_chats
+msgid "Chats"
+msgstr "الدردشات"
+
+#: field:sys.settings.ai_chat_retention_days
+msgid "Chats untouched for this long are deleted (empty: kept)."
+msgstr "تُحذف الدردشات التي لم تُمس طوال هذه المدة (فارغ: تُحفظ)."
+
+#: model:sys.action,name:ai.action_chats
+msgid "Chats with Ora"
+msgstr "الدردشات مع أورا"
+
+#: field:ai.document.checksum
+msgid "Checksum"
+msgstr "المجموع الاختباري"
+
+#: code:models/extract.py
+msgid "Choose the user Ora runs as."
+msgstr "اختر المستخدم الذي تعمل أورا باسمه."
+
+#: field:sys.automation_action.ai_task
+msgid "Classify into a field"
+msgstr "التصنيف في حقل"
+
+#: code:models/extract.py
+msgid "Classify into a selection or boolean field."
+msgstr "صنّف في حقل اختيار أو حقل نعم/لا."
+
+#: code:models/extract.py
+msgid "Classify into exactly one field."
+msgstr "صنّف في حقل واحد بالضبط."
+
+#: field:sys.automation_action.ai_targets
+msgid ""
+"Classify: one selection or boolean field. Fill: comma-separated fields. Summarise: a text field, "
+"or empty to post the summary as a note."
+msgstr ""
+"التصنيف: حقل اختيار أو نعم/لا واحد. الملء: حقول تفصل بينها فواصل. التلخيص: حقل نص، أو فارغ لنشر "
+"الملخص كملاحظة."
+
+#: field:sys.automation_action.ai_sources
+msgid "Comma-separated fields Ora reads, e.g. subject, body. Empty: the record's name."
+msgstr "حقول تقرؤها أورا، تفصل بينها فواصل، مثل subject, body. فارغ: اسم السجل."
+
+#: field:ai.llm.company_ids
+msgid "Companies"
+msgstr "الشركات"
+
+#: field:ai.budget.company_id field:ai.chat.company_id field:ai.provider.company_id
+#: field:ai.run.company_id
+msgid "Company"
+msgstr "الشركة"
+
+#: model:sys.menu,name:ai.menu_config
+msgid "Configuration"
+msgstr "الإعدادات والتهيئة"
+
+#: code:models/provider.py
+#, python-brace-format
+msgid ""
+"Connected: {name} lists {count} chat models. Load models to add them, then test again to ask the "
+"first one."
+msgstr ""
+"تم الاتصال: لدى {name} من نماذج المحادثة {count}. حمّل النماذج لإضافتها، ثم اختبر مجددًا لسؤال "
+"أولها."
+
+#: field:ai.chat.message.content
+msgid "Content"
+msgstr "المحتوى"
+
+#: field:ai.chat.context
+msgid "Context"
+msgstr "السياق"
+
+#: field:ai.llm.context_window
+msgid "Context window (tokens)"
+msgstr "نافذة السياق (رموز)"
+
+#: field:ai.budget.max_cost field:ai.run.cost
+msgid "Cost (USD)"
+msgstr "التكلفة (دولار أمريكي)"
+
+#: code:controllers/mcp.py
+msgid "Cross-origin requests to /mcp are not allowed."
+msgstr "لا يُسمح بالطلبات من مواقع أخرى إلى /mcp."
+
+#: field:ai.run.date
+msgid "Date"
+msgstr "التاريخ"
+
+#: field:ai.action.date_done
+msgid "Decided on"
+msgstr "تاريخ القرار"
+
+#: view:ai.action_form
+msgid "Decline"
+msgstr "رفض"
+
+#: field:ai.action.state
+msgid "Declined"
+msgstr "تم الرفض"
+
+#: code:models/extract.py
+msgid "Describe one record's answer as a JSON Schema object."
+msgstr "صِف إجابة سجل واحد ككائن JSON Schema."
+
+#: field:ai.action.state field:ai.run.outcome
+msgid "Done"
+msgstr "تم"
+
+#: field:ai.run.duration
+msgid "Duration (s)"
+msgstr "المدة (ث)"
+
+#: field:ai.run.tool_calls
+msgid "Each tool called: its name, arguments and result."
+msgstr "كل أداة استُدعيت: اسمها ومعاملاتها ونتيجتها."
+
+#: field:ai.run.user_id
+msgid "Empty once the user is removed; the usage still counts."
+msgstr "فارغ بعد إزالة المستخدم؛ ويبقى الاستخدام محسوبًا."
+
+#: field:ai.provider.company_id
+msgid "Empty: every company may use the provider."
+msgstr "فارغ: يحق لكل الشركات استخدام المزوّد."
+
+#: field:ai.budget.user_id
+msgid "Empty: the budget covers every user of the company together."
+msgstr "فارغ: تشمل الميزانية كل مستخدمي الشركة معًا."
+
+#: field:ai.chat.llm_id
+msgid "Empty: the default model of the assistant."
+msgstr "فارغ: النموذج الافتراضي للمساعدة."
+
+#: field:ai.llm.provider_id
+msgid "Empty: the first active provider of the same protocol for the company."
+msgstr "فارغ: أول مزوّد مفعّل للشركة بالبروتوكول نفسه."
+
+#: field:ai.run.error
+msgid "Error"
+msgstr "الخطأ"
+
+#: field:sys.settings.ai_everyone
+msgid "Every user may ask Ora"
+msgstr "يحق لكل مستخدم أن يسأل أورا"
+
+#: code:actions.py
+msgid "Export to xlsx or csv."
+msgstr "صدّر إلى xlsx أو csv."
+
+#: field:ai.action.state field:ai.run.outcome view:ai.run_search
+msgid "Failed"
+msgstr "فشل"
+
+#: code:tools.py
+#, python-brace-format
+msgid "Field types: {FIELD_TYPES}."
+msgstr "أنواع الحقول: {FIELD_TYPES}."
+
+#: field:sys.automation_action.ai_targets
+msgid "Fields to fill"
+msgstr "الحقول المراد ملؤها"
+
+#: field:ai.chat.message.attachment_ids
+msgid "Files"
+msgstr "الملفات"
+
+#: field:ai.chat.message.attachment_ids
+msgid "Files sent with a question."
+msgstr "الملفات المرسلة مع سؤال."
+
+#: field:sys.automation_action.ai_task
+msgid "Fill fields"
+msgstr "ملء الحقول"
+
+#: code:actions.py
+#, python-brace-format
+msgid "Fill in {missing} first."
+msgstr "املأ {missing} أولًا."
+
+#: code:actions.py
+msgid "Give the ids of the records to print."
+msgstr "أدخل معرّفات السجلات المراد طباعتها."
+
+#: code:tools.py
+msgid "Give the new values by field name."
+msgstr "أدخل القيم الجديدة بأسماء الحقول."
+
+#: code:actions.py
+msgid "Give the new values by the names read_settings lists."
+msgstr "أدخل القيم الجديدة بالأسماء التي تسردها read_settings."
+
+#: field:ai.llm.kind field:ai.provider.kind
+msgid "Google Gemini API"
+msgstr "Google Gemini API"
+
+#: code:tools.py
+msgid "Group by at least one field."
+msgstr "اجمع حسب حقل واحد على الأقل."
+
+#: field:ai.llm.supports_images
+msgid "Images"
+msgstr "الصور"
+
+#: field:ai.llm.price_input
+msgid "Input price"
+msgstr "سعر المدخلات"
+
+#: field:ai.run.input_tokens
+msgid "Input tokens"
+msgstr "رموز المدخلات"
+
+#: field:sys.automation_action.ai_prompt
+msgid "Instructions"
+msgstr "التعليمات"
+
+#: code:tools.py
+#, python-brace-format
+msgid "Invalid arguments: {exc}"
+msgstr "معاملات غير صالحة: {exc}"
+
+#: field:sys.settings.ai_chat_retention_days
+msgid "Keep chats (days)"
+msgstr "الاحتفاظ بالدردشات (أيام)"
+
+#: field:sys.settings.ai_run_retention_days
+msgid "Keep usage (days)"
+msgstr "الاحتفاظ بالاستخدام (أيام)"
+
+#: field:ai.provider.key_env
+msgid "Key from environment"
+msgstr "المفتاح من البيئة"
+
+#: field:ai.provider.has_key
+msgid "Key set"
+msgstr "المفتاح معيَّن"
+
+#: field:ai.provider.last_test
+msgid "Last check"
+msgstr "آخر فحص"
+
+#: field:ai.chat.last_date
+msgid "Last message"
+msgstr "آخر رسالة"
+
+#: field:ai.provider.base_url
+msgid ""
+"Leave empty for the vendor's API; set it for a compatible server of your own (e.g. "
+"http://localhost:8080/v1)."
+msgstr "اتركه فارغًا لاستخدام API المزوّد؛ وعيّنه لخادم متوافق خاص بك (مثل http://localhost:8080/v1)."
+
+#: code:models/provider.py
+#, python-brace-format
+msgid "Left out, not chat models: {count}."
+msgstr "استُبعدت لأنها ليست نماذج محادثة: {count}."
+
+#: code:models/provider.py
+#, python-brace-format
+msgid "Linked to the catalogue: {count}."
+msgstr "رُبطت بالفهرس: {count}."
+
+#: code:models/provider.py
+#, python-brace-format
+msgid "Listed by {name} on {date}: set its prices, and check its capabilities."
+msgstr "أدرجه {name} في {date}: حدّد أسعاره وراجع إمكاناته."
+
+#: view:ai.provider_form
+msgid "Load models"
+msgstr "تحميل النماذج"
+
+#: code:models/provider.py
+#, python-brace-format
+msgid "Loading the models failed: {error}"
+msgstr "فشل تحميل النماذج: {error}"
+
+#: field:ai.llm.max_output
+msgid "Longest answer (tokens)"
+msgstr "أطول إجابة (رموز)"
+
+#: field:ai.chat.message_ids
+msgid "Messages"
+msgstr "الرسائل"
+
+#: field:ai.document.mimetype
+msgid "Mimetype"
+msgstr "نوع المحتوى"
+
+#: field:ai.chat.llm_id field:ai.run.llm_id
+msgid "Model"
+msgstr "النموذج"
+
+#: field:ai.llm.model_id
+msgid "Model id"
+msgstr "معرّف النموذج"
+
+#: field:ai.provider.llm_ids model:sys.menu,name:ai.menu_llms
+msgid "Models"
+msgstr "النماذج"
+
+#: field:ai.budget.max_cost
+msgid "Most US dollars in the period (0: no limit)."
+msgstr "أقصى مبلغ بالدولار الأمريكي في الفترة (0: بلا حد)."
+
+#: field:ai.budget.max_tokens
+msgid "Most tokens in the period (0: no limit)."
+msgstr "أقصى عدد للرموز في الفترة (0: بلا حد)."
+
+#: field:ai.budget.name field:ai.chat.name field:ai.llm.name field:ai.provider.name
+msgid "Name"
+msgstr "الاسم"
+
+#: code:actions.py
+#, python-brace-format
+msgid "Name a field, or null, for each of the {count} columns: {found}."
+msgstr "اذكر حقلًا، أو null، لكل من الأعمدة وعددها {count}: {found}."
+
+#: code:actions.py
+msgid "Name the action that opens the dialog, with the model and ids."
+msgstr "اذكر الإجراء الذي يفتح مربع الحوار، مع النموذج والمعرّفات."
+
+#: code:models/extract.py
+msgid "Name the fields Ora fills."
+msgstr "اذكر الحقول التي تملؤها أورا."
+
+#: code:actions.py
+msgid "Name the fields to export."
+msgstr "اذكر الحقول المراد تصديرها."
+
+#: field:ai.provider.new_api_key
+msgid "Never shown again once saved; leave empty to keep the current key."
+msgstr "لا يظهر مرة أخرى بعد حفظه؛ اتركه فارغًا للإبقاء على المفتاح الحالي."
+
+#: code:models/provider.py
+#, python-brace-format
+msgid "New models: {count}."
+msgstr "نماذج جديدة: {count}."
+
+#: code:models/llm.py
+#, python-brace-format
+msgid "No active AI provider runs {llm}."
+msgstr "لا يشغّل أي مزوّد ذكاء اصطناعي مفعّل {llm}."
+
+#: code:actions.py
+msgid "No column matches a field: name the fields."
+msgstr "لا يطابق أي عمود حقلًا: اذكر الحقول."
+
+#: code:actions.py
+#, python-brace-format
+msgid "No such settings, or left to the user: {unknown}."
+msgstr "لا توجد إعدادات كهذه، أو هي متروكة للمستخدم: {unknown}."
+
+#: field:ai.llm.note
+msgid "Note"
+msgstr "ملاحظة"
+
+#: field:sys.settings.ai_everyone
+msgid "Off: only members of AI / User do."
+msgstr "معطّل: لأعضاء مجموعة الذكاء الاصطناعي / مستخدم فقط."
+
+#: code:tools.py
+msgid "Only administrators add custom fields."
+msgstr "يضيف المسؤولون وحدهم الحقول المخصصة."
+
+#: code:actions.py
+msgid "Only administrators change the settings."
+msgstr "يغيّر المسؤولون وحدهم الإعدادات."
+
+#: code:tools.py
+msgid "Only administrators make automation rules."
+msgstr "ينشئ المسؤولون وحدهم قواعد الأتمتة."
+
+#: code:tools.py
+msgid "Only administrators share saved searches."
+msgstr "يشارك المسؤولون وحدهم عمليات البحث المحفوظة."
+
+#: code:models/action.py
+msgid "Only the user Ora works for decides its actions."
+msgstr "لا يقرر إجراءات أورا إلا المستخدم الذي تعمل له."
+
+#: field:ai.llm.kind field:ai.provider.kind
+msgid "OpenAI-compatible (chat completions)"
+msgstr "متوافق مع OpenAI (chat completions)"
+
+#: field:ai.chat.message.role
+msgid "Ora"
+msgstr "أورا"
+
+#: code:models/extract.py
+#, python-brace-format
+msgid "Ora cannot fill {type} fields such as {value}."
+msgstr "لا تستطيع أورا ملء حقول {type} مثل {value}."
+
+#: code:models/extract.py
+#, python-brace-format
+msgid "Ora gave no valid answer for {count} record(s):"
+msgstr "لم تقدّم Ora إجابة صالحة لعدد من السجلات ({count}):"
+
+#: code:models/llm.py
+msgid "Ora is not set up yet: an administrator adds an AI provider and a model in Settings."
+msgstr "لم تُعَدّ أورا بعد: يضيف المسؤول مزوّد ذكاء اصطناعي ونموذجًا في الإعدادات."
+
+#: code:models/chat.py
+msgid "Ora is still answering in this chat."
+msgstr "ما زالت أورا تجيب في هذه الدردشة."
+
+#: field:sys.automation_action.ai_user_id
+msgid "Ora reads and writes with this user's rights, within the user's AI budget."
+msgstr "تقرأ أورا وتكتب بصلاحيات هذا المستخدم وضمن ميزانيته للذكاء الاصطناعي."
+
+#: code:models/extract.py
+#, python-brace-format
+msgid "Ora stopped with {left} record(s) left: {reason}"
+msgstr "توقفت Ora وبقي من السجلات {left}: {reason}"
+
+#: code:models/extract.py
+#, python-brace-format
+msgid "Ora: {name} may read none of these records."
+msgstr "Ora: لا يحق لـ {name} قراءة أي من هذه السجلات."
+
+#: field:ai.run.outcome
+msgid "Outcome"
+msgstr "النتيجة النهائية"
+
+#: field:ai.llm.price_output
+msgid "Output price"
+msgstr "سعر المخرجات"
+
+#: field:ai.run.output_tokens
+msgid "Output tokens"
+msgstr "رموز المخرجات"
+
+#: field:ai.llm.supports_pdf
+msgid "PDF documents"
+msgstr "مستندات PDF"
+
+#: field:ai.chat.message.parts
+msgid "Parts"
+msgstr "الأجزاء"
+
+#: field:ai.budget.period
+msgid "Per day"
+msgstr "في اليوم"
+
+#: field:ai.budget.period
+msgid "Per month"
+msgstr "في الشهر"
+
+#: field:ai.budget.period
+msgid "Period"
+msgstr "الفترة"
+
+#: field:ai.llm.supports_prompt_caching
+msgid "Prompt caching"
+msgstr "تخزين التعليمات مؤقتًا"
+
+#: field:ai.llm.kind field:ai.provider.kind
+msgid "Protocol"
+msgstr "البروتوكول"
+
+#: field:ai.llm.provider_id
+msgid "Provider"
+msgstr "المزوّد"
+
+#: model:sys.menu,name:ai.menu_providers
+msgid "Providers"
+msgstr "المزوّدون"
+
+#: field:ai.run.purpose
+msgid "Purpose"
+msgstr "الغرض"
+
+#: code:models/chat.py
+#, python-brace-format
+msgid "Questions are limited to {MAX_TEXT:,} characters."
+msgstr "الأسئلة محدودة بـ {MAX_TEXT:,} حرف."
+
+#: field:sys.settings.ai_llm_fast
+msgid "Quick tasks model"
+msgstr "نموذج المهام السريعة"
+
+#: field:sys.automation_action.ai_sources
+msgid "Read fields"
+msgstr "حقول القراءة"
+
+#: field:ai.chat.res_id
+msgid "Record ID"
+msgstr "معرّف السجل"
+
+#: field:ai.chat.res_model
+msgid "Record model"
+msgstr "نموذج السجل"
+
+#: field:sys.automation_action.ai_batch_size
+msgid "Records per request"
+msgstr "السجلات في كل طلب"
+
+#: field:ai.action.result
+msgid "Result"
+msgstr "النتيجة"
+
+#: field:ai.chat.message.role
+msgid "Role"
+msgstr "الدور"
+
+#: field:ai.action.run_id field:ai.chat.message.run_id
+msgid "Run"
+msgstr "التشغيل"
+
+#: field:sys.automation_action.ai_user_id
+msgid "Run as"
+msgstr "التشغيل باسم"
+
+#: code:actions.py
+#, python-brace-format
+msgid "Run it on at most {MAX_ACTION_RECORDS} records at once."
+msgstr "شغّله على {MAX_ACTION_RECORDS} سجل على الأكثر في المرة الواحدة."
+
+#: field:ai.run.outcome
+msgid "Running"
+msgstr "قيد التشغيل"
+
+#: field:sys.settings.ai_run_retention_days
+msgid "Runs older than this are deleted (default 400)."
+msgstr "تُحذف عمليات التشغيل الأقدم من ذلك (الافتراضي 400)."
+
+#: field:ai.document.checksum
+msgid "SHA-256 of the content."
+msgstr "بصمة SHA-256 للمحتوى."
+
+#: code:actions.py
+#, python-brace-format
+msgid ""
+"Say on which {model} records: add \"ids\": [the record id] beside \"model\" and \"action\" (not "
+"in \"arguments\")."
+msgstr ""
+"حدّد أي سجلات {model}: أضف \"ids\": [معرّف السجل] بجانب \"model\" و\"action\" (لا داخل "
+"\"arguments\")."
+
+#: field:ai.provider.fake_script
+msgid "Script"
+msgstr "نص برمجي"
+
+#: field:ai.llm.kind field:ai.provider.kind
+msgid "Scripted (tests and demos)"
+msgstr "مكتوب مسبقًا (للاختبارات والعروض)"
+
+#: code:models/extract.py
+msgid "Send 1 to 200 records per request."
+msgstr "أرسل من 1 إلى 200 سجل في كل طلب."
+
+#: field:ai.llm.sequence field:ai.provider.sequence
+msgid "Sequence"
+msgstr "التسلسل"
+
+#: code:actions.py
+#, python-brace-format
+msgid "Some of these {records} records do not exist."
+msgstr "بعض سجلات {records} هذه غير موجود."
+
+#: code:models/action.py
+msgid "Something waits for your approval"
+msgstr "شيء ما ينتظر موافقتك"
+
+#: field:ai.action.state
+msgid "State"
+msgstr "الحالة"
+
+#: field:ai.run.steps
+msgid "Steps"
+msgstr "الخطوات"
+
+#: field:ai.run.outcome
+msgid "Stopped at a limit"
+msgstr "توقف عند حد"
+
+#: field:ai.provider.api_key
+msgid "Stored API key"
+msgstr "مفتاح API المحفوظ"
+
+#: field:ai.llm.supports_structured_output
+msgid "Structured output"
+msgstr "مخرجات منظَّمة"
+
+#: field:sys.automation_action.ai_task
+msgid "Summarise"
+msgstr "تلخيص"
+
+#: field:ai.action.summary
+msgid "Summary"
+msgstr "الملخص"
+
+#: field:sys.automation_action.ai_task
+msgid "Task"
+msgstr "المهمة"
+
+#: view:ai.provider_form
+msgid "Test"
+msgstr "اختبار"
+
+#: field:ai.document.text
+msgid "Text"
+msgstr "نص"
+
+#: code:models/provider.py
+#, python-brace-format
+msgid "The AI provider {provider} has no API key."
+msgstr "ليس لمزوّد الذكاء الاصطناعي {provider} مفتاح API."
+
+#: code:models/provider.py
+#, python-brace-format
+msgid ""
+"The API key{of} has {kind} at character {position}: it looks like more than the key was pasted. "
+"Paste only the key again."
+msgstr ""
+"في مفتاح API{of} {kind} في الموضع {position}: يبدو أنه لُصق أكثر من المفتاح. الصق المفتاح وحده "
+"مرة أخرى."
+
+#: field:ai.llm.company_ids
+msgid "The companies whose users Ora may run on this model (empty: every company)."
+msgstr "الشركات التي يحق لأورا العمل بهذا النموذج لمستخدميها (فارغ: كل الشركات)."
+
+#: field:ai.action.summary
+msgid "The exact change, as shown to the user."
+msgstr "التغيير بالضبط كما عُرض على المستخدم."
+
+#: field:ai.chat.message.parts
+msgid "The full message (tool calls, results, documents) for replay."
+msgstr "الرسالة الكاملة (استدعاءات الأدوات والنتائج والمستندات) لإعادة التشغيل."
+
+#: code:models/provider.py
+#, python-brace-format
+msgid "The key's environment variable must start with {KEY_ENV_PREFIX}."
+msgstr "يجب أن يبدأ متغير البيئة للمفتاح بـ {KEY_ENV_PREFIX}."
+
+#: field:sys.settings.ai_llm_agent
+msgid "The model of conversations and agent work."
+msgstr "النموذج المستخدم للمحادثات وأعمال الوكيل."
+
+#: field:ai.action.call_id
+msgid "The model's id of the tool call."
+msgstr "معرّف استدعاء الأداة لدى النموذج."
+
+#: field:ai.llm.model_id
+msgid "The model's name in the provider's API."
+msgstr "اسم النموذج في API المزوّد."
+
+#: field:ai.provider.key_env
+msgid ""
+"The name of a server environment variable holding the key (it must start with MODORA_AI_); used "
+"when no key is stored."
+msgstr ""
+"اسم متغير بيئة على الخادم يحمل المفتاح (يجب أن يبدأ بـ MODORA_AI_)؛ يُستخدم عندما لا يكون هناك "
+"مفتاح محفوظ."
+
+#: field:sys.settings.ai_ora_name
+msgid "The name users see (default Ora)."
+msgstr "الاسم الذي يراه المستخدمون (الافتراضي أورا)."
+
+#: field:ai.chat.res_model
+msgid "The record whose chatter asked @Ora."
+msgstr "السجل الذي سُئلت @Ora في مناقشته."
+
+#: code:agent.py
+msgid "The run has no chat."
+msgstr "ليست للتشغيل دردشة."
+
+#: code:tools.py
+#, python-brace-format
+msgid "The web client has no screen for {model}."
+msgstr "ليست لدى واجهة الويب شاشة لـ {model}."
+
+#: code:actions.py
+msgid "There are no such records to export."
+msgstr "لا توجد سجلات كهذه لتصديرها."
+
+#: code:controllers/mcp.py
+#, python-brace-format
+msgid "This API key may only read: {tool} changes data."
+msgstr "مفتاح API هذا للقراءة فقط: {tool} يغيّر البيانات."
+
+#: code:controllers/mcp.py
+msgid "This API key's user may not use the assistant."
+msgstr "لا يحق لمستخدم مفتاح API هذا استخدام المساعدة."
+
+#: code:models/provider.py
+msgid "This provider is busy: a save of it is still running. Try again in a moment."
+msgstr "هذا المزوّد مشغول: ما زال حفظه جاريًا. حاول مرة أخرى بعد قليل."
+
+#: field:ai.provider.timeout
+msgid "Timeout (seconds)"
+msgstr "المهلة (بالثواني)"
+
+#: field:ai.budget.max_tokens field:ai.run.tokens
+msgid "Tokens"
+msgstr "الرموز"
+
+#: field:ai.action.tool
+msgid "Tool"
+msgstr "الأداة"
+
+#: field:ai.run.tool_calls
+msgid "Tool calls"
+msgstr "استدعاءات الأدوات"
+
+#: field:ai.chat.message.role
+msgid "Tool results"
+msgstr "نتائج الأدوات"
+
+#: field:ai.llm.supports_tools
+msgid "Tools"
+msgstr "الأدوات"
+
+#: code:tools.py
+#, python-brace-format
+msgid "Triggers: {TRIGGERS}."
+msgstr "المشغّلات: {TRIGGERS}."
+
+#: field:ai.llm.price_cache_read
+msgid "US dollars per million tokens read from the cache."
+msgstr "بالدولار الأمريكي لكل مليون رمز يُقرأ من الذاكرة المؤقتة."
+
+#: field:ai.llm.price_cache_write
+msgid "US dollars per million tokens written to the cache."
+msgstr "بالدولار الأمريكي لكل مليون رمز يُكتب في الذاكرة المؤقتة."
+
+#: field:ai.llm.price_input field:ai.llm.price_output
+msgid "US dollars per million tokens."
+msgstr "بالدولار الأمريكي لكل مليون رمز."
+
+#: view:ai.provider_form
+msgid "Unchanged when empty"
+msgstr "لا يتغيّر إن تُرك فارغًا"
+
+#: code:models/provider.py
+#, python-brace-format
+msgid "Unknown AI protocol {kind!r}."
+msgstr "بروتوكول ذكاء اصطناعي غير معروف {kind!r}."
+
+#: code:tools.py
+#, python-brace-format
+msgid "Unknown arguments: {unknown}. Arguments: {known}."
+msgstr "معاملات غير معروفة: {unknown}. المعاملات: {known}."
+
+#: code:controllers/mcp.py
+#, python-brace-format
+msgid "Unknown model {model!r}."
+msgstr "نموذج غير معروف {model!r}."
+
+#: code:actions.py code:tools.py
+#, python-brace-format
+msgid "Unknown model {value!r}."
+msgstr "نموذج غير معروف {value!r}."
+
+#: model:sys.menu,name:ai.menu_runs
+msgid "Usage"
+msgstr "الاستخدام"
+
+#: code:actions.py
+msgid "Use the settings and import tools."
+msgstr "استخدم أدوات الإعدادات والاستيراد."
+
+#: field:ai.action.user_id field:ai.budget.user_id field:ai.chat.message.role field:ai.chat.user_id
+#: field:ai.run.user_id
+msgid "User"
+msgstr "المستخدم"
+
+#: field:ai.action.state field:ai.run.outcome
+msgid "Waiting for approval"
+msgstr "بانتظار الموافقة"
+
+#: field:sys.automation_action.ai_prompt
+msgid "What Ora should do, in your words."
+msgstr "ما على أورا فعله، بكلماتك."
+
+#: code:models/action.py
+msgid "What Ora wants you to approve"
+msgstr "ما تريد Ora موافقتك عليه"
+
+#: field:ai.run.purpose
+msgid "What the run was for: agent, fast, test, automation, …"
+msgstr "الغرض من التشغيل: agent، fast، test، automation، …"
+
+#: field:ai.chat.context
+msgid "What the user had open: action, model and record ids."
+msgstr "ما كان مفتوحًا لدى المستخدم: الإجراء والنموذج ومعرّفات السجلات."
+
+#: field:ai.llm.note
+msgid "Where the figures come from, and when they were checked."
+msgstr "مصدر الأرقام ومتى رُوجعت."
+
+#: code:models/chat.py
+msgid "Write a question first."
+msgstr "اكتب سؤالًا أولًا."
+
+#: code:tools.py
+#, python-brace-format
+msgid "You are not allowed to change {model} records."
+msgstr "لا يُسمح لك بتغيير سجلات {model}."
+
+#: code:tools.py
+#, python-brace-format
+msgid "You are not allowed to create {model} records."
+msgstr "لا يُسمح لك بإنشاء سجلات {model}."
+
+#: code:tools.py
+#, python-brace-format
+msgid "You are not allowed to delete {model} records."
+msgstr "لا يُسمح لك بحذف سجلات {model}."
+
+#: code:tools.py
+#, python-brace-format
+msgid "You are not allowed to read {model} records."
+msgstr "لا يُسمح لك بقراءة سجلات {model}."
+
+#: code:actions.py
+#, python-brace-format
+msgid "You are not allowed to use {model}."
+msgstr "لا يُسمح لك باستخدام {model}."
+
+#: code:models/chat.py
+msgid "You may not use the assistant."
+msgstr "لا يحق لك استخدام المساعدة."
+
+#: code:actions.py
+#, python-brace-format
+msgid "{action!r} is not offered for these records. Offered: {known}."
+msgstr "{action!r} غير معروض لهذه السجلات. المعروض: {known}."
+
+#: code:actions.py
+#, python-brace-format
+msgid "{action} may change data: use run_action."
+msgstr "قد يغيّر {action} البيانات: استخدم run_action."
+
+#: code:actions.py
+#, python-brace-format
+msgid "{action} opens no dialog."
+msgstr "لا يفتح {action} مربع حوار."
+
+#: code:actions.py
+#, python-brace-format
+msgid "{action} opens no dialog: use run_action."
+msgstr "لا يفتح {action} مربع حوار: استخدم run_action."
+
+#: code:actions.py
+#, python-brace-format
+msgid "{action} takes no arguments."
+msgstr "لا يقبل {action} أي معاملات."
+
+#: code:tools.py
+#, python-brace-format
+msgid "{current} has no field {value!r}."
+msgstr "لا يحتوي {current} على الحقل {value!r}."
+
+#: code:tools.py
+#, python-brace-format
+msgid "{current}.{value} is not available to the assistant."
+msgstr "{current}.{value} غير متاح للمساعدة."
+
+#: code:actions.py
+#, python-brace-format
+msgid "{dialog} has no {unknown}."
+msgstr "لا يحتوي {dialog} على {unknown}."
+
+#: code:models/extract.py
+#, python-brace-format
+msgid "{model_name} records have no notes: name a text field."
+msgstr "ليست لسجلات {model_name} ملاحظات: اذكر حقل نص."
+
+#: code:models/extract.py
+#, python-brace-format
+msgid "{model} has no field {value!r}."
+msgstr "لا يحتوي {model} على الحقل {value!r}."
+
+#: code:actions.py
+#, python-brace-format
+msgid "{model} records have no messages."
+msgstr "ليست لسجلات {model} رسائل."
+
+#: code:actions.py
+#, python-brace-format
+msgid "{model} records have no such report."
+msgstr "ليس لسجلات {model} هذا التقرير."
+
+#: code:tools.py
+#, python-brace-format
+msgid "{model} records take no custom fields."
+msgstr "لا تقبل سجلات {model} حقولًا مخصصة."
+
+#: code:tools.py
+#, python-brace-format
+msgid "{model} {record_id} does not exist."
+msgstr "{model} {record_id} غير موجود."
+
+#: code:models/action.py
+#, python-brace-format
+msgid "{name} waits for your approval"
+msgstr "{name} بانتظار موافقتك"
+
+#: code:models/llm.py
+#, python-brace-format
+msgid "{sudo} is not one of the models {company} lets Ora use."
+msgstr "{sudo} ليس من النماذج التي تسمح {company} لأورا باستخدامها."
+
+#: code:actions.py
+#, python-brace-format
+msgid "{value!r} is not a dialog."
+msgstr "{value!r} ليس مربع حوار."
+
+#: code:tools.py
+#, python-brace-format
+msgid "{value} holds no records."
+msgstr "لا يحتوي {value} على سجلات."
+
+#: code:models/extract.py
+#, python-brace-format
+msgid "{value} is computed: Ora cannot fill it."
+msgstr "{value} محسوب: لا تستطيع أورا ملأه."
+
+#: code:tools.py
+#, python-brace-format
+msgid "{value}: give the file as base64 text or {{\"attachment_id\": id}}."
+msgstr "{value}: أدخل الملف كنص base64 أو {{\"attachment_id\": id}}."
+
+#: code:tools.py
+#, python-brace-format
+msgid "{value}: not valid base64 content."
+msgstr "{value}: محتوى base64 غير صالح."
+
+#: code:tools.py
+#, python-brace-format
+msgid ""
+"{value}: this is a {width}x{height} px placeholder, not a real image. You cannot draw or download"
+" pictures: tell the user so, and offer to set it from a file attached to the record or the chat "
+"({{\"attachment_id\": id}})."
+msgstr ""
+"{value}: هذه صورة بديلة بحجم {width}x{height} بكسل، وليست صورة حقيقية. لا يمكنك رسم الصور أو "
+"تنزيلها: أخبر المستخدم بذلك، واعرض تعيينها من ملف مرفق بالسجل أو الدردشة ({{\"attachment_id\": "
+"id}})."
+
+#: code:models/run.py
+#, python-brace-format
+msgid ""
+"{whose} AI budget for {period} is used up ({used}). Ask an AI manager to raise it, or try again "
+"{period2}."
+msgstr ""
+"{whose}: استُنفدت ميزانية الذكاء الاصطناعي لـ {period} ({used}). اطلب من مدير الذكاء الاصطناعي "
+"رفعها، أو حاول مرة أخرى {period2}."
+

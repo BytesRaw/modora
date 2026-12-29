@@ -30,7 +30,7 @@ function make(name: string, paths: ReactNode, filled = false) {
       </svg>
     );
   }
-  Icon.displayName = `${name}Icon`;
+  Icon.displayName = `${name}Icon`; // not shown
   return Icon;
 }
 

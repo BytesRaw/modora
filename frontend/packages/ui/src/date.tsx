@@ -7,6 +7,7 @@
  * The calendar is a grid: the arrow keys move by a day or a week, Page Up and Page Down by a
  * month (with Shift by a year), Home and End to the start and end of the week, Enter picks. */
 
+import { lineKey, locale as pageLocale, t } from "@modora/i18n";
 import * as RadixPopover from "@radix-ui/react-popover";
 import { type KeyboardEvent, useEffect, useId, useMemo, useRef, useState } from "react";
 import { cx } from "./cx";
@@ -42,9 +43,9 @@ export function addMonths(day: string, n: number): string {
 }
 
 /** The first day of the week in a locale (0 Sunday … 6 Saturday). */
-export function firstWeekday(locale?: string): number {
+export function firstWeekday(locale = pageLocale()): number {
   try {
-    const info = new Intl.Locale(locale ?? navigator.language) as Intl.Locale & {
+    const info = new Intl.Locale(locale) as Intl.Locale & {
       weekInfo?: { firstDay: number };
       getWeekInfo?: () => { firstDay: number };
     };
@@ -53,17 +54,17 @@ export function firstWeekday(locale?: string): number {
   } catch {
     // an unknown locale: below
   }
-  return /^en-(US|CA)|^ja|^ko|^zh-TW|^he|^pt-BR/.test(locale ?? (typeof navigator !== "undefined" ? navigator.language : "")) ? 0 : 1;
+  return /^en-(US|CA)|^ja|^ko|^zh-TW|^he|^pt-BR/.test(locale) ? 0 : 1;
 }
 
 /** Format a day for reading: "Dec 15, 2026" in English. */
-export function formatDay(day: string | null, locale?: string, style: "medium" | "long" = "medium"): string {
+export function formatDay(day: string | null, locale = pageLocale(), style: "medium" | "long" = "medium"): string {
   if (!day) return "";
   return new Intl.DateTimeFormat(locale, { dateStyle: style }).format(fromDay(day));
 }
 
 /** The order of day, month and year in the locale's short dates (`dmy`, `mdy`, `ymd`). */
-function dateOrder(locale?: string): string {
+function dateOrder(locale = pageLocale()): string {
   const parts = new Intl.DateTimeFormat(locale, { year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date(2026, 10, 22));
   return parts
     .filter((part) => part.type === "day" || part.type === "month" || part.type === "year")
@@ -73,7 +74,7 @@ function dateOrder(locale?: string): string {
 
 /** Read a typed day in the locale's order (`22/11/2026`, `11/22/2026`, `2026-11-22`; two-digit
  * years are this century; a missing year is this year). Null when it is not a day. */
-export function parseDay(text: string, locale?: string, today = new Date()): string | null {
+export function parseDay(text: string, locale = pageLocale(), today = new Date()): string | null {
   const value = text.trim();
   if (!value) return null;
   const iso = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(value);
@@ -114,7 +115,7 @@ export function parseTime(text: string): string | null {
   return `${pad(hours)}:${pad(minutes)}`;
 }
 
-export function formatTime(time: string | null, locale?: string): string {
+export function formatTime(time: string | null, locale = pageLocale()): string {
   if (!time) return "";
   const [h, m] = time.split(":").map(Number);
   return new Intl.DateTimeFormat(locale, { hour: "numeric", minute: "2-digit" }).format(new Date(2000, 0, 1, h, m));
@@ -133,7 +134,7 @@ export interface CalendarProps {
 }
 
 /** One month as a grid of days, with the month before and after. */
-export function Calendar({ value, onPick, locale, today = toDay(new Date()), label = "Choose a day", autoFocus = false }: CalendarProps) {
+export function Calendar({ value, onPick, locale = pageLocale(), today = toDay(new Date()), label = t("Choose a day"), autoFocus = false }: CalendarProps) {
   const [focus, setFocus] = useState(value ?? today);
   const grid = useRef<HTMLTableElement>(null);
   const headingId = useId();
@@ -184,7 +185,7 @@ export function Calendar({ value, onPick, locale, today = toDay(new Date()), lab
       Home: () => weekStart,
       End: () => addDays(weekStart, 6),
     };
-    const go = keys[event.key];
+    const go = keys[lineKey(event.key)];
     if (go) {
       event.preventDefault();
       move(go());
@@ -200,10 +201,10 @@ export function Calendar({ value, onPick, locale, today = toDay(new Date()), lab
         <h3 id={headingId} className="md-calendar-title" aria-live="polite">
           {title}
         </h3>
-        <button type="button" className="md-icon-btn md-icon-btn-plain" aria-label="Previous month" onClick={() => move(addMonths(focus, -1))}>
+        <button type="button" className="md-icon-btn md-icon-btn-plain" aria-label={t("Previous month")} onClick={() => move(addMonths(focus, -1))}>
           <ChevronLeftIcon />
         </button>
-        <button type="button" className="md-icon-btn md-icon-btn-plain" aria-label="Next month" onClick={() => move(addMonths(focus, 1))}>
+        <button type="button" className="md-icon-btn md-icon-btn-plain" aria-label={t("Next month")} onClick={() => move(addMonths(focus, 1))}>
           <ChevronRightIcon />
         </button>
       </div>
@@ -245,7 +246,7 @@ export function Calendar({ value, onPick, locale, today = toDay(new Date()), lab
       </table>
       <div className="md-calendar-foot">
         <button type="button" className="md-btn md-btn-link md-btn-sm" onClick={() => onPick(today)}>
-          Today
+          {t("Today")}
         </button>
       </div>
     </div>
@@ -264,7 +265,7 @@ export interface TimeListProps {
 }
 
 /** Times of day to pick from, a list box: arrow keys move, Enter picks. */
-export function TimeList({ value, onPick, step = 30, locale, label = "Time" }: TimeListProps) {
+export function TimeList({ value, onPick, step = 30, locale = pageLocale(), label = t("Time") }: TimeListProps) {
   const times = useMemo(() => {
     const out: string[] = [];
     for (let m = 0; m < 24 * 60; m += step) out.push(`${pad(Math.floor(m / 60))}:${pad(m % 60)}`);
@@ -344,7 +345,7 @@ export function DatePicker({
   onChange,
   time = null,
   withTime = false,
-  locale,
+  locale = pageLocale(),
   disabled = false,
   readOnly = false,
   invalid = false,
@@ -397,7 +398,7 @@ export function DatePicker({
             className="md-input-control"
             aria-label={label}
             aria-invalid={invalid || bad || undefined}
-            placeholder={placeholder ?? (withTime ? "Date and time" : "Date")}
+            placeholder={placeholder ?? (withTime ? t("Date and time") : t("Date"))}
             disabled={disabled}
             readOnly={readOnly}
             value={text}
@@ -413,7 +414,7 @@ export function DatePicker({
           />
           {editable ? (
             <RadixPopover.Trigger asChild>
-              <button type="button" className="md-input-button" aria-label={`Open the calendar for ${label}`}>
+              <button type="button" className="md-input-button" aria-label={t("Open the calendar for {label}", { label })}>
                 {withTime ? <ClockIcon size={18} /> : <CalendarIcon size={18} />}
               </button>
             </RadixPopover.Trigger>
@@ -443,7 +444,7 @@ export function DatePicker({
             <TimeList
               value={time}
               locale={locale}
-              label={`Time of ${label}`}
+              label={t("Time of {label}", { label })}
               onPick={(picked) => {
                 onChange(value ?? today ?? toDay(new Date()), picked);
                 setOpen(false);
@@ -458,7 +459,7 @@ export function DatePicker({
 
 /** A day written with the month's name ("Dec 15, 2026", "15 December 2026"), as the picker
  * itself shows days; null when it is none. */
-function parseDayWords(text: string, locale?: string): string | null {
+function parseDayWords(text: string, locale = pageLocale()): string | null {
   const value = text.trim().toLowerCase();
   const months = Array.from({ length: 12 }, (_, i) => {
     const date = new Date(2026, i, 1);

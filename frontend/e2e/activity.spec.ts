@@ -48,7 +48,7 @@ test("an activity due today counts in the bell and is done from the activity vie
     await expect(page.getByRole("radio", { name: "Mine" })).toBeChecked();
 
     // the cell opens the activity; done, with a word on how it went
-    const cell = page.getByRole("button", { name: `Call, ${name}: 1, next Today` });
+    const cell = page.getByRole("button", { name: `Call, ${name}: 1, next one: Today` });
     await cell.click();
     const panel = page.getByRole("dialog", { name: `Call: ${name}` });
     await panel.getByRole("button", { name: "Done: Call them" }).click();

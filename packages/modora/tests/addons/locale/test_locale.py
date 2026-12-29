@@ -40,6 +40,23 @@ def test_countries_and_states(env):
     assert found.name == "Texas"
 
 
+def test_names_in_other_languages(env):
+    germany, euro = env.ref("locale.country_DE"), env.ref("locale.currency_EUR")
+    arabic, french = (
+        env["sys.lang"].with_context(active_test=False).search([("code", "=", code)])
+        for code in ("ar_SA", "fr_FR")
+    )
+    germany.with_context(lang="fr_FR").name = "Germanie"  # given by hand
+    (arabic | french).active = True
+    assert germany.with_context(lang="ar_SA").name == "ألمانيا"
+    assert germany.with_context(lang="fr_FR").name == "Germanie"
+    assert euro.with_context(lang="ar_SA").full_name == "يورو"
+    assert (germany.name, euro.full_name) == ("Germany", "Euro")
+    found = env["locale.country"].with_context(lang="ar_SA").search([("name", "=", "ألمانيا")])
+    assert found == germany
+    assert arabic._load_translations(["locale"]) == 0  # nothing new
+
+
 def test_currencies(env):
     currencies = env["locale.currency"]
     assert set(currencies.search([]).mapped("name")) == {"EUR", "USD"}  # active ones

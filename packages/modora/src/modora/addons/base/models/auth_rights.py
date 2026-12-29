@@ -6,7 +6,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from modora import ui, view
+from modora import _, ui, view
 from modora.addons.base.models.sys_access import OPERATION_LETTERS, _models
 from modora.exceptions import AccessError
 from modora.orm import api, fields, models
@@ -37,7 +37,7 @@ class AuthRights(models.TransientModel):
     @api.depends("user_id", "model", "res_id")
     def _compute_rights(self) -> None:
         if not self.env.su and not self.env.user.has_group(ADMIN):
-            raise AccessError("Only administrators see the rights of others.")
+            raise AccessError(_("Only administrators see the rights of others."))
         for rights in self:
             known = bool(rights.user_id and rights.model in self.env.registry)
             found = rights._explain() if known else {}
@@ -82,37 +82,39 @@ class AuthRights(models.TransientModel):
         mine = [rule for rule in about if not rule.group_id or rule.group_id.id in groups]
         if not mine:
             names = ", ".join(sorted({rule.group_id.full_name for rule in about}))
-            return f"No. {user.name} is in none of the groups that may: {names}."
+            return _("No. {name} is in none of the groups that may: {groups}.",
+                     name=user.name, groups=names)  # fmt: skip
         lines = []
         for rule in mine[:MAX_RULES]:
             reach = self._reach(user, record, rule)
             lines.append(f"• {rule.name}, {self._through(user, rule.group_id)}: {reach}")
         if len(mine) > MAX_RULES:
-            lines.append(f"• and {len(mine) - MAX_RULES} more rules")
+            lines.append("• " + _("and {count} more rules", count=len(mine) - MAX_RULES))
         if allowed and not record and all(rule.domain for rule in mine):
-            head = "Yes, for some records:"
+            head = _("Yes, for some records:")
         elif allowed:
-            head = "Yes:"
+            head = _("Yes:")
         else:
-            head = "No: none of these rules is for this record." if record else "No:"
+            head = _("No: none of these rules is for this record.") if record else _("No:")
         return "\n".join([head, *lines])
 
     @api.private
     def _through(self, user: Any, group: Any) -> str:
         """How ``user`` comes to be in ``group``."""
         if not group:
-            return "for every user"
+            return _("for every user")
         if group in user.group_ids:
-            return f"for the group {group.full_name}"
+            return _("for the group {group}", group=group.full_name)
         implied = self.env["sys.access"].sudo()._snapshot().implied
         by = [one.full_name for one in user.group_ids if group.id in implied.get(one.id, ())]
-        return f"for the group {group.full_name} (part of {', '.join(sorted(by))})"
+        return _("for the group {group} (part of {groups})",
+                 group=group.full_name, groups=", ".join(sorted(by)))  # fmt: skip
 
     @api.private
     def _reach(self, user: Any, record: Any, rule: Any) -> str:
         if not rule.domain:
-            return "every record"
-        text = f"only {rule.domain.strip()}"
+            return _("every record")
+        text = _("only {domain}", domain=rule.domain.strip())
         if not record:
             return text
         node = parse(safe_eval(rule.domain, rule._eval_names(user.id)))

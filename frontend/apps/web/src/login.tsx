@@ -2,6 +2,7 @@
 /** The sign-in page: password (then a code when two-factor sign-in is on), passkeys, sign-in
  * providers, a forgotten-password request, and choosing a password from an invitation or reset
  * link (`/web/login?token=…`). */
+import { rich, t } from "@modora/i18n";
 import {
   listDatabases,
   login,
@@ -88,7 +89,7 @@ export function Login({ onLogin }: { onLogin: (session: SessionInfo) => void }) 
       });
     else if (mode === "token" && token)
       run(async () => {
-        if (password !== confirm) throw new Error("The passwords do not match.");
+        if (password !== confirm) throw new Error(t("The passwords do not match."));
         const { login: loginName } = await setPasswordWithToken(token, password);
         window.history.replaceState(null, "", "/web");
         await signIn(loginName, password);
@@ -96,13 +97,13 @@ export function Login({ onLogin }: { onLogin: (session: SessionInfo) => void }) 
   };
 
   const heading: Record<Mode, [string, string]> = {
-    login: ["Welcome back", "Sign in to continue to Modora."],
-    code: ["Two-factor sign-in", "Enter the code your authenticator app shows."],
-    forgot: ["Forgot your password?", "We will email you a link to choose a new one."],
-    sent: ["Check your email", "If the account exists, a link to reset its password is on its way."],
+    login: [t("Welcome back"), t("Sign in to continue to Modora.")],
+    code: [t("Two-factor sign-in"), t("Enter the code your authenticator app shows.")],
+    forgot: [t("Forgot your password?"), t("We will email you a link to choose a new one.")],
+    sent: [t("Check your email"), t("If the account exists, a link to reset its password is on its way.")],
     token: [
-      link?.purpose === "invite" ? "Welcome" : "Choose a new password",
-      link ? `${link.name}, choose the password of ${link.login}.` : "Checking the link…",
+      link?.purpose === "invite" ? t("Welcome") : t("Choose a new password"),
+      link ? t("{link}, choose the password of {login}.", { link: link.name, login: link.login }) : t("Checking the link…"),
     ],
   };
   const [title, subtitle] = heading[mode];
@@ -112,21 +113,21 @@ export function Login({ onLogin }: { onLogin: (session: SessionInfo) => void }) 
     fields = (
       <>
         {databases.length > 1 ? (
-          <Field label="Database">
+          <Field label={t("Database")}>
             <Select value={database} options={databases.map((name) => ({ value: name, label: name }))} onChange={(next) => setDatabase(next ?? "")} />
           </Field>
         ) : null}
-        <Field label="Login">
+        <Field label={t("Login")}>
           <TextInput name="login" autoComplete="username webauthn" value={user} onChange={(e) => setUser(e.target.value)} required />
         </Field>
-        <Field label="Password">
+        <Field label={t("Password")}>
           <TextInput name="password" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
         </Field>
       </>
     );
   } else if (mode === "code") {
     fields = (
-      <Field label="Authentication code">
+      <Field label={t("Authentication code")}>
         <TextInput
           name="code"
           inputMode="numeric"
@@ -141,17 +142,17 @@ export function Login({ onLogin }: { onLogin: (session: SessionInfo) => void }) 
     );
   } else if (mode === "forgot") {
     fields = (
-      <Field label="Login or email">
+      <Field label={t("Login or email")}>
         <TextInput name="login" autoComplete="username" value={user} onChange={(e) => setUser(e.target.value)} required />
       </Field>
     );
   } else if (mode === "token" && link) {
     fields = (
       <>
-        <Field label="New password">
+        <Field label={t("New password")}>
           <TextInput type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
         </Field>
-        <Field label="Confirm password">
+        <Field label={t("Confirm password")}>
           <TextInput type="password" autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} required />
         </Field>
       </>
@@ -159,17 +160,17 @@ export function Login({ onLogin }: { onLogin: (session: SessionInfo) => void }) 
   }
 
   const submitLabel: Record<Mode, string | null> = {
-    login: "Log in",
-    code: "Verify",
-    forgot: "Send the link",
+    login: t("Log in"),
+    code: t("Verify"),
+    forgot: t("Send the link"),
     sent: null,
-    token: link ? "Set password and sign in" : null,
+    token: link ? t("Set password and sign in") : null,
   };
   const label = submitLabel[mode];
 
   return (
     <main className="md-login">
-      <GlassPanel as="form" className="md-login-form" aria-label={mode === "login" ? "Log in" : title} onSubmit={submit}>
+      <GlassPanel as="form" className="md-login-form" aria-label={mode === "login" ? t("Log in") : title} onSubmit={submit}>
         <div className="md-login-brand">
           <Logo size={44} />
           <div>
@@ -192,16 +193,16 @@ export function Login({ onLogin }: { onLogin: (session: SessionInfo) => void }) 
           <div className="md-login-alt">
             {passkeysSupported() ? (
               <Button block disabled={busy} onClick={() => run(async () => onLogin(await passkeyLogin()))}>
-                Sign in with a passkey
+                {t("Sign in with a passkey")}
               </Button>
             ) : null}
             {providers.map((provider) => (
               <a key={provider.id} className="md-btn md-btn-plain md-btn-block" href={`/auth/oidc/${provider.id}/start`}>
-                Sign in with {provider.name}
+                {rich("Sign in with {provider}", { provider: provider.name })}
               </a>
             ))}
             <Button variant="link" onClick={() => setMode("forgot")}>
-              Forgot your password?
+              {t("Forgot your password?")}
             </Button>
           </div>
         ) : (
@@ -213,11 +214,11 @@ export function Login({ onLogin }: { onLogin: (session: SessionInfo) => void }) 
               setMode("login");
             }}
           >
-            Back to sign in
+            {t("Back to sign in")}
           </Button>
         )}
       </GlassPanel>
-      <p className="md-login-foot">Modora · open-source business applications</p>
+      <p className="md-login-foot">{t("Modora · open-source business applications")}</p>
     </main>
   );
 }

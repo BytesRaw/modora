@@ -3,6 +3,7 @@
  * rating (`Stars`). Colour is never the only signal: pills carry their text, steps their
  * names and a check, stars their number. */
 
+import { lineKey, t } from "@modora/i18n";
 import { type KeyboardEvent, useRef } from "react";
 import { cx } from "./cx";
 import { CheckIcon, ChevronDownIcon, StarIcon } from "./icons";
@@ -61,7 +62,7 @@ export function StatusSteps({ label, steps, value, onChange, disabled = false }:
   const list = useRef<HTMLOListElement>(null);
   const phone = usePhone();
   if (phone) {
-    const pill = <StatusPill label={steps[current]?.label ?? "None"} tone={current < 0 ? "grey" : "indigo"} />;
+    const pill = <StatusPill label={steps[current]?.label ?? t("None")} tone={current < 0 ? "grey" : "indigo"} />;
     if (!onChange) return <span className="md-step-now" role="group" aria-label={label}>{pill}</span>;
     return (
       <Menu
@@ -136,10 +137,11 @@ export function Stars({ label, value, max = 3, onChange, disabled = false }: Sta
   const onKeyDown = (event: KeyboardEvent) => {
     if (readonly) return;
     let next: number | null = null;
-    if (event.key === "ArrowRight" || event.key === "ArrowUp") next = Math.min(max, value + 1);
-    else if (event.key === "ArrowLeft" || event.key === "ArrowDown") next = Math.max(0, value - 1);
-    else if (event.key === "Home") next = 0;
-    else if (event.key === "End") next = max;
+    const key = lineKey(event.key);
+    if (key === "ArrowRight" || key === "ArrowUp") next = Math.min(max, value + 1);
+    else if (key === "ArrowLeft" || key === "ArrowDown") next = Math.max(0, value - 1);
+    else if (key === "Home") next = 0;
+    else if (key === "End") next = max;
     if (next === null) return;
     event.preventDefault();
     onChange?.(next);
@@ -160,7 +162,7 @@ export function Stars({ label, value, max = 3, onChange, disabled = false }: Sta
           type="button"
           role="radio"
           aria-checked={n === value}
-          aria-label={`${n} of ${max}`}
+          aria-label={t("{n} of {max}", { n, max })}
           tabIndex={readonly ? -1 : n === Math.max(1, value) ? 0 : -1}
           disabled={readonly}
           className={cx("md-starbtn", n <= value && "md-starbtn-on")}

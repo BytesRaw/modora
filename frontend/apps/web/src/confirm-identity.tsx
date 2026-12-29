@@ -2,6 +2,7 @@
 /** Asks the user to prove who they are when the server wants it before a call: with the
  * password (and the two-factor code of who has one) or a passkey. The call then goes on. */
 
+import { t } from "@modora/i18n";
 import { confirmSession, onConfirmIdentity, passkeysSupported, useSession } from "@modora/core";
 import { Button, Dialog, Field, TextInput } from "@modora/ui";
 import { type FormEvent, useEffect, useState } from "react";
@@ -49,14 +50,14 @@ export function ConfirmIdentity() {
     void prove({ password, code });
   };
   return (
-    <Dialog open onOpenChange={(open) => !open && close(false)} title="Sign in again" size="sm">
+    <Dialog open onOpenChange={(open) => !open && close(false)} title={t("Sign in again")} size="sm">
       <form className="md-confirm-identity" onSubmit={submit}>
         <p>{asked[0].message}</p>
-        <Field label={`Password of ${session.login}`}>
+        <Field label={t("Password of {login}", { login: session.login })}>
           <TextInput type="password" autoComplete="current-password" value={password} autoFocus required onChange={(event) => setPassword(event.target.value)} />
         </Field>
         {session.totp_enabled ? (
-          <Field label="Authentication code">
+          <Field label={t("Authentication code")}>
             <TextInput inputMode="numeric" autoComplete="one-time-code" value={code} required onChange={(event) => setCode(event.target.value)} />
           </Field>
         ) : null}
@@ -66,11 +67,11 @@ export function ConfirmIdentity() {
           </p>
         ) : null}
         <Button type="submit" variant="primary" block loading={busy}>
-          Continue
+          {t("Continue")}
         </Button>
         {passkeysSupported() ? (
           <Button block disabled={busy} onClick={() => void prove("passkey")}>
-            Use a passkey
+            {t("Use a passkey")}
           </Button>
         ) : null}
       </form>

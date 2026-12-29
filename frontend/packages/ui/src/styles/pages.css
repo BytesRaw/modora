@@ -75,7 +75,7 @@
 }
 .md-file-input::file-selector-button {
   min-height: 36px;
-  margin-right: 10px;
+  margin-inline-end: 10px;
   padding: 0 14px;
   border: 0;
   border-radius: var(--md-radius-full);
@@ -263,7 +263,7 @@ a.md-btn {
 .md-import-preview td {
   padding: 8px 10px;
   border-bottom: 1px solid var(--md-line);
-  text-align: left;
+  text-align: start;
   white-space: nowrap;
 }
 .md-import-preview th .md-select {
@@ -272,7 +272,7 @@ a.md-btn {
 }
 .md-import-errors {
   margin: 0;
-  padding-left: 28px;
+  padding-inline-start: 28px;
 }
 .md-modal-body > .md-error,
 .md-modal-body > .md-success,
@@ -288,9 +288,9 @@ a.md-btn {
 .md-notices {
   position: fixed;
   z-index: 80;
-  right: 12px;
+  inset-inline-end: 12px;
   bottom: calc(84px + env(safe-area-inset-bottom));
-  left: 12px;
+  inset-inline-start: 12px;
   display: grid;
   justify-items: center;
   pointer-events: none;
@@ -301,7 +301,7 @@ a.md-btn {
   gap: 10px;
   max-width: 560px;
   margin: 0;
-  padding: 8px 10px 8px 16px;
+  padding-block: 8px; padding-inline: 16px 10px;
   border-radius: var(--md-radius-xl);
   font-size: var(--md-text-sm);
   font-weight: 600;
@@ -318,7 +318,7 @@ a.md-btn {
   .md-notice-bar:has(> .md-btn) {
     flex-wrap: wrap;
     justify-content: flex-end;
-    padding: 14px 12px 10px 16px;
+    padding-block: 14px 10px; padding-inline: 16px 12px;
   }
   .md-notice-bar:has(> .md-btn) > span {
     flex: 1 0 calc(100% - 28px);
@@ -340,7 +340,7 @@ a.md-btn {
   display: grid;
   gap: 12px;
   margin: 0;
-  padding: 4px 0 8px 22px;
+  padding-block: 4px 8px; padding-inline: 22px 0;
 }
 .md-device-kinds {
   display: grid;

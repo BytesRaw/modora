@@ -2,6 +2,7 @@
 /** Working on a record with others (PLAN P13.9): who else has it open, and what to do when
  * somebody saved it first. */
 
+import { plural, t } from "@modora/i18n";
 import type { ArchNode, Fields, Present } from "@modora/core";
 import { formatValue } from "@modora/fields";
 import { Avatar, Button, Dialog } from "@modora/ui";
@@ -13,7 +14,7 @@ import type { FormRecord } from "./record";
 export function Presence({ others }: { others: Present[] }) {
   if (!others.length) return null;
   const names = others.map((user) => user.name).join(", ");
-  const text = `${names} ${others.length > 1 ? "have" : "has"} this open too`;
+  const text = plural(others.length, "{names} has this open too", "{names} have this open too", { names });
   return (
     <span className="md-presence" role="status" aria-label={text} title={text}>
       {others.slice(0, 4).map((user) => (
@@ -33,7 +34,7 @@ export function ConflictDialog({ record, fields, arch, onSaved }: { record: Form
   const text = (name: string, value: unknown) => {
     const field = fields[name];
     if (field.type === "html") return new DOMParser().parseFromString(String(value || ""), "text/html").body.textContent || "empty";
-    if (field.type === "binary") return value ? "a file" : "empty";
+    if (field.type === "binary") return value ? t("a file") : "empty";
     return formatValue(field, value) || "empty";
   };
   const save = async () => {
@@ -46,15 +47,15 @@ export function ConflictDialog({ record, fields, arch, onSaved }: { record: Form
     <Dialog
       open
       onOpenChange={(open) => !open && record.resolve(null)}
-      title={`${conflict.user ?? "Someone"} changed this record`}
-      description="It was saved while you were editing it, so your changes are not saved yet."
+      title={t("{Someone} changed this record", { Someone: conflict.user ?? t("Someone") })}
+      description={t("It was saved while you were editing it, so your changes are not saved yet.")}
       actions={
         <>
           <Button variant="quiet" disabled={busy} onClick={() => record.resolve("theirs")}>
-            Discard mine
+            {t("Discard mine")}
           </Button>
           <Button variant="primary" loading={busy} onClick={save}>
-            Save mine too
+            {t("Save mine too")}
           </Button>
         </>
       }
@@ -62,9 +63,9 @@ export function ConflictDialog({ record, fields, arch, onSaved }: { record: Form
       <table className="md-conflict">
         <thead>
           <tr>
-            <th scope="col">Field</th>
-            <th scope="col">Now</th>
-            {both ? <th scope="col">Yours</th> : null}
+            <th scope="col">{t("Field")}</th>
+            <th scope="col">{t("Now")}</th>
+            {both ? <th scope="col">{t("Yours")}</th> : null}
           </tr>
         </thead>
         <tbody>
@@ -77,7 +78,7 @@ export function ConflictDialog({ record, fields, arch, onSaved }: { record: Form
           ))}
         </tbody>
       </table>
-      <p className="md-conflict-note">{both ? "Saving yours replaces the values you both changed, and keeps their other changes." : "You changed other fields: saving keeps the changes of both."}</p>
+      <p className="md-conflict-note">{both ? t("Saving yours replaces the values you both changed, and keeps their other changes.") : t("You changed other fields: saving keeps the changes of both.")}</p>
     </Dialog>
   );
 }

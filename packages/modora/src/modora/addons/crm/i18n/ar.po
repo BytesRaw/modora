@@ -1,0 +1,1589 @@
+# Translations of the crm module (ar).
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: crm VERSION\n"
+"Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
+"Language: ar\n"
+"Plural-Forms: nplurals=6; plural=(n == 0 ? 0 : n == 1 ? 1 : n == 2 ? 2 : n % 100 >= 3 && n % 100 "
+"<= 10 ? 3 : n % 100 >= 11 && n % 100 <= 99 ? 4 : 5);\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Generated-By: Babel 2.19.0\n"
+
+#: code:models/score.py
+#, python-format
+msgid "%s and more"
+msgstr "%s وأكثر"
+
+#: code:models/capture.py
+#, python-format
+msgid "%s asks for the same thing twice."
+msgstr "يطلب %s الشيء نفسه مرتين."
+
+#: code:models/forecast.py
+#, python-format
+msgid "%s has another target for %s."
+msgstr "لدى %s هدف آخر لـ %s."
+
+#: code:models/pipeline.py
+#, python-format
+msgid "%s has deals: archive it instead."
+msgstr "في %s صفقات: أرشفه بدلًا من ذلك."
+
+#: code:models/stage.py
+#, python-format
+msgid "%s has deals: move them to another stage first."
+msgstr "في %s صفقات: انقلها إلى مرحلة أخرى أولًا."
+
+#: code:models/deal.py
+#, python-format
+msgid "%s has no stage for closed deals of this kind."
+msgstr "ليست في %s مرحلة للصفقات المغلقة من هذا النوع."
+
+#: code:models/capture.py
+#, python-format
+msgid "%s has to ask for an email address or a phone number."
+msgstr "يجب أن يطلب %s بريدًا إلكترونيًا أو رقم هاتف."
+
+#: code:models/capture.py
+#, python-format
+msgid "%s is not an email address."
+msgstr "%s ليس عنوان بريد إلكتروني."
+
+#: code:models/capture.py
+#, python-format
+msgid "%s wrote again on %s"
+msgstr "كتب %s مرة أخرى في %s"
+
+#: code:models/stage.py
+#, python-format
+msgid "%s: choose fields of deals."
+msgstr "%s: اختر حقولًا من الصفقات."
+
+#: field:crm.target.date_start
+msgid "A day of the period."
+msgstr "يوم من الفترة."
+
+#: field:crm.capture_entry.via
+msgid "API"
+msgstr "API"
+
+#: field:crm.deal.log.next_summary
+msgid "About"
+msgstr "حول"
+
+#: field:crm.deal.next_meeting_reply
+msgid "Accepted"
+msgstr "مقبول"
+
+#: field:crm.assignment_rule.active field:crm.capture_form.active field:crm.close_reason.active
+#: field:crm.deal.active field:crm.pipeline.active field:crm.pipeline.stage.active
+#: field:crm.score_rule.active
+msgid "Active"
+msgstr "مفعّل"
+
+#: field:crm.deal.activity_user_ids
+msgid "Activities of"
+msgstr "أنشطة"
+
+#: field:crm.deal.activity_state
+msgid "Activity state"
+msgstr "حالة النشاط"
+
+#: field:crm.capture_entry.result view:crm.capture_entry_search
+msgid "Added to a deal"
+msgstr "يُضاف إلى صفقة"
+
+#: field:crm.capture_form.url
+msgid "Address"
+msgstr "العنوان"
+
+#: code:models/assist.py
+msgid "Agree on a closing date."
+msgstr "اتفق على تاريخ إغلاق."
+
+#: field:crm.capture_entry.consent
+msgid "Agreed to"
+msgstr "وافق على"
+
+#: model:sys.menu,name:crm.menu_deals
+msgid "All deals"
+msgstr "كل الصفقات"
+
+#: field:crm.forecast.value
+msgid "All of it."
+msgstr "كله."
+
+#: view:crm.assignment_rule_form
+msgid "All that nobody owns"
+msgstr "كل ما ليس له مالك"
+
+#: field:crm.target.month.amount
+msgid "Amount"
+msgstr "المبلغ"
+
+#: code:models/capture.py
+msgid "An entry needs an email address or a phone number."
+msgstr "يحتاج الإدخال إلى بريد إلكتروني أو رقم هاتف."
+
+#: view:crm.deal_log_form
+msgid "And then"
+msgstr "ثم"
+
+#: field:crm.capture_field.asks
+msgid "Another question"
+msgstr "سؤال آخر"
+
+#: field:crm.capture_field.kind
+msgid "Answer"
+msgstr "رد"
+
+#: field:crm.deal.response_due
+msgid "Answer due"
+msgstr "موعد الرد"
+
+#: field:crm.deal.is_response_late view:crm.deal_search_assignment
+msgid "Answer late"
+msgstr "تأخر الرد"
+
+#: field:org.team.response_hours
+msgid "Answer within (hours)"
+msgstr "الرد خلال (ساعات)"
+
+#: field:crm.deal.response_time
+msgid "Answered after (hours)"
+msgstr "رُد بعد (ساعات)"
+
+#: field:crm.deal.responded_at
+msgid "Answered on"
+msgstr "تاريخ الرد"
+
+#: field:crm.capture_entry.answers
+msgid "Answers"
+msgstr "رد على"
+
+#: view:crm.deal_dashboard
+msgid "Answers late"
+msgstr "ردود متأخرة"
+
+#: view:crm.capture_form_search view:crm.close_reason_search view:crm.deal_search
+#: view:crm.pipeline_search
+msgid "Archived"
+msgstr "مؤرشف"
+
+#: field:crm.forecast_snapshot.date
+msgid "As of"
+msgstr "حتى تاريخ"
+
+#: field:crm.capture_field.asks
+msgid "Asks for"
+msgstr "يطلب"
+
+#: field:crm.deal.assignment_rule_id
+msgid "Assigned by"
+msgstr "أسندها"
+
+#: field:crm.deal.date_assigned
+msgid "Assigned on"
+msgstr "أُسندت في"
+
+#: model:sys.action,name:crm.action_assignment_rules model:sys.menu,name:crm.menu_assignment_rules
+msgid "Assignment rules"
+msgstr "قواعد الإسناد"
+
+#: field:crm.assignment_rule.max_open
+msgid "At most open deals"
+msgstr "أقصى عدد للصفقات المفتوحة"
+
+#: field:crm.deal.forecast_category field:crm.forecast.best field:crm.forecast.forecast_category
+#: field:crm.forecast_snapshot.forecast_category field:crm.pipeline.stage.forecast_category
+msgid "Best case"
+msgstr "أفضل حالة"
+
+#: model:crm.close_reason,name:crm.reason_fit
+msgid "Best fit"
+msgstr "الأنسب"
+
+#: field:crm.capture_form.button
+msgid "Button"
+msgstr "زر"
+
+#: field:crm.capture_entry.via field:crm.deal.stage_change.user_id
+msgid "By"
+msgstr "بواسطة"
+
+#: field:crm.assignment_rule.method
+msgid "By turns"
+msgstr "بالتناوب"
+
+#: model:sys.menu,name:crm.menu_crm
+msgid "CRM"
+msgstr "إدارة العملاء"
+
+#: field:crm.pipeline.stage.cadence_id
+msgid "Cadence"
+msgstr "سلسلة المتابعة"
+
+#: model:sys.action,name:crm.action_deal_cadences model:sys.menu,name:crm.menu_deal_cadences
+msgid "Cadences"
+msgstr "سلاسل المتابعة"
+
+#: field:crm.deal.log.kind
+msgid "Call"
+msgstr "اتصال"
+
+#: field:crm.capture_entry.referrer field:crm.deal.attribution_referrer
+msgid "Came from"
+msgstr "جاء من"
+
+#: field:crm.deal.date_inquiry
+msgid "Came in on"
+msgstr "وردت في"
+
+#: field:crm.capture_form.campaign_id field:crm.deal.campaign_id field:crm.deal.facts.campaign_id
+#: field:crm.funnel.campaign_id field:crm.label_win_rate.campaign_id field:crm.stage_time.campaign_id
+#: field:crm.win_rate.campaign_id
+msgid "Campaign"
+msgstr "الحملة"
+
+#: model:sys.menu,name:crm.menu_campaigns
+msgid "Campaigns"
+msgstr "الحملات"
+
+#: field:crm.deal.channel_id
+msgid "Channel"
+msgstr "القناة"
+
+#: model:sys.menu,name:crm.menu_channels
+msgid "Channels"
+msgstr "القنوات"
+
+#: field:crm.capture_field.choices
+msgid "Choices"
+msgstr "الخيارات"
+
+#: code:models/followup.py
+msgid "Choose the deals it was about."
+msgstr "اختر الصفقات التي كان حولها."
+
+#: code:models/close.py
+msgid "Choose the deals to close."
+msgstr "اختر الصفقات المراد إغلاقها."
+
+#: model:crm.close_reason,name:crm.reason_competitor
+msgid "Chose another supplier"
+msgstr "اختار موردًا آخر"
+
+#: model:sys.action,name:crm.action_close view:crm.deal_close_form
+msgid "Close deals"
+msgstr "إغلاق الصفقات"
+
+#: model:sys.action,name:crm.action_close_reasons model:sys.menu,name:crm.menu_close_reasons
+msgid "Close reasons"
+msgstr "أسباب الإغلاق"
+
+#: view:crm.deal_close_form
+msgid "Close the deals"
+msgstr "إغلاق الصفقات"
+
+#: field:crm.deal.forecast_category field:crm.forecast.closed field:crm.forecast.forecast_category
+#: field:crm.forecast_snapshot.forecast_category field:crm.pipeline.stage.forecast_category
+msgid "Closed"
+msgstr "مغلقة"
+
+#: field:crm.deal.date_closed field:crm.label_win_rate.date field:crm.win_rate.date
+msgid "Closed on"
+msgstr "أُغلقت في"
+
+#: field:crm.deal.closes_this_month
+msgid "Closes this month"
+msgstr "تُغلق هذا الشهر"
+
+#: field:crm.forecast.date field:crm.forecast_snapshot.month
+msgid "Closing in"
+msgstr "تُغلق في"
+
+#: view:crm.deal_search
+msgid "Closing this month"
+msgstr "تُغلق هذا الشهر"
+
+#: field:crm.deal.label.color
+msgid "Color"
+msgstr "اللون"
+
+#: field:crm.deal.forecast_category field:crm.forecast.commit field:crm.forecast.forecast_category
+#: field:crm.forecast_snapshot.forecast_category field:crm.pipeline.stage.forecast_category
+msgid "Commit"
+msgstr "التزام"
+
+#: field:crm.forecast.last_commit
+msgid "Commit last week"
+msgstr "الالتزام الأسبوع الماضي"
+
+#: field:crm.deal.company_id field:crm.deal.facts.company_id field:crm.forecast.company_id
+#: field:crm.forecast_snapshot.company_id field:crm.funnel.company_id
+#: field:crm.label_win_rate.company_id field:crm.pipeline.company_id field:crm.stage_time.company_id
+#: field:crm.target.company_id field:crm.target.month.company_id field:crm.win_rate.company_id
+msgid "Company"
+msgstr "الشركة"
+
+#: field:crm.deal.company_currency_id
+msgid "Company currency"
+msgstr "عملة الشركة"
+
+#: field:crm.forecast_snapshot.compare_from
+msgid "Compare from"
+msgstr "المقارنة من"
+
+#: field:crm.pipeline.stage.condition
+msgid "Condition"
+msgstr "الشرط"
+
+#: model:sys.menu,name:crm.menu_configuration
+msgid "Configuration"
+msgstr "الإعدادات والتهيئة"
+
+#: field:crm.capture_form.consent
+msgid "Consent text"
+msgstr "نص الموافقة"
+
+#: field:crm.capture_entry.contact_id field:crm.deal.contact_id
+msgid "Contact"
+msgstr "جهة الاتصال"
+
+#: code:models/score.py
+msgid "Country"
+msgstr "البلد"
+
+#: field:crm.deal.forecast_date
+msgid "Counts on"
+msgstr "تُحتسب في"
+
+#: view:crm.deal_search
+msgid "Created"
+msgstr "أُنشئ"
+
+#: field:crm.deal.currency_id field:crm.pipeline.currency_id field:crm.target.company_currency_id
+msgid "Currency"
+msgstr "العملة"
+
+#: view:crm.deal_search
+msgid "Current"
+msgstr "الحالية"
+
+#: field:crm.deal.custom
+msgid "Custom fields"
+msgstr "الحقول المخصصة"
+
+#: code:models/score.py
+msgid "Customer"
+msgstr "العميل"
+
+#: field:crm.capture_entry.date field:crm.deal.stage_change.date
+msgid "Date"
+msgstr "التاريخ"
+
+#: field:crm.stage_time.days
+msgid "Days"
+msgstr "أيام"
+
+#: field:crm.deal.stage_change.days
+msgid "Days before"
+msgstr "الأيام السابقة"
+
+#: field:crm.capture_entry.deal_id field:crm.deal.facts.deal_id field:crm.deal.name
+#: field:crm.deal.stage_change.deal_id field:crm.forecast.deal_id field:crm.funnel.deal_id
+#: field:crm.label_win_rate.deal_id field:crm.stage_time.deal_id field:crm.win_rate.deal_id
+msgid "Deal"
+msgstr "الصفقة"
+
+#: model:sys.action,name:crm.action_labels
+msgid "Deal labels"
+msgstr "تصنيفات الصفقات"
+
+#: field:contact.contact.deal_count field:crm.assignment_rule.deal_count field:crm.deal.close.deal_ids
+#: field:crm.deal.log.deal_ids field:crm.forecast_snapshot.deal_count
+#: model:sys.action,name:crm.action_contact_deals model:sys.action,name:crm.action_deals
+#: view:crm.contact_form_deals
+msgid "Deals"
+msgstr "الصفقات"
+
+#: field:crm.pipeline.stage.condition
+msgid "Deals enter the stage when they match this domain, e.g. [('value', '>', 0)]."
+msgstr "تدخل الصفقات المرحلة عندما تطابق هذا النطاق، مثل [('value', '>', 0)]."
+
+#: field:crm.pipeline.stage.stale_days
+msgid "Deals that stay longer are marked. 0: never."
+msgstr "تُعلَّم الصفقات التي تبقى أطول. 0: أبدًا."
+
+#: code:models/stage.py
+#, python-format
+msgid "Deals were in %s: archive it instead."
+msgstr "كانت في %s صفقات: أرشفها بدلًا من ذلك."
+
+#: field:crm.deal.next_meeting_reply
+msgid "Declined"
+msgstr "تم الرفض"
+
+#: code:models/assist.py
+#, python-format
+msgid "Do “%s”, due on %s."
+msgstr "نفّذ «%s»، المستحق في %s."
+
+#: field:crm.assignment_rule.domain field:crm.score_rule.domain
+msgid "Domain"
+msgstr "النطاق"
+
+#: field:crm.forecast.weighted
+msgid "Each deal's value times its probability."
+msgstr "قيمة كل صفقة مضروبة في احتمالها."
+
+#: field:crm.capture_entry.email field:crm.capture_entry.via field:crm.capture_field.asks
+#: field:crm.deal.contact_email field:crm.deal.log.kind
+msgid "Email"
+msgstr "البريد الإلكتروني"
+
+#: field:crm.score_rule.pipeline_id
+msgid "Empty: all."
+msgstr "فارغ: الكل."
+
+#: field:crm.pipeline.company_id
+msgid "Empty: for all companies."
+msgstr "فارغ: لكل الشركات."
+
+#: field:crm.deal.stage_change.from_stage_id
+msgid "Empty: the deal was made in the stage."
+msgstr "فارغ: أُنشئت الصفقة في المرحلة."
+
+#: field:crm.capture_form.team_id
+msgid "Empty: the pipeline's."
+msgstr "فارغ: الخاص بمسار المبيعات."
+
+#: field:crm.target.user_id
+msgid "Empty: the target is the whole team's."
+msgstr "فارغ: الهدف للفريق كله."
+
+#: field:crm.capture_form.entry_count field:crm.deal.entry_ids model:sys.action,name:crm.action_entries
+#: model:sys.action,name:crm.action_form_entries model:sys.menu,name:crm.menu_entries
+#: view:crm.capture_form_form view:crm.deal_form_entries
+msgid "Entries"
+msgstr "الإدخالات"
+
+#: code:models/assist.py
+msgid "Estimate what it is worth."
+msgstr "قدّر قيمته."
+
+#: field:crm.deal.recurring_period
+msgid "Every"
+msgstr "كل"
+
+#: model:crm.close_reason,name:crm.reason_relation
+msgid "Existing customer"
+msgstr "عميل حالي"
+
+#: field:crm.deal.expected_close
+msgid "Expected close"
+msgstr "الإغلاق المتوقع"
+
+#: code:models/assist.py
+msgid "Find whom to talk to: it has no contact."
+msgstr "ابحث عمن تتحدث إليه: ليست له جهة اتصال."
+
+#: field:crm.deal.score_fit
+msgid "Fit"
+msgstr "الملاءمة"
+
+#: field:crm.close_reason.outcome
+msgid "For"
+msgstr "لـ"
+
+#: view:crm.close_reason_search
+msgid "For lost deals"
+msgstr "للصفقات الخاسرة"
+
+#: view:crm.close_reason_search
+msgid "For won deals"
+msgstr "للصفقات الرابحة"
+
+#: field:crm.capture_form.embed
+msgid "For your website"
+msgstr "لموقعك الإلكتروني"
+
+#: field:crm.deal.forecast_category field:crm.forecast.forecast_category
+#: field:crm.forecast_snapshot.forecast_category field:crm.pipeline.stage.forecast_category
+#: model:sys.action,name:crm.action_forecast model:sys.menu,name:crm.menu_forecast
+#: view:crm.deal_dashboard
+msgid "Forecast"
+msgstr "التوقعات"
+
+#: field:crm.deal.forecast_manual
+msgid "Forecast set by hand"
+msgstr "توقّع محدد يدويًا"
+
+#: model:sys.action,name:crm.action_forecast_history model:sys.menu,name:crm.menu_forecast_history
+msgid "Forecast week by week"
+msgstr "التوقعات أسبوعًا بأسبوع"
+
+#: field:crm.capture_entry.form_id field:crm.capture_field.form_id
+msgid "Form"
+msgstr "نموذج"
+
+#: field:crm.deal.stage_change.from_stage_id field:crm.target.date_start
+msgid "From"
+msgstr "من"
+
+#: field:crm.forecast.is_current view:crm.forecast_search
+msgid "From this quarter on"
+msgstr "من هذا الربع فصاعدًا"
+
+#: model:sys.action,name:crm.action_funnel model:sys.menu,name:crm.menu_funnel
+msgid "Funnel"
+msgstr "القمع"
+
+#: field:crm.deal.reached_stage_id
+msgid "Furthest stage"
+msgstr "أبعد مرحلة"
+
+#: code:models/assist.py
+msgid "Give it an owner."
+msgstr "عيّن له مالكًا."
+
+#: field:crm.deal.change_ids view:crm.deal_form
+msgid "History"
+msgstr "السجل الزمني"
+
+#: code:models/capture.py
+msgid "How can we reach you?"
+msgstr "كيف يمكننا التواصل معك؟"
+
+#: view:crm.deal_dashboard
+msgid "How far deals get"
+msgstr "إلى أي مدى تصل الصفقات"
+
+#: field:crm.deal.stage_change.days
+msgid "How long the deal was in the stage it left."
+msgstr "كم بقيت الصفقة في المرحلة التي غادرتها."
+
+#: field:crm.deal.score
+msgid "How promising it is, from 0 to 100."
+msgstr "مدى كونها واعدة، من 0 إلى 100."
+
+#: field:crm.deal.priority
+msgid "Important"
+msgstr "مهمة"
+
+#: field:crm.deal.date_stage
+msgid "In this stage since"
+msgstr "في هذه المرحلة منذ"
+
+#: field:crm.score_model.is_ready
+msgid "In use"
+msgstr "مستخدم"
+
+#: code:models/score.py
+msgid "Industry"
+msgstr "القطاع"
+
+#: field:crm.deal.priority
+msgid "Interesting"
+msgstr "مثيرة للاهتمام"
+
+#: field:crm.capture_form.intro
+msgid "Introduction"
+msgstr "المقدمة"
+
+#: code:controllers/capture.py
+#, python-brace-format
+msgid "Invalid entry: {exc}"
+msgstr "إدخال غير صالح: {exc}"
+
+#: field:crm.deal.is_current
+msgid "Is current"
+msgstr "حالية"
+
+#: code:models/assist.py
+msgid "It is closed: nothing to do."
+msgstr "هي مغلقة: لا شيء لفعله."
+
+#: field:crm.pipeline.stage.kind
+msgid "Kind"
+msgstr "النوع"
+
+#: code:models/score.py field:crm.label_win_rate.label_id
+msgid "Label"
+msgstr "التسمية"
+
+#: field:crm.capture_form.label_ids field:crm.deal.label_ids model:sys.menu,name:crm.menu_labels
+msgid "Labels"
+msgstr "التصنيفات"
+
+#: field:crm.deal.attribution_url
+msgid "Landing page"
+msgstr "صفحة الوصول"
+
+#: view:crm.deal_dashboard
+msgid "Largest open deals"
+msgstr "أكبر الصفقات المفتوحة"
+
+#: view:crm.deal_search
+msgid "Late activities"
+msgstr "الأنشطة المتأخرة"
+
+#: field:crm.score_model.date
+msgid "Learned on"
+msgstr "تُعلّم في"
+
+#: code:controllers/page.py
+msgid "Leave this empty"
+msgstr "اترك هذا فارغًا"
+
+#: field:crm.deal.log.result
+msgid "Left a message"
+msgstr "تُركت رسالة"
+
+#: field:crm.stage_time.date
+msgid "Left on"
+msgstr "غادرت في"
+
+#: field:crm.deal.likelihood
+msgid "Likelihood (%)"
+msgstr "الأرجحية (%)"
+
+#: field:crm.deal.attribution_content
+msgid "Link"
+msgstr "الرابط"
+
+#: view:crm.deal_log_form
+msgid "Log"
+msgstr "تسجيل"
+
+#: code:models/followup.py model:sys.action,name:crm.action_log view:crm.deal_form_followup
+#: view:crm.deal_log_form
+msgid "Log a contact"
+msgstr "تسجيل تواصل"
+
+#: field:crm.deal.is_stale
+msgid "Longer in its stage than the stage allows."
+msgstr "أطول في مرحلتها مما تسمح به المرحلة."
+
+#: field:crm.deal.close.outcome field:crm.deal.kind field:crm.label_win_rate.lost_value
+#: field:crm.pipeline.stage.kind field:crm.score_model.lost_count field:crm.win_rate.lost_value
+#: model:crm.pipeline.stage,name:crm.stage_lost view:crm.deal_form view:crm.deal_search
+msgid "Lost"
+msgstr "خاسرة"
+
+#: field:crm.close_reason.outcome
+msgid "Lost deals"
+msgstr "الصفقات الخاسرة"
+
+#: code:models/deal.py
+msgid "Make a pipeline first (CRM > Configuration > Pipelines)."
+msgstr "أنشئ مسار مبيعات أولًا (إدارة العملاء > الإعدادات والتهيئة > مسارات المبيعات)."
+
+#: field:crm.deal.next_meeting_reply
+msgid "Maybe"
+msgstr "ربما"
+
+#: field:crm.deal.log.kind
+msgid "Meeting"
+msgstr "اجتماع"
+
+#: field:crm.deal.meeting_count model:sys.action,name:crm.action_deal_meetings
+#: view:crm.deal_form_followup
+msgid "Meetings"
+msgstr "الاجتماعات"
+
+#: field:crm.pipeline.menu_id
+msgid "Menu"
+msgstr "القائمة"
+
+#: field:crm.capture_entry.message field:crm.capture_field.asks
+msgid "Message"
+msgstr "الرسالة"
+
+#: view:crm.forecast_search view:crm.funnel_search view:crm.label_win_rate_search
+#: view:crm.stage_time_search view:crm.win_rate_search
+msgid "Mine"
+msgstr "أنشطتي"
+
+#: field:crm.target.month.date field:crm.target.period
+msgid "Month"
+msgstr "شهر"
+
+#: field:crm.target.month_ids view:crm.target_form
+msgid "Months"
+msgstr "أشهر"
+
+#: code:models/assist.py
+#, python-format
+msgid "Move it or close it: %s days in %s."
+msgstr "انقله أو أغلقه: %s أيام في %s."
+
+#: view:crm.deal_search
+msgid "My activities"
+msgstr "أنشطتي"
+
+#: model:sys.action,name:crm.action_my_deals model:sys.menu,name:crm.menu_my_deals view:crm.deal_search
+msgid "My deals"
+msgstr "صفقاتي"
+
+#: view:crm.deal_search
+msgid "My team"
+msgstr "فريقي"
+
+#: field:crm.assignment_rule.name field:crm.capture_entry.name field:crm.capture_field.asks
+#: field:crm.close_reason.name field:crm.deal.label.name field:crm.pipeline.name
+#: field:crm.pipeline.stage.name field:crm.score_rule.name
+msgid "Name"
+msgstr "الاسم"
+
+#: model:crm.pipeline.stage,name:crm.stage_negotiation
+msgid "Negotiation"
+msgstr "تفاوض"
+
+#: model:crm.pipeline.stage,name:crm.stage_new
+msgid "New"
+msgstr "جديد"
+
+#: field:crm.capture_entry.result
+msgid "New deal"
+msgstr "صفقة جديدة"
+
+#: view:crm.capture_entry_search
+msgid "New deals"
+msgstr "الصفقات الجديدة"
+
+#: field:crm.pipeline.team_id
+msgid "New deals of the pipeline go to it."
+msgstr "تذهب إليه الصفقات الجديدة في مسار المبيعات."
+
+#: field:crm.deal.activity_date
+msgid "Next activity"
+msgstr "النشاط التالي"
+
+#: field:crm.deal.next_meeting
+msgid "Next meeting"
+msgstr "الاجتماع التالي"
+
+#: code:models/capture.py
+msgid "No"
+msgstr "لا"
+
+#: field:crm.deal.log.result model:crm.close_reason,name:crm.reason_silence
+msgid "No answer"
+msgstr "لا رد"
+
+#: field:crm.deal.next_meeting_reply
+msgid "No answer yet"
+msgstr "لا رد بعد"
+
+#: model:crm.close_reason,name:crm.reason_budget
+msgid "No budget"
+msgstr "لا ميزانية"
+
+#: code:controllers/capture.py
+#, python-brace-format
+msgid "No such pipeline: {unknown}"
+msgstr "لا يوجد مسار مبيعات كهذا: {unknown}"
+
+#: code:models/assignment.py
+#, python-format
+msgid "Nobody answered %s yet"
+msgstr "لم يرد أحد على %s بعد"
+
+#: view:crm.capture_form_form
+msgid "Nobody yet"
+msgstr "لا أحد بعد"
+
+#: field:crm.deal.priority
+msgid "Normal"
+msgstr "عادية"
+
+#: code:models/stage.py
+#, python-format
+msgid "Not ready for %s."
+msgstr "غير جاهز لـ %s."
+
+#: model:crm.close_reason,name:crm.reason_no_fit
+msgid "Not what they need"
+msgstr "ليس ما يحتاجونه"
+
+#: field:crm.deal.description view:crm.deal_form
+msgid "Notes"
+msgstr "الملاحظات"
+
+#: field:crm.capture_field.kind
+msgid "Of another question."
+msgstr "لسؤال آخر."
+
+#: field:crm.pipeline.stage.forecast_category field:crm.pipeline.stage.probability
+msgid "Of deals in this stage, until somebody sets their own."
+msgstr "للصفقات في هذه المرحلة، حتى يحدد أحدهم احتمالًا خاصًا."
+
+#: field:crm.deal.reached_stage_id
+msgid "Of its pipeline: what the funnel counts."
+msgstr "في مسارها: ما يعدّه القمع."
+
+#: field:crm.pipeline.currency_id
+msgid "Of new deals. Empty: the company's."
+msgstr "للصفقات الجديدة. فارغ: عملة الشركة."
+
+#: field:crm.assignment_rule.max_open
+msgid "Of one member; who has as many gets no more. 0: no limit."
+msgstr "للعضو الواحد؛ من بلغ هذا العدد لا يحصل على المزيد. 0: بلا حد."
+
+#: field:crm.funnel.conversion
+msgid "Of the deals that left the stage, how many got to a later one. Deals still in it do not count yet."
+msgstr "من الصفقات التي غادرت المرحلة، كم منها بلغ مرحلة لاحقة. ولا تُحتسب بعد الصفقات الباقية فيها."
+
+#: field:crm.capture_form.user_id
+msgid "Of the new deals. Empty: nobody, for the assignment rules."
+msgstr "للصفقات الجديدة. فارغ: لا أحد، لتتولاها قواعد الإسناد."
+
+#: field:crm.deal.activity_state
+msgid "Of the next activity: late, for today or planned."
+msgstr "للنشاط التالي: متأخر أو لليوم أو مخطط له."
+
+#: field:crm.forecast.target
+msgid "Of the salespeople."
+msgstr "لمندوبي المبيعات."
+
+#: field:crm.deal.likelihood
+msgid "Of winning it, by the deals closed so far."
+msgstr "للفوز بها، وفق الصفقات المغلقة حتى الآن."
+
+#: field:crm.deal.log.next_date
+msgid "On"
+msgstr "على"
+
+#: field:crm.capture_field.kind
+msgid "One line"
+msgstr "سطر واحد"
+
+#: field:crm.capture_field.kind
+msgid "One of a list"
+msgstr "واحد من قائمة"
+
+#: field:crm.capture_field.choices
+msgid "One per line, for “One of a list”."
+msgstr "واحد في كل سطر، لنوع «واحد من قائمة»."
+
+#: field:crm.deal.amount
+msgid "One-off value"
+msgstr "قيمة لمرة واحدة"
+
+#: field:crm.deal.kind field:crm.pipeline.stage.kind view:crm.deal_search
+msgid "Open"
+msgstr "مفتوح"
+
+#: view:crm.capture_form_form
+msgid "Open the form"
+msgstr "فتح النموذج"
+
+#: field:crm.deal.is_current
+msgid "Open, or closed in the last 30 days."
+msgstr "مفتوحة، أو أُغلقت خلال آخر 30 يومًا."
+
+#: field:crm.deal.date_open field:crm.funnel.date
+msgid "Opened on"
+msgstr "فُتحت في"
+
+#: field:crm.capture_entry.via
+msgid "Ora"
+msgstr "أورا"
+
+#: field:crm.capture_entry.organization field:crm.capture_field.asks field:crm.deal.organization_id
+msgid "Organization"
+msgstr "المؤسسة"
+
+#: view:crm.deal_form
+msgid "Other"
+msgstr "أخرى"
+
+#: field:crm.score_rule.points
+msgid "Out of 100; less than 0 takes away."
+msgstr "من 100؛ والأقل من 0 يخصم."
+
+#: field:crm.deal.close.outcome
+msgid "Outcome"
+msgstr "النتيجة النهائية"
+
+#: field:crm.deal.activity_state
+msgid "Overdue"
+msgstr "متأخر"
+
+#: model:sys.action,name:crm.action_dashboard model:sys.menu,name:crm.menu_dashboard
+msgid "Overview"
+msgstr "نظرة عامة"
+
+#: field:crm.capture_form.user_id field:crm.deal.facts.user_id field:crm.deal.user_id
+#: field:crm.forecast.user_id field:crm.forecast_snapshot.user_id field:crm.funnel.user_id
+#: field:crm.label_win_rate.user_id field:crm.stage_time.user_id field:crm.win_rate.user_id
+msgid "Owner"
+msgstr "المالك"
+
+#: field:crm.capture_entry.url
+msgid "Page"
+msgstr "الصفحة"
+
+#: field:crm.capture_form.embed
+msgid "Paste it where the form should be."
+msgstr "الصقه حيث يجب أن يظهر النموذج."
+
+#: field:crm.target.period
+msgid "Period"
+msgstr "الفترة"
+
+#: field:crm.capture_entry.phone field:crm.capture_field.asks field:crm.deal.contact_phone
+msgid "Phone"
+msgstr "الهاتف"
+
+#: field:crm.capture_form.pipeline_id field:crm.deal.facts.pipeline_id field:crm.deal.forecast_category
+#: field:crm.deal.pipeline_id field:crm.deal.stage_change.pipeline_id
+#: field:crm.forecast.forecast_category field:crm.forecast.pipeline_id field:crm.forecast.value
+#: field:crm.forecast_snapshot.forecast_category field:crm.forecast_snapshot.pipeline_id
+#: field:crm.funnel.pipeline_id field:crm.label_win_rate.pipeline_id
+#: field:crm.pipeline.stage.forecast_category field:crm.pipeline.stage.pipeline_id
+#: field:crm.score_model.pipeline_id field:crm.score_rule.pipeline_id field:crm.stage_time.pipeline_id
+#: field:crm.win_rate.pipeline_id
+msgid "Pipeline"
+msgstr "مسار المبيعات"
+
+#: view:crm.deal_dashboard
+msgid "Pipeline created"
+msgstr "المسار المنشأ"
+
+#: model:sys.action,name:crm.action_pipelines model:sys.menu,name:crm.menu_pipeline_settings
+#: model:sys.menu,name:crm.menu_pipelines
+msgid "Pipelines"
+msgstr "مسارات المبيعات"
+
+#: field:crm.score_model.is_ready
+msgid "Pipelines are learned from once they have 30 deals won and 30 lost."
+msgstr "يُتعلَّم من مسارات المبيعات عندما تبلغ 30 صفقة رابحة و30 خاسرة."
+
+#: field:crm.deal.log.next_kind_id
+msgid "Plan the next activity."
+msgstr "التخطيط للنشاط التالي."
+
+#: code:models/assist.py
+msgid "Plan the next activity: nothing is planned."
+msgstr "خطط للنشاط التالي: لا شيء مخطط له."
+
+#: field:crm.deal.activity_state
+msgid "Planned"
+msgstr "مخطط له"
+
+#: code:models/capture.py
+msgid "Please choose one of the list."
+msgstr "يرجى اختيار أحد عناصر القائمة."
+
+#: code:models/capture.py
+msgid "Please fill this in."
+msgstr "يرجى ملء هذا الحقل."
+
+#: code:models/capture.py
+msgid "Please tick this box."
+msgstr "يرجى وضع علامة في هذا المربع."
+
+#: field:crm.score_rule.points
+msgid "Points"
+msgstr "النقاط"
+
+#: model:crm.close_reason,name:crm.reason_price_won
+msgid "Price"
+msgstr "السعر"
+
+#: field:crm.score_model.prior
+msgid "Prior"
+msgstr "الاحتمال المسبق"
+
+#: code:models/score.py field:crm.deal.priority
+msgid "Priority"
+msgstr "الأولوية"
+
+#: field:crm.deal.probability field:crm.pipeline.stage.probability
+msgid "Probability (%)"
+msgstr "الاحتمال (%)"
+
+#: field:crm.deal.probability_manual
+msgid "Probability set by hand"
+msgstr "احتمال محدد يدويًا"
+
+#: view:crm.deal_search_score
+msgid "Promising"
+msgstr "واعدة"
+
+#: model:crm.pipeline.stage,name:crm.stage_proposal
+msgid "Proposal"
+msgstr "عرض سعر"
+
+#: model:crm.pipeline.stage,name:crm.stage_qualified
+msgid "Qualified"
+msgstr "مؤهلة"
+
+#: field:crm.target.period
+msgid "Quarter"
+msgstr "ربع سنة"
+
+#: field:crm.capture_field.label
+msgid "Question"
+msgstr "السؤال"
+
+#: field:crm.capture_form.field_ids view:crm.capture_form_form
+msgid "Questions"
+msgstr "الأسئلة"
+
+#: field:crm.deal.log.result
+msgid "Reached"
+msgstr "تم الوصول إليه"
+
+#: field:crm.deal.close.reason_id field:crm.deal.close_reason_id
+#: field:crm.label_win_rate.close_reason_id field:crm.win_rate.close_reason_id
+msgid "Reason"
+msgstr "السبب"
+
+#: field:crm.deal.recurring_amount
+msgid "Recurring value"
+msgstr "قيمة متكررة"
+
+#: view:crm.deal_form
+msgid "Reopen"
+msgstr "إعادة فتح"
+
+#: model:sys.menu,name:crm.menu_reports
+msgid "Reports"
+msgstr "التقارير"
+
+#: field:crm.deal.date_open
+msgid "Reports count it from this day on."
+msgstr "تحتسبها التقارير من هذا اليوم فصاعدًا."
+
+#: field:crm.capture_field.required
+msgid "Required"
+msgstr "مطلوب"
+
+#: field:crm.pipeline.stage.required_field_ids
+msgid "Required fields"
+msgstr "الحقول المطلوبة"
+
+#: field:crm.capture_entry.result field:crm.deal.log.result
+msgid "Result"
+msgstr "النتيجة"
+
+#: model:crm.pipeline,name:crm.pipeline_sales
+msgid "Sales"
+msgstr "المبيعات"
+
+#: field:crm.target.month.user_id field:crm.target.user_id
+msgid "Salesperson"
+msgstr "مندوب المبيعات"
+
+#: field:crm.pipeline.stage.condition_message
+msgid "Say"
+msgstr "القول"
+
+#: field:crm.deal.score
+msgid "Score"
+msgstr "الدرجة"
+
+#: field:crm.deal.score_factors
+msgid "Score factors"
+msgstr "عوامل الدرجة"
+
+#: model:sys.action,name:crm.action_score_rules model:sys.menu,name:crm.menu_score_rules
+msgid "Score rules"
+msgstr "قواعد التقييم"
+
+#: field:crm.deal.attribution_term
+msgid "Search words"
+msgstr "كلمات البحث"
+
+#: code:controllers/capture.py
+#, python-brace-format
+msgid "Send 1 to {MAX_ENTRIES} entries"
+msgstr "أرسل من 1 إلى {MAX_ENTRIES} إدخال"
+
+#: code:models/assist.py
+#, python-format
+msgid "Send: %s"
+msgstr "أرسل: %s"
+
+#: field:crm.assignment_rule.sequence field:crm.capture_field.sequence field:crm.close_reason.sequence
+#: field:crm.pipeline.sequence field:crm.pipeline.stage.sequence field:crm.score_rule.sequence
+msgid "Sequence"
+msgstr "التسلسل"
+
+#: code:models/assist.py
+#, python-format
+msgid "Set a new closing date: %s is past."
+msgstr "حدّد تاريخ إغلاق جديدًا: %s مضى."
+
+#: field:crm.capture_field.kind
+msgid "Several lines"
+msgstr "عدة أسطر"
+
+#: field:crm.assignment_rule.method
+msgid "Shares out"
+msgstr "التوزيع"
+
+#: code:models/capture.py
+msgid "Somebody"
+msgstr "شخص ما"
+
+#: field:crm.capture_form.source_id field:crm.deal.facts.source_id field:crm.deal.source_id
+#: field:crm.funnel.source_id field:crm.label_win_rate.source_id field:crm.stage_time.source_id
+#: field:crm.win_rate.source_id view:crm.deal_form
+msgid "Source"
+msgstr "المصدر"
+
+#: model:sys.menu,name:crm.menu_sources
+msgid "Sources"
+msgstr "المصادر"
+
+#: field:crm.deal.stage_id field:crm.funnel.stage_id field:crm.stage_time.stage_id
+msgid "Stage"
+msgstr "المرحلة"
+
+#: model:sys.action,name:crm.action_changes model:sys.menu,name:crm.menu_changes
+msgid "Stage changes"
+msgstr "تغييرات المراحل"
+
+#: field:crm.pipeline.stage_ids view:crm.pipeline_form
+msgid "Stages"
+msgstr "المراحل"
+
+#: field:crm.deal.is_stale view:crm.deal_search
+msgid "Stale"
+msgstr "راكدة"
+
+#: field:crm.pipeline.stage.stale_days
+msgid "Stale after (days)"
+msgstr "راكدة بعد (أيام)"
+
+#: view:crm.deal_dashboard
+msgid "Stale deals"
+msgstr "صفقات راكدة"
+
+#: field:crm.deal.stale_from
+msgid "Stale from"
+msgstr "راكدة من"
+
+#: field:crm.pipeline.stage.cadence_id
+msgid "Starts on the deals that enter the stage, and stops when they leave it."
+msgstr "تبدأ على الصفقات التي تدخل المرحلة، وتتوقف عند مغادرتها."
+
+#: field:crm.deal.kind
+msgid "Status"
+msgstr "الحالة"
+
+#: field:crm.deal.contact_phone
+msgid "Stored in international format (E.164) when it is a valid number."
+msgstr "يُحفظ بالصيغة الدولية (E.164) عندما يكون رقمًا صالحًا."
+
+#: field:crm.capture_entry.subject field:crm.capture_field.asks
+msgid "Subject"
+msgstr "صاحب الهوية"
+
+#: field:crm.forecast.target field:crm.target.amount field:crm.target.month.target_id
+msgid "Target"
+msgstr "الهدف"
+
+#: model:sys.action,name:crm.action_targets model:sys.menu,name:crm.menu_targets
+msgid "Targets"
+msgstr "الأهداف"
+
+#: field:crm.assignment_rule.team_id field:crm.capture_form.team_id field:crm.deal.facts.team_id
+#: field:crm.deal.team_id field:crm.forecast.team_id field:crm.forecast_snapshot.team_id
+#: field:crm.funnel.team_id field:crm.label_win_rate.team_id field:crm.pipeline.team_id
+#: field:crm.stage_time.team_id field:crm.target.month.team_id field:crm.target.team_id
+#: field:crm.win_rate.team_id
+msgid "Team"
+msgstr "الفريق"
+
+#: field:crm.forecast.team_target
+msgid "Team target"
+msgstr "هدف الفريق"
+
+#: model:sys.menu,name:crm.menu_teams
+msgid "Teams"
+msgstr "الفرق"
+
+#: field:crm.capture_form.thanks
+msgid "Thank you text"
+msgstr "نص الشكر"
+
+#: field:crm.forecast.best
+msgid "The commit, and what may come."
+msgstr "الالتزام وما قد يأتي."
+
+#: view:crm.pipeline_form
+msgid "The company's"
+msgstr "الخاص بالشركة"
+
+#: field:crm.deal.next_meeting_reply
+msgid "The customer's answer"
+msgstr "رد العميل"
+
+#: field:crm.deal.forecast_date
+msgid "The day it was won, or is expected to be."
+msgstr "يوم الفوز بها، أو اليوم المتوقع لذلك."
+
+#: field:crm.assignment_rule.domain
+msgid "The deals it takes, e.g. [('value', '>', 10000)]. Empty: all that nobody owns."
+msgstr "الصفقات التي تأخذها، مثل [('value', '>', 10000)]. فارغ: كل ما ليس له مالك."
+
+#: field:crm.score_rule.domain
+msgid "The deals that get the points, e.g. [('organization_id.country_id.code', '=', 'DE')]."
+msgstr "الصفقات التي تحصل على النقاط، مثل [('organization_id.country_id.code', '=', 'DE')]."
+
+#: field:crm.assignment_rule.sequence
+msgid "The first rule that takes a deal has it."
+msgstr "تأخذ الصفقة أول قاعدة تقبلها."
+
+#: field:crm.deal.channel_id
+msgid "The kind of link or contact: email, search, phone…"
+msgstr "نوع الرابط أو التواصل: بريد، بحث، هاتف…"
+
+#: field:crm.deal.contact_id
+msgid "The person."
+msgstr "الشخص."
+
+#: code:models/deal.py
+msgid "The pipeline has no open stage."
+msgstr "ليست في مسار المبيعات مرحلة مفتوحة."
+
+#: view:crm.capture_form_form
+msgid "The pipeline's"
+msgstr "الخاص بمسار المبيعات"
+
+#: field:crm.deal.score_fit
+msgid "The points of the score rules, from 0 to 100."
+msgstr "نقاط قواعد التقييم، من 0 إلى 100."
+
+#: field:crm.deal.source_id
+msgid "The site, list or person it came from."
+msgstr "الموقع أو القائمة أو الشخص الذي جاء منه."
+
+#: field:crm.deal.forecast_category
+msgid "The stage's, until somebody sets another."
+msgstr "الخاصة بالمرحلة، حتى يحدد أحدهم غيرها."
+
+#: field:crm.deal.probability
+msgid "The stage's, until somebody sets another. Empty it to follow the stage again."
+msgstr "الخاص بالمرحلة، حتى يحدد أحدهم غيره. أفرغه لاتباع المرحلة من جديد."
+
+#: field:crm.deal.weighted_value
+msgid "The value times the probability."
+msgstr "القيمة مضروبة في الاحتمال."
+
+#: field:crm.deal.log.next_kind_id
+msgid "Then"
+msgstr "ثم"
+
+#: code:models/capture.py
+msgid "This is not an email address."
+msgstr "هذا ليس عنوان بريد إلكتروني."
+
+#: model:sys.action,name:crm.action_stage_time model:sys.menu,name:crm.menu_stage_time
+msgid "Time in stages"
+msgstr "الوقت في المراحل"
+
+#: field:crm.capture_form.name
+msgid "Title"
+msgstr "العنوان"
+
+#: field:crm.deal.stage_change.to_stage_id
+msgid "To"
+msgstr "إلى"
+
+#: code:models/assist.py
+#, python-format
+msgid "To enter %s: %s."
+msgstr "لدخول %s: %s."
+
+#: view:crm.stage_form
+msgid "To enter it"
+msgstr "لدخولها"
+
+#: field:crm.assignment_rule.method
+msgid "To whom has the fewest open deals"
+msgstr "لمن لديه أقل عدد من الصفقات المفتوحة"
+
+#: field:crm.deal.activity_state
+msgid "Today"
+msgstr "اليوم"
+
+#: field:crm.capture_form.token
+msgid "Token"
+msgstr "الرمز"
+
+#: model:crm.close_reason,name:crm.reason_price
+msgid "Too expensive"
+msgstr "باهظ الثمن"
+
+#: field:crm.assignment_rule.turns
+msgid "Turns"
+msgstr "الأدوار"
+
+#: view:crm.deal_search
+msgid "Unassigned"
+msgstr "غير مُسندة"
+
+#: field:crm.deal.priority
+msgid "Urgent"
+msgstr "عاجلة"
+
+#: code:models/score.py field:crm.deal.stage_change.value field:crm.deal.value
+#: field:crm.forecast_snapshot.value field:crm.funnel.value
+msgid "Value"
+msgstr "القيمة"
+
+#: field:crm.deal.custom
+msgid "Values of the custom fields (sys.custom_field)."
+msgstr "قيم الحقول المخصصة (sys.custom_field)."
+
+#: field:crm.capture_form.consent
+msgid "Visitors must tick it, and it is kept with what they send. Empty: nothing to tick."
+msgstr "على الزوار وضع علامة عليه، ويُحفظ مع ما يرسلونه. فارغ: لا شيء للموافقة عليه."
+
+#: view:crm.deal_search_assignment
+msgid "Waiting for an answer"
+msgstr "بانتظار الرد"
+
+#: field:crm.capture_entry.via
+msgid "Web form"
+msgstr "نموذج ويب"
+
+#: model:sys.action,name:crm.action_capture_forms model:sys.menu,name:crm.menu_capture_forms
+msgid "Web forms"
+msgstr "نماذج الويب"
+
+#: field:crm.forecast.weighted field:crm.forecast_snapshot.weighted
+msgid "Weighted"
+msgstr "المرجّح"
+
+#: field:crm.forecast.last_weighted
+msgid "Weighted last week"
+msgstr "المرجّح الأسبوع الماضي"
+
+#: view:crm.deal_dashboard
+msgid "Weighted pipeline"
+msgstr "مسار المبيعات المرجّح"
+
+#: field:crm.deal.weighted_value
+msgid "Weighted value"
+msgstr "القيمة المرجّحة"
+
+#: field:crm.score_model.weights
+msgid "Weights"
+msgstr "الأوزان"
+
+#: field:crm.funnel.conversion
+msgid "Went on (%)"
+msgstr "تابعت (%)"
+
+#: field:crm.deal.log.kind
+msgid "What"
+msgstr "ماذا"
+
+#: field:crm.pipeline.stage.required_field_ids
+msgid "What a deal needs to enter the stage."
+msgstr "ما تحتاجه الصفقة لدخول المرحلة."
+
+#: field:crm.pipeline.stage.condition_message
+msgid "What a deal that does not match is told."
+msgstr "ما يُقال لصفقة لا تطابق."
+
+#: field:crm.deal.activity_summary
+msgid "What is next"
+msgstr "ما التالي"
+
+#: field:crm.forecast.commit
+msgid "What is won or as good as won."
+msgstr "ما تم الفوز به أو يكاد."
+
+#: field:crm.forecast.closed
+msgid "What is won."
+msgstr "ما تم الفوز به."
+
+#: view:crm.deal_form
+msgid "What it is about"
+msgstr "ما موضوعها"
+
+#: field:crm.score_model.lessons view:crm.score_model_form
+msgid "What matters most"
+msgstr "ما يهم أكثر"
+
+#: field:crm.deal.value
+msgid "What the deal is worth in its first year, in the company's currency."
+msgstr "قيمة الصفقة في سنتها الأولى بعملة الشركة."
+
+#: field:crm.deal.stage_change.value
+msgid "What the deal was worth then, in the company's currency."
+msgstr "قيمة الصفقة حينها بعملة الشركة."
+
+#: field:crm.score_rule.name
+msgid "What the deal's form says."
+msgstr "ما يقوله نموذج الصفقة."
+
+#: field:crm.deal.close.note
+msgid "What the others can learn from it."
+msgstr "ما يمكن للآخرين تعلّمه منها."
+
+#: field:crm.deal.log.note
+msgid "What was said"
+msgstr "ما قيل"
+
+#: model:sys.action,name:crm.action_score_models model:sys.menu,name:crm.menu_score_models
+msgid "What won deals teach"
+msgstr "ما تعلّمه الصفقات الرابحة"
+
+#: field:crm.capture_form.campaign_id field:crm.capture_form.source_id
+msgid "When the visitor's link names none."
+msgstr "عندما لا يذكر رابط الزائر شيئًا."
+
+#: field:crm.deal.attribution_content
+msgid "Which link or ad of the campaign."
+msgstr "أي رابط أو إعلان في الحملة."
+
+#: field:crm.deal.activity_user_ids
+msgid "Who has something to do about the record."
+msgstr "من لديه ما يفعله بشأن السجل."
+
+#: field:crm.deal.close.note field:crm.deal.close_note field:crm.deal.score_reasons
+msgid "Why"
+msgstr "لماذا"
+
+#: model:sys.action,name:crm.action_win_rate model:sys.menu,name:crm.menu_win_rate
+msgid "Win rate"
+msgstr "نسبة الفوز"
+
+#: field:crm.label_win_rate.rate field:crm.win_rate.rate
+msgid "Win rate (%)"
+msgstr "نسبة الفوز (%)"
+
+#: model:sys.action,name:crm.action_label_win_rate model:sys.menu,name:crm.menu_label_win_rate
+msgid "Win rate by label"
+msgstr "نسبة الفوز حسب التصنيف"
+
+#: view:crm.deal_dashboard
+msgid "Win rate by source"
+msgstr "نسبة الفوز حسب المصدر"
+
+#: view:crm.deal_dashboard
+msgid "Win rate this quarter (%)"
+msgstr "نسبة الفوز هذا الربع (%)"
+
+#: field:crm.pipeline.action_id
+msgid "Window"
+msgstr "نافذة"
+
+#: field:crm.deal.close.outcome field:crm.deal.kind field:crm.label_win_rate.won_value
+#: field:crm.pipeline.stage.kind field:crm.score_model.won_count field:crm.win_rate.won_value
+#: model:crm.pipeline.stage,name:crm.stage_won view:crm.deal_form view:crm.deal_search
+msgid "Won"
+msgstr "رابحة"
+
+#: field:crm.pipeline.stage.kind
+msgid "Won and lost stages close the deals that enter them."
+msgstr "تُغلق مراحل الربح والخسارة الصفقات التي تدخلها."
+
+#: field:crm.close_reason.outcome
+msgid "Won deals"
+msgstr "الصفقات الرابحة"
+
+#: view:crm.deal_dashboard
+msgid "Won this month"
+msgstr "رابحة هذا الشهر"
+
+#: field:org.team.response_hours
+msgid ""
+"Working hours of the team to answer a new deal that came in by a form, the API or email. 0: no "
+"deadline. For the deals from now on."
+msgstr ""
+"ساعات عمل الفريق للرد على صفقة جديدة وردت من نموذج أو API أو بريد. 0: بلا موعد نهائي. للصفقات من "
+"الآن فصاعدًا."
+
+#: field:crm.deal.response_time
+msgid "Working hours of the team."
+msgstr "ساعات عمل الفريق."
+
+#: field:crm.target.period
+msgid "Year"
+msgstr "سنة"
+
+#: code:models/capture.py
+msgid "Yes"
+msgstr "نعم"
+
+#: field:crm.capture_field.kind
+msgid "Yes or no"
+msgstr "نعم أو لا"
+
+#: view:crm.capture_form_form
+msgid "Your website"
+msgstr "موقعك الإلكتروني"
+
+#: code:models/score.py
+msgid "a company"
+msgstr "شركة"
+
+#: field:crm.deal.recurring_period
+msgid "a month"
+msgstr "في الشهر"
+
+#: code:models/score.py
+msgid "a person"
+msgstr "شخص"
+
+#: field:crm.deal.recurring_period
+msgid "a year"
+msgstr "في السنة"
+
+#: code:models/followup.py
+msgid "accepted"
+msgstr "مقبول"
+
+#: code:models/stage.py
+#, python-format
+msgid "and %s more"
+msgstr "و%s أخرى"
+
+#: code:models/followup.py
+msgid "declined"
+msgstr "مرفوض"
+
+#: code:models/stage.py
+msgid "does not meet the conditions of the stage"
+msgstr "لا يستوفي شروط المرحلة"
+
+#: code:models/capture.py
+msgid "long"
+msgstr "طويل"
+
+#: code:models/followup.py
+msgid "may come to"
+msgstr "قد يحضر"
+
+#: code:models/stage.py
+#, python-format
+msgid "needs %s"
+msgstr "يحتاج إلى %s"
+
+#: code:controllers/page.py
+msgid "optional"
+msgstr "اختياري"
+
+#: code:models/score.py
+#, python-format
+msgid "under %s"
+msgstr "تحت %s"
+
+#: code:domains.py
+#, python-brace-format
+msgid "{record}: this is not a domain of {model} ({exc})."
+msgstr "{record}: هذا ليس نطاقًا لـ {model} ({exc})."
+

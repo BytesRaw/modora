@@ -24,7 +24,7 @@
 .md-act-table td {
   padding: 6px 8px;
   border-bottom: 1px solid var(--md-border);
-  text-align: left;
+  text-align: start;
   vertical-align: middle;
 }
 .md-act-table thead th {
@@ -49,7 +49,7 @@
   color: var(--md-text);
   font: inherit;
   font-weight: 650;
-  text-align: left;
+  text-align: start;
   cursor: pointer;
 }
 .md-act-record:hover {

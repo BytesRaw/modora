@@ -6,6 +6,7 @@
  * Opening a header adds one load, read as finely on the other axis as the table then shows,
  * so every cell that shows is in one of the loads and its totals add up from it. */
 
+import { t } from "@modora/i18n";
 import type { Fields } from "@modora/core";
 import { addTotals, compareGroups, groupConditions, groupKey, type GroupRow, type Measure, measured, type Totals } from "./analysis";
 import { groupLabel } from "./groups";
@@ -103,7 +104,7 @@ export function buildPivot(options: {
       found = {
         path,
         value,
-        label: level ? groupLabel(fields, own, value) : "Total",
+        label: level ? groupLabel(fields, own, value) : t("Total"),
         children: [],
         open: false,
         more: level < specs[axis].length,

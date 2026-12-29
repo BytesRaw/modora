@@ -3,6 +3,7 @@
  * and `Sheet` (a panel from the side or the bottom). They come from Radix UI, which gives
  * them focus handling, Escape and the right roles; this module gives them the look. */
 
+import { t } from "@modora/i18n";
 import * as RadixDialog from "@radix-ui/react-dialog";
 import * as RadixMenu from "@radix-ui/react-dropdown-menu";
 import * as RadixPopover from "@radix-ui/react-popover";
@@ -144,7 +145,7 @@ export function Menu({ trigger, entries, align = "end", header, label, className
           {phone ? (
             <div className="md-menu-sheet-head" {...swipe}>
               <RadixMenu.Label className="md-modal-title">{label}</RadixMenu.Label>
-              <RadixMenu.Item className="md-icon-btn md-icon-btn-plain" aria-label="Close">
+              <RadixMenu.Item className="md-icon-btn md-icon-btn-plain" aria-label={t("Close")}>
                 <CloseIcon />
               </RadixMenu.Item>
             </div>
@@ -263,7 +264,7 @@ export const Dialog = forwardRef<HTMLDivElement, DialogProps>(function Dialog(
           <div className="md-modal-head" {...swipe}>
             <RadixDialog.Title className="md-modal-title">{title}</RadixDialog.Title>
             {hideClose ? null : (
-              <RadixDialog.Close className="md-icon-btn md-icon-btn-plain" aria-label="Close">
+              <RadixDialog.Close className="md-icon-btn md-icon-btn-plain" aria-label={t("Close")}>
                 <CloseIcon />
               </RadixDialog.Close>
             )}

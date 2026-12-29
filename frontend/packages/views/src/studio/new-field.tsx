@@ -1,18 +1,19 @@
 // SPDX-License-Identifier: Apache-2.0
 /** The studio's *New field…*. */
 
+import { t } from "@modora/i18n";
 import { call, type Fields } from "@modora/core";
 import { Button, Dialog, Field as Labelled, Select, TextArea, TextInput } from "@modora/ui";
 import { type FormEvent, useId, useState } from "react";
 import { errorText } from "./draft";
 
 const FIELD_KINDS = [
-  { value: "char", label: "Text" },
-  { value: "number", label: "Number" },
-  { value: "date", label: "Date" },
-  { value: "boolean", label: "Yes or no" },
-  { value: "selection", label: "Choice" },
-  { value: "many2one", label: "Link to a record" },
+  { value: "char", label: t("Text") },
+  { value: "number", label: t("Number") },
+  { value: "date", label: t("Date") },
+  { value: "boolean", label: t("Yes or no") },
+  { value: "selection", label: t("Choice") },
+  { value: "many2one", label: t("Link to a record") },
 ];
 
 /** A new field, made at once: where it shows is saved with the rest. */
@@ -28,9 +29,9 @@ export function NewFieldDialog({ model, relations, onClose, onMade }: { model: s
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     event.stopPropagation();
-    if (!label.trim()) return setError("Give the field a label.");
-    if (kind === "selection" && !choices.trim()) return setError("Give at least one choice.");
-    if (kind === "many2one" && !relation) return setError("Choose what the field links to.");
+    if (!label.trim()) return setError(t("Give the field a label."));
+    if (kind === "selection" && !choices.trim()) return setError(t("Give at least one choice."));
+    if (kind === "many2one" && !relation) return setError(t("Choose what the field links to."));
     setBusy(true);
     setError(null);
     try {
@@ -49,33 +50,33 @@ export function NewFieldDialog({ model, relations, onClose, onMade }: { model: s
     <Dialog
       open
       onOpenChange={(open) => !open && onClose()}
-      title="New field"
-      description="The field is made at once; where it shows is saved with your other changes."
+      title={t("New field")}
+      description={t("The field is made at once; where it shows is saved with your other changes.")}
       actions={
         <>
-          <Button onClick={onClose}>Cancel</Button>
-          <Button variant="primary" type="submit" form={form} loading={busy}>Add the field</Button>
+          <Button onClick={onClose}>{t("Cancel")}</Button>
+          <Button variant="primary" type="submit" form={form} loading={busy}>{t("Add the field")}</Button>
         </>
       }
     >
       <form id={form} className="md-studio-newfield" onSubmit={submit} noValidate>
-        <Labelled label="Label">
+        <Labelled label={t("Label")}>
           <TextInput block autoFocus value={label} onChange={(event) => setLabel(event.target.value)} />
         </Labelled>
-        <Labelled label="Kind">
+        <Labelled label={t("Kind")}>
           <Select value={kind} options={FIELD_KINDS} onChange={(value) => value && setKind(value)} />
         </Labelled>
         {kind === "selection" ? (
-          <Labelled label="Choices" hint="One per line">
+          <Labelled label={t("Choices")} hint={t("One per line")}>
             <TextArea block rows={4} value={choices} onChange={(event) => setChoices(event.target.value)} />
           </Labelled>
         ) : null}
         {kind === "many2one" ? (
-          <Labelled label="Links to">
-            <Select value={relation} placeholder="Choose…" options={relations.map(([value, name]) => ({ value, label: name }))} onChange={setRelation} />
+          <Labelled label={t("Links to")}>
+            <Select value={relation} placeholder={t("Choose…")} options={relations.map(([value, name]) => ({ value, label: name }))} onChange={setRelation} />
           </Labelled>
         ) : null}
-        <Labelled label="Help" hint="Shown when the pointer rests on the label">
+        <Labelled label={t("Help")} hint={t("Shown when the pointer rests on the label")}>
           <TextInput block value={help} onChange={(event) => setHelp(event.target.value)} />
         </Labelled>
         {error ? <p className="md-error" role="alert">{error}</p> : null}

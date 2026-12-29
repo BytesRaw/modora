@@ -10,7 +10,7 @@ from typing import Any
 
 import sqlalchemy as sa
 
-from modora import __version__, ui, view
+from modora import _, __version__, ui, view
 from modora.addons.ai.tools import preview_images
 from modora.addons.base.models.sys_privacy import scrub
 from modora.ai import Message, ToolCall, ToolResult
@@ -76,7 +76,7 @@ class AiChat(models.Model):
 
     def write(self, vals: dict[str, Any]) -> bool:
         if "user_id" in vals and not self.env.su:
-            raise AccessError("A chat cannot be handed to another user.")
+            raise AccessError(_("A chat cannot be handed to another user."))
         return super().write(vals)
 
     # ------------------------------------------------------------ talking
@@ -93,19 +93,21 @@ class AiChat(models.Model):
         self.ensure_one()
         self.check_access("write")
         if not self.env.user.has_group("ai.group_user"):
-            raise AccessError("You may not use the assistant.")
+            raise AccessError(_("You may not use the assistant."))
         text = (text or "").strip()
         if not text:
-            raise UserError("Write a question first.")
+            raise UserError(_("Write a question first."))
         if len(text) > MAX_TEXT:
-            raise UserError(f"Questions are limited to {MAX_TEXT:,} characters.")
+            raise UserError(
+                _("Questions are limited to {MAX_TEXT:,} characters.", MAX_TEXT=MAX_TEXT)
+            )
         runs = (
             self.env["ai.run"]
             .sudo()
             .search([("chat_id", "=", self.id), ("outcome", "in", ["running", "waiting"])])
         )
         if runs.filtered(lambda run: run.outcome == "running"):
-            raise UserError("Ora is still answering in this chat.")
+            raise UserError(_("Ora is still answering in this chat."))
         if runs:  # a new question answers the pending actions: they do not run
             actions = (
                 self.env["ai.action"]

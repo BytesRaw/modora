@@ -27,6 +27,7 @@ from sqlalchemy.dialects.postgresql import JSONB
 from modora.exceptions import ValidationError
 from modora.orm.commands import normalize_commands
 from modora.tools import json
+from modora.tools.i18n import SOURCE_LANG, _
 
 if TYPE_CHECKING:
     from modora.orm.models import BaseModel
@@ -93,10 +94,6 @@ SETTING_TYPES = frozenset(
     {"char", "text", "selection", "integer", "float", "boolean", "date", "datetime", "many2one"}
 )
 """Field types that can hold a ``sys.config`` parameter (``config_param=``)."""
-
-
-SOURCE_LANG = "en_US"
-"""The language of source texts (code, views, data files) and the fallback of translations."""
 
 
 PER_COMPANY_TYPES = frozenset(
@@ -857,7 +854,9 @@ class Char(_String):
         if self.trim:
             value = value.strip()
         if validate and self.size and len(value) > self.size:
-            raise ValidationError(f"{self.string}: at most {self.size} characters allowed")
+            raise ValidationError(
+                _("{value}: at most {size} characters allowed", value=self.string, size=self.size)
+            )
         return value
 
     def _related_attrs(self) -> tuple[str, ...]:
@@ -924,7 +923,9 @@ class Selection(Field[str]):
         if value is None or value is False:
             return None
         if validate and value not in {key for key, _label in self.get_values(record)}:
-            raise ValidationError(f"{self.string}: invalid value {value!r}")
+            raise ValidationError(
+                _("{value}: invalid value {value2!r}", value=self.string, value2=value)
+            )
         return value
 
     def _related_attrs(self) -> tuple[str, ...]:

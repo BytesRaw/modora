@@ -9,6 +9,7 @@ from urllib.parse import quote
 
 from starlette.responses import Response
 
+from modora import _
 from modora.http import BadRequest, Controller, request, route
 from modora.tools.tabular import write_csv, write_pivot_xlsx, write_xlsx
 
@@ -37,12 +38,12 @@ class Export(Controller):
         ``fields``, as a CSV or XLSX file (``headers``: column titles). Times are those of the
         user's time zone."""
         if format not in TYPES:
-            raise BadRequest("format must be csv or xlsx")
+            raise BadRequest(_("format must be csv or xlsx"))
         if not fields or not all(isinstance(f, str) for f in fields):
-            raise BadRequest("fields must be a list of field paths")
+            raise BadRequest(_("fields must be a list of field paths"))
         env = request.env
         if model not in env:
-            raise BadRequest(f"unknown model {model!r}")
+            raise BadRequest(_("unknown model {model!r}", model=model))
         records = env[model]
         records = records.browse(ids) if ids else records.search(domain or [], limit=MAX_EXPORT)
         rows = records.exists().export_data(fields, local=True)
@@ -57,7 +58,7 @@ class Export(Controller):
         from the client, which read them with the user's rights."""
         env = request.env
         if model not in env:
-            raise BadRequest(f"unknown model {model!r}")
+            raise BadRequest(_("unknown model {model!r}", model=model))
         env[model].check_access("read")
         try:
             headings = [[(str(text), int(span)) for text, span in cells] for cells in header]
@@ -66,7 +67,7 @@ class Export(Controller):
                 for label, level, numbers in rows
             ]
         except (TypeError, ValueError):
-            raise BadRequest("header and rows are not those of a pivot table") from None
+            raise BadRequest(_("header and rows are not those of a pivot table")) from None
         columns = max((len(numbers) for _, _, numbers in lines), default=0)
         spans = [span for cells in headings for _, span in cells]
         if (
@@ -76,7 +77,7 @@ class Export(Controller):
             or any(span < 1 for span in spans)
             or any(level < 0 for _, level, _ in lines)
         ):
-            raise BadRequest("the pivot table does not fit a spreadsheet")
+            raise BadRequest(_("the pivot table does not fit a spreadsheet"))
         if "sys.audit" in env.registry:
             env["sys.audit"]._log(
                 "export", f"Exported a pivot table of {env[model]._description or model}",

@@ -22,7 +22,7 @@ from urllib.parse import urlsplit
 
 from starlette.responses import Response
 
-from modora import __version__
+from modora import _, __version__
 from modora.addons.ai.agent import _as_text
 from modora.addons.ai.tools import AiTool
 from modora.addons.base.models.sys_audit import audit
@@ -67,7 +67,7 @@ class Mcp(Controller):
             return _error(call_id, INVALID_PARAMS, "params must be an object")
         env = request.env
         if not env.user.has_group("ai.group_user"):
-            raise Forbidden("This API key's user may not use the assistant.")
+            raise Forbidden(_("This API key's user may not use the assistant."))
         method = message["method"]
         if method == "initialize":
             result = _initialize(env, params)
@@ -98,7 +98,7 @@ def _check_origin() -> None:
     """Refuse requests a web page on another site makes (DNS rebinding)."""
     origin = request.headers.get("origin")
     if origin and urlsplit(origin).netloc != request.headers.get("host", ""):
-        raise Forbidden("Cross-origin requests to /mcp are not allowed.")
+        raise Forbidden(_("Cross-origin requests to /mcp are not allowed."))
 
 
 def _error(call_id: Any, code: int, message: str, status: int = 200) -> Response:
@@ -174,7 +174,7 @@ def _check_scope(env: Any, tool: AiTool, arguments: dict[str, Any]) -> None:
     those (raises :class:`Forbidden`)."""
     write = not tool.reads_only
     if write and request.api_read_only:
-        raise Forbidden(f"This API key may only read: {tool.name} changes data.")
+        raise Forbidden(_("This API key may only read: {tool} changes data.", tool=tool.name))
     model = arguments.get("model") or tool.model
     if isinstance(model, str) and model:
         check_api_scope(model, write=write)
@@ -184,4 +184,4 @@ def _check_scope(env: Any, tool: AiTool, arguments: dict[str, Any]) -> None:
     elif write:
         check_api_scope("", write=True)  # a change with no model: only unrestricted keys
     if isinstance(model, str) and model and model not in env.registry:
-        raise AccessError(f"Unknown model {model!r}.")
+        raise AccessError(_("Unknown model {model!r}.", model=model))

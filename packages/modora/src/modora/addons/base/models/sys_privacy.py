@@ -20,6 +20,7 @@ from typing import Any
 
 import sqlalchemy as sa
 
+from modora import _
 from modora.addons.base.models.sys_audit import audit
 from modora.addons.base.models.sys_merge import KEEP_REFERENCES
 from modora.exceptions import UserError
@@ -57,7 +58,9 @@ def personal_data(record: Any) -> dict[str, Any]:
     """Everything stored about ``record`` and everything referring to it, as JSON data."""
     record.ensure_one()
     if not getattr(record, "_personal_data", False):
-        raise UserError(f"{record._description} records hold no personal data to export.")
+        raise UserError(
+            _("{record} records hold no personal data to export.", record=record._description)
+        )
     record.check_access("read")
     root = record.env(su=True)
     data: dict[str, Any] = {
@@ -114,7 +117,9 @@ def erase_personal_data(records: Any) -> Any:
     if not records:
         return records
     if not getattr(records, "_personal_data", False):
-        raise UserError(f"{records._description} records hold no personal data to erase.")
+        raise UserError(
+            _("{records} records hold no personal data to erase.", records=records._description)
+        )
     records.check_access("unlink")
     env = records.env
     texts = sorted(

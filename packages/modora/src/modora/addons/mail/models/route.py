@@ -38,7 +38,7 @@ from collections.abc import Iterable
 from email.message import EmailMessage, Message
 from typing import Any
 
-from modora import ui, view
+from modora import _, ui, view
 from modora.db import check_outside
 from modora.exceptions import ValidationError
 from modora.orm import api, fields, models
@@ -179,16 +179,27 @@ class MailRoute(models.Model):
     def _check_route(self) -> None:
         for route in self:
             if route.model not in self.env:
-                raise ValidationError(f"Route {route.address}: unknown model {route.model!r}.")
+                raise ValidationError(
+                    _(
+                        "Route {address}: unknown model {model!r}.",
+                        address=route.address,
+                        model=route.model,
+                    )
+                )
             if "_message_receive" not in dir(type(self.env[route.model])):
                 raise ValidationError(
-                    f"Route {route.address}: {route.model} records have no messages "
-                    "(the model does not inherit mail.thread)."
+                    _(
+                        "Route {address}: {model} records have no messages (the model does not inherit mail.thread).",
+                        address=route.address,
+                        model=route.model,
+                    )
                 )
             try:
                 route._defaults()
             except (ExpressionError, ValueError) as exc:
-                raise ValidationError(f"Route {route.address}: invalid defaults ({exc}).") from None
+                raise ValidationError(
+                    _("Route {address}: invalid defaults ({exc}).", address=route.address, exc=exc)
+                ) from None
 
     def create(self, vals_list: list[dict[str, Any]]) -> Any:
         for values in vals_list:

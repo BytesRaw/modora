@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from modora import ui, view
+from modora import _, ui, view
 from modora.addons.contact.models.checks import (
     compact,
     format_iban,
@@ -99,10 +99,16 @@ class ContactBankAccount(models.Model):
             if looks_like_iban(account.acc_number):
                 problem = iban_problem(account.acc_number)
                 if problem:
-                    raise ValidationError(f"{format_iban(account.acc_number)}: {problem}")
+                    raise ValidationError(
+                        _(
+                            "{acc_number}: {problem}",
+                            acc_number=format_iban(account.acc_number),
+                            problem=problem,
+                        )
+                    )
             bic = account.bic
             if bic and (len(bic) not in (8, 11) or not bic.isalnum() or not bic[:6].isalpha()):
-                raise ValidationError(f"{bic} is not a BIC: 8 or 11 letters and digits.")
+                raise ValidationError(_("{bic} is not a BIC: 8 or 11 letters and digits.", bic=bic))
 
     @view(id="bank_account_list", type="list")
     def _view_list(self) -> Any:

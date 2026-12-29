@@ -16,7 +16,7 @@ from typing import TYPE_CHECKING, Any
 
 import sqlalchemy as sa
 
-from modora import ui, view
+from modora import _, ui, view
 from modora.exceptions import AccessError, ValidationError
 from modora.orm import api, fields, models
 from modora.orm.domains import And, Cond, Node, Or, RecordsOf
@@ -121,7 +121,10 @@ class SysAttachment(models.Model):
         for attachment in self:
             if attachment.type == "url" and not attachment.url:
                 raise ValidationError(
-                    f"Attachment {attachment.name}: a URL attachment needs a URL."
+                    _(
+                        "Attachment {attachment}: a URL attachment needs a URL.",
+                        attachment=attachment.name,
+                    )
                 )
 
     @api.depends("store_path", "db_content")
@@ -175,7 +178,7 @@ class SysAttachment(models.Model):
         self.check_access("read")
         loose = self.sudo().filtered(lambda file: not file.res_model and not file.public)
         if not self.env.su and any(file.create_uid.id != self.env.uid for file in loose):
-            raise AccessError("Only files you uploaded can be sent.")
+            raise AccessError(_("Only files you uploaded can be sent."))
         if loose:
             loose.write({"res_model": record._name, "res_id": record.id})
 
@@ -185,7 +188,7 @@ class SysAttachment(models.Model):
         """Open the record the file belongs to."""
         self.ensure_one()
         if not self.res_model or not self.res_id:
-            raise ValidationError("This file belongs to no record.")
+            raise ValidationError(_("This file belongs to no record."))
         return self.env["sys.action"]._open_record(self.res_model, self.res_id)
 
     @view(id="attachment_list", type="list")

@@ -3,6 +3,7 @@
  * A card opens with a click or Enter and moves by its handle, with the mouse, a finger or the
  * keyboard. */
 
+import { t } from "@modora/i18n";
 import { type ReactNode, useRef, useState } from "react";
 import { cx } from "./cx";
 import { PlusIcon, TrashIcon } from "./icons";
@@ -15,7 +16,7 @@ export interface RecordCardsProps<R> extends RecordRows<R> {
   nameOf: (row: R) => string;
 }
 
-export function RecordCards<R>({ label, rows, rowKey, card, nameOf, onMove, onRemove, onOpen, onAdd, addLabel = "Add a line", readOnly = false, rowName = "line", before = 0, count = rows.length, empty, className }: RecordCardsProps<R>) {
+export function RecordCards<R>({ label, rows, rowKey, card, nameOf, onMove, onRemove, onOpen, onAdd, addLabel = t("Add a line"), readOnly = false, rowName = "line", before = 0, count = rows.length, empty, className }: RecordCardsProps<R>) {
   const list = useRef<HTMLUListElement>(null);
   const [dragging, setDragging] = useState<number | null>(null);
   const [target, setTarget] = useState<number | null>(null);
@@ -35,7 +36,7 @@ export function RecordCards<R>({ label, rows, rowKey, card, nameOf, onMove, onRe
   const move = (from: number, to: number) => {
     if (from === to || to < 0 || to >= rows.length) return;
     onMove?.(from, to);
-    setAnnounce(`${capital(rowName)} moved to position ${before + to + 1} of ${count}.`);
+    setAnnounce(t("{rowName} moved to position {to} of {count}.", { rowName: capital(rowName), to: before + to + 1, count }));
     requestAnimationFrame(() => list.current?.querySelectorAll<HTMLElement>(".md-drag-handle")[to]?.focus());
   };
   const rest = () => {
@@ -64,7 +65,7 @@ export function RecordCards<R>({ label, rows, rowKey, card, nameOf, onMove, onRe
                 <div className="md-line-card-tools">
                   {movable ? (
                     <DragHandle
-                      label={`Move ${rowName} ${before + index + 1}`}
+                      label={t("Move {rowName} {index}", { rowName, index: before + index + 1 })}
                       onKeyMove={(delta) => move(index, index + delta)}
                       onDragStart={() => {
                         setDragging(index);
@@ -80,7 +81,7 @@ export function RecordCards<R>({ label, rows, rowKey, card, nameOf, onMove, onRe
                     />
                   ) : null}
                   {onRemove && !readOnly ? (
-                    <button type="button" className="md-icon-btn md-icon-btn-danger" aria-label={`Delete ${rowName} ${before + index + 1}`} title="Delete" onClick={() => onRemove(row, index)}>
+                    <button type="button" className="md-icon-btn md-icon-btn-danger" aria-label={t("Delete {rowName} {index}", { rowName, index: before + index + 1 })} title={t("Delete")} onClick={() => onRemove(row, index)}>
                       <TrashIcon size={18} />
                     </button>
                   ) : null}

@@ -1,0 +1,690 @@
+# Translations of the discuss module (ar).
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: discuss VERSION\n"
+"Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
+"Language: ar\n"
+"Plural-Forms: nplurals=6; plural=(n == 0 ? 0 : n == 1 ? 1 : n == 2 ? 2 : n % 100 >= 3 && n % 100 "
+"<= 10 ? 3 : n % 100 >= 11 && n % 100 <= 99 ? 4 : 5);\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Generated-By: Babel 2.19.0\n"
+
+#: field:sys.settings.discuss_keep_open_days
+msgid "0: messages are kept for good."
+msgstr "0: تُحفظ الرسائل دائمًا."
+
+#: field:discuss.message.everyone
+msgid "@all: every member is mentioned."
+msgstr "@all: يُشار إلى كل الأعضاء."
+
+#: code:models/call.py
+#, python-brace-format
+msgid "A call has at most {LIMIT} people."
+msgstr "تتسع المكالمة لـ {LIMIT} من الأشخاص على الأكثر."
+
+#: code:models/room.py
+msgid "A direct chat cannot be left; mute it instead."
+msgstr "لا يمكن مغادرة الدردشة المباشرة؛ اكتمها بدلًا من ذلك."
+
+#: code:models/room.py
+#, python-brace-format
+msgid "A direct chat has at most {MAX_PEOPLE} people: make a room."
+msgstr "تتسع الدردشة المباشرة لـ {MAX_PEOPLE} من الأشخاص على الأكثر: أنشئ غرفة."
+
+#: code:models/room.py
+msgid "A direct chat has nothing to set."
+msgstr "ليس في الدردشة المباشرة ما يُضبط."
+
+#: code:models/room.py
+msgid "A member is an owner or a member."
+msgstr "يكون العضو مالكًا أو عضوًا."
+
+#: code:models/call.py
+msgid "A page joins with a key of its own."
+msgstr "تنضم الصفحة بمفتاح خاص بها."
+
+#: code:models/room.py
+#, python-brace-format
+msgid "A room has no setting {unknown}."
+msgstr "ليس للغرفة إعداد {unknown}."
+
+#: code:models/room.py
+msgid "A room is open or private."
+msgstr "الغرفة إما مفتوحة أو خاصة."
+
+#: code:models/room.py
+msgid "A room needs a name."
+msgstr "تحتاج الغرفة إلى اسم."
+
+#: field:discuss.room.active
+msgid "Active"
+msgstr "مفعّل"
+
+#: field:sys.settings.discuss_relay_servers
+msgid ""
+"Addresses of a relay (TURN) or of a server that tells browsers their own address (STUN), "
+"separated by commas. Without any, calls connect within one network only."
+msgstr ""
+"عناوين خادم ترحيل (TURN) أو خادم يخبر المتصفحات بعنوانها (STUN)، تفصل بينها فواصل. وبدونها تتصل "
+"المكالمات داخل الشبكة الواحدة فقط."
+
+#: field:discuss.member.notify
+msgid "All messages"
+msgstr "كل الرسائل"
+
+#: code:models/member.py
+msgid "Already a member of this room."
+msgstr "عضو في هذه الغرفة بالفعل."
+
+#: field:sys.settings.discuss_relay_only
+msgid "Always through the relay"
+msgstr "عبر الترحيل دائمًا"
+
+#: field:contact.contact.can_call
+msgid "Another user of this database."
+msgstr "مستخدم آخر في قاعدة البيانات هذه."
+
+#: field:discuss.call.answered_date
+msgid "Answered date"
+msgstr "تاريخ الرد"
+
+#: field:discuss.message.reply_to_id
+msgid "Answers"
+msgstr "رد على"
+
+#: field:discuss.message.text
+msgid "As it was typed: what is searched and edited."
+msgstr "كما كُتبت: ما يُبحث فيه ويُحرَّر."
+
+#: field:discuss.message.author_id
+msgid "Author"
+msgstr "المؤلف"
+
+#: field:discuss.message.body
+msgid "Body"
+msgstr "النص"
+
+#: code:models/call.py field:discuss.call.person.call_id field:discuss.message.call_id
+#: view:discuss.contact_form_discuss
+msgid "Call"
+msgstr "اتصال"
+
+#: code:models/device.py view:discuss.settings_form_discuss
+msgid "Calls"
+msgstr "الاستدعاءات"
+
+#: code:models/call.py
+msgid "Calls are for the users of this database."
+msgstr "المكالمات لمستخدمي قاعدة البيانات هذه."
+
+#: code:models/settings.py
+msgid "Calls cannot go through a relay without one (turn:…)."
+msgstr "لا يمكن أن تمر المكالمات عبر خادم ترحيل دون تحديد واحد (turn:…)."
+
+#: field:contact.contact.can_call
+msgid "Can be called"
+msgstr "يمكن الاتصال به"
+
+#: code:models/room.py
+msgid "Choose all messages, mentions or nothing."
+msgstr "اختر كل الرسائل أو الإشارات أو لا شيء."
+
+#: field:discuss.room.company_id
+msgid "Company"
+msgstr "الشركة"
+
+#: field:discuss.call.version
+msgid "Counts the changes: pages drop older news."
+msgstr "يعدّ التغييرات: تُسقط الصفحات الأخبار الأقدم."
+
+#: field:discuss.call.person.seat
+msgid "Counts up with each page that joins: of two pages the later one begins to connect."
+msgstr "يزيد مع كل صفحة تنضم: من بين صفحتين تبدأ الأحدث الاتصال."
+
+#: field:discuss.message.date
+msgid "Date"
+msgstr "التاريخ"
+
+#: field:discuss.call.person.state
+msgid "Declined"
+msgstr "تم الرفض"
+
+#: view:discuss.settings_form_discuss
+msgid "Delete messages after"
+msgstr "حذف الرسائل بعد"
+
+#: field:discuss.message.deleted_date
+msgid "Deleted"
+msgstr "حُذف"
+
+#: field:discuss.room.description
+msgid "Description"
+msgstr "الوصف"
+
+#: field:discuss.room.kind
+msgid "Direct"
+msgstr "مباشرة"
+
+#: code:models/call.py code:models/room.py
+msgid "Direct chat"
+msgstr "محادثة مباشرة"
+
+#: field:sys.settings.discuss_keep_direct_days
+msgid "Direct chats (days)"
+msgstr "الدردشات المباشرة (أيام)"
+
+#: code:models/room.py
+msgid "Direct chats are for the active users of this database."
+msgstr "الدردشات المباشرة للمستخدمين المفعّلين في قاعدة البيانات هذه."
+
+#: field:discuss.room.direct_key
+msgid "Direct key"
+msgstr "مفتاح الدردشة المباشرة"
+
+#: code:models/device.py
+msgid "Direct messages"
+msgstr "الرسائل المباشرة"
+
+#: model:sys.action,name:discuss.action_discuss model:sys.menu,name:discuss.menu_discuss
+#: view:discuss.settings_form_discuss
+msgid "Discuss"
+msgstr "المحادثات"
+
+#: field:discuss.message.edited_date
+msgid "Edited"
+msgstr "معدّلة"
+
+#: field:discuss.reaction.emoji
+msgid "Emoji"
+msgstr "رموز تعبيرية"
+
+#: field:discuss.room.name
+msgid "Empty for direct chats: each member sees the others' names."
+msgstr "فارغ للدردشات المباشرة: يرى كل عضو أسماء الآخرين."
+
+#: field:discuss.call.end_date
+msgid "End date"
+msgstr "تاريخ النهاية"
+
+#: field:discuss.call.state
+msgid "Ended"
+msgstr "انتهت"
+
+#: field:discuss.message.everyone
+msgid "Everyone"
+msgstr "الجميع"
+
+#: field:discuss.message.attachment_ids
+msgid "Files"
+msgstr "الملفات"
+
+#: field:discuss.room.group_ids
+msgid "Groups"
+msgstr "المجموعات"
+
+#: field:discuss.message.mentions
+msgid "Ids of the users mentioned."
+msgstr "معرّفات المستخدمين المشار إليهم."
+
+#: field:discuss.call.person.state
+msgid "In the call"
+msgstr "في المكالمة"
+
+#: field:discuss.call.video
+msgid "It began with pictures."
+msgstr "بدأت بالصورة."
+
+#: code:models/call.py
+msgid "It does not ring any more."
+msgstr "لم تعد ترن."
+
+#: field:discuss.call.person.joined_date
+msgid "Joined date"
+msgstr "تاريخ الانضمام"
+
+#: field:discuss.call.person.key
+msgid "Key"
+msgstr "المفتاح"
+
+#: field:discuss.room.kind
+msgid "Kind"
+msgstr "النوع"
+
+#: field:discuss.member.last_read_id
+msgid "Last message read"
+msgstr "آخر رسالة مقروءة"
+
+#: field:discuss.call.person.state
+msgid "Left"
+msgstr "غادر"
+
+#: field:discuss.member.role
+msgid "Member"
+msgstr "عضو"
+
+#: field:discuss.room.member_ids
+msgid "Members"
+msgstr "الأعضاء"
+
+#: field:discuss.member.notify field:discuss.message.mentions
+msgid "Mentions"
+msgstr "الإشارات"
+
+#: field:discuss.reaction.message_id field:discuss.reference.message_id
+msgid "Message"
+msgstr "الرسالة"
+
+#: field:discuss.member.last_read_id
+msgid "Messages after it are unread."
+msgstr "الرسائل التي بعدها غير مقروءة."
+
+#: code:models/message.py code:models/room.py
+#, python-brace-format
+msgid "Messages are limited to {MAX_TEXT:,} characters."
+msgstr "الرسائل محدودة بـ {MAX_TEXT:,} حرف."
+
+#: field:discuss.call.person.state field:discuss.call.state
+msgid "Missed"
+msgstr "فائتة"
+
+#: code:models/call.py
+msgid "Missed call"
+msgstr "مكالمة فائتة"
+
+#: code:models/call.py
+#, python-brace-format
+msgid "Missed call from {caller}"
+msgstr "مكالمة فائتة من {caller}"
+
+#: field:discuss.reference.res_model
+msgid "Model"
+msgstr "النموذج"
+
+#: field:discuss.member.muted
+msgid "Muted"
+msgstr "مكتوم"
+
+#: field:discuss.room.name
+msgid "Name"
+msgstr "الاسم"
+
+#: field:discuss.call.waits
+msgid "Nobody's devices ring, and it goes on with one person in it: the others join when they like."
+msgstr "لا ترن أجهزة أحد، وتستمر بشخص واحد فيها: ينضم الآخرون متى شاؤوا."
+
+#: field:discuss.member.notify
+msgid "Nothing"
+msgstr "لا شيء"
+
+#: field:discuss.member.notify
+msgid "Notify"
+msgstr "التنبيه"
+
+#: field:discuss.call.person.key
+msgid "Of the page that is in the call."
+msgstr "للصفحة الموجودة في المكالمة."
+
+#: code:models/room.py
+msgid "Only an owner of the room may do this."
+msgstr "لا يحق ذلك إلا لمالك الغرفة."
+
+#: code:models/room.py
+msgid "Only files you uploaded can be sent."
+msgstr "يمكن إرسال الملفات التي رفعتها أنت فقط."
+
+#: field:sys.settings.discuss_relay_user
+msgid ""
+"Only for a rented relay with a fixed user name and password. Leave it empty for a relay with a "
+"shared secret: every call then gets a password for a few hours."
+msgstr ""
+"فقط لخادم ترحيل مستأجر باسم مستخدم وكلمة مرور ثابتين. اتركه فارغًا لخادم ترحيل بسر مشترك: تحصل كل"
+" مكالمة عندئذ على كلمة مرور لبضع ساعات."
+
+#: code:models/message.py
+msgid "Only the author may change a message."
+msgstr "لا يحق تغيير الرسالة إلا لكاتبها."
+
+#: field:discuss.call.state field:discuss.room.kind
+msgid "Open"
+msgstr "مفتوح"
+
+#: code:models/room.py
+msgid "Open a direct chat with everybody instead, or make a room."
+msgstr "افتح دردشة مباشرة مع الجميع بدلًا من ذلك، أو أنشئ غرفة."
+
+#: field:sys.settings.discuss_keep_open_days
+msgid "Open rooms (days)"
+msgstr "الغرف المفتوحة (أيام)"
+
+#: field:discuss.room.group_ids
+msgid "Open rooms: only their members may join."
+msgstr "الغرف المفتوحة: لأعضائها فقط حق الانضمام."
+
+#: field:discuss.room.company_id
+msgid "Open rooms: whose users may join (empty: all)."
+msgstr "الغرف المفتوحة: مستخدمو أي شركة يحق لهم الانضمام (فارغ: الجميع)."
+
+#: field:discuss.member.role
+msgid "Owner"
+msgstr "المالك"
+
+#: field:discuss.call.person_ids
+msgid "People"
+msgstr "أشخاص"
+
+#: field:discuss.member.pinned field:discuss.message.pinned_date
+msgid "Pinned"
+msgstr "مثبّتة"
+
+#: field:discuss.message.pinned_by_id
+msgid "Pinned by"
+msgstr "ثبّتها"
+
+#: field:discuss.room.kind
+msgid "Private"
+msgstr "خاص"
+
+#: field:sys.settings.discuss_keep_private_days
+msgid "Private rooms (days)"
+msgstr "الغرف الخاصة (أيام)"
+
+#: field:discuss.member.muted
+msgid "Quiet but for mentions, and not counted in the unread total."
+msgstr "هادئة إلا من الإشارات، ولا تُحتسب ضمن إجمالي غير المقروء."
+
+#: code:models/message.py
+msgid "React with an emoji."
+msgstr "تفاعل برمز تعبيري."
+
+#: field:discuss.message.reaction_ids
+msgid "Reactions"
+msgstr "التفاعلات"
+
+#: field:discuss.reference.res_id
+msgid "Record"
+msgstr "السجل"
+
+#: field:discuss.message.reference_ids
+msgid "Records"
+msgstr "السجلات"
+
+#: field:sys.settings.discuss_relay_secret
+msgid "Relay secret"
+msgstr "سر الترحيل"
+
+#: field:sys.settings.discuss_relay_servers
+msgid "Relay servers"
+msgstr "خوادم الترحيل"
+
+#: field:sys.settings.discuss_relay_user
+msgid "Relay user name"
+msgstr "اسم مستخدم الترحيل"
+
+#: field:discuss.call.person.state field:discuss.call.state
+msgid "Ringing"
+msgstr "يرن"
+
+#: field:discuss.member.role
+msgid "Role"
+msgstr "الدور"
+
+#: field:discuss.call.room_id field:discuss.member.room_id field:discuss.message.room_id
+msgid "Room"
+msgstr "الغرفة"
+
+#: code:models/room.py
+msgid "Rooms are made by the users of this database."
+msgstr "ينشئ الغرف مستخدمو قاعدة البيانات هذه."
+
+#: field:discuss.call.person.rung_by_id
+msgid "Rung by"
+msgstr "اتصل به"
+
+#: field:discuss.call.person.rung_date
+msgid "Rung date"
+msgstr "تاريخ الرنين"
+
+#: field:discuss.call.person.seat
+msgid "Seat"
+msgstr "المقعد"
+
+#: field:discuss.call.seats
+msgid "Seats"
+msgstr "المقاعد"
+
+#: field:discuss.call.person.seen_date
+msgid "Seen date"
+msgstr "تاريخ آخر ظهور"
+
+#: code:models/room.py
+#, python-brace-format
+msgid "Send at most {MAX_FILES} files at once."
+msgstr "أرسل {MAX_FILES} من الملفات على الأكثر في المرة الواحدة."
+
+#: field:discuss.call.sharing_id
+msgid "Shares their screen"
+msgstr "يشارك شاشته"
+
+#: field:discuss.member.pinned
+msgid "Shown at the top of the user's rooms."
+msgstr "تظهر أعلى غرف المستخدم."
+
+#: code:models/call.py
+msgid "Somebody is calling you."
+msgstr "شخص ما يتصل بك."
+
+#: code:models/call.py code:models/room.py
+msgid "Someone"
+msgstr "شخص ما"
+
+#: field:discuss.message.source
+msgid "Source"
+msgstr "المصدر"
+
+#: field:discuss.call.start_date
+msgid "Start date"
+msgstr "تاريخ البداية"
+
+#: field:discuss.call.user_id
+msgid "Started by"
+msgstr "بدأها"
+
+#: field:discuss.call.person.state field:discuss.call.state
+msgid "State"
+msgstr "الحالة"
+
+#: field:discuss.message.text
+msgid "Text"
+msgstr "نص"
+
+#: field:discuss.message.source
+msgid "The body was made from the text."
+msgstr "أُنشئ المحتوى من النص."
+
+#: code:models/call.py
+msgid "The call was answered"
+msgstr "تم الرد على المكالمة"
+
+#: field:discuss.room.direct_key
+msgid "The ids of the people of a direct chat."
+msgstr "معرّفات أشخاص الدردشة المباشرة."
+
+#: field:discuss.message.call_id
+msgid "The message is what stays of a call."
+msgstr "الرسالة هي ما يبقى من مكالمة."
+
+#: field:discuss.call.seats
+msgid "The number given to who joined last."
+msgstr "الرقم المعطى لآخر من انضم."
+
+#: field:sys.settings.discuss_relay_only
+msgid "The people in a call then cannot see each other's network address."
+msgstr "لا يستطيع المشاركون في المكالمة عندئذ رؤية عناوين الشبكة لبعضهم."
+
+#: field:sys.settings.discuss_relay_secret
+msgid ""
+"The secret shared with the relay (static-auth-secret of coturn), or the password of the user name"
+" below."
+msgstr "السر المشترك مع خادم الترحيل (static-auth-secret في coturn)، أو كلمة مرور اسم المستخدم أدناه."
+
+#: code:models/call.py
+msgid "There is a call in this room already."
+msgstr "توجد مكالمة في هذه الغرفة بالفعل."
+
+#: code:models/call.py
+msgid "There is nobody else in this chat."
+msgstr "لا أحد غيرك في هذه الدردشة."
+
+#: code:models/call.py
+#, python-brace-format
+msgid "This call is full: {LIMIT} people are in it."
+msgstr "هذه المكالمة ممتلئة: فيها {LIMIT} من الأشخاص."
+
+#: code:models/call.py
+msgid "This cannot be sent to the others in a call."
+msgstr "لا يمكن إرسال هذا إلى الآخرين في مكالمة."
+
+#: code:models/room.py
+msgid "This direct chat exists already."
+msgstr "هذه الدردشة المباشرة موجودة بالفعل."
+
+#: code:models/message.py
+msgid "This message has enough different reactions."
+msgstr "على هذه الرسالة ما يكفي من التفاعلات المختلفة."
+
+#: code:models/message.py
+msgid "This message was deleted."
+msgstr "حُذفت هذه الرسالة."
+
+#: code:models/message.py
+msgid "This message was not typed, so it cannot be edited."
+msgstr "لم تُكتب هذه الرسالة يدويًا، لذا لا يمكن تحريرها."
+
+#: code:models/room.py
+msgid "This room is by invitation."
+msgstr "هذه الغرفة بدعوة."
+
+#: code:models/room.py
+msgid "This room is closed."
+msgstr "هذه الغرفة مغلقة."
+
+#: code:models/message.py
+#, python-brace-format
+msgid "Unknown model {model!r}."
+msgstr "نموذج غير معروف {model!r}."
+
+#: field:discuss.call.person.user_id field:discuss.member.user_id field:discuss.reaction.user_id
+msgid "User"
+msgstr "المستخدم"
+
+#: field:discuss.call.version
+msgid "Version"
+msgstr "الإصدار"
+
+#: field:discuss.call.video
+msgid "Video"
+msgstr "فيديو"
+
+#: field:discuss.call.waits
+msgid "Waits"
+msgstr "تنتظر"
+
+#: field:discuss.member.notify
+msgid "What a banner is shown for."
+msgstr "ما تظهر له لافتة."
+
+#: field:discuss.message.body
+msgid "What is shown: made from the text, or sanitized."
+msgstr "ما يظهر: مُنشأ من النص أو بعد تنقيته."
+
+#: field:discuss.call.answered_date
+msgid "When the second person came."
+msgstr "متى جاء الشخص الثاني."
+
+#: field:discuss.call.person.seen_date
+msgid "When their page last said that it is there."
+msgstr "متى قالت صفحته آخر مرة إنها موجودة."
+
+#: field:sys.settings.discuss_call_check
+msgid "Will calls connect?"
+msgstr "هل ستتصل المكالمات؟"
+
+#: code:models/message.py
+msgid "Write something first, or delete the message."
+msgstr "اكتب شيئًا أولًا، أو احذف الرسالة."
+
+#: code:models/room.py
+msgid "Write something first."
+msgstr "اكتب شيئًا أولًا."
+
+#: code:models/message.py code:models/room.py
+msgid "You are not a member of this room."
+msgstr "لستَ عضوًا في هذه الغرفة."
+
+#: code:models/call.py
+msgid "You are not in this call."
+msgstr "لستَ في هذه المكالمة."
+
+#: code:models/room.py
+msgid "You do not work in this company."
+msgstr "أنت لا تعمل في هذه الشركة."
+
+#: code:models/call.py
+msgid "You had a call."
+msgstr "وردتك مكالمة."
+
+#: code:models/call.py
+msgid "is calling you"
+msgstr "يتصل بك"
+
+#: code:models/call.py
+#, python-brace-format
+msgid "is calling you in {room}"
+msgstr "يتصل بك في {room}"
+
+#: code:models/message.py
+msgid "sent something"
+msgstr "أرسل شيئًا"
+
+#: view:discuss.settings_form_discuss
+msgid "turn:relay.example.com:3478"
+msgstr "turn:relay.example.com:3478"
+
+#: code:models/room.py
+#, python-brace-format
+msgid "{author} mentioned you"
+msgstr "أشار إليك {author}"
+
+#: code:models/room.py
+#, python-brace-format
+msgid "{author} mentioned you in {room}"
+msgstr "أشار إليك {author} في {room}"
+
+#: code:models/message.py
+#, python-brace-format
+msgid "{author} wrote to you"
+msgstr "كتب إليك {author}"
+
+#: code:models/call.py
+#, python-brace-format
+msgid "{caller} is calling you"
+msgstr "{caller} يتصل بك"
+
+#: code:models/settings.py
+#, python-brace-format
+msgid "{exc} is no address of a relay: write turn:relay.example.com:3478."
+msgstr "{exc} ليس عنوان خادم ترحيل: اكتب turn:relay.example.com:3478."
+
+#: code:models/call.py
+#, python-brace-format
+msgid "{sharing_id} is sharing already."
+msgstr "{sharing_id} يشارك بالفعل."
+
+#: code:models/contact.py
+#, python-brace-format
+msgid "{value} does not use Modora: only users can be called."
+msgstr "لا يستخدم {value} تطبيق Modora: يمكن الاتصال بالمستخدمين فقط."
+

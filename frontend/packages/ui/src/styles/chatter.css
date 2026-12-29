@@ -83,12 +83,12 @@
     width: auto;
   }
   .md-chatter-modes .md-icon-btn-label > span {
-    padding-left: 0;
+    padding-inline-start: 0;
   }
   .md-chatter-modes .md-icon-btn-badge {
     position: absolute;
     top: 3px;
-    right: calc(50% - 25px);
+    inset-inline-end: calc(50% - 25px);
   }
   .md-file-row-text small {
     white-space: normal;
@@ -168,7 +168,7 @@
   align-items: center;
   gap: 6px;
   min-height: 36px;
-  padding: 0 12px 0 6px;
+  padding-block: 0; padding-inline: 6px 12px;
   border: 0;
   border-radius: var(--md-radius-full);
   background: var(--md-surface);

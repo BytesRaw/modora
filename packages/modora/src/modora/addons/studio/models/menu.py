@@ -12,6 +12,7 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from typing import Any
 
+from modora import _
 from modora.addons.base.models.sys_view import PLAIN
 from modora.addons.studio.models.customization import check_studio
 from modora.exceptions import ValidationError
@@ -117,7 +118,7 @@ class StudioMenu(models.Model):
         takes menus made here; ``restore`` drops every change of a menu."""
         check_studio(self.env)
         if not isinstance(changes, Mapping) or set(changes) - {"set", "add", "delete", "restore"}:
-            raise ValidationError("Unknown changes of the menus.")
+            raise ValidationError(_("Unknown changes of the menus."))
         rows = {row["id"]: row for row in self.env["sys.menu"].sudo().search_read(
             [], ["name", "sequence", "parent_id", "group_ids"]
         )}  # fmt: skip
@@ -141,12 +142,12 @@ class StudioMenu(models.Model):
         self, rows: Mapping[int, Any], by_menu: dict[int, Any], made: Mapping[int, int], changes: Any
     ) -> None:  # fmt: skip
         if not isinstance(changes, Mapping) or len(changes) > MAX_MENUS:
-            raise ValidationError("Unknown changes of the menus.")
+            raise ValidationError(_("Unknown changes of the menus."))
         new = []
         for key, given in changes.items():
             menu_id = int(key) if str(key).isdigit() else 0
             if menu_id not in rows:
-                raise ValidationError("This menu does not exist any more. Reload the menus.")
+                raise ValidationError(_("This menu does not exist any more. Reload the menus."))
             values = given
             if isinstance(given, Mapping) and given.get("parent_id") in made:
                 values = {**given, "parent_id": made[given["parent_id"]]}
@@ -168,7 +169,7 @@ class StudioMenu(models.Model):
             seen, above = {menu_id}, parents[menu_id]
             while above is not None:
                 if above in seen:
-                    raise ValidationError("A menu cannot be placed below itself.")
+                    raise ValidationError(_("A menu cannot be placed below itself."))
                 seen.add(above)
                 above = parents.get(above)
 
@@ -176,32 +177,32 @@ class StudioMenu(models.Model):
     @api.private
     def _checked(self, rows: Mapping[int, Any], values: Any) -> dict[str, Any]:
         if not isinstance(values, Mapping) or set(values) - _CHANGES:
-            raise ValidationError("Unknown changes of a menu.")
+            raise ValidationError(_("Unknown changes of a menu."))
         found = dict(values)
         if "name" in found and not str(found["name"] or "").strip():
-            raise ValidationError("A menu needs a name.")
+            raise ValidationError(_("A menu needs a name."))
         if "name" in found:
             found["name"] = str(found["name"]).strip()
         if found.get("parent_id") is not None and found["parent_id"] not in rows:
-            raise ValidationError("The menu above it does not exist any more.")
+            raise ValidationError(_("The menu above it does not exist any more."))
         if "sequence" in found and type(found["sequence"]) is not int:
-            raise ValidationError("The order of a menu is a number.")
+            raise ValidationError(_("The order of a menu is a number."))
         if "hidden" in found:
             found["hidden"] = bool(found["hidden"])
         if "group_ids" in found:
             groups = found["group_ids"]
             if not isinstance(groups, list) or not all(type(g) is int for g in groups):
-                raise ValidationError("The groups of a menu are a list.")
+                raise ValidationError(_("The groups of a menu are a list."))
             found["group_ids"] = self.env["auth.group"].sudo().browse(groups).exists().ids
             if groups and not found["group_ids"]:
-                raise ValidationError("These groups do not exist any more.")
+                raise ValidationError(_("These groups do not exist any more."))
         return found
 
     @api.model
     @api.private
     def _add(self, rows: dict[int, Any], made: dict[int, int], values: Any) -> None:
         if not isinstance(values, Mapping) or set(values) - _NEW:
-            raise ValidationError("Unknown settings of a new menu.")
+            raise ValidationError(_("Unknown settings of a new menu."))
         parent: Any = values.get("parent_id")
         siblings = [row["sequence"] or 0 for row in rows.values() if row["parent_id"] == parent]
         checked = self._checked(rows, {
@@ -228,7 +229,7 @@ class StudioMenu(models.Model):
         """The action of a new menu: the records of ``model`` matching ``domain``, or a
         ``dashboard`` of its own about them."""
         if model not in {one for one, _label in self._openable()}:
-            raise ValidationError("Choose what the menu opens.")
+            raise ValidationError(_("Choose what the menu opens."))
         self.env[model].search(domain, limit=1)  # a wrong domain is refused here
         if dashboard:
             shown = self.env["studio.customization"]._new_dashboard(model)
@@ -254,11 +255,13 @@ class StudioMenu(models.Model):
         for menu_id in menu_ids:
             row = by_menu.get(menu_id)
             if row is None or not row.made:
-                raise ValidationError("A menu of a module can be hidden, not deleted.")
+                raise ValidationError(_("A menu of a module can be hidden, not deleted."))
             menu, action = row.menu_id, row.menu_id.action_id
             shown = action.view_id
             if self.env["sys.menu"].sudo().search([("parent_id", "=", menu.id)], limit=1):
-                raise ValidationError(f"{menu.name} has menus below it. Move them first.")
+                raise ValidationError(
+                    _("{menu} has menus below it. Move them first.", menu=menu.name)
+                )
             del by_menu[menu_id]
             menu.unlink()
             if action and not self.env["sys.menu"].sudo().search(

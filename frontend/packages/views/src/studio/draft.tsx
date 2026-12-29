@@ -2,6 +2,7 @@
 /** What every editor of the studio shares (ARCHITECTURE §6.6): the draft of a view (steps of
  * operations the server shows with `preview` and keeps with `apply`), and its toolbar. */
 
+import { plural, rich, t } from "@modora/i18n";
 import { type ArchNode, call, type Fields, viewsShowing } from "@modora/core";
 import { Button, UndoIcon, useConfirm, useToast, ViewSkeleton } from "@modora/ui";
 import { useQueryClient } from "@tanstack/react-query";
@@ -57,7 +58,7 @@ export function LoadStudio({ model, type, viewId, onClose, children }: { model: 
   if (error) {
     return (
       <div className="md-error" role="alert">
-        {error} <button type="button" className="md-link" onClick={onClose}>Close</button>
+        {error} <button type="button" className="md-link" onClick={onClose}>{t("Close")}</button>
       </div>
     );
   }
@@ -157,7 +158,7 @@ export function useDraft({ model, type, viewId, what, loaded, onLoaded, onClose 
       setBusy(false);
     }
   };
-  const mayLeave = async () => !steps.length || confirm({ title: "Leave without saving?", message: "The changes you made here are lost.", confirmLabel: "Leave", tone: "danger" });
+  const mayLeave = async () => !steps.length || confirm({ title: t("Leave without saving?"), message: t("The changes you made here are lost."), confirmLabel: t("Leave"), tone: "danger" });
   return {
     draft,
     loaded,
@@ -167,18 +168,18 @@ export function useDraft({ model, type, viewId, what, loaded, onLoaded, onClose 
     setNotice,
     said,
     act,
-    undo: () => inTurn<unknown>(() => (latest.current.length ? show(latest.current.slice(0, -1)).then(() => setSaid("Undone")) : serverCall("undo", [], "The last saved change is undone"))),
+    undo: () => inTurn<unknown>(() => (latest.current.length ? show(latest.current.slice(0, -1)).then(() => setSaid(t("Undone"))) : serverCall("undo", [], t("The last saved change is undone")))),
     save: async () => {
-      if (await inTurn(() => serverCall("apply", [latest.current.flat()], "Saved"))) {
-        toast.show({ message: `Saved: everyone sees the ${what} like this`, tone: "success" });
+      if (await inTurn(() => serverCall("apply", [latest.current.flat()], t("Saved")))) {
+        toast.show({ message: t("Saved: everyone sees the {what} like this", { what }), tone: "success" });
         onClose();
       }
     },
     original: async () => {
-      const sure = await confirm({ title: "Back to the original?", message: `Everyone sees this ${what} as its module defines it. Undo brings your changes back.`, confirmLabel: "Back to the original", tone: "danger" });
-      return sure && serverCall("reset", [], `This is the original ${what}`);
+      const sure = await confirm({ title: t("Back to the original?"), message: t("Everyone sees this {what} as its module defines it. Undo brings your changes back.", { what }), confirmLabel: t("Back to the original"), tone: "danger" });
+      return sure && serverCall("reset", [], t("This is the original {what}", { what }));
     },
-    forget: () => serverCall("forget_broken", [], "Forgotten"),
+    forget: () => serverCall("forget_broken", [], t("Forgotten")),
     mayLeave,
     close: async () => {
       if (await mayLeave()) onClose();
@@ -207,44 +208,40 @@ export function StudioTrail({ children }: { children: ReactNode }) {
     // in braces: some browsers answer with a promise, which is no way to clean up
     trail.current?.scrollIntoView?.({ block: "center" });
   }, []);
-  return <nav ref={trail} className="md-studio-trail" aria-label="Where you are">{children}</nav>;
+  return <nav ref={trail} className="md-studio-trail" aria-label={t("Where you are")}>{children}</nav>;
 }
 
 /** The bar above an editor, and what the server refused or switched off. */
 export function StudioTop({ title, what, studio, onOriginal, children }: { title: string; what: string; studio: StudioDraft; onOriginal?: () => void; children?: ReactNode }) {
   const { loaded, unsaved, busy } = studio;
-  const one = loaded.broken.length === 1;
   return (
     <>
-      <div className="md-studio-top md-glass md-capsule" role="toolbar" aria-label="Customize">
+      <div className="md-studio-top md-glass md-capsule" role="toolbar" aria-label={t("Customize")}>
         <strong>{title}</strong>
         {children}
-        <span className="md-studio-count" role="status">{unsaved ? `${unsaved} unsaved ${unsaved === 1 ? "change" : "changes"}` : "For everyone"}</span>
-        <Button variant="quiet" icon={UndoIcon} disabled={busy || (!unsaved && !loaded.can_undo)} title={unsaved ? "Undo" : "Undo the last saved change"} onClick={() => void studio.undo()}>
-          Undo
+        <span className="md-studio-count" role="status">{unsaved ? plural(unsaved, "1 unsaved change", "{count} unsaved changes") : t("For everyone")}</span>
+        <Button variant="quiet" icon={UndoIcon} disabled={busy || (!unsaved && !loaded.can_undo)} title={unsaved ? t("Undo") : t("Undo the last saved change")} onClick={() => void studio.undo()}>
+          {t("Undo")}
         </Button>
         {loaded.operations.length ? (
-          <Button variant="quiet" disabled={busy || unsaved > 0} title={unsaved ? "Save or undo your changes first" : undefined} onClick={() => void studio.original().then((done) => done && onOriginal?.())}>
-            Back to the original
+          <Button variant="quiet" disabled={busy || unsaved > 0} title={unsaved ? t("Save or undo your changes first") : undefined} onClick={() => void studio.original().then((done) => done && onOriginal?.())}>
+            {t("Back to the original")}
           </Button>
         ) : null}
-        <Button variant="quiet" onClick={() => void studio.close()}>Close</Button>
-        <Button variant="primary" loading={busy} disabled={!unsaved} onClick={() => void studio.save()}>Save</Button>
+        <Button variant="quiet" onClick={() => void studio.close()}>{t("Close")}</Button>
+        <Button variant="primary" loading={busy} disabled={!unsaved} onClick={() => void studio.save()}>{t("Save")}</Button>
       </div>
       <p className="md-visually-hidden" role="status">{studio.said}</p>
       {studio.notice ? <div className="md-error" role="alert">{studio.notice}</div> : null}
       {loaded.lines.length ? (
         <p className="md-field-hint md-studio-shared">
-          This {what} also shows the lines of {loaded.lines.join(", ")}. What you change here changes there too.
-        </p>
+          {rich("This {what} also shows the lines of {lines}. What you change here changes there too.", { what, lines: loaded.lines.join(", ") })}</p>
       ) : null}
       {loaded.broken.length ? (
         <div className="md-notice" role="status">
-          {one ? "One earlier change no longer fits" : `${loaded.broken.length} earlier changes no longer fit`} this {what} and {one ? "is" : "are"} off:{" "}
-          {loaded.broken.map((part) => part.change).join(", ")}.{" "}
-          <button type="button" className="md-link" disabled={busy || unsaved > 0} onClick={() => void studio.forget()}>
-            Forget
-          </button>
+          {plural(loaded.broken.length, "1 earlier change no longer fits here and is off:", "{count} earlier changes no longer fit here and are off:")} {loaded.broken.map((part) => part.change).join(", ")}. {<button type="button" className="md-link" disabled={busy || unsaved > 0} onClick={() => void studio.forget()}>
+            {t("Forget")}
+          </button>}
         </div>
       ) : null}
     </>

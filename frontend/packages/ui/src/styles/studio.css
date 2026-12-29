@@ -29,7 +29,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 6px;
-  padding: 8px 10px 8px 18px;
+  padding-block: 8px; padding-inline: 18px 10px;
 }
 .md-studio-count {
   flex: 1;
@@ -142,7 +142,7 @@
   font-size: var(--md-text-sm);
 }
 .md-studio-trail span::before {
-  margin-right: 8px;
+  margin-inline-end: 8px;
   color: var(--md-subtle);
   content: "›";
 }

@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from typing import Any, ClassVar
 
-from modora import ui, view
+from modora import _, ui, view
 from modora.addons.base.models.sys_merge import merge_records
 from modora.addons.base.models.sys_privacy import erase_personal_data
 from modora.addons.contact.models.address import ADDRESS_FIELDS
@@ -174,7 +174,9 @@ class Contact(models.Model):
             parent = contact.parent_id
             while parent:
                 if parent.id in seen:
-                    raise ValidationError(f"{contact.name} cannot belong to itself.")
+                    raise ValidationError(
+                        _("{contact} cannot belong to itself.", contact=contact.name)
+                    )
                 seen.add(parent.id)
                 parent = parent.parent_id
 
@@ -462,7 +464,7 @@ class ContactMerge(models.TransientModel):
         self.ensure_one()
         target = self.target_id
         if not target or target not in self.contact_ids:
-            raise UserError("Choose the contact to keep among the contacts to merge.")
+            raise UserError(_("Choose the contact to keep among the contacts to merge."))
         merge_records(target, self.contact_ids - target)
         action = self.env["sys.action"].load_action("contact.action_contacts")
         return {**action, "res_id": target.id, "target": "main"}

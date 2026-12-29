@@ -2,6 +2,7 @@
 /** A new record from just its name, where the user is (a day of a calendar, a column of a
  * board); a record that needs more opens its form. */
 
+import { t } from "@modora/i18n";
 import { Button, TextInput } from "@modora/ui";
 import { useState } from "react";
 
@@ -32,10 +33,10 @@ export function QuickCreate({ label, onCreate, onForm }: { label: string; onCrea
       ) : null}
       <div className="md-cal-actions">
         <Button type="submit" variant="primary" disabled={!name.trim() || busy}>
-          Create
+          {t("Create")}
         </Button>
         <Button variant="quiet" onClick={() => onForm(name.trim())}>
-          More options
+          {t("More options")}
         </Button>
       </div>
     </form>

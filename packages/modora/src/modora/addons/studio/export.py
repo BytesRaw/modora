@@ -20,7 +20,7 @@ from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
 from typing import Any
 
-from modora import __version__
+from modora import _, __version__
 from modora.addons.studio import operations as ops
 from modora.data import Format, Record, Ref
 from modora.exceptions import UserError, ValidationError
@@ -625,10 +625,15 @@ def export(
     asked."""
     if not _NAME.match(name) or keyword.iskeyword(name) or len(name) > 50:
         raise ValidationError(
-            f"Invalid module name {name!r}: use lowercase letters, digits and underscores."
+            _(
+                "Invalid module name {value!r}: use lowercase letters, digits and underscores.",
+                value=name,
+            )
         )
     if env["sys.module"].sudo().search_count([("name", "=", name), ("state", "=", "installed")]):
-        raise ValidationError(f"A module named {name} is installed here. Choose another name.")
+        raise ValidationError(
+            _("A module named {value} is installed here. Choose another name.", value=name)
+        )
     title = " ".join((title or name.replace("_", " ").capitalize()).split())
     found = _Collector(env, name, scripts)
     found.custom_fields()
@@ -639,7 +644,7 @@ def export(
     found.rules()
     found.menus()
     if not found.records:
-        raise UserError("There is nothing to export: nothing was customized in this database.")
+        raise UserError(_("There is nothing to export: nothing was customized in this database."))
     found.depends.discard(name)
     files = {f"data/{file}.py": _data_file(file, found.records[file])
              for file in _TITLES if file in found.records}  # fmt: skip
@@ -726,7 +731,7 @@ def write(result: Export, folder: Path) -> Path:
     not exist yet."""
     target = folder / result.name
     if target.exists():
-        raise UserError(f"{target} exists already.")
+        raise UserError(_("{target} exists already.", target=target))
     for name, text in result.files.items():
         path = target.joinpath(*PurePosixPath(name).parts)
         path.parent.mkdir(parents=True, exist_ok=True)

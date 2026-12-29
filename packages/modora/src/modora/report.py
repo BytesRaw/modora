@@ -32,6 +32,9 @@ Installing the addon stores a ``sys.action`` of type ``report`` with the externa
 Values are formatted for the user's language (:mod:`modora.tools.formatting`). Text never
 becomes Typst markup or HTML: it is passed as Typst string literals and HTML-escaped, so
 record values cannot change the layout or inject anything.
+
+In a language written from right to left the page is mirrored: columns, tables and what is
+aligned ``left`` (the start of a line) or ``right`` (its end).
 """
 
 from __future__ import annotations
@@ -90,6 +93,11 @@ def format_field(record: BaseModel, name: str) -> str:
     return format_(record, name)
 
 
+_FONTS = Path(__file__).parent / "fonts"
+"""Letters that Typst's own typefaces do not have (Arabic)."""
+
+_SIDES = {"left": "start", "center": "center", "right": "end"}
+
 _NUMERIC = {"integer", "float", "monetary"}
 
 
@@ -98,6 +106,15 @@ def _q(value: Any) -> str:
     text = "" if value is None else str(value)
     text = text.replace("\\", "\\\\").replace('"', '\\"').replace("\r", "")
     return '"' + text.replace("\n", "\\n").replace("\t", "\\t") + '"'
+
+
+def _label(record: BaseModel, name: str) -> str:
+    """The label of a field in the language of the report."""
+    from modora.tools.i18n import registry_catalog
+
+    label = record._fields[name].string or name
+    lang = record.env.lang
+    return registry_catalog(record.env.registry, lang).get(label, label) if lang else label
 
 
 def _e(value: Any) -> str:
@@ -109,6 +126,25 @@ class _Context:
     """What rendering collects: image files (Typst) and the language."""
 
     images: dict[str, bytes] = dataclass_field(default_factory=dict)
+    lang: str = "en_US"
+
+    @property
+    def direction(self) -> str:
+        from modora.tools.i18n import direction
+
+        return direction(self.lang)
+
+    def _aside(self, value: str) -> bool:
+        """Whether ``value`` has to be kept apart: signs and digits alone (a phone number, a
+        negative amount) turn around between words that run from right to left."""
+        return self.direction == "rtl" and not any(c.isalpha() for c in value)
+
+    def value(self, value: str) -> str:
+        """The Typst expression of a value."""
+        return f"box(text(dir: ltr, {_q(value)}))" if self._aside(value) else _q(value)
+
+    def html_value(self, value: str) -> str:
+        return f'<bdi dir="ltr">{_e(value)}</bdi>' if self._aside(value) else _e(value)
 
     def add_image(self, data: bytes) -> str:
         name = f"image{len(self.images)}.{_image_kind(data)}"
@@ -166,8 +202,10 @@ class _Container(Node):
 
 class Text(Node):
     def __init__(self, value: Any, *, bold: bool = False, size: float | None = None,
-                 align: str | None = None, muted: bool = False) -> None:  # fmt: skip
+                 align: str | None = None, muted: bool = False,
+                 ltr: bool = False) -> None:  # fmt: skip
         self.value = value
+        self.ltr = ltr
         self.bold = bold
         self.size = size
         self.align = align
@@ -181,9 +219,13 @@ class Text(Node):
             args.append(f"size: {float(self.size)}pt")
         if self.muted:
             args.append("fill: luma(90)")
+        if self.ltr:
+            args.append("dir: ltr")
         body = f"text({', '.join([*args, _q(self.value)])})"
-        if self.align in ("left", "center", "right"):
-            body = f"align({self.align}, {body})"
+        if self.ltr:  # as a word of the line, which starts on the side of the page
+            body = f"box({body})"
+        if self.align in _SIDES:
+            body = f"align({_SIDES[self.align]}, {body})"
         return f"#{body};\n"
 
     def html(self, ctx: _Context) -> str:
@@ -194,9 +236,10 @@ class Text(Node):
             style.append(f"font-size:{float(self.size)}pt")
         if self.muted:
             style.append("color:#5a5a5a")
-        if self.align in ("left", "center", "right"):
-            style.append(f"text-align:{self.align}")
-        return f'<p style="{";".join(style)}">{_e(self.value)}</p>'
+        if self.align in _SIDES:
+            style.append(f"text-align:{_SIDES[self.align]}")
+        value = f'<bdi dir="ltr">{_e(self.value)}</bdi>' if self.ltr else _e(self.value)
+        return f'<p style="{";".join(style)}">{value}</p>'
 
 
 class Heading(Node):
@@ -254,9 +297,7 @@ class Separator(Node):
 
 class PageNumber(Node):
     def typst(self, ctx: _Context) -> str:
-        return (
-            '#align(right, context text(size: 8pt, counter(page).display("1 / 1", both: true)))\n'
-        )
+        return '#align(end, context text(size: 8pt, counter(page).display("1 / 1", both: true)))\n'
 
     def html(self, ctx: _Context) -> str:
         return ""
@@ -305,7 +346,8 @@ class Table(Node):
     def _labels(self) -> list[str]:
         if self.headers:
             return self.headers
-        return [f.string for f in self._model_fields()]
+        self._model_fields()  # the names are right
+        return [_label(self.records, name) for name in self.cols]
 
     def _rows(self) -> list[list[str]]:
         return [[format_field(record, name) for name in self.cols] for record in self.records]
@@ -314,9 +356,9 @@ class Table(Node):
         model_fields = self._model_fields()
         numeric = [f.type in _NUMERIC for f in model_fields]
         widths = ", ".join("auto" if num else "1fr" for num in numeric)
-        aligns = ", ".join("right" if num else "left" for num in numeric)
+        aligns = ", ".join("end" if num else "start" for num in numeric)
         header = ", ".join(f"strong({_q(label)})" for label in self._labels())
-        cells = ",\n  ".join(", ".join(_q(cell) for cell in row) for row in self._rows())
+        cells = ",\n  ".join(", ".join(ctx.value(cell) for cell in row) for row in self._rows())
         body = f",\n  {cells}" if cells else ""
         return (
             f"#table(columns: ({widths},), align: ({aligns},), stroke: none, inset: 5pt,\n"
@@ -332,7 +374,7 @@ class Table(Node):
         rows = "".join(
             "<tr>"
             + "".join(
-                f'<td class="{"num" if num else ""}">{_e(cell)}</td>'
+                f'<td class="{"num" if num else ""}">{ctx.html_value(cell)}</td>'
                 for cell, num in zip(row, numeric, strict=True)
             )
             + "</tr>"
@@ -351,21 +393,22 @@ class Pairs(Node):
         self.totals = totals
 
     def _pairs(self) -> list[tuple[str, str]]:
-        fields_ = self.record._fields
-        return [(fields_[name].string, format_field(self.record, name)) for name in self.names]
+        return [(_label(self.record, name), format_field(self.record, name)) for name in self.names]
 
     def typst(self, ctx: _Context) -> str:
-        cells = ", ".join(f"strong({_q(label)}), {_q(value)}" for label, value in self._pairs())
+        cells = ", ".join(
+            f"strong({_q(label)}), {ctx.value(value)}" for label, value in self._pairs()
+        )
         if self.totals:
             return (
-                f"#align(right, table(columns: (auto, auto), align: (left, right), "
+                f"#align(end, table(columns: (auto, auto), align: (start, end), "
                 f"stroke: none, inset: 4pt, {cells}))\n"
             )
         return f"#grid(columns: (auto, 1fr), column-gutter: 6mm, row-gutter: 3pt, {cells})\n"
 
     def html(self, ctx: _Context) -> str:
         rows = "".join(
-            f'<tr><th>{_e(label)}</th><td class="{"num" if self.totals else ""}">{_e(value)}</td></tr>'
+            f'<tr><th>{_e(label)}</th><td class="{"num" if self.totals else ""}">{ctx.html_value(value)}</td></tr>'
             for label, value in self._pairs()
         )
         css = "totals" if self.totals else "pairs"
@@ -392,7 +435,10 @@ class Document(_Container):
         lines = [
             f"#set page(paper: {_q(self.paper)}, margin: (x: 18mm, top: {32 if header else 20}mm, "
             f"bottom: {22 if footer else 18}mm), header: [{header}], footer: [{footer}])",
-            "#set text(size: 10pt)",
+            f"#set text(size: 10pt, lang: {_q(ctx.lang.partition('_')[0])}, "
+            f'dir: {ctx.direction}, font: ("Libertinus Serif", "Noto Naskh Arabic"))',
+            # the two typefaces have other heights: lines of the same one, whatever the letters
+            *(["#set text(top-edge: 0.66em)"] if ctx.direction == "rtl" else []),
             "#set par(justify: false)",
         ]
         pages_seen = False
@@ -419,7 +465,8 @@ class Document(_Container):
             for section in sections
         )
         return (
-            '<!doctype html><html><head><meta charset="utf-8"><style>' + _CSS + "</style>"
+            f'<!doctype html><html lang="{_e(ctx.lang.replace("_", "-"))}" dir="{ctx.direction}">'
+            '<head><meta charset="utf-8"><style>' + _CSS + "</style>"
             f"</head><body>{pages}</body></html>"
         )
 
@@ -427,10 +474,10 @@ class Document(_Container):
 _CSS = (
     "body{font-family:Georgia,serif;font-size:10pt;color:#111;margin:0;background:#eee}"
     ".page{background:#fff;max-width:180mm;margin:8mm auto;padding:14mm 16mm}"
-    "table{border-collapse:collapse;width:100%;margin:3mm 0}th,td{text-align:left;padding:4px}"
-    "thead th{border-bottom:1px solid #333}.num{text-align:right}"
-    "table.totals{width:auto;margin-left:auto}table.pairs{width:auto}table.pairs th{padding-right:6mm}"
-    ".columns{display:flex;gap:8mm}.col{flex:1}hr{border:0;border-top:1px solid #aaa}"
+    "table{border-collapse:collapse;width:100%;margin:3mm 0}th,td{text-align:start;padding:4px}"
+    "thead th{border-bottom:1px solid #333}.num{text-align:end}"
+    "table.totals{width:auto;margin-inline-start:auto}table.pairs{width:auto}"
+    "table.pairs th{padding-inline-end:6mm}.columns{display:flex;gap:8mm}.col{flex:1}hr{border:0;border-top:1px solid #aaa}"
     "header,footer{color:#333}h1{font-size:16pt}p{margin:1mm 0}"
 )
 
@@ -473,7 +520,8 @@ def heading(value: Any, level: int = 2) -> Heading:
 
 def text(value: Any, *, bold: bool = False, size: float | None = None,
          align: str | None = None, muted: bool = False) -> Text:  # fmt: skip
-    """A paragraph of plain text."""
+    """A paragraph of plain text; ``align`` is ``left``, ``center`` or ``right``, mirrored in
+    languages written from right to left."""
     return Text(value, bold=bold, size=size, align=align, muted=muted)
 
 
@@ -481,7 +529,7 @@ def field(record: BaseModel, name: str, *, label: bool = False, bold: bool = Fal
     """One formatted field value (``label=True``: ``Label: value``)."""
     value = format_field(record, name)
     if label:
-        value = f"{record._fields[name].string}: {value}"
+        value = f"{_label(record, name)}: {value}"
     return Text(value, bold=bold)
 
 
@@ -543,7 +591,7 @@ def address(record: BaseModel | None) -> Columns | Text | _Container:
     if "country_id" in available and record.country_id:
         lines.append(Text(record.country_id.display_name))
     lines.extend(
-        Text(record[name], muted=True)
+        Text(record[name], muted=True, ltr=True)
         for name in ("email", "phone")
         if name in available and record[name]
     )
@@ -578,9 +626,13 @@ def _root(tree: Any, env: Any) -> Document:
     return root
 
 
+def _context(env: Any) -> _Context:
+    return _Context(lang=(env.lang if env is not None else None) or "en_US")
+
+
 def typst_source(tree: Any, env: Any = None) -> tuple[str, dict[str, bytes]]:
     """The Typst source of a component tree and the image files it uses."""
-    ctx = _Context()
+    ctx = _context(env)
     return _root(tree, env).typst(ctx), ctx.images
 
 
@@ -596,12 +648,12 @@ def render_pdf(tree: Any, env: Any = None) -> bytes:
             (root / name).write_bytes(data)
         main = root / "main.typ"
         main.write_text(source, encoding="utf-8")
-        return typst.compile(str(main), root=str(root))  # type: ignore[return-value]
+        return typst.compile(str(main), root=str(root), font_paths=[str(_FONTS)])  # type: ignore[return-value]
 
 
 def render_html(tree: Any, env: Any = None) -> str:
     """Render a component tree to a standalone HTML page (preview, email bodies)."""
-    return _root(tree, env).html(_Context())
+    return _root(tree, env).html(_context(env))
 
 
 # ---------------------------------------------------------------- definitions

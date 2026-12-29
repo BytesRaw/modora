@@ -10,7 +10,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from modora import backup, ui, view
+from modora import _, backup, ui, view
 from modora.orm import api, fields, models
 
 _logger = logging.getLogger(__name__)
@@ -166,7 +166,11 @@ class SysBackup(models.Model):
         """In a few words, for the settings page."""
         zone = ZoneInfo(self.env.user.tz or "UTC")
         when = self.date.replace(tzinfo=UTC).astimezone(zone).strftime("%Y-%m-%d %H:%M")
-        return f"{when}, {self.size_mb:g} MB" if self.state == "done" else f"{when}: failed"
+        return (
+            f"{when}, {self.size_mb:g} MB"
+            if self.state == "done"
+            else _("{when}: failed", when=when)
+        )
 
     @api.private
     def _checked(self, report: backup.Report) -> None:

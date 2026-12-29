@@ -2,6 +2,7 @@
 /** Binary and image fields. A form reads a file field as the size of its content in bytes;
  * the content itself is read from `/web/content`, and a new file is sent as base64. */
 
+import { t } from "@modora/i18n";
 import { FileField, ImageField as ImageInput, initialsOf } from "@modora/ui";
 import { labelOf } from "./basic";
 import type { FieldProps } from "./types";
@@ -47,7 +48,7 @@ export function BinaryField(props: FieldProps) {
       fileName={fileName}
       size={size}
       href={stored ? contentUrl(props, true) : null}
-      note={pending ? "Ready to save" : undefined}
+      note={pending ? t("Ready to save") : undefined}
       readOnly={readonly}
       invalid={invalid}
       accept={attrs.options?.accept}

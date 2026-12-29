@@ -88,6 +88,7 @@ from modora.modules import (
 )
 from modora.orm import live
 from modora.tools import json as fast_json
+from modora.tools.i18n import _
 from modora.tools.memory import FreeMemory
 
 if TYPE_CHECKING:
@@ -625,7 +626,7 @@ class Server:
                 if int(length) > limit:
                     raise PayloadTooLarge()
             except ValueError:
-                raise BadRequest("invalid Content-Length") from None
+                raise BadRequest(_("invalid Content-Length")) from None
         content_type = http.headers.get("content-type", "").split(";")[0].strip().lower()
         if endpoint.type == "http" and content_type in FORM_TYPES and http.method != "GET":
             if length is None:
@@ -720,7 +721,7 @@ class Server:
                 if req.api_read_only and req.method not in SAFE_METHODS:
                     handler = getattr(endpoint.controller, endpoint.name, None)
                     if not getattr(handler, "_api_scoped", False):
-                        raise Forbidden("This API key may only read.")
+                        raise Forbidden(_("This API key may only read."))
                 result = endpoint.call(self._arguments(req))
                 response = self._finish(req, endpoint, result)
                 cr.commit()
@@ -775,7 +776,7 @@ class Server:
         root = Environment(cr, SUPERUSER_ID, {}, su=True)
         credential = None
         authorization = req.headers.get("authorization", "")
-        scheme, _, secret = authorization.partition(" ")
+        scheme, _space, secret = authorization.partition(" ")
         if authorization and scheme.lower() == "bearer":
             try:
                 credential = root["sys.api_key"]._credential(secret.strip())
@@ -802,7 +803,7 @@ class Server:
                         value = req.form.get("csrf_token")
                         sent = value if isinstance(value, str) else None
                     if not sent or not hmac.compare_digest(sent, req.session.csrf_token):
-                        raise Forbidden("Missing or invalid CSRF token (X-CSRF-Token header)")
+                        raise Forbidden(_("Missing or invalid CSRF token (X-CSRF-Token header)"))
         if credential is None:
             if endpoint.auth != "public":
                 raise Unauthorized()
@@ -909,10 +910,10 @@ def check_api_scope(model: str, method: str | None = None, *, write: bool | None
     if req is None or not req.api_key_auth:
         return
     if req.api_models is not None and model not in req.api_models:
-        raise Forbidden(f"This API key may not use {model}.")
+        raise Forbidden(_("This API key may not use {model}.", model=model))
     if not req.api_read_only:
         return
     if write is None:
         write = not only_reads(function, method or "")
     if write:
-        raise Forbidden("This API key may only read.")
+        raise Forbidden(_("This API key may only read."))

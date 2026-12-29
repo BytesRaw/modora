@@ -2,6 +2,7 @@
 /** Where messages are written: Enter sends, Shift+Enter starts a line, `@` proposes members,
  * files are dropped, pasted or picked, and what was not sent is kept as a draft. */
 
+import { t } from "@modora/i18n";
 import { call, useUploads } from "@modora/core";
 import { ArrowUpIcon, Avatar, ChosenFile, ClipIcon, CloseIcon, cx, IconButton, LinkIcon, PencilIcon, ReplyIcon, SmileIcon } from "@modora/ui";
 import { type ClipboardEvent, type KeyboardEvent, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from "react";
@@ -242,7 +243,7 @@ export function Composer({
       }}
     >
       {found.length ? (
-        <div className="md-say-people md-glass md-glass-float" role="listbox" aria-label="Mention" id={`mention-${room.id}`}>
+        <div className="md-say-people md-glass md-glass-float" role="listbox" aria-label={t("Mention")} id={`mention-${room.id}`}>
           {found.map((person, i) => (
             <button
               key={person.id}
@@ -255,7 +256,7 @@ export function Composer({
             >
               <Avatar name={person.name} size={26} />
               <span>{person.id ? person.name : "@all"}</span>
-              {person.id ? null : <small>everyone in the room</small>}
+              {person.id ? null : <small>{t("everyone in the room")}</small>}
             </button>
           ))}
         </div>
@@ -268,17 +269,17 @@ export function Composer({
       {about ? (
         <div className="md-say-about">
           {editing ? <PencilIcon size={16} /> : <ReplyIcon size={16} />}
-          <span>{editing ? "Editing your message" : `Answering ${about.author?.name ?? "someone"}: ${(about.text ?? "").slice(0, 80)}`}</span>
-          <IconButton icon={CloseIcon} label={editing ? "Stop editing" : "Do not answer"} onClick={onDone} />
+          <span>{editing ? t("Editing your message") : `Answering ${about.author?.name ?? "someone"}: ${(about.text ?? "").slice(0, 80)}`}</span>
+          <IconButton icon={CloseIcon} label={editing ? t("Stop editing") : t("Do not answer")} onClick={onDone} />
         </div>
       ) : null}
       {record || files.length ? (
-        <ul className="md-say-files" aria-label="Sent with the message">
+        <ul className="md-say-files" aria-label={t("Sent with the message")}>
           {record ? (
             <li>
               <LinkIcon size={16} />
               <span>{record.label}</span>
-              <IconButton icon={CloseIcon} label={`Leave out ${record.label}`} onClick={onRecordGone} />
+              <IconButton icon={CloseIcon} label={t("Leave out {label}", { label: record.label })} onClick={onRecordGone} />
             </li>
           ) : null}
           {files.map((file) => (
@@ -307,15 +308,15 @@ export function Composer({
             type="file"
             multiple
             hidden
-            aria-label="Files to send"
+            aria-label={t("Files to send")}
             onChange={(event) => {
               addFiles([...(event.target.files ?? [])]);
               event.target.value = "";
             }}
           />
-          {editing ? null : <IconButton icon={ClipIcon} label="Attach files" onClick={() => picker.current?.click()} />}
-          <EmojiPicker open={emoji} onOpenChange={setEmoji} onPick={(value) => insert(value)} trigger={<IconButton icon={SmileIcon} label="Emoji" />} />
-          <IconButton icon={ArrowUpIcon} label={editing ? "Save" : "Send"} type="submit" tone="primary" disabled={!ready} />
+          {editing ? null : <IconButton icon={ClipIcon} label={t("Attach files")} onClick={() => picker.current?.click()} />}
+          <EmojiPicker open={emoji} onOpenChange={setEmoji} onPick={(value) => insert(value)} trigger={<IconButton icon={SmileIcon} label={t("Emoji")} />} />
+          <IconButton icon={ArrowUpIcon} label={editing ? t("Save") : t("Send")} type="submit" tone="primary" disabled={!ready} />
         </div>
       </div>
     </form>

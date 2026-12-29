@@ -3,6 +3,7 @@
  * `EmptyState` (nothing here yet), and for loading `Skeleton` (lines of text),
  * `SkeletonRows` (rows of a table) and `ViewSkeleton` (the shape of a whole view). */
 
+import { t } from "@modora/i18n";
 import { type ComponentType, type CSSProperties, type ReactNode, useState } from "react";
 import { cx } from "./cx";
 import { CloseIcon, type IconProps } from "./icons";
@@ -79,7 +80,7 @@ export function Tag({ label, tone = "grey", onRemove, removeLabel, className }: 
     <span className={cx("md-chip", `md-tone-${toneOf(tone)}`, className)}>
       <span className="md-chip-text">{label}</span>
       {onRemove ? (
-        <button type="button" className="md-chip-remove" aria-label={removeLabel ?? `Remove ${label}`} onClick={onRemove}>
+        <button type="button" className="md-chip-remove" aria-label={removeLabel ?? t("Remove {label}", { label })} onClick={onRemove}>
           <CloseIcon size={13} />
         </button>
       ) : null}
@@ -125,7 +126,7 @@ function Bone({ className, style }: { className?: string; style?: CSSProperties 
 
 /** Grey shapes where content is loading; announced once as "Loading". Skeletons fade in after
  * a moment, so a quick load shows nothing at all. */
-export function Skeleton({ lines = 3, label = "Loading", className }: { lines?: number; label?: string; className?: string }) {
+export function Skeleton({ lines = 3, label = t("Loading"), className }: { lines?: number; label?: string; className?: string }) {
   return (
     <div className={cx("md-skeleton", className)} role="status" aria-label={label} aria-busy="true">
       {Array.from({ length: lines }, (_, i) => (
@@ -175,7 +176,7 @@ export function SkeletonCards({ count = 6 }: { count?: number }) {
 
 /** The shape of a view while it loads: the list (a bar and rows), the form (a sheet with a
  * title and pairs of label and value) or the kanban (columns of cards). */
-export function ViewSkeleton({ kind = "list", label = "Loading", className }: { kind?: "list" | "form" | "kanban" | string; label?: string; className?: string }) {
+export function ViewSkeleton({ kind = "list", label = t("Loading"), className }: { kind?: "list" | "form" | "kanban" | string; label?: string; className?: string }) {
   const shape = kind === "form" || kind === "kanban" ? kind : "list";
   return (
     <div className={cx("md-skeleton-view", `md-skeleton-${shape}`, className)} role="status" aria-label={label} aria-busy="true">

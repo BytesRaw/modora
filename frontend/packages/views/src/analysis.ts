@@ -4,6 +4,7 @@
  * up (sums, counts, extremes; an average is a sum and a count), so a total never needs a
  * query of its own. */
 
+import { t } from "@modora/i18n";
 import { type ArchNode, call, type FieldInfo, type Fields } from "@modora/core";
 import { formatNumber } from "@modora/fields";
 import { fieldNodes } from "./arch";
@@ -28,7 +29,7 @@ export interface GroupRow {
   [spec: string]: unknown;
 }
 
-export const COUNT: Measure = { key: "__count", field: null, aggregate: "count", label: "Count" };
+export const COUNT: Measure = { key: "__count", field: null, aggregate: "count", label: t("Count") };
 /** Groups one question may return: past it the numbers would be cut short, so none show. */
 export const MOST_GROUPS = 20_000;
 
@@ -133,7 +134,7 @@ export async function loadGroups(
     context,
     together: true,
   });
-  if (groups.length >= MOST_GROUPS) throw new Error("Too many groups to show. Filter the records, or group them more coarsely.");
+  if (groups.length >= MOST_GROUPS) throw new Error(t("Too many groups to show. Filter the records, or group them more coarsely."));
   return groups;
 }
 

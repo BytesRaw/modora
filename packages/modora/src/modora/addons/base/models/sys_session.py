@@ -29,6 +29,7 @@ from typing import Any
 
 import sqlalchemy as sa
 
+from modora import _
 from modora.exceptions import AccessError, ConfirmIdentity
 from modora.orm import api, fields, models
 
@@ -235,7 +236,7 @@ def require_confirmation(env: Any, message: str) -> None:
 
     session = request.session if request else None
     if session is None or session.uid != env.uid:
-        raise AccessError("This is only possible for someone signed in to the web client.")
+        raise AccessError(_("This is only possible for someone signed in to the web client."))
     record = env["sys.session"].sudo().browse(session.id)
     if (record.confirmed_at or datetime.min) < fields.Datetime.now() - CONFIRM_LIFETIME:
         raise ConfirmIdentity(message)
@@ -294,7 +295,7 @@ class SysSession(models.Model):
     def create(self, vals_list: Any) -> Any:
         rows = [vals_list] if isinstance(vals_list, Mapping) else list(vals_list)
         if any("confirmed_at" in vals for vals in rows):
-            raise AccessError("Sessions are confirmed by signing in.")
+            raise AccessError(_("Sessions are confirmed by signing in."))
         return super().create(vals_list)
 
     @api.private
@@ -365,7 +366,7 @@ class SysSession(models.Model):
 
     def write(self, vals: Mapping[str, Any]) -> bool:  # type: ignore[override]
         if "confirmed_at" in vals:
-            raise AccessError("Sessions are confirmed by signing in.")
+            raise AccessError(_("Sessions are confirmed by signing in."))
         if not _touching.get():
             credentials_changed(self.env)
         return super().write(vals)
@@ -482,7 +483,7 @@ class SysApiKey(models.Model):
         """What the live API key ``key`` of an active user authenticates (from the process's
         cache, or one query); raises :class:`AccessError` otherwise."""
         if not key or not key.startswith(API_KEY_PREFIX) or len(key) >= 200:
-            raise AccessError("Invalid API key.")
+            raise AccessError(_("Invalid API key."))
         hashed = token_hash(key)
         now = fields.Datetime.now()
         cache = credential_cache(self.env)
@@ -492,7 +493,7 @@ class SysApiKey(models.Model):
         row = self.env.cr.execute(_statements(self.env)["key"], {"hash": hashed, "now": now})
         row = row.first()
         if row is None:
-            raise AccessError("Invalid API key.")
+            raise AccessError(_("Invalid API key."))
         expires = self._fields["expires_at"].convert_from_column(row.expires_at)
         found = Credential(
             row.user_id, row.lang or "en_US", row.tz or "UTC", expires_at=expires,
@@ -520,4 +521,4 @@ class SysApiKey(models.Model):
             )
             if found and found.user_id.active:
                 return found.user_id.id
-        raise AccessError("Invalid API key.")
+        raise AccessError(_("Invalid API key."))

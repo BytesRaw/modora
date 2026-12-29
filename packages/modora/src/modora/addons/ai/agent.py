@@ -25,6 +25,7 @@ from contextlib import nullcontext
 from dataclasses import dataclass
 from typing import Any
 
+from modora import _
 from modora.addons.ai.tools import AiTool
 from modora.addons.base.models.sys_audit import audit
 from modora.ai import (
@@ -185,7 +186,7 @@ class Agent:
             return run.outcome
         chat = run.chat_id
         if not chat:
-            raise UserError("The run has no chat.")
+            raise UserError(_("The run has no chat."))
         llm = run.llm_id.with_env(env(su=False))
         llm._check_allowed()
         context = {**self.context, **chat._turn_context()}

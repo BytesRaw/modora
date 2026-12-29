@@ -7,6 +7,7 @@
   "main": "src/index.tsx",
   "types": "src/index.tsx",
   "dependencies": {
+    "@modora/i18n": "workspace:*",
     "d3-scale": "4.0.3",
     "d3-shape": "3.2.1"
   },

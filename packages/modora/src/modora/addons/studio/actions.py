@@ -12,6 +12,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any
 
+from modora import _
 from modora.addons.base.models.sys_automation import as_domain, check_condition
 from modora.addons.studio import operations as ops
 from modora.exceptions import ValidationError
@@ -59,7 +60,7 @@ def links(env: Environment, model: str) -> list[dict[str, str]]:
 def _model(env: Environment, name: Any) -> Any:
     cls = env.registry.models.get(name)
     if cls is None or cls._abstract:
-        raise ValidationError(f"there are no {name} records any more")
+        raise ValidationError(_("there are no {value} records any more", value=name))
     return env[name]
 
 
@@ -68,15 +69,23 @@ def _run(env: Environment, model: Any, does: Mapping[str, Any]) -> dict[str, Any
     for number, step in enumerate(does["steps"], 1):
         if step["kind"] == "call_method":
             if not api.is_automatable(type(model), step["method"]):
-                raise ValidationError(f"{model._name} has no method {step['method']} for this")
+                raise ValidationError(
+                    _(
+                        "{model} has no method {step} for this",
+                        model=model._name,
+                        step=step["method"],
+                    )
+                )
             steps.append({"kind": "call_method", "method": step["method"]})
         else:
             for name in step["values"]:
                 field = model._fields.get(name)
                 if field is None:
-                    raise ValidationError(f"{model._name} has no field {name!r}")
+                    raise ValidationError(
+                        _("{model} has no field {value!r}", model=model._name, value=name)
+                    )
                 if field.type in _NOT_SET or field.private or (field.compute and not field.inverse):
-                    raise ValidationError(f"{name} cannot be set by a button")
+                    raise ValidationError(_("{value} cannot be set by a button", value=name))
             steps.append({"kind": "set_values", "values": dict(step["values"])})
         steps[-1]["sequence"] = number * 10
     return {"type": "server", "res_model": model._name, "run_as": does.get("run_as", "user"),
@@ -92,7 +101,13 @@ def _open(env: Environment, model: Any, does: Mapping[str, Any]) -> dict[str, An
     if link := does.get("link"):
         field = target._fields.get(link)
         if field is None or field.type not in _LINKS or field.comodel_name != model._name:
-            raise ValidationError(f"{target._name} has no field {link!r} that links it here")
+            raise ValidationError(
+                _(
+                    "{target} has no field {link!r} that links it here",
+                    target=target._name,
+                    link=link,
+                )
+            )
         one = field.type == "many2one"
         term = f"('{link}', '=', active_id)" if one else f"('{link}', 'in', [active_id])"
         found = f"[{', '.join([term, *map(_term, domain)])}]"
@@ -125,9 +140,9 @@ def action_values(env: Environment, model_name: str, attrs: Mapping[str, Any]) -
     kind = does["kind"]
     if kind == "action":
         if attrs.get("groups") is not None:
-            raise ValidationError("the groups of an action that exists are set in Settings")
+            raise ValidationError(_("the groups of an action that exists are set in Settings"))
         if not env["sys.action"].browse(does["action"]).exists():
-            raise ValidationError("its action is gone")
+            raise ValidationError(_("its action is gone"))
         return {"action": does["action"]}
     if kind == "run":
         values = _run(env, model, does)
@@ -136,7 +151,9 @@ def action_values(env: Environment, model_name: str, attrs: Mapping[str, Any]) -
     elif kind == "print":
         report = registry_reports(env.registry).get(does["report"])
         if report is None or report.model != model_name:
-            raise ValidationError(f"there is no report {does['report']} of these records")
+            raise ValidationError(
+                _("there is no report {does} of these records", does=does["report"])
+            )
         values = {"type": "report", "res_model": model_name, "report": does["report"]}
     else:
         values = {"type": "url", "url": does["url"], "from_model": model_name}
@@ -144,7 +161,7 @@ def action_values(env: Environment, model_name: str, attrs: Mapping[str, Any]) -
     if wanted := attrs.get("groups"):
         groups = env["auth.group"].browse(wanted).exists().ids
         if not groups:  # never open to everyone instead
-            raise ValidationError("the groups it was for are gone")
+            raise ValidationError(_("the groups it was for are gone"))
     only = attrs.get("only")
     condition = only["when"] if isinstance(only, Mapping) else None
     if condition:

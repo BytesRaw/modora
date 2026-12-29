@@ -4,6 +4,7 @@
  * per model as late, today and planned, then each with Done and Tomorrow). The unread count
  * is kept live by the bus (`user:<uid>`); a new item also arrives as a banner. */
 
+import { locale, plural, t } from "@modora/i18n";
 import { bus, call, isQuiet, screenMemory, useSession } from "@modora/core";
 import {
   Avatar,
@@ -69,9 +70,9 @@ function ago(date: string | null): string {
   const minutes = Math.round((Date.now() - moment.getTime()) / 60_000);
   if (Number.isNaN(minutes)) return date;
   if (minutes < 1) return "now";
-  if (minutes < 60) return `${minutes} min`;
+  if (minutes < 60) return t("{minutes} min", { minutes });
   if (minutes < 24 * 60) return `${Math.round(minutes / 60)} h`;
-  return moment.toLocaleDateString();
+  return moment.toLocaleDateString(locale());
 }
 
 /** The text of server-sanitized HTML, for a banner. */
@@ -82,7 +83,7 @@ function textOf(html: string): string {
 function day(value: string | null): string {
   if (!value) return "";
   const date = new Date(`${value}T00:00:00`);
-  return Number.isNaN(date.getTime()) ? value : date.toLocaleDateString(undefined, { day: "numeric", month: "short" });
+  return Number.isNaN(date.getTime()) ? value : date.toLocaleDateString(locale(), { day: "numeric", month: "short" });
 }
 
 /** What waits for the user and how to show it: the bell shows it in a popover, a phone in a
@@ -165,9 +166,9 @@ export function useInbox(enabled = true) {
         body: [item.record_name, textOf(item.body)].filter(Boolean).join(" · "),
         leading: item.author ? <Avatar name={item.author} size={36} /> : <BellIcon />,
         actions: [
-          { label: "Open", onClick: () => openItemRef.current(item) },
+          { label: t("Open"), onClick: () => openItemRef.current(item) },
           {
-            label: "Mark as read",
+            label: t("Mark as read"),
             onClick: async () => {
               await call("mail.inbox", "mark_read", { ids: [item.id] });
               client.invalidateQueries({ queryKey: KEY });
@@ -182,17 +183,17 @@ export function useInbox(enabled = true) {
   const due = (activities.data ?? []).filter((activity) => activity.state !== "planned").length;
   // an activity due counts once: its unread notice in the inbox is about the same thing
   const count = Math.max(0, unread - (query.data?.unread_due ?? 0)) + due;
-  const label = ["Inbox", unread ? `${unread} unread` : "", due ? `${due} ${due === 1 ? "activity" : "activities"} due` : ""].filter(Boolean).join(", ");
+  const label = [t("Inbox"), unread ? t("{unread} unread", { unread }) : "", due ? plural(due, "1 activity due", "{count} activities due") : ""].filter(Boolean).join(", ");
   if (!enabled) return null;
   const content = (
       <Tabs
-        label="Notifications"
+        label={t("Notifications")}
         value={tab}
         onChange={setTab}
         fill
         tabs={[
-          { value: "inbox", label: "Inbox", count: unread || undefined },
-          { value: "activities", label: "Activities", count: due || undefined },
+          { value: "inbox", label: t("Inbox"), count: unread || undefined },
+          { value: "activities", label: t("Activities"), count: due || undefined },
         ]}
       >
         {tab === "inbox" ? (
@@ -225,7 +226,7 @@ export function Inbox() {
       open={open}
       onOpenChange={setOpen}
       align="end"
-      label="Notifications"
+      label={t("Notifications")}
       className="md-notify-panel"
       trigger={
         <button type="button" className="md-icon-button md-inbox-button" aria-label={label}>
@@ -245,7 +246,7 @@ export function Inbox() {
 
 function InboxList({ data, loading, onOpen }: { data?: InboxData; loading: boolean; onOpen: (item: InboxItem) => void }) {
   const client = useQueryClient();
-  if (!data?.items.length) return loading ? <Skeleton lines={3} className="md-notify-loading" /> : <p className="md-notify-empty">Nothing new</p>;
+  if (!data?.items.length) return loading ? <Skeleton lines={3} className="md-notify-loading" /> : <p className="md-notify-empty">{t("Nothing new")}</p>;
   return (
     <>
       {data.unread ? (
@@ -258,7 +259,7 @@ function InboxList({ data, loading, onOpen }: { data?: InboxData; loading: boole
               client.invalidateQueries({ queryKey: KEY });
             }}
           >
-            Mark all read
+            {t("Mark all read")}
           </Button>
         </div>
       ) : null}
@@ -278,7 +279,7 @@ function InboxList({ data, loading, onOpen }: { data?: InboxData; loading: boole
                 </span>
                 {item.record_name ? <span className="md-notify-record">{item.record_name}</span> : null}
                 {/* sanitized by the server (modora.tools.html) */}
-                {item.body ? <span className="md-notify-body" dangerouslySetInnerHTML={{ __html: item.body }} /> : null}
+                {item.body ? <span className="md-notify-body" dir="auto" dangerouslySetInnerHTML={{ __html: item.body }} /> : null}
               </span>
             </button>
           </li>
@@ -289,15 +290,15 @@ function InboxList({ data, loading, onOpen }: { data?: InboxData; loading: boole
 }
 
 const STATES = [
-  { value: "overdue", label: "Late" },
-  { value: "today", label: "Today" },
-  { value: "planned", label: "Planned" },
+  { value: "overdue", label: t("Late") },
+  { value: "today", label: t("Today") },
+  { value: "planned", label: t("Planned") },
 ] as const;
 
 function ActivityList({ rows, loading, onOpen, onOpenModel }: { rows?: MyActivity[]; loading: boolean; onOpen: (url: string | null) => void; onOpenModel: (list: string, board: boolean) => void }) {
   const client = useQueryClient();
   const toast = useToast();
-  if (!rows?.length) return loading ? <Skeleton lines={3} className="md-notify-loading" /> : <p className="md-notify-empty">No activities</p>;
+  if (!rows?.length) return loading ? <Skeleton lines={3} className="md-notify-loading" /> : <p className="md-notify-empty">{t("No activities")}</p>;
   // per model: how many are late, today and planned; a row opens the model's list
   const models = new Map<string, { label: string; list: string | null; board: boolean; counts: Record<string, number> }>();
   for (const row of rows) {
@@ -336,7 +337,7 @@ function ActivityList({ rows, loading, onOpen, onOpenModel }: { rows?: MyActivit
   const open = rows.filter((row) => row.state !== "planned");
   return (
     <>
-      <ul className="md-notify-models" aria-label="Activities by model">
+      <ul className="md-notify-models" aria-label={t("Activities by model")}>
         {[...models.entries()].map(([model, entry]) => (
           <li key={model}>
             <button type="button" className="md-notify-model" disabled={!entry.list} onClick={() => entry.list && onOpenModel(entry.list, entry.board)}>
@@ -357,7 +358,7 @@ function ActivityList({ rows, loading, onOpen, onOpenModel }: { rows?: MyActivit
       </ul>
       {open.length ? (
         <>
-          <h3 className="md-notify-section">Due</h3>
+          <h3 className="md-notify-section">{t("Due")}</h3>
           <ul className="md-notify-list">
             {open.map((activity) => {
               const Icon = iconFor(activity.icon, "clock");
@@ -370,17 +371,17 @@ function ActivityList({ rows, loading, onOpen, onOpenModel }: { rows?: MyActivit
                     <span className="md-notify-text">
                       <span className="md-notify-summary">
                         <strong>{activity.summary}</strong>
-                        <time>{activity.state === "today" ? "Today" : day(activity.date_deadline)}</time>
+                        <time>{activity.state === "today" ? t("Today") : day(activity.date_deadline)}</time>
                       </span>
                       <span className="md-notify-record">{activity.record_name || activity.model_label}</span>
                     </span>
                   </button>
                   <span className="md-notify-actions">
                     <Button size="sm" icon={CheckIcon} onClick={() => done(activity)} aria-label={`Done: ${activity.summary}`}>
-                      Done
+                      {t("Done")}
                     </Button>
                     <Button size="sm" variant="quiet" onClick={() => tomorrow(activity)} aria-label={`Tomorrow: ${activity.summary}`}>
-                      Tomorrow
+                      {t("Tomorrow")}
                     </Button>
                   </span>
                 </li>

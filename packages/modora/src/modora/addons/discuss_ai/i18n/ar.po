@@ -1,0 +1,35 @@
+# Translations of the discuss_ai module (ar).
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: discuss_ai VERSION\n"
+"Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
+"Language: ar\n"
+"Plural-Forms: nplurals=6; plural=(n == 0 ? 0 : n == 1 ? 1 : n == 2 ? 2 : n % 100 >= 3 && n % 100 "
+"<= 10 ? 3 : n % 100 >= 11 && n % 100 <= 99 ? 4 : 5);\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Generated-By: Babel 2.19.0\n"
+
+#: code:models/toolbox.py
+#, python-brace-format
+msgid "No room {wanted!r} among those that can be read here."
+msgstr "لا توجد غرفة {wanted!r} بين الغرف التي يمكن قراءتها هنا."
+
+#: field:ai.chat.question_id
+msgid "Question"
+msgstr "السؤال"
+
+#: field:ai.chat.room_id
+msgid "Room"
+msgstr "الغرفة"
+
+#: field:ai.chat.question_id
+msgid "The message of the room being answered."
+msgstr "رسالة الغرفة التي يُجاب عنها."
+
+#: field:ai.chat.room_id
+msgid "The room whose questions to Ora are asked here."
+msgstr "الغرفة التي تُطرح أسئلتها على أورا هنا."
+

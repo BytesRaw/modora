@@ -56,7 +56,7 @@
   place-items: center;
   width: 44px;
   height: 44px;
-  margin: -4px -12px -4px 0;
+  margin-block: -4px; margin-inline: 0 -12px;
   color: var(--md-primary-strong);
 }
 
@@ -65,7 +65,7 @@
     padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) 0 max(8px, env(safe-area-inset-left));
   }
   .md-main {
-    border-radius: var(--md-radius-2xl) var(--md-radius-2xl) 0 0;
+    border-start-start-radius: var(--md-radius-2xl); border-start-end-radius: var(--md-radius-2xl); border-end-end-radius: 0; border-end-start-radius: 0;
     padding: 10px 12px calc(84px + env(safe-area-inset-bottom));
     scroll-padding-bottom: 84px;
   }
@@ -133,10 +133,10 @@
   }
   .md-trail .md-phone-trail {
     flex: 1;
-    margin-left: -4px;
+    margin-inline-start: -4px;
   }
   .md-where:not(:has(.md-back)) .md-phone-trail {
-    margin-left: 0;
+    margin-inline-start: 0;
   }
   /* a long name takes a second line before it is cut */
   .md-trail .md-phone-trail .md-crumb-here {
@@ -179,7 +179,7 @@
   .md-phonebar-menu {
     min-width: 48px;
     height: 48px;
-    margin-left: auto;
+    margin-inline-start: auto;
   }
   .md-phonebar-actions {
     display: contents;
@@ -214,7 +214,7 @@
   }
   /* nothing to show: the page has the room */
   .md-phonebar:not(:has(.md-bottombar-link, .md-phone-actions)) {
-    left: auto;
+    inset-inline-start: auto;
     width: max-content;
   }
 
@@ -226,18 +226,18 @@
   .md-menu-sheet {
     /* text lies on it: what is behind only shines through */
     --md-glass-tint: light-dark(#fffffff2, #141a36f2);
-    right: 0;
+    inset-inline-end: 0;
     bottom: 0;
-    left: 0;
+    inset-inline-start: 0;
     max-height: calc(100dvh - 56px);
-    border-radius: var(--md-radius-2xl) var(--md-radius-2xl) 0 0;
+    border-start-start-radius: var(--md-radius-2xl); border-start-end-radius: var(--md-radius-2xl); border-end-end-radius: 0; border-end-start-radius: 0;
     transition: translate var(--md-duration) var(--md-ease-out);
     translate: 0 calc(-1 * var(--md-keyboard, 0px));
   }
   .md-modal-head,
   .md-menu-sheet-head {
     position: relative;
-    padding: 18px 10px 6px 20px;
+    padding-block: 18px 6px; padding-inline: 20px 10px;
     touch-action: none;
   }
   .md-modal-head::before,
@@ -291,8 +291,8 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding-right: 0;
-    padding-left: 8px;
+    padding-inline-end: 0;
+    padding-inline-start: 8px;
   }
   .md-menu-sheet .md-dropmenu-item {
     min-height: 48px;
@@ -458,7 +458,7 @@
     color: inherit;
     font: inherit;
     font-weight: 600;
-    text-align: left;
+    text-align: start;
   }
   .md-sort-choice[aria-checked="true"] {
     background: light-dark(#4f46e51f, #7a74ff33);
@@ -545,7 +545,7 @@
     flex: 1 1 0;
     min-width: 0;
     font-weight: 650;
-    text-align: left;
+    text-align: start;
   }
   .md-list .md-record td[data-part="state"] {
     display: block;
@@ -586,13 +586,13 @@
     padding-top: 6px;
   }
   .md-list .md-record[data-choosing] {
-    padding-left: 54px;
+    padding-inline-start: 54px;
   }
   .md-list .md-record[data-choosing] td:first-child:not([data-part]) {
     position: absolute;
     top: 0;
     bottom: 0;
-    left: 0;
+    inset-inline-start: 0;
     display: grid;
     place-items: center;
     width: 48px;
@@ -617,8 +617,8 @@
     overflow-x: auto;
     overscroll-behavior-x: contain;
     scrollbar-width: none;
-    -webkit-mask: linear-gradient(90deg, #0004, #000 20px, #000 calc(100% - 36px), #0004);
-    mask: linear-gradient(90deg, #0004, #000 20px, #000 calc(100% - 36px), #0004);
+    -webkit-mask: linear-gradient(var(--md-forward), #0004, #000 20px, #000 calc(100% - 36px), #0004);
+    mask: linear-gradient(var(--md-forward), #0004, #000 20px, #000 calc(100% - 36px), #0004);
   }
   .md-board-tabs::-webkit-scrollbar {
     display: none;
@@ -693,10 +693,10 @@
   .md-card-menu {
     position: absolute;
     top: 2px;
-    right: 2px;
+    inset-inline-end: 2px;
   }
   .md-card:has(> .md-card-menu) .md-card-title {
-    padding-right: 36px;
+    padding-inline-end: 36px;
   }
 
   /* -------------------------------------------------------------- the calendar */
@@ -777,13 +777,13 @@
     overscroll-behavior-x: contain;
   }
   .md-wide[data-more] {
-    -webkit-mask: linear-gradient(90deg, #000 calc(100% - 36px), #0004);
-    mask: linear-gradient(90deg, #000 calc(100% - 36px), #0004);
+    -webkit-mask: linear-gradient(var(--md-forward), #000 calc(100% - 36px), #0004);
+    mask: linear-gradient(var(--md-forward), #000 calc(100% - 36px), #0004);
   }
   .md-wide :is(th, td):first-child {
     position: sticky;
     z-index: 1;
-    left: 0;
+    inset-inline-start: 0;
     max-width: 46vw;
     overflow: hidden;
     background: var(--md-surface);

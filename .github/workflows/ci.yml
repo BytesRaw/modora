@@ -23,6 +23,11 @@ jobs:
       - run: uv run --frozen ruff check .
       - run: uv run --frozen ruff format --check .
       - run: uv run --frozen pyright
+      # every text of the built-in addons has its Arabic (P25.6)
+      - name: list the texts that are not translated
+        run: |
+          uv run --frozen modora db init -d sqlite:///i18n.db $(ls -d packages/modora/src/modora/addons/*/ | xargs -n1 basename | grep -v __pycache__ | sed 's/^/-i /')
+          uv run --frozen modora i18n check --lang ar -d sqlite:///i18n.db
 
   test:
     name: test (${{ matrix.os }}, py${{ matrix.python }}, ${{ matrix.db }})
@@ -118,6 +123,7 @@ jobs:
           cache-dependency-path: frontend/pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck
+      - run: node tools/texts.mjs # texts that cannot be translated
       - run: pnpm test
       - run: pnpm build
       - uses: actions/upload-artifact@v7

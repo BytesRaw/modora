@@ -1,0 +1,3723 @@
+# Translations of the base module (ar).
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: base VERSION\n"
+"Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
+"Language: ar\n"
+"Plural-Forms: nplurals=6; plural=(n == 0 ? 0 : n == 1 ? 1 : n == 2 ? 2 : n % 100 >= 3 && n % 100 "
+"<= 10 ? 3 : n % 100 >= 11 && n % 100 <= 99 ? 4 : 5);\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Generated-By: Babel 2.19.0\n"
+
+#: field:sys.settings.backup_hour
+msgid "00:00"
+msgstr ""
+
+#: field:sys.settings.backup_hour
+msgid "01:00"
+msgstr ""
+
+#: field:sys.settings.backup_hour
+msgid "02:00"
+msgstr ""
+
+#: field:sys.settings.backup_hour
+msgid "03:00"
+msgstr ""
+
+#: field:sys.settings.backup_hour
+msgid "04:00"
+msgstr ""
+
+#: field:sys.settings.backup_hour
+msgid "05:00"
+msgstr ""
+
+#: field:sys.settings.backup_hour
+msgid "06:00"
+msgstr ""
+
+#: field:sys.settings.backup_hour
+msgid "07:00"
+msgstr ""
+
+#: field:sys.settings.backup_hour
+msgid "08:00"
+msgstr ""
+
+#: field:sys.settings.backup_hour
+msgid "09:00"
+msgstr ""
+
+#: field:sys.settings.backup_hour
+msgid "10:00"
+msgstr ""
+
+#: field:sys.settings.backup_hour
+msgid "11:00"
+msgstr ""
+
+#: field:sys.settings.backup_hour
+msgid "12:00"
+msgstr ""
+
+#: field:sys.settings.backup_hour
+msgid "13:00"
+msgstr ""
+
+#: field:sys.settings.backup_hour
+msgid "14:00"
+msgstr ""
+
+#: field:sys.settings.backup_hour
+msgid "15:00"
+msgstr ""
+
+#: field:sys.settings.backup_hour
+msgid "16:00"
+msgstr ""
+
+#: field:sys.settings.backup_hour
+msgid "17:00"
+msgstr ""
+
+#: field:sys.settings.backup_hour
+msgid "18:00"
+msgstr ""
+
+#: field:sys.settings.backup_hour
+msgid "19:00"
+msgstr ""
+
+#: field:sys.settings.backup_hour
+msgid "20:00"
+msgstr ""
+
+#: field:sys.settings.backup_hour
+msgid "21:00"
+msgstr ""
+
+#: field:sys.settings.backup_hour
+msgid "22:00"
+msgstr ""
+
+#: field:sys.settings.backup_hour
+msgid "23:00"
+msgstr ""
+
+#: field:sys.access.domain
+msgid ""
+"A condition that may use user, uid, group_ids, company_ids and company_id, e.g. [('create_uid', "
+"'=', uid)]. Empty: every record."
+msgstr ""
+"شرط يمكنه استخدام user وuid وgroup_ids وcompany_ids وcompany_id، مثل [('create_uid', '=', uid)]. "
+"فارغ: كل السجلات."
+
+#: code:models/sys_automation.py
+msgid "A custom event trigger needs the event's name."
+msgstr "مشغّل الحدث المخصص يحتاج إلى اسم الحدث."
+
+#: code:models/org_schedule.py
+msgid "A date and time is needed."
+msgstr "يلزم تحديد التاريخ والوقت."
+
+#: field:sys.automation_rule.domain
+msgid "A domain, e.g. [[\"state\", \"=\", \"draft\"]]."
+msgstr "نطاق، مثل [[\"state\", \"=\", \"draft\"]]."
+
+#: field:sys.automation_action.method field:sys.webhook.inbound.method
+msgid "A method of the model marked @api.automatable."
+msgstr "دالة في النموذج معلَّمة بـ @api.automatable."
+
+#: code:models/sys_model.py
+msgid "A model cannot have two fields with the same name."
+msgstr "لا يمكن أن يحتوي النموذج على حقلين بالاسم نفسه."
+
+#: code:models/sys_custom_field.py
+msgid "A model has one custom field of each name."
+msgstr "لا يكون في النموذج إلا حقل مخصص واحد بكل اسم."
+
+#: code:models/auth.py
+msgid "A password must be text."
+msgstr "يجب أن تكون كلمة المرور نصًا."
+
+#: field:sys.script.time_limit
+msgid "A run is stopped after this long."
+msgstr "يُوقف التشغيل بعد هذه المدة."
+
+#: code:models/sys_defaults.py
+msgid "A setting's name has 1 to 200 characters."
+msgstr "يتكون اسم الإعداد من 1 إلى 200 حرف."
+
+#: code:models/sys_automation.py
+msgid "A step belongs to one automation rule or one action."
+msgstr "تنتمي الخطوة إلى قاعدة أتمتة واحدة أو إجراء واحد."
+
+#: code:models/sys_automation.py
+msgid "A time trigger needs a stored Date or Datetime field."
+msgstr "مشغّل الوقت يحتاج إلى حقل مخزّن من نوع تاريخ أو تاريخ ووقت."
+
+#: code:models/sys_script.py
+msgid "A version never changes."
+msgstr "الإصدار لا يتغير أبدًا."
+
+#: code:models/sys_event.py
+msgid "A webhook URL starts with http:// or https://."
+msgstr "يبدأ عنوان خطاف الويب بـ http:// أو https://."
+
+#: field:sys.settings.module_ai
+msgid "AI assistant"
+msgstr "المساعد الذكي"
+
+#: field:sys.model.abstract
+msgid "Abstract"
+msgstr "مجرد"
+
+#: field:sys.audit.event view:base.audit_search
+msgid "Access"
+msgstr "الوصول"
+
+#: view:base.user_form
+msgid "Access rights"
+msgstr "صلاحيات الوصول"
+
+#: code:models/sys_access.py
+#, python-brace-format
+msgid "Access rule {rule}: invalid domain ({exc})."
+msgstr "قاعدة الوصول {rule}: نطاق غير صالح ({exc})."
+
+#: code:models/sys_access.py
+#, python-brace-format
+msgid "Access rule {rule}: operations use the letters c, r, u, d."
+msgstr "قاعدة الوصول {rule}: تستخدم العمليات الأحرف c وr وu وd."
+
+#: field:sys.model.access_ids model:sys.action,name:base.action_access
+#: model:sys.menu,name:base.menu_access view:base.model_form
+msgid "Access rules"
+msgstr "قواعد الوصول"
+
+#: field:sys.menu.action_id field:sys.saved_search.action_id
+msgid "Action"
+msgstr "الإجراء"
+
+#: field:sys.automation_action.action_id field:sys.automation_run.action_id
+msgid "Action on records"
+msgstr "إجراء على السجلات"
+
+#: code:models/sys_ui.py
+#, python-brace-format
+msgid "Action {action}: a URL action needs a URL."
+msgstr "الإجراء {action}: إجراء الرابط يحتاج إلى رابط."
+
+#: code:models/sys_ui.py
+#, python-brace-format
+msgid "Action {action}: a client action needs a tag."
+msgstr "الإجراء {action}: إجراء الواجهة يحتاج إلى وسم."
+
+#: code:models/sys_ui.py
+#, python-brace-format
+msgid "Action {action}: a report action needs a report."
+msgstr "الإجراء {action}: إجراء التقرير يحتاج إلى تقرير."
+
+#: code:models/sys_ui.py
+#, python-brace-format
+msgid "Action {action}: a server action needs a step or a method."
+msgstr "الإجراء {action}: إجراء الخادم يحتاج إلى خطوة أو دالة."
+
+#: code:models/sys_ui.py
+#, python-brace-format
+msgid "Action {action}: a {type} action needs a model."
+msgstr "الإجراء {action}: إجراء {type} يحتاج إلى نموذج."
+
+#: code:models/sys_ui.py
+#, python-brace-format
+msgid "Action {action}: its {value} is not a valid expression: {error}"
+msgstr "الإجراء {action}: {value} ليس تعبيرًا صالحًا: {error}"
+
+#: code:models/sys_ui.py
+#, python-brace-format
+msgid "Action {action}: its {value} must be a {list}."
+msgstr "الإجراء {action}: يجب أن يكون {value} من نوع {list}."
+
+#: code:models/sys_ui.py
+#, python-brace-format
+msgid ""
+"Action {action}: the path {path!r} must start with a lowercase letter and hold only lowercase "
+"letters, digits, - and _; it cannot be action-<number> or one of {RESERVED_PATHS}."
+msgstr ""
+"الإجراء {action}: يجب أن يبدأ المسار {path!r} بحرف إنجليزي صغير وألا يحتوي إلا على أحرف إنجليزية "
+"صغيرة وأرقام و- و_؛ ولا يمكن أن يكون action-<number> أو أحد {RESERVED_PATHS}."
+
+#: code:models/sys_ui.py
+#, python-brace-format
+msgid "Action {action}: there is no field {value}."
+msgstr "الإجراء {action}: لا يوجد حقل {value}."
+
+#: code:models/sys_ui.py
+#, python-brace-format
+msgid "Action {action}: {shown} is no {first} view of its records."
+msgstr "الإجراء {action}: {shown} ليس عرض {first} لسجلاته."
+
+#: code:models/sys_ui.py
+#, python-brace-format
+msgid "Action {ref} not found."
+msgstr "الإجراء {ref} غير موجود."
+
+#: field:sys.automation_rule.action_ids model:sys.action,name:base.action_actions
+#: model:sys.menu,name:base.menu_actions view:base.automation_rule_form
+msgid "Actions"
+msgstr "الإجراءات"
+
+#: model:sys.action,name:base.action_server_actions model:sys.menu,name:base.menu_server_actions
+msgid "Actions on records"
+msgstr "إجراءات على السجلات"
+
+#: field:auth.oidc_provider.active field:auth.user.active field:org.company.active
+#: field:org.schedule.active field:org.team.active field:sys.access.active field:sys.api_key.active
+#: field:sys.automation_rule.active field:sys.cron.active field:sys.lang.active field:sys.menu.active
+#: field:sys.script.active field:sys.sequence.active field:sys.view.active field:sys.webhook.active
+#: field:sys.webhook.inbound.active
+msgid "Active"
+msgstr "مفعّل"
+
+#: field:sys.view.type
+msgid "Activity"
+msgstr "نشاط"
+
+#: model:sys.action,name:base.action_add_custom_field view:base.model_form
+msgid "Add a field"
+msgstr "إضافة حقل"
+
+#: view:base.attachment_list
+msgid "Added"
+msgstr "أُضيف"
+
+#: field:sys.audit.address
+msgid "Address"
+msgstr "العنوان"
+
+#: field:sys.action.url
+msgid "Address opened by a URL action."
+msgstr "العنوان الذي يفتحه إجراء الرابط."
+
+#: field:sys.script.allowed
+msgid "Allowed by the server"
+msgstr "يسمح به الخادم"
+
+#: field:auth.user.company_ids
+msgid "Allowed companies"
+msgstr "الشركات المسموح بها"
+
+#: field:sys.api_key.allowed_models
+msgid "Allowed models"
+msgstr "النماذج المسموح بها"
+
+#: view:base.access_form
+msgid "Allows"
+msgstr "يسمح بـ"
+
+#: code:models/sys_error.py
+msgid "An error is one row."
+msgstr "كل خطأ صف واحد."
+
+#: code:models/sys_ui.py
+msgid "Another action already has this path."
+msgstr "يستخدم إجراء آخر هذا المسار بالفعل."
+
+#: code:models/org_company.py
+msgid "Another company already has this name."
+msgstr "تحمل شركة أخرى هذا الاسم بالفعل."
+
+#: code:models/auth.py
+msgid "Another user already has this login."
+msgstr "يستخدم شخص آخر اسم الدخول هذا."
+
+#: field:sys.module.application
+msgid "Application"
+msgstr "تطبيق"
+
+#: field:sys.saved_search.is_default
+msgid "Applied when the action opens (one per user and action)."
+msgstr "يُطبَّق عند فتح الإجراء (واحد لكل مستخدم وإجراء)."
+
+#: field:sys.view.arch
+msgid "Arch"
+msgstr "البنية"
+
+#: view:base.access_search view:base.cron_search view:base.script_search view:base.team_search
+#: view:base.user_search
+msgid "Archived"
+msgstr "مؤرشف"
+
+#: field:sys.model.record_count
+msgid "Archived ones included; 1,000,000 at most."
+msgstr "بما فيها المؤرشفة؛ 1,000,000 على الأكثر."
+
+#: field:sys.cron.args field:sys.job.args view:base.job_form
+msgid "Arguments"
+msgstr "المعاملات"
+
+#: field:sys.automation_action.kind
+msgid "Ask Ora"
+msgstr "سؤال أورا"
+
+#: field:sys.action.confirm
+msgid "Asked before the action runs."
+msgstr "يُطرح قبل تشغيل الإجراء."
+
+#: field:sys.settings.backup_hour
+msgid "At"
+msgstr "في الساعة"
+
+#: code:models/sys_lang.py
+msgid "At least one language must stay active."
+msgstr "يجب أن تبقى لغة واحدة على الأقل مفعّلة."
+
+#: view:base.attachment_search
+msgid "Attached by people"
+msgstr "أرفقها أشخاص"
+
+#: code:models/sys_attachment.py
+#, python-brace-format
+msgid "Attachment {attachment}: a URL attachment needs a URL."
+msgstr "المرفق {attachment}: مرفق الرابط يحتاج إلى رابط."
+
+#: model:sys.action,name:base.action_attachments model:sys.menu,name:base.menu_attachments
+msgid "Attachments"
+msgstr "المرفقات"
+
+#: field:sys.webhook.delivery.attempts
+msgid "Attempts"
+msgstr "المحاولات"
+
+#: field:sys.job.retry
+msgid "Attempts failed"
+msgstr "المحاولات الفاشلة"
+
+#: field:sys.settings.audit_retention_days
+msgid "Audit events older than this are deleted (default 365)."
+msgstr "تُحذف أحداث التدقيق الأقدم من ذلك (الافتراضي 365)."
+
+#: model:sys.action,name:base.action_audit model:sys.menu,name:base.menu_audit
+msgid "Audit log"
+msgstr "سجل التدقيق"
+
+#: field:sys.settings.audit_retention_days
+msgid "Audit log retention (days)"
+msgstr "مدة الاحتفاظ بسجل التدقيق (أيام)"
+
+#: field:sys.module.author
+msgid "Author"
+msgstr "المؤلف"
+
+#: field:sys.module.auto_install
+msgid "Auto install"
+msgstr "تثبيت تلقائي"
+
+#: model:sys.menu,name:base.menu_automation
+msgid "Automation"
+msgstr "الأتمتة"
+
+#: field:sys.model.rule_ids model:sys.action,name:base.action_automation_rules
+#: model:sys.menu,name:base.menu_automation_rules view:base.model_form
+msgid "Automation rules"
+msgstr "قواعد الأتمتة"
+
+#: model:sys.action,name:base.action_automation_runs
+msgid "Automation runs"
+msgstr "عمليات تشغيل الأتمتة"
+
+#: field:sys.presence.state
+msgid "Away"
+msgstr "بعيد"
+
+#: field:sys.settings.backup_interval
+msgid "Back up"
+msgstr "النسخ الاحتياطي"
+
+#: view:base.settings_form
+msgid "Back up now"
+msgstr "إنشاء نسخة احتياطية الآن"
+
+#: view:base.backup_form
+msgid "Backup"
+msgstr "نسخة احتياطية"
+
+#: model:sys.action,name:base.action_backups model:sys.menu,name:base.menu_backups
+#: view:base.backup_list view:base.settings_form
+msgid "Backups"
+msgstr "النسخ الاحتياطية"
+
+#: field:sys.automation_rule.batch_size field:sys.webhook.batch_size
+msgid "Batch size"
+msgstr "حجم الدفعة"
+
+#: code:models/sys_event.py
+msgid "Batch size, attempts and timeout are at least 1."
+msgstr "حجم الدفعة وعدد المحاولات والمهلة 1 على الأقل."
+
+#: field:sys.backup.date
+msgid "Begun"
+msgstr "بدأ"
+
+#: field:sys.attachment.res_field
+msgid "Binary field the attachment stores, if any."
+msgstr "الحقل الثنائي الذي يخزّنه المرفق، إن وُجد."
+
+#: field:org.company.child_ids view:base.company_form
+msgid "Branches"
+msgstr "الفروع"
+
+#: field:sys.error.source view:base.error_search
+msgid "Browser"
+msgstr "المتصفح"
+
+#: view:base.script_form view:base.script_version_form
+msgid "By"
+msgstr "بواسطة"
+
+#: field:sys.settings.module_agenda field:sys.view.type
+msgid "Calendar"
+msgstr "التقويم"
+
+#: field:sys.automation_action.kind
+msgid "Call a method"
+msgstr "استدعاء دالة"
+
+#: field:sys.webhook.inbound.call_count
+msgid "Calls"
+msgstr "الاستدعاءات"
+
+#: view:base.job_form
+msgid "Cancel"
+msgstr "إلغاء"
+
+#: field:sys.job.state
+msgid "Cancelled"
+msgstr "أُلغي"
+
+#: field:org.team.member.capacity
+msgid "Capacity"
+msgstr "القدرة"
+
+#: field:auth.group.category field:sys.module.category
+msgid "Category"
+msgstr "الفئة"
+
+#: field:sys.automation_run.chain field:sys.event.chain
+msgid "Chain"
+msgstr "السلسلة"
+
+#: field:auth.rights.may_write field:sys.access.can_write
+msgid "Change"
+msgstr "تغيير"
+
+#: field:sys.audit.event
+msgid "Change made by Ora"
+msgstr "تغيير أجرته أورا"
+
+#: field:sys.webhook.on_write
+msgid "Changed"
+msgstr "تغيّر"
+
+#: field:sys.automation_rule.write_fields field:sys.event.field_names field:sys.webhook.write_fields
+msgid "Changed fields"
+msgstr "الحقول المتغيرة"
+
+#: code:models/sys_automation.py
+#, python-brace-format
+msgid "Changed fields: {unknown} not found."
+msgstr "الحقول المتغيرة: {unknown} غير موجودة."
+
+#: field:sys.view.custom
+msgid ""
+"Changes made in the client: they apply after those of every module, and are switched off when "
+"they no longer fit."
+msgstr "تغييرات أُجريت في الواجهة: تُطبَّق بعد تغييرات كل الوحدات، وتُعطَّل عندما لا تعود ملائمة."
+
+#: code:models/sys_script.py
+msgid "Changing versions is not allowed: the server keeps them."
+msgstr "لا يُسمح بتغيير الإصدارات: الخادم يحتفظ بها."
+
+#: field:sys.bus.channel
+msgid "Channel"
+msgstr "القناة"
+
+#: field:sys.automation_rule.last_check
+msgid "Checked until"
+msgstr "فُحص حتى"
+
+#: field:sys.attachment.checksum
+msgid "Checksum"
+msgstr "المجموع الاختباري"
+
+#: field:sys.session.context
+msgid "Choices made during the session, e.g. allowed_company_ids."
+msgstr "الاختيارات التي تمت أثناء الجلسة، مثل allowed_company_ids."
+
+#: code:models/sys_import.py
+msgid "Choose a file to import."
+msgstr "اختر ملفًا لاستيراده."
+
+#: code:models/sys_merge.py
+msgid "Choose at least two different records to merge."
+msgstr "اختر سجلين مختلفين على الأقل لدمجهما."
+
+#: code:models/sys_automation.py
+msgid "Choose the script to run."
+msgstr "اختر النص البرمجي المراد تشغيله."
+
+#: code:models/sys_automation.py
+msgid "Choose the webhook to send the records to."
+msgstr "اختر خطاف الويب الذي تُرسل إليه السجلات."
+
+#: code:models/sys_access.py
+msgid "Choose what the access rule allows."
+msgstr "اختر ما تسمح به قاعدة الوصول."
+
+#: field:auth.user.glass
+msgid "Clear"
+msgstr "شفاف"
+
+#: field:auth.oidc_provider.client_id
+msgid "Client id"
+msgstr "معرّف العميل"
+
+#: field:sys.action.type
+msgid "Client screen"
+msgstr "شاشة في الواجهة"
+
+#: field:auth.oidc_provider.client_secret
+msgid "Client secret"
+msgstr "سر العميل"
+
+#: view:base.action_form
+msgid "Close these deals?"
+msgstr "إغلاق هذه الصفقات؟"
+
+#: field:sys.lang.code field:sys.script.code field:sys.script_version.code field:sys.sequence.code
+#: view:base.script_form
+msgid "Code"
+msgstr "الرمز"
+
+#: field:auth.user.theme
+msgid "Colour scheme of the web client; System follows the device setting."
+msgstr "ألوان واجهة الويب؛ «النظام» يتبع إعداد الجهاز."
+
+#: field:sys.model.field.column1
+msgid "Column1"
+msgstr "العمود 1"
+
+#: field:sys.model.field.column2
+msgid "Column2"
+msgstr "العمود 2"
+
+#: field:sys.automation_rule.write_fields field:sys.webhook.write_fields
+msgid "Comma-separated field names; empty: a change of any field."
+msgstr "أسماء حقول تفصل بينها فواصل؛ فارغ: تغيّر أي حقل."
+
+#: field:sys.webhook.field_names
+msgid "Comma-separated fields whose current values each event carries."
+msgstr "حقول تفصل بينها فواصل، يحمل كل حدث قيمها الحالية."
+
+#: field:sys.webhook.custom_events
+msgid "Comma-separated names of custom events to send."
+msgstr "أسماء الأحداث المخصصة المراد إرسالها، تفصل بينها فواصل."
+
+#: field:auth.group.comment
+msgid "Comment"
+msgstr "ملاحظة"
+
+#: field:sys.model.field.relation
+msgid "Comodel of a relational field."
+msgstr "النموذج المقابل لحقل العلاقة."
+
+#: model:sys.action,name:base.action_companies model:sys.menu,name:base.menu_companies
+#: view:base.user_form
+msgid "Companies"
+msgstr "الشركات"
+
+#: field:auth.user.company_ids
+msgid "Companies whose records the user may work with."
+msgstr "الشركات التي يحق للمستخدم العمل على سجلاتها."
+
+#: field:auth.user.company_id field:org.schedule.company_id field:org.team.company_id
+#: field:sys.attachment.company_id field:sys.field_default.company_id field:sys.job.company_id
+#: field:sys.sequence.company_id field:sys.settings.company_id
+msgid "Company"
+msgstr "الشركة"
+
+#: field:org.company.company_registry
+msgid "Company registry"
+msgstr "السجل التجاري"
+
+#: code:models/org_company.py
+#, python-brace-format
+msgid "Company {company} cannot be its own parent."
+msgstr "لا يمكن أن تكون الشركة {company} شركة أمًّا لنفسها."
+
+#: field:sys.model.field.computed view:base.model_field_search
+msgid "Computed"
+msgstr "محسوب"
+
+#: field:sys.action.condition field:sys.automation_rule.domain
+msgid "Condition"
+msgstr "الشرط"
+
+#: field:sys.session.confirmed_at
+msgid "Confirmed at"
+msgstr "تأكّد في"
+
+#: field:sys.settings.module_contact
+msgid "Contacts"
+msgstr "جهات الاتصال"
+
+#: field:sys.attachment.content
+msgid "Content"
+msgstr "المحتوى"
+
+#: field:sys.attachment.db_content
+msgid "Content in the database"
+msgstr "المحتوى في قاعدة البيانات"
+
+#: field:sys.action.context field:sys.job.context field:sys.saved_search.context
+#: field:sys.session.context
+msgid "Context"
+msgstr "السياق"
+
+#: field:sys.action.context
+msgid "Context given to the views: an object, or an expression text like the domain's."
+msgstr "سياق يُعطى للعروض: كائن، أو نص تعبير كما في النطاق."
+
+#: field:sys.saved_search.context
+msgid "Context keys of the search."
+msgstr "مفاتيح سياق البحث."
+
+#: field:sys.settings.module_locale
+msgid "Countries and currencies"
+msgstr "البلدان والعملات"
+
+#: field:sys.settings.module_locale
+msgid "Countries, states, currencies and exchange rates."
+msgstr "البلدان والولايات والعملات وأسعار الصرف."
+
+#: field:auth.rights.may_create field:sys.access.can_create
+msgid "Create"
+msgstr "إنشاء"
+
+#: field:auth.oidc_provider.create_users
+msgid "Create a user for people the provider confirms and who have none."
+msgstr "إنشاء مستخدم لمن يؤكدهم المزوّد وليس لديهم حساب."
+
+#: field:auth.oidc_provider.create_users
+msgid "Create users"
+msgstr "إنشاء مستخدمين"
+
+#: field:sys.webhook.on_create
+msgid "Created"
+msgstr "أُنشئ"
+
+#: field:auth.passkey.credential_id
+msgid "Credential id"
+msgstr "معرّف بيانات الاعتماد"
+
+#: field:sys.view.custom
+msgid "Custom"
+msgstr "مخصص"
+
+#: field:sys.automation_rule.event_name field:sys.automation_rule.trigger
+msgid "Custom event"
+msgstr "حدث مخصص"
+
+#: field:sys.webhook.custom_events
+msgid "Custom events"
+msgstr "أحداث مخصصة"
+
+#: code:models/sys_event.py
+msgid "Custom events cannot be named create, write or unlink."
+msgstr "لا يمكن تسمية الأحداث المخصصة create أو write أو unlink."
+
+#: code:models/sys_custom_field.py
+#, python-brace-format
+msgid "Custom field name {row!r}: use custom_ followed by lowercase letters, digits and underscores."
+msgstr "اسم الحقل المخصص {row!r}: استخدم custom_ متبوعة بأحرف إنجليزية صغيرة وأرقام وشرطات سفلية."
+
+#: code:models/sys_custom_field.py
+#, python-brace-format
+msgid "Custom field {row}: choose the linked model."
+msgstr "الحقل المخصص {row}: اختر النموذج المرتبط."
+
+#: code:models/sys_custom_field.py
+#, python-brace-format
+msgid "Custom field {row}: give the options."
+msgstr "الحقل المخصص {row}: أدخل الخيارات."
+
+#: code:models/sys_custom_field.py
+#, python-brace-format
+msgid "Custom field {row}: its model, name, type and linked model cannot change."
+msgstr "الحقل المخصص {row}: لا يمكن تغيير نموذجه أو اسمه أو نوعه أو نموذجه المرتبط."
+
+#: field:sys.model.custom_field_ids model:sys.action,name:base.action_custom_fields
+#: model:sys.menu,name:base.menu_custom_fields view:base.model_form
+msgid "Custom fields"
+msgstr "الحقول المخصصة"
+
+#: field:auth.user.theme
+msgid "Dark"
+msgstr "داكن"
+
+#: field:sys.view.type
+msgid "Dashboard"
+msgstr "لوحة المعلومات"
+
+#: field:auth.token.data
+msgid "Data"
+msgstr "البيانات"
+
+#: model:sys.menu,name:base.menu_data_model
+msgid "Data model"
+msgstr "نموذج البيانات"
+
+#: field:sys.model.table
+msgid "Database table (empty for abstract models)."
+msgstr "جدول قاعدة البيانات (فارغ للنماذج المجردة)."
+
+#: field:sys.audit.date field:sys.bus.date field:sys.custom_field.field_type view:base.action_form
+#: view:base.automation_rule_form view:base.automation_run_list view:base.event_form
+#: view:base.event_list view:base.script_form view:base.script_version_form
+#: view:base.webhook_delivery_list view:base.webhook_form
+msgid "Date"
+msgstr "التاريخ"
+
+#: field:sys.automation_rule.date_field
+msgid "Date field"
+msgstr "حقل التاريخ"
+
+#: field:sys.lang.date_format
+msgid "Date format"
+msgstr "صيغة التاريخ"
+
+#: field:sys.job.date_started
+msgid "Date started"
+msgstr "تاريخ البدء"
+
+#: field:sys.automation_rule.offset_unit field:sys.cron.interval_type
+msgid "Days"
+msgstr "أيام"
+
+#: field:sys.model.field.db_column
+msgid "Db column"
+msgstr "عمود في قاعدة البيانات"
+
+#: field:sys.lang.decimal_point
+msgid "Decimal point"
+msgstr "الفاصلة العشرية"
+
+#: field:sys.saved_search.is_default
+msgid "Default"
+msgstr "افتراضي"
+
+#: model:sys.action,name:base.action_field_defaults model:sys.menu,name:base.menu_field_defaults
+msgid "Default values"
+msgstr "القيم الافتراضية"
+
+#: field:auth.rights.may_unlink field:sys.access.can_unlink
+msgid "Delete"
+msgstr "حذف"
+
+#: field:sys.webhook.on_unlink
+msgid "Deleted"
+msgstr "حُذف"
+
+#: code:models/sys_script.py
+msgid "Deleting scripts is not allowed: they are kept with their versions. Archive the script instead."
+msgstr "لا يُسمح بحذف النصوص البرمجية: تُحفظ مع إصداراتها. أرشف النص البرمجي بدلًا من ذلك."
+
+#: code:models/sys_script.py
+msgid "Deleting versions is not allowed: every one is kept."
+msgstr "لا يُسمح بحذف الإصدارات: تُحفظ جميعها."
+
+#: field:sys.audit.event view:base.audit_search
+msgid "Deletion"
+msgstr "حذف"
+
+#: field:sys.webhook.delivery_ids view:base.webhook_form
+msgid "Deliveries"
+msgstr "الإشعارات المرسلة"
+
+#: field:sys.module.demo
+msgid "Demo"
+msgstr "بيانات تجريبية"
+
+#: field:sys.module.dependency_ids view:base.module_form
+msgid "Dependencies"
+msgstr "الاعتماديات"
+
+#: field:org.team.description field:sys.attachment.description field:sys.audit.description
+#: field:sys.model.description field:sys.module.description view:base.module_form view:base.team_form
+msgid "Description"
+msgstr "الوصف"
+
+#: field:sys.error.traceback view:base.error_form
+msgid "Details"
+msgstr "التفاصيل"
+
+#: field:sys.action.target
+msgid "Dialog"
+msgstr "مربع حوار"
+
+#: field:sys.lang.direction
+msgid "Direction"
+msgstr "الاتجاه"
+
+#: field:sys.error.place
+msgid "Doing what"
+msgstr "أثناء فعل ماذا"
+
+#: field:sys.action.domain field:sys.saved_search.domain
+msgid "Domain"
+msgstr "النطاق"
+
+#: field:sys.action.domain
+msgid ""
+"Domain applied to the records shown: a list, or an expression text that may use active_id (the "
+"record the action was opened from) and uid."
+msgstr ""
+"نطاق يُطبَّق على السجلات المعروضة: قائمة، أو نص تعبير يمكنه استخدام active_id (السجل الذي فُتح "
+"منه الإجراء) وuid."
+
+#: field:sys.automation_run.state field:sys.backup.state field:sys.event.state field:sys.job.state
+#: view:base.error_form view:base.error_search view:base.job_search
+msgid "Done"
+msgstr "تم"
+
+#: field:sys.automation_run.duration_ms field:sys.webhook.delivery.duration_ms
+msgid "Duration (ms)"
+msgstr "المدة (مللي ثانية)"
+
+#: field:auth.user.email field:org.company.email
+msgid "Email"
+msgstr "البريد الإلكتروني"
+
+#: field:sys.settings.module_mail
+msgid "Email and discussions"
+msgstr "البريد والمناقشات"
+
+#: field:sys.field_default.user_id
+msgid "Empty: for every user."
+msgstr "فارغ: لكل المستخدمين."
+
+#: field:sys.field_default.company_id
+msgid "Empty: in every company."
+msgstr "فارغ: في كل الشركات."
+
+#: field:org.schedule.holiday.date_to
+msgid "Empty: one day."
+msgstr "فارغ: يوم واحد."
+
+#: field:org.schedule.company_id
+msgid "Empty: shared by all companies."
+msgstr "فارغ: مشترك بين كل الشركات."
+
+#: field:sys.saved_search.user_id
+msgid "Empty: shared with every user."
+msgstr "فارغ: مشترك مع كل المستخدمين."
+
+#: field:org.team.schedule_id
+msgid "Empty: the company's schedule."
+msgstr "فارغ: جدول الشركة."
+
+#: field:sys.lang.name
+msgid "English name of the language."
+msgstr "اسم اللغة بالإنجليزية."
+
+#: field:sys.audit.event view:base.audit_search
+msgid "Erasure"
+msgstr "محو"
+
+#: field:sys.automation_run.error field:sys.job.exc_info field:sys.webhook.delivery.error
+#: view:base.job_form
+msgid "Error"
+msgstr "الخطأ"
+
+#: model:sys.action,name:base.action_errors model:sys.menu,name:base.menu_errors
+msgid "Errors"
+msgstr "الأخطاء"
+
+#: field:sys.audit.event field:sys.event.event
+msgid "Event"
+msgstr "الحدث"
+
+#: field:sys.webhook.delivery.event_count field:sys.webhook.delivery.events
+#: model:sys.action,name:base.action_events model:sys.menu,name:base.menu_events
+msgid "Events"
+msgstr "الأحداث"
+
+#: field:sys.settings.module_agenda
+msgid "Events and meetings, invitations by email and calendar feeds."
+msgstr "الأحداث والاجتماعات والدعوات بالبريد وروابط التقويم."
+
+#: field:sys.webhook.batch_size
+msgid "Events sent in one request at most."
+msgstr "أقصى عدد للأحداث في الطلب الواحد."
+
+#: field:sys.cron.interval_number
+msgid "Every"
+msgstr "كل"
+
+#: field:sys.settings.backup_interval
+msgid "Every day"
+msgstr "كل يوم"
+
+#: field:sys.model.modules
+msgid "Every module that defines or extends the model, in load order."
+msgstr "كل وحدة تعرّف النموذج أو توسّعه، بترتيب التحميل."
+
+#: view:base.access_form view:base.action_form
+msgid "Every user"
+msgstr "كل المستخدمين"
+
+#: field:sys.settings.backup_interval
+msgid "Every week"
+msgstr "كل أسبوع"
+
+#: field:auth.token.expires_at field:sys.api_key.expires_at field:sys.session.expires_at
+msgid "Expires at"
+msgstr "ينتهي في"
+
+#: field:sys.audit.event view:base.audit_search
+msgid "Export"
+msgstr "تصدير"
+
+#: field:sys.saved_search.kind
+msgid "Export fields"
+msgstr "حقول التصدير"
+
+#: field:sys.saved_search.field_names
+msgid "Export lists: the fields to export."
+msgstr "قوائم التصدير: الحقول المراد تصديرها."
+
+#: field:sys.view.mode
+msgid "Extension"
+msgstr "امتداد"
+
+#: field:sys.action.report
+msgid "External id of the report a report action prints (modora.report definitions)."
+msgstr "المعرّف الخارجي للتقرير الذي يطبعه إجراء التقرير (تعريفات modora.report)."
+
+#: model:sys.action,name:base.action_external_ids model:sys.menu,name:base.menu_external_ids
+msgid "External ids"
+msgstr "المعرّفات الخارجية"
+
+#: code:models/sys_external_id.py
+msgid "External ids must be unique per module."
+msgstr "يجب أن تكون المعرّفات الخارجية فريدة داخل كل وحدة."
+
+#: field:sys.automation_run.state field:sys.backup.state field:sys.job.state
+#: field:sys.webhook.delivery.state view:base.automation_run_search view:base.job_search
+#: view:base.webhook_delivery_search
+msgid "Failed"
+msgstr "فشل"
+
+#: field:sys.audit.event view:base.audit_search
+msgid "Failed sign-in"
+msgstr "تسجيل دخول فاشل"
+
+#: field:auth.throttle.failures
+msgid "Failures"
+msgstr "مرات الفشل"
+
+#: field:sys.job.max_retries
+msgid "Failures retried before the job fails."
+msgstr "مرات الفشل التي تُعاد فيها المحاولة قبل فشل المهمة."
+
+#: field:sys.cron.max_retries
+msgid "Failures retried before the run fails."
+msgstr "مرات الفشل التي تُعاد فيها المحاولة قبل فشل التشغيل."
+
+#: field:sys.custom_field.indexed
+msgid "Faster filters and sorting on large tables (an index on PostgreSQL)."
+msgstr "تصفية وفرز أسرع في الجداول الكبيرة (فهرس على PostgreSQL)."
+
+#: field:sys.attachment.res_field field:sys.field_default.field_name
+msgid "Field"
+msgstr "الحقل"
+
+#: code:orm/models.py
+#, python-brace-format
+msgid "Field '{field}' of {value} is required."
+msgstr "الحقل '{field}' في {value} مطلوب."
+
+#: field:sys.automation_action.values
+#, python-brace-format
+msgid "Field values to write, e.g. {\"state\": \"done\"}."
+msgstr "قيم الحقول المراد كتابتها، مثل {\"state\": \"done\"}."
+
+#: field:sys.model.field_ids field:sys.saved_search.field_names
+#: model:sys.action,name:base.action_model_fields model:sys.menu,name:base.menu_model_fields
+#: view:base.model_form
+msgid "Fields"
+msgstr "الحقول"
+
+#: field:auth.rights.hidden
+msgid "Fields kept from them"
+msgstr "حقول محجوبة عنهم"
+
+#: field:sys.saved_search.group_by
+msgid "Fields to group by, in order."
+msgstr "الحقول المراد التجميع حسبها، بالترتيب."
+
+#: field:sys.attachment.type field:sys.backup.name field:sys.import.file
+msgid "File"
+msgstr "ملف"
+
+#: field:sys.import.file_name
+msgid "File name"
+msgstr "اسم الملف"
+
+#: field:sys.error.fingerprint
+msgid "Fingerprint"
+msgstr "البصمة"
+
+#: field:sys.backup.date_done field:sys.job.date_done
+msgid "Finished"
+msgstr "انتهى"
+
+#: field:sys.error.first_date
+msgid "First"
+msgstr "أول مرة"
+
+#: field:org.schedule.holiday.date_from
+msgid "First day"
+msgstr "اليوم الأول"
+
+#: field:sys.lang.week_start
+msgid "First day of the week: 1 = Monday … 7 = Sunday."
+msgstr "أول أيام الأسبوع: 1 = الاثنين … 7 = الأحد."
+
+#: field:auth.throttle.first_failure
+msgid "First failure"
+msgstr "أول فشل"
+
+#: view:base.access_search
+msgid "For every user"
+msgstr "لكل المستخدمين"
+
+#: field:sys.view.type
+msgid "Form"
+msgstr "نموذج"
+
+#: field:org.schedule.hours.weekday
+msgid "Friday"
+msgstr "الجمعة"
+
+#: field:org.schedule.hours.hour_from
+msgid "From"
+msgstr "من"
+
+#: field:sys.api_key.scope
+msgid "Full access"
+msgstr "وصول كامل"
+
+#: view:base.settings_form
+msgid "General"
+msgstr "عام"
+
+#: model:sys.menu,name:base.menu_general_settings
+msgid "General settings"
+msgstr "الإعدادات العامة"
+
+#: code:models/sys_ui.py
+msgid "Give the ids of the records to run the action on."
+msgstr "أدخل معرّفات السجلات المراد تشغيل الإجراء عليها."
+
+#: code:models/sys_ui.py
+msgid "Give the names of the actions to count for."
+msgstr "أدخل أسماء الإجراءات المراد العدّ لها."
+
+#: field:auth.user.glass
+msgid "Glass"
+msgstr "الزجاج"
+
+#: field:sys.view.type
+msgid "Graph"
+msgstr "مخطط"
+
+#: field:sys.access.group_id field:sys.menu.group_ids
+msgid "Group"
+msgstr "المجموعة"
+
+#: field:sys.saved_search.group_by
+msgid "Group by"
+msgstr "التجميع حسب"
+
+#: field:auth.group.full_name
+msgid "Group name"
+msgstr "اسم المجموعة"
+
+#: code:models/auth.py
+#, python-brace-format
+msgid "Group {full_name} implies itself."
+msgstr "المجموعة {full_name} تتضمن نفسها."
+
+#: code:models/sys_settings.py
+#, python-brace-format
+msgid "Group {implies_group} does not exist."
+msgstr "المجموعة {implies_group} غير موجودة."
+
+#: field:auth.user.group_ids field:sys.action.group_ids field:sys.audit.event
+#: field:sys.model.field.groups model:sys.action,name:base.action_groups
+#: model:sys.menu,name:base.menu_groups view:base.audit_search
+msgid "Groups"
+msgstr "المجموعات"
+
+#: field:auth.group.category
+msgid "Groups of one category are shown together, e.g. 'Sales'."
+msgstr "تُعرض مجموعات الفئة الواحدة معًا، مثل «المبيعات»."
+
+#: field:sys.menu.group_ids
+msgid "Groups that see the menu (empty: every user)."
+msgstr "المجموعات التي ترى القائمة (فارغ: كل المستخدمين)."
+
+#: code:models/auth_account.py
+#, python-brace-format
+msgid ""
+"Hello {name},\n"
+"\n"
+"To choose a new password, open this link (it works for one hour):\n"
+"\n"
+"{link}\n"
+"\n"
+"If you did not ask for it, ignore this email.\n"
+msgstr ""
+"مرحبًا {name}،\n"
+"\n"
+"لاختيار كلمة مرور جديدة، افتح هذا الرابط (يعمل لمدة ساعة واحدة):\n"
+"\n"
+"{link}\n"
+"\n"
+"إن لم تطلب ذلك، فتجاهل هذه الرسالة.\n"
+
+#: code:models/auth_account.py
+#, python-brace-format
+msgid ""
+"Hello {name},\n"
+"\n"
+"You are invited to sign in. Choose your password here (the link works for 7 days):\n"
+"\n"
+"{link}\n"
+"\n"
+"Your login: {login}\n"
+msgstr ""
+"مرحبًا {name}،\n"
+"\n"
+"أنت مدعو إلى تسجيل الدخول. اختر كلمة مرورك من هنا (يعمل الرابط لمدة 7 أيام):\n"
+"\n"
+"{link}\n"
+"\n"
+"اسم الدخول: {login}\n"
+
+#: field:sys.action.help field:sys.model.field.help
+msgid "Help"
+msgstr "المساعدة"
+
+#: field:org.schedule.holiday_ids view:base.schedule_form
+msgid "Holidays"
+msgstr "العطل"
+
+#: field:sys.automation_rule.offset_unit field:sys.cron.interval_type
+msgid "Hours"
+msgstr "ساعات"
+
+#: field:org.schedule.weekly_hours
+msgid "Hours per week"
+msgstr "ساعات الأسبوع"
+
+#: field:auth.user.glass
+msgid "How much of the background shows through the web client's floating bars and panels."
+msgstr "مقدار ما يظهر من الخلفية عبر الأشرطة واللوحات العائمة."
+
+#: field:org.schedule.tz
+msgid "IANA time zone of the working hours, e.g. Europe/Paris."
+msgstr "المنطقة الزمنية لساعات العمل وفق IANA، مثل Europe/Paris."
+
+#: field:auth.user.tz
+msgid ""
+"IANA timezone, e.g. Europe/Paris. Empty: that of the browser the user signs in with next; UTC "
+"until then."
+msgstr ""
+"منطقة زمنية وفق IANA، مثل Europe/Paris. فارغ: منطقة المتصفح الذي يسجّل المستخدم الدخول منه "
+"لاحقًا؛ وحتى ذلك الحين UTC."
+
+#: field:sys.session.remote_addr
+msgid "IP address"
+msgstr "عنوان IP"
+
+#: field:sys.lang.iso_code
+msgid "ISO 639-1 code, e.g. en."
+msgstr "رمز ISO 639-1، مثل en."
+
+#: field:sys.menu.icon
+msgid "Icon"
+msgstr "الأيقونة"
+
+#: field:sys.menu.icon
+msgid ""
+"Icon of a root menu (an app): an SVG file in an addon's static folder, as <addon>/<path> "
+"(contact/icons/app.svg is contact/static/icons/app.svg), drawn in one colour on the app's tile; "
+"or a short text such as a letter."
+msgstr ""
+"أيقونة قائمة رئيسية (تطبيق): ملف SVG في مجلد static للإضافة بصيغة <addon>/<path> "
+"(contact/icons/app.svg هو contact/static/icons/app.svg)، يُرسم بلون واحد على مربع التطبيق؛ أو نص "
+"قصير كحرف."
+
+#: field:auth.group.implied_ids
+msgid "Implied groups"
+msgstr "المجموعات المتضمَّنة"
+
+#: field:sys.action.in_form
+msgid "In forms"
+msgstr "في النماذج"
+
+#: field:sys.action.in_list
+msgid "In lists"
+msgstr "في القوائم"
+
+#: field:sys.error.line
+msgid "In the code"
+msgstr "في الشيفرة"
+
+#: field:sys.automation_rule.trigger
+msgid "Inbound webhook"
+msgstr "خطاف ويب وارد"
+
+#: model:sys.action,name:base.action_webhooks_inbound model:sys.menu,name:base.menu_webhooks_inbound
+msgid "Inbound webhooks"
+msgstr "خطافات الويب الواردة"
+
+#: field:sys.model.field.index
+msgid "Index"
+msgstr "فهرس"
+
+#: field:sys.custom_field.indexed
+msgid "Indexed"
+msgstr "مفهرس"
+
+#: field:sys.view.inherit_id
+msgid "Inherit"
+msgstr "يرث من"
+
+#: view:base.group_form
+msgid "Inherited groups"
+msgstr "المجموعات الموروثة"
+
+#: field:sys.view.inherit_children_ids
+msgid "Inheriting views"
+msgstr "العروض الوارثة"
+
+#: code:orm/models.py
+msgid "Install the AI app to ask the assistant."
+msgstr "ثبّت تطبيق الذكاء الاصطناعي لسؤال المساعد."
+
+#: field:sys.module.state view:base.module_search
+msgid "Installed"
+msgstr "مثبّتة"
+
+#: field:sys.module.version
+msgid "Installed version (empty when not installed)."
+msgstr "الإصدار المثبّت (فارغ إن لم تكن مثبّتة)."
+
+#: field:sys.module.demo
+msgid "Installed with demo data."
+msgstr "مثبّتة مع بيانات تجريبية."
+
+#: field:sys.cron.interval_type
+msgid "Interval type"
+msgstr "نوع الفترة"
+
+#: code:models/sys_session.py
+msgid "Invalid API key."
+msgstr "مفتاح API غير صالح."
+
+#: field:sys.model.field.inverse_name
+msgid "Inverse name"
+msgstr "الاسم العكسي"
+
+#: field:auth.token.purpose
+msgid "Invitation"
+msgstr "دعوة"
+
+#: code:models/auth_account.py
+msgid "Invitations are sent by email: install the Mail module."
+msgstr "تُرسل الدعوات بالبريد الإلكتروني: ثبّت وحدة البريد."
+
+#: field:sys.lang.iso_code
+msgid "Iso code"
+msgstr "رمز ISO"
+
+#: field:auth.oidc_provider.issuer
+msgid "Issuer"
+msgstr "جهة الإصدار"
+
+#: code:models/sys_error.py
+msgid "It happened in the browser. Open the page and do the same again."
+msgstr "حدث ذلك في المتصفح. افتح الصفحة وأعد ما فعلته."
+
+#: field:sys.error.source view:base.error_search
+msgid "Job"
+msgstr "المهمة"
+
+#: code:models/sys_job.py
+#, python-brace-format
+msgid "Job {job} is {state} and cannot be cancelled."
+msgstr "المهمة {job} في الحالة {state} ولا يمكن إلغاؤها."
+
+#: model:sys.action,name:base.action_jobs model:sys.menu,name:base.menu_jobs
+msgid "Jobs"
+msgstr "المهام"
+
+#: field:sys.view.type
+msgid "Kanban"
+msgstr "كانبان"
+
+#: field:sys.settings.backup_keep
+msgid "Keep the last"
+msgstr "الاحتفاظ بآخر"
+
+#: field:sys.external_id.noupdate
+msgid "Kept on upgrade"
+msgstr "يُحفظ عند الترقية"
+
+#: field:auth.throttle.key field:sys.config.key
+msgid "Key"
+msgstr "المفتاح"
+
+#: field:sys.api_key.key_hash
+msgid "Key hash"
+msgstr "بصمة المفتاح"
+
+#: field:sys.webhook.secret
+msgid "Key of the HMAC-SHA256 signature in the Modora-Signature header."
+msgstr "مفتاح توقيع HMAC-SHA256 في ترويسة Modora-Signature."
+
+#: field:sys.job.kwargs
+msgid "Keyword arguments"
+msgstr "معاملات مسمّاة"
+
+#: field:sys.automation_action.kind field:sys.error.kind field:sys.model.kind
+#: field:sys.saved_search.kind
+msgid "Kind"
+msgstr "النوع"
+
+#: field:sys.custom_field.string
+msgid "Label"
+msgstr "التسمية"
+
+#: field:auth.user.lang
+msgid "Lang"
+msgstr "اللغة"
+
+#: field:auth.user.lang
+msgid "Language code of an active sys.lang record."
+msgstr "رمز لغة مفعّلة."
+
+#: code:models/sys_lang.py
+msgid "Language codes must be unique."
+msgstr "يجب أن تكون رموز اللغات فريدة."
+
+#: code:models/sys_lang.py
+#, python-brace-format
+msgid "Language {lang}: week start must be 1 to 7."
+msgstr "اللغة {lang}: يجب أن تكون بداية الأسبوع من 1 إلى 7."
+
+#: model:sys.action,name:base.action_languages model:sys.menu,name:base.menu_languages
+msgid "Languages"
+msgstr "اللغات"
+
+#: field:sys.error.last_date
+msgid "Last"
+msgstr "آخر مرة"
+
+#: field:sys.settings.backup_last
+msgid "Last backup"
+msgstr "آخر نسخة احتياطية"
+
+#: field:sys.webhook.inbound.last_call
+msgid "Last call"
+msgstr "آخر استدعاء"
+
+#: field:org.schedule.holiday.date_to
+msgid "Last day"
+msgstr "اليوم الأخير"
+
+#: field:sys.cron.lastcall
+msgid "Last run"
+msgstr "آخر تشغيل"
+
+#: field:sys.session.last_seen
+msgid "Last seen"
+msgstr "آخر ظهور"
+
+#: field:sys.presence.used
+msgid "Last sign of a page in use."
+msgstr "آخر إشارة من صفحة قيد الاستخدام."
+
+#: field:sys.presence.seen
+msgid "Last sign of an open page."
+msgstr "آخر إشارة من صفحة مفتوحة."
+
+#: field:sys.webhook.delivery.last_try
+msgid "Last try"
+msgstr "آخر محاولة"
+
+#: field:auth.passkey.last_used
+msgid "Last used"
+msgstr "آخر استخدام"
+
+#: field:org.team.member.role
+msgid "Lead"
+msgstr "قائد"
+
+#: field:org.team.leader_id
+msgid "Leader"
+msgstr "القائد"
+
+#: field:sys.lang.direction
+msgid "Left to right"
+msgstr "من اليسار إلى اليمين"
+
+#: field:sys.access.operations
+msgid "Letters of what is allowed: c (create), r (read), u (change), d (delete)."
+msgstr "أحرف ما هو مسموح: c (إنشاء)، r (قراءة)، u (تغيير)، d (حذف)."
+
+#: field:sys.module.license
+msgid "License"
+msgstr "الترخيص"
+
+#: field:auth.user.theme
+msgid "Light"
+msgstr "فاتح"
+
+#: field:auth.oidc_provider.link_by_email
+msgid "Link by email"
+msgstr "الربط بالبريد الإلكتروني"
+
+#: field:sys.custom_field.field_type
+msgid "Link to a record"
+msgstr "رابط إلى سجل"
+
+#: field:sys.custom_field.relation
+msgid "Linked model"
+msgstr "النموذج المرتبط"
+
+#: field:sys.view.type
+msgid "List"
+msgstr "قائمة"
+
+#: code:controllers/main.py
+msgid "Listing databases is disabled"
+msgstr "عرض قواعد البيانات معطّل"
+
+#: field:org.schedule.hours.hour_from
+msgid "Local time in hours: 8.5 is 08:30."
+msgstr "التوقيت المحلي بالساعات: 8.5 تعني 08:30."
+
+#: field:sys.lang.code
+msgid "Locale code, e.g. en_US or pt_BR."
+msgstr "رمز اللغة، مثل en_US أو pt_BR."
+
+#: field:auth.throttle.locked_until
+msgid "Locked until"
+msgstr "مقفل حتى"
+
+#: field:auth.user.login field:sys.audit.login
+msgid "Login"
+msgstr "اسم الدخول"
+
+#: field:org.company.logo
+msgid "Logo"
+msgstr "الشعار"
+
+#: field:sys.sequence.code
+msgid "Looked up by next_by_code()."
+msgstr "تبحث عنه next_by_code()."
+
+#: field:sys.presence.looking
+msgid "Looking"
+msgstr "ينظر"
+
+#: field:sys.job.priority
+msgid "Lower numbers run first."
+msgstr "الأرقام الأصغر تعمل أولًا."
+
+#: field:sys.action.target
+msgid "Main area"
+msgstr "المنطقة الرئيسية"
+
+#: field:sys.action.target
+msgid "Main area, new trail"
+msgstr "المنطقة الرئيسية، مسار جديد"
+
+#: field:sys.action.target
+msgid "Main area, new trail: the action replaces the breadcrumbs instead of adding a step."
+msgstr "المنطقة الرئيسية بمسار جديد: يستبدل الإجراء مسار التنقل بدلًا من إضافة خطوة."
+
+#: field:sys.webhook.max_attempts
+msgid "Max attempts"
+msgstr "أقصى عدد للمحاولات"
+
+#: field:sys.cron.max_retries field:sys.job.max_retries
+msgid "Max retries"
+msgstr "أقصى عدد لإعادة المحاولة"
+
+#: field:org.team.member.role
+msgid "Member"
+msgstr "عضو"
+
+#: field:org.team.member_count field:org.team.member_ids view:base.team_form
+msgid "Members"
+msgstr "الأعضاء"
+
+#: field:auth.group.implied_ids
+msgid "Members of this group are members of these groups too."
+msgstr "أعضاء هذه المجموعة أعضاء في تلك المجموعات أيضًا."
+
+#: code:models/sys_ui.py
+#, python-brace-format
+msgid "Menu {menu} cannot be its own parent."
+msgstr "لا يمكن أن تكون القائمة {menu} قائمة أمًّا لنفسها."
+
+#: model:sys.action,name:base.action_menus model:sys.menu,name:base.menu_menus
+msgid "Menus"
+msgstr "القوائم"
+
+#: field:sys.audit.event view:base.audit_search
+msgid "Merge"
+msgstr "دمج"
+
+#: field:sys.bus.message field:sys.error.message
+msgid "Message"
+msgstr "الرسالة"
+
+#: field:sys.settings.module_mail
+msgid "Messages, followers, activities and email on records."
+msgstr "الرسائل والمتابعون والأنشطة والبريد على السجلات."
+
+#: field:sys.action.method field:sys.automation_action.method field:sys.cron.method
+#: field:sys.job.method field:sys.webhook.inbound.method view:base.action_form
+msgid "Method"
+msgstr "الدالة"
+
+#: field:sys.cron.method
+msgid "Method of the model called on an empty recordset."
+msgstr "دالة في النموذج تُستدعى على مجموعة سجلات فارغة."
+
+#: field:sys.attachment.mimetype
+msgid "Mimetype"
+msgstr "نوع المحتوى"
+
+#: field:sys.sequence.padding
+msgid "Minimum number of digits (zero-filled)."
+msgstr "أقل عدد من الخانات (تُملأ بأصفار)."
+
+#: field:sys.automation_rule.offset_unit field:sys.cron.interval_type
+msgid "Minutes"
+msgstr "دقائق"
+
+#: code:http/server.py
+msgid "Missing or invalid CSRF token (X-CSRF-Token header)"
+msgstr "رمز CSRF ناقص أو غير صالح (ترويسة X-CSRF-Token)"
+
+#: field:sys.view.mode
+msgid "Mode"
+msgstr "الوضع"
+
+#: field:sys.access.model field:sys.action.res_model field:sys.attachment.res_model
+#: field:sys.audit.model field:sys.automation_action.model field:sys.automation_rule.model
+#: field:sys.cron.model field:sys.custom_field.model field:sys.event.model field:sys.external_id.model
+#: field:sys.field_default.model field:sys.import.res_model field:sys.job.model
+#: field:sys.model.field.model field:sys.model.field.model_id field:sys.saved_search.model
+#: field:sys.script.model field:sys.view.model field:sys.webhook.inbound.model field:sys.webhook.model
+msgid "Model"
+msgstr "النموذج"
+
+#: code:models/sys_model.py
+msgid "Model names must be unique."
+msgstr "يجب أن تكون أسماء النماذج فريدة."
+
+#: field:sys.attachment.res_model
+msgid "Model of the record the file belongs to."
+msgstr "نموذج السجل الذي ينتمي إليه الملف."
+
+#: model:sys.action,name:base.action_models model:sys.menu,name:base.menu_models
+msgid "Models"
+msgstr "النماذج"
+
+#: field:sys.api_key.allowed_models
+msgid ""
+"Models the key may use through RPC and the REST API, comma-separated (e.g. contact.contact, "
+"shop.order); empty: all."
+msgstr ""
+"النماذج التي يحق للمفتاح استخدامها عبر RPC وREST API، تفصل بينها فواصل (مثل contact.contact, "
+"shop.order)؛ فارغ: كلها."
+
+#: field:sys.error.module field:sys.external_id.module field:sys.model.field.module
+#: field:sys.model.module field:sys.module.dependency.module_id
+msgid "Module"
+msgstr "الوحدة"
+
+#: code:models/sys_module.py
+msgid "Module names must be unique."
+msgstr "يجب أن تكون أسماء الوحدات فريدة."
+
+#: code:models/sys_settings.py
+#, python-brace-format
+msgid "Module {unknown} is not available."
+msgstr "الوحدة {unknown} غير متاحة."
+
+#: field:sys.model.modules model:sys.action,name:base.action_modules
+#: model:sys.menu,name:base.menu_modules
+msgid "Modules"
+msgstr "الوحدات"
+
+#: code:models/sys_settings.py
+msgid "Modules cannot be installed from here: use `modora module install`."
+msgstr "لا يمكن تثبيت الوحدات من هنا: استخدم `modora module install`."
+
+#: field:org.schedule.hours.weekday
+msgid "Monday"
+msgstr "الاثنين"
+
+#: field:sys.cron.interval_type
+msgid "Months"
+msgstr "أشهر"
+
+#: field:auth.group.name field:auth.oidc_provider.name field:auth.passkey.name field:auth.user.name
+#: field:org.company.name field:org.schedule.holiday.name field:org.schedule.name field:org.team.name
+#: field:sys.access.name field:sys.action.name field:sys.api_key.name field:sys.attachment.name
+#: field:sys.automation_rule.name field:sys.cron.name field:sys.external_id.name field:sys.job.name
+#: field:sys.lang.name field:sys.menu.name field:sys.model.field.name field:sys.model.name
+#: field:sys.module.dependency.name field:sys.module.name field:sys.saved_search.name
+#: field:sys.script.name field:sys.sequence.name field:sys.user_setting.name field:sys.view.name
+#: field:sys.webhook.inbound.name field:sys.webhook.name
+msgid "Name"
+msgstr "الاسم"
+
+#: field:sys.action.path
+msgid ""
+"Name of the action in web client addresses, e.g. contacts for /web/contacts (without one, "
+"addresses use action-<id>)."
+msgstr ""
+"اسم الإجراء في عناوين واجهة الويب، مثل contacts في /web/contacts (وبدونه تستخدم العناوين "
+"action-<id>)."
+
+#: field:sys.lang.native_name
+msgid "Name of the language in the language itself."
+msgstr "اسم اللغة باللغة نفسها."
+
+#: field:sys.module.dependency.name
+msgid "Name of the module depended on."
+msgstr "اسم الوحدة التي تعتمد عليها."
+
+#: field:sys.module.title
+msgid "Name shown to users (the manifest's 'name')."
+msgstr "الاسم الظاهر للمستخدمين ('name' في ملف التعريف)."
+
+#: field:sys.lang.native_name
+msgid "Native name"
+msgstr "الاسم الأصلي"
+
+#: field:sys.settings.backup_interval
+msgid "Never"
+msgstr "أبدًا"
+
+#: field:sys.event.state
+msgid "New"
+msgstr "جديد"
+
+#: view:base.webhook_form
+msgid "New secret"
+msgstr "سر جديد"
+
+#: field:sys.sequence.number_next
+msgid "Next number"
+msgstr "الرقم التالي"
+
+#: field:sys.cron.nextcall
+msgid "Next run"
+msgstr "التشغيل التالي"
+
+#: field:sys.webhook.delivery.next_try
+msgid "Next try"
+msgstr "المحاولة التالية"
+
+#: code:models/sys_sequence.py
+#, python-brace-format
+msgid "No sequence with code {code!r}."
+msgstr "لا يوجد تسلسل بالرمز {code!r}."
+
+#: code:models/auth_oidc.py
+msgid "No user matches this account. Ask an administrator to invite you."
+msgstr "لا يوجد مستخدم مطابق لهذا الحساب. اطلب من المسؤول أن يدعوك."
+
+#: code:models/auth_rights.py
+#, python-brace-format
+msgid "No. {name} is in none of the groups that may: {groups}."
+msgstr "لا. {name} ليس في أي من المجموعات المسموح لها: {groups}."
+
+#: code:models/auth_rights.py
+msgid "No:"
+msgstr "لا:"
+
+#: code:models/auth_rights.py
+msgid "No: none of these rules is for this record."
+msgstr "لا: لا تنطبق أي من هذه القواعد على هذا السجل."
+
+#: code:models/sys_settings.py
+msgid "None yet"
+msgstr "لا يوجد بعد"
+
+#: code:models/auth_oidc.py
+#, python-brace-format
+msgid "Not a web address: {url}"
+msgstr "ليس عنوان ويب: {url}"
+
+#: field:sys.job.eta
+msgid "Not before"
+msgstr "ليس قبل"
+
+#: field:sys.module.state view:base.module_search
+msgid "Not installed"
+msgstr "غير مثبّتة"
+
+#: view:base.event_search
+msgid "Not sent"
+msgstr "لم يُرسل"
+
+#: code:models/sys_ui.py
+msgid "Nothing to print."
+msgstr "لا شيء للطباعة."
+
+#: code:models/sys_error.py
+msgid "Nothing was saved. Doing the same again will probably fail again."
+msgstr "لم يُحفظ شيء. وإعادة المحاولة ستفشل على الأرجح."
+
+#: field:sys.custom_field.field_type
+msgid "Number"
+msgstr "رقم"
+
+#: field:sys.action.in_list
+msgid "Offered for the records selected in a list."
+msgstr "يُعرض للسجلات المحددة في قائمة."
+
+#: field:sys.presence.state
+msgid "Offline"
+msgstr "غير متصل"
+
+#: field:sys.automation_rule.offset
+msgid "Offset"
+msgstr "الإزاحة"
+
+#: field:sys.automation_rule.offset_unit
+msgid "Offset unit"
+msgstr "وحدة الإزاحة"
+
+#: field:sys.settings.backup_keep
+msgid "Older scheduled backups are removed; those made by hand stay."
+msgstr "تُحذف النسخ المجدولة الأقدم؛ وتبقى النسخ المنشأة يدويًا."
+
+#: field:sys.model.field.ondelete
+msgid "Ondelete"
+msgstr "عند الحذف"
+
+#: field:auth.rights.res_id
+msgid "One record, as its details show it. Empty: the model as a whole."
+msgstr "سجل واحد كما تعرضه تفاصيله. فارغ: النموذج كله."
+
+#: field:sys.presence.state
+msgid "Online"
+msgstr "متصل"
+
+#: code:models/sys_settings.py
+msgid "Only administrators change the settings."
+msgstr "يغيّر المسؤولون وحدهم الإعدادات."
+
+#: code:models/sys_model.py
+msgid "Only administrators see the developer details."
+msgstr "يرى المسؤولون وحدهم تفاصيل المطوّر."
+
+#: code:models/auth_rights.py
+msgid "Only administrators see the rights of others."
+msgstr "يرى المسؤولون وحدهم صلاحيات الآخرين."
+
+#: code:models/sys_defaults.py
+msgid "Only administrators set defaults for other users."
+msgstr "يعيّن المسؤولون وحدهم القيم الافتراضية للمستخدمين الآخرين."
+
+#: code:models/sys_defaults.py
+msgid "Only administrators share saved searches."
+msgstr "يشارك المسؤولون وحدهم عمليات البحث المحفوظة."
+
+#: code:controllers/account.py code:controllers/session.py
+msgid "Only browser sessions are confirmed."
+msgstr "تُؤكَّد جلسات المتصفح فقط."
+
+#: code:controllers/session.py
+msgid "Only browser sessions choose companies."
+msgstr "جلسات المتصفح وحدها تختار الشركات."
+
+#: code:models/sys_attachment.py
+msgid "Only files you uploaded can be sent."
+msgstr "يمكن إرسال الملفات التي رفعتها أنت فقط."
+
+#: view:base.action_form
+msgid "Only for records"
+msgstr "لسجلات محددة فقط"
+
+#: field:sys.access.domain
+msgid "Only records"
+msgstr "السجلات المشمولة فقط"
+
+#: code:models/sys_merge.py
+msgid "Only records of the same model can be merged."
+msgstr "يمكن دمج سجلات النموذج نفسه فقط."
+
+#: field:sys.error.active
+msgid "Open"
+msgstr "مفتوح"
+
+#: view:base.attachment_form view:base.external_id_form
+msgid "Open the record"
+msgstr "فتح السجل"
+
+#: field:sys.action.from_model
+msgid "Opened from"
+msgstr "يُفتح من"
+
+#: field:sys.access.operations
+msgid "Operations"
+msgstr "العمليات"
+
+#: field:sys.custom_field.selection
+msgid "Options"
+msgstr "الخيارات"
+
+#: field:sys.settings.module_ai
+msgid "Ora, an assistant that acts with each user's rights."
+msgstr "أورا، مساعدة تعمل بصلاحيات كل مستخدم."
+
+#: field:sys.automation_run.output
+msgid "Output"
+msgstr "المخرجات"
+
+#: field:sys.sequence.padding
+msgid "Padding"
+msgstr "عدد الخانات"
+
+#: field:sys.menu.parent_id
+msgid "Parent"
+msgstr "الأصل"
+
+#: field:org.company.parent_id
+msgid "Parent company"
+msgstr "الشركة الأم"
+
+#: field:sys.automation_run.state
+msgid "Partly done"
+msgstr "تم جزئيًا"
+
+#: field:auth.token.purpose
+msgid "Passkey challenge"
+msgstr "تحدي مفتاح المرور"
+
+#: field:auth.user.passkey_ids view:base.user_form
+msgid "Passkeys"
+msgstr "مفاتيح المرور"
+
+#: field:sys.audit.event view:base.audit_search
+msgid "Password"
+msgstr "كلمة المرور"
+
+#: field:auth.user.password_hash
+msgid "Password hash"
+msgstr "بصمة كلمة المرور"
+
+#: field:auth.token.purpose
+msgid "Password reset"
+msgstr "إعادة تعيين كلمة المرور"
+
+#: field:sys.action.path
+msgid "Path"
+msgstr "المسار"
+
+#: field:sys.attachment.store_path
+msgid "Path in the file store (empty when kept in the database)."
+msgstr "المسار في مخزن الملفات (فارغ عند الحفظ في قاعدة البيانات)."
+
+#: field:sys.event.payload
+msgid "Payload"
+msgstr "الحمولة"
+
+#: field:sys.job.state field:sys.webhook.delivery.state view:base.job_search
+#: view:base.webhook_delivery_search
+msgid "Pending"
+msgstr "قيد الانتظار"
+
+#: field:sys.settings.module_contact
+msgid "People and companies you work with."
+msgstr "الأشخاص والشركات الذين تعمل معهم."
+
+#: field:org.company.phone
+msgid "Phone"
+msgstr "الهاتف"
+
+#: field:sys.view.type
+msgid "Pivot"
+msgstr "جدول محوري"
+
+#: field:sys.automation_action.kind
+msgid "Plan an activity"
+msgstr "التخطيط لنشاط"
+
+#: field:sys.cron.args
+msgid "Positional arguments (a JSON list)."
+msgstr "معاملات موضعية (قائمة JSON)."
+
+#: field:sys.automation_action.kind
+msgid "Post a message"
+msgstr "نشر رسالة"
+
+#: code:models/auth.py
+msgid "Preferences must be an object."
+msgstr "يجب أن تكون التفضيلات كائنًا."
+
+#: field:sys.api_key.prefix field:sys.sequence.prefix
+msgid "Prefix"
+msgstr "البادئة"
+
+#: field:sys.view.mode
+msgid "Primary"
+msgstr "أساسي"
+
+#: field:sys.cron.priority field:sys.job.priority field:sys.view.priority
+msgid "Priority"
+msgstr "الأولوية"
+
+#: field:sys.cron.priority
+msgid "Priority of the queued jobs (lower first)."
+msgstr "أولوية المهام في الطابور (الأصغر أولًا)."
+
+#: field:auth.oidc_identity.provider_id
+msgid "Provider"
+msgstr "المزوّد"
+
+#: field:sys.attachment.public view:base.attachment_search
+msgid "Public"
+msgstr "عام"
+
+#: field:auth.passkey.public_key
+msgid "Public key"
+msgstr "المفتاح العام"
+
+#: field:sys.action.method
+msgid "Public model method called by a server action (instead of, or before, its steps)."
+msgstr "دالة عامة في النموذج يستدعيها إجراء الخادم (بدلًا من خطواته أو قبلها)."
+
+#: field:auth.token.purpose
+msgid "Purpose"
+msgstr "الغرض"
+
+#: field:sys.action.confirm
+msgid "Question first"
+msgstr "سؤال أولًا"
+
+#: field:sys.cron.queue field:sys.job.queue
+msgid "Queue"
+msgstr "الطابور"
+
+#: field:auth.rights.may_read field:sys.access.can_read
+msgid "Read"
+msgstr "قراءة"
+
+#: field:sys.api_key.scope
+msgid "Read only"
+msgstr "للقراءة فقط"
+
+#: field:sys.api_key.scope
+msgid "Read only: the key may read records but not create, change or delete them."
+msgstr "للقراءة فقط: يحق للمفتاح قراءة السجلات دون إنشائها أو تغييرها أو حذفها."
+
+#: field:sys.attachment.public
+msgid "Readable without access to the linked record."
+msgstr "قابل للقراءة دون صلاحية على السجل المرتبط."
+
+#: field:sys.model.field.readonly
+msgid "Readonly"
+msgstr "للقراءة فقط"
+
+#: view:base.webhook_form
+msgid "Receivers will have to use the new secret."
+msgstr "سيتعيّن على المستقبِلين استخدام السر الجديد."
+
+#: field:auth.rights.record_name
+msgid "Record"
+msgstr "السجل"
+
+#: field:sys.automation_rule.trigger
+msgid "Record changed"
+msgstr "تغيير سجل"
+
+#: field:sys.automation_rule.trigger
+msgid "Record created"
+msgstr "إنشاء سجل"
+
+#: field:sys.automation_rule.trigger
+msgid "Record created or changed"
+msgstr "إنشاء سجل أو تغييره"
+
+#: field:sys.automation_rule.trigger
+msgid "Record deleted"
+msgstr "حُذف السجل"
+
+#: code:orm/models.py
+#, python-brace-format
+msgid "Record does not exist or has been deleted: {value!r}"
+msgstr "السجل غير موجود أو حُذف: {value!r}"
+
+#: field:auth.rights.res_id field:sys.attachment.res_id field:sys.audit.res_id
+#: field:sys.external_id.res_id
+msgid "Record id"
+msgstr "معرّف السجل"
+
+#: field:auth.rights.model field:sys.automation_run.record_count field:sys.event.res_ids
+#: field:sys.job.record_ids field:sys.model.record_count view:base.model_form
+msgid "Records"
+msgstr "السجلات"
+
+#: field:sys.automation_rule.batch_size
+msgid "Records handled by one job at most."
+msgstr "أقصى عدد للسجلات في المهمة الواحدة."
+
+#: field:sys.action.condition
+msgid ""
+"Records the action is for: a domain, e.g. [[\"state\", \"=\", \"draft\"]]. For one that opens "
+"records or an address, those of the model it is opened from."
+msgstr ""
+"السجلات التي يخصها الإجراء: نطاق، مثل [[\"state\", \"=\", \"draft\"]]. وللإجراء الذي يفتح سجلات "
+"أو عنوانًا، سجلات النموذج الذي يُفتح منه."
+
+#: field:sys.model.field.related
+msgid "Related"
+msgstr "مرتبط"
+
+#: field:sys.model.field.relation
+msgid "Relation"
+msgstr "العلاقة"
+
+#: field:sys.model.field.relation_table
+msgid "Relation table"
+msgstr "جدول العلاقة"
+
+#: view:base.model_field_search
+msgid "Relations"
+msgstr "العلاقات"
+
+#: field:sys.action.report field:sys.action.type
+msgid "Report"
+msgstr "تقرير"
+
+#: code:models/sys_ui.py
+#, python-brace-format
+msgid "Report {report} not found."
+msgstr "التقرير {report} غير موجود."
+
+#: field:sys.model.field.required
+msgid "Required"
+msgstr "مطلوب"
+
+#: code:models/auth_account.py
+msgid "Reset your password"
+msgstr "إعادة تعيين كلمة المرور"
+
+#: view:base.script_version_form
+msgid "Restore this version"
+msgstr "استعادة هذا الإصدار"
+
+#: field:sys.backup.date_checked
+msgid "Restored and compared"
+msgstr "استُعيدت وقورنت"
+
+#: field:sys.job.result view:base.job_form
+msgid "Result"
+msgstr "النتيجة"
+
+#: field:sys.lang.direction
+msgid "Right to left"
+msgstr "من اليمين إلى اليسار"
+
+#: field:sys.action.run_as
+msgid "Rights"
+msgstr "الصلاحيات"
+
+#: model:sys.action,name:base.action_rights model:sys.menu,name:base.menu_rights
+msgid "Rights of a user"
+msgstr "صلاحيات مستخدم"
+
+#: field:org.team.member.role
+msgid "Role"
+msgstr "الدور"
+
+#: field:sys.automation_action.rule_id field:sys.automation_run.rule_id
+msgid "Rule"
+msgstr "القاعدة"
+
+#: field:sys.automation_action.kind
+msgid "Run a script"
+msgstr "تشغيل نص برمجي"
+
+#: view:base.job_form
+msgid "Run again"
+msgstr "تشغيل مرة أخرى"
+
+#: field:sys.cron.user_id field:sys.webhook.inbound.user_id
+msgid "Run as"
+msgstr "التشغيل باسم"
+
+#: field:sys.automation_run.user_id
+msgid "Run by"
+msgstr "شغّله"
+
+#: view:base.cron_form
+msgid "Run now"
+msgstr "تشغيل الآن"
+
+#: field:sys.backup.state
+msgid "Running"
+msgstr "قيد التشغيل"
+
+#: field:sys.action.run_ids field:sys.automation_rule.run_ids field:sys.cron.job_ids
+#: model:sys.menu,name:base.menu_automation_runs view:base.action_form view:base.automation_rule_form
+#: view:base.cron_form
+msgid "Runs"
+msgstr "عمليات التشغيل"
+
+#: field:sys.cron.script_id
+msgid "Runs this script instead of a method."
+msgstr "يشغّل هذا النص البرمجي بدلًا من دالة."
+
+#: field:sys.attachment.checksum
+msgid "SHA-256 of the content."
+msgstr "بصمة SHA-256 للمحتوى."
+
+#: field:org.schedule.hours.weekday
+msgid "Saturday"
+msgstr "السبت"
+
+#: model:sys.action,name:base.action_saved_searches model:sys.menu,name:base.menu_saved_searches
+msgid "Saved searches"
+msgstr "عمليات البحث المحفوظة"
+
+#: field:org.schedule.holiday.schedule_id field:org.schedule.hours.schedule_id
+msgid "Schedule"
+msgstr "الجدول"
+
+#: field:sys.backup.scheduled
+msgid "Scheduled"
+msgstr "مجدول"
+
+#: field:sys.job.cron_id
+msgid "Scheduled action"
+msgstr "إجراء مجدول"
+
+#: model:sys.action,name:base.action_crons model:sys.menu,name:base.menu_crons
+msgid "Scheduled actions"
+msgstr "الإجراءات المجدولة"
+
+#: field:sys.automation_run.script_id
+msgid "Scheduled script"
+msgstr "نص برمجي مجدول"
+
+#: field:auth.oidc_provider.scope field:sys.api_key.scope
+msgid "Scope"
+msgstr "النطاق"
+
+#: field:sys.audit.event field:sys.automation_action.script_id field:sys.cron.script_id
+#: field:sys.script_version.script_id view:base.audit_search
+msgid "Script"
+msgstr "نص برمجي"
+
+#: model:sys.action,name:base.action_scripts model:sys.menu,name:base.menu_scripts
+msgid "Scripts"
+msgstr "النصوص البرمجية"
+
+#: code:models/sys_script.py
+msgid "Scripts are off on this server: its configuration needs allow_scripts = true."
+msgstr "النصوص البرمجية معطّلة على هذا الخادم: يحتاج إعداده إلى allow_scripts = true."
+
+#: code:models/sys_script.py
+msgid "Scripts are switched off on this server."
+msgstr "النصوص البرمجية معطّلة على هذا الخادم."
+
+#: code:models/sys_script.py
+msgid "Scripts are written in their own form of the web client only."
+msgstr "تُكتب النصوص البرمجية في نموذجها الخاص في واجهة الويب فقط."
+
+#: field:sys.saved_search.kind field:sys.view.type
+msgid "Search"
+msgstr "بحث"
+
+#: field:auth.token.purpose
+msgid "Second sign-in step"
+msgstr "الخطوة الثانية لتسجيل الدخول"
+
+#: field:sys.automation_rule.secret field:sys.webhook.inbound.secret field:sys.webhook.secret
+msgid "Secret"
+msgstr "السر"
+
+#: field:sys.presence.seen
+msgid "Seen"
+msgstr "شوهد"
+
+#: field:sys.custom_field.field_type field:sys.model.field.selection
+msgid "Selection"
+msgstr "اختيار"
+
+#: field:sys.custom_field.selection
+msgid "Selection fields: one option per line, 'value: Label' or 'Label'."
+msgstr "حقول الاختيار: خيار في كل سطر، 'value: التسمية' أو 'التسمية'."
+
+#: view:base.webhook_delivery_form
+msgid "Send again"
+msgstr "إعادة الإرسال"
+
+#: field:sys.automation_action.kind
+msgid "Send an email template"
+msgstr "إرسال قالب بريد"
+
+#: view:base.user_form
+msgid "Send invitation"
+msgstr "إرسال دعوة"
+
+#: field:sys.automation_action.kind
+msgid "Send to a webhook"
+msgstr "إرسال إلى خطاف ويب"
+
+#: view:base.webhook_form
+msgid "Send when records are"
+msgstr "الإرسال عندما تكون السجلات"
+
+#: code:models/sys_automation.py
+#, python-brace-format
+msgid "Send {\"ids\": [record ids]} or {\"id\": record id}."
+msgstr "أرسل {\"ids\": [معرّفات السجلات]} أو {\"id\": معرّف السجل}."
+
+#: field:sys.webhook.delivery.state
+msgid "Sent"
+msgstr "أُرسل"
+
+#: field:auth.oidc_provider.sequence field:org.company.sequence field:org.team.sequence
+#: field:sys.automation_action.sequence field:sys.automation_rule.sequence
+#: field:sys.custom_field.sequence field:sys.menu.sequence field:sys.saved_search.sequence
+msgid "Sequence"
+msgstr "التسلسل"
+
+#: code:models/sys_sequence.py
+#, python-brace-format
+msgid "Sequence {sequence}: padding must be 0 to 32."
+msgstr "التسلسل {sequence}: يجب أن يكون عدد الخانات من 0 إلى 32."
+
+#: code:models/sys_sequence.py
+#, python-brace-format
+msgid "Sequence {sequence}: the step cannot be zero."
+msgstr "التسلسل {sequence}: لا يمكن أن تكون الخطوة صفرًا."
+
+#: code:models/sys_sequence.py
+#, python-brace-format
+msgid "Sequence {sequence}: unknown placeholder(s) {unknown}."
+msgstr "التسلسل {sequence}: عناصر نائبة غير معروفة {unknown}."
+
+#: model:sys.action,name:base.action_sequences model:sys.menu,name:base.menu_sequences
+msgid "Sequences"
+msgstr "التسلسلات"
+
+#: field:sys.action.type field:sys.error.source view:base.error_search
+msgid "Server"
+msgstr "الخادم"
+
+#: code:models/sys_session.py
+msgid "Sessions are confirmed by signing in."
+msgstr "تُؤكَّد الجلسات بتسجيل الدخول."
+
+#: view:base.custom_field_form
+msgid "Set from the label"
+msgstr "يُعيَّن من التسمية"
+
+#: field:sys.automation_action.kind
+msgid "Set values"
+msgstr "تعيين قيم"
+
+#: code:models/sys_automation.py
+#, python-brace-format
+msgid "Set values needs an object of values, {\"field\": value}."
+msgstr "تعيين القيم يحتاج إلى كائن من القيم، {\"field\": value}."
+
+#: field:sys.audit.event view:base.audit_search
+msgid "Setting"
+msgstr "الإعداد"
+
+#: model:sys.action,name:base.action_settings model:sys.menu,name:base.menu_settings
+#: view:base.settings_form
+msgid "Settings"
+msgstr "الإعدادات"
+
+#: field:org.team.member.capacity
+msgid "Share of the team's assignments: 1 is a full share, 0.5 half of one, 0 none."
+msgstr "الحصة من مهام الفريق: 1 حصة كاملة، و0.5 نصفها، و0 لا شيء."
+
+#: field:sys.model.kind
+msgid "Shared by other models"
+msgstr "تشترك فيه نماذج أخرى"
+
+#: field:auth.oidc_provider.name
+msgid "Shown on the sign-in button."
+msgstr "يظهر على زر تسجيل الدخول."
+
+#: field:sys.action.help
+msgid "Shown when the action has no records."
+msgstr "يظهر عندما لا تكون للإجراء سجلات."
+
+#: field:auth.passkey.sign_count
+msgid "Sign count"
+msgstr "عدّاد التوقيعات"
+
+#: field:auth.oidc_provider.link_by_email
+msgid "Sign in the user with the email address the provider confirms, the first time."
+msgstr "إدخال المستخدم الذي يؤكد المزوّد بريده الإلكتروني، في المرة الأولى."
+
+#: field:sys.audit.event view:base.audit_search
+msgid "Sign-in"
+msgstr "تسجيل دخول"
+
+#: model:sys.action,name:base.action_oidc_providers model:sys.menu,name:base.menu_oidc_providers
+msgid "Sign-in providers"
+msgstr "مزوّدو تسجيل الدخول"
+
+#: field:sys.audit.event view:base.audit_search
+msgid "Sign-out"
+msgstr "تسجيل خروج"
+
+#: field:auth.token.purpose
+msgid "Single sign-on"
+msgstr "الدخول الموحّد"
+
+#: field:sys.attachment.size
+msgid "Size"
+msgstr "الحجم"
+
+#: field:sys.backup.size_mb
+msgid "Size (MB)"
+msgstr "الحجم (م.ب)"
+
+#: view:base.access_search
+msgid "Some records only"
+msgstr "بعض السجلات فقط"
+
+#: model:org.schedule,name:base.schedule_standard
+msgid "Standard 40 hours"
+msgstr "40 ساعة قياسية"
+
+#: field:sys.automation_action.kind
+msgid "Start a cadence"
+msgstr "بدء سلسلة متابعة"
+
+#: field:sys.job.state
+msgid "Started"
+msgstr "بدأ في"
+
+#: field:sys.automation_run.state field:sys.backup.state field:sys.event.state field:sys.job.state
+#: field:sys.module.state field:sys.presence.state field:sys.webhook.delivery.state
+msgid "State"
+msgstr "الحالة"
+
+#: field:sys.webhook.delivery.status_code
+msgid "Status"
+msgstr "الحالة"
+
+#: field:sys.sequence.number_increment
+msgid "Step"
+msgstr "الخطوة"
+
+#: field:sys.action.step_ids view:base.action_form
+msgid "Steps"
+msgstr "الخطوات"
+
+#: field:sys.automation_run.state
+msgid "Stopped by the loop guard"
+msgstr "أوقفه حارس التكرار"
+
+#: field:sys.model.field.store
+msgid "Store"
+msgstr "مخزّن"
+
+#: field:sys.attachment.store_path
+msgid "Store path"
+msgstr "مسار التخزين"
+
+#: field:sys.model.kind view:base.model_search
+msgid "Stored records"
+msgstr "سجلات مخزّنة"
+
+#: field:sys.model.field.string
+msgid "String"
+msgstr "النص"
+
+#: field:auth.oidc_identity.subject
+msgid "Subject"
+msgstr "صاحب الهوية"
+
+#: field:sys.menu.child_ids
+msgid "Submenus"
+msgstr "القوائم الفرعية"
+
+#: field:sys.sequence.suffix
+msgid "Suffix"
+msgstr "اللاحقة"
+
+#: field:sys.automation_action.summary field:sys.module.summary
+msgid "Summary"
+msgstr "الملخص"
+
+#: field:org.schedule.hours.weekday
+msgid "Sunday"
+msgstr "الأحد"
+
+#: field:auth.user.theme
+msgid "System"
+msgstr "النظام"
+
+#: code:models/sys_config.py
+msgid "System parameter keys must be unique."
+msgstr "يجب أن تكون مفاتيح معاملات النظام فريدة."
+
+#: model:sys.action,name:base.action_config model:sys.menu,name:base.menu_config
+msgid "System parameters"
+msgstr "معاملات النظام"
+
+#: field:sys.model.table
+msgid "Table"
+msgstr "الجدول"
+
+#: field:sys.action.tag
+msgid "Tag"
+msgstr "الوسم"
+
+#: field:org.team.member.active_assignment
+msgid "Takes assignments"
+msgstr "يستقبل المهام"
+
+#: field:sys.model.takes_custom_fields view:base.model_form
+msgid "Takes custom fields"
+msgstr "يقبل حقولًا مخصصة"
+
+#: field:sys.action.target
+msgid "Target"
+msgstr "الهدف"
+
+#: field:org.team.member.team_id
+msgid "Team"
+msgstr "الفريق"
+
+#: model:sys.action,name:base.action_teams model:sys.menu,name:base.menu_teams
+msgid "Teams"
+msgstr "الفرق"
+
+#: model:sys.menu,name:base.menu_technical
+msgid "Technical"
+msgstr "تقني"
+
+#: field:sys.custom_field.name
+msgid "Technical name"
+msgstr "الاسم التقني"
+
+#: field:sys.model.name
+msgid "Technical name, e.g. shop.order."
+msgstr "الاسم التقني، مثل shop.order."
+
+#: field:sys.module.name
+msgid "Technical name: the addon package name."
+msgstr "الاسم التقني: اسم حزمة الإضافة."
+
+#: field:sys.model.kind
+msgid "Temporary records"
+msgstr "سجلات مؤقتة"
+
+#: field:sys.custom_field.field_type
+msgid "Text"
+msgstr "نص"
+
+#: code:models/auth_account.py
+msgid "That code is not right. Check the app and try again."
+msgstr "هذا الرمز غير صحيح. راجع التطبيق وحاول مرة أخرى."
+
+#: code:controllers/session.py
+msgid "That is not right. Try again."
+msgstr "هذا غير صحيح. حاول مرة أخرى."
+
+#: field:sys.import.file
+msgid "The CSV, XLSX, XLS or ODS file."
+msgstr "ملف CSV أو XLSX أو XLS أو ODS."
+
+#: field:sys.automation_rule.date_field
+msgid "The Date or Datetime field the time is relative to."
+msgstr "حقل التاريخ أو التاريخ والوقت الذي يُحسب منه الوقت."
+
+#: field:sys.saved_search.action_id
+msgid "The action the search belongs to (any action of the model when empty)."
+msgstr "الإجراء الذي ينتمي إليه البحث (أي إجراء للنموذج إن تُرك فارغًا)."
+
+#: field:sys.event.chain
+msgid "The automation rules whose actions caused the event."
+msgstr "قواعد الأتمتة التي سببت إجراءاتها هذا الحدث."
+
+#: code:models/sys_automation.py
+msgid "The batch size is at least 1."
+msgstr "حجم الدفعة 1 على الأقل."
+
+#: code:controllers/hooks.py
+msgid "The body must be JSON."
+msgstr "يجب أن يكون محتوى الطلب بصيغة JSON."
+
+#: field:sys.error.kind
+msgid "The class of the exception."
+msgstr "صنف الاستثناء."
+
+#: code:models/sys_error.py
+#, python-brace-format
+msgid "The code is in the module {module}: send its author the details."
+msgstr "الشيفرة في الوحدة {module}: أرسل التفاصيل إلى مؤلفها."
+
+#: field:auth.user.company_id
+msgid "The company the user works in by default."
+msgstr "الشركة التي يعمل فيها المستخدم افتراضيًا."
+
+#: field:sys.settings.company_id
+msgid "The company whose settings the page edits."
+msgstr "الشركة التي تحرّر الصفحة إعداداتها."
+
+#: code:models/sys_automation.py
+#, python-brace-format
+msgid "The condition is not a valid domain: {exc}"
+msgstr "الشرط ليس نطاقًا صالحًا: {exc}"
+
+#: code:models/sys_error.py
+msgid "The database or another server did not answer. See if it runs."
+msgstr "لم تستجب قاعدة البيانات أو خادم آخر. تحقق من أنه يعمل."
+
+#: field:sys.field_default.value
+msgid "The default, in the format create() takes (ids for relations)."
+msgstr "القيمة الافتراضية بالصيغة التي تقبلها create() (المعرّفات للعلاقات)."
+
+#: field:sys.model.field.db_column
+msgid "The field has its own column in the model's table."
+msgstr "للحقل عمود خاص في جدول النموذج."
+
+#: code:orm/data_exchange.py
+#, python-brace-format
+msgid "The field {field} cannot be imported."
+msgstr "لا يمكن استيراد الحقل {field}."
+
+#: code:orm/data_exchange.py
+#, python-brace-format
+msgid "The field {field} is mapped twice."
+msgstr "الحقل {field} معيَّن مرتين."
+
+#: code:models/sys_import.py
+#, python-brace-format
+msgid "The file cannot be read: {exc}"
+msgstr "تعذّرت قراءة الملف: {exc}"
+
+#: field:sys.attachment.content
+msgid "The file's bytes."
+msgstr "بايتات الملف."
+
+#: field:sys.api_key.prefix
+msgid "The first characters of the key, to recognise it."
+msgstr "الأحرف الأولى من المفتاح للتعرّف عليه."
+
+#: code:models/sys_error.py
+msgid "The job stopped trying. Once the cause is gone, start it again in Technical, Jobs."
+msgstr "توقفت المهمة عن المحاولة. بعد زوال السبب، ابدأها مجددًا من تقني، المهام."
+
+#: field:sys.api_key.expires_at
+msgid "The key stops working after this time (empty: never)."
+msgstr "يتوقف المفتاح عن العمل بعد هذا الوقت (فارغ: لا يتوقف أبدًا)."
+
+#: field:sys.audit.login
+msgid "The login of the user, or the one tried."
+msgstr "اسم دخول المستخدم، أو الاسم الذي جُرّب."
+
+#: field:sys.action.from_model
+msgid "The model of the record a window or URL action is opened from (active_id)."
+msgstr "نموذج السجل الذي يُفتح منه إجراء النافذة أو الرابط (active_id)."
+
+#: field:sys.action.res_model
+msgid "The model whose records a window action opens, a server action changes or a report prints."
+msgstr "النموذج الذي يفتح سجلاته إجراء النافذة، أو يغيّرها إجراء الخادم، أو يطبعها تقرير."
+
+#: field:sys.model.field.module
+msgid "The module that added the field to the model."
+msgstr "الوحدة التي أضافت الحقل إلى النموذج."
+
+#: field:sys.model.module
+msgid "The module that defines the model."
+msgstr "الوحدة التي تعرّف النموذج."
+
+#: field:sys.error.module
+msgid "The module whose code failed, when it is in one."
+msgstr "الوحدة التي فشلت شيفرتها، إن كان الخطأ في إحداها."
+
+#: field:sys.audit.address
+msgid "The network address of the request."
+msgstr "عنوان الشبكة الذي جاء منه الطلب."
+
+#: code:models/auth.py
+msgid "The new password cannot be empty."
+msgstr "لا يمكن أن تكون كلمة المرور الجديدة فارغة."
+
+#: code:controllers/account.py
+#, python-brace-format
+msgid "The passkey could not be added: {exc}"
+msgstr "تعذّرت إضافة مفتاح المرور: {exc}"
+
+#: code:controllers/account.py
+msgid "The password cannot be empty."
+msgstr "لا يمكن أن تكون كلمة المرور فارغة."
+
+#: code:models/auth_oidc.py
+msgid "The provider sent no ID token."
+msgstr "لم يرسل المزوّد رمز هوية."
+
+#: code:models/auth_oidc.py
+msgid "The provider's ID token answers another sign-in."
+msgstr "رمز الهوية من المزوّد يخص عملية تسجيل دخول أخرى."
+
+#: code:models/auth_oidc.py
+#, python-brace-format
+msgid "The provider's ID token is not valid: {exc}."
+msgstr "رمز الهوية من المزوّد غير صالح: {exc}."
+
+#: code:models/auth_oidc.py
+msgid "The provider's ID token names no subject."
+msgstr "رمز الهوية من المزوّد لا يذكر صاحبه."
+
+#: code:models/auth_oidc.py
+msgid "The provider's discovery document names another issuer."
+msgstr "مستند التعريف الخاص بالمزوّد يذكر جهة إصدار أخرى."
+
+#: field:auth.oidc_identity.subject
+msgid "The provider's id of the person."
+msgstr "معرّف الشخص لدى المزوّد."
+
+#: field:sys.settings.web_base_url
+msgid "The public address of the server, used in links sent by email."
+msgstr "العنوان العام للخادم، يُستخدم في الروابط المرسلة بالبريد."
+
+#: field:sys.script.model
+msgid "The records it is for; without one it only suits a schedule."
+msgstr "السجلات التي يخصها؛ وبدونها يناسب الجدولة فقط."
+
+#: field:sys.error.place
+msgid "The request, the job or the page, the last time."
+msgstr "الطلب أو المهمة أو الصفحة، في آخر مرة."
+
+#: field:sys.automation_run.chain
+msgid "The rules whose actions caused this run."
+msgstr "القواعد التي سببت إجراءاتها هذا التشغيل."
+
+#: field:sys.action.tag
+msgid ""
+"The screen of the web client a client action opens (an addon's own screen, registered as "
+"registry.screens)."
+msgstr "شاشة واجهة الويب التي يفتحها إجراء الواجهة (شاشة خاصة بإضافة، مسجّلة في registry.screens)."
+
+#: code:models/sys_automation.py
+#, python-brace-format
+msgid "The script {script_id} is not for {model} records."
+msgstr "النص البرمجي {script_id} ليس لسجلات {model}."
+
+#: code:models/sys_script.py
+#, python-brace-format
+msgid "The script {script} is archived."
+msgstr "النص البرمجي {script} مؤرشف."
+
+#: code:models/sys_script.py
+#, python-brace-format
+msgid "The script {script} is for other records."
+msgstr "النص البرمجي {script} مخصص لسجلات أخرى."
+
+#: field:sys.saved_search.domain
+msgid "The search's domain."
+msgstr "نطاق البحث."
+
+#: code:models/auth_oidc.py
+#, python-brace-format
+msgid "The sign-in provider answered {code}: {detail}"
+msgstr "أجاب مزوّد تسجيل الدخول بالرمز {code}: {detail}"
+
+#: code:models/auth_oidc.py
+#, python-brace-format
+msgid "The sign-in provider cannot be reached ({exc})."
+msgstr "تعذّر الوصول إلى مزوّد تسجيل الدخول ({exc})."
+
+#: field:sys.action.run_as
+msgid "The system: every right"
+msgstr "النظام: كل الصلاحيات"
+
+#: code:models/sys_script.py
+#, python-brace-format
+msgid "The time limit is between 1 and {MAX_SECONDS} seconds."
+msgstr "الحد الزمني بين 1 و{MAX_SECONDS} ثانية."
+
+#: code:models/org_team.py
+msgid "The user is already a member."
+msgstr "المستخدم عضو بالفعل."
+
+#: field:sys.action.run_as
+msgid "The user running it"
+msgstr "المستخدم الذي يشغّله"
+
+#: field:sys.action.view_id
+msgid "The view of the action's first type, for models with several (empty: the first)."
+msgstr "عرض النوع الأول للإجراء، للنماذج ذات العروض المتعددة (فارغ: الأول)."
+
+#: field:sys.view.name
+msgid "The view's external id."
+msgstr "المعرّف الخارجي للعرض."
+
+#: field:sys.view.arch
+msgid "The view's own architecture or changes."
+msgstr "بنية العرض نفسه أو تغييراته."
+
+#: field:sys.presence.looking
+msgid "Their pages said last that one is in front of them."
+msgstr "قالت صفحاته آخر مرة إن إحداها أمامه."
+
+#: field:auth.user.theme
+msgid "Theme"
+msgstr "السمة"
+
+#: code:models/sys_event.py
+msgid "These deliveries were sent already."
+msgstr "سبق إرسال هذه الإشعارات."
+
+#: code:http/server.py
+#, python-brace-format
+msgid "This API key may not use {model}."
+msgstr "لا يحق لمفتاح API هذا استخدام {model}."
+
+#: code:http/server.py
+msgid "This API key may only read."
+msgstr "مفتاح API هذا للقراءة فقط."
+
+#: code:models/auth_oidc.py
+msgid "This account is already linked."
+msgstr "هذا الحساب مرتبط بالفعل."
+
+#: code:models/sys_ui.py
+msgid "This action does not exist any more."
+msgstr "لم يعد هذا الإجراء موجودًا."
+
+#: code:controllers/account.py
+msgid "This challenge belongs to another user."
+msgstr "هذا التحدي يخص مستخدمًا آخر."
+
+#: code:models/sys_attachment.py
+msgid "This file belongs to no record."
+msgstr "هذا الملف لا ينتمي إلى أي سجل."
+
+#: code:models/sys_session.py
+msgid "This is only possible for someone signed in to the web client."
+msgstr "هذا ممكن فقط لمن سجّل الدخول إلى واجهة الويب."
+
+#: code:models/auth_account.py
+msgid "This link or step has expired or was already used."
+msgstr "انتهت صلاحية هذا الرابط أو هذه الخطوة أو سبق استخدامها."
+
+#: code:controllers/account.py
+msgid "This passkey belongs to somebody else."
+msgstr "مفتاح المرور هذا يخص شخصًا آخر."
+
+#: code:models/sys_ui.py
+msgid "This record does not exist any more."
+msgstr "لم يعد هذا السجل موجودًا."
+
+#: code:models/sys_defaults.py
+msgid "This setting is too large."
+msgstr "هذا الإعداد كبير جدًا."
+
+#: code:models/auth_oidc.py
+msgid "This sign-in provider is not available."
+msgstr "مزوّد تسجيل الدخول هذا غير متاح."
+
+#: code:models/auth_oidc.py
+msgid "This user is archived."
+msgstr "هذا المستخدم مؤرشف."
+
+#: field:sys.lang.thousands_sep
+msgid "Thousands sep"
+msgstr "فاصل الآلاف"
+
+#: field:org.schedule.hours.weekday
+msgid "Thursday"
+msgstr "الخميس"
+
+#: field:sys.automation_rule.offset
+msgid "Time after the date (negative: before it)."
+msgstr "الوقت بعد التاريخ (سالب: قبله)."
+
+#: field:sys.lang.time_format
+msgid "Time format"
+msgstr "صيغة الوقت"
+
+#: field:sys.script.time_limit
+msgid "Time limit (s)"
+msgstr "الحد الزمني (ث)"
+
+#: field:sys.automation_rule.trigger
+msgid "Time relative to a date"
+msgstr "وقت بالنسبة إلى تاريخ"
+
+#: field:sys.settings.backup_tz
+msgid "Time zone"
+msgstr "المنطقة الزمنية"
+
+#: field:sys.webhook.timeout
+msgid "Timeout (seconds)"
+msgstr "المهلة (بالثواني)"
+
+#: field:sys.error.count
+msgid "Times"
+msgstr "المرات"
+
+#: field:auth.user.tz field:org.schedule.tz
+msgid "Timezone"
+msgstr "المنطقة الزمنية"
+
+#: field:auth.user.glass
+msgid "Tinted"
+msgstr "ملوّن"
+
+#: field:sys.module.title
+msgid "Title"
+msgstr "العنوان"
+
+#: field:org.schedule.hours.hour_to
+msgid "To"
+msgstr "إلى"
+
+#: field:sys.module.state
+msgid "To install"
+msgstr "للتثبيت"
+
+#: field:sys.module.state
+msgid "To remove"
+msgstr "للإزالة"
+
+#: field:sys.module.state
+msgid "To upgrade"
+msgstr "للترقية"
+
+#: field:sys.automation_rule.token field:sys.webhook.inbound.token
+msgid "Token"
+msgstr "الرمز"
+
+#: field:auth.token.token_hash field:sys.session.token_hash
+msgid "Token hash"
+msgstr "بصمة الرمز"
+
+#: code:models/auth_account.py
+#, python-brace-format
+msgid "Too many attempts. Try again in {count} seconds."
+msgstr "محاولات كثيرة جدًا. حاول مجددًا بعد {count} ثانية."
+
+#: field:sys.custom_field.help
+msgid "Tooltip"
+msgstr "تلميح"
+
+#: field:auth.user.totp_last_step
+msgid "Totp last step"
+msgstr "آخر خطوة للرمز المؤقت"
+
+#: field:auth.user.totp_pending
+msgid "Totp pending"
+msgstr "رمز مؤقت بانتظار التأكيد"
+
+#: field:auth.user.totp_secret
+msgid "Totp secret"
+msgstr "سر الرمز المؤقت"
+
+#: field:sys.model.transient
+msgid "Transient"
+msgstr "مؤقت"
+
+#: field:sys.webhook.max_attempts
+msgid "Tries before a delivery is marked failed."
+msgstr "عدد المحاولات قبل اعتبار الإرسال فاشلًا."
+
+#: field:sys.automation_rule.trigger
+msgid "Trigger"
+msgstr "المشغّل"
+
+#: field:org.schedule.hours.weekday
+msgid "Tuesday"
+msgstr "الثلاثاء"
+
+#: view:base.user_form
+msgid "Turn off two-factor sign-in"
+msgstr "إيقاف الدخول بخطوتين"
+
+#: code:models/sys_automation.py
+msgid "Two automation rules share a token."
+msgstr "تتشارك قاعدتا أتمتة رمزًا واحدًا."
+
+#: code:models/sys_event.py
+msgid "Two inbound webhooks share a token."
+msgstr "يتشارك خطافا ويب واردان رمزًا واحدًا."
+
+#: field:auth.user.totp_enabled field:sys.audit.event view:base.audit_search
+msgid "Two-factor sign-in"
+msgstr "الدخول بخطوتين"
+
+#: field:sys.action.type field:sys.attachment.type field:sys.custom_field.field_type
+#: field:sys.model.field.type field:sys.view.type
+msgid "Type"
+msgstr "النوع"
+
+#: field:sys.action.type field:sys.attachment.type field:sys.webhook.inbound.url field:sys.webhook.url
+msgid "URL"
+msgstr "رابط"
+
+#: code:models/sys_defaults.py
+#, python-brace-format
+msgid "Unknown model {model!r}."
+msgstr "نموذج غير معروف {model!r}."
+
+#: code:models/sys_automation.py code:models/sys_event.py code:models/sys_model.py
+#: code:models/sys_script.py
+#, python-brace-format
+msgid "Unknown model {model}."
+msgstr "نموذج غير معروف {model}."
+
+#: code:http/content.py
+#, python-brace-format
+msgid "Unknown model {res_model!r}"
+msgstr "نموذج غير معروف {res_model!r}"
+
+#: code:models/sys_ui.py
+#, python-brace-format
+msgid "Unknown model {res_model}."
+msgstr "نموذج غير معروف {res_model}."
+
+#: code:models/sys_ui.py
+#, python-brace-format
+msgid "Unknown model {value}."
+msgstr "نموذج غير معروف {value}."
+
+#: code:models/sys_ui.py
+#, python-brace-format
+msgid "Unknown report format {format!r} (pdf or html)."
+msgstr "صيغة تقرير غير معروفة {format!r} (pdf أو html)."
+
+#: field:sys.external_id.noupdate
+msgid "Upgrading the module leaves the record as it is."
+msgstr "ترقية الوحدة تترك السجل كما هو."
+
+#: field:sys.action.url field:sys.attachment.url
+msgid "Url"
+msgstr "الرابط"
+
+#: field:sys.presence.used
+msgid "Used"
+msgstr "استُخدم"
+
+#: field:auth.oidc_identity.user_id field:auth.passkey.user_id field:auth.rights.user_id
+#: field:auth.token.user_id field:org.team.member.user_id field:sys.api_key.user_id
+#: field:sys.audit.user_id field:sys.error.user_id field:sys.event.user_id
+#: field:sys.field_default.user_id field:sys.job.user_id field:sys.presence.user_id
+#: field:sys.saved_search.user_id field:sys.session.user_id field:sys.user_setting.user_id
+msgid "User"
+msgstr "المستخدم"
+
+#: field:sys.session.user_agent
+msgid "User agent"
+msgstr "متصفح المستخدم"
+
+#: code:models/auth.py
+#, python-brace-format
+msgid "User {user}: language {lang} is not active."
+msgstr "المستخدم {user}: اللغة {lang} غير مفعّلة."
+
+#: code:models/auth.py
+#, python-brace-format
+msgid "User {user}: the default company must be one of the allowed companies."
+msgstr "المستخدم {user}: يجب أن تكون الشركة الافتراضية من الشركات المسموح بها."
+
+#: code:models/auth.py
+#, python-brace-format
+msgid "User {user}: unknown timezone {tz!r}."
+msgstr "المستخدم {user}: منطقة زمنية غير معروفة {tz!r}."
+
+#: field:auth.group.user_ids field:org.company.user_ids model:sys.action,name:base.action_users
+#: model:sys.menu,name:base.menu_users view:base.group_form
+msgid "Users"
+msgstr "المستخدمون"
+
+#: model:sys.menu,name:base.menu_users_companies
+msgid "Users & Companies"
+msgstr "المستخدمون والشركات"
+
+#: field:sys.job.uuid
+msgid "Uuid"
+msgstr "المعرّف الفريد"
+
+#: field:sys.config.value field:sys.field_default.value field:sys.user_setting.value
+msgid "Value"
+msgstr "القيمة"
+
+#: field:sys.audit.values field:sys.automation_action.values
+msgid "Values"
+msgstr "القيم"
+
+#: view:base.attachment_search
+msgid "Values of fields"
+msgstr "قيم الحقول"
+
+#: field:sys.webhook.field_names
+msgid "Values sent"
+msgstr "القيم المرسلة"
+
+#: field:sys.module.version field:sys.script.version field:sys.script_version.number
+msgid "Version"
+msgstr "الإصدار"
+
+#: field:sys.script.version_ids view:base.script_form
+msgid "Versions"
+msgstr "الإصدارات"
+
+#: field:sys.action.view_id
+msgid "View"
+msgstr "العرض"
+
+#: field:sys.action.view_mode
+msgid "View mode"
+msgstr "وضع العرض"
+
+#: field:sys.action.view_mode
+msgid "View types, comma-separated."
+msgstr "أنواع العروض، تفصل بينها فواصل."
+
+#: code:models/sys_view.py
+#, python-brace-format
+msgid "View {view}: an extension view needs a parent."
+msgstr "العرض {view}: عرض الامتداد يحتاج إلى عرض أصل."
+
+#: code:models/sys_view.py
+#, python-brace-format
+msgid "View {view}: it inherits a {type} view of {model}."
+msgstr "العرض {view}: يرث عرض {type} من {model}."
+
+#: field:sys.model.view_ids model:sys.action,name:base.action_views model:sys.menu,name:base.menu_views
+#: view:base.model_form
+msgid "Views"
+msgstr "العروض"
+
+#: field:sys.backup.warned
+msgid "Warned"
+msgstr "تم التنبيه"
+
+#: field:sys.settings.web_base_url
+msgid "Web address"
+msgstr "عنوان الويب"
+
+#: field:sys.automation_action.webhook_id field:sys.webhook.delivery.webhook_id
+msgid "Webhook"
+msgstr "خطاف ويب"
+
+#: field:sys.automation_rule.url
+msgid "Webhook URL"
+msgstr "عنوان خطاف الويب"
+
+#: model:sys.action,name:base.action_webhook_deliveries
+#: model:sys.menu,name:base.menu_webhook_deliveries
+msgid "Webhook deliveries"
+msgstr "إشعارات خطافات الويب"
+
+#: model:sys.action,name:base.action_webhooks model:sys.menu,name:base.menu_webhooks
+msgid "Webhooks"
+msgstr "خطافات الويب"
+
+#: field:org.company.website field:sys.module.website
+msgid "Website"
+msgstr "الموقع الإلكتروني"
+
+#: field:org.schedule.hours.weekday
+msgid "Wednesday"
+msgstr "الأربعاء"
+
+#: field:sys.lang.week_start
+msgid "Week start"
+msgstr "بداية الأسبوع"
+
+#: field:org.schedule.hours.weekday
+msgid "Weekday"
+msgstr "يوم الأسبوع"
+
+#: field:sys.cron.interval_type
+msgid "Weeks"
+msgstr "أسابيع"
+
+#: field:sys.audit.values
+msgid "What changed (old and new values)."
+msgstr "ما الذي تغيّر (القيم القديمة والجديدة)."
+
+#: field:sys.backup.problems
+msgid "What did not match"
+msgstr "ما لم يتطابق"
+
+#: field:sys.script.note
+msgid "What it does"
+msgstr "ما الذي يفعله"
+
+#: field:sys.user_setting.name
+msgid "What it is about, e.g. `columns:shop.order:12`."
+msgstr "ما الذي يخصه، مثل `columns:shop.order:12`."
+
+#: field:sys.automation_run.output
+msgid "What scripts logged."
+msgstr "ما سجّلته النصوص البرمجية."
+
+#: field:sys.api_key.name
+msgid "What the key is used for."
+msgstr "الغرض من استخدام المفتاح."
+
+#: view:base.rights_form
+msgid "What they may do"
+msgstr "ما يحق لهم فعله"
+
+#: field:sys.error.advice
+msgid "What to do"
+msgstr "ما العمل"
+
+#: field:sys.backup.error
+msgid "What went wrong"
+msgstr "ما الخطأ الذي حدث"
+
+#: field:sys.session.confirmed_at
+msgid "When the user last proved who they are."
+msgstr "متى أثبت المستخدم هويته آخر مرة."
+
+#: field:sys.backup.place
+msgid "Where"
+msgstr "المكان"
+
+#: field:sys.error.source
+msgid "Where from"
+msgstr "المصدر"
+
+#: field:sys.script.allowed
+msgid "Whether the server's configuration has allow_scripts = true."
+msgstr "هل يحتوي إعداد الخادم على allow_scripts = true."
+
+#: field:sys.automation_run.user_id
+msgid "Who ran an action on records or a scheduled script."
+msgstr "من شغّل إجراءً على السجلات أو نصًا برمجيًا مجدولًا."
+
+#: field:sys.error.user_id
+msgid "Who ran into it last."
+msgstr "آخر من واجهه."
+
+#: field:sys.action.group_ids
+msgid "Who sees and runs the action (empty: every user)."
+msgstr "من يرى الإجراء ويشغّله (فارغ: كل المستخدمين)."
+
+#: field:sys.access.group_id
+msgid "Who the rule is for; empty: every user."
+msgstr "لمن تنطبق القاعدة؛ فارغ: لكل المستخدمين."
+
+#: field:sys.action.type
+msgid "Window"
+msgstr "نافذة"
+
+#: field:sys.backup.date_checked
+msgid "With `modora backup verify`."
+msgstr "باستخدام `modora backup verify`."
+
+#: field:sys.action.run_as
+msgid "With the system's rights, users change through the action what they may only read."
+msgstr "بصلاحيات النظام، يغيّر المستخدمون عبر الإجراء ما لا يحق لهم إلا قراءته."
+
+#: field:sys.job.worker
+msgid "Worker"
+msgstr "العامل"
+
+#: field:org.schedule.hours_ids view:base.schedule_form
+msgid "Working hours"
+msgstr "ساعات العمل"
+
+#: field:org.company.schedule_id
+msgid "Working hours for deadlines and service levels."
+msgstr "ساعات العمل للمواعيد النهائية ومستويات الخدمة."
+
+#: code:models/org_schedule.py
+msgid "Working hours go from 0 to 24, and end after they start."
+msgstr "تقع ساعات العمل بين 0 و24، وتنتهي بعد بدايتها."
+
+#: field:org.company.schedule_id field:org.team.schedule_id
+msgid "Working schedule"
+msgstr "جدول العمل"
+
+#: model:sys.action,name:base.action_schedules model:sys.menu,name:base.menu_schedules
+msgid "Working schedules"
+msgstr "جداول العمل"
+
+#: code:models/auth.py
+msgid "Wrong login or password."
+msgstr "اسم الدخول أو كلمة المرور غير صحيحين."
+
+#: code:models/auth_rights.py
+msgid "Yes, for some records:"
+msgstr "نعم، لبعض السجلات:"
+
+#: field:sys.custom_field.field_type
+msgid "Yes/No"
+msgstr "نعم/لا"
+
+#: code:models/auth_rights.py
+msgid "Yes:"
+msgstr "نعم:"
+
+#: code:controllers/session.py code:http/rpc.py
+msgid "You are not allowed to access these companies."
+msgstr "لا يُسمح لك بالوصول إلى هذه الشركات."
+
+#: code:orm/models.py
+#, python-brace-format
+msgid "You are not allowed to read '{value}' records."
+msgstr "لا يُسمح لك بقراءة سجلات '{value}'."
+
+#: code:orm/models.py
+#, python-brace-format
+msgid "You are not allowed to read {value!r} (field {field})."
+msgstr "لا يُسمح لك بقراءة {value!r} (الحقل {field})."
+
+#: code:models/sys_ui.py
+#, python-brace-format
+msgid "You are not allowed to run {definition}."
+msgstr "لا يُسمح لك بتشغيل {definition}."
+
+#: code:models/sys_script.py
+msgid "You are not allowed to write scripts: only members of the group \"Write scripts\" are."
+msgstr "لا يُسمح لك بكتابة النصوص البرمجية: ذلك لأعضاء مجموعة «كتابة النصوص البرمجية» فقط."
+
+#: code:orm/models.py
+#, python-brace-format
+msgid "You are not allowed to {operation} '{value}' records."
+msgstr "لا يُسمح لك بعملية {operation} على سجلات '{value}'."
+
+#: code:orm/models.py
+#, python-brace-format
+msgid "You are not allowed to {operation} some '{value}' records ({permitted})."
+msgstr "لا يُسمح لك بعملية {operation} على بعض سجلات '{value}' ({permitted})."
+
+#: code:orm/models.py
+#, python-brace-format
+msgid "You are not allowed to {operation} the field '{field}'."
+msgstr "لا يُسمح لك بعملية {operation} على الحقل '{field}'."
+
+#: code:models/auth.py
+#, python-brace-format
+msgid "You cannot change {refused} of your user."
+msgstr "لا يمكنك تغيير {refused} في حسابك."
+
+#: code:models/auth_account.py
+msgid "Your invitation"
+msgstr "دعوتك"
+
+#: view:base.access_form
+msgid "[('create_uid', '=', uid)]"
+msgstr "[('create_uid', '=', uid)]"
+
+#: view:base.action_form view:base.automation_rule_form
+msgid "[[\"state\", \"=\", \"draft\"]]"
+msgstr "[[\"state\", \"=\", \"draft\"]]"
+
+#: code:http/rpc.py
+msgid "allowed_company_ids must be a list of company ids"
+msgstr "يجب أن تكون allowed_company_ids قائمة بمعرّفات الشركات"
+
+#: code:models/auth_rights.py
+#, python-brace-format
+msgid "and {count} more rules"
+msgstr "وقواعد أخرى: {count}"
+
+#: code:http/rpc.py
+#, python-brace-format
+msgid "at most {MAX_CALLS} calls in one request"
+msgstr "{MAX_CALLS} استدعاءً على الأكثر في الطلب الواحد"
+
+#: code:controllers/session.py
+msgid "company_ids must be a non-empty list of company ids"
+msgstr "يجب أن تكون company_ids قائمة غير فارغة بمعرّفات الشركات"
+
+#: field:sys.custom_field.name
+msgid ""
+"custom_ followed by lowercase letters, digits and underscores; set from the label when empty. It "
+"cannot change later."
+msgstr ""
+"custom_ متبوعة بأحرف إنجليزية صغيرة وأرقام وشرطات سفلية؛ يُعيَّن من التسمية إن تُرك فارغًا. لا "
+"يمكن تغييره لاحقًا."
+
+#: code:http/rest.py
+msgid "domain must be a JSON list"
+msgstr "يجب أن يكون النطاق قائمة JSON"
+
+#: field:auth.oidc_provider.issuer
+msgid "e.g. https://accounts.example.com"
+msgstr "مثل https://accounts.example.com"
+
+#: code:models/auth_rights.py
+msgid "every record"
+msgstr "كل السجلات"
+
+#: code:orm/environment.py
+#, python-brace-format
+msgid "external id not found: {xml_id}"
+msgstr "المعرّف الخارجي غير موجود: {xml_id}"
+
+#: code:controllers/export.py
+msgid "fields must be a list of field paths"
+msgstr "يجب أن تكون fields قائمة بمسارات الحقول"
+
+#: code:models/auth_rights.py
+msgid "for every user"
+msgstr "لكل مستخدم"
+
+#: code:models/auth_rights.py
+#, python-brace-format
+msgid "for the group {group}"
+msgstr "للمجموعة {group}"
+
+#: code:models/auth_rights.py
+#, python-brace-format
+msgid "for the group {group} (part of {groups})"
+msgstr "للمجموعة {group} (ضمن {groups})"
+
+#: code:controllers/export.py
+msgid "format must be csv or xlsx"
+msgstr "يجب أن تكون الصيغة csv أو xlsx"
+
+#: code:controllers/export.py
+msgid "header and rows are not those of a pivot table"
+msgstr "العناوين والصفوف ليست لجدول محوري"
+
+#: view:base.custom_field_form
+msgid ""
+"high: High\n"
+"low: Low"
+msgstr ""
+"high: مرتفع\n"
+"low: منخفض"
+
+#: field:sys.job.worker
+msgid "host:pid of the worker that ran the job last."
+msgstr "host:pid للعامل الذي شغّل المهمة آخر مرة."
+
+#: code:controllers/report.py
+msgid "ids must be comma-separated record ids"
+msgstr "يجب أن تكون ids معرّفات سجلات تفصل بينها فواصل"
+
+#: code:http/server.py
+msgid "invalid Content-Length"
+msgstr "قيمة Content-Length غير صالحة"
+
+#: code:http/request.py
+#, python-brace-format
+msgid "invalid JSON body: {exc}"
+msgstr "محتوى JSON غير صالح: {exc}"
+
+#: code:http/rpc.py
+#, python-brace-format
+msgid "invalid RPC body: {exc}"
+msgstr "محتوى RPC غير صالح: {exc}"
+
+#: code:controllers/session.py
+#, python-brace-format
+msgid "invalid login request: {exc}"
+msgstr "طلب تسجيل دخول غير صالح: {exc}"
+
+#: code:http/routing.py
+#, python-brace-format
+msgid "missing parameter(s): {missing}"
+msgstr "معاملات ناقصة: {missing}"
+
+#: code:controllers/content.py
+msgid "no file uploaded (use the 'file' field)"
+msgstr "لم يُرفع أي ملف (استخدم الحقل 'file')"
+
+#: code:orm/data_exchange.py
+#, python-brace-format
+msgid "no record with id {key}"
+msgstr "لا يوجد سجل بالمعرّف {key}"
+
+#: code:controllers/report.py
+msgid "nothing to print"
+msgstr "لا شيء للطباعة"
+
+#: code:models/auth_rights.py
+#, python-brace-format
+msgid "only {domain}"
+msgstr "فقط {domain}"
+
+#: code:controllers/content.py
+msgid "res_id must be an integer"
+msgstr "يجب أن يكون res_id عددًا صحيحًا"
+
+#: code:controllers/content.py
+msgid "send the files as multipart/form-data"
+msgstr "أرسل الملفات بصيغة multipart/form-data"
+
+#: code:http/rest.py
+msgid "the body must be a JSON object"
+msgstr "يجب أن يكون المحتوى كائن JSON"
+
+#: code:http/rest.py
+msgid "the body must be a JSON object or a list of objects"
+msgstr "يجب أن يكون المحتوى كائن JSON أو قائمة كائنات"
+
+#: code:controllers/export.py
+msgid "the pivot table does not fit a spreadsheet"
+msgstr "الجدول المحوري أكبر من أن يتسع له جدول بيانات"
+
+#: code:http/rest.py
+#, python-brace-format
+msgid "unknown field(s) of {model}: {unknown}"
+msgstr "حقول غير معروفة في {model}: {unknown}"
+
+#: code:controllers/export.py
+#, python-brace-format
+msgid "unknown model {model!r}"
+msgstr "نموذج غير معروف {model!r}"
+
+#: view:base.automation_action_form
+#, python-brace-format
+msgid "{\"field\": \"value\"}"
+msgstr "{\"field\": \"value\"}"
+
+#: field:sys.bus.message
+#, python-brace-format
+msgid "{\"type\": ..., \"payload\": ...}"
+msgstr "{\"type\": ..., \"payload\": ...}"
+
+#: code:orm/data_exchange.py
+#, python-brace-format
+msgid "{comodel} records cannot be found by name; use /id."
+msgstr "لا يمكن العثور على سجلات {comodel} بالاسم؛ استخدم /id."
+
+#: code:models/sys_cron.py
+#, python-brace-format
+msgid "{cron}: choose either a script or a method."
+msgstr "{cron}: اختر إما نصًا برمجيًا أو دالة."
+
+#: code:models/sys_cron.py
+#, python-brace-format
+msgid "{cron}: the interval must be at least 1."
+msgstr "{cron}: يجب أن تكون الفترة 1 على الأقل."
+
+#: code:models/sys_cron.py
+#, python-brace-format
+msgid "{cron}: unknown model {model!r}."
+msgstr "{cron}: نموذج غير معروف {model!r}."
+
+#: code:models/sys_cron.py
+#, python-brace-format
+msgid "{cron}: {model} has no method {method!r}."
+msgstr "{cron}: لا يحتوي {model} على دالة {method!r}."
+
+#: code:models/sys_ui.py
+#, python-brace-format
+msgid "{definition} is not for the selected records."
+msgstr "{definition} ليس للسجلات المحددة."
+
+#: code:orm/data_exchange.py
+#, python-brace-format
+msgid "{field}: {exc}"
+msgstr "{field}: {exc}"
+
+#: code:models/org_schedule.py
+#, python-brace-format
+msgid "{holiday}: the last day is before the first."
+msgstr "{holiday}: اليوم الأخير قبل اليوم الأول."
+
+#: code:models/sys_event.py
+#, python-brace-format
+msgid "{label}: {unknown} not found on {model}."
+msgstr "{label}: {unknown} غير موجود في {model}."
+
+#: code:models/auth_account.py
+#, python-brace-format
+msgid "{mapped}: no email address to invite."
+msgstr "{mapped}: لا يوجد بريد إلكتروني لإرسال الدعوة إليه."
+
+#: code:models/sys_automation.py
+#, python-brace-format
+msgid "{model_name} has no field {value} to set."
+msgstr "لا يحتوي {model_name} على حقل {value} لتعيينه."
+
+#: code:models/sys_automation.py
+#, python-brace-format
+msgid "{model_name}.{method} is not a method marked @api.automatable."
+msgstr "{model_name}.{method} ليست دالة معلَّمة بـ @api.automatable."
+
+#: code:models/sys_custom_field.py
+#, python-brace-format
+msgid "{model} already has a field {row}."
+msgstr "يحتوي {model} بالفعل على الحقل {row}."
+
+#: code:models/sys_model.py
+#, python-brace-format
+msgid "{model} has no field {field}."
+msgstr "لا يحتوي {model} على الحقل {field}."
+
+#: code:orm/data_exchange.py
+#, python-brace-format
+msgid "{model} has no field {value!r}."
+msgstr "لا يحتوي {model} على الحقل {value!r}."
+
+#: code:models/sys_defaults.py
+#, python-brace-format
+msgid "{model}.{field_name} cannot have a default value."
+msgstr "لا يمكن أن تكون لـ {model}.{field_name} قيمة افتراضية."
+
+#: code:models/sys_defaults.py
+#, python-brace-format
+msgid "{model}.{field_name} is set by the server."
+msgstr "يعيّن الخادم قيمة {model}.{field_name}."
+
+#: code:models/sys_event.py
+#, python-brace-format
+msgid "{model}.{method} is not a method marked @api.automatable."
+msgstr "{model}.{method} ليست دالة معلَّمة بـ @api.automatable."
+
+#: code:http/rpc.py
+#, python-brace-format
+msgid "{model}.{method} may write: call it on its own"
+msgstr "قد تكتب {model}.{method} بيانات: استدعها وحدها"
+
+#: code:http/rpc.py
+#, python-brace-format
+msgid "{model}.{method}: {exc}"
+msgstr "{model}.{method}: {exc}"
+
+#: code:models/sys_ui.py
+#, python-brace-format
+msgid "{name} failed. An administrator finds why in Settings, Automation, Runs."
+msgstr "فشل {name}. يجد المسؤول السبب في الإعدادات، الأتمتة، عمليات التشغيل."
+
+#: code:models/sys_ui.py
+#, python-brace-format
+msgid "{records} has no method {method}."
+msgstr "لا تحتوي {records} على الدالة {method}."
+
+#: code:models/sys_privacy.py
+#, python-brace-format
+msgid "{records} records hold no personal data to erase."
+msgstr "لا تحتوي سجلات {records} على بيانات شخصية لمحوها."
+
+#: code:jobs.py
+#, python-brace-format
+msgid "{records}.{values} does not run as a job."
+msgstr "{records}.{values} لا تعمل كمهمة."
+
+#: code:http/rest.py
+#, python-brace-format
+msgid "{record} does not log its changes: If-Match cannot be checked"
+msgstr "لا يسجّل {record} تغييراته: تعذّر التحقق من If-Match"
+
+#: code:models/sys_privacy.py
+#, python-brace-format
+msgid "{record} records hold no personal data to export."
+msgstr "لا تحتوي سجلات {record} على بيانات شخصية لتصديرها."
+
+#: code:orm/models.py
+#, python-brace-format
+msgid "{record}: {field} {target!r} belongs to {company_id}, not to {company}."
+msgstr "{record}: {field} {target!r} يخص {company_id} وليس {company}."
+
+#: code:models/org_schedule.py
+#, python-brace-format
+msgid "{schedule}: unknown timezone {tz!r}."
+msgstr "{schedule}: منطقة زمنية غير معروفة {tz!r}."
+
+#: code:orm/data_exchange.py
+#, python-brace-format
+msgid "{spec}: only relations can be given as /id or /.id."
+msgstr "{spec}: العلاقات وحدها يمكن إدخالها بصيغة /id أو /.id."
+
+#: code:models/sys_defaults.py
+#, python-brace-format
+msgid "{target}: a default must be a record id."
+msgstr "{target}: يجب أن تكون القيمة الافتراضية معرّف سجل."
+
+#: code:orm/client.py
+#, python-brace-format
+msgid "{value} changed this record while you were editing it."
+msgstr "غيّر {value} هذا السجل أثناء تحريرك له."
+
+#: code:models/sys_ui.py
+#, python-brace-format
+msgid "{value} is not for this record."
+msgstr "{value} ليس لهذا السجل."
+
+#: code:models/sys_ui.py
+#, python-brace-format
+msgid "{value} is opened from a record."
+msgstr "{value} يُفتح من سجل."
+
+#: code:http/rest.py
+#, python-brace-format
+msgid "{value} must be an integer"
+msgstr "يجب أن تكون {value} عددًا صحيحًا"
+
+#: code:http/rest.py
+#, python-brace-format
+msgid "{value} must be between 0 and {maximum}"
+msgstr "يجب أن تكون {value} بين 0 و{maximum}"
+
+#: code:orm/fields.py
+#, python-brace-format
+msgid "{value}: at most {size} characters allowed"
+msgstr "{value}: يُسمح بـ {size} حرفًا على الأكثر"
+
+#: code:orm/fields.py
+#, python-brace-format
+msgid "{value}: invalid value {value2!r}"
+msgstr "{value}: قيمة غير صالحة {value2!r}"
+
+#: code:orm/models.py
+#, python-brace-format
+msgid "{value}: these records are the result of a query and cannot be changed."
+msgstr "{value}: هذه السجلات نتيجة استعلام ولا يمكن تغييرها."
+
+#: code:models/org_schedule.py
+#, python-brace-format
+msgid "{value}: {exc}"
+msgstr "{value}: {exc}"
+
+#: code:models/sys_backup.py
+#, python-brace-format
+msgid "{when}: failed"
+msgstr "{when}: فشل"
+

@@ -9,6 +9,7 @@ from typing import Any
 from starlette.datastructures import UploadFile
 from starlette.responses import Response
 
+from modora import _
 from modora.http import BadRequest, Controller, request, route
 from modora.http.content import attachment_response, field_response, upload_files
 
@@ -43,16 +44,16 @@ class Content(Controller):
         ``res_id`` to attach them to a record. Returns the attachments created."""
         form = request.form
         if form is None:
-            raise BadRequest("send the files as multipart/form-data")
+            raise BadRequest(_("send the files as multipart/form-data"))
         files = [v for v in form.getlist("file") if isinstance(v, UploadFile)]
         if not files:
-            raise BadRequest("no file uploaded (use the 'file' field)")
+            raise BadRequest(_("no file uploaded (use the 'file' field)"))
         res_model = form.get("res_model")
         raw_id = form.get("res_id")
         try:
             res_id = int(raw_id) if isinstance(raw_id, str) and raw_id else None
         except ValueError:
-            raise BadRequest("res_id must be an integer") from None
+            raise BadRequest(_("res_id must be an integer")) from None
         return upload_files(
             request, files, res_model if isinstance(res_model, str) else None, res_id
         )

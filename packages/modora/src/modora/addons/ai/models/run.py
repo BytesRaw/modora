@@ -9,7 +9,7 @@ from typing import Any
 
 import sqlalchemy as sa
 
-from modora import ui, view
+from modora import _, ui, view
 from modora.ai import Usage
 from modora.exceptions import UserError
 from modora.orm import api, fields, models
@@ -212,7 +212,7 @@ class AiBudget(models.Model):
     def _check_limits(self) -> None:
         for budget in self:
             if (budget.max_tokens or 0) < 0 or (budget.max_cost or 0) < 0:
-                raise UserError("Budget limits cannot be negative.")
+                raise UserError(_("Budget limits cannot be negative."))
 
     # ------------------------------------------------------------ checking
     @api.model
@@ -242,8 +242,13 @@ class AiBudget(models.Model):
                     and tokens >= budget.max_tokens else f"${cost:,.2f} of ${budget.max_cost:,.2f}")  # fmt: skip
             whose = "Your" if budget.user_id else f"{env.company.name}'s"
             raise UserError(
-                f"{whose} AI budget for {period} is used up ({used}). Ask an AI manager to "
-                f"raise it, or try again {'tomorrow' if budget.period == 'day' else 'next month'}."
+                _(
+                    "{whose} AI budget for {period} is used up ({used}). Ask an AI manager to raise it, or try again {period2}.",
+                    whose=whose,
+                    period=period,
+                    used=used,
+                    period2="tomorrow" if budget.period == "day" else "next month",
+                )
             )
 
     @api.model

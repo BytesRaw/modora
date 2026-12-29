@@ -27,6 +27,7 @@ from modora.exceptions import AccessError
 from modora.http.errors import BadRequest, NotFound, describe
 from modora.http.responses import RawJSON, dumps
 from modora.orm import api
+from modora.tools.i18n import _
 
 __all__ = ["RpcCall", "call_many", "call_method", "checked_context", "parse_call", "parse_calls"]
 
@@ -69,7 +70,7 @@ def _decode(body: bytes, type_: Any) -> Any:
     try:
         return msgspec.json.decode(body or b"{}", type=type_)
     except msgspec.DecodeError as exc:
-        raise BadRequest(f"invalid RPC body: {exc}") from None
+        raise BadRequest(_("invalid RPC body: {exc}", exc=exc)) from None
 
 
 def parse_call(body: bytes) -> RpcCall:
@@ -81,7 +82,7 @@ def parse_calls(body: bytes) -> list[NamedCall]:
     """Validate the body of several calls; raises :class:`BadRequest`."""
     calls = _decode(body, RpcCalls).calls
     if len(calls) > MAX_CALLS:
-        raise BadRequest(f"at most {MAX_CALLS} calls in one request")
+        raise BadRequest(_("at most {MAX_CALLS} calls in one request", MAX_CALLS=MAX_CALLS))
     return calls
 
 
@@ -102,9 +103,9 @@ def checked_context(env: Any, context: Mapping[str, Any] | None) -> dict[str, An
     companies = result.get("allowed_company_ids")
     if companies is not None:
         if not isinstance(companies, list) or not all(type(c) is int for c in companies):
-            raise BadRequest("allowed_company_ids must be a list of company ids")
+            raise BadRequest(_("allowed_company_ids must be a list of company ids"))
         if not env.su and not env["auth.user"]._companies_of(env.uid).issuperset(companies):
-            raise AccessError("You are not allowed to access these companies.")
+            raise AccessError(_("You are not allowed to access these companies."))
     return result
 
 
@@ -136,7 +137,9 @@ def call_method(
     try:
         bound = inspect.signature(function).bind(records, *args, **kwargs)
     except TypeError as exc:
-        raise BadRequest(f"{model}.{method}: {exc}") from None
+        raise BadRequest(
+            _("{model}.{method}: {exc}", model=model, method=method, exc=exc)
+        ) from None
     try:
         if method == "search_read":
             from modora.orm.json_read import search_read_json
@@ -163,7 +166,13 @@ def call_many(
         try:
             function = resolve_method(env, call.model, call.method)
             if not only_reads(function, call.method):
-                raise BadRequest(f"{call.model}.{call.method} may write: call it on its own")
+                raise BadRequest(
+                    _(
+                        "{model}.{method} may write: call it on its own",
+                        model=call.model,
+                        method=call.method,
+                    )
+                )
             if check is not None:
                 check(call.model, call.method, function)
             result = call_method(

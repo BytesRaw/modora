@@ -2,6 +2,7 @@
 /** Widgets of Many2one and Many2many fields, on the component library. The lines of One2many
  * fields open in forms and boards: their widget is with the views (`@modora/views`). */
 
+import { t } from "@modora/i18n";
 import { call } from "@modora/core";
 import {
   Avatar,
@@ -59,7 +60,7 @@ function useExtras(
     if (typed && !noCreate && !attrs.options?.no_quick_create && !exact) {
       extras.push({
         key: "create",
-        label: `Create "${typed}"`,
+        label: t("Create \"{typed}\"", { typed }),
         icon: PlusIcon,
         onSelect: async () => {
           const [id, name] = await call<Pair>(model, "name_create", { args: [typed], context });
@@ -70,7 +71,7 @@ function useExtras(
     if (services && !noCreate) {
       extras.push({
         key: "create-edit",
-        label: typed ? `Create and edit "${typed}"…` : "Create and edit…",
+        label: typed ? t("Create and edit \"{typed}\"…", { typed }) : t("Create and edit…"),
         icon: PencilIcon,
         onSelect: async () => {
           const created = await services.editRecord(model, null, { name: typed, title: `New: ${label}`, context });
@@ -81,7 +82,7 @@ function useExtras(
     if (services && matches.length >= LIMIT) {
       extras.push({
         key: "search",
-        label: "Search more…",
+        label: t("Search more…"),
         icon: SearchIcon,
         onSelect: async () => {
           const picked = await services.searchRecords(model, {
@@ -149,7 +150,7 @@ export function Many2oneField(props: FieldProps) {
         canOpen ? (
           <IconButton
             icon={ExternalIcon}
-            label={`Open ${text}`}
+            label={t("Open {text}", { text })}
             className="md-combobox-open"
             onClick={async () => {
               // edited in a dialog, so the edits of this form stay

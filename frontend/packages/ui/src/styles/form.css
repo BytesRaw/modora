@@ -45,14 +45,14 @@
 /* the pager: the record's place among those the form was opened from */
 .md-form-pager {
   flex: none;
-  margin-left: auto;
+  margin-inline-start: auto;
   padding: 4px;
 }
 .md-form-status + .md-form-pager {
-  margin-left: 0;
+  margin-inline-start: 0;
 }
 .md-form-pager-count {
-  padding: 0 8px 0 12px;
+  padding-block: 0; padding-inline: 12px 8px;
   color: var(--md-muted);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
@@ -77,7 +77,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  margin-left: auto;
+  margin-inline-start: auto;
 }
 .md-form-header {
   display: flex;
@@ -251,7 +251,7 @@
   background: none;
   color: inherit;
   font: inherit;
-  text-align: left;
+  text-align: start;
   cursor: pointer;
 }
 .md-field-options button.md-dropmenu-item:hover,
@@ -287,17 +287,17 @@
   transform: translateX(-50%);
   gap: 6px;
   max-width: calc(100% - 24px);
-  padding: 4px 4px 4px 18px;
+  padding-block: 4px; padding-inline: 18px 4px;
   animation: md-bar-in var(--md-duration) var(--md-ease-spring);
 }
 .md-save-text {
-  margin-right: 6px;
+  margin-inline-end: 6px;
   font-weight: 650;
   white-space: nowrap;
 }
 @media (min-width: 1240px) {
   .md-app[data-ora] .md-save-bar {
-    left: calc(50% - (var(--md-ora-w) + 24px) / 2);
+    left: calc(50% - (var(--md-ora-w) + 24px) / 2 * var(--md-dir));
   }
 }
 
@@ -327,7 +327,7 @@
   position: sticky;
   z-index: 6;
   top: 0;
-  padding: 4px 4px 4px 18px;
+  padding-block: 4px; padding-inline: 18px 4px;
 }
 .md-settings .md-sheet > div + div {
   margin-top: 12px;
@@ -437,7 +437,7 @@
   background: none;
   color: var(--md-accent-text, var(--md-accent));
   font: inherit;
-  text-align: left;
+  text-align: start;
   overflow-wrap: anywhere;
   cursor: pointer;
 }
@@ -477,8 +477,8 @@
 }
 .md-codearea-lines {
   color: var(--md-subtle);
-  text-align: right;
-  border-right: 1px solid var(--md-border);
+  text-align: end;
+  border-inline-end: 1px solid var(--md-border);
   user-select: none;
 }
 .md-codearea .md-codearea-text {
@@ -535,8 +535,8 @@
 }
 .md-script-change th,
 .md-script-change td {
-  padding: 4px 16px 4px 0;
-  text-align: left;
+  padding-block: 4px; padding-inline: 0 16px;
+  text-align: start;
   vertical-align: top;
   font-weight: 400;
   overflow-wrap: anywhere;

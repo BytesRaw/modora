@@ -1,0 +1,1176 @@
+# Translations of the mail module (ar).
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: mail VERSION\n"
+"Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
+"Language: ar\n"
+"Plural-Forms: nplurals=6; plural=(n == 0 ? 0 : n == 1 ? 1 : n == 2 ? 2 : n % 100 >= 3 && n % 100 "
+"<= 10 ? 3 : n % 100 >= 11 && n % 100 <= 99 ? 4 : 5);\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Generated-By: Babel 2.19.0\n"
+
+#: code:models/inbox.py
+msgid "1 new notification"
+msgstr "إشعار جديد واحد"
+
+#: field:mail.cadence.step.assignee
+msgid "A given user"
+msgstr "مستخدم محدد"
+
+#: field:mail.cadence.step.assignee
+msgid "A user field of the record"
+msgstr "حقل مستخدم في السجل"
+
+#: field:mail.activity.kind.active field:mail.cadence.active field:mail.route.active
+#: field:mail.template.active
+msgid "Active"
+msgstr "مفعّل"
+
+#: model:sys.action,name:mail.action_activities model:sys.menu,name:mail.menu_activities
+msgid "Activities"
+msgstr "الأنشطة"
+
+#: code:models/device.py
+msgid "Activities given to you or due"
+msgstr "الأنشطة المسندة إليك أو المستحقة"
+
+#: field:contact.contact.activity_user_ids field:mail.thread.activity_user_ids
+msgid "Activities of"
+msgstr "أنشطة"
+
+#: view:mail.contact_search_mail
+msgid "Activities today"
+msgstr "أنشطة اليوم"
+
+#: field:mail.cadence.step.kind_id field:mail.inbox.activity_id
+msgid "Activity"
+msgstr "نشاط"
+
+#: field:mail.inbox.kind
+msgid "Activity due"
+msgstr "نشاط مستحق"
+
+#: field:sys.automation_action.activity_kind_id
+msgid "Activity kind"
+msgstr "نوع النشاط"
+
+#: code:models/thread.py
+#, python-brace-format
+msgid "Activity kind {kind} not found."
+msgstr "نوع النشاط {kind} غير موجود."
+
+#: model:sys.action,name:mail.action_activity_kinds model:sys.menu,name:mail.menu_activity_kinds
+msgid "Activity kinds"
+msgstr "أنواع الأنشطة"
+
+#: field:contact.contact.activity_state field:mail.thread.activity_state
+msgid "Activity state"
+msgstr "حالة النشاط"
+
+#: field:sys.automation_action.activity_summary
+msgid "Activity summary"
+msgstr "ملخص النشاط"
+
+#: field:mail.inbox.url field:mail.route.address
+msgid "Address"
+msgstr "العنوان"
+
+#: field:mail.template.email_to
+msgid "Addresses (a template), comma-separated."
+msgstr "عناوين (قالب)، تفصل بينها فواصل."
+
+#: field:mail.cadence.step.delay_count
+msgid "After the cadence starts (first step) or after the previous step is done."
+msgstr "بعد بدء السلسلة (الخطوة الأولى) أو بعد إتمام الخطوة السابقة."
+
+#: code:models/inbox.py
+msgid "An activity is due"
+msgstr "حان موعد نشاط"
+
+#: code:models/automation.py code:models/thread.py
+msgid "An activity needs a summary or a kind."
+msgstr "يحتاج النشاط إلى ملخص أو نوع."
+
+#: field:mail.inbox.body
+msgid "An excerpt of the message, sanitized."
+msgstr "مقتطف من الرسالة بعد تنقيته."
+
+#: code:models/route.py
+msgid "Another route has this address."
+msgstr "لمسار آخر هذا العنوان."
+
+#: field:mail.activity.user_id field:sys.automation_action.activity_user_id
+msgid "Assigned to"
+msgstr "مُسند إلى"
+
+#: field:mail.cadence.step.assignee
+msgid "Assignee"
+msgstr "المُسند إليه"
+
+#: field:mail.cadence.step.assignee_field
+msgid "Assignee field"
+msgstr "حقل المُسند إليه"
+
+#: field:mail.inbox.kind
+msgid "Assignment"
+msgstr "إسناد"
+
+#: field:mail.message.attachment_ids view:mail.message_form
+msgid "Attachments"
+msgstr "المرفقات"
+
+#: field:mail.device.auth
+msgid "Auth"
+msgstr "المصادقة"
+
+#: field:mail.message.author_id
+msgid "Author"
+msgstr "المؤلف"
+
+#: code:models/backup.py
+msgid "Backup"
+msgstr "نسخة احتياطية"
+
+#: field:mail.inbox.body field:mail.message.body field:mail.template.body_html view:mail.message_form
+#: view:mail.template_form
+msgid "Body"
+msgstr "النص"
+
+#: field:mail.activity.kind.delay_unit field:mail.cadence.step.delay_unit
+msgid "Business hours"
+msgstr "ساعات عمل"
+
+#: field:auth.user.notify_by
+msgid "By email"
+msgstr "بالبريد الإلكتروني"
+
+#: field:mail.activity.cadence_id field:mail.cadence.step.cadence_id
+#: field:sys.automation_action.cadence_id
+msgid "Cadence"
+msgstr "سلسلة المتابعة"
+
+#: code:models/thread.py
+#, python-brace-format
+msgid "Cadence finished: {name}"
+msgstr "انتهى تسلسل المتابعة: {name}"
+
+#: field:mail.activity.cadence_starter_id
+msgid "Cadence started by"
+msgstr "بدأ سلسلة المتابعة"
+
+#: code:models/thread.py
+#, python-brace-format
+msgid "Cadence started: {name}"
+msgstr "بدأ تسلسل المتابعة: {name}"
+
+#: field:mail.activity.cadence_step_id
+msgid "Cadence step"
+msgstr "خطوة متابعة"
+
+#: code:models/cadence.py
+#, python-brace-format
+msgid "Cadence step {step}: choose the user."
+msgstr "خطوة المتابعة {step}: اختر المستخدم."
+
+#: code:models/cadence.py
+#, python-brace-format
+msgid "Cadence step {step}: {assignee_field!r} is not a user field of the cadence's model."
+msgstr "خطوة المتابعة {step}: {assignee_field!r} ليس حقل مستخدم في نموذج السلسلة."
+
+#: code:models/thread.py
+#, python-brace-format
+msgid "Cadence stopped: {name}"
+msgstr "توقف تسلسل المتابعة: {name}"
+
+#: code:models/thread.py
+#, python-brace-format
+msgid "Cadence stopped: {name} (the record no longer matches it)"
+msgstr "توقف تسلسل المتابعة: {name} (لم يعد السجل مطابقًا له)"
+
+#: code:models/cadence.py
+#, python-brace-format
+msgid "Cadence {cadence} not found."
+msgstr "سلسلة المتابعة {cadence} غير موجودة."
+
+#: code:models/cadence.py
+#, python-brace-format
+msgid "Cadence {cadence}: invalid domain ({exc})."
+msgstr "سلسلة المتابعة {cadence}: نطاق غير صالح ({exc})."
+
+#: code:models/cadence.py
+#, python-brace-format
+msgid "Cadence {cadence}: unknown model {model!r}."
+msgstr "سلسلة المتابعة {cadence}: نموذج غير معروف {model!r}."
+
+#: code:models/cadence.py
+#, python-brace-format
+msgid "Cadence {cadence}: {model} records have no activities (the model does not inherit mail.thread)."
+msgstr "سلسلة المتابعة {cadence}: ليست لسجلات {model} أنشطة (النموذج لا يرث mail.thread)."
+
+#: code:models/thread.py
+#, python-brace-format
+msgid "Cadence {found} has no steps."
+msgstr "ليست لسلسلة المتابعة {found} خطوات."
+
+#: code:models/thread.py
+#, python-brace-format
+msgid "Cadence {found} runs on {model} records."
+msgstr "تعمل سلسلة المتابعة {found} على سجلات {model}."
+
+#: model:sys.action,name:mail.action_cadences model:sys.menu,name:mail.menu_cadences
+msgid "Cadences"
+msgstr "سلاسل المتابعة"
+
+#: field:mail.activity.category field:mail.activity.kind.category
+#: model:mail.activity.kind,name:mail.kind_call model:mail.activity.kind,summary:mail.kind_call
+msgid "Call"
+msgstr "اتصال"
+
+#: field:mail.activity.category field:mail.activity.kind.category
+msgid "Category"
+msgstr "الفئة"
+
+#: field:mail.message.change_ids
+msgid "Changes"
+msgstr "التغييرات"
+
+#: code:models/automation.py
+#, python-brace-format
+msgid "Choose a cadence of {model_name} records."
+msgstr "اختر سلسلة متابعة لسجلات {model_name}."
+
+#: code:models/thread.py
+msgid "Choose a file first."
+msgstr "اختر ملفًا أولًا."
+
+#: code:models/automation.py
+#, python-brace-format
+msgid "Choose an email template of {model_name} records."
+msgstr "اختر قالب بريد لسجلات {model_name}."
+
+#: field:auth.user.contact_id field:mail.follower.contact_id
+msgid "Contact"
+msgstr "جهة الاتصال"
+
+#: field:mail.route.user_id
+msgid "Creates the records, and is their user when the model has a user_id field."
+msgstr "ينشئ السجلات، ويكون مستخدمها عندما يحتوي النموذج على حقل user_id."
+
+#: field:auth.user.notify_by
+msgid "Daily digest"
+msgstr "ملخص يومي"
+
+#: field:mail.inbox.date field:mail.message.date
+msgid "Date"
+msgstr "التاريخ"
+
+#: field:mail.activity.kind.delay_unit field:mail.cadence.step.delay_unit
+msgid "Days"
+msgstr "أيام"
+
+#: field:sys.settings.mail_default_from
+msgid "Default sender"
+msgstr "المرسل الافتراضي"
+
+#: field:mail.activity.kind.summary
+msgid "Default summary"
+msgstr "الملخص الافتراضي"
+
+#: field:sys.settings.mail_smtp_port
+msgid "Default: 25, 587 with STARTTLS, 465 with SSL/TLS."
+msgstr "الافتراضي: 25، أو 587 مع STARTTLS، أو 465 مع SSL/TLS."
+
+#: field:sys.settings.mail_imap_port
+msgid "Default: 993 with SSL/TLS, else 143."
+msgstr "الافتراضي: 993 مع SSL/TLS، وإلا 143."
+
+#: field:sys.settings.mail_imap_folder
+msgid "Default: INBOX."
+msgstr "الافتراضي: INBOX."
+
+#: field:mail.route.defaults
+msgid "Defaults"
+msgstr "القيم الافتراضية"
+
+#: field:mail.message.deleted_date
+msgid "Deleted"
+msgstr "حُذف"
+
+#: field:mail.cadence.description view:mail.cadence_form
+msgid "Description"
+msgstr "الوصف"
+
+#: field:sys.settings.mail_transport
+msgid "Do not send"
+msgstr "عدم الإرسال"
+
+#: field:mail.cadence.domain
+msgid "Domain"
+msgstr "النطاق"
+
+#: code:models/activity.py
+#, python-brace-format
+msgid "Done: {summary}"
+msgstr "أُنجز: {summary}"
+
+#: field:mail.activity.kind.delay_count field:mail.cadence.step.delay_count
+msgid "Due after"
+msgstr "الاستحقاق بعد"
+
+#: field:mail.activity.date_deadline
+msgid "Due date"
+msgstr "تاريخ الاستحقاق"
+
+#: field:sys.automation_action.activity_days
+msgid "Due in (days)"
+msgstr "الاستحقاق خلال (أيام)"
+
+#: field:mail.activity.due_notified
+msgid "Due notice sent"
+msgstr "أُرسل تنبيه الاستحقاق"
+
+#: code:models/activity.py
+#, python-brace-format
+msgid "Due: {summary}"
+msgstr "مستحق: {summary}"
+
+#: field:mail.activity.category field:mail.activity.kind.category field:mail.message.email_state
+#: field:mail.message.message_type model:mail.activity.kind,name:mail.kind_email
+#: model:sys.menu,name:mail.menu_email view:mail.settings_form_mail
+msgid "Email"
+msgstr "البريد الإلكتروني"
+
+#: field:contact.contact.email_bounced
+msgid "Email bounced"
+msgstr "ارتد البريد"
+
+#: field:mail.message.email_error
+msgid "Email error"
+msgstr "خطأ البريد"
+
+#: field:mail.message.email_from
+msgid "Email from"
+msgstr "البريد من"
+
+#: model:sys.action,name:mail.action_routes
+msgid "Email routes"
+msgstr "مسارات البريد"
+
+#: field:mail.inbox.email_state
+msgid "Email state"
+msgstr "حالة البريد"
+
+#: field:sys.automation_action.template_id
+msgid "Email template"
+msgstr "قالب البريد"
+
+#: code:models/thread.py
+#, python-brace-format
+msgid "Email template {template} not found."
+msgstr "قالب البريد {template} غير موجود."
+
+#: model:sys.action,name:mail.action_templates
+msgid "Email templates"
+msgstr "قوالب البريد"
+
+#: field:mail.message.email_to
+msgid "Email to"
+msgstr "البريد إلى"
+
+#: code:models/thread.py
+msgid "Emails and changes are part of the record's history and stay."
+msgstr "رسائل البريد والتغييرات جزء من تاريخ السجل وتبقى."
+
+#: code:models/settings.py
+msgid "Emails are not sent: choose how under *Outgoing* first."
+msgstr "لا يُرسل البريد: اختر الطريقة تحت *الصادر* أولًا."
+
+#: code:models/message.py
+msgid "Emails from Modora arrive. There is nothing to do."
+msgstr "رسائل Modora تصل. لا يلزم فعل شيء."
+
+#: field:sys.automation_action.activity_days
+msgid "Empty: from the activity kind."
+msgstr "فارغ: من نوع النشاط."
+
+#: field:mail.cadence.step.summary
+msgid "Empty: the activity kind's summary."
+msgstr "فارغ: ملخص نوع النشاط."
+
+#: field:sys.automation_action.activity_user_id
+msgid "Empty: the administrator."
+msgstr "فارغ: المسؤول."
+
+#: field:mail.device.endpoint
+msgid "Endpoint"
+msgstr "نقطة الوصول"
+
+#: view:mail.message_form
+msgid "Error"
+msgstr "الخطأ"
+
+#: field:mail.template.report
+msgid "External id of a report attached as PDF."
+msgstr "المعرّف الخارجي لتقرير يُرفق بصيغة PDF."
+
+#: field:mail.message.email_state view:mail.message_search
+msgid "Failed"
+msgstr "فشل"
+
+#: field:mail.message.change.field_name
+msgid "Field"
+msgstr "الحقل"
+
+#: field:sys.settings.mail_transport
+msgid "Files in the data folder"
+msgstr "ملفات في مجلد البيانات"
+
+#: model:mail.activity.kind,name:mail.kind_follow_up
+#: model:mail.activity.kind,summary:mail.kind_follow_up
+msgid "Follow up"
+msgstr "متابعة"
+
+#: field:mail.inbox.author_id field:mail.template.email_from
+msgid "From"
+msgstr "من"
+
+#: field:auth.user.push_text
+msgid "How much a notification says on the user's devices."
+msgstr "مقدار ما يقوله التنبيه على أجهزة المستخدم."
+
+#: field:auth.user.notify_by
+msgid "How the user hears about new inbox items."
+msgstr "كيف يعلم المستخدم بالجديد في الوارد."
+
+#: field:sys.settings.mail_imap_encryption
+msgid "IMAP encryption"
+msgstr "تشفير IMAP"
+
+#: field:sys.settings.mail_imap_folder
+msgid "IMAP folder"
+msgstr "مجلد IMAP"
+
+#: field:sys.settings.mail_imap_password
+msgid "IMAP password"
+msgstr "كلمة مرور IMAP"
+
+#: field:sys.settings.mail_imap_port
+msgid "IMAP port"
+msgstr "منفذ IMAP"
+
+#: field:sys.settings.mail_imap_host
+msgid "IMAP server"
+msgstr "خادم IMAP"
+
+#: field:sys.settings.mail_imap_user
+msgid "IMAP user"
+msgstr "مستخدم IMAP"
+
+#: field:mail.activity.kind.icon
+msgid "Icon"
+msgstr "الأيقونة"
+
+#: field:mail.activity.kind.icon
+msgid "Icon name shown with the activity (e.g. phone, mail, users)."
+msgstr "اسم الأيقونة الظاهرة مع النشاط (مثل phone أو mail أو users)."
+
+#: field:auth.user.notify_by
+msgid "In the app"
+msgstr "في التطبيق"
+
+#: field:sys.settings.mail_inbound_secret
+msgid "Inbound signing key"
+msgstr "مفتاح توقيع الوارد"
+
+#: view:mail.settings_form_mail
+msgid "Incoming"
+msgstr "الوارد"
+
+#: field:sys.settings.mail_inbound_domain
+msgid "Incoming domain"
+msgstr "نطاق البريد الوارد"
+
+#: field:sys.automation_action.message_type
+msgid "Internal note"
+msgstr "ملاحظة داخلية"
+
+#: field:mail.activity.kind_id field:mail.inbox.kind
+msgid "Kind"
+msgstr "النوع"
+
+#: field:auth.user.push_off
+msgid "Kinds of notifications the user's devices are not told of."
+msgstr "أنواع التنبيهات التي لا تُبلَّغ بها أجهزة المستخدم."
+
+#: field:auth.user.digest_date
+msgid "Last digest"
+msgstr "آخر ملخص"
+
+#: field:mail.device.last_sent
+msgid "Last sent"
+msgstr "آخر إرسال"
+
+#: view:mail.contact_search_mail
+msgid "Late activities"
+msgstr "الأنشطة المتأخرة"
+
+#: field:mail.template.recipient_field
+msgid "Many2one or x2many field of the record holding the contacts to email, e.g. customer_id."
+msgstr "حقل Many2one أو x2many في السجل يحمل جهات الاتصال المراد مراسلتها، مثل customer_id."
+
+#: view:mail.activity_form
+msgid "Mark done"
+msgstr "وضع علامة تم"
+
+#: field:mail.activity.category field:mail.activity.kind.category
+#: model:mail.activity.kind,name:mail.kind_meeting model:mail.activity.kind,summary:mail.kind_meeting
+msgid "Meeting"
+msgstr "اجتماع"
+
+#: field:mail.inbox.kind
+msgid "Mention"
+msgstr "إشارة"
+
+#: code:models/device.py
+msgid "Mentions"
+msgstr "الإشارات"
+
+#: field:mail.inbox.kind field:mail.inbox.message_id field:mail.message.change.message_id
+#: field:mail.message.message_type field:sys.automation_action.body
+msgid "Message"
+msgstr "الرسالة"
+
+#: field:sys.automation_action.message_type
+msgid "Message to followers"
+msgstr "رسالة إلى المتابعين"
+
+#: field:mail.message.message_type field:sys.automation_action.message_type
+msgid "Message type"
+msgstr "نوع الرسالة"
+
+#: field:mail.message.message_id
+msgid "Message-ID"
+msgstr "Message-ID"
+
+#: model:sys.action,name:mail.action_messages model:sys.menu,name:mail.menu_messages
+msgid "Messages"
+msgstr "الرسائل"
+
+#: field:mail.inbox.kind
+msgid "Missed call"
+msgstr "مكالمة فائتة"
+
+#: code:controllers/inbound.py
+msgid "Missing or invalid signature"
+msgstr "التوقيع ناقص أو غير صالح"
+
+#: field:mail.activity.res_model field:mail.cadence.model field:mail.follower.res_model
+#: field:mail.inbox.res_model field:mail.message.change.res_model field:mail.message.res_model
+#: field:mail.route.model field:mail.template.model
+msgid "Model"
+msgstr "النموذج"
+
+#: field:mail.route.model
+msgid "Model of the records created, e.g. crm.deal."
+msgstr "نموذج السجلات المنشأة، مثل crm.deal."
+
+#: field:mail.template.model
+msgid "Model of the records the template is sent for."
+msgstr "نموذج السجلات التي يُرسل لها القالب."
+
+#: field:mail.cadence.model
+msgid "Model of the records, e.g. crm.deal."
+msgstr "نموذج السجلات، مثل crm.deal."
+
+#: field:mail.message.email_to
+msgid "More recipient addresses, comma-separated."
+msgstr "عناوين مستلمين آخرين، تفصل بينها فواصل."
+
+#: view:mail.activity_search view:mail.contact_search_mail
+msgid "My activities"
+msgstr "أنشطتي"
+
+#: field:mail.activity.kind.name field:mail.cadence.name field:mail.device.name field:mail.route.name
+#: field:mail.template.name
+msgid "Name"
+msgstr "الاسم"
+
+#: field:sys.settings.mail_imap_password field:sys.settings.mail_smtp_password
+msgid "Never shown again once saved; leave empty to keep the current one."
+msgstr "لا تظهر مرة أخرى بعد حفظها؛ اتركها فارغة للإبقاء على الحالية."
+
+#: field:mail.message.change.new_float
+msgid "New amount"
+msgstr "المبلغ الجديد"
+
+#: field:mail.message.change.new_datetime
+msgid "New date"
+msgstr "التاريخ الجديد"
+
+#: field:mail.message.change.new_integer
+msgid "New number"
+msgstr "رقم جديد"
+
+#: field:mail.message.change.new_char
+msgid "New text"
+msgstr "النص الجديد"
+
+#: field:contact.contact.activity_date field:mail.thread.activity_date
+msgid "Next activity"
+msgstr "النشاط التالي"
+
+#: field:auth.user.quiet_from
+msgid ""
+"No banners from this hour of the user's day (18.5: half past six in the evening); the inbox fills"
+" as usual."
+msgstr "لا لافتات من هذه الساعة في يوم المستخدم (18.5: السادسة والنصف مساءً)؛ ويمتلئ الوارد كالمعتاد."
+
+#: field:sys.settings.mail_imap_encryption field:sys.settings.mail_smtp_encryption
+msgid "None"
+msgstr "لا شيء"
+
+#: field:mail.inbox.email_state
+msgid "Not emailed"
+msgstr "لم يُرسل بالبريد"
+
+#: field:auth.user.push_off
+msgid "Not sent to devices"
+msgstr "لا يُرسل إلى الأجهزة"
+
+#: field:mail.activity.note field:mail.cadence.step.note field:mail.message.message_type
+msgid "Note"
+msgstr "ملاحظة"
+
+#: field:mail.message.message_type
+msgid "Notification"
+msgstr "تنبيه"
+
+#: field:auth.user.notify_by
+msgid "Notifications"
+msgstr "التنبيهات"
+
+#: code:models/user.py
+#, python-brace-format
+msgid "Notifications are of the kinds {known}."
+msgstr "أنواع التنبيهات هي {known}."
+
+#: code:models/device.py
+msgid "Notifications reach this device."
+msgstr "تصل الإشعارات إلى هذا الجهاز."
+
+#: field:contact.contact.activity_state field:mail.thread.activity_state
+msgid "Of the next activity: late, for today or planned."
+msgstr "للنشاط التالي: متأخر أو لليوم أو مخطط له."
+
+#: field:mail.activity.kind.next_kind_id
+msgid "Offered as the next activity once one is done."
+msgstr "يُعرض كنشاط تالٍ عند إتمام نشاط."
+
+#: field:mail.message.change.old_float
+msgid "Old amount"
+msgstr "المبلغ القديم"
+
+#: field:mail.message.change.old_datetime
+msgid "Old date"
+msgstr "التاريخ القديم"
+
+#: field:mail.message.change.old_integer
+msgid "Old number"
+msgstr "الرقم القديم"
+
+#: field:mail.message.change.old_char
+msgid "Old text"
+msgstr "النص القديم"
+
+#: field:auth.user.push_text
+msgid "On devices"
+msgstr "على الأجهزة"
+
+#: code:models/device.py
+msgid "Only a browser that is signed in can be told of news."
+msgstr "لا يمكن إبلاغ إلا متصفح مسجَّل الدخول بالجديد."
+
+#: code:models/settings.py
+msgid "Only administrators send test emails."
+msgstr "يرسل المسؤولون وحدهم رسائل الاختبار."
+
+#: code:models/thread.py
+msgid "Only files you uploaded can be added."
+msgstr "يمكن إضافة الملفات التي رفعتها أنت فقط."
+
+#: code:models/thread.py
+msgid "Only its author, or an administrator, can delete a message."
+msgstr "لا يحق حذف الرسالة إلا لكاتبها أو للمسؤول."
+
+#: field:auth.user.push_text
+msgid "Only that there is something"
+msgstr "وجود شيء جديد فقط"
+
+#: code:models/activity.py
+msgid "Only the assignee or the author may delete an activity."
+msgstr "لا يحق حذف النشاط إلا للمُسند إليه أو لمنشئه."
+
+#: field:auth.user.push_text
+msgid "Only who"
+msgstr "من فقط"
+
+#: code:models/thread.py
+msgid "Only who added a file, or an administrator, can delete it."
+msgstr "لا يحق حذف الملف إلا لمن أضافه أو للمسؤول."
+
+#: field:mail.message.email_state view:mail.message_search view:mail.settings_form_mail
+msgid "Outgoing"
+msgstr "الصادر"
+
+#: field:contact.contact.activity_state field:mail.activity.state field:mail.thread.activity_state
+msgid "Overdue"
+msgstr "متأخر"
+
+#: field:mail.route.user_id
+msgid "Owner"
+msgstr "المالك"
+
+#: field:mail.device.p256dh
+msgid "P256dh"
+msgstr "P256dh"
+
+#: field:contact.contact.activity_state field:mail.activity.state field:mail.thread.activity_state
+msgid "Planned"
+msgstr "مخطط له"
+
+#: code:models/thread.py
+msgid "Post a comment or a note."
+msgstr "انشر تعليقًا أو ملاحظة."
+
+#: field:auth.user.quiet_from
+msgid "Quiet from"
+msgstr "الهدوء من"
+
+#: code:models/user.py
+msgid "Quiet hours are between 0:00 and 24:00."
+msgstr "تقع ساعات الهدوء بين 0:00 و24:00."
+
+#: field:auth.user.quiet_to
+msgid "Quiet until"
+msgstr "الهدوء حتى"
+
+#: field:mail.inbox.is_read
+msgid "Read"
+msgstr "قراءة"
+
+#: field:mail.template.recipient_field
+msgid "Recipient field"
+msgstr "حقل المستلم"
+
+#: field:mail.message.recipient_ids view:mail.message_form
+msgid "Recipients"
+msgstr "المستلمون"
+
+#: field:mail.activity.res_id field:mail.follower.res_id field:mail.inbox.res_id
+#: field:mail.message.change.res_id field:mail.message.res_id
+msgid "Record"
+msgstr "السجل"
+
+#: field:mail.inbox.record_name field:mail.message.record_name
+msgid "Record name"
+msgstr "اسم السجل"
+
+#: field:mail.cadence.domain
+msgid "Records stay in the cadence while they match this domain, e.g. [('stage_id.kind', '=', 'open')]."
+msgstr "تبقى السجلات في السلسلة ما دامت تطابق هذا النطاق، مثل [('stage_id.kind', '=', 'open')]."
+
+#: field:mail.inbox.kind
+msgid "Reminder"
+msgstr "تذكير"
+
+#: field:sys.settings.mail_reply_alias
+msgid "Reply alias"
+msgstr "اسم الردود"
+
+#: field:mail.template.report
+msgid "Report"
+msgstr "تقرير"
+
+#: code:models/route.py
+#, python-brace-format
+msgid "Route {address}: invalid defaults ({exc})."
+msgstr "المسار {address}: قيم افتراضية غير صالحة ({exc})."
+
+#: code:models/route.py
+#, python-brace-format
+msgid "Route {address}: unknown model {model!r}."
+msgstr "المسار {address}: نموذج غير معروف {model!r}."
+
+#: code:models/route.py
+#, python-brace-format
+msgid "Route {address}: {model} records have no messages (the model does not inherit mail.thread)."
+msgstr "المسار {address}: ليست لسجلات {model} رسائل (النموذج لا يرث mail.thread)."
+
+#: model:sys.menu,name:mail.menu_routes
+msgid "Routes"
+msgstr "المسارات"
+
+#: field:sys.settings.mail_transport
+msgid "SMTP (the default), .eml files in <data_dir>/mail for testing, or nothing."
+msgstr "SMTP (الافتراضي)، أو ملفات .eml في <data_dir>/mail للاختبار، أو لا شيء."
+
+#: field:sys.settings.mail_smtp_encryption
+msgid "SMTP encryption"
+msgstr "تشفير SMTP"
+
+#: field:sys.settings.mail_smtp_password
+msgid "SMTP password"
+msgstr "كلمة مرور SMTP"
+
+#: field:sys.settings.mail_smtp_port
+msgid "SMTP port"
+msgstr "منفذ SMTP"
+
+#: field:sys.settings.mail_smtp_host field:sys.settings.mail_transport
+msgid "SMTP server"
+msgstr "خادم SMTP"
+
+#: field:sys.settings.mail_smtp_user
+msgid "SMTP user"
+msgstr "مستخدم SMTP"
+
+#: field:sys.settings.mail_imap_encryption field:sys.settings.mail_smtp_encryption
+msgid "SSL/TLS"
+msgstr "SSL/TLS"
+
+#: field:sys.settings.mail_imap_encryption field:sys.settings.mail_smtp_encryption
+msgid "STARTTLS"
+msgstr "STARTTLS"
+
+#: view:mail.settings_form_mail
+msgid "Send a test email"
+msgstr "إرسال رسالة اختبار"
+
+#: view:mail.message_form
+msgid "Send again"
+msgstr "إعادة الإرسال"
+
+#: model:mail.activity.kind,summary:mail.kind_email
+msgid "Send an email"
+msgstr "إرسال بريد"
+
+#: field:sys.settings.mail_transport
+msgid "Send email through"
+msgstr "إرسال البريد عبر"
+
+#: code:controllers/inbound.py
+msgid "Send the email as the request body (message/rfc822)"
+msgstr "أرسل البريد في محتوى الطلب (message/rfc822)"
+
+#: field:mail.template.email_from
+msgid "Sender address (a template)."
+msgstr "عنوان المرسل (قالب)."
+
+#: field:mail.message.email_from
+msgid "Sender address (default: the author's, else the system's)."
+msgstr "عنوان المرسل (الافتراضي: عنوان الكاتب، وإلا عنوان النظام)."
+
+#: field:mail.route.follow_sender
+msgid "Sender follows"
+msgstr "المرسل يتابع"
+
+#: field:mail.inbox.email_state field:mail.message.email_state
+msgid "Sent"
+msgstr "أُرسل"
+
+#: code:models/settings.py
+#, python-brace-format
+msgid "Sent to {address} at {when}. If it does not arrive, look in the spam folder."
+msgstr "أُرسلت إلى {address} في {when}. إن لم تصل، فابحث في مجلد الرسائل غير المرغوبة."
+
+#: field:mail.activity.kind.sequence field:mail.cadence.step.sequence
+msgid "Sequence"
+msgstr "التسلسل"
+
+#: field:mail.device.session_id
+msgid "Session"
+msgstr "الجلسة"
+
+#: code:models/inbox.py
+msgid "Someone"
+msgstr "شخص ما"
+
+#: code:models/inbox.py
+msgid "Something begins soon"
+msgstr "شيء ما يبدأ قريبًا"
+
+#: field:mail.activity.state
+msgid "State"
+msgstr "الحالة"
+
+#: field:mail.cadence.step_count field:mail.cadence.step_ids view:mail.cadence_form
+msgid "Steps"
+msgstr "الخطوات"
+
+#: field:mail.message.subject field:mail.template.subject
+msgid "Subject"
+msgstr "صاحب الهوية"
+
+#: field:mail.activity.kind.next_kind_id
+msgid "Suggest next"
+msgstr "اقتراح التالي"
+
+#: field:mail.activity.summary field:mail.cadence.step.summary field:mail.inbox.summary
+msgid "Summary"
+msgstr "الملخص"
+
+#: code:models/template.py
+#, python-brace-format
+msgid "Template {value} is for {model}, not {record}."
+msgstr "القالب {value} مخصص لـ {model} وليس {record}."
+
+#: model:sys.menu,name:mail.menu_templates
+msgid "Templates"
+msgstr "القوالب"
+
+#: field:sys.settings.mail_test_result
+msgid "Test email"
+msgstr "رسالة اختبار"
+
+#: code:models/message.py
+msgid "Test email from Modora"
+msgstr "رسالة تجريبية من Modora"
+
+#: field:sys.settings.mail_default_from
+msgid "The From address of emails whose author has no address."
+msgstr "عنوان المرسل للرسائل التي ليس لكاتبها عنوان."
+
+#: field:mail.route.address
+msgid ""
+"The address emails arrive at: deals@example.com, or only the part before @ to accept it on any "
+"domain."
+msgstr "العنوان الذي يصل إليه البريد: deals@example.com، أو الجزء الذي قبل @ فقط لقبوله على أي نطاق."
+
+#: code:models/backup.py
+#, python-brace-format
+msgid "The backup failed: {error}"
+msgstr "فشل النسخ الاحتياطي: {error}"
+
+#: field:mail.device.name
+msgid "The browser and the system it runs on."
+msgstr "المتصفح والنظام الذي يعمل عليه."
+
+#: code:models/follower.py
+msgid "The contact already follows this record."
+msgstr "تتابع جهة الاتصال هذا السجل بالفعل."
+
+#: field:sys.settings.mail_inbound_domain
+msgid "The domain where replies and routes arrive (e.g. mail.example.com)."
+msgstr "النطاق الذي تصل إليه الردود والمسارات (مثل mail.example.com)."
+
+#: code:transport.py
+msgid "The file mail transport needs a data_dir."
+msgstr "يحتاج نقل البريد إلى ملفات إلى data_dir."
+
+#: field:sys.settings.mail_inbound_secret
+msgid "The key that signs POST /mail/inbound requests."
+msgstr "المفتاح الذي يوقّع طلبات POST /mail/inbound."
+
+#: field:sys.settings.mail_reply_alias
+msgid "The mailbox part of reply addresses (default 'reply')."
+msgstr "جزء صندوق البريد في عناوين الرد (الافتراضي 'reply')."
+
+#: field:auth.user.quiet_to
+msgid "The same hour as the beginning: no quiet hours."
+msgstr "الساعة نفسها كالبداية: لا ساعات هدوء."
+
+#: field:mail.route.follow_sender
+msgid "The sender follows the new record, so replies posted on it reach them."
+msgstr "يتابع المرسل السجل الجديد، فتصله الردود المنشورة عليه."
+
+#: code:models/template.py
+#, python-brace-format
+msgid "The template could not be rendered: {exc}"
+msgstr "تعذّر إعداد القالب: {exc}"
+
+#: field:auth.user.contact_id
+msgid "The user's own contact: records they follow list it."
+msgstr "جهة اتصال المستخدم نفسه: تظهر ضمن متابعي السجلات التي يتابعها."
+
+#: code:models/device.py
+msgid "There is something new for you."
+msgstr "هناك جديد لك."
+
+#: code:models/contact.py
+#, python-brace-format
+msgid "These contacts belong to users ({names}): remove the users first."
+msgstr "جهات الاتصال هذه تخص مستخدمين ({names}): أزل المستخدمين أولًا."
+
+#: code:models/device.py
+#, python-brace-format
+msgid "This browser's subscription cannot be used: {exc}."
+msgstr "لا يمكن استخدام اشتراك هذا المتصفح: {exc}."
+
+#: code:models/device.py
+msgid "This device is not on your list any more."
+msgstr "لم يعد هذا الجهاز في قائمتك."
+
+#: code:models/thread.py
+msgid "This file is no longer here."
+msgstr "لم يعد هذا الملف موجودًا."
+
+#: code:models/attachment.py code:models/thread.py
+msgid "This file was sent by email and stays with its message."
+msgstr "أُرسل هذا الملف بالبريد ويبقى مع رسالته."
+
+#: code:models/thread.py
+msgid "This message is no longer here."
+msgstr "لم تعد هذه الرسالة موجودة."
+
+#: field:mail.template.email_to
+msgid "To"
+msgstr "إلى"
+
+#: field:mail.activity.category field:mail.activity.kind.category
+#: model:mail.activity.kind,name:mail.kind_todo model:mail.activity.kind,summary:mail.kind_todo
+msgid "To do"
+msgstr "للتنفيذ"
+
+#: field:mail.inbox.email_state
+msgid "To send"
+msgstr "للإرسال"
+
+#: field:contact.contact.activity_state field:mail.activity.state field:mail.thread.activity_state
+msgid "Today"
+msgstr "اليوم"
+
+#: field:mail.message.change.field_type
+msgid "Type"
+msgstr "النوع"
+
+#: view:mail.settings_form_mail
+msgid "Unchanged when empty"
+msgstr "لا يتغيّر إن تُرك فارغًا"
+
+#: field:mail.activity.kind.delay_unit field:mail.cadence.step.delay_unit
+msgid "Unit"
+msgstr "الوحدة"
+
+#: code:transport.py
+#, python-brace-format
+msgid "Unknown mail transport {transport!r} (smtp, file or none)."
+msgstr "طريقة نقل بريد غير معروفة {transport!r} (smtp أو file أو none)."
+
+#: field:mail.cadence.step.user_id field:mail.device.user_id field:mail.inbox.user_id
+msgid "User"
+msgstr "المستخدم"
+
+#: field:mail.route.defaults
+#, python-brace-format
+msgid "Values of the new records, e.g. {'kind': 'support'}."
+msgstr "قيم السجلات الجديدة، مثل {'kind': 'support'}."
+
+#: field:mail.inbox.kind
+msgid "Warning"
+msgstr "تحذير"
+
+#: field:contact.contact.activity_summary field:mail.thread.activity_summary
+msgid "What is next"
+msgstr "ما التالي"
+
+#: field:mail.route.name
+msgid "What the address is for."
+msgstr "الغرض من العنوان."
+
+#: field:contact.contact.email_bounced
+msgid "When an email to this address last bounced; cleared when the address changes."
+msgstr "متى ارتدت آخر رسالة إلى هذا العنوان؛ يُمسح عند تغيّر العنوان."
+
+#: field:mail.message.deleted_date
+msgid "When its author took it back: only its place stays."
+msgstr "متى سحبها كاتبها: يبقى مكانها فقط."
+
+#: field:mail.inbox.url
+msgid "Where the web client opens the record."
+msgstr "أين تفتح واجهة الويب السجل."
+
+#: field:auth.user.push_text
+msgid "Who and what"
+msgstr "من وماذا"
+
+#: field:contact.contact.activity_user_ids field:mail.thread.activity_user_ids
+msgid "Who has something to do about the record."
+msgstr "من لديه ما يفعله بشأن السجل."
+
+#: field:mail.cadence.step.assignee
+msgid "Who started the cadence"
+msgstr "من بدأ سلسلة المتابعة"
+
+#: field:mail.cadence.step.assignee_field
+msgid "With 'A user field of the record': the field, e.g. user_id."
+msgstr "مع «حقل مستخدم في السجل»: الحقل، مثل user_id."
+
+#: code:models/automation.py
+msgid "Write the message to post."
+msgstr "اكتب الرسالة المراد نشرها."
+
+#: code:models/settings.py
+#, python-brace-format
+msgid "Written to a file in the data folder at {when}."
+msgstr "كُتبت في ملف داخل مجلد البيانات في {when}."
+
+#: code:models/settings.py
+msgid "Your user has no email address to send it to. Add one first."
+msgstr "ليس لحسابك بريد إلكتروني للإرسال إليه. أضف واحدًا أولًا."
+
+#: field:mail.template.body_html
+msgid "minijinja template of the HTML body."
+msgstr "قالب minijinja لنص HTML."
+
+#: field:mail.template.subject
+msgid "minijinja template, e.g. Order {{ object.name }}"
+msgstr "قالب minijinja، مثل Order {{ object.name }}"
+
+#: code:models/inbox.py
+#, python-brace-format
+msgid "{author} gave you an activity"
+msgstr "أسند إليك {author} نشاطًا"
+
+#: code:models/inbox.py code:models/thread.py
+#, python-brace-format
+msgid "{author} mentioned you"
+msgstr "أشار إليك {author}"
+
+#: code:models/thread.py
+#, python-brace-format
+msgid "{author} wrote on {record}"
+msgstr "كتب {author} على {record}"
+
+#: code:models/inbox.py
+#, python-brace-format
+msgid "{count} new notifications"
+msgstr "إشعارات جديدة: {count}"
+
+#: code:models/automation.py
+#, python-brace-format
+msgid "{model_name} records have no messages or activities."
+msgstr "ليست لسجلات {model_name} رسائل أو أنشطة."
+
+#: code:models/template.py
+#, python-brace-format
+msgid "{model} has no discussion thread (mail.thread)."
+msgstr "ليس لـ {model} سلسلة مناقشة (mail.thread)."
+
+#: code:models/template.py
+#, python-brace-format
+msgid "{recipient_field} does not hold contacts."
+msgstr "لا يحتوي {recipient_field} على جهات اتصال."
+
+#: code:models/template.py
+#, python-brace-format
+msgid "{record} has no field {recipient_field!r}."
+msgstr "لا يحتوي {record} على الحقل {recipient_field!r}."
+
+#: code:models/thread.py
+#, python-brace-format
+msgid "{record} was assigned to you"
+msgstr "أُسند إليك {record}"
+

@@ -11,6 +11,7 @@ from zoneinfo import ZoneInfo
 from modora.exceptions import MissingError
 from modora.orm.events import Pending
 from modora.tools import timezones
+from modora.tools.i18n import _
 from modora.tools.rounding import round_half_up
 
 if TYPE_CHECKING:
@@ -306,7 +307,7 @@ class Environment(Mapping[str, "BaseModel"]):
                 if record.exists():
                     return record
         if raise_if_not_found:
-            raise MissingError(f"external id not found: {xml_id}")
+            raise MissingError(_("external id not found: {xml_id}", xml_id=xml_id))
         return None
 
     # ------------------------------------------------------------ cache control
@@ -314,7 +315,7 @@ class Environment(Mapping[str, "BaseModel"]):
         """Recompute every pending field and write every pending value to the database."""
         transaction = self.transaction
         root = transaction.root_env
-        for _ in range(100):
+        for _round in range(100):
             # what is being computed right now is not pending: its compute method may search
             waiting = [
                 (field, left) for field, ids in transaction.tocompute.items()

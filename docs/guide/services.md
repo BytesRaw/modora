@@ -858,16 +858,18 @@ Code, views and data are written in English. Translations live in each module's
 `i18n/<lang>.po` files (`fr.po` for every French, refined by `fr_CA.po`).
 
 ```python
-from modora import _, _lt
+from modora import _, _for, _lt
 from modora.exceptions import UserError
 
 raise UserError(_("Book %s is already lent.", book.title))     # the user's language
+subject = _for(member.lang, "Your book is due")                 # the language of who reads it
 REASONS = {"lost": _lt("Lost by the member")}                    # translated when shown
 ```
 
 * `_()` translates with the catalog of the module it is called from, into the language of the
   caller's `self.env` (or of the HTTP request).
 * `_lt()` is for module-level constants, translated when used.
+* `_for()` takes the language of who will read the text: for emails and notifications.
 * Field labels, help texts, selection labels and the `string`, `help`, `placeholder` and
   `confirm` attributes of views are translated automatically.
 * `fields.Char(translate=True)` (also `Text`, `Html`) stores one text per language: records
@@ -876,9 +878,31 @@ REASONS = {"lost": _lt("Lost by the member")}                    # translated wh
 ```bash
 modora i18n export library --lang fr -d mydb          # write or update i18n/fr.po
 modora i18n import library --lang fr_FR -d mydb       # load data translations into a database
+modora i18n check library --lang fr -d mydb           # list what is not translated (exit code 1)
 ```
 
-Languages are activated in Settings; `en_US` is active by default.
+Languages are activated in Settings; `en_US` is active by default. Each user chooses one in their
+profile. **Arabic** comes with every built-in module.
+
+Widgets and screens in TypeScript use `t` from `@modora/sdk`. The first argument is always a plain
+string, which `modora i18n export` finds in the `client/` folder of the module:
+
+```tsx
+import { plural, rich, t } from "@modora/sdk";
+
+t("Lend {title}", { title });
+plural(count, "1 book", "{count} books");
+rich("Open {screen} to change it.", { screen: <b>{name}</b> });
+```
+
+### Right to left
+
+With Arabic, Hebrew, Persian or Urdu the pages and the PDFs run from right to left; a module has
+nothing to do for its views and reports. For styles of your own:
+
+* use `margin-inline-start`, `padding-inline`, `inset-inline-end` and `text-align: start` in place of
+  left and right;
+* in reports, align with `"start"` and `"end"`.
 
 ## Import and export
 

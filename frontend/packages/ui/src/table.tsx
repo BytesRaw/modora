@@ -4,6 +4,7 @@
  * Up/Down, or Space to pick the row up, the arrows to move it and Space to put it down). The
  * new position is announced. */
 
+import { t } from "@modora/i18n";
 import { type KeyboardEvent, type PointerEvent, type ReactNode, useRef, useState } from "react";
 import { cx } from "./cx";
 import { ExternalIcon, GripIcon, PlusIcon, TrashIcon } from "./icons";
@@ -55,7 +56,7 @@ export function RecordTable<R>({
   onOpen,
   openRow = false,
   onAdd,
-  addLabel = "Add a line",
+  addLabel = t("Add a line"),
   readOnly = false,
   rowName = "line",
   before = 0,
@@ -82,7 +83,7 @@ export function RecordTable<R>({
   const move = (from: number, to: number) => {
     if (from === to || to < 0 || to >= rows.length) return;
     onMove?.(from, to);
-    setAnnounce(`${capital(rowName)} moved to position ${before + to + 1} of ${count}.`);
+    setAnnounce(t("{rowName} moved to position {to} of {count}.", { rowName: capital(rowName), to: before + to + 1, count }));
     requestAnimationFrame(() => body.current?.querySelectorAll<HTMLElement>(".md-drag-handle")[to]?.focus());
   };
 
@@ -91,13 +92,13 @@ export function RecordTable<R>({
       <table aria-label={label}>
         <thead>
           <tr>
-            {movable ? <th className="md-col-handle" aria-label="Order" /> : null}
+            {movable ? <th className="md-col-handle" aria-label={t("Order")} /> : null}
             {columns.map((column) => (
               <th key={column.key} style={{ width: column.width }} className={column.align === "end" ? "md-num" : undefined}>
                 {column.header}
               </th>
             ))}
-            {removable || onOpen ? <th className={cx("md-col-actions", removable && onOpen && "md-col-actions-2")} aria-label="Actions" /> : null}
+            {removable || onOpen ? <th className={cx("md-col-actions", removable && onOpen && "md-col-actions-2")} aria-label={t("Actions")} /> : null}
           </tr>
         </thead>
         <tbody ref={body}>
@@ -110,7 +111,7 @@ export function RecordTable<R>({
               {movable ? (
                 <td className="md-col-handle">
                   <DragHandle
-                    label={`Move ${rowName} ${before + index + 1}`}
+                    label={t("Move {rowName} {index}", { rowName, index: before + index + 1 })}
                     onKeyMove={(delta) => move(index, index + delta)}
                     onDragStart={() => {
                       setDragging(index);
@@ -138,7 +139,7 @@ export function RecordTable<R>({
               {removable || onOpen ? (
                 <td className="md-col-actions">
                   {onOpen ? (
-                    <button type="button" className="md-icon-btn md-row-opener" aria-label={`Open ${rowName} ${before + index + 1}`} title="Open" onClick={() => onOpen(row, index)}>
+                    <button type="button" className="md-icon-btn md-row-opener" aria-label={t("Open {rowName} {index}", { rowName, index: before + index + 1 })} title={t("Open")} onClick={() => onOpen(row, index)}>
                       <ExternalIcon size={18} />
                     </button>
                   ) : null}
@@ -146,8 +147,8 @@ export function RecordTable<R>({
                     <button
                       type="button"
                       className="md-icon-btn md-icon-btn-danger md-row-remove"
-                      aria-label={`Delete ${rowName} ${before + index + 1}`}
-                      title="Delete"
+                      aria-label={t("Delete {rowName} {index}", { rowName, index: before + index + 1 })}
+                      title={t("Delete")}
                       onClick={() => onRemove?.(row, index)}
                     >
                       <TrashIcon size={18} />
@@ -232,7 +233,7 @@ export function DragHandle({ label, onKeyMove, onDragStart, onDragMove, onDragEn
       aria-pressed={lifted}
       aria-roledescription="drag handle"
       aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
-      title={`${label} (drag, or Alt+Arrow keys)`}
+      title={t("{label} (drag, or Alt+Arrow keys)", { label })}
       disabled={disabled}
       onKeyDown={onKeyDown}
       onBlur={() => setLifted(false)}

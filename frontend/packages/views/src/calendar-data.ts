@@ -6,6 +6,7 @@
  * clocks change. Records that take whole days (dates, or datetimes with the all-day field
  * set) name their first and last day; those keep the same days in every time zone. */
 
+import { t } from "@modora/i18n";
 import type { ArchNode, Fields } from "@modora/core";
 import { toLocalInput, toServerDatetime } from "@modora/fields";
 import { addDays, addMonths, firstWeekday, fromDay, pad } from "@modora/ui";
@@ -259,9 +260,9 @@ export interface Choice {
 /** The values of a field as choices: a record's, a selection's, every one of several. */
 export function choicesOf(fields: Fields, name: string, value: unknown): Choice[] {
   const field = fields[name];
-  if (Array.isArray(value)) return value.length ? value.flatMap((one) => choicesOf(fields, name, one)) : [{ key: "", label: "None" }];
-  if (field?.type === "boolean") return [{ key: String(Boolean(value)), label: value ? field.string : `Not ${field.string.toLowerCase()}` }];
-  if (value === null || value === undefined || value === false) return [{ key: "", label: "None" }];
+  if (Array.isArray(value)) return value.length ? value.flatMap((one) => choicesOf(fields, name, one)) : [{ key: "", label: t("None") }];
+  if (field?.type === "boolean") return [{ key: String(Boolean(value)), label: value ? field.string : t("Not {string}", { string: field.string.toLowerCase() }) }];
+  if (value === null || value === undefined || value === false) return [{ key: "", label: t("None") }];
   if (typeof value === "object") {
     const { id, display_name: label } = value as { id: number; display_name?: string };
     return [{ key: String(id), label: label ?? `#${id}` }];

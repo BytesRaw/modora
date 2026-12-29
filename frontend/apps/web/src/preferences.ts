@@ -1,19 +1,20 @@
 // SPDX-License-Identifier: Apache-2.0
 /** The user's theme and glass, changed from the top bar and kept with the user. */
 
+import { t } from "@modora/i18n";
 import { type Glass, type Theme, updatePreferences, useRefreshSession, useSession } from "@modora/core";
 import { useSyncExternalStore } from "react";
 import { applyGlass, applyTheme, switchTheme } from "./theme";
 
 export const THEMES: { value: Theme; label: string }[] = [
-  { value: "system", label: "System" },
-  { value: "light", label: "Light" },
-  { value: "dark", label: "Dark" },
+  { value: "system", label: t("System") },
+  { value: "light", label: t("Light") },
+  { value: "dark", label: t("Dark") },
 ];
 
 export const GLASSES: { value: Glass; label: string }[] = [
-  { value: "clear", label: "Clear" },
-  { value: "tinted", label: "Tinted" },
+  { value: "clear", label: t("Clear") },
+  { value: "tinted", label: t("Tinted") },
 ];
 
 /** Change and save the theme and the glass; the change shows at once and is undone when

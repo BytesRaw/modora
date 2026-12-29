@@ -15,11 +15,15 @@ from modora.orm import Environment
 from modora.tools.i18n import (
     LazyTranslation,
     _,
+    _for,
     catalog,
+    client_catalog,
+    direction,
     export_po,
     extract_terms,
     import_po,
     read_po,
+    untranslated,
 )
 
 PO_HEADER = 'msgid ""\nmsgstr ""\n"Content-Type: text/plain; charset=UTF-8\\n"\n\n'
@@ -31,7 +35,7 @@ ADDON = {
     """,
     "__init__.py": "from . import models\n",
     "models.py": """\
-        from modora import _, _lt, fields, models, ui, view
+        from modora import _, _for, _lt, fields, models, ui, view
         from modora.exceptions import UserError
 
         GREETING = _lt("Good morning")
@@ -42,10 +46,14 @@ ADDON = {
             _description = "Note"
 
             name = fields.Char(string="Title", required=True, help="What the note is about")
+            _once = models.UniqueIndex("name", message="There is a note of this title.")
             state = fields.Selection([("draft", "Draft"), ("done", "Done")], default="draft")
 
             def greet(self, name):
                 return _("Hello %s", name)
+
+            def tell(self, lang):
+                return _for(lang, "Told to {name}", name="Ana")
 
             def greet_named(self, name):
                 return _("Hello {name}, again", name=name)
@@ -79,6 +87,22 @@ ADDON = {
 
         msgid "Not allowed"
         msgstr "Interdit"
+
+        msgid "Told to {name}"
+        msgstr "Dit à {name}"
+
+        msgid "There is a note of this title."
+        msgstr "Une note a déjà ce titre."
+
+        #: client/client/index.tsx
+        msgid "Pin it"
+        msgstr "Épingler"
+
+        #: client/client/index.tsx
+        msgid "1 pin"
+        msgid_plural "{count} pins"
+        msgstr[0] "{count} épingle"
+        msgstr[1] "{count} épingles"
 
         msgid "Good morning"
         msgstr "Bonjour (matin)"
@@ -154,6 +178,38 @@ def test_code_strings(env):
     assert notes.constant() == "Good morning"  # lazy, no request: the source
 
 
+def test_texts_for_somebody_else(env):
+    assert env["tx.note"].tell("fr_FR") == "Dit à Ana"
+    assert env["tx.note"].with_context(lang="fr_FR").tell("en_US") == "Told to Ana"
+    assert _for(None, "Told to {name}", name="x") == "Told to x"
+
+
+def test_messages_of_constraints(env):
+    from modora.exceptions import ValidationError
+
+    env["tx.note"].create({"name": "One"})
+    with pytest.raises(ValidationError, match=r"Une note a déjà ce titre\."):
+        env["tx.note"].with_context(lang="fr_FR").create({"name": "One"})
+
+
+def test_client_texts(env):
+    assert client_catalog(["txtest"], "fr_FR") == {
+        "Pin it": "Épingler",
+        "1 pin": ["{count} épingle", "{count} épingles"],
+    }
+    assert client_catalog(["txtest"], "de_DE") == {} == client_catalog(["txtest"], "../fr")
+    terms = extract_terms(env, "web")  # the client's own, in a checkout
+    assert terms["Save"][0].startswith("client/")
+    assert ("1 record", "{count} records") in terms
+    assert [direction(lang) for lang in ("ar_SA", "he_IL", "fr_FR", "en_US")] == ["rtl", "rtl", "ltr", "ltr"]  # fmt: skip
+
+
+def test_untranslated(env):
+    missing = untranslated(env, "txtest", "fr")
+    assert "Draft" in missing and "Done" not in missing and "Told to {name}" not in missing
+    assert missing["Draft"] == ["field:tx.note.state"]
+
+
 def test_lazy_strings_follow_the_request(registry):
     from modora.http.request import current_request
 
@@ -198,7 +254,7 @@ def test_data_translations_follow_active_languages(env):
 
 def test_export_and_import(env, tmp_path):
     terms = extract_terms(env, "txtest")
-    assert terms["Hello %s"] == ["code:models.py:15"]
+    assert terms["Hello %s"] == ["code:models.py"]
     assert "view:txtest.note_form" in terms["Type a title"]
     assert "field:tx.note.name" in terms["Title"] and "field:tx.note.state" in terms["Done"]
     assert set(terms["Notes"]) == {
@@ -206,7 +262,7 @@ def test_export_and_import(env, tmp_path):
     }  # fmt: skip
     target = export_po(env, "txtest", "fr", tmp_path / "fr.po")
     exported = target.read_text(encoding="utf-8")
-    assert "#: code:models.py:15\n" in exported
+    assert "#: code:models.py\n" in exported
     assert 'msgid "Hello %s"\nmsgstr ""' in exported  # a new file: untranslated
     (tmp_path / "fr.po").write_text(
         exported.replace('msgid "Notes"\nmsgstr ""', 'msgid "Notes"\nmsgstr "Carnets"'),
@@ -240,3 +296,7 @@ def test_i18n_commands(registry, addons, tmp_path):
     result = runner.invoke(app, ["i18n", "import", "txtest", "--lang", "fr_FR", *common], env={})
     assert result.exit_code == 0, result.output
     assert "translated value(s) of txtest loaded for fr_FR" in result.output
+    result = runner.invoke(app, ["i18n", "check", "txtest", "--lang", "fr", *common], env={})
+    assert result.exit_code == 1
+    assert "txtest: 'Draft' (field:tx.note.state)" in result.output
+    assert "'Done'" not in result.output

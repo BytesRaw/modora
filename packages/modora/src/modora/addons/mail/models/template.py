@@ -13,7 +13,7 @@ from __future__ import annotations
 from datetime import date, datetime
 from typing import Any
 
-from modora import ui, view
+from modora import _, ui, view
 from modora.exceptions import UserError
 from modora.orm import api, fields, models
 from modora.tools import formatting
@@ -116,7 +116,7 @@ def render_template(source: str | None, env: Any, values: dict[str, Any], *, htm
     try:
         return renderer.render_str(source, **values)
     except minijinja.TemplateError as exc:
-        raise UserError(f"The template could not be rendered: {exc}") from None
+        raise UserError(_("The template could not be rendered: {exc}", exc=exc)) from None
 
 
 class MailTemplate(models.Model):
@@ -143,7 +143,14 @@ class MailTemplate(models.Model):
         self.ensure_one()
         record.ensure_one()
         if record._name != self.model:
-            raise UserError(f"Template {self.name} is for {self.model}, not {record._name}.")
+            raise UserError(
+                _(
+                    "Template {value} is for {model}, not {record}.",
+                    value=self.name,
+                    model=self.model,
+                    record=record._name,
+                )
+            )
         values = {
             "object": TemplateRecord(record),
             "user": TemplateRecord(self.env.user.with_env(record.env)),
@@ -157,10 +164,21 @@ class MailTemplate(models.Model):
         recipients = []
         if self.recipient_field:
             if self.recipient_field not in record._fields:
-                raise UserError(f"{record._name} has no field {self.recipient_field!r}.")
+                raise UserError(
+                    _(
+                        "{record} has no field {recipient_field!r}.",
+                        record=record._name,
+                        recipient_field=self.recipient_field,
+                    )
+                )
             target = record[self.recipient_field]
             if getattr(target, "_name", None) != "contact.contact":
-                raise UserError(f"{self.recipient_field} does not hold contacts.")
+                raise UserError(
+                    _(
+                        "{recipient_field} does not hold contacts.",
+                        recipient_field=self.recipient_field,
+                    )
+                )
             recipients = target.ids
         return {
             "subject": render_template(self.subject, env, values, html=False).strip(),
@@ -205,7 +223,7 @@ class MailTemplate(models.Model):
         self.ensure_one()
         record = self.env[self.model].browse(res_id)
         if not hasattr(record, "_message_post"):
-            raise UserError(f"{self.model} has no discussion thread (mail.thread).")
+            raise UserError(_("{model} has no discussion thread (mail.thread).", model=self.model))
         return self._post(record).id
 
     @view(id="template_list", type="list")

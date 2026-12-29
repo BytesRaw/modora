@@ -56,6 +56,7 @@ from starlette.convertors import Convertor, PathConvertor
 from starlette.routing import compile_path
 
 from modora.http.errors import BadRequest, MethodNotAllowed, NotFound
+from modora.tools.i18n import _
 
 __all__ = [
     "Controller",
@@ -177,7 +178,7 @@ class Endpoint:
             kwargs = {key: value for key, value in arguments.items() if key in self.params}
         missing = sorted(self.required - set(kwargs))
         if missing:
-            raise BadRequest(f"missing parameter(s): {', '.join(missing)}")
+            raise BadRequest(_("missing parameter(s): {missing}", missing=", ".join(missing)))
         return self.func(**kwargs)
 
     def __repr__(self) -> str:

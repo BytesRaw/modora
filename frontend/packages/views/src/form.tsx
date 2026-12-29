@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 /** The form view interpreter. */
 
+import { locale, t } from "@modora/i18n";
 import { type Access, type Action, actionOf, type ArchNode, call, countRelated, type Fields, type FormToolProps, type OnAction, type RecordAction, registry, type ReportAction, reportUrl, runMessage, runRecordAction, useSession, useShellSlots } from "@modora/core";
 import { evalAttr, evalFlag } from "@modora/expr";
 import {
@@ -128,7 +129,7 @@ export function StatButtons({ node, ctx }: { node: ArchNode; ctx: Ctx }) {
           <StatButton
             key={child.attrs.name ?? i}
             icon={iconFor(child.attrs.icon as string | undefined, "doc")}
-            value={count || child.attrs.counts ? (typeof value === "number" ? value.toLocaleString() : value === undefined ? null : String(value ?? 0)) : undefined}
+            value={count || child.attrs.counts ? (typeof value === "number" ? value.toLocaleString(locale()) : value === undefined ? null : String(value ?? 0)) : undefined}
             label={child.attrs.string ?? child.attrs.name}
             title={child.attrs.help}
             loading={ctx.running === child}
@@ -174,7 +175,7 @@ function FieldMenu({ node, ctx }: { node: ArchNode; ctx: Ctx }) {
     const args = method === "set_default" ? [ctx.props.model, name, value, scope] : [ctx.props.model, name, scope];
     try {
       await call("sys.field_default", method, { args });
-      setDone(method === "set_default" ? "Saved as the default." : "Default cleared.");
+      setDone(method === "set_default" ? t("Saved as the default.") : t("Default cleared."));
     } catch (err) {
       setDone(err instanceof Error ? err.message : String(err));
     }
@@ -186,19 +187,19 @@ function FieldMenu({ node, ctx }: { node: ArchNode; ctx: Ctx }) {
   );
   return (
     <Popover
-      label={`${label} menu`}
+      label={t("{label} menu", { label })}
       className="md-dropmenu md-field-options"
       onOpenChange={() => setDone(null)}
       trigger={
-        <button type="button" className="md-field-menu" aria-label="Field options" title={`Options of ${label}`}>
+        <button type="button" className="md-field-menu" aria-label={t("Field options")} title={t("Options of {label}", { label })}>
           <MoreIcon size={16} />
         </button>
       }
     >
-      <div role="menu" aria-label={`${label} menu`}>
-        {item("Use this value as my default", () => run("set_default", "user"))}
-        {session.is_admin ? item("Use this value as everyone's default", () => run("set_default", "all")) : null}
-        {item("Clear my default", () => run("clear_default", "user"))}
+      <div role="menu" aria-label={t("{label} menu", { label })}>
+        {item(t("Use this value as my default"), () => run("set_default", "user"))}
+        {session.is_admin ? item(t("Use this value as everyone's default"), () => run("set_default", "all")) : null}
+        {item(t("Clear my default"), () => run("clear_default", "user"))}
       </div>
       {done ? <p className="md-field-options-done" role="status">{done}</p> : null}
     </Popover>
@@ -289,7 +290,7 @@ function Notebook({ node, ctx }: { node: ArchNode; ctx: Ctx }) {
   return (
     <Tabs
       className="md-notebook"
-      label={node.attrs.string ?? "Pages"}
+      label={node.attrs.string ?? t("Pages")}
       value={String(index)}
       tabs={pages.map((page, i) => ({ value: String(i), label: page.attrs.string ?? page.attrs.name ?? `${i + 1}` }))}
       onChange={setActive}
@@ -370,7 +371,7 @@ function SettingsSections({ arch }: { arch: ArchNode }) {
   const sections = (sheet?.children ?? []).filter((node) => node.tag === "group" && node.attrs.string);
   if (sections.length < 2) return null;
   return (
-    <nav className="md-settings-nav" aria-label="Sections">
+    <nav className="md-settings-nav" aria-label={t("Sections")}>
       {sections.map((node) => (
         <a key={node.attrs.name} href={`#settings-${node.attrs.name}`} onClick={(event) => toSection(event, `settings-${node.attrs.name}`)}>
           {node.attrs.string}
@@ -413,12 +414,12 @@ function SettingsForm(props: FormViewProps) {
   const ctx: Ctx = { props, record, developer, runButton, running, waiting: busy || running !== null };
   const discard = (
     <Button variant="quiet" disabled={ctx.waiting} onClick={() => record.discard()}>
-      Discard
+      {t("Discard")}
     </Button>
   );
   const saves = (
     <Button type="submit" form={formId} variant="primary" loading={busy} disabled={running !== null}>
-      Save
+      {t("Save")}
     </Button>
   );
   const onBar = phone && slots.actions;
@@ -426,7 +427,7 @@ function SettingsForm(props: FormViewProps) {
     <form
       id={formId}
       className="md-form md-settings"
-      aria-label={props.arch.attrs.string ?? "Settings"}
+      aria-label={props.arch.attrs.string ?? t("Settings")}
       onSubmit={(event) => {
         event.preventDefault();
         apply();
@@ -525,7 +526,7 @@ function RecordForm(props: FormViewProps) {
   const confirm = useConfirm();
   const toast = useToast();
   const [busy, setBusy] = useState(false);
-  const title = record.values.display_name || (record.id ? "" : ((props.arch.attrs.string as string | undefined) ?? "New"));
+  const title = record.values.display_name || (record.id ? "" : ((props.arch.attrs.string as string | undefined) ?? t("New")));
   useSyncExternalStore(registry.formTools.subscribe, registry.formTools.snapshot);
   const { onTitle } = props;
   useEffect(() => onTitle?.(title), [title, onTitle]);
@@ -577,14 +578,14 @@ function RecordForm(props: FormViewProps) {
   const remove = async () => {
     const name = record.values.display_name;
     const deleted = await confirm({
-      title: name ? `Delete “${name}”?` : "Delete this record?",
-      message: "This cannot be undone.",
-      confirmLabel: "Delete",
+      title: name ? t("Delete “{name}”?", { name }) : t("Delete this record?"),
+      message: t("This cannot be undone."),
+      confirmLabel: t("Delete"),
       tone: "danger",
       action: () => record.remove(),
     });
     if (!deleted) return;
-    toast.show({ message: name ? `“${name}” deleted` : "Record deleted", tone: "success" });
+    toast.show({ message: name ? t("“{name}” deleted", { name }) : t("Record deleted"), tone: "success" });
     props.onSaved?.(null);
   };
   // actions made in Settings
@@ -598,7 +599,7 @@ function RecordForm(props: FormViewProps) {
     try {
       const done = await runRecordAction(action.id, [id], props.context);
       if (done.state === "failed") failure = done.error;
-      else toast.show({ message: done.error ? runMessage(action.name, done) : `${action.name}: done`, tone: done.error ? undefined : "success" });
+      else toast.show({ message: done.error ? runMessage(action.name, done) : t("{action}: done", { action: action.name }), tone: done.error ? undefined : "success" });
       if (done.action) props.onAction?.(done.action);
     } catch (err) {
       failure = err instanceof Error ? err.message : String(err);
@@ -625,23 +626,23 @@ function RecordForm(props: FormViewProps) {
   const duplicate = () =>
     attempt(async () => {
       const id = record.dirty ? await save() : record.id;
-      if (!id) throw new Error("Save the record first.");
+      if (!id) throw new Error(t("Save the record first."));
       const [copy] = await call<number[]>(props.model, "copy", { ids: [id], context: props.context });
       props.onSaved?.(copy);
-    }, "Duplicated: this is the copy");
+    }, t("Duplicated: this is the copy"));
   const setActive = (active: boolean) =>
     attempt(async () => {
       await call(props.model, "write", { ids: [record.id as number], args: [{ active }], context: props.context });
       await record.reload();
       props.onSaved?.(record.id);
-    }, active ? "Restored" : "Archived");
+    }, active ? t("Restored") : t("Archived"));
   const link = props.link;
   const copyLink = () => {
     if (!link) return;
     const url = `${window.location.origin}${link}`;
-    const written = navigator.clipboard?.writeText(url) ?? Promise.reject(new Error("no clipboard"));
+    const written = navigator.clipboard?.writeText(url) ?? Promise.reject(new Error(t("no clipboard")));
     written.then(
-      () => toast.show({ message: "Link copied", tone: "success" }),
+      () => toast.show({ message: t("Link copied"), tone: "success" }),
       () => toast.show({ message: url }), // no clipboard without https: shown to copy by hand
     );
   };
@@ -652,16 +653,16 @@ function RecordForm(props: FormViewProps) {
       ? [
           ...made.map((action) => ({ label: action.name, disabled: waiting, onSelect: () => void run(action) })),
           ...(made.length ? [{ type: "separator" as const }] : []),
-          ...(props.access?.create !== false && props.arch.attrs.create !== false ? [{ label: "Duplicate", icon: CopyIcon, disabled: waiting, onSelect: () => void duplicate() }] : []),
+          ...(props.access?.create !== false && props.arch.attrs.create !== false ? [{ label: t("Duplicate"), icon: CopyIcon, disabled: waiting, onSelect: () => void duplicate() }] : []),
           ...(archivable
             ? [
                 record.values.active
-                  ? { label: "Archive", icon: ArchiveIcon, disabled: waiting || record.dirty, onSelect: () => void setActive(false) }
-                  : { label: "Restore", icon: RefreshIcon, disabled: waiting || record.dirty, onSelect: () => void setActive(true) },
+                  ? { label: t("Archive"), icon: ArchiveIcon, disabled: waiting || record.dirty, onSelect: () => void setActive(false) }
+                  : { label: t("Restore"), icon: RefreshIcon, disabled: waiting || record.dirty, onSelect: () => void setActive(true) },
               ]
             : []),
-          ...(link ? [{ label: "Copy link", icon: LinkIcon, onSelect: copyLink }] : []),
-          { label: "Record details", icon: InfoIcon, onSelect: () => setDetails(true) },
+          ...(link ? [{ label: t("Copy link"), icon: LinkIcon, onSelect: copyLink }] : []),
+          { label: t("Record details"), icon: InfoIcon, onSelect: () => setDetails(true) },
         ]
       : [];
   const header = props.arch.children.find((node) => node.tag === "header" && !evalFlag(node.attrs.invisible, record.scope));
@@ -682,15 +683,15 @@ function RecordForm(props: FormViewProps) {
   };
   const pagerBar =
     pager && !embedded ? (
-      <div className="md-form-pager md-glass md-capsule" role="group" aria-label="Pager">
+      <div className="md-form-pager md-glass md-capsule" role="group" aria-label={t("Pager")}>
         <span className="md-form-pager-count">
           {pager.index + 1} / {pager.count}
         </span>
         <button
           type="button"
           className="md-icon-button"
-          aria-label="Previous record"
-          title="Previous record"
+          aria-label={t("Previous record")}
+          title={t("Previous record")}
           disabled={pager.index === 0 || waiting}
           onClick={() => move(-1)}
         >
@@ -699,8 +700,8 @@ function RecordForm(props: FormViewProps) {
         <button
           type="button"
           className="md-icon-button"
-          aria-label="Next record"
-          title="Next record"
+          aria-label={t("Next record")}
+          title={t("Next record")}
           disabled={pager.index >= pager.count - 1 || waiting}
           onClick={() => move(1)}
         >
@@ -719,30 +720,30 @@ function RecordForm(props: FormViewProps) {
     ...more.slice(0, made.length),
     ...printed.map((entry) => ({ ...entry, icon: PrintIcon })),
     ...more.slice(made.length),
-    ...(props.onCustomize ? [{ label: "Customize this screen", icon: SettingsIcon, onSelect: props.onCustomize }] : []),
-    ...(deletable ? [{ label: "Delete", icon: TrashIcon, danger: true, disabled: waiting, onSelect: () => void remove() }] : []),
+    ...(props.onCustomize ? [{ label: t("Customize this screen"), icon: SettingsIcon, onSelect: props.onCustomize }] : []),
+    ...(deletable ? [{ label: t("Delete"), icon: TrashIcon, danger: true, disabled: waiting, onSelect: () => void remove() }] : []),
   ];
   const secondary = commands.filter((child) => child !== main);
   const phoneBar =
     phone && bar
       ? createPortal(
           unsaved ? (
-            <div className="md-phone-actions md-phone-saving" role="toolbar" aria-label="Unsaved changes">
+            <div className="md-phone-actions md-phone-saving" role="toolbar" aria-label={t("Unsaved changes")}>
               <Button variant="quiet" disabled={waiting} onClick={discard}>
-                Discard
+                {t("Discard")}
               </Button>
               <Button type="submit" form={formId} variant="primary" loading={busy && !running} disabled={waiting}>
-                Save
+                {t("Save")}
               </Button>
             </div>
           ) : secondary.length || others.length || toolButtons.length || main ? (
-            <div className="md-phone-actions" role="toolbar" aria-label="Actions">
+            <div className="md-phone-actions" role="toolbar" aria-label={t("Actions")}>
               {secondary.length || others.length || toolButtons.length ? (
                 <ActionSheet
                   trigger={
-                    <button type="button" className={main ? "md-icon-button" : "md-btn md-btn-quiet"} aria-label="More actions">
+                    <button type="button" className={main ? "md-icon-button" : "md-btn md-btn-quiet"} aria-label={t("More actions")}>
                       <MoreIcon />
-                      {main ? null : <span>More actions</span>}
+                      {main ? null : <span>{t("More actions")}</span>}
                     </button>
                   }
                   entries={others}
@@ -761,7 +762,7 @@ function RecordForm(props: FormViewProps) {
     <form
       id={formId}
       className={`md-form${embedded ? " md-form-embedded" : ""}${unsaved && !embedded ? " md-form-unsaved" : ""}`}
-      aria-label={props.arch.attrs.string ?? "Form"}
+      aria-label={props.arch.attrs.string ?? t("Form")}
       onSubmit={(event) => {
         event.preventDefault();
         save();
@@ -775,10 +776,10 @@ function RecordForm(props: FormViewProps) {
           {unsaved ? (
             <div className="md-form-buttons">
               <Button type="submit" variant="primary" loading={busy && !running} disabled={waiting}>
-                Save
+                {t("Save")}
               </Button>
               <Button variant="quiet" disabled={waiting} onClick={discard}>
-                Discard
+                {t("Discard")}
               </Button>
             </div>
           ) : null}
@@ -793,15 +794,15 @@ function RecordForm(props: FormViewProps) {
       ) : commands.length || statuses.length || reports.length || deletable || tools.length || more.length || pagerBar ? (
         <div className="md-form-actions">
           {commands.length || reports.length || deletable || tools.length || more.length ? (
-          <div className="md-form-commands md-glass md-capsule" role="toolbar" aria-label="Actions">
+          <div className="md-form-commands md-glass md-capsule" role="toolbar" aria-label={t("Actions")}>
             {commands.map((child, i) => (child.tag === "button" ? <ViewButton key={i} node={child} ctx={ctx} fallback="quiet" /> : renderNode(child, ctx, i)))}
             {reports.length ? (
               <Menu
-                label="Print"
+                label={t("Print")}
                 align="start"
                 trigger={
                   <Button variant="quiet" icon={PrintIcon} className="md-print" aria-haspopup="menu">
-                    Print
+                    {t("Print")}
                   </Button>
                 }
                 entries={printed}
@@ -810,15 +811,15 @@ function RecordForm(props: FormViewProps) {
             {toolButtons}
             {deletable ? (
               <Button variant="quiet" icon={TrashIcon} className="md-form-delete" disabled={waiting} onClick={remove}>
-                Delete
+                {t("Delete")}
               </Button>
             ) : null}
             {more.length ? (
               <Menu
-                label="More"
+                label={t("More")}
                 entries={more}
                 trigger={
-                  <button type="button" className="md-icon-button md-form-more" aria-label="More" title="More">
+                  <button type="button" className="md-icon-button md-form-more" aria-label={t("More")} title={t("More")}>
                     <MoreIcon />
                   </button>
                 }
@@ -836,7 +837,7 @@ function RecordForm(props: FormViewProps) {
       <ConflictDialog record={record} fields={props.fields} arch={props.arch} onSaved={(id) => props.onSaved?.(id)} />
       {record.stale && !record.conflict ? (
         <div className="md-notice" role="status">
-          Someone changed this record while you were editing it. Saving will show you what changed.
+          {t("Someone changed this record while you were editing it. Saving will show you what changed.")}
         </div>
       ) : null}
       {record.error || notice ? (
@@ -845,7 +846,7 @@ function RecordForm(props: FormViewProps) {
         </div>
       ) : !record.id && readonly ? (
         <div className="md-error" role="alert">
-          You are not allowed to create these records.
+          {t("You are not allowed to create these records.")}
         </div>
       ) : null}
       <div className="md-form-body">
@@ -854,13 +855,13 @@ function RecordForm(props: FormViewProps) {
       </div>
       {phoneBar}
       {unsaved && !embedded && !(phone && bar) ? (
-        <div className="md-save-bar md-glass md-capsule" role="region" aria-label="Unsaved changes">
-          <span className="md-save-text">{record.id ? "Unsaved changes" : "New record"}</span>
+        <div className="md-save-bar md-glass md-capsule" role="region" aria-label={t("Unsaved changes")}>
+          <span className="md-save-text">{record.id ? t("Unsaved changes") : t("New record")}</span>
           <Button variant="quiet" disabled={waiting} onClick={discard}>
-            Discard
+            {t("Discard")}
           </Button>
           <Button type="submit" variant="primary" loading={busy && !running} disabled={waiting}>
-            Save
+            {t("Save")}
           </Button>
         </div>
       ) : null}

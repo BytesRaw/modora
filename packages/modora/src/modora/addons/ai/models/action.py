@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from modora import ui, view
+from modora import _, _for, ui, view
 from modora.addons.ai.actions import action_tools
 from modora.addons.ai.tools import AiTool, base_tools, builder_tools, method_tools, search_tools
 from modora.exceptions import UserError
@@ -79,8 +79,12 @@ class AiAction(models.Model):
                 "user_id": actions[0].user_id.id,
                 "kind": "approval",
                 "tag": f"approval-{run_id}",
-                "who": "Something waits for your approval",
-                "title": f"{actions[0].chat_id._ora_name()} waits for your approval",
+                "who": _for(actions[0].user_id.lang, "Something waits for your approval"),
+                "title": _for(
+                    actions[0].user_id.lang,
+                    "{name} waits for your approval",
+                    name=actions[0].chat_id._ora_name(),
+                ),
                 "body": " · ".join(action.summary or action.tool for action in actions),
                 "url": "/web?ora=open",
             }
@@ -91,7 +95,7 @@ class AiAction(models.Model):
     def _decide(self, state: str) -> bool:
         self.check_access("read")  # the owner's only (record rule)
         if any(action.user_id.id != self.env.uid for action in self) and not self.env.su:
-            raise UserError("Only the user Ora works for decides its actions.")
+            raise UserError(_("Only the user Ora works for decides its actions."))
         pending = self.filtered(lambda action: action.state == "pending")
         if not pending:
             return False
@@ -127,7 +131,7 @@ class MailDeviceAi(models.Model):
 
     @api.private
     def _push_kinds(self) -> list[tuple[str, str]]:
-        return [*super()._push_kinds(), ("approval", "What Ora wants you to approve")]
+        return [*super()._push_kinds(), ("approval", _("What Ora wants you to approve"))]
 
 
 class SysAuditAi(models.Model):

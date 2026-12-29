@@ -7,6 +7,7 @@ from __future__ import annotations
 from datetime import date, datetime
 from typing import Any
 
+from modora import _
 from modora.addons.mail.models.device import TEXTS
 from modora.addons.mail.models.inbox import NOTIFY_CHOICES
 from modora.exceptions import ValidationError
@@ -42,7 +43,7 @@ class AuthUserMail(models.Model):
     def _check_quiet_hours(self) -> None:
         for user in self:
             if not (0 <= (user.quiet_from or 0) <= 24 and 0 <= (user.quiet_to or 0) <= 24):
-                raise ValidationError("Quiet hours are between 0:00 and 24:00.")
+                raise ValidationError(_("Quiet hours are between 0:00 and 24:00."))
 
     @api.constrains("push_off")
     def _check_push_off(self) -> None:
@@ -50,7 +51,9 @@ class AuthUserMail(models.Model):
         for user in self:
             off = user.push_off or []
             if not isinstance(off, list) or any(name not in known for name in off):
-                raise ValidationError(f"Notifications are of the kinds {', '.join(sorted(known))}.")
+                raise ValidationError(
+                    _("Notifications are of the kinds {known}.", known=", ".join(sorted(known)))
+                )
 
     @api.private
     def _today(self) -> date:

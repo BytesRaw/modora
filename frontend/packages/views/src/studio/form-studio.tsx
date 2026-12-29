@@ -3,6 +3,7 @@
  * and change. What is done here is a draft, a list of operations; the server shows the form
  * they make (`preview`) and keeps them, as one version, on *Save*. */
 
+import { isRtl, t } from "@modora/i18n";
 import type { ArchNode, FieldInfo, Fields } from "@modora/core";
 import { Button, CloseIcon, EyeIcon, GripIcon, IconButton, PlusIcon, Tabs, TextInput, ViewSkeleton } from "@modora/ui";
 import { showsLines } from "@modora/fields";
@@ -94,7 +95,7 @@ function reach(arch: ArchNode, levels: Level[]): { arch: ArchNode; levels: Level
 
 /** The form, and the views of lines in it, in one draft. */
 function Editor({ model, viewId, recordId, models, context, onClose, loaded, onLoaded, onElsewhere }: FormStudioProps & EditorProps & { onElsewhere: (view: Elsewhere) => void }) {
-  const studio = useDraft({ model, type: "form", viewId, what: "form", loaded, onLoaded, onClose });
+  const studio = useDraft({ model, type: "form", viewId, what: t("form"), loaded, onLoaded, onClose });
   const [wanted, setLevels] = useState<Level[]>([]);
   const { arch, levels } = useMemo(() => reach(studio.draft.arch, wanted), [studio.draft.arch, wanted]);
   const level = levels.at(-1);
@@ -112,10 +113,10 @@ function Editor({ model, viewId, recordId, models, context, onClose, loaded, onL
   };
   return (
     <div className="md-studio">
-      <StudioTop title="Customize this form" what="form" studio={studio} onOriginal={() => setLevels([])} />
+      <StudioTop title={t("Customize this form")} what="form" studio={studio} onOriginal={() => setLevels([])} />
       {level ? (
         <StudioTrail key={place}>
-          <button type="button" className="md-link" onClick={() => setLevels([])}>The form</button>
+          <button type="button" className="md-link" onClick={() => setLevels([])}>{t("The form")}</button>
           {levels.map((one, index) => (
             <span key={`${one.field}/${one.type}`}>
               {index < levels.length - 1 ? (
@@ -228,27 +229,27 @@ function FormParts({ studio, arch, place, model, recordId, models, context, fiel
   const add = (node: ArchNode, label: string, operations = insertion(root, beside, node, taken)) => {
     const name = node.attrs.name as string | undefined;
     const page = operations?.find((one) => "target" in one && node.tag === "page");
-    act(operations, `${label} added`, name ? keyOf(inPlace({ tag: node.tag, name }, place)) : null).then((ok) => {
+    act(operations, t("{label} added", { label }), name ? keyOf(inPlace({ tag: node.tag, name }, place)) : null).then((ok) => {
       if (ok && page && name) setTabs((all) => ({ ...all, open: name }));
-      if (!ok && !operations) setNotice("There is no place for this on the form. Add a group first.");
+      if (!ok && !operations) setNotice(t("There is no place for this on the form. Add a group first."));
     });
   };
   const newPart = (tag: "group" | "page" | "separator"): ArchNode => {
     const name = freshName(tag, taken);
-    if (tag === "page") return newNode("page", { name, string: "New tab" }, [newNode("group", { name: freshName("group", taken) })]);
-    return newNode(tag, tag === "group" ? { name, string: "New group" } : { name });
+    if (tag === "page") return newNode("page", { name, string: t("New tab") }, [newNode("group", { name: freshName("group", taken) })]);
+    return newNode(tag, tag === "group" ? { name, string: t("New group") } : { name });
   };
   const step = (placed: Placed, delta: -1 | 1) => {
     const to = stepFrom(root, placed, delta);
     if (!to || !placed.item) return;
-    act(placeAt({ placed }, to.target, to.position, taken), `${labelOf(placed.item, placed.node)} moved ${delta < 0 ? "up" : "down"}`).then((ok) => {
+    act(placeAt({ placed }, to.target, to.position, taken), delta < 0 ? t("{part} moved up", { part: labelOf(placed.item, placed.node) }) : t("{part} moved down", { part: labelOf(placed.item, placed.node) })).then((ok) => {
       // the part is somewhere else in the page now: the keyboard stays with it
       if (ok) requestAnimationFrame(() => canvas.current?.querySelector<HTMLElement>(`[data-part="${CSS.escape(keyOf(placed.item as Item))}"]`)?.focus());
     });
   };
   const remove = (placed: Placed) => {
     const { item } = placed;
-    if (item) act([{ op: "remove", item }], `${labelOf(item, placed.node)} removed`, null);
+    if (item) act([{ op: "remove", item }], t("{part} removed", { part: labelOf(item, placed.node) }), null);
   };
 
   // ------------------------------------------------------------ dragging
@@ -257,7 +258,7 @@ function FormParts({ studio, arch, place, model, recordId, models, context, fiel
     if (!dragged) return null;
     const box = event.currentTarget.getBoundingClientRect();
     const sideways = placed.node.tag === "page" || (placed.node.tag === "group" && placed.parent !== null && holdsGroups(placed.parent));
-    const share = sideways ? (event.clientX - box.left) / box.width : (event.clientY - box.top) / box.height;
+    const share = sideways ? (isRtl() ? box.right - event.clientX : event.clientX - box.left) / box.width : (event.clientY - box.top) / box.height;
     const beside: Position = share < 0.5 ? "before" : "after";
     const edge = share < 0.12 || share > 0.88;
     if (["header", "stat_buttons"].includes(placed.node.tag)) return placeAt(dragged, placed, "inside", taken) ? "inside" : null;
@@ -285,7 +286,7 @@ function FormParts({ studio, arch, place, model, recordId, models, context, fiel
         setOver(null);
         const operations = placeAt(part, placed, position, taken);
         if ("node" in part) add(part.node, labelOf({ tag: part.node.tag, name: part.node.attrs.name }, part.node), operations);
-        else act(operations, `${labelOf(part.placed.item, part.placed.node)} moved`, part.placed.item ? keyOf(part.placed.item) : undefined);
+        else act(operations, t("{part} moved", { part: labelOf(part.placed.item, part.placed.node) }), part.placed.item ? keyOf(part.placed.item) : undefined);
       },
     };
   };
@@ -343,9 +344,9 @@ function FormParts({ studio, arch, place, model, recordId, models, context, fiel
     const { invisible } = placed.node.attrs;
     if (!invisible) return null;
     return (
-      <span className="md-studio-mark" title={invisible === true ? "Hidden" : "Hidden for some records"}>
+      <span className="md-studio-mark" title={invisible === true ? t("Hidden") : t("Hidden for some records")}>
         <EyeIcon size={14} />
-        {invisible === true ? "Hidden" : "Sometimes hidden"}
+        {invisible === true ? t("Hidden") : t("Sometimes hidden")}
       </span>
     );
   };
@@ -382,7 +383,7 @@ function FormParts({ studio, arch, place, model, recordId, models, context, fiel
         <div className="md-studio-name">
           {handle(placed, label)}
           {field?.required || node.attrs.required === true ? <span className="md-required" aria-hidden="true" /> : null}
-          {node.attrs.nolabel ? <span className="md-studio-mark">No label</span> : null}
+          {node.attrs.nolabel ? <span className="md-studio-mark">{t("No label")}</span> : null}
           {hiddenMark(placed)}
         </div>
         <div className="md-studio-value" inert>
@@ -400,7 +401,7 @@ function FormParts({ studio, arch, place, model, recordId, models, context, fiel
                 readonly
               />
             ) : (
-              <span className="md-subtle">Not for you to see</span>
+              <span className="md-subtle">{t("Not for you to see")}</span>
             )}
           </Guard>
         </div>
@@ -426,7 +427,7 @@ function FormParts({ studio, arch, place, model, recordId, models, context, fiel
               </div>
             ) : null}
             <div className={columns ? "md-columns" : "md-grid"}>{children.map(render)}</div>
-            {children.length ? null : <p className="md-studio-empty">Drop fields here</p>}
+            {children.length ? null : <p className="md-studio-empty">{t("Drop fields here")}</p>}
           </>,
           i,
         );
@@ -442,7 +443,7 @@ function FormParts({ studio, arch, place, model, recordId, models, context, fiel
           "md-studio-part md-studio-notebook",
           <>
             <Tabs
-              label="Tabs of the form"
+              label={t("Tabs of the form")}
               value={current ? nameOf(current, index) : ""}
               tabs={pages.map((one, at) => ({ value: nameOf(one, at), label: labelOf(one.item, one.node) }))}
               onChange={(open) => {
@@ -461,7 +462,7 @@ function FormParts({ studio, arch, place, model, recordId, models, context, fiel
                       {hiddenMark(current)}
                     </div>
                     {current.children.map(render)}
-                    {current.children.length ? null : <p className="md-studio-empty">Drop fields or groups here</p>}
+                    {current.children.length ? null : <p className="md-studio-empty">{t("Drop fields or groups here")}</p>}
                   </>,
                   0,
                 )
@@ -474,7 +475,7 @@ function FormParts({ studio, arch, place, model, recordId, models, context, fiel
         return part(placed, "md-studio-part md-studio-line", <div className="md-studio-name">{handle(placed, labelOf(placed.item, node))}<hr /></div>, i);
       case "stat_buttons":
         return children.length ? (
-          <div key={i} className="md-studio-bar" role="group" aria-label="Counters" {...dropOn(placed)}>{children.map(render)}</div>
+          <div key={i} className="md-studio-bar" role="group" aria-label={t("Counters")} {...dropOn(placed)}>{children.map(render)}</div>
         ) : null;
       case "button":
       case "stat_button":
@@ -487,7 +488,7 @@ function FormParts({ studio, arch, place, model, recordId, models, context, fiel
         ) : null;
       case "chatter":
       case "label":
-        return <div key={i} className="md-studio-fixed">{{ chatter: "Messages and activities", label: `Label of ${labelOf({ tag: "field", name: node.attrs.for })}` }[node.tag]}</div>;
+        return <div key={i} className="md-studio-fixed">{{ chatter: t("Messages and activities"), label: t("Label of {for}", { for: labelOf({ tag: "field", name: node.attrs.for }) }) }[node.tag]}</div>;
       case "sheet":
         return (
           <div key={i} className="md-sheet md-studio-sheet" {...dropOn(placed)}>
@@ -528,17 +529,17 @@ function FormParts({ studio, arch, place, model, recordId, models, context, fiel
   return (
     <div className="md-contents" onKeyDown={(event) => event.key === "Escape" && !event.defaultPrevented && setChosen(null)}>
       <div className="md-studio-body">
-        <div ref={canvas} className="md-studio-canvas" role="region" aria-label="The form" data-dragging={dragged ? "" : undefined} onClick={() => setChosen(null)}>
+        <div ref={canvas} className="md-studio-canvas" role="region" aria-label={t("The form")} data-dragging={dragged ? "" : undefined} onClick={() => setChosen(null)}>
           {root.children.map(render)}
         </div>
-        <aside className="md-studio-panel md-glass" aria-label="Parts and settings">
+        <aside className="md-studio-panel md-glass" aria-label={t("Parts and settings")}>
           {selected?.item ? (
             <>
               <div className="md-studio-panel-top">
                 <Button size="sm" icon={PlusIcon} onClick={() => setPart(null)}>
-                  {["group", "page", "notebook"].includes(selected.item.tag) ? "Add into it" : "Add after it"}
+                  {["group", "page", "notebook"].includes(selected.item.tag) ? t("Add into it") : t("Add after it")}
                 </Button>
-                <IconButton icon={CloseIcon} label="Close the settings" onClick={() => setChosen(null)} />
+                <IconButton icon={CloseIcon} label={t("Close the settings")} onClick={() => setChosen(null)} />
               </div>
               <PartSettings
                 key={chosen}
@@ -551,8 +552,8 @@ function FormParts({ studio, arch, place, model, recordId, models, context, fiel
                 written={draft.expressions[keyOf(selected.item)] ?? {}}
                 changed={isChanged(selected.item)}
                 label={labelOf(selected.item, selected.node)}
-                onChange={(set) => void act([{ op: "change", item: selected.item as Item, set }], `${labelOf(selected.item, selected.node)} changed`)}
-                onRestore={() => void act([{ op: "restore", item: selected.item as Item }], `${labelOf(selected.item, selected.node)} is as its module has it`)}
+                onChange={(set) => void act([{ op: "change", item: selected.item as Item, set }], t("{part} changed", { part: labelOf(selected.item, selected.node) }))}
+                onRestore={() => void act([{ op: "restore", item: selected.item as Item }], t("{part} is as its module has it", { part: labelOf(selected.item, selected.node) }))}
                 onRemove={() => remove(selected)}
                 onStep={(delta) => step(selected, delta)}
                 canStep={(delta) => stepFrom(root, selected, delta) !== null}
@@ -560,12 +561,14 @@ function FormParts({ studio, arch, place, model, recordId, models, context, fiel
               />
             </>
           ) : (
-            <section aria-label="Add">
-              <h2>Add</h2>
+            <section aria-label={t("Add")}>
+              <h2>{t("Add")}</h2>
               <p className="md-field-hint">
                 {beside?.item
-                  ? `Drag onto the form, or press to add ${["group", "page", "notebook"].includes(beside.item.tag) ? "into" : "after"} “${labelOf(beside.item, beside.node)}”.`
-                  : "Drag onto the form, or press to add. Press a part of the form to change it."}
+                  ? ["group", "page", "notebook"].includes(beside.item.tag)
+                    ? t("Drag onto the form, or press to add into “{part}”.", { part: labelOf(beside.item, beside.node) })
+                    : t("Drag onto the form, or press to add after “{part}”.", { part: labelOf(beside.item, beside.node) })
+                  : t("Drag onto the form, or press to add. Press a part of the form to change it.")}
               </p>
               <div className="md-studio-new">
                 {(["group", "page", "separator"] as const).map((tag) => (
@@ -573,21 +576,21 @@ function FormParts({ studio, arch, place, model, recordId, models, context, fiel
                     <PlusIcon size={14} /> {KIND_NAMES[tag]}
                   </button>
                 ))}
-                <button type="button" className="md-studio-chip" disabled={!custom} title={custom ? undefined : "These records take no new fields"} onClick={() => setMaking("field")}>
-                  <PlusIcon size={14} /> New field…
+                <button type="button" className="md-studio-chip" disabled={!custom} title={custom ? undefined : t("These records take no new fields")} onClick={() => setMaking("field")}>
+                  <PlusIcon size={14} /> {t("New field…")}
                 </button>
                 <button type="button" className="md-studio-chip" onClick={() => setMaking("button")}>
-                  <PlusIcon size={14} /> Button…
+                  <PlusIcon size={14} /> {t("Button…")}
                 </button>
                 {place ? null : (
                   <button type="button" className="md-studio-chip" onClick={() => setMaking("stat_button")}>
-                    <PlusIcon size={14} /> Counter…
+                    <PlusIcon size={14} /> {t("Counter…")}
                   </button>
                 )}
               </div>
-              <h3>Fields not on the form</h3>
-              {available.length > 8 ? <TextInput aria-label="Find a field" placeholder="Find a field" block value={text} onChange={(event) => setText(event.target.value)} /> : null}
-              <ul className="md-studio-fields" aria-label="Fields not on the form">
+              <h3>{t("Fields not on the form")}</h3>
+              {available.length > 8 ? <TextInput aria-label={t("Find a field")} placeholder={t("Find a field")} block value={text} onChange={(event) => setText(event.target.value)} /> : null}
+              <ul className="md-studio-fields" aria-label={t("Fields not on the form")}>
                 {matching.map((one) => {
                   const node = newNode("field", { name: one.value });
                   return (
@@ -599,15 +602,15 @@ function FormParts({ studio, arch, place, model, recordId, models, context, fiel
                   );
                 })}
               </ul>
-              {matching.length ? null : <p className="md-field-hint">{available.length ? "No field has this name." : "Every field is on the form."}</p>}
+              {matching.length ? null : <p className="md-field-hint">{available.length ? t("No field has this name.") : t("Every field is on the form.")}</p>}
               {removed.length ? (
                 <>
-                  <h3>Removed</h3>
-                  <ul className="md-studio-fields" aria-label="Removed">
+                  <h3>{t("Removed")}</h3>
+                  <ul className="md-studio-fields" aria-label={t("Removed")}>
                     {removed.map((one) => (
                       <li key={keyOf(one.item)}>
                         <span>{labelOf(one.item)}{one.item.tag === "field" ? "" : ` ${one.item.name ?? ""}`}</span>
-                        <Button size="sm" variant="quiet" onClick={() => void act([{ op: "restore", item: one.item }], `${labelOf(one.item)} is back`)}>Bring back</Button>
+                        <Button size="sm" variant="quiet" onClick={() => void act([{ op: "restore", item: one.item }], t("{part} is back", { part: labelOf(one.item) }))}>{t("Bring back")}</Button>
                       </li>
                     ))}
                   </ul>

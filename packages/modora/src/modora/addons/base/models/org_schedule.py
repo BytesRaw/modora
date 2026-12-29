@@ -7,7 +7,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any
 
-from modora import ui, view
+from modora import _, ui, view
 from modora.exceptions import UserError, ValidationError
 from modora.orm import api, fields, models
 from modora.tools.worktime import WorkWeek, holidays_of
@@ -52,7 +52,13 @@ class OrgSchedule(models.Model):
             if schedule.tz and schedule.tz != "UTC":
                 zones = zones if zones is not None else available_timezones()
                 if schedule.tz not in zones:
-                    raise ValidationError(f"{schedule.name}: unknown timezone {schedule.tz!r}.")
+                    raise ValidationError(
+                        _(
+                            "{schedule}: unknown timezone {tz!r}.",
+                            schedule=schedule.name,
+                            tz=schedule.tz,
+                        )
+                    )
 
     @api.private
     def _work_week(self) -> WorkWeek:
@@ -65,7 +71,7 @@ class OrgSchedule(models.Model):
         try:
             return WorkWeek(hours, self.tz or "UTC", holidays)
         except ValueError as exc:
-            raise UserError(f"{self.name}: {exc}") from exc
+            raise UserError(_("{value}: {exc}", value=self.name, exc=exc)) from exc
 
     @api.readonly
     def add_hours(self, start: datetime | str, hours: float) -> datetime:
@@ -125,7 +131,7 @@ class OrgSchedule(models.Model):
 def _moment(value: datetime | str) -> datetime:
     moment = fields.Datetime.to_datetime(value)
     if moment is None:
-        raise UserError("A date and time is needed.")
+        raise UserError(_("A date and time is needed."))
     return moment
 
 
@@ -145,7 +151,7 @@ class OrgScheduleHours(models.Model):
     def _check_hours(self) -> None:
         for line in self:
             if not 0 <= line.hour_from < line.hour_to <= 24:
-                raise ValidationError("Working hours go from 0 to 24, and end after they start.")
+                raise ValidationError(_("Working hours go from 0 to 24, and end after they start."))
 
 
 class OrgScheduleHoliday(models.Model):
@@ -162,4 +168,6 @@ class OrgScheduleHoliday(models.Model):
     def _check_dates(self) -> None:
         for holiday in self:
             if holiday.date_to and holiday.date_to < holiday.date_from:
-                raise ValidationError(f"{holiday.name}: the last day is before the first.")
+                raise ValidationError(
+                    _("{holiday}: the last day is before the first.", holiday=holiday.name)
+                )

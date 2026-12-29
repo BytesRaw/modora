@@ -12,6 +12,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from modora import _
 from modora.addons.base.controllers.session import root_env
 from modora.addons.base.models.sys_event import SIGNATURE_HEADER, check_signature
 from modora.http import BadRequest, Controller, NotFound, Unauthorized, request, route
@@ -38,7 +39,7 @@ class Hooks(Controller):
         try:
             payload = fast_json.loads(body) if body else None
         except ValueError:
-            raise BadRequest("The body must be JSON.") from None
+            raise BadRequest(_("The body must be JSON.")) from None
         if hook._name == "sys.automation_rule":
             return {"result": hook._from_webhook(payload)}
         return {"result": hook._receive(payload)}

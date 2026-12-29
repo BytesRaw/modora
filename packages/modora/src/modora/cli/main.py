@@ -1135,6 +1135,39 @@ def i18n_export(
     typer.echo(f"terms of {module} written to {target}")
 
 
+@i18n_app.command("check")
+def i18n_check(
+    ctx: typer.Context,
+    lang: Annotated[str, typer.Option(help="Language code, e.g. ar.")],
+    modules: Annotated[
+        list[str] | None, typer.Argument(help="Module names (default: every installed one).")
+    ] = None,
+    db: DbOption = None,
+    addons_path: AddonsPathOption = None,
+) -> None:
+    """List the terms without a translation; the exit code is 1 when there are any."""
+    from modora.orm import SUPERUSER_ID, Environment
+    from modora.tools.i18n import untranslated
+
+    count = 0
+    with _errors():
+        loader = _module_command(ctx, None, db, addons_path)
+        registry = loader.registry()
+        with registry.cursor() as cr:
+            env = Environment(cr, SUPERUSER_ID, {}, su=True)
+            for module in modules or registry.modules:
+                missing = untranslated(env, module, lang)
+                count += len(missing)
+                for source, places in missing.items():
+                    text = source if isinstance(source, str) else " / ".join(source)
+                    typer.echo(f"{module}: {text!r} ({places[0]})")
+        loader.database.dispose()
+    if count:
+        typer.echo(f"{count} texts are not translated into {lang}", err=True)
+        raise typer.Exit(1)
+    typer.echo(f"every text is translated into {lang}")
+
+
 @i18n_app.command("import")
 def i18n_import(
     ctx: typer.Context,

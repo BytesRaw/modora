@@ -2,6 +2,7 @@
 /** The files of a record (the chatter's *Files*): all of them, whether they came with a message,
  * by email or were added here, which posts and emails nothing. */
 
+import { t } from "@modora/i18n";
 import { call, uploadFile } from "@modora/core";
 import { Button, cx, FileIcon, fileKind, FileLinks, formatBytes, IconButton, TrashIcon, UploadIcon, useConfirm } from "@modora/ui";
 import { useRef, useState } from "react";
@@ -52,9 +53,9 @@ export function ChatterFiles({ model, id, context, files, canAdd, when, onChange
   };
   const remove = (file: RecordFile) =>
     confirm({
-      title: `Delete ${file.name}?`,
-      message: "It is removed from the record for everyone, also from the message it came with. This cannot be undone.",
-      confirmLabel: "Delete",
+      title: t("Delete {file}?", { file: file.name }),
+      message: t("It is removed from the record for everyone, also from the message it came with. This cannot be undone."),
+      confirmLabel: t("Delete"),
       tone: "danger",
       action: async () => {
         await call(model, "file_delete", { ids: [id], args: [file.id], context });
@@ -66,7 +67,7 @@ export function ChatterFiles({ model, id, context, files, canAdd, when, onChange
     <div
       className="md-composer md-record-files"
       role="group"
-      aria-label="Files"
+      aria-label={t("Files")}
       data-dropping={dropping || undefined}
       onDragOver={(event) => {
         if (!canAdd || !event.dataTransfer.types.includes("Files")) return;
@@ -84,11 +85,11 @@ export function ChatterFiles({ model, id, context, files, canAdd, when, onChange
       {files.length ? (
         <FileLinks
           className="md-file-rows"
-          label="Files of the record"
+          label={t("Files of the record")}
           files={files.map(({ id: key, name, mimetype, size }) => ({ id: key, name, size, type: mimetype, src: `/web/content/${key}`, download: `/web/content/${key}?download=1` }))}
           beside={({ id: key }) => {
             const file = known.get(key);
-            return file?.deletable ? <IconButton icon={TrashIcon} label={`Delete ${file.name}`} onClick={() => remove(file)} /> : null;
+            return file?.deletable ? <IconButton icon={TrashIcon} label={t("Delete {file}", { file: file.name })} onClick={() => remove(file)} /> : null;
           }}
         >
           {(file) => {
@@ -110,7 +111,7 @@ export function ChatterFiles({ model, id, context, files, canAdd, when, onChange
           }}
         </FileLinks>
       ) : (
-        <p className="md-record-files-none">{canAdd ? "No files yet. Drop them here or choose them." : "No files yet."}</p>
+        <p className="md-record-files-none">{canAdd ? t("No files yet. Drop them here or choose them.") : t("No files yet.")}</p>
       )}
       {error ? (
         <div className="md-error" role="alert">
@@ -124,14 +125,14 @@ export function ChatterFiles({ model, id, context, files, canAdd, when, onChange
             type="file"
             multiple
             hidden
-            aria-label="Files to add"
+            aria-label={t("Files to add")}
             onChange={(event) => {
               void add([...(event.target.files ?? [])]);
               event.target.value = "";
             }}
           />
           <Button icon={UploadIcon} loading={busy} onClick={() => picker.current?.click()}>
-            Add files
+            {t("Add files")}
           </Button>
         </div>
       ) : null}

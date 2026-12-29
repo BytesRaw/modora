@@ -13,6 +13,7 @@ import logging
 from collections.abc import Iterable
 from typing import Any
 
+from modora import _
 from modora.exceptions import ValidationError
 from modora.orm import api, fields, live, models
 from modora.orm.client import VIEW_TYPES
@@ -51,11 +52,18 @@ class SysView(models.Model):
     def _check_inherit(self) -> None:
         for view in self:
             if view.mode == "extension" and not view.inherit_id:
-                raise ValidationError(f"View {view.name}: an extension view needs a parent.")
+                raise ValidationError(
+                    _("View {view}: an extension view needs a parent.", view=view.name)
+                )
             parent = view.inherit_id
             if parent and (parent.model, parent.type) != (view.model, view.type):
                 raise ValidationError(
-                    f"View {view.name}: it inherits a {parent.type} view of {parent.model}."
+                    _(
+                        "View {view}: it inherits a {type} view of {model}.",
+                        view=view.name,
+                        type=parent.type,
+                        model=parent.model,
+                    )
                 )
 
     # ------------------------------------------------------------ cache upkeep

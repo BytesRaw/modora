@@ -3,6 +3,7 @@
  * what is unread, shows banners and browser notifications, tells the server that the user is
  * here, and draws the button and the panel. The conversations load when one opens. */
 
+import { t } from "@modora/i18n";
 import { bus, type BusMessage, call, isQuiet, type SessionInfo, useSession } from "@modora/core";
 import { Avatar, ChatIcon, CountBadge, type BannerOptions, useBanner } from "@modora/ui";
 import { type QueryClient, useQueryClient } from "@tanstack/react-query";
@@ -77,14 +78,14 @@ function received(message: BusMessage, { client, session, show, open }: Context)
       if (client.isFetching({ queryKey: ROOMS })) void reload();
       if (mine || said.call || isShown(said.room_id) || isQuiet(session)) return; // a missed call is in the inbox
       if (!mentioned && (room.muted || room.notify !== "all")) return;
-      const author = said.author?.name ?? "Someone";
+      const author = said.author?.name ?? t("Someone");
       const title = room.kind === "direct" && room.people.length < 3 ? author : `${author} · ${room.name}`;
       const go = () => open(said.room_id, said.id);
       // the server tells this device of mentions and direct messages itself (./push)
       if (!isLooking() && !(pushIsOn() && (mentioned || room.kind === "direct"))) notifyBrowser(title, plain(said), said.room_id, said.id, go);
       // a mention is in the inbox too, which shows its own banner
       if (!document.hidden && !mentioned) {
-        show({ title, body: plain(said), leading: <Avatar name={author} size={36} />, actions: [{ label: "Open", onClick: go }] });
+        show({ title, body: plain(said), leading: <Avatar name={author} size={36} />, actions: [{ label: t("Open"), onClick: go }] });
       }
       return;
     }
@@ -110,12 +111,12 @@ function received(message: BusMessage, { client, session, show, open }: Context)
       // one that rings has a card of its own (./call/live); this one waits for who likes to join
       const first = now.waits && now.version === 1 && now.by?.id !== session.uid;
       if (!first || !room || isShown(room.id) || isQuiet(session) || room.muted || room.notify === "none" || document.hidden || inCall()) return;
-      const who = now.by?.name ?? "Someone";
+      const who = now.by?.name ?? t("Someone");
       show({
-        title: `${who} started a call`,
+        title: t("{who} started a call", { who }),
         body: room.name,
         leading: <Avatar name={who} size={36} />,
-        actions: canCall() ? [{ label: "Join", onClick: () => askFirst({ room, verb: "Join", video: now.video, ring: false }) }] : [{ label: "Open", onClick: () => open(room.id) }],
+        actions: canCall() ? [{ label: t("Join"), onClick: () => askFirst({ room, verb: "Join", video: now.video, ring: false }) }] : [{ label: t("Open"), onClick: () => open(room.id) }],
       });
       return;
     }
@@ -275,13 +276,13 @@ export function DiscussButton({ here = false }: { here?: boolean }) {
   const total = useChatCount();
   const panel = usePanel();
   if (total === null) return null;
-  const label = total ? `Chat, ${total > 99 ? "more than 99" : total} unread` : "Chat";
+  const label = total ? t("Chat, {total} unread", { total: total > 99 ? t("more than 99") : total }) : t("Chat");
   return (
     <button
       type="button"
       className="md-icon-button md-inbox-button"
       aria-label={label}
-      title="Chat"
+      title={t("Chat")}
       aria-pressed={here ? undefined : panel.open}
       disabled={here}
       onClick={() => setPanel({ open: !panel.open, record: null })}

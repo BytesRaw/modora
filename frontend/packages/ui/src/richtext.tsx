@@ -4,6 +4,7 @@
  * attributes, parsed in an inert document, so stored HTML can never run a script or load
  * anything when shown or edited. */
 
+import { t } from "@modora/i18n";
 import { type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
 import { Button } from "./button";
 import { cx } from "./cx";
@@ -59,7 +60,7 @@ export function sanitizeHtml(html: string): string {
 
 /** Sanitized HTML, read-only. */
 export function RichText({ html, className }: { html: string; className?: string }) {
-  return <div className={cx("md-richtext", className)} dangerouslySetInnerHTML={{ __html: sanitizeHtml(html) }} />;
+  return <div className={cx("md-richtext", className)} dir="auto" dangerouslySetInnerHTML={{ __html: sanitizeHtml(html) }} />;
 }
 
 export interface RichTextEditorProps {
@@ -112,43 +113,43 @@ function LinkDialog({ link, onDone }: { link: EditedLink; onDone: (change: { hre
     <Dialog
       open
       size="sm"
-      title={link.existing ? "Edit link" : "Add a link"}
+      title={link.existing ? t("Edit link") : t("Add a link")}
       onOpenChange={(open) => open || onDone(null)}
       actions={
         <>
           {link.existing ? (
             <Button variant="quiet" onClick={() => onDone("remove")}>
-              Remove link
+              {t("Remove link")}
             </Button>
           ) : null}
           <Button variant="quiet" onClick={() => onDone(null)}>
-            Cancel
+            {t("Cancel")}
           </Button>
           <Button variant="primary" disabled={!href.trim()} onClick={apply}>
-            {link.existing ? "Change" : "Add"}
+            {link.existing ? t("Change") : t("Add")}
           </Button>
         </>
       }
     >
       <div className="md-rte-link" onKeyDown={onKeyDown}>
-        <Field label="Address">
+        <Field label={t("Address")}>
           <TextInput
             block
             inputMode="url"
             autoFocus
             autoComplete="off"
-            aria-label="Address"
-            placeholder="https://example.com"
+            aria-label={t("Address")}
+            placeholder={t("https://example.com")}
             value={href}
-            error={wrong ? "Type a web address, an email address or a page of this site." : undefined}
+            error={wrong ? t("Type a web address, an email address or a page of this site.") : undefined}
             onChange={(event) => {
               setHref(event.target.value);
               setWrong(false);
             }}
           />
         </Field>
-        <Field label="Text">
-          <TextInput block autoComplete="off" aria-label="Text" placeholder="The address itself" value={text} onChange={(event) => setText(event.target.value)} />
+        <Field label={t("Text")}>
+          <TextInput block autoComplete="off" aria-label={t("Text")} placeholder={t("The address itself")} value={text} onChange={(event) => setText(event.target.value)} />
         </Field>
       </div>
     </Dialog>
@@ -156,11 +157,11 @@ function LinkDialog({ link, onDone }: { link: EditedLink; onDone: (change: { hre
 }
 
 const COMMANDS = [
-  { command: "bold", label: "Bold", icon: BoldIcon, keys: "Control+B" },
-  { command: "italic", label: "Italic", icon: ItalicIcon, keys: "Control+I" },
-  { command: "heading", label: "Heading", icon: HeadingIcon },
-  { command: "insertUnorderedList", label: "Bulleted list", icon: BulletsIcon },
-  { command: "createLink", label: "Link", icon: LinkIcon, keys: "Control+K" },
+  { command: "bold", label: t("Bold"), icon: BoldIcon, keys: "Control+B" },
+  { command: "italic", label: t("Italic"), icon: ItalicIcon, keys: "Control+I" },
+  { command: "heading", label: t("Heading"), icon: HeadingIcon },
+  { command: "insertUnorderedList", label: t("Bulleted list"), icon: BulletsIcon },
+  { command: "createLink", label: t("Link"), icon: LinkIcon, keys: "Control+K" },
 ] as const;
 
 export function RichTextEditor({ label, value, onChange, placeholder, disabled = false, invalid = false, minHeight = 96 }: RichTextEditorProps) {
@@ -263,7 +264,7 @@ export function RichTextEditor({ label, value, onChange, placeholder, disabled =
 
   return (
     <div className="md-rte" data-invalid={invalid || undefined} data-disabled={disabled || undefined}>
-      <div className="md-rte-toolbar" role="toolbar" aria-label={`Format ${label}`}>
+      <div className="md-rte-toolbar" role="toolbar" aria-label={t("Format {label}", { label })}>
         {COMMANDS.map(({ command, label: name, icon: Icon, ...rest }) => (
           <button
             key={command}

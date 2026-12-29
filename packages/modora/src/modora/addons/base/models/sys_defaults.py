@@ -23,7 +23,7 @@ from typing import Any
 
 import sqlalchemy as sa
 
-from modora import ui, view
+from modora import _, ui, view
 from modora.exceptions import AccessError, ValidationError
 from modora.orm import api, fields, models
 from modora.tools import json
@@ -113,7 +113,9 @@ def _json_value(target: Any, value: Any, record: Any) -> Any:
         if hasattr(value, "id"):
             value = value.id
         if not isinstance(value, int):
-            raise ValidationError(f"{target.string}: a default must be a record id.")
+            raise ValidationError(
+                _("{target}: a default must be a record id.", target=target.string)
+            )
         return value
     cached = target.convert_to_cache(value, record)
     if isinstance(cached, datetime):
@@ -140,12 +142,24 @@ class SysFieldDefault(models.Model):
     def _check_field(self) -> None:
         for row in self:
             if row.model not in self.env.registry:
-                raise ValidationError(f"Unknown model {row.model!r}.")
+                raise ValidationError(_("Unknown model {model!r}.", model=row.model))
             target = self.env[row.model]._fields.get(row.field_name)
             if target is None or target.type not in DEFAULT_TYPES or not target.store:
-                raise ValidationError(f"{row.model}.{row.field_name} cannot have a default value.")
+                raise ValidationError(
+                    _(
+                        "{model}.{field_name} cannot have a default value.",
+                        model=row.model,
+                        field_name=row.field_name,
+                    )
+                )
             if target.compute or target.private:
-                raise ValidationError(f"{row.model}.{row.field_name} is set by the server.")
+                raise ValidationError(
+                    _(
+                        "{model}.{field_name} is set by the server.",
+                        model=row.model,
+                        field_name=row.field_name,
+                    )
+                )
 
     # the snapshot of every process must reload: bump the stamp at commit
     def create(self, vals_list: Any) -> Any:
@@ -237,14 +251,20 @@ class SysFieldDefault(models.Model):
         if scope not in ("user", "company", "all"):
             raise ValueError("scope is 'user', 'company' or 'all'")
         if scope != "user" and not (self.env.su or self.env.user.has_group("base.group_admin")):
-            raise AccessError("Only administrators set defaults for other users.")
+            raise AccessError(_("Only administrators set defaults for other users."))
         if model not in self.env.registry:
-            raise ValidationError(f"Unknown model {model!r}.")
+            raise ValidationError(_("Unknown model {model!r}.", model=model))
         records = self.env[model]
         records.check_access("create")
         target = records._fields.get(field_name)
         if target is None or target.type not in DEFAULT_TYPES:
-            raise ValidationError(f"{model}.{field_name} cannot have a default value.")
+            raise ValidationError(
+                _(
+                    "{model}.{field_name} cannot have a default value.",
+                    model=model,
+                    field_name=field_name,
+                )
+            )
         user_id = self.env.uid if scope == "user" else None
         company_id = self.env.company.id if scope == "company" else None
         su = self.sudo()
@@ -310,7 +330,7 @@ class SysSavedSearch(models.Model):
             return
         for row in self:
             if row.user_id.id != self.env.uid:
-                raise AccessError("Only administrators share saved searches.")
+                raise AccessError(_("Only administrators share saved searches."))
 
     def create(self, vals_list: Any) -> Any:
         rows = super().create(vals_list)
@@ -402,9 +422,9 @@ class SysUserSetting(models.Model):
     def set_mine(self, name: str, value: Any) -> bool:
         """Keep ``value`` (JSON) as the current user's setting ``name``; ``None`` forgets it."""
         if not isinstance(name, str) or not name or len(name) > 200:
-            raise ValidationError("A setting's name has 1 to 200 characters.")
+            raise ValidationError(_("A setting's name has 1 to 200 characters."))
         if len(json.dumps(value)) > MAX_SETTING:
-            raise ValidationError("This setting is too large.")
+            raise ValidationError(_("This setting is too large."))
         # its own rows only, whatever the user's rights on the model
         own = self.sudo()
         row = own.search([("user_id", "=", self.env.uid), ("name", "=", name)], limit=1)

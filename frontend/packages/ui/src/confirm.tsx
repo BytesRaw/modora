@@ -7,6 +7,7 @@
  * it is working, and a failure is shown in the dialog, which stays open for another try or
  * Cancel. Destructive questions put the focus on Cancel, so Enter never deletes by accident. */
 
+import { t } from "@modora/i18n";
 import * as RadixDialog from "@radix-ui/react-dialog";
 import { type ComponentType, createContext, type ReactNode, useCallback, useContext, useMemo, useRef, useState } from "react";
 import { Button } from "./button";
@@ -41,7 +42,7 @@ export interface ConfirmDialogProps extends ConfirmOptions {
 
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
-export function ConfirmDialog({ open, onClose, title, message: text, confirmLabel = "Confirm", cancelLabel = "Cancel", tone = "primary", icon, action }: ConfirmDialogProps) {
+export function ConfirmDialog({ open, onClose, title, message: text, confirmLabel = t("Confirm"), cancelLabel = t("Cancel"), tone = "primary", icon, action }: ConfirmDialogProps) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const cancel = useRef<HTMLButtonElement>(null);

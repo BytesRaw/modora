@@ -21,6 +21,7 @@ from typing import Any
 
 import sqlalchemy as sa
 
+from modora import _
 from modora.exceptions import MissingError, ValidationError
 from modora.orm import api, fields, models
 from modora.tools.timezones import to_local
@@ -81,15 +82,22 @@ class SysSequence(models.Model):
     def _check_format(self) -> None:
         for sequence in self:
             if sequence.padding < 0 or sequence.padding > 32:
-                raise ValidationError(f"Sequence {sequence.name}: padding must be 0 to 32.")
+                raise ValidationError(
+                    _("Sequence {sequence}: padding must be 0 to 32.", sequence=sequence.name)
+                )
             if sequence.number_increment == 0:
-                raise ValidationError(f"Sequence {sequence.name}: the step cannot be zero.")
+                raise ValidationError(
+                    _("Sequence {sequence}: the step cannot be zero.", sequence=sequence.name)
+                )
             for text in (sequence.prefix, sequence.suffix):
                 unknown = set(_PLACEHOLDER.findall(text or "")) - PLACEHOLDERS
                 if unknown:
                     raise ValidationError(
-                        f"Sequence {sequence.name}: unknown placeholder(s) "
-                        f"{', '.join(sorted(unknown))}."
+                        _(
+                            "Sequence {sequence}: unknown placeholder(s) {unknown}.",
+                            sequence=sequence.name,
+                            unknown=", ".join(sorted(unknown)),
+                        )
                     )
 
     def _moment(self) -> datetime:
@@ -155,5 +163,5 @@ class SysSequence(models.Model):
         )
         chosen = candidates.filtered(lambda s: s.company_id)[:1] or candidates[:1]
         if not chosen:
-            raise MissingError(f"No sequence with code {code!r}.")
+            raise MissingError(_("No sequence with code {code!r}.", code=code))
         return chosen

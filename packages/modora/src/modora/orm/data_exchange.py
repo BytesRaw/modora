@@ -27,6 +27,7 @@ from zoneinfo import ZoneInfo
 
 from modora.exceptions import UserError
 from modora.tools import timezones
+from modora.tools.i18n import _
 
 if TYPE_CHECKING:
     from modora.orm.models import BaseModel
@@ -237,7 +238,9 @@ class _Relations:
         else:
             rec_name = comodel._rec_name or ("name" if "name" in comodel._fields else None)
             if rec_name is None or rec_name not in comodel._fields:
-                raise UserError(f"{comodel._name} records cannot be found by name; use /id.")
+                raise UserError(
+                    _("{comodel} records cannot be found by name; use /id.", comodel=comodel._name)
+                )
             matches = comodel.search_read([(rec_name, "in", sorted(keys))], [rec_name])
             for match in matches:
                 key = match[rec_name]
@@ -285,17 +288,17 @@ def load_rows(
         if spec in ("id", ".id"):
             record_key = (index, spec)
             continue
-        name, _, mode = spec.partition("/")
+        name, _slash, mode = spec.partition("/")
         field = model._fields.get(name)
         if field is None:
-            raise UserError(f"{model._name} has no field {name!r}.")
+            raise UserError(_("{model} has no field {value!r}.", model=model._name, value=name))
         if name in seen:
-            raise UserError(f"The field {field.string} is mapped twice.")
+            raise UserError(_("The field {field} is mapped twice.", field=field.string))
         seen.add(name)
         if mode and (not field.relational or mode not in ("id", ".id")):
-            raise UserError(f"{spec}: only relations can be given as /id or /.id.")
+            raise UserError(_("{spec}: only relations can be given as /id or /.id.", spec=spec))
         if field.type in ("one2many", "binary", "json") or not (field.store or field.custom):
-            raise UserError(f"The field {field.string} cannot be imported.")
+            raise UserError(_("The field {field} cannot be imported.", field=field.string))
         columns.append((index, name, field, mode or ("name" if field.relational else "")))
 
     relations = {name: _Relations(model, field, mode)
@@ -333,7 +336,7 @@ def load_rows(
                                         decimal, thousands, date_format, zone)  # fmt: skip
             except _RowError as exc:
                 messages.append({"row": number, "field": name, "type": "error",
-                                 "message": f"{field.string}: {exc}"})  # fmt: skip
+                                 "message": _("{field}: {exc}", field=field.string, exc=exc)})  # fmt: skip
         key = None
         if record_key is not None and record_key[0] < len(row):
             raw = row[record_key[0]]
@@ -342,7 +345,7 @@ def load_rows(
             key = key.removesuffix(".0")
             if key not in existing:
                 messages.append({"row": number, "field": ".id", "type": "error",
-                                 "message": f"no record with id {key}"})  # fmt: skip
+                                 "message": _("no record with id {key}", key=key)})  # fmt: skip
                 continue
         if key is not None and key in existing:
             to_update.append((existing[key], values))

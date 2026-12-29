@@ -3,6 +3,7 @@
  * and a picture (`ImageField`: preview, replace, remove). Files arrive by the button or by
  * dropping them; the field hands the `File` on and knows nothing about where it goes. */
 
+import { locale as pageLocale, t } from "@modora/i18n";
 import { type DragEvent, useId, useRef, useState } from "react";
 import { cx } from "./cx";
 import { IconButton } from "./button";
@@ -10,7 +11,7 @@ import { CameraIcon, CloseIcon, DownloadIcon, FileIcon, ImageIcon, PencilIcon, T
 import { useMedia } from "./media";
 
 /** "12.5 kB", "3.1 MB". */
-export function formatBytes(bytes: number | null | undefined, locale?: string): string {
+export function formatBytes(bytes: number | null | undefined, locale = pageLocale()): string {
   if (bytes === null || bytes === undefined || Number.isNaN(bytes)) return "";
   const units = ["B", "kB", "MB", "GB"];
   let value = bytes;
@@ -86,19 +87,19 @@ export function FileField({ label, fileName, size, href, onFile, onRemove, readO
     />
   );
   if (!fileName) {
-    if (!editable) return <span className="md-value-empty">None</span>;
+    if (!editable) return <span className="md-value-empty">{t("None")}</span>;
     return (
       <>
         <button
           type="button"
           className={cx("md-dropzone", over && "md-dropzone-over")}
           data-invalid={invalid || undefined}
-          aria-label={`Upload ${label}`}
+          aria-label={t("Upload {label}", { label })}
           onClick={() => input.current?.click()}
           {...handlers}
         >
           <UploadIcon size={18} />
-          <span>Drop a file or choose one</span>
+          <span>{t("Drop a file or choose one")}</span>
         </button>
         {picker}
       </>
@@ -112,17 +113,17 @@ export function FileField({ label, fileName, size, href, onFile, onRemove, readO
         {note || size !== undefined ? <span className="md-file-meta">{note ?? formatBytes(size)}</span> : null}
       </span>
       {href ? (
-        <a className="md-icon-btn md-icon-btn-primary" href={href} aria-label={`Download ${fileName}`} title="Download" download>
+        <a className="md-icon-btn md-icon-btn-primary" href={href} aria-label={t("Download {fileName}", { fileName })} title={t("Download")} download>
           <DownloadIcon />
         </a>
       ) : null}
       {editable ? (
         <>
-          <button type="button" className="md-icon-btn md-icon-btn-primary" aria-label={`Replace ${label}`} title="Replace" onClick={() => input.current?.click()}>
+          <button type="button" className="md-icon-btn md-icon-btn-primary" aria-label={t("Replace {label}", { label })} title={t("Replace")} onClick={() => input.current?.click()}>
             <UploadIcon />
           </button>
           {onRemove ? (
-            <button type="button" className="md-icon-btn md-icon-btn-danger" aria-label={`Remove ${label}`} title="Remove" onClick={onRemove}>
+            <button type="button" className="md-icon-btn md-icon-btn-danger" aria-label={t("Remove {label}", { label })} title={t("Remove")} onClick={onRemove}>
               <TrashIcon />
             </button>
           ) : null}
@@ -139,8 +140,8 @@ export function ChosenFile({ name, size, sending, onRemove }: { name: string; si
     <li data-busy={sending || undefined}>
       <FileIcon size={16} />
       <span>{name}</span>
-      <small>{sending ? "Sending…" : formatBytes(size)}</small>
-      <IconButton icon={CloseIcon} label={`Leave out ${name}`} onClick={onRemove} />
+      <small>{sending ? t("Sending…") : formatBytes(size)}</small>
+      <IconButton icon={CloseIcon} label={t("Leave out {name}", { name })} onClick={onRemove} />
     </li>
   );
 }
@@ -173,16 +174,16 @@ export function ImageField({ label, src, fallback, size = 96, onFile, onRemove, 
       </span>
       {editable ? (
         <span className="md-image-actions">
-          <button type="button" className="md-icon-btn md-icon-btn-primary" aria-label={shown ? `Replace ${label}` : `Upload ${label}`} title={shown ? "Replace" : "Upload"} onClick={() => input.current?.click()}>
+          <button type="button" className="md-icon-btn md-icon-btn-primary" aria-label={shown ? t("Replace {label}", { label }) : t("Upload {label}", { label })} title={shown ? t("Replace") : t("Upload")} onClick={() => input.current?.click()}>
             {shown ? <PencilIcon /> : <UploadIcon />}
           </button>
           {shown && onRemove ? (
-            <button type="button" className="md-icon-btn md-icon-btn-danger" aria-label={`Remove ${label}`} title="Remove" onClick={onRemove}>
+            <button type="button" className="md-icon-btn md-icon-btn-danger" aria-label={t("Remove {label}", { label })} title={t("Remove")} onClick={onRemove}>
               <TrashIcon />
             </button>
           ) : null}
           {handheld ? (
-            <button type="button" className="md-icon-btn md-icon-btn-primary" aria-label={`Take a picture for ${label}`} title="Take a picture" onClick={() => camera.current?.click()}>
+            <button type="button" className="md-icon-btn md-icon-btn-primary" aria-label={t("Take a picture for {label}", { label })} title={t("Take a picture")} onClick={() => camera.current?.click()}>
               <CameraIcon />
             </button>
           ) : null}

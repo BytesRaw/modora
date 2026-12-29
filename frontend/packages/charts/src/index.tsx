@@ -8,6 +8,7 @@
  * focus (left and right along the axis, up and down through the series, Enter picks); the
  * mark in question is read out. */
 
+import { locale, t } from "@modora/i18n";
 import { scaleBand, scaleLinear, scalePoint } from "d3-scale";
 import { arc, area, curveMonotoneX, line, pie } from "d3-shape";
 import { type KeyboardEvent, type PointerEvent, useEffect, useId, useMemo, useRef, useState } from "react";
@@ -48,8 +49,8 @@ interface Spot {
   point: number;
 }
 
-const compact = new Intl.NumberFormat(typeof navigator === "undefined" ? "en-US" : navigator.language, { notation: "compact", maximumFractionDigits: 1 });
-const plain = new Intl.NumberFormat(typeof navigator === "undefined" ? "en-US" : navigator.language, { maximumFractionDigits: 2 });
+const compact = new Intl.NumberFormat(locale(), { notation: "compact", maximumFractionDigits: 1 });
+const plain = new Intl.NumberFormat(locale(), { maximumFractionDigits: 2 });
 
 /** The class that carries the colour of a series (or of a ring's piece). */
 export function toneOf(index: number, other = false): string {
@@ -167,8 +168,7 @@ export function Chart(props: ChartProps) {
         ) : null}
       </div>
       <p id={help} className="md-visually-hidden">
-        The arrow keys move over the marks{onPick ? "; Enter opens the records of one" : ""}.
-      </p>
+        {onPick ? t("The arrow keys move over the marks; Enter opens the records of one.") : t("The arrow keys move over the marks.")}</p>
       <p className="md-visually-hidden" aria-live="polite">
         {keyed && spot ? say(spot) : ""}
       </p>

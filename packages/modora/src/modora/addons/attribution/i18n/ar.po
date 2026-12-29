@@ -1,0 +1,110 @@
+# Translations of the attribution module (ar).
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: attribution VERSION\n"
+"Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
+"Language: ar\n"
+"Plural-Forms: nplurals=6; plural=(n == 0 ? 0 : n == 1 ? 1 : n == 2 ? 2 : n % 100 >= 3 && n % 100 "
+"<= 10 ? 3 : n % 100 >= 11 && n % 100 <= 99 ? 4 : 5);\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Generated-By: Babel 2.19.0\n"
+
+#: field:attribution.campaign.active field:attribution.channel.active field:attribution.source.active
+#: field:attribution.term.active
+msgid "Active"
+msgstr "مفعّل"
+
+#: code:models/attribution.py
+msgid "Another one is named the same in links."
+msgstr "يحمل آخر الاسم نفسه في الروابط."
+
+#: view:attribution.campaign_search
+msgid "Archived"
+msgstr "مؤرشف"
+
+#: field:attribution.mixin.attribution_referrer
+msgid "Came from"
+msgstr "جاء من"
+
+#: field:attribution.mixin.campaign_id
+msgid "Campaign"
+msgstr "الحملة"
+
+#: model:sys.action,name:attribution.action_campaigns
+msgid "Campaigns"
+msgstr "الحملات"
+
+#: field:attribution.mixin.channel_id
+msgid "Channel"
+msgstr "القناة"
+
+#: model:sys.action,name:attribution.action_channels
+msgid "Channels"
+msgstr "القنوات"
+
+#: field:attribution.campaign.description
+msgid "Description"
+msgstr "الوصف"
+
+#: field:attribution.campaign.date_from
+msgid "From"
+msgstr "من"
+
+#: field:attribution.campaign.key field:attribution.channel.key field:attribution.source.key
+#: field:attribution.term.key
+msgid "How links name it, e.g. the utm_source of an address. Empty: the name."
+msgstr "كيف تسمّيه الروابط، مثل utm_source في العنوان. فارغ: الاسم."
+
+#: field:attribution.campaign.key field:attribution.channel.key field:attribution.source.key
+#: field:attribution.term.key
+msgid "Key"
+msgstr "المفتاح"
+
+#: field:attribution.mixin.attribution_url
+msgid "Landing page"
+msgstr "صفحة الوصول"
+
+#: field:attribution.mixin.attribution_content
+msgid "Link"
+msgstr "الرابط"
+
+#: field:attribution.campaign.name field:attribution.channel.name field:attribution.source.name
+#: field:attribution.term.name
+msgid "Name"
+msgstr "الاسم"
+
+#: field:attribution.campaign.user_id
+msgid "Responsible"
+msgstr "المسؤول"
+
+#: field:attribution.mixin.attribution_term
+msgid "Search words"
+msgstr "كلمات البحث"
+
+#: field:attribution.mixin.source_id
+msgid "Source"
+msgstr "المصدر"
+
+#: model:sys.action,name:attribution.action_sources
+msgid "Sources"
+msgstr "المصادر"
+
+#: field:attribution.mixin.channel_id
+msgid "The kind of link or contact: email, search, phone…"
+msgstr "نوع الرابط أو التواصل: بريد، بحث، هاتف…"
+
+#: field:attribution.mixin.source_id
+msgid "The site, list or person it came from."
+msgstr "الموقع أو القائمة أو الشخص الذي جاء منه."
+
+#: field:attribution.campaign.date_to
+msgid "Until"
+msgstr "حتى"
+
+#: field:attribution.mixin.attribution_content
+msgid "Which link or ad of the campaign."
+msgstr "أي رابط أو إعلان في الحملة."
+

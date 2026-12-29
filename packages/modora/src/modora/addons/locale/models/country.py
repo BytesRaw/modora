@@ -13,8 +13,9 @@ class Country(models.Model):
     _name = "locale.country"
     _description = "Country"
     _order = "name, id"
+    _own_translations = True  # see lang.py
 
-    name = fields.Char(required=True)
+    name = fields.Char(required=True, translate=True)
     code = fields.Char(size=2, required=True, help="ISO 3166-1 alpha-2 code, e.g. FR.")
     code3 = fields.Char(size=3, help="ISO 3166-1 alpha-3 code, e.g. FRA.")
     numeric_code = fields.Char(size=3, help="ISO 3166-1 numeric code, e.g. 250.")

@@ -26,6 +26,7 @@ from typing import Any
 
 import sqlalchemy as sa
 
+from modora import _, _for
 from modora.addons.base.models.sys_privacy import EXPORT_LIMIT
 from modora.db.errors import SerializationFailure
 from modora.exceptions import AccessError, UserError, ValidationError
@@ -179,7 +180,7 @@ class DiscussCall(models.Model):
         """Put the page ``key`` of a member into the call of ``room``, which begins when there is
         none; returns the call (all as superuser)."""
         if not isinstance(key, str) or not _KEY.fullmatch(key):
-            raise UserError("A page joins with a key of its own.")
+            raise UserError(_("A page joins with a key of its own."))
         call = self.search([("room_id", "=", room.id), ("state", "in", LIVE)], limit=1)
         if call:
             call._tidy()
@@ -188,7 +189,7 @@ class DiscussCall(models.Model):
         me = call.person_ids.filtered(lambda p: p.user_id.id == uid)
         others = call.person_ids.filtered(lambda p: p.state == "joined") - me
         if len(others) >= LIMIT:
-            raise UserError(f"This call is full: {LIMIT} people are in it.")
+            raise UserError(_("This call is full: {LIMIT} people are in it.", LIMIT=LIMIT))
         now = fields.Datetime.now()
         call.seats += 1
         values = {"state": "joined", "key": key, "seat": call.seats, "joined_date": now,
@@ -216,7 +217,7 @@ class DiscussCall(models.Model):
         others = [user.id for user in members if user.id != uid]
         direct = room.kind == "direct"
         if direct and not others:
-            raise UserError("There is nobody else in this chat.")
+            raise UserError(_("There is nobody else in this chat."))
         rings = ring and direct and len(others) < LIMIT
         self.env.flush_all()
         try:
@@ -245,7 +246,7 @@ class DiscussCall(models.Model):
             lambda p: p.user_id.id == self.env.uid and p.state == "joined" and p.key == key
         )
         if not me or call.state not in LIVE:
-            raise AccessError("You are not in this call.")
+            raise AccessError(_("You are not in this call."))
         return call, me
 
     def leave(self, key: str) -> bool:
@@ -288,7 +289,7 @@ class DiscussCall(models.Model):
         ).mapped("user_id")  # fmt: skip
         wanted = [uid for uid in wanted.ids if uid not in joined]
         if len(joined) + len(wanted) > LIMIT:
-            raise UserError(f"A call has at most {LIMIT} people.")
+            raise UserError(_("A call has at most {LIMIT} people.", LIMIT=LIMIT))
         if wanted:
             call._ring(wanted, self.env.uid)
             call._changed()
@@ -299,7 +300,7 @@ class DiscussCall(models.Model):
         call, _me = self._mine(key)
         uid = self.env.uid
         if on and call.sharing_id and call.sharing_id.id != uid:
-            raise UserError(f"{call.sharing_id.name} is sharing already.")
+            raise UserError(_("{sharing_id} is sharing already.", sharing_id=call.sharing_id.name))
         if bool(on) != (call.sharing_id.id == uid):
             call.sharing_id = uid if on else False
             call._changed()
@@ -311,7 +312,7 @@ class DiscussCall(models.Model):
         person in the call. False when that page is not in it any more."""
         call, me = self._mine(key)
         if not isinstance(data, Mapping) or len(json.dumps(dict(data))) > MAX_SIGNAL:
-            raise UserError("This cannot be sent to the others in a call.")
+            raise UserError(_("This cannot be sent to the others in a call."))
         them = call.person_ids.filtered(
             lambda p: p.user_id.id == to and p.state == "joined" and p.seat == seat
         )
@@ -329,7 +330,7 @@ class DiscussCall(models.Model):
         """How browsers find each other: the servers of the settings with a name and password
         that work for a few hours, and whether everything goes through the relay."""
         if not self.env.user.sudo().has_group("base.group_user"):
-            raise AccessError("Calls are for the users of this database.")
+            raise AccessError(_("Calls are for the users of this database."))
         config = self.env["sys.config"].sudo()
         try:
             found = server_list(config.get_param(RELAY_PARAM))
@@ -400,14 +401,17 @@ class DiscussCall(models.Model):
         items = []
         for person in people:
             caller = person.rung_by_id
-            self._push_over([person.user_id.id], f"Missed call from {caller.name or 'someone'}")
+            lang = person.user_id.lang
+            missed = (_for(lang, "Missed call from {caller}", caller=caller.name) if caller.name
+                      else _for(lang, "Missed call"))  # fmt: skip
+            self._push_over([person.user_id.id], missed)
             if person.user_id.id in hushed:
                 continue
             items.append({
                 "user_id": person.user_id.id, "kind": "call", "author_id": caller.id or False,
-                "summary": f"Missed call from {caller.name or 'someone'}",
+                "summary": missed,
                 "res_model": room._name, "res_id": room.id,
-                "record_name": name or "Direct chat", "url": f"/web/discuss/{room.id}",
+                "record_name": name or _for(lang, "Direct chat"), "url": f"/web/discuss/{room.id}",
             })  # fmt: skip
         self.env["mail.inbox"]._notify(items)
 
@@ -520,13 +524,15 @@ class DiscussCall(models.Model):
         return self.env["mail.device"]._send(
             {
                 "user_id": p.user_id.id, "kind": "call", "tag": f"call-{call.id}", "ring": True,
-                "who": f"{p.rung_by_id.name or 'Someone'} is calling you",
-                "vague": "Somebody is calling you.",
-                "title": p.rung_by_id.name or "Call",
-                "body": "is calling you" + (f" in {room.name}" if room.kind != "direct" else ""),
+                "who": _for(lang, "{caller} is calling you",
+                            caller=p.rung_by_id.name or _for(lang, "Someone")),
+                "vague": _for(lang, "Somebody is calling you."),
+                "title": p.rung_by_id.name or _for(lang, "Call"),
+                "body": (_for(lang, "is calling you in {room}", room=room.name)
+                         if room.kind != "direct" else _for(lang, "is calling you")),
                 "url": f"/web/discuss/{room.id}?call=1",
             }
-            for p in waiting if p.user_id.id not in hushed
+            for p in waiting if p.user_id.id not in hushed for lang in (p.user_id.lang,)
         )  # fmt: skip
 
     @api.private
@@ -541,12 +547,14 @@ class DiscussCall(models.Model):
         if not call:
             return 0
         hushed = call._hushed(user_ids)
+        langs = {user.id: user.lang for user in self.env["auth.user"].sudo().browse(user_ids)}
         return self.env["mail.device"]._send(
             {
                 "user_id": uid, "kind": "call", "tag": f"call-{call.id}", "over": not missed,
-                "who": missed or "The call was answered", "vague": "You had a call.",
-                "title": missed or "Call",
-                "body": "" if missed else "It does not ring any more.",
+                "who": missed or _for(langs[uid], "The call was answered"),
+                "vague": _for(langs[uid], "You had a call."),
+                "title": missed or _for(langs[uid], "Call"),
+                "body": "" if missed else _for(langs[uid], "It does not ring any more."),
                 "url": f"/web/discuss/{call.room_id.id}",
             }
             for uid in user_ids if uid not in hushed

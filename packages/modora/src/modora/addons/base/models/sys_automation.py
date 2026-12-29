@@ -32,7 +32,7 @@ from urllib.parse import quote
 
 import sqlalchemy as sa
 
-from modora import ui, view
+from modora import _, ui, view
 from modora.addons.base.models.sys_event import _loads, _models, subscriptions_changed
 from modora.addons.base.models.sys_script import collect_output
 from modora.exceptions import ValidationError
@@ -69,7 +69,7 @@ def check_condition(model: Any, value: Any) -> None:
     try:
         model.search_count(as_domain(value), limit=1)
     except (ValueError, TypeError, KeyError) as exc:
-        raise ValidationError(f"The condition is not a valid domain: {exc}") from None
+        raise ValidationError(_("The condition is not a valid domain: {exc}", exc=exc)) from None
 
 
 class SysAutomationRule(models.Model):
@@ -114,19 +114,23 @@ class SysAutomationRule(models.Model):
     def _check_rule(self) -> None:
         for rule in self:
             if rule.model not in self.env.registry:
-                raise ValidationError(f"Unknown model {rule.model}.")
+                raise ValidationError(_("Unknown model {model}.", model=rule.model))
             model = self.env[rule.model]
             unknown = [n for n in ev.parse_names(rule.write_fields) if n not in model._fields]
             if unknown:
-                raise ValidationError(f"Changed fields: {', '.join(unknown)} not found.")
+                raise ValidationError(
+                    _("Changed fields: {unknown} not found.", unknown=", ".join(unknown))
+                )
             if rule.trigger == "event" and (not rule.event_name or rule.event_name in ev.KINDS):
-                raise ValidationError("A custom event trigger needs the event's name.")
+                raise ValidationError(_("A custom event trigger needs the event's name."))
             if rule.trigger == "time":
                 field = model._fields.get(rule.date_field or "")
                 if field is None or field.type not in ("date", "datetime") or not field.store:
-                    raise ValidationError("A time trigger needs a stored Date or Datetime field.")
+                    raise ValidationError(
+                        _("A time trigger needs a stored Date or Datetime field.")
+                    )
             if rule.batch_size < 1:
-                raise ValidationError("The batch size is at least 1.")
+                raise ValidationError(_("The batch size is at least 1."))
             check_condition(model, rule.domain)
 
     def _condition(self) -> list[Any]:
@@ -240,7 +244,7 @@ class SysAutomationRule(models.Model):
         self.ensure_one()
         raw = payload.get("ids", [payload.get("id")]) if isinstance(payload, dict) else payload
         if not isinstance(raw, list) or not all(isinstance(i, int) for i in raw if i is not None):
-            raise ValidationError('Send {"ids": [record ids]} or {"id": record id}.')
+            raise ValidationError(_('Send {"ids": [record ids]} or {"id": record id}.'))
         ids = [i for i in raw if isinstance(i, int)]
         return {"queued": self.sudo()._queue(ids) if ids else 0, "records": len(ids)}
 
@@ -413,7 +417,7 @@ class SysAutomationAction(models.Model):
     def _check_action(self) -> None:
         for action in self:
             if bool(action.rule_id) == bool(action.action_id):
-                raise ValidationError("A step belongs to one automation rule or one action.")
+                raise ValidationError(_("A step belongs to one automation rule or one action."))
             action._check_kind()
 
     def _check_kind(self) -> None:
@@ -425,24 +429,38 @@ class SysAutomationAction(models.Model):
         if self.kind == "set_values":
             values = self.values
             if not isinstance(values, dict) or not values:
-                raise ValidationError('Set values needs an object of values, {"field": value}.')
+                raise ValidationError(_('Set values needs an object of values, {"field": value}.'))
             for name in values:
                 field = model._fields.get(name)
                 if field is None or (field.compute and not field.inverse):
-                    raise ValidationError(f"{model_name} has no field {name} to set.")
+                    raise ValidationError(
+                        _(
+                            "{model_name} has no field {value} to set.",
+                            model_name=model_name,
+                            value=name,
+                        )
+                    )
         elif self.kind == "call_method":
             if not api.is_automatable(type(model), self.method or ""):
                 raise ValidationError(
-                    f"{model_name}.{self.method} is not a method marked @api.automatable."
+                    _(
+                        "{model_name}.{method} is not a method marked @api.automatable.",
+                        model_name=model_name,
+                        method=self.method,
+                    )
                 )
         elif self.kind == "webhook" and not self.webhook_id:
-            raise ValidationError("Choose the webhook to send the records to.")
+            raise ValidationError(_("Choose the webhook to send the records to."))
         elif self.kind == "script":
             if not self.script_id:
-                raise ValidationError("Choose the script to run.")
+                raise ValidationError(_("Choose the script to run."))
             if self.script_id.model != model_name:
                 raise ValidationError(
-                    f"The script {self.script_id.name} is not for {model._description} records."
+                    _(
+                        "The script {script_id} is not for {model} records.",
+                        script_id=self.script_id.name,
+                        model=model._description,
+                    )
                 )
 
     @api.private

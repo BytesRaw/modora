@@ -1,0 +1,5329 @@
+# Translations of the web module (ar).
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: web VERSION\n"
+"Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
+"Language: ar\n"
+"Plural-Forms: nplurals=6; plural=(n == 0 ? 0 : n == 1 ? 1 : n == 2 ? 2 : n % 100 >= 3 && n % 100 "
+"<= 10 ? 3 : n % 100 >= 11 && n % 100 <= 99 ? 4 : 5);\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Generated-By: Babel 2.19.0\n"
+
+#: client/packages/views/src/graph.tsx
+#, python-brace-format
+msgid " by {spec}"
+msgstr " حسب {spec}"
+
+#: client/apps/web/src/discuss/call/live.tsx
+#, python-brace-format
+msgid " in {room}"
+msgstr " في {room}"
+
+#: client/packages/views/src/search.tsx
+msgid "(default)"
+msgstr "(افتراضي)"
+
+#: client/packages/views/src/search.tsx
+msgid "(shared)"
+msgstr "(مشترك)"
+
+#: client/packages/views/src/calendar.tsx
+msgid ", with Shift they change its length"
+msgstr "، ومع Shift تغيّر المدة"
+
+#: client/packages/core/src/views.ts
+#, python-brace-format
+msgid ", {skipped} left out"
+msgstr "، استُبعد {skipped}"
+
+#: client/apps/web/src/inbox.tsx
+#, python-brace-format
+msgid "1 activity due"
+msgid_plural "{count} activities due"
+msgstr[0] "لا أنشطة مستحقة"
+msgstr[1] "نشاط واحد مستحق"
+msgstr[2] "نشاطان مستحقان"
+msgstr[3] "{count} أنشطة مستحقة"
+msgstr[4] "{count} نشاطًا مستحقًا"
+msgstr[5] "{count} نشاط مستحق"
+
+#: client/packages/views/src/studio/draft.tsx
+#, python-brace-format
+msgid "1 earlier change no longer fits here and is off:"
+msgid_plural "{count} earlier changes no longer fit here and are off:"
+msgstr[0] "لا تغييرات سابقة معطّلة"
+msgstr[1] "تغيير سابق واحد لم يعد ملائمًا هنا وهو معطّل:"
+msgstr[2] "تغييران سابقان لم يعودا ملائمين هنا وهما معطّلان:"
+msgstr[3] "{count} تغييرات سابقة لم تعد ملائمة هنا وهي معطّلة:"
+msgstr[4] "{count} تغييرًا سابقًا لم تعد ملائمة هنا وهي معطّلة:"
+msgstr[5] "{count} تغيير سابق لم تعد ملائمة هنا وهي معطّلة:"
+
+#: client/apps/web/src/discuss/rooms.tsx
+#, python-brace-format
+msgid "1 member"
+msgid_plural "{count} members"
+msgstr[0] "لا أعضاء"
+msgstr[1] "عضو واحد"
+msgstr[2] "عضوان"
+msgstr[3] "{count} أعضاء"
+msgstr[4] "{count} عضوًا"
+msgstr[5] "{count} عضو"
+
+#: client/packages/views/src/list-edit.tsx
+#, python-brace-format
+msgid "1 of the selected records does not allow changing this field."
+msgid_plural "{count} of the selected records do not allow changing this field."
+msgstr[0] "كل السجلات المحددة تسمح بتغيير هذا الحقل."
+msgstr[1] "سجل واحد من المحددة لا يسمح بتغيير هذا الحقل."
+msgstr[2] "سجلان من المحددة لا يسمحان بتغيير هذا الحقل."
+msgstr[3] "{count} سجلات من المحددة لا تسمح بتغيير هذا الحقل."
+msgstr[4] "{count} سجلًا من المحددة لا تسمح بتغيير هذا الحقل."
+msgstr[5] "{count} سجل من المحددة لا تسمح بتغيير هذا الحقل."
+
+#: client/packages/core/src/views.ts client/packages/views/src/calendar.tsx
+#: client/packages/views/src/kanban.tsx client/packages/views/src/lines.tsx
+#: client/packages/views/src/list-edit.tsx client/packages/views/src/list.tsx
+#, python-brace-format
+msgid "1 record"
+msgid_plural "{count} records"
+msgstr[0] "لا سجلات"
+msgstr[1] "سجل واحد"
+msgstr[2] "سجلان"
+msgstr[3] "{count} سجلات"
+msgstr[4] "{count} سجلًا"
+msgstr[5] "{count} سجل"
+
+#: client/packages/views/src/list.tsx
+#, python-brace-format
+msgid "1 record deleted"
+msgid_plural "{count} records deleted"
+msgstr[0] "لم يُحذف شيء"
+msgstr[1] "حُذف سجل واحد"
+msgstr[2] "حُذف سجلان"
+msgstr[3] "حُذفت {count} سجلات"
+msgstr[4] "حُذف {count} سجلًا"
+msgstr[5] "حُذف {count} سجل"
+
+#: client/packages/views/src/exchange.tsx
+#, python-brace-format
+msgid "1 row to import. Check which field each column fills."
+msgid_plural "{count} rows to import. Check which field each column fills."
+msgstr[0] "لا صفوف للاستيراد."
+msgstr[1] "صف واحد للاستيراد. راجع الحقل الذي يملؤه كل عمود."
+msgstr[2] "صفان للاستيراد. راجع الحقل الذي يملؤه كل عمود."
+msgstr[3] "{count} صفوف للاستيراد. راجع الحقل الذي يملؤه كل عمود."
+msgstr[4] "{count} صفًا للاستيراد. راجع الحقل الذي يملؤه كل عمود."
+msgstr[5] "{count} صف للاستيراد. راجع الحقل الذي يملؤه كل عمود."
+
+#: client/apps/web/src/menu-studio.tsx client/packages/views/src/studio/draft.tsx
+#, python-brace-format
+msgid "1 unsaved change"
+msgid_plural "{count} unsaved changes"
+msgstr[0] "لا تغييرات غير محفوظة"
+msgstr[1] "تغيير واحد غير محفوظ"
+msgstr[2] "تغييران غير محفوظين"
+msgstr[3] "{count} تغييرات غير محفوظة"
+msgstr[4] "{count} تغييرًا غير محفوظ"
+msgstr[5] "{count} تغيير غير محفوظ"
+
+#: client/packages/views/src/studio/screen-studio.tsx
+msgid "A board"
+msgstr "لوحة"
+
+#: client/packages/views/src/studio/screen-studio.tsx
+msgid "A calendar"
+msgstr "تقويم"
+
+#: client/packages/views/src/columns.tsx
+msgid "A card shows the first four that have a value."
+msgstr "تعرض البطاقة أول أربعة حقول لها قيمة."
+
+#: client/packages/views/src/studio/screen-studio.tsx
+msgid "A chart"
+msgstr "مخطط"
+
+#: client/apps/web/src/menu-studio.tsx
+msgid "A new app. Choose a menu first to add one below it."
+msgstr "تطبيق جديد. اختر قائمة أولًا لإضافة واحدة تحتها."
+
+#: client/apps/web/src/menu-studio.tsx
+msgid "A new dashboard"
+msgstr "لوحة معلومات جديدة"
+
+#: client/apps/web/src/notices.tsx
+msgid "A new version is ready."
+msgstr "إصدار جديد جاهز."
+
+#: client/apps/web/src/notices.tsx
+msgid "A new version is ready. Save what you are writing, then update."
+msgstr "إصدار جديد جاهز. احفظ ما تكتبه ثم حدّث."
+
+#: client/apps/web/src/devices.tsx
+msgid "A notification says"
+msgstr "يقول التنبيه"
+
+#: client/packages/views/src/studio/screen-studio.tsx
+msgid "A pivot table"
+msgstr "جدول محوري"
+
+#: client/apps/web/src/discuss/cards.tsx
+msgid "A record you cannot open"
+msgstr "سجل لا يمكنك فتحه"
+
+#: client/apps/web/src/discuss/details.tsx client/packages/views/src/studio/tiles.tsx
+msgid "About"
+msgstr "حول"
+
+#: client/apps/web/src/discuss/details.tsx client/apps/web/src/discuss/screen.tsx
+msgid "About this conversation"
+msgstr "حول هذه المحادثة"
+
+#: client/packages/views/src/studio/tiles.tsx
+#, python-brace-format
+msgid "About: {about}"
+msgstr "حول: {about}"
+
+#: client/apps/web/src/profile.tsx
+msgid "Account"
+msgstr "الحساب"
+
+#: client/packages/views/src/studio/button.tsx
+msgid "Action"
+msgstr "الإجراء"
+
+#: client/packages/ui/src/table.tsx client/packages/views/src/form.tsx
+#: client/packages/views/src/lines.tsx client/packages/views/src/list.tsx
+msgid "Actions"
+msgstr "الإجراءات"
+
+#: client/packages/views/src/kanban.tsx
+#, python-brace-format
+msgid "Actions of {record}"
+msgstr "إجراءات {record}"
+
+#: client/apps/web/src/discuss/conversation.tsx
+#, python-brace-format
+msgid "Actions on the message of {name}"
+msgstr "إجراءات على رسالة {name}"
+
+#: client/apps/web/src/inbox.tsx client/packages/views/src/action.tsx
+#: client/packages/views/src/chatter.tsx
+msgid "Activities"
+msgstr "الأنشطة"
+
+#: client/apps/web/src/inbox.tsx
+msgid "Activities by model"
+msgstr "الأنشطة حسب النموذج"
+
+#: client/packages/views/src/activity.tsx
+msgid "Activities of"
+msgstr "أنشطة"
+
+#: client/packages/views/src/chatter.tsx
+msgid "Activity"
+msgstr "نشاط"
+
+#: client/packages/views/src/activity-composer.tsx
+msgid "Activity kind"
+msgstr "نوع النشاط"
+
+#: client/packages/views/src/activity-composer.tsx
+msgid "Activity summary"
+msgstr "ملخص النشاط"
+
+#: client/apps/web/src/discuss/details.tsx client/packages/ui/src/richtext.tsx
+#: client/packages/views/src/chatter.tsx client/packages/views/src/studio/form-studio.tsx
+#: client/packages/views/src/studio/tiles.tsx
+msgid "Add"
+msgstr "إضافة"
+
+#: client/packages/views/src/studio/screen-studio.tsx
+msgid "Add a field…"
+msgstr "إضافة حقل…"
+
+#: client/packages/views/src/chatter.tsx
+msgid "Add a follower"
+msgstr "إضافة متابع"
+
+#: client/packages/views/src/studio/screen-studio.tsx
+msgid "Add a grouping"
+msgstr "إضافة تجميع"
+
+#: client/packages/views/src/studio/screen-studio.tsx
+msgid "Add a grouping…"
+msgstr "إضافة تجميع…"
+
+#: client/packages/views/src/studio/button.tsx
+msgid "Add a group…"
+msgstr "إضافة مجموعة…"
+
+#: client/packages/ui/src/record-cards.tsx client/packages/ui/src/table.tsx
+#: client/packages/views/src/lines.tsx
+msgid "Add a line"
+msgstr "إضافة سطر"
+
+#: client/packages/ui/src/richtext.tsx
+msgid "Add a link"
+msgstr "إضافة رابط"
+
+#: client/packages/views/src/studio/screen-studio.tsx
+msgid "Add a number…"
+msgstr "إضافة رقم…"
+
+#: client/apps/web/src/profile.tsx
+msgid "Add a passkey"
+msgstr "إضافة مفتاح مرور"
+
+#: client/packages/views/src/custom-filter.tsx
+msgid "Add a rule"
+msgstr "إضافة قاعدة"
+
+#: client/packages/views/src/studio/screen-studio.tsx
+msgid "Add a searched field"
+msgstr "إضافة حقل للبحث"
+
+#: client/packages/views/src/studio/button.tsx
+msgid "Add a value"
+msgstr "إضافة قيمة"
+
+#: client/packages/views/src/studio/button.tsx
+msgid "Add a value…"
+msgstr "إضافة قيمة…"
+
+#: client/packages/views/src/studio/form-studio.tsx
+msgid "Add after it"
+msgstr "إضافة بعده"
+
+#: client/packages/views/src/chatter-files.tsx
+msgid "Add files"
+msgstr "إضافة ملفات"
+
+#: client/packages/views/src/studio/form-studio.tsx
+msgid "Add into it"
+msgstr "إضافة بداخله"
+
+#: client/apps/web/src/discuss/call/window.tsx client/apps/web/src/discuss/details.tsx
+msgid "Add people"
+msgstr "إضافة أشخاص"
+
+#: client/apps/web/src/discuss/rooms.tsx
+msgid "Add people…"
+msgstr "إضافة أشخاص…"
+
+#: client/packages/views/src/studio/new-field.tsx
+msgid "Add the field"
+msgstr "إضافة الحقل"
+
+#: client/apps/web/src/menu-studio.tsx
+msgid "Add the menu"
+msgstr "إضافة القائمة"
+
+#: client/packages/views/src/studio/button.tsx
+#, python-brace-format
+msgid "Add the {thing}"
+msgstr "إضافة {thing}"
+
+#: client/apps/web/src/profile.tsx
+msgid "Add this key to your authenticator app, then enter the code it shows."
+msgstr "أضف هذا المفتاح إلى تطبيق المصادقة، ثم أدخل الرمز الذي يعرضه."
+
+#: client/packages/views/src/analysis-bar.tsx
+#, python-brace-format
+msgid "Add to {label}"
+msgstr "إضافة إلى {label}"
+
+#: client/packages/views/src/studio/screen-studio.tsx
+#, python-brace-format
+msgid "Add to {title}"
+msgstr "إضافة إلى {title}"
+
+#: client/packages/views/src/studio/settings.tsx client/packages/views/src/studio/tiles.tsx
+msgid "Added up as"
+msgstr "يُجمع كـ"
+
+#: client/packages/ui/src/richtext.tsx client/packages/views/src/studio/button.tsx
+msgid "Address"
+msgstr "العنوان"
+
+#: client/packages/ui/src/combobox.tsx
+msgid "Add…"
+msgstr "إضافة…"
+
+#: client/packages/fields/src/script.tsx
+msgid "After"
+msgstr "بعد"
+
+#: client/packages/views/src/calendar.tsx
+msgid "Agenda"
+msgstr "جدول الأعمال"
+
+#: client/packages/views/src/calendar.tsx client/packages/views/src/graph-data.ts
+msgid "All"
+msgstr "الكل"
+
+#: client/apps/web/src/app.tsx
+msgid "All apps"
+msgstr "كل التطبيقات"
+
+#: client/packages/views/src/calendar.tsx
+msgid "All day"
+msgstr "طوال اليوم"
+
+#: client/packages/views/src/studio/screen-studio.tsx
+msgid "All day when"
+msgstr "طوال اليوم عندما"
+
+#: client/apps/web/src/discuss/details.tsx
+msgid "All messages"
+msgstr "كل الرسائل"
+
+#: client/packages/views/src/studio/button.tsx client/packages/views/src/studio/tiles.tsx
+msgid "All of them"
+msgstr "كلها"
+
+#: client/packages/views/src/studio/button.tsx
+msgid "All of them."
+msgstr "كلها."
+
+#: client/packages/views/src/custom-filter.tsx
+msgid "All of these"
+msgstr "كل ما يلي"
+
+#: client/apps/web/src/menu-studio.tsx client/packages/views/src/pivot.tsx
+#: client/packages/views/src/studio/tiles.tsx
+msgid "All records"
+msgstr "كل السجلات"
+
+#: client/apps/web/src/discuss/panel.tsx client/apps/web/src/discuss/screen.tsx
+msgid "All rooms"
+msgstr "كل الغرف"
+
+#: client/packages/views/src/list.tsx
+#, python-brace-format
+msgid "All {count}"
+msgstr "الكل ({count})"
+
+#: client/packages/views/src/chatter.tsx
+msgid "Also email"
+msgstr "إرسال بالبريد أيضًا"
+
+#: client/packages/views/src/studio/button.tsx
+msgid "Also for people who may not change these records"
+msgstr "أيضًا لمن لا يحق لهم تغيير هذه السجلات"
+
+#: client/apps/web/src/companies.tsx
+msgid "Also show"
+msgstr "عرض أيضًا"
+
+#: client/packages/views/src/studio/settings.tsx
+msgid "Always"
+msgstr "دائمًا"
+
+#: client/apps/web/src/push.ts
+msgid "Android"
+msgstr "Android"
+
+#: client/apps/web/src/discuss/call/buttons.tsx client/apps/web/src/discuss/call/live.tsx
+#: client/apps/web/src/discuss/call/setup.tsx client/apps/web/src/discuss/conversation.tsx
+msgid "Answer"
+msgstr "رد"
+
+#: client/packages/views/src/custom-filter.tsx
+msgid "Any of these"
+msgstr "أيًّا مما يلي"
+
+#: client/packages/views/src/custom-filter.tsx client/packages/views/src/studio/button.tsx
+msgid "Apply"
+msgstr "تطبيق"
+
+#: client/apps/web/src/ora-panel.tsx
+msgid "Approve"
+msgstr "موافقة"
+
+#: client/apps/web/src/ora-panel.tsx
+msgid "Approved"
+msgstr "تمت الموافقة"
+
+#: client/apps/web/src/app.tsx client/apps/web/src/menu-studio.tsx
+msgid "Apps"
+msgstr "التطبيقات"
+
+#: client/packages/views/src/form.tsx client/packages/views/src/list.tsx
+#: client/packages/views/src/studio/button.tsx
+msgid "Archive"
+msgstr "أرشفة"
+
+#: client/packages/views/src/form.tsx client/packages/views/src/list.tsx
+msgid "Archived"
+msgstr "مؤرشف"
+
+#: client/apps/web/src/menu-studio.tsx
+msgid "Arrange menus"
+msgstr "ترتيب القوائم"
+
+#: client/apps/web/src/app.tsx
+msgid "Arrange the menus"
+msgstr "ترتيب القوائم"
+
+#: client/packages/views/src/studio/button.tsx
+msgid "Arrow out"
+msgstr "سهم إلى الخارج"
+
+#: client/packages/views/src/studio/button.tsx
+msgid "Arrows in a circle"
+msgstr "أسهم في دائرة"
+
+#: client/packages/views/src/studio/lines.tsx
+msgid "As everywhere"
+msgstr "كما في كل مكان"
+
+#: client/apps/web/src/menu-studio.tsx client/packages/views/src/studio/settings.tsx
+msgid "As its module has it"
+msgstr "كما في وحدته"
+
+#: client/packages/views/src/studio/screen-studio.tsx client/packages/views/src/studio/settings.tsx
+msgid "As usual"
+msgstr "كالمعتاد"
+
+#: client/packages/views/src/list.tsx
+msgid "Ascending"
+msgstr "تصاعدي"
+
+#: client/apps/web/src/ora-panel.tsx
+msgid ""
+"Ask about what you see, or to find, explain or change records. Nothing changes until you approve "
+"it."
+msgstr "اسأل عمّا تراه، أو اطلب العثور على السجلات أو شرحها أو تغييرها. لا يتغيّر شيء حتى توافق."
+
+#: client/apps/web/src/ora-panel.tsx
+#, python-brace-format
+msgid "Ask {info}…"
+msgstr "اسأل {info}…"
+
+#: client/apps/web/src/ora.tsx
+#, python-brace-format
+msgid "Ask {name}"
+msgstr "اسأل {name}"
+
+#: client/apps/web/src/ora.tsx
+#, python-brace-format
+msgid "Ask {name} (Ctrl+J)"
+msgstr "اسأل {name} (Ctrl+J)"
+
+#: client/apps/web/src/you.tsx
+#, python-brace-format
+msgid "Ask {ora}"
+msgstr "اسأل {ora}"
+
+#: client/packages/views/src/studio/button.tsx
+msgid "Asks first"
+msgstr "يسأل أولًا"
+
+#: client/packages/views/src/activity-composer.tsx
+#, python-brace-format
+msgid "Assigned to {me}"
+msgstr "مُسند إلى {me}"
+
+#: client/packages/views/src/studio/settings.tsx
+msgid "At first"
+msgstr "في البداية"
+
+#: client/apps/web/src/discuss/composer.tsx client/packages/views/src/chatter.tsx
+msgid "Attach files"
+msgstr "إرفاق ملفات"
+
+#: client/apps/web/src/confirm-identity.tsx client/apps/web/src/login.tsx
+msgid "Authentication code"
+msgstr "رمز المصادقة"
+
+#: client/packages/views/src/studio/settings.tsx client/packages/views/src/studio/tiles.tsx
+msgid "Average"
+msgstr "المتوسط"
+
+#: client/apps/web/src/discuss/rooms.tsx client/apps/web/src/discuss/screen.tsx
+msgid "Away"
+msgstr "بعيد"
+
+#: client/packages/views/src/studio/screen-studio.tsx
+msgid "Back"
+msgstr "رجوع"
+
+#: client/apps/web/src/login.tsx
+msgid "Back to sign in"
+msgstr "العودة إلى تسجيل الدخول"
+
+#: client/apps/web/src/menu-studio.tsx client/packages/views/src/studio/draft.tsx
+msgid "Back to the original"
+msgstr "العودة إلى الأصل"
+
+#: client/apps/web/src/menu-studio.tsx client/packages/views/src/studio/draft.tsx
+msgid "Back to the original?"
+msgstr "العودة إلى الأصل؟"
+
+#: client/packages/views/src/columns.tsx
+msgid "Back to the usual columns"
+msgstr "العودة إلى الأعمدة المعتادة"
+
+#: client/packages/ui/src/phone.tsx
+#, python-brace-format
+msgid "Back to {label}"
+msgstr "رجوع إلى {label}"
+
+#: client/packages/views/src/studio/settings.tsx
+msgid "Badge"
+msgstr "شارة"
+
+#: client/packages/views/src/graph.tsx client/packages/views/src/studio/screen-studio.tsx
+msgid "Bars"
+msgstr "أعمدة"
+
+#: client/packages/fields/src/script.tsx
+msgid "Before"
+msgstr "قبل"
+
+#: client/packages/views/src/studio/button.tsx
+msgid "Bell"
+msgstr "جرس"
+
+#: client/packages/views/src/studio/settings.tsx
+msgid "Below the column"
+msgstr "أسفل العمود"
+
+#: client/packages/views/src/studio/tiles.tsx
+msgid "Better when"
+msgstr "الأفضل عندما"
+
+#: client/packages/views/src/studio/button.tsx
+msgid "Bin"
+msgstr "سلة"
+
+#: client/packages/views/src/lines.tsx
+msgid "Board"
+msgstr "اللوحة"
+
+#: client/packages/ui/src/richtext.tsx
+msgid "Bold"
+msgstr "غامق"
+
+#: client/packages/views/src/studio/lines.tsx
+msgid "Both"
+msgstr "كلاهما"
+
+#: client/packages/views/src/studio/button.tsx
+msgid "Box"
+msgstr "صندوق"
+
+#: client/apps/web/src/discuss/screen.tsx client/packages/ui/src/phone.tsx
+#: client/packages/views/src/action.tsx
+msgid "Breadcrumbs"
+msgstr "مسار التنقل"
+
+#: client/packages/views/src/studio/form-studio.tsx client/packages/views/src/studio/screen-studio.tsx
+msgid "Bring back"
+msgstr "إعادة"
+
+#: client/apps/web/src/discuss/rooms.tsx
+msgid "Browse open rooms"
+msgstr "تصفح الغرف المفتوحة"
+
+#: client/apps/web/src/push.ts
+msgid "Browser"
+msgstr "المتصفح"
+
+#: client/packages/views/src/studio/button.tsx
+msgid "Building"
+msgstr "مبنى"
+
+#: client/packages/ui/src/richtext.tsx
+msgid "Bulleted list"
+msgstr "قائمة نقطية"
+
+#: client/packages/views/src/studio/settings.tsx
+msgid "Button"
+msgstr "زر"
+
+#: client/packages/views/src/studio/screen-studio.tsx
+msgid "Buttons of each row"
+msgstr "أزرار كل صف"
+
+#: client/packages/views/src/studio/form-studio.tsx
+msgid "Button…"
+msgstr "زر…"
+
+#: client/packages/views/src/studio/settings.tsx client/packages/views/src/studio/tiles.tsx
+msgid "By"
+msgstr "بواسطة"
+
+#: client/apps/web/src/profile.tsx
+msgid "By email"
+msgstr "بالبريد الإلكتروني"
+
+#: client/apps/web/src/discuss/rooms.tsx
+msgid "By invitation"
+msgstr "بدعوة"
+
+#: client/packages/views/src/exchange.tsx
+msgid "CSV or spreadsheet file"
+msgstr "ملف CSV أو جدول بيانات"
+
+#: client/packages/views/src/action.tsx client/packages/views/src/studio/button.tsx
+#: client/packages/views/src/studio/screen-studio.tsx
+msgid "Calendar"
+msgstr "التقويم"
+
+#: client/apps/web/src/discuss/call/buttons.tsx client/apps/web/src/discuss/call/live.tsx
+#: client/apps/web/src/discuss/call/setup.tsx client/apps/web/src/discuss/call/window.tsx
+#: client/packages/fields/src/basic.tsx
+msgid "Call"
+msgstr "اتصال"
+
+#: client/apps/web/src/discuss/call/buttons.tsx
+msgid "Call again"
+msgstr "الاتصال مرة أخرى"
+
+#: client/apps/web/src/discuss/call/buttons.tsx
+msgid "Call back"
+msgstr "معاودة الاتصال"
+
+#: client/apps/web/src/discuss/rooms.tsx
+msgid "Call in progress"
+msgstr "مكالمة جارية"
+
+#: client/apps/web/src/discuss/call/setup.tsx client/packages/views/src/studio/button.tsx
+msgid "Camera"
+msgstr "كاميرا"
+
+#: client/apps/web/src/discuss/call/setup.tsx client/apps/web/src/discuss/details.tsx
+#: client/apps/web/src/discuss/rooms.tsx client/apps/web/src/menu-studio.tsx
+#: client/apps/web/src/profile.tsx client/packages/ui/src/confirm.tsx
+#: client/packages/ui/src/richtext.tsx client/packages/views/src/activity-composer.tsx
+#: client/packages/views/src/chatter.tsx client/packages/views/src/custom-filter.tsx
+#: client/packages/views/src/line.tsx client/packages/views/src/list-edit.tsx
+#: client/packages/views/src/services.tsx client/packages/views/src/studio/button.tsx
+#: client/packages/views/src/studio/new-field.tsx client/packages/views/src/studio/tiles.tsx
+msgid "Cancel"
+msgstr "إلغاء"
+
+#: client/packages/views/src/studio/screen-studio.tsx
+msgid "Card"
+msgstr "بطاقة"
+
+#: client/packages/views/src/studio/lines.tsx
+msgid "Cards"
+msgstr "البطاقات"
+
+#: client/packages/views/src/studio/button.tsx
+msgid "Cart"
+msgstr "عربة"
+
+#: client/apps/web/src/menu-studio.tsx client/packages/ui/src/richtext.tsx
+#: client/packages/views/src/list-edit.tsx client/packages/views/src/studio/button.tsx
+#: client/packages/views/src/studio/settings.tsx client/packages/views/src/studio/tiles.tsx
+msgid "Change"
+msgstr "تغيير"
+
+#: client/packages/views/src/studio/lines.tsx
+msgid "Change it here only…"
+msgstr "تغييره هنا فقط…"
+
+#: client/packages/views/src/studio/tiles.tsx
+#, python-brace-format
+msgid "Change its {view}…"
+msgstr "تغيير {view}…"
+
+#: client/apps/web/src/profile.tsx
+msgid "Change password"
+msgstr "تغيير كلمة المرور"
+
+#: client/packages/views/src/studio/button.tsx
+msgid "Change the record"
+msgstr "تغيير السجل"
+
+#: client/packages/views/src/studio/settings.tsx
+msgid "Change what it finds…"
+msgstr "تغيير ما يجده…"
+
+#: client/apps/web/src/discuss/details.tsx
+#, python-brace-format
+msgid "Change {member}"
+msgstr "تغيير {member}"
+
+#: client/packages/fields/src/script.tsx client/packages/views/src/details.tsx
+msgid "Changed"
+msgstr "تغيّر"
+
+#: client/packages/views/src/studio/screen-studio.tsx
+msgid "Changed in the list itself"
+msgstr "يُغيَّر في القائمة نفسها"
+
+#: client/packages/views/src/chatter.tsx
+msgid "Changes"
+msgstr "التغييرات"
+
+#: client/packages/views/src/studio/lines.tsx
+msgid "Change…"
+msgstr "تغيير…"
+
+#: client/packages/views/src/graph.tsx client/packages/views/src/studio/button.tsx
+#: client/packages/views/src/studio/screen-studio.tsx client/packages/views/src/studio/tiles.tsx
+msgid "Chart"
+msgstr "المخطط"
+
+#: client/packages/views/src/studio/settings.tsx
+msgid "Chart or list"
+msgstr "مخطط أو قائمة"
+
+#: client/packages/views/src/studio/screen-studio.tsx
+msgid "Charts and lists"
+msgstr "المخططات والقوائم"
+
+#: client/apps/web/src/discuss/live.tsx client/apps/web/src/discuss/panel.tsx
+#: client/apps/web/src/you.tsx
+msgid "Chat"
+msgstr "دردشة"
+
+#: client/apps/web/src/ora-panel.tsx
+msgid "Chat history"
+msgstr "سجل الدردشات"
+
+#: client/apps/web/src/discuss/live.tsx
+#, python-brace-format
+msgid "Chat, {total} unread"
+msgstr "الدردشة، {total} غير مقروءة"
+
+#: client/apps/web/src/ora-panel.tsx
+msgid "Chats"
+msgstr "الدردشات"
+
+#: client/packages/views/src/studio/button.tsx
+msgid "Check in a circle"
+msgstr "علامة صح في دائرة"
+
+#: client/packages/views/src/studio/button.tsx
+msgid "Check mark"
+msgstr "علامة صح"
+
+#: client/apps/web/src/discuss/call/check.tsx
+msgid "Check the saved settings"
+msgstr "فحص الإعدادات المحفوظة"
+
+#: client/apps/web/src/login.tsx
+msgid "Check your email"
+msgstr "راجع بريدك الإلكتروني"
+
+#: client/apps/web/src/login.tsx
+msgid "Checking the link…"
+msgstr "جارٍ فحص الرابط…"
+
+#: client/packages/views/src/studio/new-field.tsx
+msgid "Choice"
+msgstr "اختيار"
+
+#: client/packages/views/src/studio/new-field.tsx
+msgid "Choices"
+msgstr "الخيارات"
+
+#: client/apps/web/src/you.tsx
+msgid "Choose \"Add to Dock\"."
+msgstr "اختر «إضافة إلى Dock»."
+
+#: client/apps/web/src/you.tsx
+msgid "Choose \"Add to Home Screen\"."
+msgstr "اختر «إضافة إلى الشاشة الرئيسية»."
+
+#: client/packages/ui/src/date.tsx
+msgid "Choose a day"
+msgstr "اختر يومًا"
+
+#: client/packages/views/src/studio/tiles.tsx
+msgid "Choose a field"
+msgstr "اختر حقلًا"
+
+#: client/apps/web/src/login.tsx
+msgid "Choose a new password"
+msgstr "اختر كلمة مرور جديدة"
+
+#: client/packages/views/src/studio/button.tsx
+msgid "Choose a value to set, or something to do."
+msgstr "اختر قيمة لتعيينها أو شيئًا لفعله."
+
+#: client/packages/views/src/action.tsx
+msgid "Choose records"
+msgstr "اختيار السجلات"
+
+#: client/packages/views/src/studio/button.tsx
+msgid "Choose the action."
+msgstr "اختر الإجراء."
+
+#: client/packages/views/src/columns.tsx
+msgid "Choose the columns"
+msgstr "اختيار الأعمدة"
+
+#: client/packages/views/src/studio/button.tsx
+msgid "Choose the report."
+msgstr "اختر التقرير."
+
+#: client/packages/views/src/studio/button.tsx
+msgid "Choose what it counts."
+msgstr "اختر ما يعدّه."
+
+#: client/packages/views/src/studio/tiles.tsx
+msgid "Choose what it is grouped by."
+msgstr "اختر ما يُجمَّع حسبه."
+
+#: client/packages/views/src/studio/button.tsx
+msgid "Choose what it opens."
+msgstr "اختر ما يفتحه."
+
+#: client/packages/views/src/studio/new-field.tsx
+msgid "Choose what the field links to."
+msgstr "اختر ما يرتبط به الحقل."
+
+#: client/packages/views/src/list-edit.tsx
+msgid "Choose what to change"
+msgstr "اختر ما تريد تغييره"
+
+#: client/packages/views/src/studio/button.tsx client/packages/views/src/studio/new-field.tsx
+msgid "Choose…"
+msgstr "اختر…"
+
+#: client/apps/web/src/push.ts
+msgid "Chrome"
+msgstr "Chrome"
+
+#: client/apps/web/src/preferences.ts client/apps/web/src/profile.tsx
+msgid "Clear"
+msgstr "شفاف"
+
+#: client/packages/views/src/form.tsx
+msgid "Clear my default"
+msgstr "مسح قيمتي الافتراضية"
+
+#: client/packages/views/src/list.tsx
+msgid "Clear the selection"
+msgstr "مسح التحديد"
+
+#: client/packages/views/src/studio/button.tsx
+msgid "Clock"
+msgstr "ساعة"
+
+#: client/packages/ui/src/overlay.tsx client/packages/ui/src/palette.tsx
+#: client/packages/ui/src/viewer.tsx client/packages/views/src/calendar.tsx
+#: client/packages/views/src/line.tsx client/packages/views/src/studio/draft.tsx
+msgid "Close"
+msgstr "إغلاق"
+
+#: client/apps/web/src/discuss/panel.tsx
+msgid "Close chat"
+msgstr "إغلاق الدردشة"
+
+#: client/apps/web/src/discuss/details.tsx
+msgid "Close details"
+msgstr "إغلاق التفاصيل"
+
+#: client/apps/web/src/discuss/details.tsx
+msgid "Close the room"
+msgstr "إغلاق الغرفة"
+
+#: client/packages/views/src/studio/form-studio.tsx
+msgid "Close the settings"
+msgstr "إغلاق الإعدادات"
+
+#: client/apps/web/src/ora-panel.tsx
+#, python-brace-format
+msgid "Close {info}"
+msgstr "إغلاق {info}"
+
+#: client/apps/web/src/discuss/details.tsx
+#, python-brace-format
+msgid "Close {room}?"
+msgstr "إغلاق {room}؟"
+
+#: client/apps/web/src/profile.tsx
+msgid "Code from the app"
+msgstr "الرمز من التطبيق"
+
+#: client/packages/views/src/studio/screen-studio.tsx
+msgid "Coloured by"
+msgstr "ملوّن حسب"
+
+#: client/packages/views/src/action.tsx client/packages/views/src/columns.tsx
+#: client/packages/views/src/kanban.tsx client/packages/views/src/pivot.tsx
+#: client/packages/views/src/studio/screen-studio.tsx
+msgid "Columns"
+msgstr "الأعمدة"
+
+#: client/packages/views/src/studio/screen-studio.tsx
+msgid "Columns by"
+msgstr "الأعمدة حسب"
+
+#: client/packages/views/src/studio/tiles.tsx
+msgid "Columns wide"
+msgstr "العرض بالأعمدة"
+
+#: client/packages/views/src/analysis-bar.tsx
+#, python-brace-format
+msgid "Columns {shown} of {count} · swipe for more"
+msgstr "الأعمدة {shown} من {count} · اسحب لرؤية المزيد"
+
+#: client/apps/web/src/companies.tsx
+msgid "Companies"
+msgstr "الشركات"
+
+#: client/apps/web/src/companies.tsx
+msgid "Companies:"
+msgstr "الشركات:"
+
+#: client/apps/web/src/companies.tsx
+msgid "Company"
+msgstr "الشركة"
+
+#: client/packages/views/src/custom-filter.tsx
+msgid "Condition"
+msgstr "الشرط"
+
+#: client/packages/ui/src/confirm.tsx client/packages/views/src/buttons.ts
+msgid "Confirm"
+msgstr "تأكيد"
+
+#: client/apps/web/src/profile.tsx
+msgid "Confirm new password"
+msgstr "تأكيد كلمة المرور الجديدة"
+
+#: client/apps/web/src/login.tsx
+msgid "Confirm password"
+msgstr "تأكيد كلمة المرور"
+
+#: client/apps/web/src/discuss/call/window.tsx
+msgid "Connecting…"
+msgstr "جارٍ الاتصال…"
+
+#: client/packages/views/src/chatter.tsx
+msgid "Contact name…"
+msgstr "اسم جهة الاتصال…"
+
+#: client/apps/web/src/confirm-identity.tsx
+msgid "Continue"
+msgstr "متابعة"
+
+#: client/apps/web/src/ora-panel.tsx
+msgid "Conversation"
+msgstr "المحادثة"
+
+#: client/packages/views/src/studio/button.tsx
+msgid "Copies"
+msgstr "نسخ"
+
+#: client/apps/web/src/discuss/conversation.tsx client/packages/views/src/form.tsx
+msgid "Copy link"
+msgstr "نسخ الرابط"
+
+#: client/apps/web/src/notices.tsx
+msgid "Copy what you are writing before you sign in again."
+msgstr "انسخ ما تكتبه قبل تسجيل الدخول مرة أخرى."
+
+#: client/packages/core/src/uploads.ts
+#, python-brace-format
+msgid "Could not send {file}"
+msgstr "تعذّر إرسال {file}"
+
+#: client/packages/views/src/analysis.ts
+msgid "Count"
+msgstr "العدد"
+
+#: client/packages/views/src/studio/settings.tsx
+msgid "Counter"
+msgstr "عدّاد"
+
+#: client/packages/views/src/studio/form-studio.tsx
+msgid "Counters"
+msgstr "العدّادات"
+
+#: client/packages/views/src/studio/form-studio.tsx
+msgid "Counter…"
+msgstr "عدّاد…"
+
+#: client/packages/views/src/studio/button.tsx
+msgid "Counts"
+msgstr "يعدّ"
+
+#: client/apps/web/src/discuss/rooms.tsx client/packages/views/src/quick-create.tsx
+msgid "Create"
+msgstr "إنشاء"
+
+#: client/packages/fields/src/relational.tsx
+#, python-brace-format
+msgid "Create \"{typed}\""
+msgstr "إنشاء «{typed}»"
+
+#: client/packages/fields/src/relational.tsx
+#, python-brace-format
+msgid "Create and edit \"{typed}\"…"
+msgstr "إنشاء «{typed}» وتحريره…"
+
+#: client/packages/fields/src/relational.tsx
+msgid "Create and edit…"
+msgstr "إنشاء وتحرير…"
+
+#: client/packages/fields/src/script.tsx client/packages/views/src/details.tsx
+msgid "Created"
+msgstr "أُنشئ"
+
+#: client/packages/views/src/calendar.tsx
+#, python-brace-format
+msgid "Created {name}."
+msgstr "أُنشئ {name}."
+
+#: client/packages/views/src/kanban.tsx
+#, python-brace-format
+msgid "Created {text} in {label}."
+msgstr "أُنشئ {text} في {label}."
+
+#: client/packages/views/src/graph.tsx
+msgid "Cumulative"
+msgstr "تراكمي"
+
+#: client/apps/web/src/companies.tsx
+msgid "Current company"
+msgstr "الشركة الحالية"
+
+#: client/apps/web/src/profile.tsx
+msgid "Current password"
+msgstr "كلمة المرور الحالية"
+
+#: client/packages/views/src/custom-filter.tsx
+msgid "Custom filter"
+msgstr "مرشّح مخصص"
+
+#: client/packages/views/src/search.tsx
+msgid "Custom filter…"
+msgstr "مرشّح مخصص…"
+
+#: client/packages/views/src/search.tsx
+msgid "Custom group"
+msgstr "تجميع مخصص"
+
+#: client/packages/views/src/search.tsx
+msgid "Custom group…"
+msgstr "تجميع مخصص…"
+
+#: client/packages/views/src/studio/draft.tsx
+msgid "Customize"
+msgstr "تخصيص"
+
+#: client/packages/views/src/studio/screen-studio.tsx
+msgid "Customize this dashboard"
+msgstr "تخصيص لوحة المعلومات هذه"
+
+#: client/packages/views/src/studio/form-studio.tsx
+msgid "Customize this form"
+msgstr "تخصيص هذا النموذج"
+
+#: client/apps/web/src/menu-studio.tsx client/packages/views/src/action.tsx
+#: client/packages/views/src/form.tsx
+msgid "Customize this screen"
+msgstr "تخصيص هذه الشاشة"
+
+#: client/packages/views/src/studio/screen-studio.tsx
+#, python-brace-format
+msgid "Customize this {what}"
+msgstr "تخصيص هذا ({what})"
+
+#: client/apps/web/src/profile.tsx
+msgid "Daily digest"
+msgstr "ملخص يومي"
+
+#: client/packages/views/src/studio/button.tsx
+msgid "Danger"
+msgstr "خطر"
+
+#: client/apps/web/src/preferences.ts client/apps/web/src/profile.tsx
+msgid "Dark"
+msgstr "داكن"
+
+#: client/packages/views/src/action.tsx client/packages/views/src/studio/button.tsx
+#: client/packages/views/src/studio/screen-studio.tsx
+msgid "Dashboard"
+msgstr "لوحة المعلومات"
+
+#: client/apps/web/src/login.tsx
+msgid "Database"
+msgstr "قاعدة البيانات"
+
+#: client/packages/ui/src/date.tsx client/packages/views/src/studio/new-field.tsx
+msgid "Date"
+msgstr "التاريخ"
+
+#: client/packages/ui/src/date.tsx
+msgid "Date and time"
+msgstr "التاريخ والوقت"
+
+#: client/packages/views/src/calendar.tsx client/packages/views/src/groups.ts
+#: client/packages/views/src/studio/settings.tsx
+msgid "Day"
+msgstr "يوم"
+
+#: client/packages/views/src/calendar.tsx
+msgid "Days"
+msgstr "أيام"
+
+#: client/apps/web/src/discuss/call/live.tsx client/apps/web/src/ora-panel.tsx
+msgid "Decline"
+msgstr "رفض"
+
+#: client/apps/web/src/ora-panel.tsx
+msgid "Declined"
+msgstr "تم الرفض"
+
+#: client/packages/views/src/search.tsx
+msgid "Default"
+msgstr "افتراضي"
+
+#: client/packages/views/src/form.tsx
+msgid "Default cleared."
+msgstr "مُسحت القيمة الافتراضية."
+
+#: client/apps/web/src/discuss/conversation.tsx client/apps/web/src/menu-studio.tsx
+#: client/packages/ui/src/record-cards.tsx client/packages/ui/src/table.tsx
+#: client/packages/views/src/calendar.tsx client/packages/views/src/chatter-files.tsx
+#: client/packages/views/src/chatter.tsx client/packages/views/src/form.tsx
+#: client/packages/views/src/list.tsx client/packages/views/src/search.tsx
+msgid "Delete"
+msgstr "حذف"
+
+#: client/packages/views/src/list.tsx
+#, python-brace-format
+msgid "Delete 1 record?"
+msgid_plural "Delete {count} records?"
+msgstr[0] "لا سجلات للحذف"
+msgstr[1] "حذف سجل واحد؟"
+msgstr[2] "حذف سجلين؟"
+msgstr[3] "حذف {count} سجلات؟"
+msgstr[4] "حذف {count} سجلًا؟"
+msgstr[5] "حذف {count} سجل؟"
+
+#: client/packages/views/src/chatter.tsx
+msgid "Delete message"
+msgstr "حذف الرسالة"
+
+#: client/packages/views/src/chatter.tsx
+msgid "Delete note"
+msgstr "حذف الملاحظة"
+
+#: client/apps/web/src/discuss/conversation.tsx client/packages/views/src/chatter.tsx
+msgid "Delete this message?"
+msgstr "حذف هذه الرسالة؟"
+
+#: client/packages/views/src/chatter.tsx
+msgid "Delete this note?"
+msgstr "حذف هذه الملاحظة؟"
+
+#: client/packages/views/src/form.tsx
+msgid "Delete this record?"
+msgstr "حذف هذا السجل؟"
+
+#: client/packages/views/src/search.tsx
+#, python-brace-format
+msgid "Delete {favorite}"
+msgstr "حذف {favorite}"
+
+#: client/packages/views/src/chatter-files.tsx
+#, python-brace-format
+msgid "Delete {file}"
+msgstr "حذف {file}"
+
+#: client/packages/views/src/chatter-files.tsx
+#, python-brace-format
+msgid "Delete {file}?"
+msgstr "حذف {file}؟"
+
+#: client/packages/ui/src/record-cards.tsx client/packages/ui/src/table.tsx
+#, python-brace-format
+msgid "Delete {rowName} {index}"
+msgstr "حذف {rowName} {index}"
+
+#: client/packages/views/src/calendar.tsx
+#, python-brace-format
+msgid "Delete {title}?"
+msgstr "حذف {title}؟"
+
+#: client/packages/views/src/form.tsx
+#, python-brace-format
+msgid "Delete “{name}”?"
+msgstr "حذف «{name}»؟"
+
+#: client/packages/fields/src/script.tsx
+msgid "Deleted"
+msgstr "حُذف"
+
+#: client/apps/web/src/discuss/conversation.tsx
+msgid "Deleted message"
+msgstr "رسالة محذوفة"
+
+#: client/packages/views/src/list.tsx
+msgid "Descending"
+msgstr "تنازلي"
+
+#: client/packages/views/src/developer.tsx
+#, python-brace-format
+msgid "Details of {label}"
+msgstr "تفاصيل {label}"
+
+#: client/apps/web/src/profile.tsx
+msgid "Developer details"
+msgstr "تفاصيل المطوّر"
+
+#: client/apps/web/src/devices.tsx
+msgid "Device removed."
+msgstr "أُزيل الجهاز."
+
+#: client/apps/web/src/devices.tsx
+msgid "Devices"
+msgstr "الأجهزة"
+
+#: client/apps/web/src/discuss/rooms.tsx
+msgid "Direct chats"
+msgstr "دردشات مباشرة"
+
+#: client/packages/views/src/list.tsx client/packages/views/src/studio/screen-studio.tsx
+msgid "Direction"
+msgstr "الاتجاه"
+
+#: client/packages/views/src/form.tsx client/packages/views/src/list-edit.tsx
+msgid "Discard"
+msgstr "تجاهل"
+
+#: client/packages/views/src/list-edit.tsx
+msgid "Discard (Escape)"
+msgstr "تجاهل (Escape)"
+
+#: client/packages/views/src/conflict.tsx
+msgid "Discard mine"
+msgstr "تجاهل تغييراتي"
+
+#: client/apps/web/src/discuss/index.tsx
+msgid "Discuss"
+msgstr "المحادثات"
+
+#: client/packages/views/src/chatter.tsx
+msgid "Discussion"
+msgstr "المناقشة"
+
+#: client/packages/ui/src/banner.tsx client/packages/ui/src/toast.tsx
+msgid "Dismiss"
+msgstr "تجاهل"
+
+#: client/packages/views/src/studio/button.tsx
+msgid "Do"
+msgstr "افعل"
+
+#: client/apps/web/src/discuss/composer.tsx
+msgid "Do not answer"
+msgstr "عدم الرد"
+
+#: client/packages/views/src/studio/button.tsx
+#, python-brace-format
+msgid "Do not set {string}"
+msgstr "عدم تعيين {string}"
+
+#: client/packages/views/src/studio/button.tsx
+msgid "Document"
+msgstr "مستند"
+
+#: client/packages/views/src/studio/button.tsx
+msgid "Does"
+msgstr "يفعل"
+
+#: client/apps/web/src/discuss/call/setup.tsx client/apps/web/src/inbox.tsx
+#: client/apps/web/src/ora-panel.tsx client/packages/views/src/activity.tsx
+#: client/packages/views/src/chatter.tsx client/packages/views/src/line.tsx
+msgid "Done"
+msgstr "تم"
+
+#: client/packages/views/src/line.tsx
+msgid "Done, add another"
+msgstr "تم، إضافة آخر"
+
+#: client/packages/ui/src/file.tsx client/packages/ui/src/viewer.tsx
+#: client/packages/views/src/pivot.tsx client/packages/views/src/studio/button.tsx
+msgid "Download"
+msgstr "تنزيل"
+
+#: client/packages/ui/src/file.tsx
+#, python-brace-format
+msgid "Download {fileName}"
+msgstr "تنزيل {fileName}"
+
+#: client/packages/views/src/studio/form-studio.tsx
+#, python-brace-format
+msgid "Drag onto the form, or press to add after “{part}”."
+msgstr "اسحب إلى النموذج، أو اضغط للإضافة بعد «{part}»."
+
+#: client/packages/views/src/studio/form-studio.tsx
+#, python-brace-format
+msgid "Drag onto the form, or press to add into “{part}”."
+msgstr "اسحب إلى النموذج، أو اضغط للإضافة داخل «{part}»."
+
+#: client/packages/views/src/studio/form-studio.tsx
+msgid "Drag onto the form, or press to add. Press a part of the form to change it."
+msgstr "اسحب إلى النموذج، أو اضغط للإضافة. اضغط على جزء من النموذج لتغييره."
+
+#: client/packages/views/src/studio/screen-studio.tsx
+msgid "Drawn as"
+msgstr "يُرسم كـ"
+
+#: client/packages/ui/src/file.tsx
+msgid "Drop a file or choose one"
+msgstr "أفلت ملفًا أو اختر واحدًا"
+
+#: client/packages/views/src/studio/form-studio.tsx
+msgid "Drop fields here"
+msgstr "أفلت الحقول هنا"
+
+#: client/packages/views/src/studio/form-studio.tsx
+msgid "Drop fields or groups here"
+msgstr "أفلت الحقول أو المجموعات هنا"
+
+#: client/apps/web/src/inbox.tsx
+msgid "Due"
+msgstr "مستحق"
+
+#: client/packages/views/src/activity-composer.tsx
+msgid "Due date"
+msgstr "تاريخ الاستحقاق"
+
+#: client/packages/views/src/form.tsx
+msgid "Duplicate"
+msgstr "تكرار"
+
+#: client/packages/views/src/form.tsx
+msgid "Duplicated: this is the copy"
+msgstr "تم التكرار: هذه هي النسخة"
+
+#: client/packages/views/src/studio/screen-studio.tsx
+msgid "Each adds to the one before"
+msgstr "كل واحد يُضاف إلى ما قبله"
+
+#: client/packages/views/src/calendar.tsx
+msgid "Earlier"
+msgstr "أقدم"
+
+#: client/apps/web/src/push.ts
+msgid "Edge"
+msgstr "Edge"
+
+#: client/apps/web/src/discuss/conversation.tsx client/packages/views/src/list.tsx
+msgid "Edit"
+msgstr "تحرير"
+
+#: client/packages/views/src/list-edit.tsx
+#, python-brace-format
+msgid "Edit 1 record"
+msgid_plural "Edit {count} records"
+msgstr[0] "لا سجلات للتحرير"
+msgstr[1] "تحرير سجل واحد"
+msgstr[2] "تحرير سجلين"
+msgstr[3] "تحرير {count} سجلات"
+msgstr[4] "تحرير {count} سجلًا"
+msgstr[5] "تحرير {count} سجل"
+
+#: client/packages/ui/src/richtext.tsx
+msgid "Edit link"
+msgstr "تحرير الرابط"
+
+#: client/packages/views/src/activity-composer.tsx
+msgid "Edit the activity"
+msgstr "تحرير النشاط"
+
+#: client/packages/views/src/activity.tsx client/packages/views/src/chatter.tsx
+#, python-brace-format
+msgid "Edit {summary}"
+msgstr "تحرير {summary}"
+
+#: client/packages/views/src/list-edit.tsx
+msgid "Editing"
+msgstr "جارٍ التحرير"
+
+#: client/apps/web/src/discuss/composer.tsx
+msgid "Editing your message"
+msgstr "تحرير رسالتك"
+
+#: client/apps/web/src/profile.tsx
+msgid "Email"
+msgstr "البريد الإلكتروني"
+
+#: client/packages/views/src/studio/settings.tsx
+msgid "Email address"
+msgstr "عنوان البريد الإلكتروني"
+
+#: client/packages/views/src/chatter.tsx
+#, python-brace-format
+msgid "Email {name} ({email})"
+msgstr "مراسلة {name} ({email})"
+
+#: client/apps/web/src/discuss/composer.tsx client/apps/web/src/discuss/emoji-picker.tsx
+msgid "Emoji"
+msgstr "رموز تعبيرية"
+
+#: client/apps/web/src/menu-studio.tsx
+msgid "Empty: for everyone. This hides the menu, not the records."
+msgstr "فارغ: للجميع. يُخفي هذا القائمة لا السجلات."
+
+#: client/packages/views/src/studio/screen-studio.tsx
+msgid "Ends at"
+msgstr "ينتهي في"
+
+#: client/packages/views/src/calendar.tsx
+msgid "Enter shows the record; Space lifts it to move it with the arrow keys."
+msgstr "يعرض Enter السجل؛ ويرفعه مفتاح المسافة لنقله بمفاتيح الأسهم."
+
+#: client/apps/web/src/login.tsx
+msgid "Enter the code your authenticator app shows."
+msgstr "أدخل الرمز الذي يعرضه تطبيق المصادقة."
+
+#: client/packages/views/src/studio/button.tsx
+msgid "Envelope"
+msgstr "ظرف"
+
+#: client/packages/ui/src/palette.tsx
+msgid "Esc"
+msgstr "Esc"
+
+#: client/packages/views/src/studio/form-studio.tsx
+msgid "Every field is on the form."
+msgstr "كل الحقول موجودة في النموذج."
+
+#: client/apps/web/src/menu-studio.tsx
+msgid "Every menu of a module is again as the module has it. Menus made here stay."
+msgstr "عادت كل قائمة تابعة لوحدة إلى ما هي عليه في الوحدة. وتبقى القوائم المنشأة هنا."
+
+#: client/packages/views/src/studio/button.tsx
+msgid "Every record"
+msgstr "كل سجل"
+
+#: client/apps/web/src/discuss/call/window.tsx
+msgid "Everybody of this conversation is in the call. Invite others into the room first."
+msgstr "كل من في هذه المحادثة موجود في المكالمة. ادعُ الآخرين إلى الغرفة أولًا."
+
+#: client/packages/views/src/studio/tiles.tsx
+msgid "Everybody sees it for the records they may read."
+msgstr "يراه الجميع للسجلات التي يحق لهم قراءتها."
+
+#: client/packages/views/src/studio/button.tsx
+msgid "Everybody who sees the record."
+msgstr "كل من يرى السجل."
+
+#: client/packages/views/src/activity.tsx
+msgid "Everyone"
+msgstr "الجميع"
+
+#: client/apps/web/src/discuss/rooms.tsx
+msgid "Everyone in the company can find and join it."
+msgstr "يمكن لكل من في الشركة العثور عليها والانضمام إليها."
+
+#: client/packages/views/src/studio/draft.tsx
+#, python-brace-format
+msgid "Everyone sees this {what} as its module defines it. Undo brings your changes back."
+msgstr "سيرى الجميع {what} كما تعرّفه وحدته. ويعيد «تراجع» تغييراتك."
+
+#: client/packages/views/src/exchange.tsx
+#, python-brace-format
+msgid "Everything looks fine: {created} record(s) would be created and {updated} updated."
+msgstr "كل شيء سليم: سيُنشأ {created} من السجلات ويُحدَّث {updated}."
+
+#: client/packages/views/src/studio/lines.tsx
+msgid "Everywhere…"
+msgstr "في كل مكان…"
+
+#: client/packages/views/src/exchange.tsx
+msgid "Excel (XLSX)"
+msgstr "Excel (XLSX)"
+
+#: client/packages/views/src/pivot.tsx
+msgid "Expand all"
+msgstr "توسيع الكل"
+
+#: client/packages/views/src/action.tsx client/packages/views/src/exchange.tsx
+msgid "Export"
+msgstr "تصدير"
+
+#: client/packages/views/src/exchange.tsx
+#, python-brace-format
+msgid "Export {title}"
+msgstr "تصدير {title}"
+
+#: client/packages/views/src/details.tsx
+msgid "External id"
+msgstr "المعرّف الخارجي"
+
+#: client/apps/web/src/ora-panel.tsx
+msgid "Failed"
+msgstr "فشل"
+
+#: client/packages/views/src/search.tsx
+msgid "Favourites"
+msgstr "المفضلة"
+
+#: client/packages/fields/src/script.tsx client/packages/views/src/conflict.tsx
+#: client/packages/views/src/custom-filter.tsx client/packages/views/src/list-edit.tsx
+#: client/packages/views/src/studio/settings.tsx
+msgid "Field"
+msgstr "الحقل"
+
+#: client/packages/views/src/exchange.tsx
+#, python-brace-format
+msgid "Field for {header}"
+msgstr "الحقل لـ {header}"
+
+#: client/packages/views/src/form.tsx
+msgid "Field options"
+msgstr "خيارات الحقل"
+
+#: client/packages/views/src/studio/form-studio.tsx
+msgid "Fields not on the form"
+msgstr "حقول ليست في النموذج"
+
+#: client/packages/views/src/exchange.tsx
+msgid "Fields to export"
+msgstr "الحقول المراد تصديرها"
+
+#: client/packages/views/src/studio/button.tsx
+msgid "File"
+msgstr "ملف"
+
+#: client/packages/views/src/chatter.tsx
+msgid "File deleted"
+msgstr "حُذف الملف"
+
+#: client/packages/views/src/exchange.tsx
+msgid "File to import"
+msgstr "الملف المراد استيراده"
+
+#: client/apps/web/src/discuss/conversation.tsx client/apps/web/src/discuss/rooms.tsx
+#: client/packages/views/src/chatter-files.tsx client/packages/views/src/chatter.tsx
+msgid "Files"
+msgstr "الملفات"
+
+#: client/packages/views/src/chatter-files.tsx
+msgid "Files of the record"
+msgstr "ملفات السجل"
+
+#: client/packages/views/src/chatter-files.tsx
+msgid "Files to add"
+msgstr "ملفات للإضافة"
+
+#: client/packages/views/src/chatter.tsx
+msgid "Files to keep"
+msgstr "ملفات للحفظ"
+
+#: client/apps/web/src/discuss/composer.tsx client/packages/views/src/chatter.tsx
+msgid "Files to send"
+msgstr "ملفات للإرسال"
+
+#: client/packages/views/src/studio/button.tsx
+msgid "Filter"
+msgstr "المرشّح"
+
+#: client/packages/views/src/search.tsx client/packages/views/src/studio/screen-studio.tsx
+msgid "Filters"
+msgstr "المرشّحات"
+
+#: client/packages/views/src/search.tsx
+msgid "Filters and grouping"
+msgstr "المرشّحات والتجميع"
+
+#: client/packages/views/src/studio/settings.tsx
+msgid "Filters beside the calendar"
+msgstr "مرشّحات بجانب التقويم"
+
+#: client/packages/views/src/studio/form-studio.tsx client/packages/views/src/studio/screen-studio.tsx
+msgid "Find a field"
+msgstr "البحث عن حقل"
+
+#: client/apps/web/src/discuss/rooms.tsx
+msgid "Find a room"
+msgstr "البحث عن غرفة"
+
+#: client/apps/web/src/discuss/emoji-picker.tsx
+msgid "Find an emoji"
+msgstr "البحث عن رمز تعبيري"
+
+#: client/apps/web/src/push.ts
+msgid "Firefox"
+msgstr "Firefox"
+
+#: client/packages/ui/src/viewer.tsx
+msgid "Fit to the screen"
+msgstr "ملاءمة الشاشة"
+
+#: client/packages/views/src/pivot.tsx
+msgid "Flip"
+msgstr "تبديل"
+
+#: client/packages/views/src/kanban.tsx
+msgid "Fold"
+msgstr "طي"
+
+#: client/packages/views/src/kanban.tsx
+#, python-brace-format
+msgid "Fold {label}"
+msgstr "طي {label}"
+
+#: client/packages/views/src/chatter.tsx
+msgid "Follow"
+msgstr "متابعة"
+
+#: client/packages/views/src/chatter.tsx
+msgid "Following"
+msgstr "تتابعه"
+
+#: client/apps/web/src/menu-studio.tsx client/packages/views/src/studio/draft.tsx
+msgid "For everyone"
+msgstr "للجميع"
+
+#: client/packages/views/src/studio/draft.tsx
+msgid "Forget"
+msgstr "نسيان"
+
+#: client/apps/web/src/login.tsx
+msgid "Forgot your password?"
+msgstr "نسيت كلمة المرور؟"
+
+#: client/packages/views/src/studio/draft.tsx
+msgid "Forgotten"
+msgstr "تم النسيان"
+
+#: client/packages/views/src/action.tsx client/packages/views/src/form.tsx
+msgid "Form"
+msgstr "نموذج"
+
+#: client/packages/views/src/studio/lines.tsx
+msgid "Form of a line"
+msgstr "نموذج السطر"
+
+#: client/packages/views/src/exchange.tsx
+msgid "Format"
+msgstr "الصيغة"
+
+#: client/packages/ui/src/richtext.tsx
+#, python-brace-format
+msgid "Format {label}"
+msgstr "تنسيق {label}"
+
+#: client/apps/web/src/discuss/conversation.tsx client/apps/web/src/discuss/details.tsx
+#: client/apps/web/src/discuss/panel.tsx client/apps/web/src/discuss/rooms.tsx
+msgid "Former user"
+msgstr "مستخدم سابق"
+
+#: client/apps/web/src/profile.tsx client/packages/views/src/custom-filter.tsx
+msgid "From"
+msgstr "من"
+
+#: client/packages/views/src/studio/button.tsx
+msgid "Gear"
+msgstr "ترس"
+
+#: client/packages/views/src/studio/new-field.tsx
+msgid "Give at least one choice."
+msgstr "أدخل خيارًا واحدًا على الأقل."
+
+#: client/packages/views/src/custom-filter.tsx
+msgid "Give every rule a value, or remove it."
+msgstr "أعطِ كل قاعدة قيمة، أو أزلها."
+
+#: client/packages/views/src/studio/tiles.tsx
+msgid "Give it a title."
+msgstr "أعطه عنوانًا."
+
+#: client/packages/views/src/studio/button.tsx
+msgid "Give the address."
+msgstr "أدخل العنوان."
+
+#: client/packages/views/src/studio/new-field.tsx
+msgid "Give the field a label."
+msgstr "أعطِ الحقل تسمية."
+
+#: client/apps/web/src/menu-studio.tsx
+msgid "Give the menu a name."
+msgstr "أعطِ القائمة اسمًا."
+
+#: client/packages/views/src/studio/button.tsx
+#, python-brace-format
+msgid "Give the {button} a label."
+msgstr "أعطِ {button} تسمية."
+
+#: client/apps/web/src/app.tsx client/apps/web/src/profile.tsx client/apps/web/src/you.tsx
+msgid "Glass"
+msgstr "الزجاج"
+
+#: client/apps/web/src/discuss/call/buttons.tsx
+msgid "Go on here"
+msgstr "المتابعة هنا"
+
+#: client/apps/web/src/discuss/call/window.tsx
+msgid "Go on working, with the call in a small window"
+msgstr "متابعة العمل مع المكالمة في نافذة صغيرة"
+
+#: client/apps/web/src/app.tsx
+msgid "Good afternoon"
+msgstr "طاب يومك"
+
+#: client/apps/web/src/app.tsx
+msgid "Good evening"
+msgstr "مساء الخير"
+
+#: client/apps/web/src/app.tsx
+msgid "Good morning"
+msgstr "صباح الخير"
+
+#: client/packages/views/src/action.tsx
+msgid "Graph"
+msgstr "مخطط"
+
+#: client/packages/views/src/studio/settings.tsx
+msgid "Group"
+msgstr "المجموعة"
+
+#: client/packages/views/src/graph.tsx client/packages/views/src/search.tsx
+msgid "Group by"
+msgstr "التجميع حسب"
+
+#: client/packages/views/src/studio/screen-studio.tsx client/packages/views/src/studio/tiles.tsx
+msgid "Grouped by"
+msgstr "مجمّع حسب"
+
+#: client/packages/views/src/studio/settings.tsx
+msgid "Grouping"
+msgstr "تجميع"
+
+#: client/packages/views/src/studio/screen-studio.tsx
+msgid "Groupings"
+msgstr "التجميعات"
+
+#: client/apps/web/src/menu-studio.tsx
+msgid "Groups changed"
+msgstr "تغيّرت المجموعات"
+
+#: client/apps/web/src/discuss/call/window.tsx
+msgid "Hang up"
+msgstr "إنهاء المكالمة"
+
+#: client/packages/ui/src/richtext.tsx
+msgid "Heading"
+msgstr "عنوان"
+
+#: client/apps/web/src/notices.tsx
+msgid "Hear of messages and mentions while Modora is closed?"
+msgstr "هل تريد معرفة الرسائل والإشارات أثناء إغلاق Modora؟"
+
+#: client/packages/views/src/studio/new-field.tsx client/packages/views/src/studio/settings.tsx
+msgid "Help"
+msgstr "المساعدة"
+
+#: client/apps/web/src/menu-studio.tsx client/packages/views/src/studio/form-studio.tsx
+#: client/packages/views/src/studio/settings.tsx
+msgid "Hidden"
+msgstr "مخفي"
+
+#: client/packages/views/src/studio/form-studio.tsx
+msgid "Hidden for some records"
+msgstr "مخفي لبعض السجلات"
+
+#: client/packages/views/src/studio/settings.tsx
+msgid "Hide it when"
+msgstr "إخفاؤه عندما"
+
+#: client/packages/views/src/studio/tiles.tsx
+msgid "Highest"
+msgstr "الأعلى"
+
+#: client/packages/views/src/studio/screen-studio.tsx
+msgid "Highest first"
+msgstr "الأعلى أولًا"
+
+#: client/packages/views/src/studio/button.tsx
+msgid "History"
+msgstr "السجل الزمني"
+
+#: client/apps/web/src/menu-studio.tsx
+msgid "Holds other menus"
+msgstr "تضم قوائم أخرى"
+
+#: client/packages/views/src/studio/settings.tsx
+msgid "Hours and minutes"
+msgstr "ساعات ودقائق"
+
+#: client/packages/views/src/activity.tsx
+msgid "How it went"
+msgstr "كيف سار الأمر"
+
+#: client/packages/views/src/activity.tsx
+msgid "How it went (optional)"
+msgstr "كيف سار الأمر (اختياري)"
+
+#: client/packages/views/src/studio/tiles.tsx
+msgid "How many there are"
+msgstr "كم عددها"
+
+#: client/packages/views/src/studio/button.tsx client/packages/views/src/studio/tiles.tsx
+msgid "Icon"
+msgstr "الأيقونة"
+
+#: client/packages/views/src/details.tsx
+msgid "Id"
+msgstr "المعرّف"
+
+#: client/apps/web/src/login.tsx
+msgid "If the account exists, a link to reset its password is on its way."
+msgstr "إن كان الحساب موجودًا، فرابط إعادة تعيين كلمة المرور في الطريق."
+
+#: client/packages/views/src/action.tsx client/packages/views/src/exchange.tsx
+msgid "Import"
+msgstr "استيراد"
+
+#: client/packages/views/src/action.tsx
+msgid "Import and export"
+msgstr "الاستيراد والتصدير"
+
+#: client/packages/views/src/exchange.tsx
+#, python-brace-format
+msgid "Import {title}"
+msgstr "استيراد {title}"
+
+#: client/packages/views/src/studio/tiles.tsx
+msgid "In a period, by"
+msgstr "خلال فترة، حسب"
+
+#: client/apps/web/src/profile.tsx
+msgid "In the app"
+msgstr "في التطبيق"
+
+#: client/apps/web/src/you.tsx
+msgid "In the menu bar, open \"File\"."
+msgstr "في شريط القوائم، افتح «ملف»."
+
+#: client/apps/web/src/inbox.tsx client/apps/web/src/you.tsx
+msgid "Inbox"
+msgstr "الوارد"
+
+#: client/apps/web/src/discuss/call/live.tsx
+msgid "Incoming calls"
+msgstr "المكالمات الواردة"
+
+#: client/packages/views/src/studio/button.tsx
+msgid "Information"
+msgstr "معلومات"
+
+#: client/apps/web/src/app.tsx client/apps/web/src/you.tsx
+msgid "Install the app"
+msgstr "تثبيت التطبيق"
+
+#: client/packages/views/src/studio/tiles.tsx
+msgid "It is compared with the period before."
+msgstr "يُقارن بالفترة السابقة."
+
+#: client/packages/views/src/chatter-files.tsx
+msgid ""
+"It is removed from the record for everyone, also from the message it came with. This cannot be "
+"undone."
+msgstr "يُزال من السجل للجميع، ومن الرسالة التي جاء معها أيضًا. لا يمكن التراجع عن ذلك."
+
+#: client/apps/web/src/discuss/screen.tsx
+msgid "It may be by invitation, or closed."
+msgstr "قد تكون بدعوة، أو مغلقة."
+
+#: client/apps/web/src/menu-studio.tsx
+#, python-brace-format
+msgid "It starts with one number. Open it and choose {screen} to fill it, with other records too."
+msgstr "تبدأ برقم واحد. افتحها واختر {screen} لملئها، بسجلات أخرى أيضًا."
+
+#: client/packages/views/src/studio/button.tsx
+msgid "It then works with every right. Say below who may use it."
+msgstr "يعمل عندئذ بكل الصلاحيات. حدّد أدناه من يحق له استخدامه."
+
+#: client/packages/views/src/conflict.tsx
+msgid "It was saved while you were editing it, so your changes are not saved yet."
+msgstr "حُفظ أثناء تحريرك له، لذا لم تُحفظ تغييراتك بعد."
+
+#: client/packages/fields/src/script.tsx
+msgid "It would change nothing."
+msgstr "لن يغيّر شيئًا."
+
+#: client/packages/fields/src/script.tsx
+#, python-brace-format
+msgid "It would have: {label}."
+msgstr "كان سيقوم بـ: {label}."
+
+#: client/packages/ui/src/richtext.tsx
+msgid "Italic"
+msgstr "مائل"
+
+#: client/packages/views/src/studio/tiles.tsx
+msgid "Its columns are chosen next."
+msgstr "تُختار أعمدته لاحقًا."
+
+#: client/packages/views/src/studio/lines.tsx
+msgid "Its lines"
+msgstr "أسطره"
+
+#: client/packages/views/src/studio/button.tsx
+msgid "Its module says what it does."
+msgstr "تحدد وحدته ما يفعله."
+
+#: client/apps/web/src/discuss/conversation.tsx
+msgid "Its text and files are gone for everyone."
+msgstr "زال نصها وملفاتها للجميع."
+
+#: client/packages/views/src/chatter.tsx
+#, python-brace-format
+msgid ""
+"Its text and files are removed for everyone, and “{Message} deleted” stays in its place. This "
+"cannot be undone."
+msgstr "يُزال نصها وملفاتها للجميع، ويبقى مكانها «{Message}: حُذفت». لا يمكن التراجع عن ذلك."
+
+#: client/apps/web/src/discuss/call/buttons.tsx client/apps/web/src/discuss/call/setup.tsx
+#: client/apps/web/src/discuss/live.tsx client/apps/web/src/discuss/rooms.tsx
+msgid "Join"
+msgstr "انضمام"
+
+#: client/apps/web/src/discuss/call/setup.tsx
+msgid "Join the call"
+msgstr "الانضمام إلى المكالمة"
+
+#: client/apps/web/src/discuss/rooms.tsx
+#, python-brace-format
+msgid "Join {room}"
+msgstr "الانضمام إلى {room}"
+
+#: client/packages/views/src/action.tsx
+msgid "Kanban"
+msgstr "كانبان"
+
+#: client/apps/web/src/discuss/details.tsx
+msgid "Keep at the top"
+msgstr "إبقاء في الأعلى"
+
+#: client/packages/views/src/chatter.tsx
+msgid "Kept with the note"
+msgstr "تُحفظ مع الملاحظة"
+
+#: client/packages/views/src/studio/new-field.tsx
+msgid "Kind"
+msgstr "النوع"
+
+#: client/packages/views/src/studio/button.tsx client/packages/views/src/studio/new-field.tsx
+#: client/packages/views/src/studio/settings.tsx
+msgid "Label"
+msgstr "التسمية"
+
+#: client/packages/views/src/studio/form-studio.tsx
+#, python-brace-format
+msgid "Label of {for}"
+msgstr "تسمية {for}"
+
+#: client/apps/web/src/profile.tsx
+msgid "Language"
+msgstr "اللغة"
+
+#: client/packages/ui/src/viewer.tsx
+msgid "Larger"
+msgstr "تكبير"
+
+#: client/packages/ui/src/viewer.tsx
+msgid "Larger (+, or Ctrl and the wheel)"
+msgstr "تكبير (+ أو Ctrl مع عجلة الفأرة)"
+
+#: client/packages/ui/src/viewer.tsx
+msgid "Larger (+, or the wheel)"
+msgstr "تكبير (+ أو عجلة الفأرة)"
+
+#: client/apps/web/src/profile.tsx
+#, python-brace-format
+msgid "Last used {last_used}"
+msgstr "آخر استخدام {last_used}"
+
+#: client/packages/views/src/dashboard.tsx
+#, python-brace-format
+msgid "Last {count}"
+msgstr "آخر {count}"
+
+#: client/apps/web/src/inbox.tsx
+msgid "Late"
+msgstr "متأخر"
+
+#: client/apps/web/src/notices.tsx client/packages/views/src/calendar.tsx
+msgid "Later"
+msgstr "أحدث"
+
+#: client/apps/web/src/discuss/conversation.tsx
+msgid "Latest"
+msgstr "الأحدث"
+
+#: client/apps/web/src/discuss/details.tsx client/packages/views/src/studio/draft.tsx
+msgid "Leave"
+msgstr "مغادرة"
+
+#: client/apps/web/src/discuss/composer.tsx
+#, python-brace-format
+msgid "Leave out {label}"
+msgstr "استبعاد {label}"
+
+#: client/packages/ui/src/file.tsx
+#, python-brace-format
+msgid "Leave out {name}"
+msgstr "استبعاد {name}"
+
+#: client/packages/views/src/studio/draft.tsx
+msgid "Leave without saving?"
+msgstr "المغادرة دون حفظ؟"
+
+#: client/apps/web/src/discuss/details.tsx
+#, python-brace-format
+msgid "Leave {room}?"
+msgstr "مغادرة {room}؟"
+
+#: client/packages/views/src/studio/tiles.tsx
+msgid "Less is better"
+msgstr "الأقل أفضل"
+
+#: client/packages/views/src/kanban.tsx
+#, python-brace-format
+msgid "Lifted {record} in {from}. Arrow keys choose the column, Space drops it, Escape cancels."
+msgstr "رُفع {record} في {from}. تختار مفاتيح الأسهم العمود، ويُفلته مفتاح المسافة، ويلغي Escape."
+
+#: client/packages/views/src/kanban.tsx
+#, python-brace-format
+msgid "Lifted {record}."
+msgstr "رُفع {record}."
+
+#: client/apps/web/src/preferences.ts client/apps/web/src/profile.tsx
+msgid "Light"
+msgstr "فاتح"
+
+#: client/packages/views/src/studio/settings.tsx
+msgid "Line"
+msgstr "سطر"
+
+#: client/packages/views/src/graph.tsx client/packages/views/src/studio/screen-studio.tsx
+msgid "Lines"
+msgstr "خطوط"
+
+#: client/packages/views/src/studio/screen-studio.tsx
+msgid "Lines can be added"
+msgstr "يمكن إضافة أسطر"
+
+#: client/packages/views/src/studio/screen-studio.tsx
+msgid "Lines can be deleted"
+msgstr "يمكن حذف الأسطر"
+
+#: client/packages/ui/src/richtext.tsx
+msgid "Link"
+msgstr "الرابط"
+
+#: client/apps/web/src/discuss/conversation.tsx client/packages/views/src/form.tsx
+msgid "Link copied"
+msgstr "نُسخ الرابط"
+
+#: client/packages/views/src/studio/new-field.tsx
+msgid "Link to a record"
+msgstr "رابط إلى سجل"
+
+#: client/packages/views/src/studio/new-field.tsx
+msgid "Links to"
+msgstr "يرتبط بـ"
+
+#: client/apps/web/src/push.ts
+msgid "Linux"
+msgstr "Linux"
+
+#: client/packages/views/src/action.tsx client/packages/views/src/lines.tsx
+#: client/packages/views/src/studio/button.tsx client/packages/views/src/studio/lines.tsx
+#: client/packages/views/src/studio/settings.tsx client/packages/views/src/studio/tiles.tsx
+msgid "List"
+msgstr "قائمة"
+
+#: client/packages/views/src/exchange.tsx
+msgid "List name"
+msgstr "اسم القائمة"
+
+#: client/packages/ui/src/misc.tsx
+msgid "Loading"
+msgstr "جارٍ التحميل"
+
+#: client/packages/views/src/list.tsx
+msgid "Loading groups"
+msgstr "جارٍ تحميل المجموعات"
+
+#: client/packages/views/src/lines.tsx
+msgid "Loading lines"
+msgstr "جارٍ تحميل الأسطر"
+
+#: client/packages/views/src/graph.tsx
+msgid "Loading the graph"
+msgstr "جارٍ تحميل المخطط"
+
+#: client/packages/views/src/dashboard.tsx
+#, python-brace-format
+msgid "Loading {title}"
+msgstr "جارٍ تحميل {title}"
+
+#: client/apps/web/src/app.tsx client/packages/ui/src/viewer.tsx
+msgid "Loading…"
+msgstr "جارٍ التحميل…"
+
+#: client/packages/views/src/studio/button.tsx
+msgid "Lock"
+msgstr "قفل"
+
+#: client/packages/views/src/chatter.tsx
+msgid "Log"
+msgstr "تسجيل"
+
+#: client/packages/views/src/chatter.tsx
+msgid "Log an internal note… (@ to mention)"
+msgstr "سجّل ملاحظة داخلية… (@ للإشارة إلى شخص)"
+
+#: client/apps/web/src/login.tsx
+msgid "Log in"
+msgstr "تسجيل الدخول"
+
+#: client/packages/views/src/chatter.tsx
+msgid "Log note"
+msgstr "تسجيل ملاحظة"
+
+#: client/apps/web/src/app.tsx client/apps/web/src/you.tsx
+msgid "Log out"
+msgstr "تسجيل الخروج"
+
+#: client/apps/web/src/login.tsx
+msgid "Login"
+msgstr "اسم الدخول"
+
+#: client/apps/web/src/login.tsx
+msgid "Login or email"
+msgstr "اسم الدخول أو البريد الإلكتروني"
+
+#: client/packages/views/src/studio/button.tsx
+msgid "Looks"
+msgstr "المظهر"
+
+#: client/apps/web/src/discuss/call/setup.tsx
+msgid "Loudspeaker"
+msgstr "مكبر الصوت"
+
+#: client/packages/views/src/studio/tiles.tsx
+msgid "Lowest"
+msgstr "الأدنى"
+
+#: client/packages/views/src/studio/screen-studio.tsx
+msgid "Lowest first"
+msgstr "الأدنى أولًا"
+
+#: client/apps/web/src/push.ts
+msgid "Mac"
+msgstr "Mac"
+
+#: client/packages/views/src/studio/button.tsx
+msgid "Magnifier"
+msgstr "عدسة مكبرة"
+
+#: client/packages/views/src/studio/button.tsx
+msgid "Main"
+msgstr "رئيسي"
+
+#: client/apps/web/src/discuss/details.tsx
+msgid "Make a member"
+msgstr "جعله عضوًا"
+
+#: client/apps/web/src/discuss/details.tsx
+msgid "Make an owner"
+msgstr "جعله مالكًا"
+
+#: client/packages/views/src/studio/settings.tsx
+msgid "Make it read-only when"
+msgstr "جعله للقراءة فقط عندما"
+
+#: client/apps/web/src/inbox.tsx
+msgid "Mark all read"
+msgstr "وضع علامة مقروء على الكل"
+
+#: client/apps/web/src/inbox.tsx
+msgid "Mark as read"
+msgstr "وضع علامة مقروء"
+
+#: client/packages/views/src/activity.tsx
+msgid "Mark done"
+msgstr "وضع علامة تم"
+
+#: client/packages/views/src/analysis-bar.tsx
+msgid "Measure"
+msgstr "المقياس"
+
+#: client/packages/views/src/analysis-bar.tsx
+msgid "Measures"
+msgstr "المقاييس"
+
+#: client/packages/views/src/analysis-bar.tsx
+msgid "Measures and groups"
+msgstr "المقاييس والمجموعات"
+
+#: client/apps/web/src/discuss/composer.tsx client/packages/views/src/chatter.tsx
+msgid "Mention"
+msgstr "إشارة"
+
+#: client/apps/web/src/app.tsx
+msgid "Menu"
+msgstr "القائمة"
+
+#: client/apps/web/src/menu-studio.tsx
+msgid "Menus"
+msgstr "القوائم"
+
+#: client/apps/web/src/menu-studio.tsx
+#, python-brace-format
+msgid "Menus of {parent}"
+msgstr "قوائم {parent}"
+
+#: client/apps/web/src/discuss/conversation.tsx client/packages/views/src/chatter.tsx
+#: client/packages/views/src/studio/button.tsx
+msgid "Message"
+msgstr "الرسالة"
+
+#: client/apps/web/src/discuss/conversation.tsx client/packages/views/src/chatter.tsx
+msgid "Message deleted"
+msgstr "حُذفت الرسالة"
+
+#: client/apps/web/src/ora-panel.tsx
+#, python-brace-format
+msgid "Message {info}"
+msgstr "رسالة إلى {info}"
+
+#: client/apps/web/src/discuss/conversation.tsx
+#, python-brace-format
+msgid "Message {name}"
+msgstr "رسالة إلى {name}"
+
+#: client/apps/web/src/discuss/conversation.tsx client/apps/web/src/discuss/rooms.tsx
+#: client/packages/views/src/chatter.tsx
+msgid "Messages"
+msgstr "الرسائل"
+
+#: client/packages/views/src/studio/form-studio.tsx
+msgid "Messages and activities"
+msgstr "الرسائل والأنشطة"
+
+#: client/apps/web/src/discuss/rooms.tsx
+msgid "Messages found"
+msgstr "الرسائل التي عُثر عليها"
+
+#: client/apps/web/src/discuss/call/setup.tsx
+msgid "Microphone"
+msgstr "الميكروفون"
+
+#: client/apps/web/src/discuss/call/setup.tsx client/apps/web/src/discuss/call/window.tsx
+msgid "Microphone and camera"
+msgstr "الميكروفون والكاميرا"
+
+#: client/apps/web/src/discuss/call/window.tsx
+msgid "Microphone off"
+msgstr "الميكروفون متوقف"
+
+#: client/packages/views/src/activity.tsx
+msgid "Mine"
+msgstr "أنشطتي"
+
+#: client/packages/views/src/details.tsx
+msgid "Model"
+msgstr "النموذج"
+
+#: client/apps/web/src/app.tsx
+msgid "Modora"
+msgstr "Modora"
+
+#: client/apps/web/src/notices.tsx
+msgid "Modora does not answer"
+msgstr "Modora لا يستجيب"
+
+#: client/apps/web/src/login.tsx
+msgid "Modora · open-source business applications"
+msgstr "Modora · تطبيقات أعمال مفتوحة المصدر"
+
+#: client/packages/views/src/calendar.tsx client/packages/views/src/groups.ts
+#: client/packages/views/src/studio/settings.tsx
+msgid "Month"
+msgstr "شهر"
+
+#: client/apps/web/src/discuss/conversation.tsx client/packages/views/src/action.tsx
+#: client/packages/views/src/form.tsx
+msgid "More"
+msgstr "المزيد"
+
+#: client/packages/ui/src/phone.tsx client/packages/views/src/form.tsx
+#: client/packages/views/src/list.tsx
+msgid "More actions"
+msgstr "المزيد من الإجراءات"
+
+#: client/packages/views/src/studio/tiles.tsx
+msgid "More is better"
+msgstr "الأكثر أفضل"
+
+#: client/packages/views/src/quick-create.tsx
+msgid "More options"
+msgstr "المزيد من الخيارات"
+
+#: client/apps/web/src/menu-studio.tsx client/packages/views/src/studio/settings.tsx
+msgid "Move down"
+msgstr "نقل إلى أسفل"
+
+#: client/packages/views/src/analysis-bar.tsx
+msgid "Move outwards"
+msgstr "نقل إلى الخارج"
+
+#: client/packages/views/src/kanban.tsx
+msgid "Move to"
+msgstr "نقل إلى"
+
+#: client/packages/views/src/pivot.tsx
+msgid "Move to columns"
+msgstr "نقل إلى الأعمدة"
+
+#: client/packages/views/src/pivot.tsx
+msgid "Move to rows"
+msgstr "نقل إلى الصفوف"
+
+#: client/apps/web/src/menu-studio.tsx client/packages/views/src/studio/settings.tsx
+msgid "Move up"
+msgstr "نقل إلى أعلى"
+
+#: client/packages/ui/src/record-cards.tsx client/packages/ui/src/table.tsx
+#, python-brace-format
+msgid "Move {rowName} {index}"
+msgstr "نقل {rowName} {index}"
+
+#: client/apps/web/src/menu-studio.tsx
+msgid "Moved"
+msgstr "تم النقل"
+
+#: client/apps/web/src/menu-studio.tsx
+msgid "Moved down"
+msgstr "نُقلت إلى أسفل"
+
+#: client/packages/views/src/kanban.tsx
+#, python-brace-format
+msgid "Moved to {to}"
+msgstr "نُقل إلى {to}"
+
+#: client/apps/web/src/menu-studio.tsx
+msgid "Moved up"
+msgstr "نُقلت إلى أعلى"
+
+#: client/packages/views/src/kanban.tsx
+#, python-brace-format
+msgid "Moved {record} to {target}."
+msgstr "نُقل {record} إلى {target}."
+
+#: client/apps/web/src/discuss/details.tsx
+msgid "Mute"
+msgstr "كتم"
+
+#: client/apps/web/src/app.tsx client/apps/web/src/profile.tsx client/apps/web/src/you.tsx
+msgid "My profile"
+msgstr "ملفي الشخصي"
+
+#: client/apps/web/src/discuss/details.tsx client/apps/web/src/discuss/rooms.tsx
+#: client/apps/web/src/menu-studio.tsx client/apps/web/src/profile.tsx
+#: client/packages/views/src/kanban.tsx
+msgid "Name"
+msgstr "الاسم"
+
+#: client/packages/views/src/search.tsx
+msgid "Name of the search"
+msgstr "اسم البحث"
+
+#: client/packages/views/src/exchange.tsx
+msgid "Name of this list"
+msgstr "اسم هذه القائمة"
+
+#: client/packages/views/src/studio/settings.tsx
+msgid "Name with a picture"
+msgstr "اسم مع صورة"
+
+#: client/packages/views/src/studio/screen-studio.tsx client/packages/views/src/studio/settings.tsx
+msgid "Never"
+msgstr "أبدًا"
+
+#: client/apps/web/src/app.tsx client/apps/web/src/discuss/conversation.tsx
+#: client/apps/web/src/discuss/rooms.tsx client/packages/views/src/action.tsx
+#: client/packages/views/src/calendar.tsx client/packages/views/src/dashboard.tsx
+#: client/packages/views/src/form.tsx client/packages/views/src/kanban.tsx
+msgid "New"
+msgstr "جديد"
+
+#: client/packages/views/src/activity-composer.tsx
+msgid "New activity"
+msgstr "نشاط جديد"
+
+#: client/packages/views/src/studio/screen-studio.tsx
+msgid "New button…"
+msgstr "زر جديد…"
+
+#: client/packages/views/src/studio/tiles.tsx
+msgid "New chart or list"
+msgstr "مخطط أو قائمة جديدة"
+
+#: client/packages/views/src/studio/screen-studio.tsx
+msgid "New chart or list…"
+msgstr "مخطط أو قائمة جديدة…"
+
+#: client/apps/web/src/ora-panel.tsx
+msgid "New chat"
+msgstr "دردشة جديدة"
+
+#: client/packages/views/src/studio/new-field.tsx
+msgid "New field"
+msgstr "حقل جديد"
+
+#: client/packages/views/src/studio/form-studio.tsx client/packages/views/src/studio/screen-studio.tsx
+msgid "New field…"
+msgstr "حقل جديد…"
+
+#: client/packages/views/src/studio/screen-studio.tsx
+msgid "New filter"
+msgstr "مرشّح جديد"
+
+#: client/packages/views/src/studio/screen-studio.tsx
+msgid "New filter…"
+msgstr "مرشّح جديد…"
+
+#: client/packages/views/src/studio/form-studio.tsx
+msgid "New group"
+msgstr "مجموعة جديدة"
+
+#: client/packages/views/src/kanban.tsx
+#, python-brace-format
+msgid "New in {label}"
+msgstr "جديد في {label}"
+
+#: client/apps/web/src/menu-studio.tsx
+msgid "New menu"
+msgstr "قائمة جديدة"
+
+#: client/apps/web/src/menu-studio.tsx
+msgid "New menu…"
+msgstr "قائمة جديدة…"
+
+#: client/packages/views/src/chatter.tsx
+msgid "New message"
+msgstr "رسالة جديدة"
+
+#: client/apps/web/src/discuss/conversation.tsx
+msgid "New messages"
+msgstr "رسائل جديدة"
+
+#: client/packages/views/src/chatter.tsx
+msgid "New note"
+msgstr "ملاحظة جديدة"
+
+#: client/packages/views/src/studio/tiles.tsx
+msgid "New number"
+msgstr "رقم جديد"
+
+#: client/packages/views/src/studio/screen-studio.tsx
+msgid "New number…"
+msgstr "رقم جديد…"
+
+#: client/packages/views/src/calendar.tsx
+#, python-brace-format
+msgid "New on {day}"
+msgstr "جديد يوم {day}"
+
+#: client/apps/web/src/login.tsx client/apps/web/src/profile.tsx
+msgid "New password"
+msgstr "كلمة المرور الجديدة"
+
+#: client/packages/views/src/form.tsx client/packages/views/src/list-edit.tsx
+msgid "New record"
+msgstr "سجل جديد"
+
+#: client/apps/web/src/discuss/rooms.tsx
+msgid "New room"
+msgstr "غرفة جديدة"
+
+#: client/apps/web/src/discuss/rooms.tsx
+msgid "New room or browse"
+msgstr "غرفة جديدة أو تصفح"
+
+#: client/packages/views/src/studio/form-studio.tsx
+msgid "New tab"
+msgstr "تبويب جديد"
+
+#: client/packages/views/src/list-edit.tsx
+msgid "New value"
+msgstr "القيمة الجديدة"
+
+#: client/packages/views/src/studio/button.tsx
+#, python-brace-format
+msgid "New {thing}"
+msgstr "{thing} جديد"
+
+#: client/packages/ui/src/banner.tsx
+msgid "News"
+msgstr "الأخبار"
+
+#: client/packages/ui/src/viewer.tsx
+msgid "Next file"
+msgstr "الملف التالي"
+
+#: client/packages/ui/src/date.tsx
+msgid "Next month"
+msgstr "الشهر التالي"
+
+#: client/packages/views/src/list.tsx
+msgid "Next page"
+msgstr "الصفحة التالية"
+
+#: client/packages/views/src/form.tsx
+msgid "Next record"
+msgstr "السجل التالي"
+
+#: client/packages/views/src/calendar.tsx
+#, python-brace-format
+msgid "Next {mode}"
+msgstr "{mode} تالٍ"
+
+#: client/packages/views/src/chatter.tsx client/packages/views/src/groups.ts
+msgid "No"
+msgstr "لا"
+
+#: client/apps/web/src/inbox.tsx
+msgid "No activities"
+msgstr "لا أنشطة"
+
+#: client/apps/web/src/app.tsx
+msgid "No apps installed yet."
+msgstr "لا تطبيقات مثبّتة بعد."
+
+#: client/apps/web/src/profile.tsx
+msgid "No banners then; the inbox fills as usual."
+msgstr "لا لافتات عندئذ؛ ويمتلئ الوارد كالمعتاد."
+
+#: client/packages/views/src/dashboard.tsx
+msgid "No change"
+msgstr "بلا تغيير"
+
+#: client/apps/web/src/ora-panel.tsx
+msgid "No chats yet."
+msgstr "لا دردشات بعد."
+
+#: client/apps/web/src/discuss/call/window.tsx
+msgid "No connection to the server. Trying again…"
+msgstr "لا اتصال بالخادم. جارٍ إعادة المحاولة…"
+
+#: client/apps/web/src/discuss/rooms.tsx
+msgid "No conversations yet"
+msgstr "لا محادثات بعد"
+
+#: client/packages/views/src/studio/form-studio.tsx
+msgid "No field has this name."
+msgstr "لا يوجد حقل بهذا الاسم."
+
+#: client/packages/views/src/chatter-files.tsx
+msgid "No files yet."
+msgstr "لا ملفات بعد."
+
+#: client/packages/views/src/chatter-files.tsx
+msgid "No files yet. Drop them here or choose them."
+msgstr "لا ملفات بعد. أفلتها هنا أو اخترها."
+
+#: client/packages/views/src/chatter.tsx
+msgid "No followers"
+msgstr "لا متابعين"
+
+#: client/packages/views/src/studio/form-studio.tsx
+msgid "No label"
+msgstr "بلا تسمية"
+
+#: client/apps/web/src/discuss/rooms.tsx
+msgid "No open room by this name"
+msgstr "لا توجد غرفة مفتوحة بهذا الاسم"
+
+#: client/packages/core/src/session.tsx
+msgid "No passkey was chosen."
+msgstr "لم يُختر أي مفتاح مرور."
+
+#: client/packages/core/src/session.tsx
+msgid "No passkey was created."
+msgstr "لم يُنشأ أي مفتاح مرور."
+
+#: client/packages/views/src/kanban.tsx client/packages/views/src/list.tsx
+#: client/packages/views/src/pivot.tsx
+msgid "No records"
+msgstr "لا سجلات"
+
+#: client/apps/web/src/discuss/call/check.tsx
+msgid "No relay is set. Calls connect between devices in one network; between others often not."
+msgstr "لم يُحدَّد خادم ترحيل. تتصل المكالمات بين الأجهزة في الشبكة الواحدة؛ وبين غيرها قد لا تتصل غالبًا."
+
+#: client/apps/web/src/discuss/call/devices.ts
+#, python-brace-format
+msgid "No {what} was found on this device."
+msgstr "لم يُعثر على {what} في هذا الجهاز."
+
+#: client/apps/web/src/discuss/call/engine.ts
+msgid "Nobody answered."
+msgstr "لم يرد أحد."
+
+#: client/packages/ui/src/file.tsx client/packages/ui/src/status.tsx
+#: client/packages/views/src/calendar-data.ts client/packages/views/src/calendar.tsx
+#: client/packages/views/src/details.tsx client/packages/views/src/groups.ts
+#: client/packages/views/src/studio/button.tsx client/packages/views/src/studio/tiles.tsx
+msgid "None"
+msgstr "لا شيء"
+
+#: client/apps/web/src/devices.tsx
+msgid "None are sent in your quiet hours."
+msgstr "لا يُرسل أي منها في ساعات الهدوء."
+
+#: client/apps/web/src/discuss/emoji-picker.tsx
+msgid "None found; any emoji can be typed."
+msgstr "لم يُعثر على شيء؛ يمكن كتابة أي رمز تعبيري."
+
+#: client/packages/views/src/studio/screen-studio.tsx
+msgid "None: it counts the records."
+msgstr "لا شيء: يعدّ السجلات."
+
+#: client/packages/views/src/studio/form-studio.tsx
+msgid "Not for you to see"
+msgstr "لا يحق لك رؤيته"
+
+#: client/apps/web/src/notices.tsx
+msgid "Not now"
+msgstr "ليس الآن"
+
+#: client/packages/views/src/details.tsx
+msgid "Not recorded"
+msgstr "غير مسجّل"
+
+#: client/packages/views/src/chatter.tsx
+msgid "Not sent"
+msgstr "لم يُرسل"
+
+#: client/apps/web/src/profile.tsx
+msgid "Not used yet"
+msgstr "لم يُستخدم بعد"
+
+#: client/packages/views/src/calendar-data.ts
+#, python-brace-format
+msgid "Not {string}"
+msgstr "ليس {string}"
+
+#: client/packages/views/src/chatter.tsx
+msgid "Note"
+msgstr "ملاحظة"
+
+#: client/packages/views/src/chatter.tsx
+msgid "Note deleted"
+msgstr "حُذفت الملاحظة"
+
+#: client/apps/web/src/discuss/rooms.tsx
+msgid "Notes to yourself"
+msgstr "ملاحظات لنفسك"
+
+#: client/apps/web/src/discuss/details.tsx client/packages/views/src/studio/button.tsx
+#: client/packages/views/src/studio/screen-studio.tsx client/packages/views/src/studio/settings.tsx
+msgid "Nothing"
+msgstr "لا شيء"
+
+#: client/apps/web/src/push.ts
+#, python-brace-format
+msgid ""
+"Nothing appears? In the settings of Windows, under System, Notifications, turn on notifications "
+"and those of {browser} (or Modora, once installed), and turn off \"Do not disturb\"."
+msgstr ""
+"لا يظهر شيء؟ في إعدادات Windows، تحت «النظام» ثم «الإشعارات»، فعّل الإشعارات وإشعارات {browser} "
+"(أو Modora بعد تثبيته)، وأوقف «عدم الإزعاج»."
+
+#: client/apps/web/src/push.ts
+#, python-brace-format
+msgid ""
+"Nothing appears? In the settings of the Mac, under Notifications, allow {browser} (or Modora, "
+"once installed), and check that no Focus is on."
+msgstr ""
+"لا يظهر شيء؟ في إعدادات Mac، تحت «الإشعارات»، اسمح لـ {browser} (أو Modora بعد تثبيته)، وتأكد من "
+"عدم تفعيل أي وضع تركيز."
+
+#: client/packages/views/src/studio/button.tsx
+msgid "Nothing else"
+msgstr "لا شيء آخر"
+
+#: client/packages/ui/src/palette.tsx
+msgid "Nothing found"
+msgstr "لم يُعثر على شيء"
+
+#: client/apps/web/src/discuss/rooms.tsx
+#, python-brace-format
+msgid "Nothing found for “{text}”."
+msgstr "لم يُعثر على شيء لـ «{text}»."
+
+#: client/packages/views/src/calendar.tsx
+msgid "Nothing in these four weeks."
+msgstr "لا شيء في هذه الأسابيع الأربعة."
+
+#: client/apps/web/src/palette.tsx
+#, python-brace-format
+msgid "Nothing matches “{question}”."
+msgstr "لا شيء يطابق «{question}»."
+
+#: client/apps/web/src/inbox.tsx
+msgid "Nothing new"
+msgstr "لا جديد"
+
+#: client/packages/views/src/activity.tsx
+msgid "Nothing planned. Plan an activity from a record's discussion."
+msgstr "لا شيء مخطط له. خطط لنشاط من مناقشة أحد السجلات."
+
+#: client/packages/views/src/dashboard.tsx client/packages/views/src/graph.tsx
+msgid "Nothing to show"
+msgstr "لا شيء للعرض"
+
+#: client/apps/web/src/discuss/conversation.tsx
+msgid "Nothing was said here yet."
+msgstr "لم يُقل شيء هنا بعد."
+
+#: client/packages/views/src/studio/screen-studio.tsx
+msgid "Nothing yet."
+msgstr "لا شيء بعد."
+
+#: client/apps/web/src/menu-studio.tsx
+msgid "Nothing: it holds other menus"
+msgstr "لا شيء: تضم قوائم أخرى"
+
+#: client/apps/web/src/menu-studio.tsx
+msgid "Nothing: it is an app"
+msgstr "لا شيء: هي تطبيق"
+
+#: client/packages/views/src/studio/screen-studio.tsx
+msgid "Nothing: it is one moment"
+msgstr "لا شيء: هو لحظة واحدة"
+
+#: client/apps/web/src/discuss/details.tsx client/apps/web/src/inbox.tsx
+#: client/apps/web/src/profile.tsx client/apps/web/src/you.tsx client/packages/ui/src/toast.tsx
+msgid "Notifications"
+msgstr "التنبيهات"
+
+#: client/apps/web/src/notices.tsx
+msgid "Notifications are on. The first one is on its way."
+msgstr "التنبيهات مفعّلة. الأول في الطريق."
+
+#: client/apps/web/src/push.ts
+msgid "Notifications need a secure address (https)."
+msgstr "تحتاج التنبيهات إلى عنوان آمن (https)."
+
+#: client/apps/web/src/push.ts
+msgid ""
+"Notifications of Modora are not allowed on this device. Allow them in its settings, under "
+"Notifications."
+msgstr "تنبيهات Modora غير مسموح بها على هذا الجهاز. اسمح بها في إعداداته تحت «الإشعارات»."
+
+#: client/apps/web/src/devices.tsx
+msgid "Notifications on your devices"
+msgstr "التنبيهات على أجهزتك"
+
+#: client/apps/web/src/push.ts
+msgid "Notifications stay off until you allow them."
+msgstr "تبقى التنبيهات معطّلة حتى تسمح بها."
+
+#: client/apps/web/src/discuss/details.tsx
+msgid "Notify me about"
+msgstr "نبّهني عن"
+
+#: client/apps/web/src/discuss/details.tsx
+msgid "Notify me in this browser"
+msgstr "نبّهني في هذا المتصفح"
+
+#: client/packages/views/src/conflict.tsx
+msgid "Now"
+msgstr "الآن"
+
+#: client/packages/views/src/studio/new-field.tsx client/packages/views/src/studio/settings.tsx
+msgid "Number"
+msgstr "رقم"
+
+#: client/packages/views/src/studio/screen-studio.tsx
+msgid "Numbers"
+msgstr "الأرقام"
+
+#: client/apps/web/src/discuss/call/window.tsx
+msgid "OK"
+msgstr "حسنًا"
+
+#: client/packages/views/src/studio/tiles.tsx
+msgid "Of all time"
+msgstr "من كل الأوقات"
+
+#: client/apps/web/src/profile.tsx
+msgid "Off: add a code from an authenticator app to your password."
+msgstr "معطّل: أضف رمزًا من تطبيق مصادقة إلى كلمة مرورك."
+
+#: client/apps/web/src/devices.tsx
+msgid "Off: turn it on to hear of news while Modora is closed."
+msgstr "معطّلة: فعّلها لتعرف الجديد أثناء إغلاق Modora."
+
+#: client/packages/views/src/studio/button.tsx
+msgid "Offer it on records where"
+msgstr "عرضه على السجلات حيث"
+
+#: client/packages/views/src/studio/screen-studio.tsx client/packages/views/src/studio/settings.tsx
+msgid "Offered"
+msgstr "معروض للاختيار"
+
+#: client/packages/views/src/studio/screen-studio.tsx
+msgid "Offered beside the list"
+msgstr "يُعرض بجانب القائمة"
+
+#: client/packages/views/src/studio/settings.tsx
+msgid "Offered: each user can show it with the columns button."
+msgstr "معروض للاختيار: يمكن لكل مستخدم إظهاره بزر الأعمدة."
+
+#: client/apps/web/src/discuss/screen.tsx
+msgid "Offline"
+msgstr "غير متصل"
+
+#: client/packages/views/src/studio/button.tsx
+msgid "On"
+msgstr "على"
+
+#: client/packages/views/src/studio/screen-studio.tsx
+msgid "On each entry"
+msgstr "على كل موعد"
+
+#: client/apps/web/src/devices.tsx
+msgid ""
+"On iPhone and iPad, notifications need the installed app: open your browser's share menu, choose "
+"\"Add to Home Screen\", then open Modora from there."
+msgstr ""
+"على iPhone وiPad تحتاج التنبيهات إلى التطبيق المثبّت: افتح قائمة المشاركة في متصفحك، واختر «إضافة"
+" إلى الشاشة الرئيسية»، ثم افتح Modora من هناك."
+
+#: client/packages/views/src/studio/screen-studio.tsx
+msgid "On the card"
+msgstr "على البطاقة"
+
+#: client/packages/views/src/studio/button.tsx
+msgid "On which records"
+msgstr "على أي السجلات"
+
+#: client/apps/web/src/devices.tsx
+msgid "On. The first notification is on its way."
+msgstr "مفعّلة. التنبيه الأول في الطريق."
+
+#: client/apps/web/src/devices.tsx
+msgid "On: it tells you also while Modora is closed."
+msgstr "مفعّلة: يبلغك أيضًا أثناء إغلاق Modora."
+
+#: client/apps/web/src/profile.tsx
+msgid "On: signing in asks for a code from your authenticator app."
+msgstr "مفعّل: يطلب تسجيل الدخول رمزًا من تطبيق المصادقة."
+
+#: client/packages/views/src/studio/new-field.tsx
+msgid "One per line"
+msgstr "واحد في كل سطر"
+
+#: client/apps/web/src/discuss/rooms.tsx client/apps/web/src/discuss/screen.tsx
+msgid "Online"
+msgstr "متصل"
+
+#: client/apps/web/src/menu-studio.tsx client/packages/views/src/studio/button.tsx
+msgid "Only for"
+msgstr "لـ فقط"
+
+#: client/packages/views/src/studio/lines.tsx
+msgid "Only for this field."
+msgstr "لهذا الحقل فقط."
+
+#: client/apps/web/src/discuss/details.tsx
+#, python-brace-format
+msgid "Only for {groups}."
+msgstr "لـ {groups} فقط."
+
+#: client/apps/web/src/discuss/details.tsx
+msgid "Only mentions"
+msgstr "الإشارات فقط"
+
+#: client/apps/web/src/menu-studio.tsx client/packages/views/src/studio/tiles.tsx
+msgid "Only some…"
+msgstr "بعضها فقط…"
+
+#: client/packages/fields/src/script.tsx
+msgid "Only the first records are listed."
+msgstr "تُدرج السجلات الأولى فقط."
+
+#: client/packages/views/src/calendar.tsx
+#, python-brace-format
+msgid "Only the first {count} of {total} records show. Filter them to see the others."
+msgstr "تظهر أول {count} من أصل {total} من السجلات فقط. صفِّها لرؤية البقية."
+
+#: client/packages/views/src/studio/tiles.tsx
+msgid "Only the last"
+msgstr "الأخيرة فقط"
+
+#: client/apps/web/src/discuss/rooms.tsx
+msgid "Only the people invited see it."
+msgstr "يراها المدعوون فقط."
+
+#: client/packages/views/src/studio/button.tsx
+msgid "Only those"
+msgstr "هذه فقط"
+
+#: client/apps/web/src/discuss/live.tsx client/apps/web/src/discuss/rooms.tsx
+#: client/apps/web/src/inbox.tsx client/packages/fields/src/basic.tsx client/packages/ui/src/table.tsx
+#: client/packages/views/src/calendar.tsx client/packages/views/src/chatter.tsx
+#: client/packages/views/src/kanban.tsx client/packages/views/src/list.tsx
+msgid "Open"
+msgstr "مفتوح"
+
+#: client/apps/web/src/you.tsx
+msgid "Open Modora from the Dock. It has a window of its own there."
+msgstr "افتح Modora من Dock. له هناك نافذة خاصة به."
+
+#: client/apps/web/src/you.tsx
+msgid "Open Modora from your home screen. There it can also send you notifications."
+msgstr "افتح Modora من شاشتك الرئيسية. ومن هناك يمكنه أيضًا إرسال التنبيهات إليك."
+
+#: client/packages/views/src/studio/button.tsx
+msgid "Open a link"
+msgstr "فتح رابط"
+
+#: client/packages/views/src/studio/button.tsx
+msgid "Open a screen"
+msgstr "فتح شاشة"
+
+#: client/apps/web/src/discuss/panel.tsx
+msgid "Open in Discuss"
+msgstr "فتح في المحادثات"
+
+#: client/packages/ui/src/viewer.tsx
+msgid "Open in a new tab"
+msgstr "فتح في علامة تبويب جديدة"
+
+#: client/apps/web/src/profile.tsx
+msgid "Open in an authenticator app"
+msgstr "فتح في تطبيق مصادقة"
+
+#: client/packages/views/src/studio/screen-studio.tsx
+msgid "Open it to try the filters and groupings. Nothing is searched here."
+msgstr "افتحه لتجربة المرشّحات والتجميعات. لا يُبحث عن شيء هنا."
+
+#: client/apps/web/src/discuss/rooms.tsx
+msgid "Open rooms"
+msgstr "الغرف المفتوحة"
+
+#: client/packages/ui/src/date.tsx
+#, python-brace-format
+msgid "Open the calendar for {label}"
+msgstr "فتح التقويم لـ {label}"
+
+#: client/apps/web/src/you.tsx
+msgid "Open the menu of your browser with its share button."
+msgstr "افتح قائمة متصفحك بزر المشاركة."
+
+#: client/packages/views/src/list.tsx
+#, python-brace-format
+msgid "Open {id}"
+msgstr "فتح {id}"
+
+#: client/packages/ui/src/table.tsx
+#, python-brace-format
+msgid "Open {rowName} {index}"
+msgstr "فتح {rowName} {index}"
+
+#: client/packages/views/src/chatter.tsx
+#, python-brace-format
+msgid "Open {summary}"
+msgstr "فتح {summary}"
+
+#: client/packages/fields/src/relational.tsx
+#, python-brace-format
+msgid "Open {text}"
+msgstr "فتح {text}"
+
+#: client/apps/web/src/menu-studio.tsx client/packages/views/src/studio/button.tsx
+msgid "Opens"
+msgstr "يفتح"
+
+#: client/packages/views/src/studio/button.tsx
+#, python-brace-format
+msgid "Opens {model}{record}{filtered}"
+msgstr "يفتح {model}{record}{filtered}"
+
+#: client/apps/web/src/menu-studio.tsx
+#, python-brace-format
+msgid "Opens {opens}"
+msgstr "تفتح {opens}"
+
+#: client/packages/views/src/studio/button.tsx
+#, python-brace-format
+msgid "Opens {url}"
+msgstr "يفتح {url}"
+
+#: client/apps/web/src/push.ts
+msgid "Opera"
+msgstr "Opera"
+
+#: client/packages/views/src/form.tsx
+#, python-brace-format
+msgid "Options of {label}"
+msgstr "خيارات {label}"
+
+#: client/apps/web/src/discuss/screen.tsx
+msgid "Or search for a colleague to start one."
+msgstr "أو ابحث عن زميل لبدء محادثة."
+
+#: client/apps/web/src/ora.tsx
+msgid "Ora"
+msgstr "أورا"
+
+#: client/packages/ui/src/table.tsx
+msgid "Order"
+msgstr "الترتيب"
+
+#: client/packages/views/src/graph-data.ts
+#, python-brace-format
+msgid "Other ({count})"
+msgstr "أخرى ({count})"
+
+#: client/packages/views/src/studio/screen-studio.tsx
+msgid "Other views"
+msgstr "عروض أخرى"
+
+#: client/packages/views/src/studio/screen-studio.tsx
+msgid "Other views of these records"
+msgstr "عروض أخرى لهذه السجلات"
+
+#: client/packages/views/src/studio/button.tsx
+msgid "Others neither see nor can use it."
+msgstr "لا يراه الآخرون ولا يمكنهم استخدامه."
+
+#: client/apps/web/src/discuss/details.tsx
+msgid "Owner"
+msgstr "المالك"
+
+#: client/packages/views/src/form.tsx client/packages/views/src/list.tsx
+msgid "Pager"
+msgstr "التنقل بين السجلات"
+
+#: client/packages/views/src/form.tsx
+msgid "Pages"
+msgstr "الصفحات"
+
+#: client/packages/views/src/studio/form-studio.tsx client/packages/views/src/studio/screen-studio.tsx
+msgid "Parts and settings"
+msgstr "الأجزاء والإعدادات"
+
+#: client/apps/web/src/profile.tsx
+msgid "Passkey"
+msgstr "مفتاح مرور"
+
+#: client/apps/web/src/profile.tsx
+#, python-brace-format
+msgid "Passkey ({platform})"
+msgstr "مفتاح مرور ({platform})"
+
+#: client/apps/web/src/profile.tsx
+msgid "Passkey added."
+msgstr "أُضيف مفتاح المرور."
+
+#: client/apps/web/src/profile.tsx
+msgid "Passkey removed."
+msgstr "أُزيل مفتاح المرور."
+
+#: client/apps/web/src/profile.tsx
+msgid "Passkeys"
+msgstr "مفاتيح المرور"
+
+#: client/apps/web/src/login.tsx client/apps/web/src/profile.tsx
+msgid "Password"
+msgstr "كلمة المرور"
+
+#: client/apps/web/src/profile.tsx
+msgid "Password changed. Your other sessions were logged out."
+msgstr "تغيّرت كلمة المرور. وأُنهيت جلساتك الأخرى."
+
+#: client/apps/web/src/confirm-identity.tsx
+#, python-brace-format
+msgid "Password of {login}"
+msgstr "كلمة مرور {login}"
+
+#: client/packages/views/src/studio/button.tsx
+msgid "Pencil"
+msgstr "قلم"
+
+#: client/apps/web/src/discuss/details.tsx client/apps/web/src/discuss/rooms.tsx
+#: client/packages/views/src/studio/button.tsx
+msgid "People"
+msgstr "أشخاص"
+
+#: client/apps/web/src/discuss/call/window.tsx
+msgid "People in the call"
+msgstr "الأشخاص في المكالمة"
+
+#: client/packages/views/src/analysis-bar.tsx client/packages/views/src/studio/tiles.tsx
+msgid "Period"
+msgstr "الفترة"
+
+#: client/packages/views/src/search.tsx
+#, python-brace-format
+msgid "Period of {string}"
+msgstr "فترة {string}"
+
+#: client/packages/views/src/studio/button.tsx
+msgid "Person"
+msgstr "شخص"
+
+#: client/packages/views/src/studio/button.tsx
+msgid "Phone"
+msgstr "الهاتف"
+
+#: client/apps/web/src/discuss/screen.tsx
+msgid "Pick a conversation"
+msgstr "اختر محادثة"
+
+#: client/packages/views/src/studio/button.tsx client/packages/views/src/studio/settings.tsx
+msgid "Picture"
+msgstr "صورة"
+
+#: client/apps/web/src/discuss/call/window.tsx
+#, python-brace-format
+msgid "Picture of {first}"
+msgstr "صورة {first}"
+
+#: client/apps/web/src/discuss/call/window.tsx
+#, python-brace-format
+msgid "Picture of {person}"
+msgstr "صورة {person}"
+
+#: client/packages/views/src/graph.tsx client/packages/views/src/studio/screen-studio.tsx
+msgid "Pie"
+msgstr "دائري"
+
+#: client/apps/web/src/discuss/conversation.tsx
+msgid "Pin"
+msgstr "تثبيت"
+
+#: client/apps/web/src/discuss/conversation.tsx client/apps/web/src/discuss/details.tsx
+#: client/apps/web/src/discuss/rooms.tsx client/apps/web/src/discuss/screen.tsx
+msgid "Pinned"
+msgstr "مثبّتة"
+
+#: client/packages/views/src/action.tsx
+msgid "Pivot"
+msgstr "جدول محوري"
+
+#: client/packages/views/src/studio/screen-studio.tsx client/packages/views/src/studio/tiles.tsx
+msgid "Pivot table"
+msgstr "جدول محوري"
+
+#: client/packages/views/src/activity.tsx
+msgid "Plan another"
+msgstr "التخطيط لآخر"
+
+#: client/apps/web/src/inbox.tsx
+msgid "Planned"
+msgstr "مخطط له"
+
+#: client/packages/views/src/studio/button.tsx
+msgid "Plus"
+msgstr "زائد"
+
+#: client/apps/web/src/profile.tsx
+msgid "Point at a field or a screen to see its technical name, its type and the module it comes from."
+msgstr "أشر إلى حقل أو شاشة لرؤية الاسم التقني والنوع والوحدة المصدر."
+
+#: client/apps/web/src/profile.tsx
+msgid "Preferences"
+msgstr "التفضيلات"
+
+#: client/packages/views/src/kanban.tsx
+msgid "Press Space to move the card to another column; Enter opens it."
+msgstr "اضغط مفتاح المسافة لنقل البطاقة إلى عمود آخر؛ ويفتحها Enter."
+
+#: client/apps/web/src/menu-studio.tsx
+msgid "Press a menu to change it. Drag it to its place, or use Alt with the arrow keys."
+msgstr "اضغط على قائمة لتغييرها. اسحبها إلى مكانها، أو استخدم Alt مع مفاتيح الأسهم."
+
+#: client/apps/web/src/discuss/call/live.tsx
+msgid "Press anywhere to hear the others."
+msgstr "اضغط في أي مكان لسماع الآخرين."
+
+#: client/packages/views/src/studio/screen-studio.tsx
+msgid "Preview"
+msgstr "معاينة"
+
+#: client/packages/ui/src/viewer.tsx
+msgid "Previous file"
+msgstr "الملف السابق"
+
+#: client/packages/ui/src/date.tsx
+msgid "Previous month"
+msgstr "الشهر السابق"
+
+#: client/packages/views/src/list.tsx
+msgid "Previous page"
+msgstr "الصفحة السابقة"
+
+#: client/packages/views/src/form.tsx
+msgid "Previous record"
+msgstr "السجل السابق"
+
+#: client/packages/views/src/calendar.tsx
+#, python-brace-format
+msgid "Previous {mode}"
+msgstr "{mode} سابق"
+
+#: client/packages/views/src/form.tsx
+msgid "Print"
+msgstr "طباعة"
+
+#: client/packages/views/src/studio/button.tsx
+msgid "Print a report"
+msgstr "طباعة تقرير"
+
+#: client/packages/views/src/studio/button.tsx
+msgid "Printer"
+msgstr "طابعة"
+
+#: client/packages/views/src/studio/button.tsx
+#, python-brace-format
+msgid "Prints {report}"
+msgstr "يطبع {report}"
+
+#: client/apps/web/src/ora-panel.tsx
+msgid "Proposed change"
+msgstr "تغيير مقترح"
+
+#: client/packages/views/src/groups.ts client/packages/views/src/studio/settings.tsx
+msgid "Quarter"
+msgstr "ربع سنة"
+
+#: client/apps/web/src/profile.tsx
+msgid "Quiet hours"
+msgstr "ساعات الهدوء"
+
+#: client/apps/web/src/discuss/conversation.tsx
+msgid "React"
+msgstr "تفاعل"
+
+#: client/apps/web/src/discuss/conversation.tsx
+#, python-brace-format
+msgid "React with {value}"
+msgstr "تفاعل بـ {value}"
+
+#: client/packages/views/src/studio/settings.tsx
+msgid "Read-only"
+msgstr "للقراءة فقط"
+
+#: client/packages/fields/src/binary.tsx
+msgid "Ready to save"
+msgstr "جاهز للحفظ"
+
+#: client/apps/web/src/discuss/call/window.tsx
+msgid "Reconnecting…"
+msgstr "جارٍ إعادة الاتصال…"
+
+#: client/packages/views/src/activity.tsx client/packages/views/src/services.tsx
+msgid "Record"
+msgstr "السجل"
+
+#: client/packages/views/src/form.tsx
+msgid "Record deleted"
+msgstr "حُذف السجل"
+
+#: client/packages/views/src/details.tsx client/packages/views/src/form.tsx
+msgid "Record details"
+msgstr "تفاصيل السجل"
+
+#: client/packages/views/src/custom-filter.tsx
+msgid "Records match"
+msgstr "السجلات تطابق"
+
+#: client/packages/views/src/list.tsx
+msgid "Records shown"
+msgstr "السجلات المعروضة"
+
+#: client/packages/views/src/studio/button.tsx
+msgid "Records that have a link to this one"
+msgstr "السجلات التي ترتبط بهذا السجل"
+
+#: client/packages/fields/src/script.tsx
+msgid "Records to try it on…"
+msgstr "سجلات للتجربة عليها…"
+
+#: client/apps/web/src/menu-studio.tsx client/packages/views/src/studio/tiles.tsx
+#, python-brace-format
+msgid "Records where {fields}"
+msgstr "السجلات حيث {fields}"
+
+#: client/packages/views/src/list.tsx
+#, python-brace-format
+msgid "Records {range} of {count}: change"
+msgstr "السجلات {range} من {count}: تغيير"
+
+#: client/packages/ui/src/stat.tsx
+msgid "Related records"
+msgstr "سجلات مرتبطة"
+
+#: client/apps/web/src/devices.tsx client/apps/web/src/discuss/details.tsx
+#: client/apps/web/src/profile.tsx client/packages/ui/src/file.tsx
+#: client/packages/views/src/analysis-bar.tsx client/packages/views/src/line.tsx
+#: client/packages/views/src/studio/settings.tsx
+msgid "Remove"
+msgstr "إزالة"
+
+#: client/packages/views/src/search.tsx
+msgid "Remove facet"
+msgstr "إزالة عنصر البحث"
+
+#: client/packages/ui/src/richtext.tsx
+msgid "Remove link"
+msgstr "إزالة الرابط"
+
+#: client/packages/views/src/custom-filter.tsx
+msgid "Remove the rule"
+msgstr "إزالة القاعدة"
+
+#: client/packages/ui/src/file.tsx client/packages/ui/src/misc.tsx
+#: client/packages/views/src/studio/screen-studio.tsx
+#, python-brace-format
+msgid "Remove {label}"
+msgstr "إزالة {label}"
+
+#: client/apps/web/src/discuss/details.tsx
+#, python-brace-format
+msgid "Remove {member}?"
+msgstr "إزالة {member}؟"
+
+#: client/packages/views/src/studio/form-studio.tsx client/packages/views/src/studio/screen-studio.tsx
+msgid "Removed"
+msgstr "المُزالة"
+
+#: client/apps/web/src/menu-studio.tsx
+msgid "Renamed"
+msgstr "أُعيدت التسمية"
+
+#: client/packages/ui/src/file.tsx client/packages/views/src/studio/settings.tsx
+#: client/packages/views/src/studio/tiles.tsx
+msgid "Replace"
+msgstr "استبدال"
+
+#: client/packages/views/src/studio/settings.tsx
+msgid "Replace what it finds…"
+msgstr "استبدال ما يجده…"
+
+#: client/packages/ui/src/file.tsx
+#, python-brace-format
+msgid "Replace {label}"
+msgstr "استبدال {label}"
+
+#: client/packages/views/src/studio/button.tsx
+msgid "Report"
+msgstr "تقرير"
+
+#: client/packages/views/src/studio/settings.tsx
+msgid "Require it when"
+msgstr "جعله مطلوبًا عندما"
+
+#: client/packages/views/src/studio/settings.tsx
+msgid "Required"
+msgstr "مطلوب"
+
+#: client/packages/views/src/form.tsx client/packages/views/src/list.tsx
+msgid "Restore"
+msgstr "استعادة"
+
+#: client/packages/views/src/form.tsx client/packages/views/src/list.tsx
+msgid "Restored"
+msgstr "تمت الاستعادة"
+
+#: client/apps/web/src/discuss/call/window.tsx
+msgid "Ring"
+msgstr "رنين"
+
+#: client/apps/web/src/discuss/call/window.tsx
+msgid "Ringing…"
+msgstr "يرن…"
+
+#: client/apps/web/src/discuss/details.tsx
+msgid "Room settings"
+msgstr "إعدادات الغرفة"
+
+#: client/apps/web/src/discuss/rooms.tsx
+msgid "Rooms"
+msgstr "الغرف"
+
+#: client/apps/web/src/discuss/rooms.tsx
+msgid "Rooms and chats"
+msgstr "الغرف والدردشات"
+
+#: client/packages/views/src/pivot.tsx client/packages/views/src/studio/screen-studio.tsx
+msgid "Rows"
+msgstr "الصفوف"
+
+#: client/packages/views/src/analysis-bar.tsx
+#, python-brace-format
+msgid "Rows {shown} of {count} · swipe for more"
+msgstr "الصفوف {shown} من {count} · اسحب لرؤية المزيد"
+
+#: client/packages/views/src/custom-filter.tsx
+#, python-brace-format
+msgid "Rule {i}"
+msgstr "القاعدة {i}"
+
+#: client/packages/views/src/studio/button.tsx client/packages/views/src/studio/settings.tsx
+msgid "Rules made elsewhere"
+msgstr "قواعد وُضعت في مكان آخر"
+
+#: client/packages/views/src/studio/button.tsx
+msgid "Run an action that exists"
+msgstr "تشغيل إجراء موجود"
+
+#: client/packages/fields/src/script.tsx
+msgid "Runs the code above and undoes everything it did: nothing is saved, sent or queued."
+msgstr "يشغّل الشيفرة أعلاه ثم يتراجع عن كل ما فعلته: لا يُحفظ شيء ولا يُرسل ولا يوضع في الطابور."
+
+#: client/packages/views/src/studio/button.tsx
+#, python-brace-format
+msgid "Runs {action}"
+msgstr "يشغّل {action}"
+
+#: client/apps/web/src/push.ts
+msgid "Safari"
+msgstr "Safari"
+
+#: client/apps/web/src/discuss/panel.tsx
+msgid "Said about it"
+msgstr "ما قيل عنه"
+
+#: client/apps/web/src/discuss/panel.tsx
+msgid "Said about this record"
+msgstr "ما قيل عن هذا السجل"
+
+#: client/apps/web/src/discuss/composer.tsx client/apps/web/src/discuss/details.tsx
+#: client/apps/web/src/menu-studio.tsx client/apps/web/src/profile.tsx
+#: client/packages/views/src/form.tsx client/packages/views/src/list-edit.tsx
+#: client/packages/views/src/search.tsx client/packages/views/src/studio/draft.tsx
+msgid "Save"
+msgstr "حفظ"
+
+#: client/packages/views/src/list-edit.tsx
+msgid "Save (Enter)"
+msgstr "حفظ (Enter)"
+
+#: client/packages/views/src/search.tsx
+msgid "Save current search as…"
+msgstr "حفظ البحث الحالي باسم…"
+
+#: client/packages/views/src/exchange.tsx
+msgid "Save list"
+msgstr "حفظ القائمة"
+
+#: client/packages/views/src/conflict.tsx
+msgid "Save mine too"
+msgstr "حفظ تغييراتي أيضًا"
+
+#: client/packages/views/src/studio/draft.tsx
+msgid "Save or undo your changes first"
+msgstr "احفظ تغييراتك أو تراجع عنها أولًا"
+
+#: client/packages/views/src/activity-composer.tsx
+msgid "Save the activity"
+msgstr "حفظ النشاط"
+
+#: client/packages/views/src/form.tsx
+msgid "Save the record first."
+msgstr "احفظ السجل أولًا."
+
+#: client/packages/views/src/studio/draft.tsx
+msgid "Saved"
+msgstr "تم الحفظ"
+
+#: client/packages/views/src/form.tsx
+msgid "Saved as the default."
+msgstr "حُفظ كقيمة افتراضية."
+
+#: client/packages/views/src/exchange.tsx
+msgid "Saved field lists"
+msgstr "قوائم الحقول المحفوظة"
+
+#: client/packages/views/src/exchange.tsx
+msgid "Saved lists…"
+msgstr "القوائم المحفوظة…"
+
+#: client/packages/fields/src/script.tsx
+msgid "Saved versions are listed here."
+msgstr "تُدرج هنا الإصدارات المحفوظة."
+
+#: client/packages/views/src/studio/draft.tsx
+#, python-brace-format
+msgid "Saved: everyone sees the {what} like this"
+msgstr "تم الحفظ: يرى الجميع {what} بهذا الشكل"
+
+#: client/packages/views/src/conflict.tsx
+msgid "Saving yours replaces the values you both changed, and keeps their other changes."
+msgstr "حفظ تغييراتك يستبدل القيم التي غيّرتماها معًا، ويُبقي تغييراته الأخرى."
+
+#: client/apps/web/src/discuss/conversation.tsx
+msgid "Say hello"
+msgstr "قل مرحبًا"
+
+#: client/packages/views/src/activity-composer.tsx
+msgid "Schedule"
+msgstr "الجدول"
+
+#: client/apps/web/src/discuss/call/window.tsx
+#, python-brace-format
+msgid "Screen of {sharerName}"
+msgstr "شاشة {sharerName}"
+
+#: client/apps/web/src/app.tsx
+msgid "Screens are shown without the changes made in the studio."
+msgstr "تُعرض الشاشات دون التغييرات التي أُجريت في الاستوديو."
+
+#: client/packages/fields/src/script.tsx
+#, python-brace-format
+msgid ""
+"Scripts are off on this server. Its operator turns them on with {code} in the server's "
+"configuration. Until then nothing here runs."
+msgstr ""
+"النصوص البرمجية معطّلة على هذا الخادم. يفعّلها مشغّله بـ {code} في إعداد الخادم. وحتى ذلك الحين "
+"لا يعمل شيء هنا."
+
+#: client/apps/web/src/discuss/rooms.tsx client/packages/views/src/search.tsx
+#: client/packages/views/src/studio/screen-studio.tsx
+msgid "Search"
+msgstr "بحث"
+
+#: client/apps/web/src/palette.tsx
+msgid "Search everything"
+msgstr "البحث في كل شيء"
+
+#: client/apps/web/src/palette.tsx
+msgid "Search everything (Ctrl+K)"
+msgstr "البحث في كل شيء (Ctrl+K)"
+
+#: client/apps/web/src/discuss/rooms.tsx
+msgid "Search for a colleague to start a chat, or join a room."
+msgstr "ابحث عن زميل لبدء دردشة، أو انضم إلى غرفة."
+
+#: client/packages/views/src/search.tsx
+msgid "Search in"
+msgstr "البحث في"
+
+#: client/apps/web/src/palette.tsx
+msgid "Search menus and records…"
+msgstr "البحث في القوائم والسجلات…"
+
+#: client/packages/fields/src/relational.tsx
+msgid "Search more…"
+msgstr "بحث عن المزيد…"
+
+#: client/apps/web/src/discuss/rooms.tsx
+msgid "Search rooms, people and messages"
+msgstr "البحث في الغرف والأشخاص والرسائل"
+
+#: client/packages/views/src/search.tsx
+#, python-brace-format
+msgid "Search {string} for: {text}"
+msgstr "البحث في {string} عن: {text}"
+
+#: client/packages/views/src/studio/screen-studio.tsx
+msgid "Searched as you type"
+msgstr "يُبحث فيه أثناء الكتابة"
+
+#: client/apps/web/src/palette.tsx client/packages/ui/src/combobox.tsx
+msgid "Searching…"
+msgstr "جارٍ البحث…"
+
+#: client/packages/views/src/search.tsx
+msgid "Search…"
+msgstr "بحث…"
+
+#: client/apps/web/src/app.tsx client/packages/views/src/form.tsx
+msgid "Sections"
+msgstr "الأقسام"
+
+#: client/apps/web/src/ora-panel.tsx
+#, python-brace-format
+msgid "Sees: {sees}"
+msgstr "ترى: {sees}"
+
+#: client/packages/views/src/list.tsx
+msgid "Select all"
+msgstr "تحديد الكل"
+
+#: client/packages/views/src/list.tsx
+#, python-brace-format
+msgid "Select all {count}"
+msgstr "تحديد الكل ({count})"
+
+#: client/packages/views/src/list.tsx
+#, python-brace-format
+msgid "Select {count}"
+msgstr "تحديد {count}"
+
+#: client/packages/views/src/list.tsx
+#, python-brace-format
+msgid "Select {id}"
+msgstr "تحديد {id}"
+
+#: client/packages/views/src/list.tsx
+msgid "Selection"
+msgstr "اختيار"
+
+#: client/apps/web/src/discuss/composer.tsx client/apps/web/src/ora-panel.tsx
+#: client/packages/views/src/chatter.tsx
+msgid "Send"
+msgstr "إرسال"
+
+#: client/packages/views/src/chatter.tsx
+msgid "Send message"
+msgstr "إرسال رسالة"
+
+#: client/apps/web/src/login.tsx
+msgid "Send the link"
+msgstr "إرسال الرابط"
+
+#: client/packages/views/src/chatter.tsx
+msgid "Sending"
+msgstr "جارٍ الإرسال"
+
+#: client/apps/web/src/discuss/conversation.tsx client/packages/ui/src/file.tsx
+msgid "Sending…"
+msgstr "جارٍ الإرسال…"
+
+#: client/packages/views/src/chatter.tsx
+msgid "Sent"
+msgstr "أُرسل"
+
+#: client/apps/web/src/devices.tsx
+#, python-brace-format
+msgid "Sent to {device}."
+msgstr "أُرسل إلى {device}."
+
+#: client/apps/web/src/discuss/composer.tsx client/packages/views/src/chatter.tsx
+msgid "Sent with the message"
+msgstr "تُرسل مع الرسالة"
+
+#: client/apps/web/src/login.tsx
+msgid "Set password and sign in"
+msgstr "تعيين كلمة المرور وتسجيل الدخول"
+
+#: client/packages/views/src/studio/button.tsx
+msgid "Sets"
+msgstr "يعيّن"
+
+#: client/packages/views/src/form.tsx
+msgid "Settings"
+msgstr "الإعدادات"
+
+#: client/packages/views/src/studio/button.tsx
+msgid "Settings, Actions says who may run it."
+msgstr "تحدد «الإعدادات، الإجراءات» من يحق له تشغيله."
+
+#: client/apps/web/src/profile.tsx
+msgid "Setup key"
+msgstr "مفتاح الإعداد"
+
+#: client/apps/web/src/discuss/conversation.tsx
+msgid "Several people are typing…"
+msgstr "يكتب عدة أشخاص…"
+
+#: client/apps/web/src/discuss/call/window.tsx
+msgid "Share your screen"
+msgstr "مشاركة شاشتك"
+
+#: client/packages/views/src/search.tsx
+msgid "Shared with everyone"
+msgstr "مشترك مع الجميع"
+
+#: client/packages/views/src/studio/lines.tsx
+#, python-brace-format
+msgid "Shared. It shows in: {where}."
+msgstr "مشترك. يظهر في: {where}."
+
+#: client/apps/web/src/discuss/call/buttons.tsx client/packages/views/src/calendar.tsx
+msgid "Show"
+msgstr "عرض"
+
+#: client/packages/views/src/studio/settings.tsx
+msgid "Show as"
+msgstr "العرض كـ"
+
+#: client/packages/ui/src/viewer.tsx
+msgid "Show in full size"
+msgstr "عرض بالحجم الكامل"
+
+#: client/apps/web/src/discuss/details.tsx
+msgid "Show more"
+msgstr "عرض المزيد"
+
+#: client/apps/web/src/discuss/call/window.tsx
+msgid "Show the call large"
+msgstr "عرض المكالمة كبيرة"
+
+#: client/packages/views/src/search.tsx
+msgid "Show the results"
+msgstr "عرض النتائج"
+
+#: client/apps/web/src/app.tsx
+msgid "Show them"
+msgstr "عرضها"
+
+#: client/packages/views/src/graph.tsx client/packages/views/src/pivot.tsx
+msgid "Show these records"
+msgstr "عرض هذه السجلات"
+
+#: client/packages/views/src/kanban.tsx
+#, python-brace-format
+msgid "Show {limit} more of {rest}"
+msgstr "عرض {limit} أخرى من {rest}"
+
+#: client/apps/web/src/menu-studio.tsx client/packages/views/src/studio/settings.tsx
+msgid "Shown"
+msgstr "معروض"
+
+#: client/apps/web/src/menu-studio.tsx client/packages/views/src/studio/lines.tsx
+#: client/packages/views/src/studio/tiles.tsx
+msgid "Shown as"
+msgstr "يُعرض كـ"
+
+#: client/packages/views/src/calendar.tsx
+msgid "Shown on the calendar"
+msgstr "المعروض في التقويم"
+
+#: client/packages/views/src/studio/new-field.tsx
+msgid "Shown when the pointer rests on the label"
+msgstr "يظهر عند توقف المؤشر على التسمية"
+
+#: client/packages/views/src/studio/settings.tsx
+msgid "Shown while empty"
+msgstr "يظهر وهو فارغ"
+
+#: client/packages/views/src/studio/tiles.tsx
+msgid "Shows"
+msgstr "يعرض"
+
+#: client/apps/web/src/notices.tsx
+msgid "Sign in"
+msgstr "تسجيل الدخول"
+
+#: client/apps/web/src/confirm-identity.tsx
+msgid "Sign in again"
+msgstr "سجّل الدخول مرة أخرى"
+
+#: client/apps/web/src/login.tsx
+msgid "Sign in to continue to Modora."
+msgstr "سجّل الدخول للمتابعة إلى Modora."
+
+#: client/apps/web/src/login.tsx
+msgid "Sign in with a passkey"
+msgstr "تسجيل الدخول بمفتاح مرور"
+
+#: client/apps/web/src/profile.tsx
+msgid "Sign in with your fingerprint, face or device PIN instead of a password."
+msgstr "سجّل الدخول ببصمة إصبعك أو وجهك أو رمز جهازك بدلًا من كلمة المرور."
+
+#: client/apps/web/src/login.tsx
+#, python-brace-format
+msgid "Sign in with {provider}"
+msgstr "تسجيل الدخول عبر {provider}"
+
+#: client/apps/web/src/profile.tsx
+msgid "Sign-in security"
+msgstr "أمان تسجيل الدخول"
+
+#: client/packages/ui/src/viewer.tsx
+msgid "Size"
+msgstr "الحجم"
+
+#: client/packages/ui/src/viewer.tsx
+msgid "Smaller"
+msgstr "تصغير"
+
+#: client/packages/ui/src/viewer.tsx
+msgid "Smaller (-)"
+msgstr "تصغير (-)"
+
+#: client/apps/web/src/menu-studio.tsx
+msgid "Some groups"
+msgstr "بعض المجموعات"
+
+#: client/apps/web/src/discuss/call/live.tsx client/apps/web/src/discuss/call/window.tsx
+msgid "Somebody"
+msgstr "شخص ما"
+
+#: client/apps/web/src/discuss/live.tsx client/apps/web/src/discuss/rooms.tsx
+#: client/packages/views/src/conflict.tsx
+msgid "Someone"
+msgstr "شخص ما"
+
+#: client/packages/views/src/form.tsx
+msgid "Someone changed this record while you were editing it. Saving will show you what changed."
+msgstr "غيّر شخص ما هذا السجل أثناء تحريرك له. سيعرض لك الحفظ ما تغيّر."
+
+#: client/packages/views/src/studio/form-studio.tsx
+msgid "Sometimes hidden"
+msgstr "مخفي أحيانًا"
+
+#: client/packages/views/src/studio/button.tsx
+msgid "Some…"
+msgstr "بعضها…"
+
+#: client/packages/views/src/action.tsx client/packages/views/src/list.tsx
+msgid "Sort"
+msgstr "فرز"
+
+#: client/packages/views/src/list.tsx
+msgid "Sort by"
+msgstr "فرز حسب"
+
+#: client/packages/views/src/studio/screen-studio.tsx
+msgid "Sorted by"
+msgstr "مفروز حسب"
+
+#: client/packages/views/src/studio/button.tsx
+msgid "Spark"
+msgstr "شرارة"
+
+#: client/packages/views/src/graph.tsx client/packages/views/src/studio/screen-studio.tsx
+msgid "Stacked"
+msgstr "مكدّس"
+
+#: client/packages/views/src/studio/button.tsx
+msgid "Star"
+msgstr "نجمة"
+
+#: client/packages/views/src/studio/settings.tsx
+msgid "Stars"
+msgstr "نجوم"
+
+#: client/apps/web/src/discuss/call/setup.tsx
+msgid "Starting the camera…"
+msgstr "جارٍ تشغيل الكاميرا…"
+
+#: client/packages/views/src/studio/screen-studio.tsx
+msgid "Starts at"
+msgstr "يبدأ في"
+
+#: client/apps/web/src/discuss/composer.tsx
+msgid "Stop editing"
+msgstr "إيقاف التحرير"
+
+#: client/apps/web/src/discuss/call/window.tsx
+msgid "Stop sharing"
+msgstr "إيقاف المشاركة"
+
+#: client/apps/web/src/discuss/call/window.tsx
+msgid "Stop sharing your screen"
+msgstr "إيقاف مشاركة شاشتك"
+
+#: client/packages/views/src/studio/settings.tsx client/packages/views/src/studio/tiles.tsx
+msgid "Sum"
+msgstr "المجموع"
+
+#: client/apps/web/src/discuss/conversation.tsx
+msgid "Summarise"
+msgstr "تلخيص"
+
+#: client/apps/web/src/discuss/conversation.tsx
+#, python-brace-format
+msgid "Summarise what I missed in {room} (room {id}, after message {readTo})."
+msgstr "لخّص ما فاتني في {room} (الغرفة {id}، بعد الرسالة {readTo})."
+
+#: client/apps/web/src/app.tsx
+msgid "Switch to dark"
+msgstr "التبديل إلى الداكن"
+
+#: client/apps/web/src/app.tsx
+msgid "Switch to light"
+msgstr "التبديل إلى الفاتح"
+
+#: client/apps/web/src/preferences.ts client/apps/web/src/profile.tsx
+msgid "System"
+msgstr "النظام"
+
+#: client/packages/views/src/studio/settings.tsx
+msgid "Tab"
+msgstr "تبويب"
+
+#: client/packages/views/src/graph.tsx client/packages/views/src/studio/button.tsx
+msgid "Table"
+msgstr "الجدول"
+
+#: client/packages/views/src/analysis-bar.tsx
+msgid "Table, scrolls sideways"
+msgstr "جدول يُمرَّر جانبيًا"
+
+#: client/packages/views/src/studio/settings.tsx
+msgid "Tabs"
+msgstr "التبويبات"
+
+#: client/packages/views/src/studio/form-studio.tsx
+msgid "Tabs of the form"
+msgstr "تبويبات النموذج"
+
+#: client/packages/views/src/studio/settings.tsx
+msgid "Tags"
+msgstr "الوسوم"
+
+#: client/packages/ui/src/file.tsx
+msgid "Take a picture"
+msgstr "التقاط صورة"
+
+#: client/packages/ui/src/file.tsx
+#, python-brace-format
+msgid "Take a picture for {label}"
+msgstr "التقاط صورة لـ {label}"
+
+#: client/apps/web/src/discuss/index.tsx
+msgid "Talk about this record"
+msgstr "التحدث عن هذا السجل"
+
+#: client/packages/views/src/chatter.tsx
+msgid "Team only"
+msgstr "للفريق فقط"
+
+#: client/apps/web/src/devices.tsx
+msgid "Tell me of"
+msgstr "أخبرني عن"
+
+#: client/apps/web/src/devices.tsx client/packages/views/src/exchange.tsx
+msgid "Test"
+msgstr "اختبار"
+
+#: client/packages/ui/src/richtext.tsx client/packages/views/src/studio/button.tsx
+#: client/packages/views/src/studio/new-field.tsx
+msgid "Text"
+msgstr "نص"
+
+#: client/packages/ui/src/richtext.tsx
+msgid "The address itself"
+msgstr "العنوان نفسه"
+
+#: client/packages/charts/src/index.tsx
+msgid "The arrow keys move over the marks."
+msgstr "تنتقل مفاتيح الأسهم بين العلامات."
+
+#: client/packages/charts/src/index.tsx
+msgid "The arrow keys move over the marks; Enter opens the records of one."
+msgstr "تنتقل مفاتيح الأسهم بين العلامات؛ ويفتح Enter سجلات إحداها."
+
+#: client/packages/views/src/studio/screen-studio.tsx
+msgid "The calendar"
+msgstr "التقويم"
+
+#: client/apps/web/src/discuss/call/engine.ts
+msgid "The call goes on on your other device."
+msgstr "تستمر المكالمة على جهازك الآخر."
+
+#: client/apps/web/src/discuss/call/engine.ts
+msgid "The call has ended."
+msgstr "انتهت المكالمة."
+
+#: client/apps/web/src/discuss/call/window.tsx
+msgid "The call is full"
+msgstr "المكالمة ممتلئة"
+
+#: client/apps/web/src/discuss/call/buttons.tsx
+#, python-brace-format
+msgid "The call is full: {limit} people are in it"
+msgstr "المكالمة ممتلئة: فيها {limit} من الأشخاص"
+
+#: client/apps/web/src/discuss/call/engine.ts
+msgid "The call was declined."
+msgstr "رُفضت المكالمة."
+
+#: client/packages/views/src/studio/draft.tsx
+msgid "The changes you made here are lost."
+msgstr "ستُفقد التغييرات التي أجريتها هنا."
+
+#: client/packages/views/src/studio/screen-studio.tsx
+msgid "The chart"
+msgstr "المخطط"
+
+#: client/apps/web/src/menu-studio.tsx
+msgid "The chosen menu"
+msgstr "القائمة المختارة"
+
+#: client/packages/views/src/studio/screen-studio.tsx
+msgid "The columns"
+msgstr "الأعمدة"
+
+#: client/packages/views/src/studio/screen-studio.tsx
+msgid "The dashboard"
+msgstr "لوحة المعلومات"
+
+#: client/packages/views/src/studio/new-field.tsx
+msgid "The field is made at once; where it shows is saved with your other changes."
+msgstr "يُنشأ الحقل فورًا؛ أما مكان ظهوره فيُحفظ مع تغييراتك الأخرى."
+
+#: client/packages/views/src/studio/screen-studio.tsx
+msgid "The filter"
+msgstr "المرشّح"
+
+#: client/packages/ui/src/viewer.tsx
+#, python-brace-format
+msgid "The first {count} rows. Download the file to see them all."
+msgstr "أول {count} من الصفوف. نزّل الملف لرؤيتها كلها."
+
+#: client/packages/views/src/studio/form-studio.tsx
+msgid "The form"
+msgstr "النموذج"
+
+#: client/packages/views/src/studio/draft.tsx
+msgid "The last saved change is undone"
+msgstr "تم التراجع عن آخر تغيير محفوظ"
+
+#: client/packages/views/src/studio/screen-studio.tsx
+msgid "The lines"
+msgstr "الأسطر"
+
+#: client/packages/views/src/studio/lines.tsx
+msgid "The lines are shown another way"
+msgstr "تُعرض الأسطر بطريقة أخرى"
+
+#: client/apps/web/src/discuss/call/engine.ts
+msgid "The live connection to the server is missing. Try again in a moment."
+msgstr "الاتصال المباشر بالخادم مفقود. حاول مرة أخرى بعد قليل."
+
+#: client/apps/web/src/menu-studio.tsx
+msgid "The menus"
+msgstr "القوائم"
+
+#: client/apps/web/src/profile.tsx
+msgid "The new passwords do not match."
+msgstr "كلمتا المرور الجديدتان غير متطابقتين."
+
+#: client/packages/views/src/studio/screen-studio.tsx
+msgid "The offer"
+msgstr "العروض المتاحة"
+
+#: client/packages/views/src/studio/screen-studio.tsx
+msgid "The order"
+msgstr "الترتيب"
+
+#: client/apps/web/src/discuss/call/window.tsx
+msgid "The others see your screen"
+msgstr "يرى الآخرون شاشتك"
+
+#: client/apps/web/src/login.tsx
+msgid "The passwords do not match."
+msgstr "كلمتا المرور غير متطابقتين."
+
+#: client/packages/views/src/custom-filter.tsx
+msgid "The record matches"
+msgstr "السجل يطابق"
+
+#: client/apps/web/src/menu-studio.tsx
+msgid "The records"
+msgstr "السجلات"
+
+#: client/apps/web/src/menu-studio.tsx
+msgid "The records it opens"
+msgstr "السجلات التي تفتحها"
+
+#: client/apps/web/src/discuss/details.tsx
+msgid "The room leaves everybody's list and nobody can write in it any more."
+msgstr "تغادر الغرفة قوائم الجميع ولا يعود بإمكان أحد الكتابة فيها."
+
+#: client/apps/web/src/notices.tsx
+msgid "The server cannot be reached. It may be starting again."
+msgstr "تعذّر الوصول إلى الخادم. ربما يعيد التشغيل."
+
+#: client/packages/views/src/studio/lines.tsx
+msgid "The usual one"
+msgstr "المعتاد"
+
+#: client/packages/views/src/studio/lines.tsx
+msgid "The usual one of these records."
+msgstr "المعتاد لهذه السجلات."
+
+#: client/apps/web/src/discuss/call/devices.ts
+#, python-brace-format
+msgid "The {what} cannot be used."
+msgstr "لا يمكن استخدام {what}."
+
+#: client/packages/views/src/studio/screen-studio.tsx
+#, python-brace-format
+msgid "The {what} is offered"
+msgstr "يُعرض {what} للاختيار"
+
+#: client/apps/web/src/discuss/call/devices.ts
+#, python-brace-format
+msgid "The {what} is used by another program."
+msgstr "يستخدم برنامج آخر {what}."
+
+#: client/apps/web/src/app.tsx client/apps/web/src/profile.tsx client/apps/web/src/you.tsx
+msgid "Theme"
+msgstr "السمة"
+
+#: client/packages/views/src/studio/button.tsx
+msgid "Then"
+msgstr "ثم"
+
+#: client/packages/views/src/studio/screen-studio.tsx
+#, python-brace-format
+msgid "Then by {more}"
+msgstr "ثم حسب {more}"
+
+#: client/packages/views/src/studio/form-studio.tsx
+msgid "There is no place for this on the form. Add a group first."
+msgstr "لا مكان لهذا في النموذج. أضف مجموعة أولًا."
+
+#: client/packages/views/src/studio/screen-studio.tsx
+msgid "These cards"
+msgstr "هذه البطاقات"
+
+#: client/packages/views/src/studio/form-studio.tsx client/packages/views/src/studio/screen-studio.tsx
+msgid "These records take no new fields"
+msgstr "لا تقبل هذه السجلات حقولًا جديدة"
+
+#: client/apps/web/src/discuss/details.tsx
+msgid "They can read everything said in the room so far."
+msgstr "يمكنهم قراءة كل ما قيل في الغرفة حتى الآن."
+
+#: client/apps/web/src/discuss/details.tsx
+msgid "They no longer see the room."
+msgstr "لن يرى الغرفة بعد الآن."
+
+#: client/apps/web/src/app.tsx
+msgid "This action type opens nothing here."
+msgstr "هذا النوع من الإجراءات لا يفتح شيئًا هنا."
+
+#: client/packages/views/src/studio/screen-studio.tsx
+msgid "This board"
+msgstr "هذه اللوحة"
+
+#: client/apps/web/src/devices.tsx
+msgid "This browser cannot be told of news while Modora is closed."
+msgstr "لا يمكن إبلاغ هذا المتصفح بالجديد أثناء إغلاق Modora."
+
+#: client/apps/web/src/discuss/call/check.tsx
+msgid "This browser cannot make calls."
+msgstr "لا يستطيع هذا المتصفح إجراء المكالمات."
+
+#: client/apps/web/src/discuss/details.tsx
+msgid "This browser does not allow notifications for this site."
+msgstr "لا يسمح هذا المتصفح بالتنبيهات لهذا الموقع."
+
+#: client/apps/web/src/discuss/details.tsx
+msgid "This browser tells you while Modora is in the background."
+msgstr "يبلغك هذا المتصفح أثناء وجود Modora في الخلفية."
+
+#: client/packages/views/src/studio/screen-studio.tsx
+msgid "This calendar"
+msgstr "هذا التقويم"
+
+#: client/packages/views/src/form.tsx client/packages/views/src/list.tsx
+msgid "This cannot be undone."
+msgstr "لا يمكن التراجع عن ذلك."
+
+#: client/packages/views/src/studio/screen-studio.tsx
+msgid "This chart"
+msgstr "هذا المخطط"
+
+#: client/packages/views/src/studio/tiles.tsx
+msgid "This day"
+msgstr "هذا اليوم"
+
+#: client/apps/web/src/devices.tsx
+msgid "This device"
+msgstr "هذا الجهاز"
+
+#: client/packages/ui/src/viewer.tsx
+msgid "This file cannot be shown here. Download it to open it with another program."
+msgstr "لا يمكن عرض هذا الملف هنا. نزّله لفتحه ببرنامج آخر."
+
+#: client/packages/fields/src/basic.tsx
+msgid "This is not valid JSON."
+msgstr "هذا ليس JSON صالحًا."
+
+#: client/apps/web/src/discuss/conversation.tsx
+#, python-brace-format
+msgid "This is the beginning of {name}"
+msgstr "هذه بداية {name}"
+
+#: client/packages/views/src/studio/draft.tsx
+#, python-brace-format
+msgid "This is the original {what}"
+msgstr "هذا هو الشكل الأصلي: {what}"
+
+#: client/packages/views/src/line-record.ts
+msgid "This line no longer exists."
+msgstr "لم يعد هذا السطر موجودًا."
+
+#: client/packages/views/src/studio/screen-studio.tsx
+msgid "This list"
+msgstr "هذه القائمة"
+
+#: client/apps/web/src/discuss/conversation.tsx
+msgid "This message is no longer there."
+msgstr "لم تعد هذه الرسالة موجودة."
+
+#: client/packages/views/src/studio/tiles.tsx
+msgid "This month"
+msgstr "هذا الشهر"
+
+#: client/packages/views/src/studio/tiles.tsx
+msgid "This quarter"
+msgstr "هذا الربع"
+
+#: client/packages/views/src/record.ts
+msgid "This record no longer exists."
+msgstr "لم يعد هذا السجل موجودًا."
+
+#: client/packages/views/src/studio/tiles.tsx
+msgid "This week"
+msgstr "هذا الأسبوع"
+
+#: client/packages/views/src/studio/tiles.tsx
+msgid "This year"
+msgstr "هذه السنة"
+
+#: client/packages/views/src/studio/draft.tsx
+#, python-brace-format
+msgid "This {what} also shows the lines of {lines}. What you change here changes there too."
+msgstr "يعرض هذا ({what}) أيضًا أسطر {lines}. ما تغيّره هنا يتغيّر هناك أيضًا."
+
+#: client/packages/views/src/studio/tiles.tsx
+msgid "Those its module chose"
+msgstr "التي اختارتها وحدته"
+
+#: client/packages/ui/src/date.tsx
+msgid "Time"
+msgstr "الوقت"
+
+#: client/packages/ui/src/date.tsx
+#, python-brace-format
+msgid "Time of {label}"
+msgstr "وقت {label}"
+
+#: client/apps/web/src/profile.tsx
+msgid "Timezone"
+msgstr "المنطقة الزمنية"
+
+#: client/apps/web/src/preferences.ts client/apps/web/src/profile.tsx
+msgid "Tinted"
+msgstr "ملوّن"
+
+#: client/packages/views/src/studio/settings.tsx client/packages/views/src/studio/tiles.tsx
+msgid "Title"
+msgstr "العنوان"
+
+#: client/packages/views/src/custom-filter.tsx
+msgid "To"
+msgstr "إلى"
+
+#: client/packages/views/src/line.tsx
+#, python-brace-format
+msgid "To fill in: {string}."
+msgstr "يجب ملء: {string}."
+
+#: client/packages/views/src/chatter.tsx
+#, python-brace-format
+msgid "To: {recipients}"
+msgstr "إلى: {recipients}"
+
+#: client/apps/web/src/discuss/store.ts client/apps/web/src/inbox.tsx client/packages/ui/src/date.tsx
+#: client/packages/views/src/activity.tsx client/packages/views/src/calendar.tsx
+msgid "Today"
+msgstr "اليوم"
+
+#: client/packages/views/src/calendar.tsx
+#, python-brace-format
+msgid "Today, {day}"
+msgstr "اليوم، {day}"
+
+#: client/apps/web/src/app.tsx
+msgid "Toggle sidebar"
+msgstr "إظهار الشريط الجانبي أو إخفاؤه"
+
+#: client/apps/web/src/inbox.tsx
+msgid "Tomorrow"
+msgstr "غدًا"
+
+#: client/packages/views/src/analysis.ts
+msgid "Too many groups to show. Filter the records, or group them more coarsely."
+msgstr "المجموعات أكثر من أن تُعرض. صفِّ السجلات أو اجمعها بتفصيل أقل."
+
+#: client/packages/views/src/pivot-data.ts client/packages/views/src/studio/settings.tsx
+msgid "Total"
+msgstr "الإجمالي"
+
+#: client/packages/views/src/kanban.tsx
+#, python-brace-format
+msgid "Total {string}"
+msgstr "إجمالي {string}"
+
+#: client/apps/web/src/notices.tsx
+msgid "Try again"
+msgstr "حاول مرة أخرى"
+
+#: client/packages/fields/src/script.tsx
+msgid "Try it"
+msgstr "تجربة"
+
+#: client/apps/web/src/devices.tsx client/apps/web/src/profile.tsx
+msgid "Turn off"
+msgstr "إيقاف"
+
+#: client/apps/web/src/profile.tsx
+msgid "Turn off two-factor sign-in"
+msgstr "إيقاف الدخول بخطوتين"
+
+#: client/apps/web/src/devices.tsx client/apps/web/src/notices.tsx client/apps/web/src/profile.tsx
+msgid "Turn on"
+msgstr "تفعيل"
+
+#: client/apps/web/src/discuss/call/setup.tsx client/apps/web/src/discuss/call/window.tsx
+msgid "Turn the camera off"
+msgstr "إيقاف الكاميرا"
+
+#: client/apps/web/src/discuss/call/setup.tsx client/apps/web/src/discuss/call/window.tsx
+msgid "Turn the camera on"
+msgstr "تشغيل الكاميرا"
+
+#: client/apps/web/src/discuss/call/setup.tsx client/apps/web/src/discuss/call/window.tsx
+msgid "Turn the microphone off"
+msgstr "إيقاف الميكروفون"
+
+#: client/apps/web/src/discuss/call/setup.tsx client/apps/web/src/discuss/call/window.tsx
+msgid "Turn the microphone on"
+msgstr "تشغيل الميكروفون"
+
+#: client/apps/web/src/profile.tsx
+msgid "Two-factor setup"
+msgstr "إعداد الدخول بخطوتين"
+
+#: client/apps/web/src/login.tsx client/apps/web/src/profile.tsx
+msgid "Two-factor sign-in"
+msgstr "الدخول بخطوتين"
+
+#: client/apps/web/src/profile.tsx
+msgid "Two-factor sign-in is off."
+msgstr "الدخول بخطوتين معطّل."
+
+#: client/apps/web/src/profile.tsx
+msgid "Two-factor sign-in is on."
+msgstr "الدخول بخطوتين مفعّل."
+
+#: client/packages/ui/src/richtext.tsx
+msgid "Type a web address, an email address or a page of this site."
+msgstr "اكتب عنوان ويب أو بريدًا إلكترونيًا أو صفحة من هذا الموقع."
+
+#: client/apps/web/src/menu-studio.tsx
+msgid "Under"
+msgstr "تحت"
+
+#: client/apps/web/src/menu-studio.tsx
+#, python-brace-format
+msgid "Under {under}"
+msgstr "تحت {under}"
+
+#: client/apps/web/src/menu-studio.tsx client/packages/views/src/studio/draft.tsx
+msgid "Undo"
+msgstr "تراجع"
+
+#: client/packages/views/src/studio/draft.tsx
+msgid "Undo the last saved change"
+msgstr "التراجع عن آخر تغيير محفوظ"
+
+#: client/apps/web/src/menu-studio.tsx client/packages/views/src/studio/draft.tsx
+msgid "Undone"
+msgstr "تم التراجع"
+
+#: client/packages/views/src/kanban.tsx
+#, python-brace-format
+msgid "Unfold {label}"
+msgstr "بسط {label}"
+
+#: client/apps/web/src/discuss/conversation.tsx
+msgid "Unpin"
+msgstr "إلغاء التثبيت"
+
+#: client/packages/views/src/form.tsx
+msgid "Unsaved changes"
+msgstr "تغييرات غير محفوظة"
+
+#: client/apps/web/src/profile.tsx
+msgid "Until"
+msgstr "حتى"
+
+#: client/apps/web/src/notices.tsx
+msgid "Update"
+msgstr "تحديث"
+
+#: client/packages/ui/src/file.tsx client/packages/views/src/studio/button.tsx
+msgid "Upload"
+msgstr "رفع"
+
+#: client/packages/ui/src/file.tsx
+#, python-brace-format
+msgid "Upload {label}"
+msgstr "رفع {label}"
+
+#: client/apps/web/src/confirm-identity.tsx
+msgid "Use a passkey"
+msgstr "استخدام مفتاح مرور"
+
+#: client/packages/views/src/form.tsx
+msgid "Use this value as everyone's default"
+msgstr "استخدام هذه القيمة كقيمة افتراضية للجميع"
+
+#: client/packages/views/src/form.tsx
+msgid "Use this value as my default"
+msgstr "استخدام هذه القيمة كقيمة افتراضية لي"
+
+#: client/apps/web/src/app.tsx
+msgid "User menu"
+msgstr "قائمة المستخدم"
+
+#: client/apps/web/src/app.tsx
+#, python-brace-format
+msgid "User menu: {session}"
+msgstr "قائمة المستخدم: {session}"
+
+#: client/packages/views/src/studio/button.tsx
+msgid "Usual"
+msgstr "معتاد"
+
+#: client/packages/views/src/custom-filter.tsx
+msgid "Value"
+msgstr "القيمة"
+
+#: client/packages/views/src/studio/button.tsx
+msgid "Values it sets"
+msgstr "القيم التي يعيّنها"
+
+#: client/apps/web/src/login.tsx
+msgid "Verify"
+msgstr "تحقق"
+
+#: client/apps/web/src/profile.tsx
+msgid "Verify and turn on"
+msgstr "تحقق وتفعيل"
+
+#: client/packages/fields/src/script.tsx
+#, python-brace-format
+msgid "Version {number}"
+msgstr "الإصدار {number}"
+
+#: client/packages/fields/src/script.tsx
+msgid "Versions"
+msgstr "الإصدارات"
+
+#: client/apps/web/src/discuss/call/buttons.tsx client/apps/web/src/discuss/call/live.tsx
+msgid "Video call"
+msgstr "مكالمة فيديو"
+
+#: client/packages/views/src/lines.tsx
+#, python-brace-format
+msgid "View of {label}"
+msgstr "عرض {label}"
+
+#: client/packages/views/src/action.tsx
+msgid "Views"
+msgstr "العروض"
+
+#: client/apps/web/src/discuss/call/window.tsx
+msgid "Waiting for the others"
+msgstr "بانتظار الآخرين"
+
+#: client/apps/web/src/ora-panel.tsx
+msgid "Waiting for you"
+msgstr "بانتظارك"
+
+#: client/packages/views/src/studio/button.tsx
+msgid "Warning"
+msgstr "تحذير"
+
+#: client/apps/web/src/login.tsx
+msgid "We will email you a link to choose a new one."
+msgstr "سنرسل إليك رابطًا بالبريد لاختيار كلمة جديدة."
+
+#: client/apps/web/src/discuss/call/window.tsx
+msgid "Weak connection"
+msgstr "اتصال ضعيف"
+
+#: client/packages/views/src/calendar.tsx client/packages/views/src/groups.ts
+#: client/packages/views/src/studio/settings.tsx
+msgid "Week"
+msgstr "أسبوع"
+
+#: client/packages/views/src/groups.ts
+#, python-brace-format
+msgid "Week {days}, {getFullYear}"
+msgstr "الأسبوع {days}، {getFullYear}"
+
+#: client/apps/web/src/login.tsx
+msgid "Welcome"
+msgstr "مرحبًا"
+
+#: client/apps/web/src/login.tsx
+msgid "Welcome back"
+msgstr "مرحبًا بعودتك"
+
+#: client/packages/fields/src/script.tsx
+msgid "What a script can use"
+msgstr "ما يمكن للنص البرمجي استخدامه"
+
+#: client/apps/web/src/ora-panel.tsx
+msgid "What can I do for you?"
+msgstr "بماذا أستطيع مساعدتك؟"
+
+#: client/apps/web/src/discuss/details.tsx client/apps/web/src/discuss/rooms.tsx
+msgid "What is it for?"
+msgstr "ما الغرض منها؟"
+
+#: client/packages/views/src/studio/button.tsx
+msgid "What it counts"
+msgstr "ما الذي يعدّه"
+
+#: client/packages/views/src/studio/button.tsx
+msgid "What it does"
+msgstr "ما الذي يفعله"
+
+#: client/packages/views/src/studio/button.tsx
+msgid "What the button does"
+msgstr "ما الذي يفعله الزر"
+
+#: client/packages/views/src/studio/screen-studio.tsx
+msgid "What the filter finds"
+msgstr "ما يجده المرشّح"
+
+#: client/packages/views/src/studio/screen-studio.tsx
+msgid "What to customize"
+msgstr "ما الذي تريد تخصيصه"
+
+#: client/packages/views/src/activity-composer.tsx
+msgid "What to do…"
+msgstr "ما المطلوب…"
+
+#: client/packages/views/src/studio/settings.tsx
+msgid "When…"
+msgstr "عندما…"
+
+#: client/apps/web/src/discuss/panel.tsx
+msgid "Where do you want to talk about it?"
+msgstr "أين تريد التحدث عنه؟"
+
+#: client/packages/views/src/studio/draft.tsx
+msgid "Where you are"
+msgstr "مكانك الحالي"
+
+#: client/packages/views/src/studio/button.tsx
+msgid "Which ones"
+msgstr "أيّها"
+
+#: client/packages/views/src/studio/button.tsx client/packages/views/src/studio/tiles.tsx
+msgid "Which records"
+msgstr "أي السجلات"
+
+#: client/packages/views/src/calendar.tsx
+msgid "Who and what is shown"
+msgstr "من وماذا يُعرض"
+
+#: client/apps/web/src/discuss/details.tsx client/apps/web/src/discuss/rooms.tsx
+msgid "Who may join"
+msgstr "من يحق له الانضمام"
+
+#: client/apps/web/src/discuss/call/check.tsx
+msgid "Will calls connect?"
+msgstr "هل ستتصل المكالمات؟"
+
+#: client/apps/web/src/push.ts
+msgid "Windows"
+msgstr "Windows"
+
+#: client/apps/web/src/discuss/call/live.tsx
+msgid "With video"
+msgstr "مع فيديو"
+
+#: client/packages/views/src/studio/settings.tsx
+msgid "Without its label"
+msgstr "بدون تسميته"
+
+#: client/packages/views/src/chatter.tsx
+msgid "Write"
+msgstr "كتابة"
+
+#: client/packages/fields/src/basic.tsx
+msgid "Write to"
+msgstr "مراسلة"
+
+#: client/packages/views/src/chatter.tsx
+msgid "Write to the followers… (@ to mention)"
+msgstr "اكتب إلى المتابعين… (@ للإشارة إلى شخص)"
+
+#: client/packages/views/src/groups.ts client/packages/views/src/studio/settings.tsx
+msgid "Year"
+msgstr "سنة"
+
+#: client/packages/views/src/chatter.tsx client/packages/views/src/groups.ts
+msgid "Yes"
+msgstr "نعم"
+
+#: client/packages/views/src/studio/new-field.tsx
+msgid "Yes or no"
+msgstr "نعم أو لا"
+
+#: client/apps/web/src/discuss/store.ts
+msgid "Yesterday"
+msgstr "أمس"
+
+#: client/apps/web/src/discuss/call/window.tsx client/apps/web/src/discuss/conversation.tsx
+msgid "You"
+msgstr "أنت"
+
+#: client/apps/web/src/discuss/rooms.tsx
+msgid "You are in every open room"
+msgstr "أنت في كل الغرف المفتوحة"
+
+#: client/apps/web/src/discuss/call/buttons.tsx
+msgid "You are in this call on another device"
+msgstr "أنت في هذه المكالمة على جهاز آخر"
+
+#: client/packages/views/src/form.tsx
+msgid "You are not allowed to create these records."
+msgstr "لا يُسمح لك بإنشاء هذه السجلات."
+
+#: client/apps/web/src/discuss/screen.tsx
+msgid "You are not in this room"
+msgstr "لستَ في هذه الغرفة"
+
+#: client/apps/web/src/discuss/screen.tsx
+msgid "You are not in this room."
+msgstr "لستَ في هذه الغرفة."
+
+#: client/apps/web/src/notices.tsx
+msgid "You are offline"
+msgstr "أنت غير متصل"
+
+#: client/apps/web/src/notices.tsx
+msgid "You are offline. What you write stays here; save it once you are connected again."
+msgstr "أنت غير متصل. ما تكتبه يبقى هنا؛ احفظه عندما يعود الاتصال."
+
+#: client/apps/web/src/notices.tsx
+msgid "You are signed out here: nothing new arrives on this page."
+msgstr "تم تسجيل خروجك هنا: لا يصل أي جديد إلى هذه الصفحة."
+
+#: client/apps/web/src/discuss/details.tsx
+msgid "You can join again at any time."
+msgstr "يمكنك الانضمام مجددًا في أي وقت."
+
+#: client/packages/views/src/conflict.tsx
+msgid "You changed other fields: saving keeps the changes of both."
+msgstr "غيّرتَ حقولًا أخرى: الحفظ يُبقي تغييرات الطرفين."
+
+#: client/packages/views/src/activity.tsx
+msgid "You have nothing planned here."
+msgstr "ليس لديك شيء مخطط له هنا."
+
+#: client/packages/views/src/calendar.tsx
+msgid "You may not read the date this calendar is about."
+msgstr "لا يحق لك قراءة التاريخ الذي يعرضه هذا التقويم."
+
+#: client/apps/web/src/discuss/details.tsx
+msgid "You need an invitation to come back."
+msgstr "تحتاج إلى دعوة للعودة."
+
+#: client/apps/web/src/push.ts
+msgid "Your browser did not answer. Close Modora, open it again and try once more."
+msgstr "لم يستجب متصفحك. أغلق Modora ثم افتحه وحاول مرة أخرى."
+
+#: client/apps/web/src/discuss/call/devices.ts
+#, python-brace-format
+msgid ""
+"Your browser does not allow Modora to use the {what}. Allow it in the settings of the browser for"
+" this site."
+msgstr "لا يسمح متصفحك لـ Modora باستخدام {what}. اسمح بذلك في إعدادات المتصفح لهذا الموقع."
+
+#: client/apps/web/src/push.ts
+msgid ""
+"Your browser does not allow notifications for Modora. Allow them in the settings of the browser "
+"for this site."
+msgstr "لا يسمح متصفحك بتنبيهات Modora. اسمح بها في إعدادات المتصفح لهذا الموقع."
+
+#: client/apps/web/src/discuss/call/setup.tsx
+msgid "Your camera is off"
+msgstr "الكاميرا متوقفة"
+
+#: client/apps/web/src/discuss/call/setup.tsx client/apps/web/src/discuss/call/window.tsx
+msgid "Your picture"
+msgstr "صورتك"
+
+#: client/apps/web/src/notices.tsx
+msgid "Your records are on the server: they show once you are connected."
+msgstr "سجلاتك على الخادم: ستظهر عند عودة الاتصال."
+
+#: client/packages/views/src/conflict.tsx
+msgid "Yours"
+msgstr "تغييراتك"
+
+#: client/packages/views/src/conflict.tsx
+msgid "a file"
+msgstr "ملف"
+
+#: client/packages/fields/src/script.tsx
+msgid "a line in the run log"
+msgstr "سطر في سجل التشغيل"
+
+#: client/packages/views/src/dashboard.tsx
+#, python-brace-format
+msgid "against {previous}"
+msgstr "مقابل {previous}"
+
+#: client/packages/fields/src/script.tsx
+msgid "allow_scripts = true"
+msgstr "allow_scripts = true"
+
+#: client/apps/web/src/discuss/call/check.tsx
+msgid "answers, but lets nothing through (are its relay ports open?)"
+msgstr "يجيب لكنه لا يمرّر شيئًا (هل منافذ الترحيل مفتوحة؟)"
+
+#: client/packages/fields/src/script.tsx
+msgid "as in Python"
+msgstr "كما في بايثون"
+
+#: client/packages/views/src/studio/screen-studio.tsx
+msgid "board"
+msgstr "اللوحة"
+
+#: client/packages/views/src/studio/screen-studio.tsx
+msgid "calendar"
+msgstr "التقويم"
+
+#: client/apps/web/src/discuss/call/devices.ts
+msgid "camera"
+msgstr "الكاميرا"
+
+#: client/packages/views/src/studio/screen-studio.tsx client/packages/views/src/studio/tiles.tsx
+msgid "chart"
+msgstr "المخطط"
+
+#: client/packages/views/src/custom-filter.tsx
+msgid "contains"
+msgstr "يحتوي على"
+
+#: client/packages/views/src/studio/screen-studio.tsx
+msgid "dashboard"
+msgstr "لوحة المعلومات"
+
+#: client/packages/fields/src/script.tsx
+msgid "date, datetime, timedelta, Decimal"
+msgstr "date, datetime, timedelta, Decimal"
+
+#: client/packages/views/src/custom-filter.tsx
+msgid "does not contain"
+msgstr "لا يحتوي على"
+
+#: client/apps/web/src/discuss/conversation.tsx
+msgid "edited"
+msgstr "معدّلة"
+
+#: client/apps/web/src/discuss/composer.tsx
+msgid "everyone in the room"
+msgstr "كل من في الغرفة"
+
+#: client/packages/views/src/studio/form-studio.tsx
+msgid "form"
+msgstr "النموذج"
+
+#: client/packages/ui/src/input.tsx
+msgid "h:mm"
+msgstr "h:mm"
+
+#: client/packages/ui/src/input.tsx
+msgid "hh:mm"
+msgstr "hh:mm"
+
+#: client/packages/views/src/studio/button.tsx
+msgid "https://"
+msgstr "https://"
+
+#: client/packages/ui/src/richtext.tsx
+msgid "https://example.com"
+msgstr "https://example.com"
+
+#: client/packages/fields/src/script.tsx
+msgid "in use"
+msgstr "قيد الاستخدام"
+
+#: client/packages/views/src/custom-filter.tsx
+msgid "is"
+msgstr "يساوي"
+
+#: client/packages/views/src/custom-filter.tsx
+msgid "is after"
+msgstr "بعد"
+
+#: client/packages/views/src/custom-filter.tsx
+msgid "is at least"
+msgstr "على الأقل"
+
+#: client/packages/views/src/custom-filter.tsx
+msgid "is at most"
+msgstr "على الأكثر"
+
+#: client/packages/views/src/custom-filter.tsx
+msgid "is before"
+msgstr "قبل"
+
+#: client/packages/views/src/custom-filter.tsx
+msgid "is between"
+msgstr "بين"
+
+#: client/packages/views/src/custom-filter.tsx
+msgid "is less than"
+msgstr "أقل من"
+
+#: client/packages/views/src/custom-filter.tsx
+msgid "is more than"
+msgstr "أكثر من"
+
+#: client/packages/views/src/custom-filter.tsx
+msgid "is no"
+msgstr "لا"
+
+#: client/packages/views/src/custom-filter.tsx
+msgid "is not"
+msgstr "ليس"
+
+#: client/packages/views/src/custom-filter.tsx
+msgid "is not set"
+msgstr "ليست له قيمة"
+
+#: client/packages/views/src/custom-filter.tsx
+msgid "is on"
+msgstr "في يوم"
+
+#: client/packages/views/src/custom-filter.tsx
+msgid "is set"
+msgstr "له قيمة"
+
+#: client/apps/web/src/ora-panel.tsx
+msgid "is thinking…"
+msgstr "تفكّر…"
+
+#: client/packages/views/src/custom-filter.tsx
+msgid "is yes"
+msgstr "نعم"
+
+#: client/packages/views/src/studio/screen-studio.tsx client/packages/views/src/studio/tiles.tsx
+msgid "list"
+msgstr "القائمة"
+
+#: client/apps/web/src/discuss/call/devices.ts
+msgid "microphone"
+msgstr "الميكروفون"
+
+#: client/packages/views/src/calendar.tsx
+msgid "more"
+msgstr "المزيد"
+
+#: client/apps/web/src/discuss/live.tsx client/apps/web/src/discuss/rooms.tsx
+msgid "more than 99"
+msgstr "أكثر من 99"
+
+#: client/packages/views/src/calendar.tsx
+msgid "movable record"
+msgstr "سجل قابل للنقل"
+
+#: client/apps/web/src/you.tsx
+msgid "new"
+msgstr "جديد"
+
+#: client/packages/views/src/form.tsx
+msgid "no clipboard"
+msgstr "لا توجد حافظة"
+
+#: client/apps/web/src/discuss/emoji.ts
+msgid "no cross wrong"
+msgstr "لا خطأ علامة"
+
+#: client/packages/views/src/studio/screen-studio.tsx client/packages/views/src/studio/tiles.tsx
+msgid "pivot table"
+msgstr "الجدول المحوري"
+
+#: client/packages/fields/src/script.tsx
+msgid "raise it to stop with a message for the user"
+msgstr "أطلقه للتوقف مع رسالة للمستخدم"
+
+#: client/apps/web/src/discuss/call/check.tsx
+msgid "refuses the name or password"
+msgstr "يرفض الاسم أو كلمة المرور"
+
+#: client/apps/web/src/discuss/call/devices.ts
+msgid "screen"
+msgstr "الشاشة"
+
+#: client/packages/views/src/studio/screen-studio.tsx
+msgid "search"
+msgstr "البحث"
+
+#: client/packages/views/src/studio/button.tsx
+#, python-brace-format
+msgid "sets {string}"
+msgstr "يعيّن {string}"
+
+#: client/packages/fields/src/script.tsx
+msgid "the date where you are, and the time in UTC"
+msgstr "التاريخ في مكانك، والوقت بتوقيت UTC"
+
+#: client/packages/fields/src/script.tsx
+msgid "the records it runs on"
+msgstr "السجلات التي يعمل عليها"
+
+#: client/packages/views/src/studio/lines.tsx
+#, python-brace-format
+msgid "the screen {screen}"
+msgstr "الشاشة {screen}"
+
+#: client/packages/views/src/action.tsx
+msgid "this screen"
+msgstr "هذه الشاشة"
+
+#: client/apps/web/src/discuss/emoji.ts
+msgid "thumbs down no"
+msgstr "إبهام لأسفل لا"
+
+#: client/packages/core/src/session.tsx
+msgid "useSession() outside of a SessionProvider"
+msgstr "useSession() outside of a SessionProvider"
+
+#: client/apps/web/src/discuss/call/window.tsx
+#, python-brace-format
+msgid "{Somebody} is sharing already"
+msgstr "{Somebody} يشارك بالفعل"
+
+#: client/packages/views/src/conflict.tsx
+#, python-brace-format
+msgid "{Someone} changed this record"
+msgstr "غيّر {Someone} هذا السجل"
+
+#: client/packages/views/src/form.tsx
+#, python-brace-format
+msgid "{action}: done"
+msgstr "{action}: تم"
+
+#: client/apps/web/src/app.tsx
+#, python-brace-format
+msgid "{app} menu"
+msgstr "قائمة {app}"
+
+#: client/apps/web/src/push.ts
+#, python-brace-format
+msgid "{browser} on {system}"
+msgstr "{browser} على {system}"
+
+#: client/packages/views/src/list.tsx
+#, python-brace-format
+msgid "{by} desc"
+msgstr "{by} تنازليًا"
+
+#: client/apps/web/src/discuss/call/live.tsx
+#, python-brace-format
+msgid "{caller} is calling you"
+msgstr "{caller} يتصل بك"
+
+#: client/packages/views/src/calendar.tsx
+#, python-brace-format
+msgid "{count} more"
+msgstr "{count} أخرى"
+
+#: client/packages/views/src/list.tsx
+#, python-brace-format
+msgid "{count} records"
+msgstr "{count} من السجلات"
+
+#: client/apps/web/src/ora-panel.tsx client/packages/views/src/list.tsx
+#, python-brace-format
+msgid "{count} selected"
+msgstr "{count} محدد"
+
+#: client/apps/web/src/discuss/rooms.tsx
+#, python-brace-format
+msgid "{count} unread"
+msgstr "{count} غير مقروءة"
+
+#: client/packages/views/src/exchange.tsx
+#, python-brace-format
+msgid "{created} record(s) created and {updated} updated."
+msgstr "أُنشئ {created} من السجلات وحُدِّث {updated}."
+
+#: client/packages/views/src/calendar.tsx
+#, python-brace-format
+msgid "{day}, all day"
+msgstr "{day}، طوال اليوم"
+
+#: client/packages/views/src/search.tsx
+#, python-brace-format
+msgid "{fields} (change)"
+msgstr "{fields} (تغيير)"
+
+#: client/packages/views/src/list-edit.tsx
+#, python-brace-format
+msgid "{field} changed on {records}"
+msgstr "تغيّر {field} في {records}"
+
+#: client/apps/web/src/discuss/conversation.tsx
+#, python-brace-format
+msgid "{first} and {second} are typing…"
+msgstr "{first} و{second} يكتبان…"
+
+#: client/apps/web/src/app.tsx
+#, python-brace-format
+msgid "{greeting}, {name}"
+msgstr "{greeting}، {name}"
+
+#: client/packages/ui/src/viewer.tsx
+#, python-brace-format
+msgid "{index} of {count}"
+msgstr "{index} من {count}"
+
+#: client/apps/web/src/ora-panel.tsx
+#, python-brace-format
+msgid "{info} sees what you have open"
+msgstr "ترى {info} ما هو مفتوح لديك"
+
+#: client/packages/views/src/activity.tsx
+#, python-brace-format
+msgid "{kind}, {name}: {count}, next one: {due}"
+msgstr "{kind}، {name}: {count}، التالي: {due}"
+
+#: client/packages/ui/src/table.tsx
+#, python-brace-format
+msgid "{label} (drag, or Alt+Arrow keys)"
+msgstr "{label} (اسحب، أو Alt+مفاتيح الأسهم)"
+
+#: client/packages/views/src/studio/form-studio.tsx client/packages/views/src/studio/screen-studio.tsx
+#, python-brace-format
+msgid "{label} added"
+msgstr "أُضيف {label}"
+
+#: client/packages/views/src/studio/screen-studio.tsx
+#, python-brace-format
+msgid "{label} changed"
+msgstr "تغيّر {label}"
+
+#: client/packages/views/src/form.tsx
+#, python-brace-format
+msgid "{label} menu"
+msgstr "قائمة {label}"
+
+#: client/packages/views/src/studio/settings.tsx
+#, python-brace-format
+msgid "{label} settings"
+msgstr "إعدادات {label}"
+
+#: client/apps/web/src/login.tsx
+#, python-brace-format
+msgid "{link}, choose the password of {login}."
+msgstr "{link}، اختر كلمة مرور {login}."
+
+#: client/apps/web/src/menu-studio.tsx
+#, python-brace-format
+msgid "{made} added"
+msgstr "أُضيفت {made}"
+
+#: client/apps/web/src/menu-studio.tsx
+#, python-brace-format
+msgid "{menu} deleted"
+msgstr "حُذفت {menu}"
+
+#: client/apps/web/src/menu-studio.tsx
+#, python-brace-format
+msgid "{menu} moved"
+msgstr "نُقلت {menu}"
+
+#: client/apps/web/src/menu-studio.tsx
+#, python-brace-format
+msgid "{menu} settings"
+msgstr "إعدادات {menu}"
+
+#: client/apps/web/src/discuss/call/engine.ts
+#, python-brace-format
+msgid "{microphone} The others cannot hear you."
+msgstr "{microphone} لا يستطيع الآخرون سماعك."
+
+#: client/apps/web/src/inbox.tsx
+#, python-brace-format
+msgid "{minutes} min"
+msgstr "{minutes} د"
+
+#: client/packages/views/src/conflict.tsx
+#, python-brace-format
+msgid "{names} has this open too"
+msgid_plural "{names} have this open too"
+msgstr[0] "السجل مفتوح لدى {names} أيضًا"
+msgstr[1] "السجل مفتوح لدى {names} أيضًا"
+msgstr[2] "السجل مفتوح لدى {names} أيضًا"
+msgstr[3] "السجل مفتوح لدى {names} أيضًا"
+msgstr[4] "السجل مفتوح لدى {names} أيضًا"
+msgstr[5] "السجل مفتوح لدى {names} أيضًا"
+
+#: client/packages/views/src/studio/lines.tsx
+#, python-brace-format
+msgid "{name} as everywhere"
+msgstr "{name} كما في كل مكان"
+
+#: client/packages/views/src/studio/lines.tsx
+#, python-brace-format
+msgid "{name} changed"
+msgstr "تغيّر {name}"
+
+#: client/packages/views/src/list.tsx
+#, python-brace-format
+msgid "{name} desc"
+msgstr "{name} تنازليًا"
+
+#: client/packages/core/src/views.ts
+#, python-brace-format
+msgid "{name} failed."
+msgstr "فشل {name}."
+
+#: client/apps/web/src/discuss/conversation.tsx
+#, python-brace-format
+msgid "{name} is typing…"
+msgstr "{name} يكتب…"
+
+#: client/packages/views/src/studio/lines.tsx
+#, python-brace-format
+msgid "{name} of its own"
+msgstr "{name} خاص به"
+
+#: client/packages/views/src/studio/button.tsx
+#, python-brace-format
+msgid "{name} stands for a field of the record"
+msgstr "يمثّل {name} حقلًا في السجل"
+
+#: client/packages/views/src/studio/lines.tsx
+#, python-brace-format
+msgid "{name}: which one"
+msgstr "{name}: أيّها"
+
+#: client/packages/ui/src/status.tsx
+#, python-brace-format
+msgid "{n} of {max}"
+msgstr "{n} من {max}"
+
+#: client/packages/views/src/studio/form-studio.tsx
+#, python-brace-format
+msgid "{part} changed"
+msgstr "تغيّر {part}"
+
+#: client/packages/views/src/studio/form-studio.tsx client/packages/views/src/studio/screen-studio.tsx
+#, python-brace-format
+msgid "{part} is as its module has it"
+msgstr "{part} كما في وحدته"
+
+#: client/packages/views/src/studio/form-studio.tsx client/packages/views/src/studio/screen-studio.tsx
+#, python-brace-format
+msgid "{part} is back"
+msgstr "عاد {part}"
+
+#: client/packages/views/src/studio/form-studio.tsx client/packages/views/src/studio/screen-studio.tsx
+#, python-brace-format
+msgid "{part} moved"
+msgstr "نُقل {part}"
+
+#: client/packages/views/src/studio/form-studio.tsx client/packages/views/src/studio/screen-studio.tsx
+#, python-brace-format
+msgid "{part} moved down"
+msgstr "نُقل {part} إلى أسفل"
+
+#: client/packages/views/src/studio/form-studio.tsx client/packages/views/src/studio/screen-studio.tsx
+#, python-brace-format
+msgid "{part} moved up"
+msgstr "نُقل {part} إلى أعلى"
+
+#: client/packages/views/src/studio/form-studio.tsx client/packages/views/src/studio/screen-studio.tsx
+#, python-brace-format
+msgid "{part} removed"
+msgstr "أُزيل {part}"
+
+#: client/packages/views/src/kanban.tsx
+#, python-brace-format
+msgid "{record} stays in {from}."
+msgstr "يبقى {record} في {from}."
+
+#: client/packages/fields/src/format.ts
+#, python-brace-format
+msgid "{removed} records"
+msgstr "{removed} من السجلات"
+
+#: client/packages/ui/src/record-cards.tsx client/packages/ui/src/table.tsx
+#, python-brace-format
+msgid "{rowName} moved to position {to} of {count}."
+msgstr "نُقل {rowName} إلى الموضع {to} من {count}."
+
+#: client/apps/web/src/discuss/call/window.tsx
+#, python-brace-format
+msgid "{sharerName} shares their screen"
+msgstr "{sharerName} يشارك شاشته"
+
+#: client/packages/views/src/exchange.tsx
+#, python-brace-format
+msgid "{string} (external id)"
+msgstr "{string} (المعرّف الخارجي)"
+
+#: client/packages/views/src/studio/screen-studio.tsx
+#, python-brace-format
+msgid "{string} added"
+msgstr "أُضيف {string}"
+
+#: client/packages/views/src/calendar.tsx
+#, python-brace-format
+msgid "{title} stays at {event}."
+msgstr "يبقى {title} في {event}."
+
+#: client/packages/views/src/calendar.tsx
+#, python-brace-format
+msgid "{title} stays where it was."
+msgstr "يبقى {title} في مكانه."
+
+#: client/apps/web/src/discuss/conversation.tsx
+#, python-brace-format
+msgid "{unread} new"
+msgstr "{unread} جديدة"
+
+#: client/apps/web/src/inbox.tsx
+#, python-brace-format
+msgid "{unread} unread"
+msgstr "{unread} غير مقروءة"
+
+#: client/apps/web/src/discuss/call/check.tsx
+#, python-brace-format
+msgid "{url} works."
+msgstr "{url} يعمل."
+
+#: client/apps/web/src/discuss/live.tsx
+#, python-brace-format
+msgid "{who} started a call"
+msgstr "بدأ {who} مكالمة"
+
+#: client/apps/web/src/devices.tsx
+msgid "· this device"
+msgstr "· هذا الجهاز"
+
+#: client/packages/views/src/exchange.tsx
+msgid "— skip —"
+msgstr "— تخطٍّ —"
+
+#: client/packages/views/src/form.tsx
+#, python-brace-format
+msgid "“{name}” deleted"
+msgstr "حُذف «{name}»"
+

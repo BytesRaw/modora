@@ -13,7 +13,7 @@
   height: 100dvh;
   padding: var(--md-shell-pad);
   overflow: hidden;
-  transition: padding-right var(--md-duration) var(--md-ease);
+  transition: padding-inline-end var(--md-duration) var(--md-ease);
 }
 .md-app.md-no-sidebar,
 .md-app.md-collapsed {
@@ -66,7 +66,7 @@
   align-items: center;
   gap: 6px;
   min-width: 0;
-  padding: 0 18px 0 4px;
+  padding-block: 0; padding-inline: 4px 18px;
   font-weight: var(--md-weight-strong);
   white-space: nowrap;
 }
@@ -241,7 +241,7 @@ a.md-trail-app:hover {
   color: inherit;
   font: inherit;
   font-weight: 600;
-  text-align: left;
+  text-align: start;
   cursor: pointer;
 }
 .md-user-link:hover {
@@ -294,7 +294,7 @@ a.md-trail-app:hover {
 .md-inbox-badge {
   position: absolute;
   top: 2px;
-  right: 0;
+  inset-inline-end: 0;
   min-width: 18px;
   height: 18px;
   padding: 0 5px;
@@ -348,7 +348,7 @@ a.md-trail-app:hover {
   list-style: none;
 }
 .md-sidenav-list .md-sidenav-list {
-  margin: 2px 0 6px 12px;
+  margin-block: 2px 6px; margin-inline: 12px 0;
 }
 .md-sidenav-link,
 .md-bottombar-link {
@@ -406,7 +406,7 @@ a.md-trail-app:hover {
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  text-align: left;
+  text-align: start;
   cursor: pointer;
 }
 .md-sidenav-heading:hover {
@@ -550,7 +550,7 @@ a.md-trail-app:hover {
   align-items: center;
   gap: 8px;
   min-height: 44px;
-  padding: 0 4px 0 8px;
+  padding-block: 0; padding-inline: 8px 4px;
 }
 .md-home-panel-head h2 {
   flex: 1;
@@ -599,7 +599,7 @@ a.md-trail-app:hover {
   position: fixed;
   z-index: 15;
   top: calc(var(--md-topbar-h) + 24px);
-  right: 12px;
+  inset-inline-end: 12px;
   bottom: 12px;
   width: var(--md-ora-w);
   display: flex;
@@ -614,7 +614,7 @@ a.md-trail-app:hover {
     top: 12px;
   }
   .md-app[data-ora] {
-    padding-right: calc(var(--md-ora-w) + 24px);
+    padding-inline-end: calc(var(--md-ora-w) + 24px);
   }
 }
 
@@ -642,10 +642,10 @@ a.md-trail-app:hover {
     z-index: 40;
     top: 8px;
     bottom: 8px;
-    left: 8px;
+    inset-inline-start: 8px;
     display: flex;
     width: min(300px, calc(100vw - 48px));
-    transform: translateX(calc(-100% - 16px));
+    transform: translateX(calc((-100% - 16px) * var(--md-dir)));
     visibility: hidden;
     transition: transform var(--md-duration) var(--md-ease-out), visibility 0s var(--md-duration);
     --md-glass-tint: var(--md-glass-float);
@@ -708,7 +708,7 @@ a.md-trail-app:hover {
     min-width: 40px;
   }
   .md-trail {
-    padding: 0 12px 0 2px;
+    padding-block: 0; padding-inline: 2px 12px;
   }
   /* phones: the app's name gives way to the page's own trail */
   .md-trail-app:has(+ .md-trail-slot:not(:empty)) {
@@ -745,8 +745,8 @@ a.md-trail-app:hover {
     width: 58px;
   }
   .md-bottombar {
-    left: 8px;
-    right: 8px;
+    inset-inline-start: 8px;
+    inset-inline-end: 8px;
     transform: none;
     max-width: none;
     justify-content: flex-start;
@@ -758,8 +758,8 @@ a.md-trail-app:hover {
   .md-ora,
   .md-discuss-panel {
     top: calc(var(--md-topbar-h) + 16px);
-    left: 8px;
-    right: 8px;
+    inset-inline-start: 8px;
+    inset-inline-end: 8px;
     bottom: 8px;
     width: auto;
   }
@@ -821,7 +821,7 @@ a.md-trail-app:hover {
   background: none;
   color: inherit;
   font: inherit;
-  text-align: left;
+  text-align: start;
   cursor: pointer;
 }
 .md-notify-item:hover,
@@ -834,7 +834,7 @@ a.md-trail-app:hover {
 .md-notify-item.md-unread::before {
   position: absolute;
   top: 50%;
-  left: 2px;
+  inset-inline-start: 2px;
   width: 6px;
   height: 6px;
   border-radius: 50%;
@@ -898,7 +898,7 @@ a.md-trail-app:hover {
   background: none;
   color: inherit;
   font: inherit;
-  text-align: left;
+  text-align: start;
   cursor: pointer;
 }
 .md-notify-model:hover:not(:disabled),
@@ -912,7 +912,7 @@ a.md-trail-app:hover {
   display: flex;
   flex-wrap: wrap;
   gap: 4px;
-  margin-left: auto;
+  margin-inline-start: auto;
 }
 .md-notify-count {
   padding: 2px 8px;
@@ -951,5 +951,5 @@ a.md-trail-app:hover {
 .md-notify-actions {
   display: flex;
   gap: 6px;
-  padding: 0 10px 8px 52px;
+  padding-block: 0 8px; padding-inline: 52px 10px;
 }
