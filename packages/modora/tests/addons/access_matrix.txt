@@ -1517,7 +1517,7 @@ sys.model
   crm.group_team                   r
   locale.group_multi_currency      -
   studio.group_studio              r
-  hidden fields                    access_ids (base.group_admin), custom_field_ids (base.group_admin), record_count (base.group_admin), rule_ids (base.group_admin), takes_custom_fields (base.group_admin), view_ids (base.group_admin)
+  hidden fields                    access_ids (base.group_admin), custom_field_ids (base.group_admin), record_count (base.group_admin), rule_ids (base.group_admin), takes_custom_fields (base.group_admin), takes_links (base.group_admin), view_ids (base.group_admin)
 sys.model.field
   (no group)                       -
   ai.group_manager                 -

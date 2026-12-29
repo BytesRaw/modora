@@ -483,8 +483,9 @@ def check_values(model: BaseModel, vals_list: Sequence[Mapping[str, Any]], new: 
     required = custom.required.get(model._name)
     if not required or model.env.su:
         return
+    shown = [x for x in required if not x.groups or model._user_in_groups(x.groups)]
     for vals in vals_list:
-        for x in required:
+        for x in shown:  # nobody can fill in what they do not see
             if (new or x.name in vals) and _missing(x, vals.get(x.name)):
                 raise ValidationError(_("Field '{field}' of {value} is required.", field=x.string,
                                         value=model._description or model._name))  # fmt: skip
@@ -517,10 +518,50 @@ def takes_fields(registry: Registry, model: str | None) -> bool:
     return cls is not None and not cls._abstract and bool(getattr(cls, "_custom_fields", False))
 
 
-def default_value(kind: str, text: str) -> Any:
-    """The default of a field from its text: a value, or a function for ``today`` and
-    ``now``. Raises ``ValueError``."""
-    text = text.strip()
+def takes_links(registry: Registry, model: str | None) -> bool:
+    """Whether custom fields may link to the model: those people work with, and users."""
+    cls = registry.models.get(model or "")
+    if cls is None or cls._abstract or cls._transient:
+        return False
+    return model == "auth.user" or not str(model).startswith(("sys.", "auth."))
+
+
+def default_value(definition: Definition) -> Any:
+    """The default a definition gives: a value, or a function of the (empty) records for a
+    formula. What cannot be a value of the kind is read as a formula, such as ``today + 30``;
+    a text is one only after ``=``. Raises :class:`FormulaError`."""
+    kind, text = definition.kind, (definition.default or "").strip()
+    source = text.removeprefix("=")
+    if source == text:
+        try:
+            return _plain_default(kind, text)
+        except ValueError:
+            pass
+    formula = compile_formula(source, definition.model, lambda _model: {}, alone=True)
+    if not holds(definition, formula.kind):
+        raise FormulaError(_("it gives {found}.", found=str(formula.kind)))
+    choices = dict(definition.selection)
+
+    def default(records: BaseModel) -> Any:
+        value = formula.result(records)
+        if value is None or (kind == "selection" and value not in choices):
+            return None
+        zone = records.env.zone  # days are those of the user, times are kept in UTC
+        if kind == "datetime":
+            if not isinstance(value, datetime):
+                local = datetime(value.year, value.month, value.day, tzinfo=zone)
+                value = local.astimezone(UTC).replace(tzinfo=None)
+            return value.replace(microsecond=0)
+        if kind == "date" and isinstance(value, datetime):
+            return value.replace(tzinfo=UTC).astimezone(zone).date()
+        convert = _CONVERSIONS.get(KINDS[kind][0].type)
+        return convert(value) if convert else value
+
+    return default
+
+
+def _plain_default(kind: str, text: str) -> Any:
+    """The value ``text`` is for a field of ``kind``. Raises ``ValueError``."""
     if kind == "integer":
         return int(text)
     if kind in ("number", "monetary"):
@@ -532,11 +573,21 @@ def default_value(kind: str, text: str) -> Any:
     if kind == "date":
         return f.Date.today if text.lower() == "today" else date.fromisoformat(text)
     if kind == "datetime":
-        if text.lower() in ("now", "today"):
+        if text.lower().removesuffix("()") in ("now", "today"):
             return f.Datetime.now
         moment = datetime.fromisoformat(text)
         return moment.astimezone(UTC).replace(tzinfo=None) if moment.tzinfo else moment
     return text
+
+
+def holds(definition: Definition, kind: Kind) -> bool:
+    """Whether the field can have what a formula of ``kind`` gives."""
+    if kind.name == "empty":
+        return True
+    if definition.kind == "many2one":
+        return kind == Kind("record", definition.relation)
+    wanted = FIELD_KINDS[KINDS[definition.kind][0].type]
+    return kind == wanted or {kind.name, wanted.name} == {"date", "datetime"}
 
 
 class _Builder:
@@ -658,12 +709,13 @@ class _Builder:
     def default(definition: Definition) -> None:
         if definition.default:
             try:
-                default_value(definition.kind, definition.default)
-            except ValueError:
+                default_value(definition)
+            except FormulaError as problem:
                 raise FormulaError(
                     _(
-                        "“{text}” is no default value for this kind of field.",
+                        "“{text}” is no default value for this kind of field: {problem}",
                         text=definition.default,
+                        problem=str(problem),
                     )
                 ) from None
 
@@ -673,7 +725,7 @@ class _Builder:
         if definition.kind == "many2one":
             self.relation(definition)
         formula = self.formula(definition, definition.formula or "")
-        if not self.holds(definition, formula.kind):
+        if not holds(definition, formula.kind):
             raise FormulaError(
                 _(
                     "The formula gives {found}, which the field cannot hold.",
@@ -687,19 +739,11 @@ class _Builder:
         if formula.today and not definition.live:
             raise FormulaError(
                 _(
-                    "“today” changes every day: such a field is computed when it is read, not stored."
+                    "“today” and “now” change by themselves: such a field is computed when it is "
+                    "read, not stored."
                 )
             )
         return formula
-
-    @staticmethod
-    def holds(definition: Definition, kind: Kind) -> bool:
-        if kind.name == "empty":
-            return True
-        if definition.kind == "many2one":
-            return kind == Kind("record", definition.relation)
-        wanted = FIELD_KINDS[KINDS[definition.kind][0].type]
-        return kind == wanted or {kind.name, wanted.name} == {"date", "datetime"}
 
     def related(self, definition: Definition) -> Built:
         path = (definition.related or "").strip()
@@ -764,7 +808,7 @@ class _Builder:
                 args["related"] = related
         else:
             if definition.default and kind in DEFAULT_KINDS:
-                args["default"] = default_value(kind, definition.default)
+                args["default"] = default_value(definition)
             args["copy"] = not definition.unique
         if target is not None:
             args["widget"] = target.widget or args.get("widget")

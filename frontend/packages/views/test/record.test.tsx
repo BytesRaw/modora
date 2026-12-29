@@ -48,6 +48,42 @@ beforeEach(() => {
 });
 
 describe("useFormRecord", () => {
+  it("does not save without a required field, and says which, until it is filled in", async () => {
+    const fields: Fields = { ...makeFields(), tier: info("selection", { required: true, custom: true, string: "Tier" }), code: info("char", { required: true }) };
+    const form = node("form", {}, [
+      node("field", { name: "name" }),
+      node("field", { name: "code" }),
+      node("notebook", {}, [node("page", {}, [node("field", { name: "tier", string: "Level" })])]),
+      node("field", { name: "phone", required: { op: "==", args: [{ var: "name" }, { lit: "Nadia Karim" }] } }),
+    ]);
+    const open = (id: number | null) => renderHook(() => useFormRecord({ model: "contact.contact", id, arch: form, fields, models: {}, context: {} }));
+    const { result } = open(8);
+    await answer("read_spec", [row({ tier: false, code: "A" })]);
+    // nothing was changed: a button of the form works
+    await act(async () => expect(await result.current.save()).toBe(8));
+    act(() => result.current.update("name", "Nadia Karim"));
+    await act(async () => expect(await result.current.save()).toBeNull());
+    expect(result.current.missing).toEqual(["tier", "phone"]);
+    expect(result.current.error).toBe("To fill in: Level, char.");
+    act(() => result.current.update("phone", "1"));
+    expect(result.current.missing).toEqual(["tier"]);
+    act(() => result.current.update("tier", "gold"));
+    expect(result.current.error).toBeNull();
+    let saved: Promise<unknown> = Promise.resolve();
+    act(() => {
+      saved = result.current.save();
+    });
+    await answer("save", [row({ name: "Nadia Karim", phone: "1", tier: "gold", code: "A" })]);
+    expect(await saved).toBe(8);
+    cleanup();
+
+    // the server may fill in the code of a new record, but not what people made required
+    const fresh = open(null).result;
+    await answer("onchange", { value: { name: false, code: false, tier: false, phone: false } });
+    await act(async () => expect(await fresh.current.save()).toBeNull());
+    expect(fresh.current.missing).toEqual(["tier"]);
+  });
+
   it("shows and saves the rows and tags a default puts in a new form", async () => {
     const lines: Fields = {
       contact_id: info("many2one", { relation: "contact.contact" }),

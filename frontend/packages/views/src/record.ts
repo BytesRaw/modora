@@ -3,10 +3,10 @@
 
 import { t } from "@modora/i18n";
 import { type Access, type ArchNode, call, type Fields, FULL_ACCESS, onRecordsChanged, RpcError, today, useSession, useUnsaved } from "@modora/core";
-import type { Scope } from "@modora/expr";
+import { evalFlag, type Scope } from "@modora/expr";
 import { type LineParent, normalize, type RecordLink, type Row } from "@modora/fields";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { readSpec, type Spec, unsavedValues, writeValues } from "./arch";
+import { fieldNodes, readSpec, type Spec, unsavedValues, writeValues } from "./arch";
 
 export type Values = Record<string, any>;
 
@@ -30,6 +30,8 @@ export interface FormRecord {
   dirty: boolean;
   loading: boolean;
   error: string | null;
+  /** The fields without which it was not saved, until they are filled in. */
+  missing: string[];
   scope: Scope;
   spec: Spec;
   /** What the user may do with this record (a new one: `write` is creating it). */
@@ -162,10 +164,40 @@ export function blanks(values: Values, names: string[], fields: Fields): Values 
   return values;
 }
 
+/** The fields a user has to fill in and has not, as the form shows them. */
+export function missingFields(arch: ArchNode, fields: Fields, values: Record<string, unknown>, scope: Scope): string[] {
+  const missing: string[] = [];
+  const walk = (node: ArchNode) => {
+    for (const child of node.children) {
+      if (evalFlag(child.attrs.invisible, scope)) continue;
+      if (child.tag !== "field") {
+        walk(child);
+        continue;
+      }
+      const name = child.attrs.name as string;
+      const info = fields[name];
+      if (!info || info.readonly || info.type === "boolean" || evalFlag(child.attrs.readonly, scope)) continue;
+      if (!info.required && !evalFlag(child.attrs.required, scope)) continue;
+      const value = values[name];
+      if (value === null || value === undefined || value === false || value === "" || (Array.isArray(value) && !value.length)) missing.push(name);
+    }
+  };
+  walk(arch);
+  return [...new Set(missing)];
+}
+
+/** What a record still misses, for the user to fill in. */
+export function missingText(names: string[], arch: ArchNode, fields: Fields): string {
+  const labels = new Map(fieldNodes(arch).map((node) => [node.attrs.name as string, node.attrs.string as string | undefined]));
+  return t("To fill in: {string}.", { string: names.map((name) => labels.get(name) ?? fields[name].string).join(", ") });
+}
+
 export function useFormRecord(options: {
   model: string;
   id: number | null;
   arch: ArchNode;
+  /** What the user has before them, when that is not all of `arch` (the columns of a list). */
+  shown?: ArchNode;
   fields: Fields;
   models: Record<string, Fields>;
   context: Record<string, unknown>;
@@ -189,6 +221,7 @@ export function useFormRecord(options: {
   const [inField, setInField] = useState(false);
   const [loading, setLoading] = useState(!options.initial);
   const [error, setError] = useState<string | null>(null);
+  const [asked, setAsked] = useState(false); // a save was: say what is still missing
   const [recordId, setRecordId] = useState<number | null>(id);
   const shown = useRef(id); // the record a reload reads: known at once after a save
   const valuesRef = useRef(values);
@@ -234,7 +267,8 @@ export function useFormRecord(options: {
     version.current = typeof found === "string" ? found : null;
     setStale(false);
     setConflict(null);
-    asked.current.clear();
+    setAsked(false);
+    sent.current.clear();
     setReads((count) => count + 1);
     return row;
   };
@@ -331,7 +365,7 @@ export function useFormRecord(options: {
     changes.current.add(tracked);
   }, []);
   // what the server last computed for the lines of a field: edits that write the same do not ask
-  const asked = useRef(new Map<string, string>());
+  const sent = useRef(new Map<string, string>());
 
   const update = useCallback(
     (name: string, value: unknown) => {
@@ -345,9 +379,9 @@ export function useFormRecord(options: {
       const started = edits.current;
       const given = unsavedValues(recordId, next, onchangeNames(spec, fields), fields, models, name);
       if (fields[name].type === "one2many") {
-        const sent = JSON.stringify(given[name] ?? null);
-        if (asked.current.get(name) === sent) return;
-        asked.current.set(name, sent);
+        const lines = JSON.stringify(given[name] ?? null);
+        if (sent.current.get(name) === lines) return;
+        sent.current.set(name, lines);
       }
       const change = askChange({ model, id: recordId, fields, models, spec, context }, given, [name], next)
         .then((changed) => {
@@ -370,12 +404,32 @@ export function useFormRecord(options: {
     [fields, models, model, recordId, spec, contextKey, pending],
   );
 
+  const scopeOf = (of: Values): Scope => ({
+    values: { ...normalize(of), id: recordId ?? false },
+    context,
+    uid: session.uid,
+    today: today(session.tz),
+  });
+  /** What the user has to fill in before a save. The server fills some fields of new records
+   * itself (a number, a code), and says which of them it cannot. */
+  const unfilled = (of: Values): string[] => {
+    const scope = scopeOf(of);
+    const own = (node: ArchNode) => evalFlag(node.attrs.required, scope) || fields[node.attrs.name]?.custom;
+    const form = options.shown ?? arch;
+    const known = recordId === null ? new Set(fieldNodes(form).filter(own).map((node) => node.attrs.name)) : null;
+    return missingFields(form, fields, of, scope).filter((name) => !known || known.has(name));
+  };
+
   const save = useCallback(async (): Promise<number | null> => {
     setError(null);
     // a change still being computed (Save clicked right after an edit) is saved with it
     while (changes.current.size) await Promise.allSettled([...changes.current]);
     const names = dirtyRef.current;
     if (recordId && names.size === 0) return recordId;
+    if (unfilled(valuesRef.current).length) {
+      setAsked(true);
+      return null;
+    }
     try {
       const started = edits.current;
       const payload = writeValues(valuesRef.current, names, fields, models, recordId !== null);
@@ -415,7 +469,7 @@ export function useFormRecord(options: {
       return null;
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [model, recordId, spec, fields, models, contextKey, loadRights]);
+  }, [model, recordId, spec, arch, options.shown, fields, models, contextKey, loadRights]);
 
   const resolve = useCallback(
     async (choice: "mine" | "theirs" | null) => {
@@ -455,7 +509,8 @@ export function useFormRecord(options: {
     }
     setValues(saved);
     valuesRef.current = saved;
-    asked.current.clear();
+    sent.current.clear();
+    setAsked(false);
     dirtyRef.current = new Set();
     setDirty(dirtyRef.current);
     setError(null);
@@ -469,12 +524,7 @@ export function useFormRecord(options: {
   const link = useMemo<RecordLink>(() => ({ pending, reload, reads }), [pending, reload, reads]);
 
   const scope: Scope = useMemo(
-    () => ({
-      values: { ...normalize(values), id: recordId ?? false },
-      context,
-      uid: session.uid,
-      today: today(session.tz),
-    }),
+    () => scopeOf(values),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [values, recordId, contextKey, session.uid, session.tz],
   );
@@ -482,12 +532,14 @@ export function useFormRecord(options: {
   // the values a new record starts with are not the user's
   useUnsaved(inField || (dirty.size > 0 && (recordId !== null || editedAt.current.size > 0)));
 
+  const missing = asked ? unfilled(values) : [];
   return {
     id: recordId,
     values,
     dirty: dirty.size > 0 && !(recordId === null && loading),
     loading,
-    error,
+    error: error ?? (missing.length ? missingText(missing, options.shown ?? arch, fields) : null),
+    missing,
     scope,
     spec,
     rights: {

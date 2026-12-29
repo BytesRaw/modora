@@ -33,7 +33,12 @@ public APIs and a patch version (0.x.y) only fixes bugs.
   custom fields now, not only contacts and deals. All of it is in an export as an addon.
 - **The model of a custom field is a link** (`model_id`): found by its label or its technical name, and
   opened from the form. `model` keeps the technical name; code and data files that give it work as
-  before. Models are shown by their label, in the user's language.
+  before. Models are shown by their label, in the user's language. The same for the model that a link
+  field points to (`relation_id`, beside `relation`).
+- **Formulas as defaults** of custom fields: `now()`, `today + 30`, `add_months(today, 1)`, and after `=`
+  in texts. `now` is in every formula, and both may have brackets. A wrong default says why.
+- The name of a custom field gets `custom_` by itself. Its form shows the formula once *Computed by a
+  formula* is on, and does not offer to change what cannot change.
 - **Arabic, and right to left** (P25.6): the web client, messages, emails, notifications and PDFs are
   translated into Arabic and mirrored; Hebrew, Persian and Urdu mirror too. Activate the language in Settings,
   then choose it in your profile. Countries and currencies have their names in every active language.
@@ -60,6 +65,9 @@ public APIs and a patch version (0.x.y) only fixes bugs.
 ### Fixed
 - A choice in a list of a form counts the first time: it went back to the old value, and only the
   second try stayed.
+- Forms ask for every required field they show before they save: choices, dates, links and files too, and
+  on records made before a custom field became required. They saved without it.
+- A required custom field that a user may not see no longer stops them from creating records.
 - A field that only the view requires has its star in the form too, while the condition holds.
 - Job workers close all their connections when they stop or a database goes away (P25.6).
 - A scheduled action that is needed again starts at once; it could wait a second more (P25.6).

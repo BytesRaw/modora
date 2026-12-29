@@ -3,14 +3,14 @@
 
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, datetime, time, timedelta
 
 import pytest
 import sqlalchemy as sa
 
 from modora.exceptions import UserError, ValidationError
 from modora.modules import Loader
-from modora.orm import Environment
+from modora.orm import Environment, fields
 from modora.orm import custom_fields as cf
 from modora.tests import assert_query_count
 
@@ -163,7 +163,7 @@ def test_definitions_are_checked_and_fixed(env):
     with pytest.raises(ValidationError, match="options"):
         _define(env, {"string": "Empty", "field_type": "selection"})
     with pytest.raises(ValidationError, match="name"):
-        _define(env, {"string": "Bad", "name": "Bad Name"})
+        _define(env, {"string": "Bad", "name": "custom_Bad Name"})
     row = _define(env, {"string": "Nickname", "field_type": "char"})["Nickname"]
     with pytest.raises(ValidationError, match="one custom field of each name"), env.cr.savepoint():
         _define(env, {"string": "Nickname", "field_type": "char"})
@@ -289,3 +289,130 @@ def test_a_field_outlives_its_module(new_database, tmp_path):
             cr.commit()
         loader.upgrade(["base"])
         assert link() == ("contact.contact", "contact.contact")
+
+
+def test_the_linked_model_is_a_link_too(env):
+    """Found and opened like the model of the field; its technical name works in code."""
+    custom, models = env["sys.custom_field"], env["sys.model"]
+    user = models.search([("name", "=", "auth.user")])
+    link = {"model": "contact.contact", "field_type": "many2one"}
+    by_name = custom.create({**link, "string": "Manager", "relation": "auth.user"})
+    by_link = custom.create({**link, "string": "Deputy", "relation_id": user.id})
+    assert by_name.relation_id == by_link.relation_id == user
+    assert by_name.relation == by_link.relation == "auth.user"
+    assert env["contact.contact"]._fields["custom_deputy"].comodel_name == "auth.user"
+    offered = models.search([("takes_links", "=", True)]).mapped("name")
+    assert "auth.user" in offered and "contact.contact" in offered
+    assert not {"sys.model", "auth.group"} & set(offered)
+    with pytest.raises(UserError, match="cannot link"):
+        custom.create({**link, "string": "Rights", "relation": "auth.group"})
+    with pytest.raises(ValidationError, match="cannot change"):
+        by_link.write({"relation_id": models.search([("name", "=", "contact.contact")]).id})
+    text = custom.create({"model": "contact.contact", "string": "Text", "relation_id": user.id})
+    assert not text.relation_id and not text.relation  # a text links to nothing
+    # what a database from before has: the name only
+    env.flush_all()
+    env.cr.execute(sa.update(custom._sa_table).values(relation_id=None))
+    env.invalidate_all()
+    custom._link_models()
+    assert by_name.relation_id == by_link.relation_id == user and not text.relation_id
+    draft = custom.onchange({"relation_id": user.id}, ["relation_id"], ["relation"])
+    assert draft["value"]["relation"] == "auth.user"
+
+
+@pytest.mark.parametrize(
+    ("typed", "name"),
+    [("test1", "custom_test1"), ("Count Test", "custom_count_test"), ("x_size", "custom_x_size"),
+     ("custom_ready", "custom_ready"), ("", "custom_my_label"), ("2nd", "custom_field_2nd")],
+)  # fmt: skip
+def test_the_prefix_of_a_name_need_not_be_typed(env, typed, name):
+    values = {"model": "contact.contact", "string": "My label", "name": typed}
+    assert env["sys.custom_field"].create(values).name == name
+
+
+def test_people_say_that_a_field_has_a_formula(env):
+    custom = env["sys.custom_field"]
+    values = {"model": "contact.contact", "field_type": "char"}
+    loud = custom.create({**values, "string": "Loud", "by_formula": True, "formula": "upper(name)"})
+    assert loud.by_formula and loud.may_compute
+    plain = custom.create({**values, "string": "Plain", "by_formula": False, "formula": "name"})
+    assert not plain.formula and not plain.by_formula
+    assert not plain.may_compute  # it holds what people enter
+    with pytest.raises(ValidationError, match="Write the formula"):
+        custom.create({**values, "string": "Nothing", "by_formula": True})
+    start = custom.onchange({}, [], ["by_formula", "may_compute"])["value"]
+    assert start["may_compute"] and not start["by_formula"]
+    # what was written is no reason to say it for them, nor to take it back
+    asked = custom.onchange({"by_formula": True, "formula": False}, ["formula"], ["by_formula"])
+    assert asked["value"].get("by_formula", True)
+    loud.write({"by_formula": False})
+    assert not loud.formula and loud.may_compute  # what it computed stays, so it may again
+    loud.write({"by_formula": True, "formula": "lower(name)"})
+    assert loud.formula == "lower(name)"
+
+
+def _new_value(env, kind, default, **more):
+    """The value a new contact gets for a field of ``kind`` with this default."""
+    row = env["sys.custom_field"].create(
+        {"model": "contact.contact", "string": "Given", "field_type": kind,
+         "default_value": default, **more}
+    )  # fmt: skip
+    try:
+        value = env["contact.contact"].default_get([row.name]).get(row.name)
+        assert env["contact.contact"].create({"name": "New"})[row.name] == value
+        return value
+    finally:
+        row.unlink()
+
+
+def test_defaults_are_values_or_formulas(env):
+    env = env(context={**env.context, "tz": "Asia/Riyadh"})  # UTC+3, all year
+    today = fields.Date.today(env)
+    now = fields.Datetime.now()
+    midnight = datetime.combine(today, time()) - timedelta(hours=3)
+    for text in ("now", "now()", "today", "today()", " Now "):
+        assert timedelta() <= _new_value(env, "datetime", text) - now < timedelta(seconds=30)
+    assert _new_value(env, "datetime", "today + 1") == midnight + timedelta(days=1)
+    in_an_hour = _new_value(env, "datetime", "now() + 1/24") - now
+    assert timedelta(minutes=59) < in_an_hour < timedelta(minutes=61)
+    assert _new_value(env, "datetime", "2026-12-31 08:30") == datetime(2026, 12, 31, 8, 30)
+    for text in ("today", "today()", "now()"):
+        assert _new_value(env, "date", text) == today
+    assert _new_value(env, "date", "today() + 30") == today + timedelta(days=30)
+    assert _new_value(env, "date", "date(year(today), 12, 31)") == date(today.year, 12, 31)
+    assert _new_value(env, "number", "1+3") == 4
+    assert _new_value(env, "integer", "year(today)") == today.year
+    assert _new_value(env, "boolean", "yes") is True
+    assert _new_value(env, "boolean", "month(today) > 12") is False
+    # a text is what it says, and a formula after =
+    assert _new_value(env, "char", "now() + 1") == "now() + 1"
+    assert _new_value(env, "char", "= 'Y' + text(year(today))") == f"Y{today.year}"
+    options = {"selection": "high: High\nlow: Low"}
+    assert _new_value(env, "selection", "low", **options) == "low"
+    assert _new_value(env, "selection", "= 'high' if 1 < 2 else 'low'", **options) == "high"
+
+
+@pytest.mark.parametrize(
+    ("kind", "text", "why"),
+    [("number", "today()", "a date"), ("integer", "name", "“name”"), ("date", "tomorrow", "“tom"),
+     ("date", "today(1)", "is written today"), ("char", "= 5", "a number"),
+     ("number", "2 +", "cannot be read")],
+)  # fmt: skip
+def test_a_wrong_default_says_why(env, kind, text, why):
+    with pytest.raises(ValidationError, match="is no default value for this kind") as caught:
+        _new_value(env, kind, text)
+    assert why in str(caught.value)
+
+
+def test_a_required_field_nobody_can_see_does_not_stop_them(env):
+    secret = env["auth.group"].create({"name": "Few"})
+    user = env["auth.user"].create({"name": "Uma", "login": "uma-req", "password": "uma-req-pw-1",
+        "group_ids": [("link", env.ref("base.group_user").id, 0)]})  # fmt: skip
+    row = env["sys.custom_field"].create(
+        {"model": "contact.contact", "string": "Rank", "required": True}
+    )
+    contacts = env(user=user.id, su=False)["contact.contact"]
+    with pytest.raises(ValidationError, match="Rank"):
+        contacts.create({"name": "Without"})
+    row.write({"group_ids": [("link", secret.id, 0)]})
+    assert contacts.create({"name": "Without"})

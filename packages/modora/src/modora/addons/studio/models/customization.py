@@ -283,7 +283,7 @@ class StudioCustomization(models.Model):
             "can_undo": bool(row.version_id.previous_id),
             "fields": records.fields_get(),
             "custom": bool(getattr(type(records), "_custom_fields", False)),
-            "relations": custom.fields_get(["relation"])["relation"]["selection"],
+            "relations": custom._linkable(),
             "lines": lines_shown(self.env, model, view_type).get(primary.id or None, [])
             if view_type in ops.LINE_VIEWS else [],
         }  # fmt: skip

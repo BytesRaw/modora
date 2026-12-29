@@ -19,7 +19,7 @@ vi.mock("@modora/core", async (original) => ({
 }));
 
 const { lineViews, readSpec, toWrite, unsavedValues } = await import("../src/arch");
-const { missingFields } = await import("../src/line");
+const { missingFields } = await import("../src/record");
 const { changedRow, useLineRecord } = await import("../src/line-record");
 const { formOfColumns, LinesField } = await import("../src/lines");
 

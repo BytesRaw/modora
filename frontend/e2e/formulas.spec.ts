@@ -42,6 +42,7 @@ test("a formula over lines, written with completion, follows the order while it 
     await page.getByRole("option", { name: "Shop order", exact: true }).click();
     await page.getByRole("textbox", { name: "Label" }).fill("My pieces");
     await page.getByLabel("Type").selectOption("number");
+    await page.getByLabel("Computed by a formula").click();
     await write(page, "sum(line_i");
     await page.getByRole("option", { name: /line_ids/ }).waitFor();
     await page.keyboard.press("Enter");
@@ -58,7 +59,7 @@ test("a formula over lines, written with completion, follows the order while it 
     await expect(state).toContainText(/\d+ for SO/); // the result on a real order
     if (process.env.MODORA_SHOTS) await page.screenshot({ path: `${process.env.MODORA_SHOTS}/formula.png` });
     await page.getByRole("button", { name: "Save" }).click();
-    await expect(page.getByRole("textbox", { name: "Technical name" })).toHaveValue("custom_my_pieces");
+    await expect(page.locator("#f-name")).toHaveText("custom_my_pieces");
 
     const [order] = await rpc(page.request, "shop.order", "search_read", [[["state", "=", "draft"]], ["id"], 0, 1]);
     const lines = await rpc(page.request, "shop.order.line", "search_read", [[["order_id", "=", order.id]], ["quantity", "price"]]);
@@ -182,6 +183,7 @@ test.describe("on a phone", () => {
     await page.getByRole("combobox", { name: "Model" }).fill("contact.contact");
     await page.getByRole("option", { name: "Contact", exact: true }).tap();
     await page.getByLabel("Type").selectOption("integer");
+    await page.getByLabel("Computed by a formula").tap();
     await write(page, "count(child_");
     const option = page.getByRole("option", { name: /child_ids/ });
     await option.waitFor();

@@ -24,10 +24,11 @@ test("what is chosen in a list of a form stays, the first time", async ({ page }
   await page.getByRole("textbox", { name: "Label" }).focus();
   await expect(type).toHaveValue("text");
   // a required one that is empty: its empty choice goes once it is set
-  await type.selectOption("many2one");
-  const linked = page.getByLabel("Linked model");
-  await expect(linked).toHaveValue("");
-  await linked.focus();
+  await page.goto("/web/automation-rules");
+  await page.getByRole("button", { name: "New", exact: true }).click();
+  const model = page.getByLabel("Model");
+  await expect(model).toHaveValue("");
+  await model.focus();
   await page.keyboard.press("ArrowDown");
-  await expect(linked).not.toHaveValue("");
+  await expect(model).not.toHaveValue("");
 });

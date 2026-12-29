@@ -92,6 +92,10 @@ msgstr ""
 msgid "19:00"
 msgstr ""
 
+#: view:base.custom_field_form
+msgid "20, now() or today + 30"
+msgstr "20 أو now() أو today + 30"
+
 #: field:sys.settings.backup_hour
 msgid "20:00"
 msgstr ""
@@ -716,6 +720,10 @@ msgstr "حساب {field} في {model}"
 msgid "Computed"
 msgstr "محسوب"
 
+#: field:sys.custom_field.by_formula
+msgid "Computed by a formula"
+msgstr "محسوب بصيغة"
+
 #: field:sys.custom_field.formula
 msgid "Computes the value, for example sum(line_ids.quantity) * 2. Such a field cannot be edited."
 msgstr "تحسب القيمة، مثل sum(line_ids.quantity) * 2. لا يمكن تعديل مثل هذا الحقل."
@@ -831,6 +839,14 @@ msgstr "الحقل المخصص {row}: لا يمكن أن يكون هذا الن
 #: model:sys.menu,name:base.menu_custom_fields view:base.model_form
 msgid "Custom fields"
 msgstr "الحقول المخصصة"
+
+#: field:sys.model.takes_links
+msgid "Custom fields can link to its records."
+msgstr "يمكن للحقول المخصصة الارتباط بسجلاته."
+
+#: code:models/sys_custom_field.py
+msgid "Custom fields cannot link to these records."
+msgstr "لا يمكن للحقول المخصصة الارتباط بهذه السجلات."
 
 #: field:auth.user.theme
 msgid "Dark"
@@ -1609,9 +1625,13 @@ msgstr "رابط إلى سجل"
 msgid "Linked by"
 msgstr "مرتبط عبر"
 
-#: field:sys.custom_field.relation
+#: field:sys.custom_field.relation_id
 msgid "Linked model"
 msgstr "النموذج المرتبط"
+
+#: field:sys.custom_field.relation
+msgid "Linked model name"
+msgstr "اسم النموذج المرتبط"
 
 #: field:sys.custom_field.field_type
 msgid "Links to several records"
@@ -1665,6 +1685,12 @@ msgstr "ينظر"
 msgid "Lower numbers run first."
 msgstr "الأرقام الأصغر تعمل أولًا."
 
+#: field:sys.custom_field.name
+msgid ""
+"Lowercase letters, digits and underscores; custom_ is put before it. Set from the label when "
+"empty. It cannot change later."
+msgstr "حروف إنجليزية صغيرة وأرقام وشرطات سفلية؛ تُضاف custom_ قبله. يؤخذ من التسمية إذا تُرك فارغًا. لا يمكن تغييره لاحقًا."
+
 #: field:sys.action.target
 msgid "Main area"
 msgstr "المنطقة الرئيسية"
@@ -1684,6 +1710,10 @@ msgstr "أقصى عدد للمحاولات"
 #: field:sys.cron.max_retries field:sys.job.max_retries
 msgid "Max retries"
 msgstr "أقصى عدد لإعادة المحاولة"
+
+#: field:sys.custom_field.may_compute
+msgid "May compute"
+msgstr "يمكن حسابه"
 
 #: field:org.team.member.role
 msgid "Member"
@@ -2683,6 +2713,10 @@ msgstr "يستقبل المهام"
 msgid "Takes custom fields"
 msgstr "يقبل حقولًا مخصصة"
 
+#: field:sys.model.takes_links
+msgid "Takes links"
+msgstr "يقبل الارتباط"
+
 #: field:sys.action.target
 msgid "Target"
 msgstr "الهدف"
@@ -2941,6 +2975,10 @@ msgstr "السجلات التي يخصها؛ وبدونها يناسب الجد�
 msgid "The records that get the field."
 msgstr "السجلات التي يُضاف إليها الحقل."
 
+#: field:sys.custom_field.relation_id
+msgid "The records the field links to."
+msgstr "السجلات التي يرتبط بها الحقل."
+
 #: field:sys.error.place
 msgid "The request, the job or the page, the last time."
 msgstr "الطلب أو المهمة أو الصفحة، في آخر مرة."
@@ -2988,6 +3026,10 @@ msgstr "تعذّر الوصول إلى مزوّد تسجيل الدخول ({exc}
 msgid "The system: every right"
 msgstr "النظام: كل الصلاحيات"
 
+#: field:sys.custom_field.relation
+msgid "The technical name of the linked model."
+msgstr "الاسم التقني للنموذج المرتبط."
+
 #: field:sys.custom_field.model
 msgid ""
 "The technical name of the model. It stays when the module of the model is uninstalled, and the "
@@ -3013,9 +3055,15 @@ msgid ""
 "or grouped by it."
 msgstr "القيمة هي دائمًا قيمة اللحظة، فيمكن للصيغة استخدام today. لا يمكن تصفية السجلات أو تجميعها بها."
 
+#: field:sys.custom_field.by_formula
+msgid "The value is worked out from other fields, and nobody enters it."
+msgstr "تُحسب القيمة من حقول أخرى ولا يدخلها أحد."
+
 #: field:sys.custom_field.default_value
-msgid "The value of new records; today and now for dates."
-msgstr "قيمة السجلات الجديدة؛ today وnow للتواريخ."
+msgid ""
+"The value of new records, such as 20, yes or 2026-12-31, or a formula: today, now(), today + 30, "
+"add_months(today, 1). In a text, a formula begins with =."
+msgstr "قيمة السجلات الجديدة، مثل 20 أو yes أو 2026-12-31، أو صيغة: today أو now() أو today + 30 أو add_months(today, 1). في النص تبدأ الصيغة بعلامة =."
 
 #: code:orm/formulas.py
 msgid "The values of a list"
@@ -3561,6 +3609,10 @@ msgstr "جدول العمل"
 msgid "Working schedules"
 msgstr "جداول العمل"
 
+#: code:models/sys_custom_field.py
+msgid "Write the formula."
+msgstr "اكتب الصيغة."
+
 #: code:models/auth.py
 msgid "Wrong login or password."
 msgstr "اسم الدخول أو كلمة المرور غير صحيحين."
@@ -3707,14 +3759,6 @@ msgstr "لا تحوي الأقواس المربعة غير قوائم القيم
 msgid "company_ids must be a non-empty list of company ids"
 msgstr "يجب أن تكون company_ids قائمة غير فارغة بمعرّفات الشركات"
 
-#: field:sys.custom_field.name
-msgid ""
-"custom_ followed by lowercase letters, digits and underscores; set from the label when empty. It "
-"cannot change later."
-msgstr ""
-"custom_ متبوعة بأحرف إنجليزية صغيرة وأرقام وشرطات سفلية؛ يُعيَّن من التسمية إن تُرك فارغًا. لا "
-"يمكن تغييره لاحقًا."
-
 #: code:http/rest.py
 msgid "domain must be a JSON list"
 msgstr "يجب أن يكون النطاق قائمة JSON"
@@ -3805,6 +3849,16 @@ msgstr "محتوى RPC غير صالح: {exc}"
 msgid "invalid login request: {exc}"
 msgstr "طلب تسجيل دخول غير صالح: {exc}"
 
+#: code:orm/formulas.py
+#, python-brace-format
+msgid "it cannot read “{name}”, as a new record is empty at first."
+msgstr "لا يمكنها قراءة «{name}»، فالسجل الجديد يكون فارغًا في البداية."
+
+#: code:orm/custom_fields.py
+#, python-brace-format
+msgid "it gives {found}."
+msgstr "تعطي {found}."
+
 #: code:http/routing.py
 #, python-brace-format
 msgid "missing parameter(s): {missing}"
@@ -3872,6 +3926,10 @@ msgstr "يجب أن يكون المحتوى كائن JSON"
 #: code:http/rest.py
 msgid "the body must be a JSON object or a list of objects"
 msgstr "يجب أن يكون المحتوى كائن JSON أو قائمة كائنات"
+
+#: code:orm/formulas.py
+msgid "the current date and time (UTC)"
+msgstr "التاريخ والوقت الحاليان (UTC)"
 
 #: code:orm/formulas.py
 msgid "the current day"
@@ -4215,8 +4273,8 @@ msgid "“in” needs a list or a text on its right."
 msgstr "تحتاج «in» إلى قائمة أو نص بعدها."
 
 #: code:orm/custom_fields.py
-msgid "“today” changes every day: such a field is computed when it is read, not stored."
-msgstr "تتغير «today» كل يوم: يُحسب مثل هذا الحقل عند قراءته ولا يُحفظ."
+msgid "“today” and “now” change by themselves: such a field is computed when it is read, not stored."
+msgstr "«today» و«now» يتغيران من تلقاء نفسيهما: يُحسب مثل هذا الحقل عند قراءته ولا يُخزَّن."
 
 #: code:orm/custom_fields.py
 #, python-brace-format
@@ -4240,8 +4298,8 @@ msgstr "لا تصح «{op}» مع {a} و{b}."
 
 #: code:orm/custom_fields.py
 #, python-brace-format
-msgid "“{text}” is no default value for this kind of field."
-msgstr "«{text}» ليست قيمة افتراضية لهذا النوع من الحقول."
+msgid "“{text}” is no default value for this kind of field: {problem}"
+msgstr "«{text}» ليست قيمة افتراضية لهذا النوع من الحقول: {problem}"
 
 #: code:orm/formulas.py
 #, python-brace-format

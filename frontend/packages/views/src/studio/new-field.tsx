@@ -36,6 +36,15 @@ const LINKS = new Set(["many2one", "many2many", "one2many"]);
 const COMPUTED = kindsBut("html", "binary", "image", "many2many", "one2many", "related");
 const UNIQUE = kindsBut("text", "html", "monetary", "boolean", "binary", "image", "many2many", "one2many", "related");
 const DEFAULTS = kindsBut("html", "binary", "image", "many2one", "many2many", "one2many", "related");
+/** What may be written as the value of new records; texts are what the others are not. */
+const DEFAULT_HINTS: Record<string, string> = {
+  date: t("A date, or a formula: today, today + 30"),
+  datetime: t("A date and time, or a formula: now(), today + 1"),
+  boolean: t("yes or no"),
+  integer: t("A number, or a formula: year(today)"),
+  number: t("A number, or a formula: year(today)"),
+  monetary: t("A number, or a formula: year(today)"),
+};
 const RULED = kindsBut("one2many", "related");
 
 /** A new field, made at once: where it shows is saved with the rest. */
@@ -174,7 +183,7 @@ export function NewFieldDialog({ model, relations, onClose, onMade }: { model: s
             {!computed && RULED.has(kind) ? (
               <>
                 {DEFAULTS.has(kind) ? (
-                  <Labelled label={t("Value of new records")} hint={kind.startsWith("date") ? t("A date, or: today") : kind === "boolean" ? t("yes or no") : undefined}>
+                  <Labelled label={t("Value of new records")} hint={DEFAULT_HINTS[kind] ?? t("A text, or a formula after =")}>
                     <TextInput block value={initial} onChange={(event) => setInitial(event.target.value)} />
                   </Labelled>
                 ) : null}

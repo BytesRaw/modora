@@ -3,7 +3,7 @@
 
 import { t } from "@modora/i18n";
 import { type Action, actionOf, type ArchNode, call, type Fields, ScreenMemoryContext } from "@modora/core";
-import { evalAttr, evalFlag, type Scope } from "@modora/expr";
+import { evalAttr } from "@modora/expr";
 import type { LineParent, Row } from "@modora/fields";
 import { Button, Dialog, useConfirm, ViewSkeleton } from "@modora/ui";
 import { type FormEvent, useEffect, useState } from "react";
@@ -12,6 +12,7 @@ import { buttonQuestion } from "./buttons";
 import { useDeveloper } from "./developer";
 import { type Ctx, type FormViewProps, renderNode, StatButtons, statButtonsOf } from "./form";
 import { type LineRecord, useLineRecord } from "./line-record";
+import { missingFields, missingText } from "./record";
 import { useRunning } from "./running";
 import { RecordServicesProvider } from "./services";
 
@@ -39,28 +40,6 @@ export interface LineDialogProps {
   removable: boolean;
   onAnswer: (answer: LineAnswer) => void;
   onClose: () => void;
-}
-
-/** The fields a user has to fill in and has not, as the form shows them. */
-export function missingFields(arch: ArchNode, fields: Fields, values: Record<string, unknown>, scope: Scope): string[] {
-  const missing: string[] = [];
-  const walk = (node: ArchNode) => {
-    for (const child of node.children) {
-      if (evalFlag(child.attrs.invisible, scope)) continue;
-      if (child.tag !== "field") {
-        walk(child);
-        continue;
-      }
-      const name = child.attrs.name as string;
-      const info = fields[name];
-      if (!info || info.readonly || info.type === "boolean" || evalFlag(child.attrs.readonly, scope)) continue;
-      if (!info.required && !evalFlag(child.attrs.required, scope)) continue;
-      const value = values[name];
-      if (value === null || value === undefined || value === false || value === "" || (Array.isArray(value) && !value.length)) missing.push(name);
-    }
-  };
-  walk(arch);
-  return [...new Set(missing)];
 }
 
 export function LineDialog(props: LineDialogProps) {
@@ -129,7 +108,7 @@ function LineForm(props: LineDialogProps & { onName: (name: string) => void }) {
   const base: Ctx = { props: form, record, readonly, developer, runButton, running, waiting, missing: new Set(missing) };
   const stats = row.id ? statButtonsOf(arch) : undefined;
   const ctx: Ctx = { ...base, head: stats ? <div className="md-sheet-head"><StatButtons node={stats} ctx={base} /></div> : undefined };
-  const problem = record.error ?? notice ?? (missing.length ? t("To fill in: {string}.", { string: missing.map((field) => fields[field].string).join(", ") }) : null);
+  const problem = record.error ?? notice ?? (missing.length ? missingText(missing, arch, fields) : null);
   return (
     <form
       className="md-form md-form-embedded md-line-form"

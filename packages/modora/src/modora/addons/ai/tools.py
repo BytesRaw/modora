@@ -898,7 +898,10 @@ def builder_tools() -> list[AiTool]:
                     "required": {"type": "boolean"},
                     "readonly": {"type": "boolean"},
                     "unique": {"type": "boolean"},
-                    "default": {"type": "string", "description": "a value; today or now"},
+                    "default": {
+                        "type": "string",
+                        "description": "a value, or a formula: now(), today + 30",
+                    },
                     "help": {"type": "string"},
                 },
                 "model",

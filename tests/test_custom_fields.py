@@ -306,7 +306,9 @@ REFUSED = [
     ("note + 2", r"text\(…\)"),
     ("customer_id", "cannot hold"),
     ("amount_total > 'x'", "alike"),
-    ("today - date", "changes every day"),
+    ("today - date", "change by themselves"),
+    ("now() - create_date", "change by themselves"),
+    ("now(1)", "is written now"),
     ("__import__('os')", "function"),
     ("().__class__", "dot"),
     ("customer_id.name.upper()", "function"),
@@ -361,6 +363,14 @@ def test_a_live_formula_uses_today_and_is_not_filtered(env):
     env.flush_all()
     env.invalidate_all()
     assert "custom_age" not in (record.sudo().custom or {})
+
+
+def test_a_live_formula_uses_now(env):
+    define(env, ORDER, "Hours", "number", formula="(now() - date) * 24", live=True)
+    record = order(env, date=fields.Datetime.now() - timedelta(hours=5))
+    assert 5 <= record.custom_hours < 5.05
+    offered = env["sys.custom_field"].formula_help(ORDER, "no", 2)["items"]
+    assert "now" in [item["insert"] for item in offered]
 
 
 def test_formulas_compute_in_batches(env):

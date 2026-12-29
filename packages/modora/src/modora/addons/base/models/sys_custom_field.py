@@ -49,7 +49,10 @@ AT_ONCE = 1000
 BATCH = 5000
 """Records one job computes a formula for, before it queues the next."""
 
-_FIXED = ("model_id", "model", "name", "field_type", "relation", "inverse_name", "related")
+_FIXED = ("model_id", "model", "name", "field_type", "relation_id", "relation", "inverse_name",
+          "related")  # fmt: skip
+_LINKS = (("model_id", "model"), ("relation_id", "relation"))
+"""The links to a model, each with the field that keeps its technical name."""
 _PROGRESS = frozenset({"calculating", "calculation"})
 SETTINGS = (
     "string", "field_type", "help", "selection", "relation", "inverse_name", "related",
@@ -57,23 +60,12 @@ SETTINGS = (
     "group_ids",
 )  # fmt: skip
 """What people say about a new field, besides its model and its technical name."""
-_ENTERED = "field_type in ['related', 'one2many'] or formula"
+_ENTERED = "field_type in ['related', 'one2many'] or by_formula"
 
 
 def _is(*kinds: str) -> str:
     """The condition that the field is of none of ``kinds`` (for ``invisible``)."""
     return f"field_type not in [{', '.join(map(repr, sorted(kinds)))}]"
-
-
-def _relations(model: Any) -> list[tuple[str, str]]:
-    """The models a custom field may link to."""
-    registry = model.env.registry
-    found = sorted(
-        (name, cls._description or name)
-        for name, cls in registry.models.items()
-        if not cls._abstract and not cls._transient and not name.startswith(("sys.", "auth."))
-    )
-    return [*found, ("auth.user", "User")]
 
 
 class SysCustomField(models.Model):
@@ -92,15 +84,19 @@ class SysCustomField(models.Model):
     )  # fmt: skip
     string = fields.Char("Label", required=True)
     name = fields.Char(
-        "Technical name", help="custom_ followed by lowercase letters, digits and underscores; "
-        "set from the label when empty. It cannot change later.",
+        "Technical name", help="Lowercase letters, digits and underscores; custom_ is put before "
+        "it. Set from the label when empty. It cannot change later.",
     )  # fmt: skip
     field_type = fields.Selection(KINDS, string="Type", required=True, default="char")
     help = fields.Text("Tooltip")
     selection = fields.Text(
         "Options", help="Selection fields: one option per line, 'value: Label' or 'Label'."
     )
-    relation = fields.Selection(_relations, string="Linked model")
+    relation_id = fields.Many2one(
+        "sys.model", string="Linked model", ondelete="set null", index=True,
+        help="The records the field links to.",
+    )  # fmt: skip
+    relation = fields.Char("Linked model name", help="The technical name of the linked model.")
     inverse_name = fields.Char(
         "Linked by", help="The field of the linked model that points to these records."
     )
@@ -111,6 +107,11 @@ class SysCustomField(models.Model):
         "Currency", help="The field with the currency the amount is rounded to. Empty: the "
         "currency of the record, else that of the company.",
     )  # fmt: skip
+    by_formula = fields.Boolean(
+        "Computed by a formula", compute="_compute_by_formula", readonly=False,
+        help="The value is worked out from other fields, and nobody enters it.",
+    )  # fmt: skip
+    may_compute = fields.Boolean(compute="_compute_by_formula")
     formula = fields.Text(
         help="Computes the value, for example sum(line_ids.quantity) * 2. Such a field cannot be "
         "edited."
@@ -123,7 +124,9 @@ class SysCustomField(models.Model):
     readonly = fields.Boolean("Read-only", help="Shown, but not edited in forms and lists.")
     unique = fields.Boolean(help="Two records cannot have the same value.")
     default_value = fields.Char(
-        "Default", help="The value of new records; today and now for dates."
+        "Default",
+        help="The value of new records, such as 20, yes or 2026-12-31, or a formula: "
+        "today, now(), today + 30, add_months(today, 1). In a text, a formula begins with =.",
     )
     group_ids = fields.Many2many(
         "auth.group", relation="sys_custom_field_group_rel", column1="field_id",
@@ -156,22 +159,43 @@ class SysCustomField(models.Model):
     def _onchange_model(self) -> None:
         self.model = self.model_id.name
 
+    @api.onchange("relation_id")
+    def _onchange_relation(self) -> None:
+        self.relation = self.relation_id.name
+
     @api.private
     def _name_models(self, vals_list: list[dict[str, Any]]) -> None:
-        """Say in ``vals_list`` both the link to the model and its name, given one of them."""
-        models = self.env["sys.model"].sudo()
-        named = {str(vals["model"]) for vals in vals_list if vals.get("model")}
-        ids = {row.name: row.id for row in models.search([("name", "in", sorted(named))])}
+        """Say in ``vals_list`` both the links to the models and their names, given one of
+        the two."""
+        registry, models = self.env.registry, self.env["sys.model"].sudo()
         for vals in vals_list:
             if not vals.get("model_id") and not vals.get("model"):
                 vals["model_id"] = self.default_get(["model_id"]).get("model_id")
-            if vals.get("model_id"):
-                vals["model_id"] = getattr(vals["model_id"], "id", vals["model_id"])
-                vals["model"] = models.browse(vals["model_id"]).name
-            elif vals.get("model"):
-                vals["model_id"] = ids.get(vals["model"])
-            if vals.get("model") and not cf.takes_fields(self.env.registry, vals["model"]):
+        named = {str(vals[name]) for vals in vals_list for _link, name in _LINKS if vals.get(name)}
+        ids = {row.name: row.id for row in models.search([("name", "in", sorted(named))])}
+        for vals in vals_list:
+            for link, name in _LINKS:
+                if vals.get(link):
+                    vals[link] = getattr(vals[link], "id", vals[link])
+                    vals[name] = models.browse(vals[link]).name
+                elif vals.get(name):
+                    vals[link] = ids.get(vals[name])
+            if vals.get("model") and not cf.takes_fields(registry, vals["model"]):
                 raise UserError(_("New fields cannot be added to these records."))
+            if vals.get("relation") and not cf.takes_links(registry, vals["relation"]):
+                raise UserError(_("Custom fields cannot link to these records."))
+
+    @api.model
+    @api.private
+    def _linkable(self) -> list[list[str]]:
+        """``[[name, label]]`` of the models a field may link to, by label."""
+        registry = self.env.registry
+        terms = registry_catalog(registry, self.env.lang)
+        found = [
+            [name, terms.get(cls._description or "", cls._description or name)]
+            for name, cls in registry.models.items() if cf.takes_links(registry, name)
+        ]  # fmt: skip
+        return sorted(found, key=lambda row: row[1].lower())
 
     @api.private
     def _link_models(self) -> None:
@@ -179,10 +203,30 @@ class SysCustomField(models.Model):
         those of an uninstalled module are gone, and new ones when it is installed again."""
         self.flush_model()
         table, models = self._sa_table, self.env["sys.model"]._sa_table
-        found = sa.select(models.c.id).where(models.c.name == table.c.model).scalar_subquery()
-        changed = table.c.model_id.is_distinct_from(found)
-        self.env.cr.execute(sa.update(table).where(changed).values(model_id=found))
+        for link, name in _LINKS:
+            found = sa.select(models.c.id).where(models.c.name == table.c[name]).scalar_subquery()
+            changed = table.c[link].is_distinct_from(found)
+            self.env.cr.execute(sa.update(table).where(changed).values({link: found}))
         self.invalidate_model()
+
+    def _compute_by_formula(self) -> None:
+        """Whether the field has a formula, which people say before they write it (so it does
+        not depend on it), and whether it may have one: not when it holds what they entered."""
+        for row in self:
+            row.by_formula = bool(row.formula)
+            [id_] = row._ids
+            made = getattr(id_, "origin", id_)  # the field a form is open on
+            row.may_compute = not made or bool(row.formula or row.sudo().calculation)
+
+    @api.private
+    def _settle_formula(self, vals: dict[str, Any]) -> None:
+        """Take what people say about a formula out of ``vals``: without one, it goes."""
+        if "by_formula" not in vals:
+            return
+        if not vals.pop("by_formula"):
+            vals["formula"] = False
+        elif not str(vals.get("formula") or self.formula or "").strip():
+            raise ValidationError(_("Write the formula."))
 
     @api.depends("model", "name")
     def _compute_problem(self) -> None:
@@ -213,7 +257,7 @@ class SysCustomField(models.Model):
     # ------------------------------------------------------------ changes
     @api.private
     def _name_for(self, label: str) -> str:
-        """The technical name made from a label."""
+        """The technical name made from a label, or from a name without ``custom_``."""
         slug = re.sub(r"[^a-z0-9]+", "_", label.lower()).strip("_")
         if not slug[:1].isalpha():
             slug = f"field_{slug}".strip("_")  # a label in another script, or a number
@@ -225,6 +269,7 @@ class SysCustomField(models.Model):
         formula = bool(vals.get("formula")) and kind in cf.FORMULA_KINDS
         unused = {
             "selection": kind != "selection",
+            "relation_id": kind not in cf.RELATIONS,
             "relation": kind not in cf.RELATIONS,
             "inverse_name": kind != "one2many",
             "related": kind != "related",
@@ -242,8 +287,12 @@ class SysCustomField(models.Model):
 
     def create(self, vals_list: Any) -> Any:
         for vals in vals_list:
-            if not vals.get("name") and vals.get("string"):
-                vals["name"] = self._name_for(str(vals["string"]))
+            name = str(vals.get("name") or vals.get("string") or "").strip()
+            if name and not (vals.get("name") and name.startswith(cf.PREFIX)):
+                name = self._name_for(name)
+            if name:
+                vals["name"] = name
+            self._settle_formula(vals)
             self._clear_unused(vals, vals.get("field_type") or "char")
         self._name_models(vals_list)
         rows = super().create(vals_list)
@@ -255,6 +304,9 @@ class SysCustomField(models.Model):
     def write(self, vals: Any) -> bool:
         if _PROGRESS.issuperset(vals):  # the jobs tell how far they are
             return super().write(vals)
+        vals = dict(vals)
+        for row in self[:1]:
+            row._settle_formula(vals)
         fixed = [key for key in _FIXED if key in vals]
         for row in self:
             if any(
@@ -534,7 +586,8 @@ class SysCustomField(models.Model):
         if not source.strip():
             return found
         kind = str(options.get("field_type") or ("related" if options.get("path") else "char"))
-        name = str(options.get("name") or f"{cf.PREFIX}preview")
+        name = str(options.get("name") or "preview")
+        name = name if name.startswith(cf.PREFIX) else self._name_for(name)
         definition = cf.Definition(
             model=model, name=name, kind=kind, string=str(options.get("string") or name),
             formula=None if kind == "related" else source,
@@ -612,35 +665,45 @@ class SysCustomField(models.Model):
                                  domain="[('takes_custom_fields', '=', True)]"),
                         # of an uninstalled module: its name is all there is
                         ui.field("model", readonly=True, invisible="not id or model_id"),
-                        ui.field("string"), ui.field("field_type"),
-                        ui.field("relation", invisible=_is("many2one", "many2many", "one2many"),
-                                 required="field_type in ['many2one', 'many2many', 'one2many']"),
+                        ui.field("string"), ui.field("field_type", readonly="id"),
+                        ui.field("relation_id", readonly="id", options={"no_create": True},
+                                 invisible=f"{_is(*cf.RELATIONS)} or (id and not relation_id)",
+                                 required="field_type in ['many2one', 'many2many', 'one2many']",
+                                 domain="[('takes_links', '=', True)]"),
+                        ui.field("relation", readonly=True,
+                                 invisible=f"{_is(*cf.RELATIONS)} or not id or relation_id"),
                         ui.field("inverse_name", widget="model_field", invisible=_is("one2many"),
-                                 options={"use": "inverse"}, required="field_type == 'one2many'"),
+                                 options={"use": "inverse"}, readonly="id",
+                                 required="field_type == 'one2many'"),
                         ui.field("related", widget="formula", options={"path": True},
-                                 invisible=_is("related"), required="field_type == 'related'"),
+                                 invisible=_is("related"), readonly="id",
+                                 required="field_type == 'related'"),
                         ui.field("selection", invisible=_is("selection"),
                                  required="field_type == 'selection'",
                                  placeholder="high: High\nlow: Low"),
                         ui.field("currency_field", widget="model_field",
                                  invisible=_is("monetary"), options={"use": "currency"}),
+                        ui.field("may_compute", invisible=True),
+                        ui.field("by_formula",
+                                 invisible=f"{_is(*cf.FORMULA_KINDS)} or not may_compute"),
+                        ui.field("live", invisible="field_type != 'related' and not by_formula"),
                         name="main",
                     ),
                     ui.group(
-                        ui.field("name", placeholder="Set from the label"),
+                        ui.field("name", placeholder="Set from the label", readonly="id"),
                         ui.field("help"), ui.field("group_ids"), ui.field("sequence"),
                         name="options",
                     ),
                 ),
                 ui.group(
-                    ui.field("formula", widget="formula", invisible="field_type == 'related'",
+                    ui.field("formula", widget="formula", required="by_formula",
                              placeholder="sum(line_ids.quantity) * 2"),
-                    ui.field("live", invisible="not formula and field_type != 'related'"),
                     string="Formula", name="formula",
-                    invisible=_is("related", *cf.FORMULA_KINDS),
+                    invisible=f"not by_formula or {_is(*cf.FORMULA_KINDS)}",
                 ),
                 ui.group(
-                    ui.group(ui.field("default_value", invisible=_is(*cf.DEFAULT_KINDS)),
+                    ui.group(ui.field("default_value", invisible=_is(*cf.DEFAULT_KINDS),
+                                      placeholder="20, now() or today + 30"),
                              ui.field("required", invisible="field_type == 'boolean'"),
                              ui.field("readonly"), name="rules_values"),
                     ui.group(ui.field("unique", invisible=_is(*cf.UNIQUE_KINDS)),

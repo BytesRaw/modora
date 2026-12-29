@@ -413,7 +413,7 @@ function SettingsForm(props: FormViewProps) {
   };
   const { running, runButton } = useFormButtons(props, record, record.save, setNotice);
   if (record.loading && !Object.keys(record.values).length) return <ViewSkeleton kind="form" />;
-  const ctx: Ctx = { props, record, developer, runButton, running, waiting: busy || running !== null };
+  const ctx: Ctx = { props, record, developer, runButton, running, waiting: busy || running !== null, missing: new Set(record.missing) };
   const discard = (
     <Button variant="quiet" disabled={ctx.waiting} onClick={() => record.discard()}>
       {t("Discard")}
@@ -573,7 +573,7 @@ function RecordForm(props: FormViewProps) {
   // `edit=False` is about saved records: such a view may still be the one that creates them
   const readonly = !record.rights.write || (Boolean(record.id) && props.arch.attrs.edit === false);
   const hasSheet = props.arch.children.some((node) => node.tag === "sheet");
-  const ctx: Ctx = { props, record, readonly, developer, runButton, running, waiting, head: hasSheet ? head : undefined };
+  const ctx: Ctx = { props, record, readonly, developer, runButton, running, waiting, missing: new Set(record.missing), head: hasSheet ? head : undefined };
   // `create: false`: a page of buttons, nothing to save on its own
   const unsaved = !readonly && (record.id ? record.dirty : props.arch.attrs.create !== false);
   const discard = () => (record.id ? record.discard() : props.onBack?.());

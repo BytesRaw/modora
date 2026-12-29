@@ -146,8 +146,12 @@ msgid "A chart"
 msgstr "مخطط"
 
 #: client/packages/views/src/studio/new-field.tsx
-msgid "A date, or: today"
-msgstr "تاريخ، أو: today"
+msgid "A date and time, or a formula: now(), today + 1"
+msgstr "تاريخ ووقت، أو صيغة: now() أو today + 1"
+
+#: client/packages/views/src/studio/new-field.tsx
+msgid "A date, or a formula: today, today + 30"
+msgstr "تاريخ، أو صيغة: today أو today + 30"
 
 #: client/apps/web/src/menu-studio.tsx
 msgid "A new app. Choose a menu first to add one below it."
@@ -169,6 +173,10 @@ msgstr "إصدار جديد جاهز. احفظ ما تكتبه ثم حدّث."
 msgid "A notification says"
 msgstr "يقول التنبيه"
 
+#: client/packages/views/src/studio/new-field.tsx
+msgid "A number, or a formula: year(today)"
+msgstr "رقم، أو صيغة: year(today)"
+
 #: client/packages/views/src/studio/screen-studio.tsx
 msgid "A pivot table"
 msgstr "جدول محوري"
@@ -176,6 +184,10 @@ msgstr "جدول محوري"
 #: client/apps/web/src/discuss/cards.tsx
 msgid "A record you cannot open"
 msgstr "سجل لا يمكنك فتحه"
+
+#: client/packages/views/src/studio/new-field.tsx
+msgid "A text, or a formula after ="
+msgstr "نص، أو صيغة بعد علامة ="
 
 #: client/apps/web/src/discuss/details.tsx client/packages/views/src/studio/tiles.tsx
 msgid "About"
@@ -4416,7 +4428,7 @@ msgstr "العنوان"
 msgid "To"
 msgstr "إلى"
 
-#: client/packages/views/src/line.tsx
+#: client/packages/views/src/record.ts
 #, python-brace-format
 msgid "To fill in: {string}."
 msgstr "يجب ملء: {string}."

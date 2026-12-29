@@ -7,7 +7,7 @@ import { type Access, type ArchNode, call, type Fields, useSession, today } from
 import { evalFlag, type Scope } from "@modora/expr";
 import { normalize } from "@modora/fields";
 import { Button, CheckIcon, CloseIcon, Dialog, Select, useToast } from "@modora/ui";
-import { type KeyboardEvent, useEffect, useRef, useState } from "react";
+import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from "react";
 import { toWrite } from "./arch";
 import { Field } from "./field";
 import { useFormRecord } from "./record";
@@ -45,7 +45,9 @@ export function EditRow(props: {
   onDone: (next: boolean) => void;
 }) {
   const { model, columns, fields, models, editing, onSaved, onDone } = props;
-  const record = useFormRecord({ ...props, id: props.record?.id ?? null, initial: props.record ?? undefined });
+  // a column that is not shown cannot be filled in here
+  const shown = useMemo<ArchNode>(() => ({ tag: "list", attrs: {}, children: columns }), [columns]);
+  const record = useFormRecord({ ...props, shown, id: props.record?.id ?? null, initial: props.record ?? undefined });
   const toast = useToast();
   const row = useRef<HTMLTableRowElement>(null);
   const touched = useRef(false);

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 /** PLAN P11.10: an administrator adds a field to contacts in Settings, then filters and groups by it. */
 import { expect, test } from "@playwright/test";
+import { rpc } from "./rpc";
 
 test("a custom field is added, filled, searched and grouped without a restart", async ({ page }) => {
   page.on("pageerror", (error) => {
@@ -26,8 +27,21 @@ test("a custom field is added, filled, searched and grouped without a restart", 
   await offered.first().click();
   await expect(model).toHaveValue("Contact");
   await page.getByRole("textbox", { name: "Label" }).fill("Loyalty tier");
+  // a formula shows once the field is to have one, and never for a field people fill in
+  const formula = page.getByRole("combobox", { name: "Formula" });
+  const computed = page.getByLabel("Computed by a formula");
+  await expect(formula).toBeHidden();
+  await computed.click();
+  await expect(formula).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "Default" })).toBeHidden();
+  await computed.click();
+  await expect(formula).toBeHidden();
+  await page.getByRole("textbox", { name: "Technical name" }).fill("loyalty_tier");
   await page.getByRole("button", { name: "Save" }).click();
-  await expect(page.getByRole("textbox", { name: "Technical name" })).toHaveValue("custom_loyalty_tier");
+  // the prefix is put before it, and what cannot change is not offered for it
+  await expect(page.locator("#f-name")).toHaveText("custom_loyalty_tier");
+  await expect(computed).toBeHidden();
+  await expect(page.getByLabel("Type")).toBeHidden();
   await page.getByRole("button", { name: "Contact", exact: true }).click();
   const about = page.getByRole("dialog", { name: "Contact" });
   await expect(about.getByText("contact.contact", { exact: true }).first()).toBeVisible();
@@ -75,4 +89,56 @@ test("a custom field is added, filled, searched and grouped without a restart", 
   await page.locator(".md-switcher").getByRole("radio", { name: "List" }).click();
   await expect(rows.first()).toBeVisible();
   await expect(page.locator("thead")).not.toContainText("Loyalty tier");
+});
+
+test("a required field is asked for, also on records made before it, and a default may be a formula", async ({ page }) => {
+  await page.goto("/web");
+  await page.getByLabel("Login").fill("admin");
+  await page.getByLabel("Password").fill("admin");
+  await page.getByRole("button", { name: "Log in" }).click();
+  await expect(page.locator(".md-navbar")).toBeVisible();
+  const made = await rpc(page.request, "contact.contact", "create", [{ name: "Before Bea" }]);
+  const person: number = Array.isArray(made) ? made[0] : made;
+  try {
+    // a link, whose model is searched for, and a moment that starts as now
+    await page.goto("/web/custom-fields");
+    await page.getByRole("button", { name: "New", exact: true }).click();
+    await page.getByRole("combobox", { name: "Model" }).fill("contact.con");
+    await page.getByRole("option", { name: "Contact", exact: true }).click();
+    await page.getByRole("textbox", { name: "Label" }).fill("Sure manager");
+    await page.getByLabel("Type").selectOption("many2one");
+    await page.getByRole("combobox", { name: "Linked model" }).fill("auth.us");
+    await page.getByRole("option", { name: "User", exact: true }).click();
+    await page.getByLabel("Required").click();
+    await page.getByRole("button", { name: "Save" }).click();
+    await expect(page.locator("#f-name")).toHaveText("custom_sure_manager");
+    await expect(page.getByRole("button", { name: "User", exact: true })).toBeVisible();
+    const field = { model: "contact.contact", required: true };
+    await rpc(page.request, "sys.custom_field", "create", [{ ...field, string: "Sure tier", field_type: "selection", selection: "gold: Gold" }]);
+    await rpc(page.request, "sys.custom_field", "create", [{ ...field, string: "Sure moment", field_type: "datetime", default_value: "now()" }]);
+
+    await page.goto(`/web/contacts/${person}`);
+    const alert = page.locator("form.md-form").getByRole("alert");
+    const save = page.getByRole("button", { name: "Save" });
+    await page.getByRole("textbox", { name: "Job position" }).fill("Baker");
+    await page.keyboard.press("Tab");
+    await save.click();
+    await expect(alert).toHaveText("To fill in: Sure manager, Sure tier, Sure moment.");
+    await page.getByLabel("Sure tier").selectOption("gold");
+    await expect(alert).toHaveText("To fill in: Sure manager, Sure moment.");
+    const [kept] = await rpc(page.request, "contact.contact", "read", [["function"]], [person]);
+    expect(kept.function).toBeFalsy(); // it was not saved
+    await page.getByRole("button", { name: "Discard" }).click();
+    await expect(alert).toBeHidden();
+
+    // a new record is asked for the same, but the moment is there
+    await page.goto("/web/contacts/new");
+    await page.getByRole("textbox", { name: "Name", exact: true }).fill("After Abe");
+    await save.click();
+    await expect(alert).toHaveText("To fill in: Sure manager, Sure tier.");
+  } finally {
+    const rows = await rpc(page.request, "sys.custom_field", "search_read", [[["string", "=like", "Sure %"]], ["id"]]);
+    if (rows.length) await rpc(page.request, "sys.custom_field", "unlink", [], rows.map((row: { id: number }) => row.id));
+    await rpc(page.request, "contact.contact", "unlink", [], [person]);
+  }
 });

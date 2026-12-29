@@ -156,6 +156,7 @@ export function useLineRecord(options: {
     dirty: edited.size > 0,
     loading,
     error,
+    missing: [], // its form says it
     scope,
     spec,
     rights: { write: true, unlink: true },

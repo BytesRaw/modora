@@ -108,30 +108,36 @@ class Formula:
     depends: tuple[str, ...]
     """The paths it reads, for the triggers of the registry."""
     today: bool
-    """It reads the current day, so its result changes without any record changing."""
+    """It reads the current day or time, so its result changes without any record changing."""
     value: Value
     path: tuple[str, ...] | None
     """The names of the path, when the formula is only that."""
 
     def evaluate(self, records: BaseModel) -> list[Any]:
         """The result for each of ``records`` (``None``: none)."""
-        value, results = self.value, []
-        for record in records:
-            try:
-                result = value(record, {})
-            except (_Null, OverflowError):
-                result = None
-            if isinstance(result, float):
-                result = round(result, 9) if math.isfinite(result) else None
-            results.append(result)
-        return results
+        return [self.result(record) for record in records]
+
+    def result(self, record: BaseModel) -> Any:
+        """The result for ``record``; one compiled ``alone`` takes any records, also none."""
+        try:
+            result = self.value(record, {})
+        except (_Null, OverflowError):
+            return None
+        if isinstance(result, float):
+            return round(result, 9) if math.isfinite(result) else None
+        return result
 
 
 def compile_formula(
-    source: str, model: str, fields_of: Callable[[str], Mapping[str, Field[Any]]]
+    source: str,
+    model: str,
+    fields_of: Callable[[str], Mapping[str, Field[Any]]],
+    *,
+    alone: bool = False,
 ) -> Formula:
     """Check ``source`` on ``model`` and compile it. ``fields_of(model)`` gives the fields of a
-    model. Raises :class:`FormulaError`."""
+    model. ``alone``: there is no record to read, as for a default value. Raises
+    :class:`FormulaError`."""
     text = " ".join((source or "").split())
     if not text:
         raise FormulaError(_("The formula is empty."))
@@ -139,7 +145,7 @@ def compile_formula(
         raise FormulaError(_("The formula is too long."))
     try:
         tree = _FormulaParser(text).node(ast.parse(text, mode="eval").body)
-        compiler = _Compiler(model, fields_of)
+        compiler = _Compiler(model, fields_of, alone)
         kind, value = compiler.compile(tree, {})
     except SyntaxError as error:
         raise FormulaError(
@@ -242,9 +248,15 @@ def _plain(number: float) -> str:
 class _Compiler:
     """Turns a tree into closures, checking names and kinds against the models."""
 
-    def __init__(self, model: str, fields_of: Callable[[str], Mapping[str, Field[Any]]]) -> None:
+    def __init__(
+        self,
+        model: str,
+        fields_of: Callable[[str], Mapping[str, Field[Any]]],
+        alone: bool = False,
+    ) -> None:
         self.model = model
         self.fields_of = fields_of
+        self.alone = alone
         self.depends: dict[str, None] = {}
         self.today = False
 
@@ -323,13 +335,14 @@ class _Compiler:
             start = lambda r, n: n[first]  # noqa: E731
             if not rest:
                 return Kind("record", model), start
-        elif first == "today" and "today" not in self.fields_of(self.model):
+        elif first in _MOMENTS and (self.alone or first not in self.fields_of(self.model)):
             if len(parts) > 1:
-                raise FormulaError(_("“{name}” has no fields.", name="today"))
-            self.today = True
-            from modora.orm.fields import Date
-
-            return DATE, lambda r, n: Date.today(r)
+                raise FormulaError(_("“{name}” has no fields.", name=first))
+            return self._moment_of(first)
+        elif self.alone:
+            raise FormulaError(
+                _("it cannot read “{name}”, as a new record is empty at first.", name=first)
+            )
         else:
             model, prefix = self.model, ""
             start = lambda r, n: r  # noqa: E731
@@ -348,6 +361,15 @@ class _Compiler:
         if several:
             return Kind("list", item=kind.item or kind), lambda r, n: read(start(r, n))
         return kind, lambda r, n: read(start(r, n))
+
+    def _moment_of(self, name: str) -> tuple[Kind, Value]:
+        """``today`` (where the user is) or ``now`` (in UTC, as times are kept)."""
+        from modora.orm.fields import Date, Datetime
+
+        self.today = True
+        if name == "today":
+            return DATE, lambda r, n: Date.today(r)
+        return DATETIME, lambda r, n: Datetime.now(r)
 
     def _for(self, tree: Mapping[str, Any], names: Mapping[str, Any]) -> tuple[Kind, Value]:
         if names:
@@ -502,6 +524,10 @@ class _Compiler:
 
     # ------------------------------------------------------------ functions
     def _call(self, name: str, args: Any, names: Any) -> tuple[Kind, Value]:
+        if name in _MOMENTS:  # today() is today
+            if args:
+                raise FormulaError(_("{name}(…) is written {usage}.", name=name, usage=name))
+            return self._moment_of(name)
         maker = _FUNCTIONS.get(name)
         if maker is None:
             raise FormulaError(_("There is no function “{name}”.", name=name))
@@ -512,6 +538,9 @@ class _Compiler:
                 _("{name}(…) is written {usage}.", name=name, usage=FUNCTIONS[name][0])
             )
         return make(self, name, parts)
+
+
+_MOMENTS = {"today": _lt("the current day"), "now": _lt("the current date and time (UTC)")}
 
 
 def _reader(links: list[str], several: bool, kind: Kind) -> Callable[[Any], Any]:
@@ -949,18 +978,11 @@ def suggest(
             for name in loops
             if (found := rank(name)) is not None
         ]
-        if (found := rank("today")) is not None:
-            items.append(
-                (
-                    found + 2,
-                    {
-                        "insert": "today",
-                        "label": "today",
-                        "detail": _("the current day"),
-                        "kind": "name",
-                    },
-                )
-            )
+        items += [
+            (found + 2, {"insert": name, "label": name, "detail": str(what), "kind": "name"})
+            for name, what in _MOMENTS.items()
+            if (found := rank(name)) is not None
+        ]
         for name, (usage, what) in FUNCTIONS.items():
             if (found := rank(name)) is not None:
                 items.append(

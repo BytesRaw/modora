@@ -23,6 +23,8 @@ export interface FieldInfo {
   searchable?: boolean;
   sortable: boolean;
   groupable: boolean;
+  /** Made in the client (`sys.custom_field`). */
+  custom?: boolean;
   /** Changing it in a form may change other fields (the form calls `onchange`). */
   on_change?: boolean;
   relation?: string;

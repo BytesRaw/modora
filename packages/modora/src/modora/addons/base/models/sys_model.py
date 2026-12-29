@@ -47,6 +47,10 @@ class SysModel(models.Model):
     )  # fmt: skip
     takes_custom_fields = fields.Boolean(compute="_compute_related", groups=ADMIN,
                                          search="_search_takes_custom_fields")  # fmt: skip
+    takes_links = fields.Boolean(
+        compute="_compute_takes_links", groups=ADMIN, search="_search_takes_links",
+        help="Custom fields can link to its records.",
+    )  # fmt: skip
     view_ids = fields.Many2many("sys.view", string="Views", compute="_compute_related",
                                 groups=ADMIN)  # fmt: skip
     access_ids = fields.Many2many("sys.access", string="Access rules", compute="_compute_related",
@@ -90,6 +94,16 @@ class SysModel(models.Model):
     def _search_takes_custom_fields(self, operator: str, value: Any) -> list[Any]:
         registry = self.env.registry
         names = [name for name in registry.models if cf.takes_fields(registry, name)]
+        return [("name", "in" if (operator == "=") == bool(value) else "not in", names)]
+
+    @api.depends("name")
+    def _compute_takes_links(self) -> None:
+        for row in self:
+            row.takes_links = cf.takes_links(self.env.registry, row.name)
+
+    def _search_takes_links(self, operator: str, value: Any) -> list[Any]:
+        registry = self.env.registry
+        names = [name for name in registry.models if cf.takes_links(registry, name)]
         return [("name", "in" if (operator == "=") == bool(value) else "not in", names)]
 
     # ------------------------------------------------------------ names

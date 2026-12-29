@@ -49,7 +49,7 @@ everybody: in forms, lists, filters, groups, totals, import and export, rules an
 ### Formulas
 
 Text, number, amount, yes/no, selection, date, contact detail and link fields can be **computed**.
-Write the formula where the field is made: names are completed while you type (<kbd>Ctrl</kbd>+<kbd>Space</kbd>
+Switch on *Computed by a formula* where the field is made, and write it there: names are completed while you type (<kbd>Ctrl</kbd>+<kbd>Space</kbd>
 shows them all), by their label or their technical name, and below stands the result for a real
 record, or what is wrong.
 
@@ -80,7 +80,7 @@ date + 14
 The result changes while a form is edited, and whenever something it reads changes: a line, the
 customer, another formula. It is **stored**, so it can be filtered, grouped and added up; for a
 table of more than 1,000 records it is computed in the background, and the field says *Being
-computed* until that is done. For *today* choose **Compute when read**: always right, but not for
+computed* until that is done. For `today` and `now` choose **Compute when read**: always right, but not for
 filters and groups. Formulas that need each other are refused, with the way they go in a circle.
 
 A formula is not Python: it can only read, and only what you may read yourself, because everybody
@@ -88,11 +88,13 @@ who sees the field sees its result.
 
 ### Rules of a field
 
-- **Required**: people cannot save a record without it. Imports, rules and other work of the server
-  that do not know it go on.
+- **Required**: people cannot save a record without it. A record from before is asked for it the next
+  time its form is saved. Rules and other work of the server that do not know it go on.
 - **Read-only**: shown, not edited in forms and lists.
 - **Unique**: no two records have the same value; a copy of a record leaves it empty.
-- **Default**: the value of new records; for dates also `today` and `now`.
+- **Default**: the value of new records: `20`, `yes`, `2026-12-31`, or a formula that needs no
+  record, such as `today`, `now()`, `today + 30`, `now() + 1/24` (in an hour) or
+  `add_months(today, 1)`. In a text a formula begins with `=`: `= 'Y' + text(year(today))`.
 - **Visible to**: only these groups see the field, find by it, or change it.
 
 Kind, technical name and what a field links to stay as they were made. Deleting a field deletes its
