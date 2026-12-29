@@ -305,7 +305,7 @@ Common parameters: `string`, `help`, `required`, `readonly`, `index`, `default`,
 
 **Multi-company fields.** `per_company=True` (stored, not computed, not required, not indexed; scalar or Many2one) keeps one value per company in a JSON column, `{"<company id>": value}`, read with the row in the same query. Records read and write the value of `env.company` (writing an empty value removes that company's value); domains, `ORDER BY` and `read_group` extract it (`col->>'<id>'`, typed). A per-company Many2one has no foreign key, so a deleted target is not cleared. Making an existing field per-company moves its values under the main company (lowest id) at schema sync. `Many2one(same_company=True)` is a constraint run by `create` and `write` in batch: the linked record's `company_id` must be empty or the record's `company_id` (on a per-company field, `env.company`), else `ValidationError`. A browser session chooses its companies with `POST /web/session/companies` (kept in `sys.session.context`, dropped when the user loses one of them); the client's top-bar switcher sets the current company and the ones shown too, and sends them as `allowed_company_ids`.
 
-**Custom fields** (P11.10). A model with `_custom_fields = True` gets a `custom` JSON column (`jsonb` / JSON `TEXT`); `sys.custom_field` rows define typed fields on it (`char`, `number` (float), `date`, `boolean`, `selection`, `many2one`) named `custom_<slug>`. Each becomes a `Field` with `custom=True`: not stored as a column of its own but computed from and inverted into `custom` (one `UPDATE` per distinct resulting JSON), not prefetched by default, and handled by domains, `ORDER BY`, `read_group`, `fields_get` (`store`/`sortable`/`groupable` true, `custom: true`), import and export like a stored field through the typed SQL expression `custom->>'<name>'` cast to its type (`modora.orm.custom_fields.sql_value`); a custom many2one has no foreign key and drops deleted targets on read. *Indexed* fields get an expression index of that same expression on PostgreSQL (`<table>__<name>_cindex`); SQLite has none. Adding, changing or removing one needs no DDL on the table and no registry rebuild: `modora.orm.custom_fields.install()` patches the classes' `_fields`, triggers and the registry's definitions in place (copy and swap under the registry lock) and drops the cached views; other processes follow a stamp (`sys_registry_signal` row 5, bumped at commit) checked at request start, job start and loader builds. Removing a field strips its key from every row in one statement. Views show the fields where they place `ui.custom_fields()` (form: fields; list: optional columns; search: fields for text, selection and many2one plus a group-by each); `base` lists them in Settings › Technical › Custom fields.
+**Custom fields** (P11.10, P26). A model with `_custom_fields = True` gets a `custom` JSON column (`jsonb` / JSON `TEXT`); `sys.custom_field` rows define typed fields named `custom_<slug>` on it (kinds, formulas and rules: §6.7). Each becomes a `Field` with `custom=True`. Those whose value is a key of the column (`keyed=True`) have no column of their own: they are computed from `custom` and written back into it (one `UPDATE` per batch), and domains, `ORDER BY`, `read_group`, `fields_get`, import and export treat them like stored fields through the typed SQL expression `custom->>'<name>'` (`modora.orm.custom_fields.sql_value`). *Indexed* fields get an expression index of that same expression on PostgreSQL (`<table>__<name>_cindex`). Adding, changing or removing one needs no DDL on the table and no registry rebuild: `modora.orm.custom_fields.install()` patches the classes' `_fields` and the registry's maps in place (copy and swap under the registry lock, from the maps without custom fields; fields that did not change stay the same objects) and drops the cached views; other processes follow a stamp (`sys_registry_signal` row 5, bumped at commit) checked at request start, job start and loader builds. Removing a field strips its key from every row in one statement. Views show the fields where they place `ui.custom_fields()` (form: fields; list: optional columns, amounts added up; search: fields for text, selection and links plus a group-by each); `base` lists them in Settings › Technical › Custom fields.
 
 **Search index** (P13.8). `_search_fields = ("name", "email", …)` names the stored text columns a record is found by, by any part of them. The database keeps the index, so it follows every flush and also SQL writes: on PostgreSQL a GIN index with `pg_trgm` over the columns joined with spaces, on SQLite an FTS5 table (`trigram` tokenizer) filled by triggers. `sync_schema` creates it, changes it with the declaration and drops it. The `Matches(words)` domain node compiles to it, so record rules and the active filter apply as in any search; words shorter than three letters only narrow. On PostgreSQL the index also serves every `like` and `ilike` filter on one of these fields (`name_search`, a relation searched by name, a custom filter): the condition on the joined text is added to the one on the column, which it follows from, so the result is the same. Without the right to create the extension, the same search reads the table. `sys.search.find` asks for 100 matches without an order and ranks those: names and values that start with the first word first.
 
@@ -786,6 +786,52 @@ The built-in `studio` addon (P18.5) lets people of the group *Customize screens*
 - **Other processes** learn of changed views from a stamp (`sys_registry_signal` row 7), read with the others at the start of each request.
 
 ---
+
+### 6.7 Fields made in the client
+A row of `sys.custom_field` is a field of a model, made without a module, DDL on the table or a new registry (P11.10, P26). §4.6 says how values are kept; this section says what a definition may hold.
+
+**Kinds and where their values are.**
+
+| Kind (`field_type`) | Field | Value |
+|---|---|---|
+| `char`, `email`, `phone`, `url` | `Char`, shown with the widget of that name | key of `custom` |
+| `text`, `html` | `Text`, `Html` | key |
+| `integer`, `number`, `monetary` | `Integer`, `Float`, `Monetary` | key (a JSON number) |
+| `boolean`, `selection`, `date`, `datetime` | the same | key (dates as ISO text, times in UTC) |
+| `many2one` | `Many2one` | key: the id |
+| `many2many` | `Many2many` | key: a list of ids, no relation table |
+| `binary`, `image` | `Binary(attachment=True)` | `sys.attachment`, as for any file field |
+| `one2many` | `One2many` | none: the records whose link `inverse_name` (a module's or a custom one) points here |
+| `related` | the kind of the field at the end of `related` (`customer_id.country_id`) | a formula that is only a path; files and lists of a linked record are read live |
+
+- **`Field.keyed`** says that a value is a key of `custom`: such a field is searched, sorted, grouped and added up in SQL. `Field.custom` only says that the field was made in the client. Links in keys have no foreign key, so a deleted target is left out when read, and a merge of records moves them.
+- **`custom` itself is private.** Its keys may belong to fields only some groups see, so the column is never read, written or described over an API; the fields are.
+- **`Field.widget`** is the widget a view uses when its node names none (`email`, `image`).
+- **Amounts** are rounded to the currency of `currency_field` (a link to `locale.currency`, by default `currency_id`), else to that of the company.
+
+**Formulas** (P26.2, `modora.orm.formulas`). A field with a `formula` is computed and never written. The syntax is that of §6.5, read by the same parser, with more to say:
+- **paths** through links: `customer_id.country_id.code`. Through lists they give all values: `line_ids.quantity`;
+- **lines**: `sum(line.quantity * line.price for line in line_ids if line.quantity > 0)`, one `for` over a list of records;
+- **functions**: `sum avg min max count any all`, `round abs floor ceil`, `text upper lower join`, `date year month day weekday add_months`, `len`. A date plus or minus a number is a date, and the difference of two is a number of days.
+
+Formulas have **types**. They are checked against the models when saved, so a mistake is a message at the field and not an empty column: an unknown name, a text times a number, a result the field cannot hold. Values follow §6.5 (an operation on an empty date, or a division by zero, gives an empty result), except that an empty text adds nothing to another. The server alone evaluates them, for forms being edited too (`onchange`), so there is one result. They become Python closures; nothing is passed to `eval`, and no name leads out of the record's fields. They read as superuser, like any stored computed field: a formula shows what its author chose to show.
+
+- **What it depends on** is read from its paths and becomes triggers of the registry like `@api.depends`: a change of a line, a customer or another formula marks the records it concerns.
+- **Stored** (the default): the result is a key of `custom`, so it filters, sorts, groups and adds up. The flush merges the results of a batch into the column. `today` is refused, since nothing would change the stored value tomorrow. **Live**: computed when read, may use `today`, cannot be filtered or grouped.
+- **Recompute.** A new or changed stored formula is computed at once for up to 1,000 records, else by jobs of 5,000 records, each queueing the next, so that no transaction is long. `calculating` tells that it is not finished.
+- **Circles** are refused with their path (`Total → Margin → Total`), through links and lines too.
+
+**Rules of a field** (P26.3).
+- *Required* is checked when people write (forms, import, APIs), not when the server does for itself (an email that becomes a contact must not be lost for a field someone added). Records from before are asked for the value the next time their form is saved.
+- *Unique* is a unique expression index on both databases; it is refused while values are there twice, with those values. Copies leave the field empty.
+- *Read-only* fields show their value and default. *Default* is a value of the field's kind, or `today`/`now`. *Groups* are those of `groups=`; a group without an external id is written `#<id>`.
+- What cannot change later: the model, the name, the kind and the target. A field that a formula or a list reads cannot be deleted.
+
+**After an upgrade** each definition is checked again against the models as they are. One that no longer fits (a field its formula reads is gone) keeps its values, read-only, and says why in Settings (`problem`); nothing fails to load.
+
+**Models.** `_custom_fields = True` is set on every model of the business apps that people fill in, lines included; a test holds the list of the others with the reason.
+
+**Left out**: formulas in the browser, formulas over more than one list at a time, indexes for lists of links, and defaults that are records (users set those from the form).
 
 ## 7. Data records
 
