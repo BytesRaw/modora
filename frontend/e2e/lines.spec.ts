@@ -236,6 +236,8 @@ test("a card is moved with the mouse, and opened with the keyboard", async ({ pa
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/line-board.png` });
   await page.mouse.up();
   await expect(lines.getByRole("article", { name: "Line 3: A" })).toBeVisible();
+  // the focus follows the card a frame later, and would leave the one focused before that
+  await expect(lines.getByRole("button", { name: "Move line 3" })).toBeFocused();
   await lines.getByRole("article", { name: "Line 1: B" }).focus();
   await page.keyboard.press("Enter");
   await expect(page.getByRole("dialog").getByLabel("Product")).toHaveValue("B");
