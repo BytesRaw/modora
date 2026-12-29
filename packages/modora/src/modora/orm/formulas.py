@@ -223,6 +223,10 @@ def _moment(value: Any) -> datetime:
     return value if isinstance(value, datetime) else datetime(value.year, value.month, value.day)
 
 
+def _day(value: Any) -> date:
+    return value.date() if isinstance(value, datetime) else value
+
+
 def _is_empty(value: Any) -> bool:
     """Whether there is no value: numbers and yes/no always have one."""
     return value is None or (not isinstance(value, bool | int | float) and not value)
@@ -553,10 +557,12 @@ def _shift(moment: Any, days: Any, sign: int) -> Any:
 
 
 def _between(a: Any, b: Any) -> Any:
+    """The days from ``b`` to ``a``: with a part of a day between two moments, whole ones when
+    either is a day (which has no hour to count from)."""
     _numbers(a, b)
-    if type(a) is date and type(b) is date:
-        return (a - b).days
-    return (_moment(a) - _moment(b)).total_seconds() / 86400
+    if isinstance(a, datetime) and isinstance(b, datetime):
+        return (a - b).total_seconds() / 86400
+    return (_day(a) - _day(b)).days
 
 
 def _divide(a: float, b: float) -> float:
@@ -761,8 +767,7 @@ def _make_date(compiler: _Compiler, name: str, parts: list[Part]) -> Part:
             )
 
         def day(r: Any, n: Mapping[str, Any]) -> Any:
-            found = value(r, n)
-            return found.date() if isinstance(found, datetime) else found
+            return _day(value(r, n))
 
         return DATE, day
     numbers = [compiler._expect(part, NUMBER, "date(…)") for part in parts]

@@ -22,7 +22,10 @@ test("an error of the browser is found in Settings, and put aside", async ({ pag
     await new Promise((done) => setTimeout(done, 1_500));
     await route.continue();
   });
+  // the page is loaded before the client runs, which waits for its language
+  const started = page.waitForRequest("**/web/session/info");
   await page.goto("/web/contacts");
+  await started;
   await page.evaluate((text) => {
     setTimeout(() => {
       throw new Error(text);

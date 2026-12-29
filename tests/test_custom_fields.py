@@ -11,7 +11,7 @@ import pytest
 import sqlalchemy as sa
 
 from modora.exceptions import AccessError, UserError, ValidationError
-from modora.orm import Environment
+from modora.orm import Environment, fields
 from modora.orm import custom_fields as cf
 from modora.tests import assert_query_count, run_jobs
 
@@ -279,6 +279,10 @@ FORMULAS = [
     ("date", "add_months(date(2026, 1, 31), 1)", date(2026, 2, 28)),
     ("date", "date(date) + 7", date(2026, 5, 13)),
     ("number", "date(date) - date(2026, 5, 1)", 5),
+    # days between a day and a moment are whole ones, whatever the hour
+    ("number", "date(2026, 5, 10) - date", 4),
+    ("number", "date - date(2026, 5, 1)", 5),
+    ("number", "(date + 1.5) - date", 1.5),
     ("number", "year(date) * 100 + month(date) + weekday(date) / 10", 202605.3),
     ("datetime", "date + 0.5", datetime(2026, 5, 6, 20, 0)),
     ("date", "customer_id.country_id.create_date + 1 if customer_id.country_id else None", None),
@@ -342,8 +346,9 @@ def test_circles_are_refused_with_their_path(env):
 
 def test_a_live_formula_uses_today_and_is_not_filtered(env):
     define(env, ORDER, "Age", "integer", formula="today - date", live=True)
-    record = order(env, date=datetime.now() - timedelta(days=3, hours=1))
-    assert record.custom_age in (3, 4)
+    day = fields.Date.today(env) - timedelta(days=3)
+    record = order(env, date=datetime(day.year, day.month, day.day, 23, 0))
+    assert record.custom_age == 3  # at any hour of today
     assert "custom_age" not in (record.sudo().custom or {})
     shown = record.fields_get(["custom_age"])["custom_age"]
     assert not (shown["store"] or shown["sortable"] or shown["groupable"] or shown["searchable"])
