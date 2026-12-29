@@ -1,0 +1,47 @@
+name: Service on macOS
+
+# `modora service` with launchd (P25.4), apart from CI: GitHub has few Macs, and a job that gets
+# none within a quarter of an hour is cancelled, which would fail a commit that has nothing to
+# do with it. Linux and Windows are in CI.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "packages/modora/src/modora/service/**"
+      - "packages/modora/src/modora/cli/**"
+      - "tools/service_check.py"
+      - ".github/workflows/service-macos.yml"
+  schedule:
+    - cron: "17 3 * * 1"
+  workflow_dispatch:
+
+concurrency:
+  group: service-macos-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  service:
+    name: modora service (macos-latest)
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.0
+      - uses: pnpm/action-setup@v6
+        with:
+          package_json_file: frontend/package.json
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile && pnpm build
+        working-directory: frontend
+      - run: uv build --package modora --wheel -o wheel
+      # an environment every account may read, with a Python outside of home folders
+      - name: install, end, restart and remove the services
+        run: |
+          sudo env PATH="$PATH" UV_PYTHON_INSTALL_DIR=/opt/python uv venv --managed-python --python 3.14 /opt/modora
+          sudo env PATH="$PATH" VIRTUAL_ENV=/opt/modora uv pip install wheel/*.whl
+          sudo env GITHUB_ACTIONS=true /opt/modora/bin/python tools/service_check.py /opt/modora-check

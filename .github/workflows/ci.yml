@@ -238,7 +238,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        os: [ubuntu-latest, windows-latest] # macOS: service-macos.yml
     steps:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v10.4.0
@@ -248,7 +248,7 @@ jobs:
           path: packages/modora/src/modora/addons/web/static/dist
       - run: uv build --package modora --wheel -o wheel
       # an environment every account may read, with a Python outside of home folders
-      - name: install, end, restart and remove the services (Linux, macOS)
+      - name: install, end, restart and remove the services (Linux)
         if: runner.os != 'Windows'
         run: |
           sudo env PATH="$PATH" UV_PYTHON_INSTALL_DIR=/opt/python uv venv --managed-python --python 3.14 /opt/modora
