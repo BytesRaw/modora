@@ -34,10 +34,6 @@ msgid "A module named {value} is installed here. Choose another name."
 msgstr "توجد هنا وحدة مثبّتة باسم {value}. اختر اسمًا آخر."
 
 #: code:models/customization.py
-msgid "A new field needs a label."
-msgstr "يحتاج الحقل الجديد إلى تسمية."
-
-#: code:models/customization.py
 msgid "A view has one customization."
 msgstr "للعرض تخصيص واحد."
 
@@ -158,10 +154,6 @@ msgstr "النموذج"
 #: field:studio.export.title
 msgid "Name"
 msgstr "الاسم"
-
-#: code:models/customization.py
-msgid "New fields cannot be added to these records."
-msgstr "لا يمكن إضافة حقول جديدة إلى هذه السجلات."
 
 #: field:studio.customization.generated
 msgid "No module defines the view: it was made from the model's fields to change it."

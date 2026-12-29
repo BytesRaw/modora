@@ -205,3 +205,18 @@ def test_the_system_prompt_sends_other_users_to_an_administrator(env):
     assert "administrator" not in env["ai.chat"].with_user(admin).create({})._system_prompt()
     prompt = plain["ai.chat"].create({})._system_prompt()
     assert "an administrator can make it" in prompt
+
+
+def test_ora_makes_a_field_with_a_formula(env):
+    admin = env.ref("base.user_admin")
+    asked = {"model": "contact.contact", "label": "People", "type": "integer", "unique": True}
+    wrong = {"tool": FIELD["tool"], "arguments": {**asked, "formula": "count(peoples)"}}
+    right = {"tool": FIELD["tool"], "arguments": {**asked, "formula": "count(child_ids)"}}
+    scripted(env, wrong, right, "Companies count their people now.")
+    run_id = env["ai.chat"].with_user(admin).create({}).send("Count the people")["run_id"]
+    assert turn(env, run_id) == "waiting"  # the mistake went back to the model, not to a person
+    action, outcome = approve(env, run_id, admin)
+    assert outcome == "done" and "computed: count(child_ids)" in action.summary
+    company = env["contact.contact"].create({"name": "Acme", "is_company": True})
+    env["contact.contact"].create([{"name": n, "parent_id": company.id} for n in "AB"])
+    assert company.custom_people == 2

@@ -198,7 +198,8 @@ codes, passkeys, API keys, sessions, calendar feed addresses, webhook secrets, a
 scripts. Settings that hold a password or key are neither shown nor changed.
 
 **Building without code.** An administrator can ask for a custom field ("add a loyalty level,
-gold or silver, to contacts") or an automation rule ("when a company is created, set it to
+gold or silver, to contacts"), with a formula if it follows from others ("count the people of a
+company"), or an automation rule ("when a company is created, set it to
 silver"). Both are data, never code: Ora proposes them in words, they are made once approved,
 work at once for every user, and are in the audit log. A rule made this way can set values,
 call methods marked `@api.automatable`, post a message, plan an activity or ask Ora; it cannot

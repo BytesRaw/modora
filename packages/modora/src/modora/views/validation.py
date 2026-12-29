@@ -240,13 +240,13 @@ class _Validator:
             self.groupable(model, node.attrs["default_group_by"], path)
         if node.tag == "kanban" and "progress" in node.attrs:
             field = self.field(model, node.attrs["progress"], path)
-            if field.type != "selection" or not field.store:
+            if field.type != "selection" or not field.saved:
                 raise self.fail(path, "progress is a stored selection field")
         if node.tag == "kanban" and "sum" in node.attrs:
             totals = node.attrs["sum"]
             for name in totals if isinstance(totals, list) else [totals]:
                 field = self.field(model, name, path)
-                if field.type not in _NUMERIC or not field.store:
+                if field.type not in _NUMERIC or not field.saved:
                     raise self.fail(path, "sum is a stored number field, or a list of them")
         if node.tag == "calendar":
             self.calendar(node, model, path)
@@ -268,7 +268,7 @@ class _Validator:
             if name not in node.attrs:
                 continue
             field = self.field(model, node.attrs[name], path)
-            if field.type not in ("date", "datetime") or not field.store:
+            if field.type not in ("date", "datetime") or not field.saved:
                 raise self.fail(path, f"{name} is a stored date or datetime field")
             if field.type != start.type:
                 raise self.fail(path, "date_start and date_stop are of the same type")
@@ -308,7 +308,7 @@ class _Validator:
 
     def groupable(self, model: type[BaseModel], name: Any, path: str) -> None:
         field = self.field(model, name, path)
-        if not (field.column or field.custom) or field.type in _NOT_GROUPABLE:
+        if not (field.column or field.keyed) or field.type in _NOT_GROUPABLE:
             raise self.fail(path, f"cannot group by {model._name}.{name} (not a stored column)")
 
     def node(
@@ -383,7 +383,7 @@ class _Validator:
         attrs = node.attrs
         if "date" in attrs:
             field = self.field(model, attrs["date"], path)
-            if field.type not in ("date", "datetime") or not field.store:
+            if field.type not in ("date", "datetime") or not field.saved:
                 raise self.fail(path, "date is a stored date or datetime field")
         if node.tag == "kpi":
             if "measure" in attrs:
@@ -408,7 +408,7 @@ class _Validator:
 
     def field_node(self, node: Node, model: type[BaseModel], view_type: str, path: str) -> None:
         field = self.field(model, node.attrs.get("name"), path)
-        if view_type == "search" and not (field.store or field.custom or field.search):
+        if view_type == "search" and not (field.saved or field.search):
             raise self.fail(path, f"{model._name}.{field.name} is not searchable")
         if view_type in _ROLES:
             self.grouped_field(node, model, view_type, path)
@@ -482,7 +482,7 @@ class _Validator:
             raise self.fail(path, f"a field of a {view_type} view has no children")
         field = self.field(model, node.attrs.get("name"), path)
         if role == "measure":
-            if field.type not in _NUMERIC or not (field.column or field.custom):
+            if field.type not in _NUMERIC or not (field.column or field.keyed):
                 raise self.fail(path, f"a measure is a stored numeric field, not {field.name}")
             if "interval" in node.attrs:
                 raise self.fail(path, "a measure has no interval")

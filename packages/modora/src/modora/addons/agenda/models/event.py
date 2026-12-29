@@ -77,6 +77,7 @@ class AgendaEvent(models.Model):
     _name = "agenda.event"
     _inherit = "mail.thread"
     _description = "Event"
+    _custom_fields = True
     _order = "start, id"
     _search_fields = ("name", "place")
 
@@ -936,7 +937,7 @@ class AgendaEvent(models.Model):
         return ui.list(
             ui.field("name"), ui.field("start"), ui.field("stop"), ui.field("place"),
             ui.field("record_name"), ui.field("user_id"), ui.field("accepted_count"),
-            ui.field("state", widget="badge"), ui.field("repeat", optional="hide"),
+            ui.field("state", widget="badge"), ui.field("repeat", optional="hide"), ui.custom_fields(),
         )  # fmt: skip
 
     @view(id="event_form", type="form")
@@ -975,7 +976,7 @@ class AgendaEvent(models.Model):
                         ui.field("all_day"),
                         ui.field("start"), ui.field("stop"),
                         ui.field("busy_note", invisible="not busy_note"),
-                        ui.field("tz", invisible="all_day"),
+                        ui.field("tz", invisible="all_day"), ui.custom_fields(),
                         name="when",
                     ),
                     ui.group(
@@ -994,7 +995,7 @@ class AgendaEvent(models.Model):
                     ui.page("Attendees", ui.field("attendee_ids", nolabel=True)(
                         ui.list(ui.field("contact_id"), ui.field("email", readonly=True),
                                 ui.field("reply", widget="badge", readonly=True),
-                                ui.field("comment", readonly=True, optional="hide"),
+                                ui.field("comment", readonly=True, optional="hide"), ui.custom_fields(),
                                 editable="bottom")), name="attendees"),
                     ui.page("Description", ui.field("note", nolabel=True), name="description"),
                     ui.page("Repeat", ui.group(
@@ -1027,7 +1028,7 @@ class AgendaEvent(models.Model):
                              "('reply', '=', 'needs_action')])]"),
             ui.separator(),
             ui.filter("confirmed", "Not cancelled", domain="[('state', '=', 'confirmed')]"),
-            ui.group_by("user_id"), ui.group_by("state"),
+            ui.group_by("user_id"), ui.group_by("state"), ui.custom_fields(),
         )  # fmt: skip
 
 

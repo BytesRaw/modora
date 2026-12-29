@@ -373,7 +373,9 @@ msgstr "العملة"
 msgid "Current"
 msgstr "الحالية"
 
-#: field:crm.deal.custom
+#: field:crm.close_reason.custom field:crm.deal.custom field:crm.deal.label.custom
+#: field:crm.pipeline.custom field:crm.pipeline.stage.custom field:crm.target.custom
+#: field:crm.target.month.custom
 msgid "Custom fields"
 msgstr "الحقول المخصصة"
 
@@ -1341,7 +1343,9 @@ msgstr "عاجلة"
 msgid "Value"
 msgstr "القيمة"
 
-#: field:crm.deal.custom
+#: field:crm.close_reason.custom field:crm.deal.custom field:crm.deal.label.custom
+#: field:crm.pipeline.custom field:crm.pipeline.stage.custom field:crm.target.custom
+#: field:crm.target.month.custom
 msgid "Values of the custom fields (sys.custom_field)."
 msgstr "قيم الحقول المخصصة (sys.custom_field)."
 

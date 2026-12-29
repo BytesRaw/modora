@@ -3,7 +3,7 @@
 
 import { type ArchNode, type Fields, registry } from "@modora/core";
 import { evalAttr, evalFlag, type Scope } from "@modora/expr";
-import { type FieldProps, type RecordLink, showsLines, widgetFor } from "@modora/fields";
+import { attrsOf, type FieldProps, type RecordLink, showsLines, widgetFor } from "@modora/fields";
 import { type ComponentType, useMemo, useSyncExternalStore } from "react";
 import { subviewsOf } from "./arch";
 
@@ -33,7 +33,8 @@ export function Field(props: {
   const field = fields[name];
   const subviews = useMemo(() => subviewsOf(node), [node]);
   if (!field) return null;
-  const Widget = widgetFor(showsLines(node, field.type) ? "one2many" : node.attrs.widget, field.type) as ComponentType<FieldProps>;
+  const attrs = attrsOf(node, field);
+  const Widget = widgetFor(showsLines(node, field.type) ? "one2many" : attrs.widget, field.type) as ComponentType<FieldProps>;
   const readonly =
     props.readonly || !onChange || field.readonly || evalFlag(node.attrs.readonly, scope);
   const required = field.required || evalFlag(node.attrs.required, scope);
@@ -44,7 +45,7 @@ export function Field(props: {
       name={name}
       value={values[name]}
       field={field}
-      attrs={node.attrs}
+      attrs={attrs}
       readonly={readonly}
       required={required}
       invalid={props.invalid}

@@ -132,6 +132,7 @@ class AttributionCampaign(models.Model):
     _name = "attribution.campaign"
     _inherit = "attribution.term"
     _description = "Campaign"
+    _custom_fields = True
     _order = "name, id"
 
     user_id = fields.Many2one("auth.user", string="Responsible", ondelete="set null")
@@ -142,7 +143,7 @@ class AttributionCampaign(models.Model):
     @view(id="campaign_list", type="list")
     def _view_list(self) -> Any:
         return ui.list(ui.field("name"), ui.field("user_id"), ui.field("date_from"),
-                       ui.field("date_to"))  # fmt: skip
+                       ui.field("date_to"), ui.custom_fields())  # fmt: skip
 
     @view(id="campaign_form", type="form")
     def _view_form(self) -> Any:
@@ -152,7 +153,7 @@ class AttributionCampaign(models.Model):
                 ui.group(ui.field("date_from"), ui.field("date_to"), ui.field("key"),
                          name="dates"),
             ),
-            ui.group(ui.field("description"), name="description"),
+            ui.group(ui.field("description"), ui.custom_fields(), name="description"),
         ))  # fmt: skip
 
     @view(id="campaign_search", type="search")
@@ -160,7 +161,7 @@ class AttributionCampaign(models.Model):
         return ui.search(
             ui.field("name"), ui.field("user_id"),
             ui.filter("archived", "Archived", domain=[("active", "=", False)]),
-            ui.group_by("user_id"),
+            ui.group_by("user_id"), ui.custom_fields(),
         )  # fmt: skip
 
 
@@ -168,22 +169,24 @@ class AttributionSource(models.Model):
     _name = "attribution.source"
     _inherit = "attribution.term"
     _description = "Source"
+    _custom_fields = True
     _order = "name, id"
 
     @view(id="source_list", type="list")
     def _view_list(self) -> Any:
-        return ui.list(ui.field("name"), ui.field("key"), editable="bottom")
+        return ui.list(ui.field("name"), ui.field("key"), ui.custom_fields(), editable="bottom")
 
 
 class AttributionChannel(models.Model):
     _name = "attribution.channel"
     _inherit = "attribution.term"
     _description = "Channel"
+    _custom_fields = True
     _order = "name, id"
 
     @view(id="channel_list", type="list")
     def _view_list(self) -> Any:
-        return ui.list(ui.field("name"), ui.field("key"), editable="bottom")
+        return ui.list(ui.field("name"), ui.field("key"), ui.custom_fields(), editable="bottom")
 
 
 class AttributionMixin(models.AbstractModel):

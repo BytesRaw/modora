@@ -27,7 +27,7 @@ from modora.db.functions import (
     update_rows,
 )
 from modora.exceptions import AccessError, MissingError, UserError, ValidationError
-from modora.orm import api, duplicates, events
+from modora.orm import api, custom_fields, duplicates, events
 from modora.orm import fields as f
 from modora.orm.client import ClientMethods
 from modora.orm.commands import normalize_commands
@@ -783,6 +783,8 @@ class BaseModel(ClientMethods):
                         for id_, value in zip(ids, values, strict=True):
                             if id_ not in cache and id_ not in pending:
                                 cache[id_] = value
+        if results := [x for x in fields if x.keyed and x.store]:
+            custom_fields.fetch(self.browse(real), results)
         for field in fields:
             if field.type == "one2many" and field.store:
                 self._read_one2many(field)
@@ -805,6 +807,8 @@ class BaseModel(ClientMethods):
         # a child given to another parent, not written yet, would still be found here
         dirty, columns = self.env.transaction.dirty, comodel._fields
         asked = {term[0] for term in domain if not isinstance(term, str)}
+        if columns[inverse].keyed:
+            asked.add(custom_fields.COLUMN)
         if any(name in columns and dirty.get(columns[name]) for name in asked):
             self.env.transaction.root_env[field.comodel_name]._flush()
         node = comodel._search_node(domain, "read")
@@ -813,9 +817,8 @@ class BaseModel(ClientMethods):
             x for x in comodel._fields.values()
             if x.column and x.prefetch and x.name != inverse and x.name not in MAGIC_FIELDS
         ] if len(real) <= ONE2MANY_PREFETCH_PARENTS else []  # fmt: skip
-        stmt = query.select(
-            [table.c.id, table.c[inverse], *(table.c[x.name] for x in prefetch)], node
-        )
+        parent = _field_sql(comodel, columns[inverse], table)
+        stmt = query.select([table.c.id, parent, *(table.c[x.name] for x in prefetch)], node)
         children: dict[int, list[int]] = {id_: [] for id_ in real}
         transaction = self.env.transaction
         inverse_cache = transaction.cache[comodel._fields[inverse]]
@@ -917,10 +920,16 @@ class BaseModel(ClientMethods):
     ) -> None:
         """Write dirty cached values to the database, batching identical column sets."""
         transaction = self.env.transaction
+        wanted = None if ids is None else set(ids)
+        if (
+            self._name in self.pool.custom.results
+            and custom_fields.merge_results(self, wanted)
+            and fields is not None
+        ):
+            fields = [*fields, self._fields[custom_fields.COLUMN]]
         selected = [
             x for x in (fields if fields is not None else self._fields.values()) if x.column
         ]
-        wanted = None if ids is None else set(ids)
         rows: dict[int, dict[str, Any]] = defaultdict(dict)
         for field in selected:
             dirty = transaction.dirty.get(field)
@@ -1031,6 +1040,8 @@ class BaseModel(ClientMethods):
                     stmt = sa.select(rel.c[step.column1]).where(in_ids(rel.c[step.column2], chunk))
                     found.extend(env.cr.execute(stmt).scalars().all())
         elif not step.store:
+            if real and step.keyed:
+                found.extend(custom_fields.records_linking(step, model, real))
             for id_, value in cache.items():
                 if type(id_) is int:
                     values = value if many else (value,)
@@ -1103,6 +1114,9 @@ class BaseModel(ClientMethods):
                     raise ValueError(f"invalid field {self._name}.{name}")
             missing.update(name for name in fields if name not in vals)
             self._check_field_access(vals, "write")
+        custom = self.pool.custom
+        if self._name in custom.computed:
+            missing -= custom.computed[self._name]
         defaults = self.default_get(sorted(missing)) if missing else {}
         vals_list = [
             {**{k: v for k, v in defaults.items() if k not in vals}, **vals} for vals in vals_list
@@ -1111,8 +1125,13 @@ class BaseModel(ClientMethods):
             for magic in MAGIC_FIELDS:
                 vals.pop(magic, None)
 
+        if self._name in custom.computed or self._name in custom.required:
+            custom_fields.check_values(self, vals_list, new=True)
         delegated = self._create_parents(vals_list)
         self._precompute(vals_list)
+        entered: list[dict[f.Field[Any], Any]] = []
+        if self._name in custom.keyed:
+            entered = custom_fields.pack(self, vals_list)
 
         columns = [x for x in fields.values() if x.column]
         now = f.Datetime.now()
@@ -1153,6 +1172,10 @@ class BaseModel(ClientMethods):
         for id_, cached in zip(ids, cache_rows, strict=True):
             for field, value in cached.items():
                 transaction.cache[field][id_] = value
+        for id_, keyed in zip(ids, entered, strict=False):
+            for field, value in keyed.items():
+                transaction.cache[field][id_] = value
+        links = {field.name for keyed in entered for field in keyed}
         for field in fields.values():
             if field.type in ("one2many", "many2many") and field.store:
                 cache = transaction.cache[field]
@@ -1169,6 +1192,8 @@ class BaseModel(ClientMethods):
                     computed.add(field.name)
 
         given = {name for vals in vals_list for name in vals}
+        if entered:  # what is in it was cached above, and is told by its own fields
+            given.discard(custom_fields.COLUMN)
         column_names = {x.name for x in columns}
         explicit = {
             fields[name]: [id_ for id_, vals in zip(ids, vals_list, strict=True) if name in vals]
@@ -1176,8 +1201,13 @@ class BaseModel(ClientMethods):
         }  # fmt: skip
         with _protecting(transaction, explicit):
             records._modified((given & column_names) | computed, created=True)
+            if links:
+                records._modified(links, created=True)
         if self._name in self.pool.amounts:  # after what forgets the currency of a line
-            records._round_amounts(given)
+            records._round_amounts(given | links)
+        for name in links:
+            if fields[name].type == "many2one" and self.pool.inverse_one2many.get(fields[name]):
+                records._update_one2many_caches(fields[name], {})
         for field in columns:
             if (
                 field.type == "many2one"
@@ -1335,24 +1365,20 @@ class BaseModel(ClientMethods):
     @api.private
     def _compute_custom_fields(self) -> None:
         """Compute method of every custom field (:mod:`modora.orm.custom_fields`)."""
-        from modora.orm.custom_fields import compute
-
-        compute(self)
+        custom_fields.compute(self)
 
     @api.private
     def _inverse_custom_fields(self) -> None:
-        """Inverse method of every custom field (:mod:`modora.orm.custom_fields`)."""
-        from modora.orm.custom_fields import inverse
-
-        inverse(self)
+        """Tells that custom fields can be written (``custom_fields.store`` does it)."""
 
     def _apply_inverses(
         self, names: Mapping[str, Any], vals_list: list[dict[str, Any]] | None = None
     ) -> None:
         """Set non-stored fields with an inverse in cache, then run their inverse methods."""
         fields = [
-            self._fields[n] for n in names if not self._fields[n].store and self._fields[n].inverse
-        ]
+            self._fields[n] for n in names
+            if not self._fields[n].store and self._fields[n].inverse and not self._fields[n].keyed
+        ]  # fmt: skip
         if not fields:
             return
         transaction = self.env.transaction
@@ -1396,6 +1422,9 @@ class BaseModel(ClientMethods):
         self._check_field_access(vals, "write")
         env = self.env
         transaction = env.transaction
+        custom = self.pool.custom
+        if self._name in custom.computed or self._name in custom.required:
+            custom_fields.check_values(self, [vals], new=False)
         for magic in MAGIC_FIELDS:
             vals.pop(magic, None)
         if self._log_access:
@@ -1466,6 +1495,10 @@ class BaseModel(ClientMethods):
             field = fields[name]
             if field.type in ("one2many", "many2many") and field.store:
                 self._write_x2many(field, [(record, vals[name]) for record in self])
+        if self._name in custom.keyed and (
+            keyed := {n: vals[n] for n in vals if fields[n].keyed and not fields[n].store}
+        ):
+            custom_fields.store(self, keyed)
         self._apply_inverses({n: vals[n] for n in vals if not fields[n].store})
 
         explicit = {fields[n]: list(ids) for n in vals if fields[n].compute and fields[n].store}
@@ -1489,8 +1522,9 @@ class BaseModel(ClientMethods):
         for currency_name, amounts in self.pool.amounts[self._name].items():
             changed = currency_name in names
             todo = [
-                x for x in amounts if x.name in names or (changed and x.column and not x.compute)
-            ]
+                x for x in amounts if x.name in names
+                or (changed and ((x.column and not x.compute) or (x.keyed and x.formula is None)))
+            ]  # fmt: skip
             if not todo:
                 continue
             records = self.sudo()
@@ -1501,7 +1535,9 @@ class BaseModel(ClientMethods):
                 currency_field = self.pool.amount_currency.get(field)
                 if field.name not in names:
                     missing = [i for i in self._ids if type(i) is int and i not in cache]
-                    if missing:
+                    if missing and field.keyed:
+                        custom_fields.compute(records.browse(missing))
+                    elif missing:
                         records.browse(missing)._fetch_field(field)
                 for id_ in self._ids:
                     value = cache.get(id_)
@@ -1525,8 +1561,10 @@ class BaseModel(ClientMethods):
                         continue
                     cache = transaction.cache[field]
                     cache[id_] = {**cache[id_], company: value} if field.per_company else value
-                    if field.column and type(id_) is int:
+                    if type(id_) is int and field.column:
                         transaction.dirty[field].add(id_)
+                    elif type(id_) is int and field.keyed and field.formula is None:
+                        custom_fields.keep(records.browse(id_), [field])
 
     def _track_capture(self, tracked: Sequence[f.Field[Any]]) -> None:
         """Keep the values of ``tracked`` fields before a write: the first value since the last
@@ -1765,6 +1803,9 @@ class BaseModel(ClientMethods):
         found: dict[str, None] = {}
         for name in names:
             field = self._fields[name]
+            if field.keyed:
+                found[custom_fields.COLUMN] = None
+                continue
             if field.store or not field.compute:
                 continue
             for path in field.depends:
@@ -1957,13 +1998,13 @@ class BaseModel(ClientMethods):
         for spec in groupby:
             name, _, granularity = spec.partition(":")
             field = self._fields.get(name)
-            if field is None or not (field.column or field.custom):
+            if field is None or not (field.column or field.keyed):
                 raise ValueError(f"cannot group by {spec!r}: not a stored column of {self._name}")
             column = _field_sql(self, field, table)
             if granularity:
                 if field.type not in ("date", "datetime"):
                     raise ValueError(f"granularity {granularity!r} needs a date field, got {field}")
-                if field.custom and self.env.cr.dialect == "postgresql":
+                if field.keyed and self.env.cr.dialect == "postgresql":
                     # custom dates are ISO text
                     column = sa.cast(column, sa.Date if field.type == "date" else sa.DateTime)
                 if field.type == "datetime" and (zone := self._sql_zone()):
@@ -2007,7 +2048,7 @@ class BaseModel(ClientMethods):
                 value = row[index]
                 if granularity:
                     value = _as_date(value)
-                elif field.per_company or field.custom:
+                elif field.per_company or field.keyed:
                     value = field.value_from_column(value)
                 elif field.type != "many2one":
                     value = field.convert_from_column(value)
@@ -2035,7 +2076,7 @@ class BaseModel(ClientMethods):
         field = self._fields.get(name)
         if (
             field is None
-            or (not (field.column or field.custom) and name != "id")
+            or (not (field.column or field.keyed) and name != "id")
             or function not in _AGGREGATES
         ):
             raise ValueError(f"invalid aggregate {spec!r}")
@@ -2429,6 +2470,8 @@ class _SqlErrors:
             message = pool.constraint_messages.get(exc.constraint or "")
             if message is None and isinstance(exc, db_errors.UniqueViolation):
                 message = pool.match_unique_message(str(exc))
+            if callable(message):  # of a custom field: made in the language of the user
+                raise ValidationError(str(message())) from exc
             if message:
                 terms = registry_catalog(pool, self.model.env.context.get("lang"))
                 raise ValidationError(terms.get(message, message)) from exc

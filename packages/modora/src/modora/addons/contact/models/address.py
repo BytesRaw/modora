@@ -119,6 +119,7 @@ class ContactAddress(models.Model):
     _name = "contact.address"
     _inherit = "contact.address.mixin"
     _description = "Contact address"
+    _custom_fields = True
     _order = "contact_id, type, sequence, id"
 
     contact_id = fields.Many2one("contact.contact", string="Contact", required=True,
@@ -152,7 +153,7 @@ class ContactAddress(models.Model):
     def _view_list(self) -> Any:
         return ui.list(
             ui.field("type"), ui.field("name"), ui.field("street"), ui.field("zip"),
-            ui.field("city"), ui.field("country_id"), ui.field("phone"),
+            ui.field("city"), ui.field("country_id"), ui.field("phone"), ui.custom_fields(),
         )  # fmt: skip
 
     @view(id="address_form", type="form")
@@ -162,7 +163,7 @@ class ContactAddress(models.Model):
                 ui.group(
                     ui.group(ui.field("type"), ui.field("name"),
                              ui.field("phone", widget="phone"),
-                             ui.field("email", widget="email"), name="who"),
+                             ui.field("email", widget="email"), ui.custom_fields(), name="who"),
                     ui.group(ui.field("street"), ui.field("street2"), ui.field("zip"),
                              ui.field("city"),
                              ui.field("state_id", domain="[('country_id', '=', country_id)]"),

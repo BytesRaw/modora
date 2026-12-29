@@ -36,6 +36,7 @@ def _default_stages(model: Any) -> list[Any]:
 class CrmPipeline(models.Model):
     _name = "crm.pipeline"
     _description = "Pipeline"
+    _custom_fields = True
     _order = "sequence, id"
 
     name = fields.Char(required=True, translate=True)
@@ -113,19 +114,19 @@ class CrmPipeline(models.Model):
     def _view_list(self) -> Any:
         return ui.list(ui.field("sequence", widget="handle"), ui.field("name"),
                        ui.field("team_id"), ui.field("currency_id"),
-                       ui.field("company_id"))  # fmt: skip
+                       ui.field("company_id"), ui.custom_fields())  # fmt: skip
 
     @view(id="pipeline_form", type="form")
     def _view_form(self) -> Any:
         return ui.form(ui.sheet(
             ui.group(
-                ui.group(ui.field("name"), ui.field("team_id"), ui.field("active"), name="main"),
+                ui.group(ui.field("name"), ui.field("team_id"), ui.field("active"), ui.custom_fields(), name="main"),
                 ui.group(ui.field("company_id"),
                          ui.field("currency_id", placeholder="The company's"), name="company"),
             ),
             ui.notebook(ui.page("Stages", ui.field("stage_ids", ui.list(
                 ui.field("sequence", widget="handle"), ui.field("name"), ui.field("kind"),
-                ui.field("probability"), ui.field("forecast_category"), ui.field("stale_days"),
+                ui.field("probability"), ui.field("forecast_category"), ui.field("stale_days"), ui.custom_fields(),
                 editable="bottom",
             ), nolabel=True), name="stages")),
         ))  # fmt: skip
@@ -135,5 +136,5 @@ class CrmPipeline(models.Model):
         return ui.search(
             ui.field("name"), ui.field("team_id"),
             ui.filter("archived", "Archived", domain=[("active", "=", False)]),
-            ui.group_by("company_id"),
+            ui.group_by("company_id"), ui.custom_fields(),
         )  # fmt: skip

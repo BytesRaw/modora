@@ -169,6 +169,10 @@ msgstr "مؤكد"
 msgid "Create a new address"
 msgstr "إنشاء عنوان جديد"
 
+#: field:agenda.attendee.custom field:agenda.event.custom
+msgid "Custom fields"
+msgstr "الحقول المخصصة"
+
 #: field:agenda.event.repeat
 msgid "Daily"
 msgstr "يوميًا"
@@ -614,6 +618,10 @@ msgstr "تحديث"
 #: field:agenda.attendee.user_id field:agenda.feed.user_id
 msgid "User"
 msgstr "المستخدم"
+
+#: field:agenda.attendee.custom field:agenda.event.custom
+msgid "Values of the custom fields (sys.custom_field)."
+msgstr "قيم الحقول المخصصة (sys.custom_field)."
 
 #: field:agenda.event.sequence
 msgid "Version"

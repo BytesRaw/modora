@@ -8,7 +8,7 @@ when both do, why, and how to write a module that makes it easy.
 
 | Made in the client | Kept as | On an upgrade of your module |
 |---|---|---|
-| Custom fields | `sys.custom_field`, values in the record's `custom` column | untouched |
+| Custom fields, formulas included | `sys.custom_field`, values in the record's `custom` column | untouched; one that reads a field you removed keeps its values, read-only, and tells why |
 | Changed screens | operations in `studio.customization`, made into one extension applied last | made again on your new view |
 | Changed menus | what is different, in `studio.menu` | put on your new menus |
 | Actions on records, automation rules, scripts | records of their own | untouched |
@@ -129,7 +129,8 @@ assert "phone" in broken["change"]
   [migration](modules.md#migrations), take the old one off your views but leave it on the model
   for a version, and tell people. Customizations and rules that name it go on until then.
 - **Take custom fields**: `_custom_fields = True` on the models people will want them on, and say
-  where they go with `ui.custom_fields()` in your form, list and search. Without the latter people
+  where they go with `ui.custom_fields()` in your form, list and search, and in the list of its
+  lines. Without the latter people
   place them by hand.
 - **Mark what may be called.** `@api.automatable` offers a method to rules and actions; it is then
   part of what your module promises, like a field.

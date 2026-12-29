@@ -118,6 +118,19 @@
   flex-direction: column;
   gap: 14px;
 }
+.md-studio-rules {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.md-studio-rules > summary {
+  color: var(--md-muted);
+  font-weight: 600;
+  cursor: pointer;
+}
+.md-studio-rules[open] > summary {
+  margin-bottom: 12px;
+}
 .md-studio-lines {
   display: flex;
   flex-direction: column;

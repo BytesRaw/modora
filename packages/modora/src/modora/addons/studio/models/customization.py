@@ -450,24 +450,13 @@ class StudioCustomization(models.Model):
     @api.model
     @api.tool(confirm=True, listed=True)
     def add_field(self, model: str, values: Mapping[str, Any]) -> dict[str, Any]:
-        """Make a new field of ``model`` (a custom field, from ``string``, ``field_type``,
-        ``selection``, ``relation`` and ``help``): ``{"name", "fields"}``. It is on no screen
-        yet, but on those that show all custom fields."""
+        """Make a new field of ``model`` (a custom field, from its label ``string``, its
+        ``field_type`` and what else ``sys.custom_field`` keeps of it): ``{"name",
+        "fields"}``. It is on no screen yet, but on those that show all custom fields."""
         self._check_studio()
-        cls = self.env.registry.models.get(model)
-        if cls is None or not getattr(cls, "_custom_fields", False):
-            raise UserError(_("New fields cannot be added to these records."))
-        unknown = set(values) - {"string", "field_type", "selection", "relation", "help"}
-        if unknown or not str(values.get("string") or "").strip():
-            raise ValidationError(_("A new field needs a label."))
-        custom = self.env["sys.custom_field"].sudo()
-        base = custom._name_for(str(values["string"]))
-        name, number = base, 1
-        while name in cls._fields:  # another field with this label
-            number += 1
-            name = f"{base[:58]}_{number}"
-        custom.create({**values, "model": model, "name": name})
-        return {"name": name, "fields": self.env[model].fields_get()}
+        made = self.env["sys.custom_field"].sudo()._new_field(model, dict(values))
+        made.with_env(self.env)._check_author()
+        return {"name": made.name, "fields": self.env[model].fields_get()}
 
     @api.model
     @api.tool(confirm=True, listed=True)
@@ -747,6 +736,11 @@ class AuthUserStudio(models.Model):
 
 class SysCustomFieldStudio(models.Model):
     _inherit = "sys.custom_field"
+
+    @api.private
+    def _check_may_define(self) -> None:
+        if not self.env.user.has_group(GROUP):
+            super()._check_may_define()  # type: ignore[misc]
 
     def unlink(self) -> bool:
         result = super().unlink()

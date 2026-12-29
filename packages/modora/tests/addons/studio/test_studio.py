@@ -8,6 +8,7 @@ import pytest
 
 from modora.exceptions import AccessError, ConflictError, UserError, ValidationError
 from modora.orm import Command, Environment
+from modora.orm import custom_fields as cf
 from modora.tests import assert_query_count
 
 MODEL = "contact.contact"
@@ -26,6 +27,9 @@ def env(registry):
         yield Environment(cr, 1, {"lang": "en_US"}, su=True)
     finally:
         cr.close()
+        with registry.cursor() as own:  # forget the fields a test made
+            registry.custom_stamp = None
+            cf.sync(registry, own)
 
 
 def user(env, *groups):
@@ -156,6 +160,53 @@ def test_a_deleted_custom_field_leaves_the_screen(env, studio):
     assert "custom_shoe_size" in row.problems
     kept = studio.load(MODEL, "form")
     assert [b["change"] for b in kept["broken"]] == ["move field custom_shoe_size"]
+
+
+def test_fields_with_rules_and_formulas(env, studio):
+    rules = {"required": True, "unique": True, "default_value": "3", "group_ids": []}
+    made = studio.add_field(MODEL, {"string": "Boxes", "field_type": "integer", **rules})
+    assert made["name"] == "custom_boxes" and made["fields"]["custom_boxes"]["required"]
+    twice = {"string": "Twice", "field_type": "integer", "formula": "custom_boxes * 2"}
+    assert studio.add_field(MODEL, twice)["fields"]["custom_twice"]["readonly"]
+    assert studio.add_field(MODEL, twice)["name"] == "custom_twice_2"
+    contact = env[MODEL].create({"name": "Ann", "custom_boxes": 4})
+    assert contact.custom_twice == 8
+    with pytest.raises(ValidationError, match="custom_twice"):
+        studio.add_field(MODEL, {**twice, "string": "Nothing", "formula": "custom_twice.x"})
+    with pytest.raises(ValidationError, match="needs a label"):
+        studio.add_field(MODEL, {**twice, "calculation": 4})
+
+
+def test_a_formula_reads_only_what_its_author_may(env, studio):
+    """A field shows its value to everyone who sees it: who makes it must see what it reads."""
+    secret = {"string": "Secret", "group_ids": [env.ref("base.group_admin").id]}
+    env["sys.custom_field"].create({"model": MODEL, **secret})
+    env[MODEL].create({"name": "Ann", "custom_secret": "Hush"})
+    leak = {"string": "Leak", "field_type": "char", "formula": "'! ' + custom_secret"}
+    with pytest.raises(AccessError, match="Secret"):
+        studio.add_field(MODEL, leak)
+    path = {"string": "Theirs", "field_type": "related", "related": "parent_id.custom_secret"}
+    with pytest.raises(AccessError, match="Secret"):
+        studio.add_field(MODEL, path)
+    author = env["sys.custom_field"].with_user(studio.env.user)
+    helped = author.formula_help(MODEL, leak["formula"], None, {"field_type": "char"})
+    assert "Secret" in helped["problem"] and helped["preview"] is None
+    assert author.formula_help(MODEL, "name", None, {"field_type": "char"})["preview"]
+    with pytest.raises(AccessError):
+        env["sys.custom_field"].with_user(user(env, "base.group_user")).fields_for(
+            MODEL, "currency"
+        )
+
+
+def test_a_group_with_fields_of_its_own_stays(env):
+    group = env["auth.group"].create({"name": "Buyers"})
+    field = env["sys.custom_field"].create(
+        {"model": MODEL, "string": "Cost", "group_ids": [group.id]}
+    )
+    with pytest.raises(UserError, match="Cost"):
+        group.unlink()
+    field.unlink()
+    assert group.unlink()
 
 
 def test_a_view_no_module_defines(env, studio):

@@ -12,6 +12,7 @@ from modora.orm import fields, models
 class CrmDealLabel(models.Model):
     _name = "crm.deal.label"
     _description = "Deal label"
+    _custom_fields = True
     _order = "name, id"
 
     name = fields.Char(required=True, translate=True)
@@ -19,12 +20,13 @@ class CrmDealLabel(models.Model):
 
     @view(id="deal_label_list", type="list")
     def _view_list(self) -> Any:
-        return ui.list(ui.field("name"), ui.field("color"), editable="bottom")
+        return ui.list(ui.field("name"), ui.field("color"), ui.custom_fields(), editable="bottom")
 
 
 class CrmCloseReason(models.Model):
     _name = "crm.close_reason"
     _description = "Close reason"
+    _custom_fields = True
     _order = "outcome desc, sequence, id"
 
     name = fields.Char(required=True, translate=True)
@@ -36,7 +38,7 @@ class CrmCloseReason(models.Model):
     @view(id="close_reason_list", type="list")
     def _view_list(self) -> Any:
         return ui.list(ui.field("sequence", widget="handle"), ui.field("name"),
-                       ui.field("outcome"), ui.field("active", widget="boolean"),
+                       ui.field("outcome"), ui.field("active", widget="boolean"), ui.custom_fields(),
                        editable="bottom")  # fmt: skip
 
     @view(id="close_reason_search", type="search")
@@ -47,5 +49,5 @@ class CrmCloseReason(models.Model):
             ui.filter("lost", "For lost deals", domain=[("outcome", "=", "lost")]),
             ui.separator(),
             ui.filter("archived", "Archived", domain=[("active", "=", False)]),
-            ui.group_by("outcome"),
+            ui.group_by("outcome"), ui.custom_fields(),
         )  # fmt: skip

@@ -332,14 +332,15 @@ class Query:
         return f"{prefix[:40]}_{root._alias_count}"
 
     def join_many2one(self, alias: Any, field: Field[Any]) -> Any:
-        """LEFT JOIN the comodel of a stored Many2one (memoised per alias and field)."""
+        """LEFT JOIN the comodel of a saved Many2one (memoised per alias and field)."""
         key = (alias.name, field.name)
         joined = self._joins.get(key)
         if joined is not None:
             return joined[0]
         comodel = self.model.env[field.comodel_name]
         target = _table_alias(comodel, comodel._sa_table, _alias_name(alias.name, field.name))
-        self._joins[key] = (target, alias.c[field.name] == target.c.id)
+        link = _field_sql(comodel, field, alias) if field.keyed else alias.c[field.name]
+        self._joins[key] = (target, link == target.c.id)
         return target
 
     def from_clause(self) -> sa.FromClause:
@@ -412,10 +413,10 @@ class Query:
         if field is None:
             raise ValueError(f"invalid field {model._name}.{name} in domain")
         if rest:
-            if field.type == "many2one" and field.store and not field.per_company:
+            if field.type == "many2one" and field.column and not field.per_company:
                 target = self.join_many2one(alias, field)
                 return self._condition(model.env[field.comodel_name], target, rest, op, value)
-            if field.type == "many2one" and field.custom:
+            if field.type == "many2one" and field.keyed:
                 return self._many2one(model, alias, field, "any", [(rest, op, value)])
             if field.relational:
                 return self._condition(model, alias, name, "any", [(rest, op, value)])
@@ -429,9 +430,11 @@ class Query:
 
         if name == "id":
             return self._id_condition(model, alias, alias.c.id, op, value)
-        if field.custom:  # a key of the custom JSON column
+        if field.keyed:  # a key of the custom JSON column
             if field.type == "many2one":
                 return self._many2one(model, alias, field, op, value)
+            if field.type == "many2many":
+                return self._x2many(model, alias, field, op, value)
             return self._column(model, field, _field_sql(model, field, alias), op, value)
         if not field.store:
             domain = field.determine_domain(model, op, value)
@@ -447,7 +450,7 @@ class Query:
             value = timezones.day_start(value, model.env.zone)  # a day begins where the user is
         if field.translate:  # compared with the text of the language
             return value if isinstance(value, str) else str(value)
-        if field.per_company or field.custom:  # compared with a JSON value
+        if field.per_company or field.keyed:  # compared with a JSON value
             cached = type(field).convert_to_cache(field, value, model, validate=False)
             return field.value_to_column(cached)
         return field.convert_to_column(field.convert_to_cache(value, model, validate=False))
@@ -631,11 +634,20 @@ class Query:
         if field.domain:
             conditions.append(sub.where(field.domain))
         if field.type == "one2many":
-            conditions.append(sub.table.c[field.inverse_name] == alias.c.id)
+            inverse = comodel._fields[field.inverse_name]
+            conditions.append(_field_sql(comodel, inverse, sub.table) == alias.c.id)
             if domain is not None:
                 conditions.append(sub.where(domain))
             stmt = sa.select(sa.literal(1)).select_from(sub.from_clause()).where(*conditions)
             return sa.exists(stmt)
+        if field.keyed:  # a list of ids in the custom JSON column
+            from modora.orm.custom_fields import linked_ids
+
+            if domain is not None:
+                conditions.append(sub.where(domain))
+            targets = sa.select(sub.table.c.id).select_from(sub.from_clause()).where(*conditions)
+            name = self._unique_alias("links")
+            return linked_ids(field, alias, name, model.env.cr.dialect, targets)
         rel = model.pool.relation_tables[field.relation].alias(self._unique_alias(field.relation))
         link = rel.c[field.column1] == alias.c.id
         if domain is None and not conditions:
@@ -697,7 +709,7 @@ class Query:
         field = model._fields.get(name)
         if field is None:
             raise ValueError(f"invalid field {model._name}.{name} in order")
-        if field.type == "many2one" and field.store and not field.per_company:
+        if field.type == "many2one" and field.saved and not field.per_company:
             target = self.join_many2one(alias, field)
             comodel = model.env[field.comodel_name]
             if rest:
@@ -720,7 +732,7 @@ class Query:
             raise ValueError(f"cannot order by {path!r}: {field} is not a stored Many2one")
         if name == "id":
             return [self._direction(alias.c.id, descending, nulls)]
-        if field.custom:
+        if field.keyed and field.type != "many2many":
             return [self._direction(_field_sql(model, field, alias), descending, nulls)]
         if not field.column:
             raise ValueError(f"cannot order by {field}: it is not stored in a column")
@@ -736,7 +748,7 @@ class Query:
 
 def _field_sql(model: BaseModel, field: Field[Any], alias: sa.FromClause) -> Any:
     """The SQL value of a stored or custom field of ``model`` in table or alias ``alias``."""
-    if field.custom:
+    if field.keyed:
         from modora.orm.custom_fields import COLUMN, sql_value
 
         return sql_value(field, alias.c[COLUMN])

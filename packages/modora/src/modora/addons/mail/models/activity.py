@@ -28,6 +28,7 @@ def _default_user(model: models.BaseModel) -> int:
 class MailActivity(models.Model):
     _name = "mail.activity"
     _description = "Activity"
+    _custom_fields = True
     _order = "date_deadline, id"
     _rec_name = "summary"
 
@@ -245,7 +246,7 @@ class MailActivity(models.Model):
     def _view_list(self) -> Any:
         return ui.list(
             ui.field("date_deadline"), ui.field("summary"), ui.field("res_model"),
-            ui.field("user_id"), ui.field("state", widget="badge"), create=False,
+            ui.field("user_id"), ui.field("state", widget="badge"), ui.custom_fields(), create=False,
         )  # fmt: skip
 
     @view(id="activity_form", type="form")
@@ -257,7 +258,7 @@ class MailActivity(models.Model):
                          name="main"),
                 ui.group(ui.field("res_model"), ui.field("res_id"), ui.field("state"),
                          name="record"),
-            ), ui.group(ui.field("note"), name="note")),
+            ), ui.group(ui.field("note"), ui.custom_fields(), name="note")),
             create=False,
         )  # fmt: skip
 
@@ -274,5 +275,5 @@ class MailActivity(models.Model):
         return ui.search(
             ui.field("summary"), ui.field("user_id"),
             ui.filter("mine", "My activities", domain="[('user_id', '=', uid)]"),
-            ui.group_by("user_id"),
+            ui.group_by("user_id"), ui.custom_fields(),
         )  # fmt: skip

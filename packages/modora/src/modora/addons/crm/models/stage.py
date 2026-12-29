@@ -27,6 +27,7 @@ SHOWN = 5
 class CrmPipelineStage(models.Model):
     _name = "crm.pipeline.stage"
     _description = "Pipeline stage"
+    _custom_fields = True
     _order = "pipeline_id, sequence, id"
 
     name = fields.Char(required=True, translate=True)
@@ -156,7 +157,7 @@ class CrmPipelineStage(models.Model):
     def _view_list(self) -> Any:
         return ui.list(ui.field("sequence", widget="handle"), ui.field("name"),
                        ui.field("pipeline_id"), ui.field("kind"), ui.field("probability"),
-                       ui.field("forecast_category"), ui.field("stale_days"))  # fmt: skip
+                       ui.field("forecast_category"), ui.field("stale_days"), ui.custom_fields())  # fmt: skip
 
     @view(id="stage_form", type="form")
     def _view_form(self) -> Any:
@@ -176,7 +177,7 @@ class CrmPipelineStage(models.Model):
                 ui.field("required_field_ids", widget="many2many_tags",
                          options={"no_create": True}),
                 ui.field("condition"), ui.field("condition_message",
-                                                invisible="not condition"),
+                                                invisible="not condition"), ui.custom_fields(),
                 string="To enter it", name="gate",
             ),
         ))  # fmt: skip

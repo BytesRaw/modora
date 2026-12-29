@@ -145,6 +145,10 @@ msgstr "تعرض البطاقة أول أربعة حقول لها قيمة."
 msgid "A chart"
 msgstr "مخطط"
 
+#: client/packages/views/src/studio/new-field.tsx
+msgid "A date, or: today"
+msgstr "تاريخ، أو: today"
+
 #: client/apps/web/src/menu-studio.tsx
 msgid "A new app. Choose a menu first to add one below it."
 msgstr "تطبيق جديد. اختر قائمة أولًا لإضافة واحدة تحتها."
@@ -256,7 +260,7 @@ msgstr "إضافة تجميع"
 msgid "Add a grouping…"
 msgstr "إضافة تجميع…"
 
-#: client/packages/views/src/studio/button.tsx
+#: client/packages/views/src/studio/button.tsx client/packages/views/src/studio/new-field.tsx
 msgid "Add a group…"
 msgstr "إضافة مجموعة…"
 
@@ -421,6 +425,14 @@ msgstr "عرض أيضًا"
 #: client/packages/views/src/studio/settings.tsx
 msgid "Always"
 msgstr "دائمًا"
+
+#: client/packages/views/src/studio/new-field.tsx
+msgid "Always the value of the moment, so it may use today. Not for filters and groups."
+msgstr "قيمته دائمًا قيمة اللحظة، فيمكنه استخدام today. لا يصلح للتصفية والتجميع."
+
+#: client/packages/views/src/studio/new-field.tsx
+msgid "Amount"
+msgstr "مبلغ"
 
 #: client/apps/web/src/push.ts
 msgid "Android"
@@ -862,6 +874,10 @@ msgstr "اختر الإجراء."
 msgid "Choose the columns"
 msgstr "اختيار الأعمدة"
 
+#: client/packages/views/src/studio/new-field.tsx
+msgid "Choose the field that links here."
+msgstr "اختر الحقل المرتبط بهذا السجل."
+
 #: client/packages/views/src/studio/button.tsx
 msgid "Choose the report."
 msgstr "اختر التقرير."
@@ -886,7 +902,8 @@ msgstr "اختر ما يرتبط به الحقل."
 msgid "Choose what to change"
 msgstr "اختر ما تريد تغييره"
 
-#: client/packages/views/src/studio/button.tsx client/packages/views/src/studio/new-field.tsx
+#: client/packages/fields/src/formula.tsx client/packages/views/src/studio/button.tsx
+#: client/packages/views/src/studio/new-field.tsx
 msgid "Choose…"
 msgstr "اختر…"
 
@@ -980,6 +997,14 @@ msgstr "الشركات:"
 #: client/apps/web/src/companies.tsx
 msgid "Company"
 msgstr "الشركة"
+
+#: client/packages/views/src/studio/new-field.tsx
+msgid "Compute it when it is read"
+msgstr "حسابه عند قراءته"
+
+#: client/packages/views/src/studio/new-field.tsx
+msgid "Computed by a formula"
+msgstr "محسوب بصيغة"
 
 #: client/packages/views/src/custom-filter.tsx
 msgid "Condition"
@@ -1157,7 +1182,7 @@ msgstr "قاعدة البيانات"
 msgid "Date"
 msgstr "التاريخ"
 
-#: client/packages/ui/src/date.tsx
+#: client/packages/ui/src/date.tsx client/packages/views/src/studio/new-field.tsx
 msgid "Date and time"
 msgstr "التاريخ والوقت"
 
@@ -1455,7 +1480,7 @@ msgstr "تحرير رسالتك"
 msgid "Email"
 msgstr "البريد الإلكتروني"
 
-#: client/packages/views/src/studio/settings.tsx
+#: client/packages/views/src/studio/new-field.tsx client/packages/views/src/studio/settings.tsx
 msgid "Email address"
 msgstr "عنوان البريد الإلكتروني"
 
@@ -1512,7 +1537,7 @@ msgstr "كل من في هذه المحادثة موجود في المكالمة.
 msgid "Everybody sees it for the records they may read."
 msgstr "يراه الجميع للسجلات التي يحق لهم قراءتها."
 
-#: client/packages/views/src/studio/button.tsx
+#: client/packages/views/src/studio/button.tsx client/packages/views/src/studio/new-field.tsx
 msgid "Everybody who sees the record."
 msgstr "كل من يرى السجل."
 
@@ -1578,9 +1603,17 @@ msgstr "الحقل"
 msgid "Field for {header}"
 msgstr "الحقل لـ {header}"
 
+#: client/packages/views/src/studio/new-field.tsx
+msgid "Field of a linked record"
+msgstr "حقل من سجل مرتبط"
+
 #: client/packages/views/src/form.tsx
 msgid "Field options"
 msgstr "خيارات الحقل"
+
+#: client/packages/views/src/studio/new-field.tsx
+msgid "Field to show"
+msgstr "الحقل المعروض"
 
 #: client/packages/views/src/studio/form-studio.tsx
 msgid "Fields not on the form"
@@ -1590,7 +1623,7 @@ msgstr "حقول ليست في النموذج"
 msgid "Fields to export"
 msgstr "الحقول المراد تصديرها"
 
-#: client/packages/views/src/studio/button.tsx
+#: client/packages/views/src/studio/button.tsx client/packages/views/src/studio/new-field.tsx
 msgid "File"
 msgstr "ملف"
 
@@ -1713,10 +1746,18 @@ msgstr "الصيغة"
 msgid "Format {label}"
 msgstr "تنسيق {label}"
 
+#: client/packages/views/src/studio/new-field.tsx
+msgid "Formatted text"
+msgstr "نص منسّق"
+
 #: client/apps/web/src/discuss/conversation.tsx client/apps/web/src/discuss/details.tsx
 #: client/apps/web/src/discuss/panel.tsx client/apps/web/src/discuss/rooms.tsx
 msgid "Former user"
 msgstr "مستخدم سابق"
+
+#: client/packages/views/src/studio/new-field.tsx
+msgid "Formula"
+msgstr "الصيغة"
 
 #: client/apps/web/src/profile.tsx client/packages/views/src/custom-filter.tsx
 msgid "From"
@@ -1749,6 +1790,10 @@ msgstr "أعطِ الحقل تسمية."
 #: client/apps/web/src/menu-studio.tsx
 msgid "Give the menu a name."
 msgstr "أعطِ القائمة اسمًا."
+
+#: client/packages/views/src/studio/new-field.tsx
+msgid "Give the way to the field."
+msgstr "اكتب المسار إلى الحقل."
 
 #: client/packages/views/src/studio/button.tsx
 #, python-brace-format
@@ -2132,8 +2177,16 @@ msgid "Link to a record"
 msgstr "رابط إلى سجل"
 
 #: client/packages/views/src/studio/new-field.tsx
+msgid "Linked by"
+msgstr "مرتبط عبر"
+
+#: client/packages/views/src/studio/new-field.tsx
 msgid "Links to"
 msgstr "يرتبط بـ"
+
+#: client/packages/views/src/studio/new-field.tsx
+msgid "Links to several records"
+msgstr "روابط إلى عدة سجلات"
 
 #: client/apps/web/src/push.ts
 msgid "Linux"
@@ -2205,6 +2258,10 @@ msgstr "اسم الدخول"
 #: client/apps/web/src/login.tsx
 msgid "Login or email"
 msgstr "اسم الدخول أو البريد الإلكتروني"
+
+#: client/packages/views/src/studio/new-field.tsx
+msgid "Long text"
+msgstr "نص طويل"
 
 #: client/packages/views/src/studio/button.tsx
 msgid "Looks"
@@ -2667,6 +2724,10 @@ msgstr "لا سجلات"
 msgid "No relay is set. Calls connect between devices in one network; between others often not."
 msgstr "لم يُحدَّد خادم ترحيل. تتصل المكالمات بين الأجهزة في الشبكة الواحدة؛ وبين غيرها قد لا تتصل غالبًا."
 
+#: client/packages/views/src/studio/new-field.tsx
+msgid "No two records have the same value"
+msgstr "لا يحمل سجلان القيمة نفسها"
+
 #: client/apps/web/src/discuss/call/devices.ts
 #, python-brace-format
 msgid "No {what} was found on this device."
@@ -2690,6 +2751,10 @@ msgstr "لا يُرسل أي منها في ساعات الهدوء."
 #: client/apps/web/src/discuss/emoji-picker.tsx
 msgid "None found; any emoji can be typed."
 msgstr "لم يُعثر على شيء؛ يمكن كتابة أي رمز تعبيري."
+
+#: client/packages/views/src/studio/new-field.tsx
+msgid "None of its fields links here. Make one first: a link to a record."
+msgstr "لا يرتبط أي من حقولها بهذا السجل. أنشئ أولًا حقلًا: رابطًا إلى سجل."
 
 #: client/packages/views/src/studio/screen-studio.tsx
 msgid "None: it counts the records."
@@ -3103,7 +3168,7 @@ msgstr "عروض أخرى"
 msgid "Other views of these records"
 msgstr "عروض أخرى لهذه السجلات"
 
-#: client/packages/views/src/studio/button.tsx
+#: client/packages/views/src/studio/button.tsx client/packages/views/src/studio/new-field.tsx
 msgid "Others neither see nor can use it."
 msgstr "لا يراه الآخرون ولا يمكنهم استخدامه."
 
@@ -3170,6 +3235,10 @@ msgstr "أشخاص"
 msgid "People in the call"
 msgstr "الأشخاص في المكالمة"
 
+#: client/packages/views/src/studio/new-field.tsx
+msgid "People must fill it in"
+msgstr "يجب على المستخدمين تعبئته"
+
 #: client/packages/views/src/analysis-bar.tsx client/packages/views/src/studio/tiles.tsx
 msgid "Period"
 msgstr "الفترة"
@@ -3187,11 +3256,16 @@ msgstr "شخص"
 msgid "Phone"
 msgstr "الهاتف"
 
+#: client/packages/views/src/studio/new-field.tsx
+msgid "Phone number"
+msgstr "رقم الهاتف"
+
 #: client/apps/web/src/discuss/screen.tsx
 msgid "Pick a conversation"
 msgstr "اختر محادثة"
 
-#: client/packages/views/src/studio/button.tsx client/packages/views/src/studio/settings.tsx
+#: client/packages/views/src/studio/button.tsx client/packages/views/src/studio/new-field.tsx
+#: client/packages/views/src/studio/settings.tsx
 msgid "Picture"
 msgstr "صورة"
 
@@ -3345,6 +3419,10 @@ msgstr "حُذف السجل"
 msgid "Record details"
 msgstr "تفاصيل السجل"
 
+#: client/packages/views/src/studio/new-field.tsx
+msgid "Records"
+msgstr "السجلات"
+
 #: client/packages/views/src/custom-filter.tsx
 msgid "Records match"
 msgstr "السجلات تطابق"
@@ -3356,6 +3434,10 @@ msgstr "السجلات المعروضة"
 #: client/packages/views/src/studio/button.tsx
 msgid "Records that have a link to this one"
 msgstr "السجلات التي ترتبط بهذا السجل"
+
+#: client/packages/views/src/studio/new-field.tsx
+msgid "Records that link here"
+msgstr "السجلات المرتبطة بهذا السجل"
 
 #: client/packages/fields/src/script.tsx
 msgid "Records to try it on…"
@@ -3480,6 +3562,10 @@ msgstr "الصفوف {shown} من {count} · اسحب لرؤية المزيد"
 #, python-brace-format
 msgid "Rule {i}"
 msgstr "القاعدة {i}"
+
+#: client/packages/views/src/studio/new-field.tsx
+msgid "Rules"
+msgstr "القواعد"
 
 #: client/packages/views/src/studio/button.tsx client/packages/views/src/studio/settings.tsx
 msgid "Rules made elsewhere"
@@ -3810,6 +3896,10 @@ msgstr "يظهر عند توقف المؤشر على التسمية"
 #: client/packages/views/src/studio/settings.tsx
 msgid "Shown while empty"
 msgstr "يظهر وهو فارغ"
+
+#: client/packages/views/src/studio/new-field.tsx
+msgid "Shown, but not edited"
+msgstr "يظهر ولا يُعدَّل"
 
 #: client/packages/views/src/studio/tiles.tsx
 msgid "Shows"
@@ -4142,7 +4232,7 @@ msgstr "تغادر الغرفة قوائم الجميع ولا يعود بإمك
 msgid "The server cannot be reached. It may be starting again."
 msgstr "تعذّر الوصول إلى الخادم. ربما يعيد التشغيل."
 
-#: client/packages/views/src/studio/lines.tsx
+#: client/packages/fields/src/formula.tsx client/packages/views/src/studio/lines.tsx
 msgid "The usual one"
 msgstr "المعتاد"
 
@@ -4503,6 +4593,10 @@ msgstr "معتاد"
 msgid "Value"
 msgstr "القيمة"
 
+#: client/packages/views/src/studio/new-field.tsx
+msgid "Value of new records"
+msgstr "قيمة السجلات الجديدة"
+
 #: client/packages/views/src/studio/button.tsx
 msgid "Values it sets"
 msgstr "القيم التي يعيّنها"
@@ -4537,6 +4631,10 @@ msgstr "عرض {label}"
 msgid "Views"
 msgstr "العروض"
 
+#: client/packages/views/src/studio/new-field.tsx
+msgid "Visible to"
+msgstr "ظاهر لـ"
+
 #: client/apps/web/src/discuss/call/window.tsx
 msgid "Waiting for the others"
 msgstr "بانتظار الآخرين"
@@ -4556,6 +4654,10 @@ msgstr "سنرسل إليك رابطًا بالبريد لاختيار كلمة 
 #: client/apps/web/src/discuss/call/window.tsx
 msgid "Weak connection"
 msgstr "اتصال ضعيف"
+
+#: client/packages/views/src/studio/new-field.tsx
+msgid "Web address"
+msgstr "عنوان ويب"
 
 #: client/packages/views/src/calendar.tsx client/packages/views/src/groups.ts
 #: client/packages/views/src/studio/settings.tsx
@@ -4582,6 +4684,10 @@ msgstr "ما يمكن للنص البرمجي استخدامه"
 #: client/apps/web/src/ora-panel.tsx
 msgid "What can I do for you?"
 msgstr "بماذا أستطيع مساعدتك؟"
+
+#: client/packages/fields/src/formula.tsx
+msgid "What can follow"
+msgstr "ما يمكن أن يأتي بعد ذلك"
 
 #: client/apps/web/src/discuss/details.tsx client/apps/web/src/discuss/rooms.tsx
 msgid "What is it for?"
@@ -4639,6 +4745,10 @@ msgstr "من وماذا يُعرض"
 msgid "Who may join"
 msgstr "من يحق له الانضمام"
 
+#: client/packages/views/src/studio/new-field.tsx
+msgid "Whole number"
+msgstr "عدد صحيح"
+
 #: client/apps/web/src/discuss/call/check.tsx
 msgid "Will calls connect?"
 msgstr "هل ستتصل المكالمات؟"
@@ -4658,6 +4768,10 @@ msgstr "بدون تسميته"
 #: client/packages/views/src/chatter.tsx
 msgid "Write"
 msgstr "كتابة"
+
+#: client/packages/views/src/studio/new-field.tsx
+msgid "Write the formula."
+msgstr "اكتب الصيغة."
 
 #: client/packages/fields/src/basic.tsx
 msgid "Write to"
@@ -4833,6 +4947,10 @@ msgstr "لا يحتوي على"
 msgid "edited"
 msgstr "معدّلة"
 
+#: client/packages/fields/src/formula.tsx
+msgid "empty"
+msgstr "فارغ"
+
 #: client/apps/web/src/discuss/composer.tsx
 msgid "everyone in the room"
 msgstr "كل من في الغرفة"
@@ -4945,6 +5063,10 @@ msgstr "سجل قابل للنقل"
 msgid "new"
 msgstr "جديد"
 
+#: client/packages/fields/src/formula.tsx
+msgid "no"
+msgstr "لا"
+
 #: client/packages/views/src/form.tsx
 msgid "no clipboard"
 msgstr "لا توجد حافظة"
@@ -5002,6 +5124,14 @@ msgstr "إبهام لأسفل لا"
 #: client/packages/core/src/session.tsx
 msgid "useSession() outside of a SessionProvider"
 msgstr "useSession() outside of a SessionProvider"
+
+#: client/packages/fields/src/formula.tsx
+msgid "yes"
+msgstr "نعم"
+
+#: client/packages/views/src/studio/new-field.tsx
+msgid "yes or no"
+msgstr "نعم أو لا"
 
 #: client/apps/web/src/discuss/call/window.tsx
 #, python-brace-format
@@ -5263,6 +5393,11 @@ msgstr "يبقى {record} في {from}."
 #, python-brace-format
 msgid "{removed} records"
 msgstr "{removed} من السجلات"
+
+#: client/packages/fields/src/formula.tsx
+#, python-brace-format
+msgid "{result} for {record}"
+msgstr "{result} في {record}"
 
 #: client/packages/ui/src/record-cards.tsx client/packages/ui/src/table.tsx
 #, python-brace-format

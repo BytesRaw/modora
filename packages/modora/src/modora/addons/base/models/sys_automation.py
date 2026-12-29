@@ -125,7 +125,7 @@ class SysAutomationRule(models.Model):
                 raise ValidationError(_("A custom event trigger needs the event's name."))
             if rule.trigger == "time":
                 field = model._fields.get(rule.date_field or "")
-                if field is None or field.type not in ("date", "datetime") or not field.store:
+                if field is None or field.type not in ("date", "datetime") or not field.saved:
                     raise ValidationError(
                         _("A time trigger needs a stored Date or Datetime field.")
                     )

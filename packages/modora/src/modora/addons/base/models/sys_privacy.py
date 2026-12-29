@@ -48,7 +48,7 @@ def _value(field: f.Field[Any], value: Any) -> Any:
 def _values(record: Any) -> dict[str, Any]:
     names = [
         name for name, field in record._fields.items()
-        if field.store and not field.private and field.type not in ("binary", "one2many")
+        if field.saved and not field.private and field.type not in ("binary", "one2many")
         and name not in _SKIP
     ]  # fmt: skip
     return {name: _value(record._fields[name], record[name]) for name in names}

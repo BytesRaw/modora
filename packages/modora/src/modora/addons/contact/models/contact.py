@@ -21,6 +21,7 @@ ERASED_NAME = "Erased contact"
 class ContactTag(models.Model):
     _name = "contact.tag"
     _description = "Contact tag"
+    _custom_fields = True
     _order = "name"
 
     name = fields.Char(required=True)
@@ -31,15 +32,17 @@ class ContactTag(models.Model):
 
     @view(id="tag_list", type="list")
     def _view_list(self) -> Any:
-        return ui.list(ui.field("name"), ui.field("color"))
+        return ui.list(ui.field("name"), ui.field("color"), ui.custom_fields())
 
     @view(id="tag_form", type="form")
     def _view_form(self) -> Any:
-        return ui.form(ui.sheet(ui.group(ui.field("name"), ui.field("color"), name="main")))
+        return ui.form(
+            ui.sheet(ui.group(ui.field("name"), ui.field("color"), ui.custom_fields(), name="main"))
+        )
 
     @view(id="tag_search", type="search")
     def _view_search(self) -> Any:
-        return ui.search(ui.field("name"))
+        return ui.search(ui.field("name"), ui.custom_fields())
 
 
 class Contact(models.Model):
@@ -210,7 +213,7 @@ class Contact(models.Model):
         sudo.bank_ids.unlink()
         values: dict[str, Any] = {
             name: False for name, field in self._fields.items()
-            if field.store and not field.readonly and not field.compute and not field.related
+            if field.entered and not field.keyed and not field.readonly
             and field.type in ("char", "text", "html", "binary", "many2one", "date", "datetime")
             and name not in ("parent_id",)
         }  # fmt: skip
@@ -367,7 +370,7 @@ class Contact(models.Model):
                             ),
                             ui.list(ui.field("type"), ui.field("name"), ui.field("street"),
                                     ui.field("zip"), ui.field("city"), ui.field("country_id"),
-                                    ui.field("phone"), editable="bottom"),
+                                    ui.field("phone"), ui.custom_fields(), editable="bottom"),
                             mode="kanban,list",
                             nolabel=True,
                         ),
@@ -378,7 +381,7 @@ class Contact(models.Model):
                         ui.field(
                             "bank_ids",
                             ui.list(ui.field("acc_number"), ui.field("bank_name"),
-                                    ui.field("bic"), ui.field("holder_name"), editable="bottom"),
+                                    ui.field("bic"), ui.field("holder_name"), ui.custom_fields(), editable="bottom"),
                             nolabel=True,
                         ),
                         name="bank_accounts",

@@ -307,7 +307,10 @@ class SysAccess(models.Model):
 
     @api.private
     def _group_id(self, xml_id: str) -> int | None:
-        """The id of the group with external id ``module.name`` (from the snapshot)."""
+        """The id of the group with external id ``module.name`` (from the snapshot);
+        ``#<id>`` names one that may have none (custom fields do)."""
+        if xml_id.startswith("#"):
+            return int(xml_id[1:])
         if "." not in xml_id:
             raise ValueError(f"external id must be 'module.name': {xml_id!r}")
         return self._snapshot().names.get(xml_id)

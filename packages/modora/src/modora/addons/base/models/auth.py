@@ -21,7 +21,7 @@ from typing import Any
 from modora import _, ui, view
 from modora.addons.base.models.sys_access import access_changed, shared
 from modora.addons.base.models.sys_audit import audit
-from modora.exceptions import AccessError, ValidationError
+from modora.exceptions import AccessError, UserError, ValidationError
 from modora.orm import api, fields, models
 from modora.orm.commands import Command
 from modora.tools import passwords
@@ -86,6 +86,14 @@ class AuthGroup(models.Model):
         return result
 
     def unlink(self) -> bool:
+        rows = self.env["sys.custom_field"].sudo().search([("group_ids", "in", self.ids)])
+        if rows:  # without the group, everyone would see them
+            raise UserError(
+                _(
+                    "The fields {fields} are visible to this group only. Change them first.",
+                    fields=", ".join(rows.mapped("string")),
+                )
+            )
         access_changed(self.env)
         audit(self.env, *(
             {"event": "group", "model": self._name, "res_id": group.id,

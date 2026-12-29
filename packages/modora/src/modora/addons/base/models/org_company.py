@@ -15,6 +15,7 @@ from modora.orm import api, fields, models
 class OrgCompany(models.Model):
     _name = "org.company"
     _description = "Company"
+    _custom_fields = True
     _order = "sequence, name, id"
     _audit = True
 
@@ -68,7 +69,7 @@ class OrgCompany(models.Model):
     def _view_list(self) -> Any:
         return ui.list(
             ui.field("sequence", widget="handle"), ui.field("name"), ui.field("parent_id"),
-            ui.field("email"), ui.field("phone"),
+            ui.field("email"), ui.field("phone"), ui.custom_fields(),
         )  # fmt: skip
 
     @view(id="company_form", type="form")
@@ -77,7 +78,7 @@ class OrgCompany(models.Model):
             ui.sheet(
                 ui.group(
                     ui.group(ui.field("name"), ui.field("parent_id"), ui.field("company_registry"),
-                             ui.field("schedule_id"), name="main"),
+                             ui.field("schedule_id"), ui.custom_fields(), name="main"),
                     ui.group(ui.field("logo", widget="image"), ui.field("email"),
                              ui.field("phone"), ui.field("website"), name="contact"),
                 ),
@@ -92,4 +93,6 @@ class OrgCompany(models.Model):
 
     @view(id="company_search", type="search")
     def _view_search(self) -> Any:
-        return ui.search(ui.field("name"), ui.field("email"), ui.group_by("parent_id"))
+        return ui.search(
+            ui.field("name"), ui.field("email"), ui.group_by("parent_id"), ui.custom_fields()
+        )

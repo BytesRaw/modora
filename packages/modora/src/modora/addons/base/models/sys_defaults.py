@@ -144,7 +144,7 @@ class SysFieldDefault(models.Model):
             if row.model not in self.env.registry:
                 raise ValidationError(_("Unknown model {model!r}.", model=row.model))
             target = self.env[row.model]._fields.get(row.field_name)
-            if target is None or target.type not in DEFAULT_TYPES or not target.store:
+            if target is None or target.type not in DEFAULT_TYPES or not target.saved:
                 raise ValidationError(
                     _(
                         "{model}.{field_name} cannot have a default value.",
@@ -152,7 +152,7 @@ class SysFieldDefault(models.Model):
                         field_name=row.field_name,
                     )
                 )
-            if target.compute or target.private:
+            if not target.entered or target.private:
                 raise ValidationError(
                     _(
                         "{model}.{field_name} is set by the server.",

@@ -6,11 +6,11 @@
 
 ## Now
 
-0.3.0 is released (2026-12-28). **P25**, the first phase of 0.4.0, is done; **P26** is next.
+0.3.0 is released (2026-12-28). **P25** and **P26**, the first phases of 0.4.0, are done; **P27** is next.
 
 | Release | Theme | Phases | Status |
 |---|---|---|---|
-| **0.4.0** | Sell and buy | P25 Platform · P26 Fields without code · P27 Catalogue · P28 Sales · P29 Purchasing · P30 Release | P25 done, P26 next |
+| **0.4.0** | Sell and buy | P25 Platform · P26 Fields without code · P27 Catalogue · P28 Sales · P29 Purchasing · P30 Release | P25 and P26 done, P27 next |
 | **0.5.0** | Money | P31 Ledger · P32 Invoices and payments · P33 Reports and closing · P34 Countries and connections · P35 Release | |
 | **0.6.0** | Goods and the counter | P36 Inventory · P37 Connections of stock · P38 Point of sale · P39 Release | |
 | **0.7.0** | Online | P40 Portal · P41 Website · P42 Online shop · P43 Release | |
@@ -52,10 +52,10 @@ The order follows what depends on what: sales and purchasing need products and t
 - [x] **P25.6 Languages and right-to-left.** The client mirrors for right-to-left languages, reports too; translations ship with the package, starting with Arabic. Done before the new apps, since each new screen would add to the work. *Done when:* the pictures of the main screens exist in Arabic, and CI reports texts that are not translated.
 
 ### P26: Fields without code
-Custom fields have six types today, only on contacts and deals, and compute nothing.
-- [ ] **P26.1 Every type.** Whole number, decimal, amount in a currency, long and rich text, date and time, email, phone, web address, file, picture, several links (Many2many), the records that link here (One2many), and a field of a linked record. *Done when:* each type is made in the browser and works in forms, lists, filters, groups, import, export, REST and the studio.
-- [ ] **P26.2 Computed fields.** A formula over the record, its links and its lines (`sum(line_ids.quantity) * 2`, conditions, dates, texts), in the expression language of the views (§6.5), written with completion and a preview on a real record. What it depends on is read from the formula. Stored (filters, groups, totals) or live. It never runs Python; code stays with `allow_scripts`. *Done when:* a formula over lines changes while the form is edited, is the same on the server, recomputes 100,000 records in batches by a job, and a circle of formulas is refused with its path.
-- [ ] **P26.3 Every model, every rule.** Custom fields on all models of the business apps, their lines included; required, unique, read-only, default, visible to groups. *Done when:* a computed amount on the lines of a record adds up in their list, and all of it survives an upgrade and an export as an addon.
+Custom fields had six types, only on contacts and deals, and computed nothing. Design: ARCHITECTURE §6.7.
+- [x] **P26.1 Every type.** Whole number, decimal, amount in a currency, long and rich text, date and time, email, phone, web address, file, picture, several links (Many2many), the records that link here (One2many), and a field of a linked record. *Done when:* each type is made in the browser and works in forms, lists, filters, groups, import, export, REST and the studio.
+- [x] **P26.2 Computed fields.** A formula over the record, its links and its lines (`sum(line_ids.quantity) * 2`, conditions, dates, texts), in the expression language of the views (§6.5), written with completion and a preview on a real record. What it depends on is read from the formula. Stored (filters, groups, totals) or live. It never runs Python; code stays with `allow_scripts`. *Done when:* a formula over lines changes while the form is edited, is the same on the server, recomputes 100,000 records in batches by a job, and a circle of formulas is refused with its path.
+- [x] **P26.3 Every model, every rule.** Custom fields on all models of the business apps, their lines included; required, unique, read-only, default, visible to groups. *Done when:* a computed amount on the lines of a record adds up in their list, and all of it survives an upgrade and an export as an addon.
 
 ### P27: Catalogue
 - [ ] **P27.1 Exact amounts.** One set of helpers for rounding, tax and splitting an amount, used by every app. *Done when:* for 100,000 random documents in currencies with 0, 2 and 3 decimals, the parts add up to the total to the last digit in Python, in SQL and in the client.

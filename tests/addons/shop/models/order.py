@@ -34,6 +34,7 @@ def _default_company(model: Any) -> Any:
 class ShopOrder(models.Model):
     _name = "shop.order"
     _search_fields = ("name",)
+    _custom_fields = True
     _inherit = "mail.thread"  # with _name: a new model using the mixin
     _description = "Shop order"
     _order = "date desc, id desc"
@@ -170,7 +171,7 @@ class ShopOrder(models.Model):
             ui.field("name"), ui.field("date"), ui.field("customer_id"),
             ui.field("line_count", optional="hide"),
             ui.field("amount_total", sum="Total"),
-            ui.field("state", widget="badge"),
+            ui.field("state", widget="badge"), ui.custom_fields(),
         )  # fmt: skip
 
     @view(id="order_kanban", type="kanban")
@@ -234,7 +235,7 @@ class ShopOrder(models.Model):
                 ),
                 ui.group(
                     ui.group(ui.field("name", readonly=True),
-                             ui.field("customer_id", readonly="state != 'draft'"),
+                             ui.field("customer_id", readonly="state != 'draft'"), ui.custom_fields(),
                              name="main"),
                     ui.group(ui.field("date", readonly="state != 'draft'"),
                              ui.field("currency_id", readonly="state != 'draft'"),
@@ -245,7 +246,7 @@ class ShopOrder(models.Model):
                         ui.field("line_ids",
                             ui.list(ui.field("sequence", widget="handle"), ui.field("product"),
                                     ui.field("quantity"), ui.field("price"),
-                                    ui.field("subtotal", sum="Total"), editable="bottom"),
+                                    ui.field("subtotal", sum="Total"), ui.custom_fields(), editable="bottom"),
                             ui.kanban(
                                 ui.div(ui.field("product"), class_="md-card-title"),
                                 ui.div(ui.field("quantity"), ui.field("subtotal"),
@@ -271,7 +272,7 @@ class ShopOrder(models.Model):
             ui.filter("my_activities", "My activities",
                       domain="[('activity_user_ids', 'in', [uid])]"),
             ui.group_by("customer_id"),
-            ui.group_by("state"),
+            ui.group_by("state"), ui.custom_fields(),
         )  # fmt: skip
 
     @view(id="order_dashboard", type="dashboard")
@@ -299,7 +300,7 @@ class ShopOrder(models.Model):
                              ui.field("amount_total", role="measure")),
                     date="date", last="3 months", width=2, name="status_by_month"),
             ui.tile("Latest orders",
-                    ui.list(ui.field("name"), ui.field("customer_id"), ui.field("amount_total"),
+                    ui.list(ui.field("name"), ui.field("customer_id"), ui.field("amount_total"), ui.custom_fields(),
                             limit=5, default_order="date desc, id desc"),
                     width=2, name="latest"),
         )  # fmt: skip
@@ -331,6 +332,7 @@ class ShopOrder(models.Model):
 class ShopOrderLine(models.Model):
     _name = "shop.order.line"
     _description = "Shop order line"
+    _custom_fields = True
     _order = "order_id, sequence, id"
 
     order_id = fields.Many2one("shop.order", string="Order", required=True, ondelete="cascade",
@@ -366,7 +368,7 @@ class ShopOrderLine(models.Model):
         return ui.form(
             ui.sheet(
                 ui.group(
-                    ui.group(ui.field("product"), ui.field("quantity")),
+                    ui.group(ui.field("product"), ui.field("quantity"), ui.custom_fields()),
                     ui.group(ui.field("price"), ui.field("subtotal")),
                 ),
                 ui.notebook(

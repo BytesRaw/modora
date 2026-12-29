@@ -13,6 +13,7 @@ Two registries built from different definition lists coexist in one process.
 
 from __future__ import annotations
 
+import functools
 import hashlib
 import re
 import threading
@@ -25,7 +26,7 @@ from typing import TYPE_CHECKING, Any
 import sqlalchemy as sa
 
 from modora.db import Cursor, Database
-from modora.orm import events
+from modora.orm import custom_fields, events
 from modora.orm import fields as f
 from modora.orm.duplicates import INDEXED, key_index
 from modora.orm.environment import SUPERUSER_ID, Environment
@@ -50,6 +51,9 @@ __all__ = ["Registry", "ident", "module_of"]
 _BASE_CLASSES = frozenset({BaseModel, Model, AbstractModel, TransientModel})
 _ONDELETE = {"set null": "SET NULL", "restrict": "RESTRICT", "cascade": "CASCADE"}
 _SQLITE_UNIQUE = re.compile(r"UNIQUE constraint failed: (.+)$")
+_SQLITE_INDEX = re.compile(r"index '([^']+)'")
+_FIELD_MAPS = ("amounts", "amount_currency", "inverse_one2many", "fields_referencing",
+               "field_triggers", "field_computed", "constraint_messages")  # fmt: skip
 
 
 def ident(name: str) -> str:
@@ -104,14 +108,15 @@ class Registry(Mapping[str, type[BaseModel]]):
         self.delegated_fields: dict[tuple[str, str], set[str]] = {}
         self.constraint_methods: dict[str, list[tuple[str, tuple[str, ...]]]] = {}
         self.onchange_methods: dict[str, dict[str, list[str]]] = {}
-        self.constraint_messages: dict[str, str] = {}
+        self.constraint_messages: dict[str, Any] = {}
+        """By constraint name; a function makes that of a custom field."""
         self.unique_indexes: list[tuple[str, tuple[str, ...], str | None]] = []
         self.views: dict[str, ViewDefinition] = {}
         """The ``@view`` methods of the models, by external id (:mod:`modora.views`)."""
         self.lock = threading.RLock()
         self.sequence = 0
-        self.custom_definitions: dict[str, dict[str, Any]] = {}
-        """The custom fields installed on each model (:mod:`modora.orm.custom_fields`)."""
+        self.custom = custom_fields.Custom()
+        """The custom fields installed on the models (:mod:`modora.orm.custom_fields`)."""
         self.custom_stamp: int | None = None
         """The custom field stamp the registry was last synced at (``None``: never)."""
         self.followed: frozenset[str] = frozenset()
@@ -133,6 +138,8 @@ class Registry(Mapping[str, type[BaseModel]]):
         immutable, and building an alias copies every column of its table."""
         self._compose(definitions)
         self._setup()
+        self._own_maps = {name: getattr(self, name) for name in _FIELD_MAPS}
+        """The maps between fields without the custom ones (:meth:`use_custom`)."""
         self.followed = events.followed(self.models)
 
     @classmethod
@@ -300,6 +307,48 @@ class Registry(Mapping[str, type[BaseModel]]):
 
         self.views = collect_views(self)
 
+    def use_custom(self, custom: Any, fields: Sequence[f.Field[Any]]) -> None:
+        """Take ``fields``, all custom fields of the models, into the maps between fields.
+        The maps are replaced: a thread that reads one sees either all or none of it."""
+        own = self._own_maps
+        amounts = {
+            model: {name: list(found) for name, found in by_name.items()}
+            for model, by_name in own["amounts"].items()
+        }
+        currencies = dict(own["amount_currency"])
+        inverses = {key: list(found) for key, found in own["inverse_one2many"].items()}
+        referencing = {key: list(found) for key, found in own["fields_referencing"].items()}
+        triggers = {key: list(found) for key, found in own["field_triggers"].items()}
+        computed = dict(own["field_computed"])
+        messages = dict(own["constraint_messages"])
+        for field in fields:
+            cls = self.models[field.model_name]
+            if field.type == "monetary" and (name := field.currency_field):  # type: ignore[attr-defined]
+                currency = cls._fields[name]
+                amounts.setdefault(cls._name, {}).setdefault(name, []).append(field)
+                if not currency.per_company:
+                    currencies[field] = currency
+            if field.relational and not field.related and field.formula is None:
+                referencing.setdefault(field.comodel_name, []).append(field)
+                if field.type == "one2many":
+                    inverse = self.models[field.comodel_name]._fields[field.inverse_name]
+                    inverses.setdefault(inverse, []).append(field)
+            if field.compute == "_compute_custom_fields":
+                computed[field] = list(custom.keyed[cls._name])
+            for path in field.depends if field.compute else ():
+                chain = self._resolve_path(cls, path, field)
+                for index, dependency in enumerate(chain):
+                    entry = (field, tuple(chain[:index]))
+                    if dependency.name != "id" and entry not in triggers.get(dependency, ()):
+                        triggers.setdefault(dependency, []).append(entry)
+            index = custom_fields.index_name(cls, field.name, unique=True)
+            messages[index] = functools.partial(custom_fields.taken_message, field)
+        self.amounts, self.amount_currency = amounts, currencies
+        self.inverse_one2many, self.fields_referencing = inverses, referencing
+        self.field_triggers, self.field_computed = triggers, computed
+        self.constraint_messages = messages
+        self.custom = custom
+
     def _setup_amounts(self) -> None:
         """The ``Monetary`` fields to round, by the field naming their currency. Those with
         ``digits`` have their own precision, and related ones are rounded where they come from.
@@ -342,8 +391,12 @@ class Registry(Mapping[str, type[BaseModel]]):
                 templates[name] = [template]
         if getattr(cls, "_custom_fields", False) and "custom" not in templates:
             templates["custom"] = [
-                f.Json(
-                    string="Custom fields", help="Values of the custom fields (sys.custom_field)."
+                f.Json(  # private: some of its values may be hidden from some groups
+                    string="Custom fields",
+                    private=True,
+                    prefetch=True,
+                    copy=False,
+                    help="Values of the custom fields (sys.custom_field).",
                 )
             ]
         for parent, link in (cls._inherits or {}).items():
@@ -634,11 +687,13 @@ class Registry(Mapping[str, type[BaseModel]]):
             for field in group:
                 self.field_computed[field] = group
 
-    def match_unique_message(self, error: str) -> str | None:
+    def match_unique_message(self, error: str) -> Any:
         """The message of the unique index a SQLite error message refers to, if any."""
         match = _SQLITE_UNIQUE.search(error)
         if not match:
             return None
+        if index := _SQLITE_INDEX.match(match.group(1)):  # an index on an expression
+            return self.constraint_messages.get(index.group(1))
         parts = [part.strip() for part in match.group(1).split(",")]
         table = parts[0].split(".", 1)[0]
         columns = tuple(part.split(".", 1)[-1] for part in parts)

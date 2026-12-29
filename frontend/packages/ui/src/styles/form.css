@@ -573,3 +573,36 @@
 .md-script-versions span {
   color: var(--md-subtle);
 }
+
+/* the formula of a field made without code */
+.md-formula {
+  position: relative;
+  min-width: 0;
+  width: 100%;
+}
+.md-formula .md-formula-text {
+  width: 100%;
+  font-family: var(--md-font-mono);
+  font-size: 13px;
+}
+.md-formula-list {
+  position: absolute;
+  z-index: 5;
+  inset-inline: 0;
+  max-height: 260px;
+  margin: 4px 0 0;
+  padding: 6px;
+  overflow: auto;
+  border-radius: var(--md-radius-lg);
+  list-style: none;
+}
+.md-formula-state {
+  min-height: 20px;
+  margin: 4px 2px 0;
+  color: var(--md-muted);
+  font-size: var(--md-text-xs);
+  overflow-wrap: anywhere;
+}
+.md-formula-state.md-error {
+  color: var(--md-danger);
+}

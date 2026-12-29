@@ -42,7 +42,8 @@ from modora.ai import Tool
 from modora.exceptions import AccessError, UserError
 from modora.http.responses import RawJSON
 from modora.http.rpc import READ_METHODS, call_method
-from modora.orm import api
+from modora.orm import api, formulas
+from modora.orm import custom_fields as cf
 from modora.tools import json as fast_json
 from modora.tools.images import describe_file, image_info
 
@@ -671,7 +672,7 @@ RULE_ACTION_KEYS = {
     "activity": ("activity_summary", "activity_days"),
     "ai": ("ai_task", "ai_prompt", "ai_sources", "ai_targets", "ai_batch_size"),
 }
-_FIELD_TYPES = ["char", "number", "date", "boolean", "selection", "many2one"]
+_FIELD_TYPES = [*cf.KINDS, cf.RELATED]
 _TRIGGERS = ["create", "write", "create_or_write", "unlink", "time"]
 
 
@@ -688,9 +689,30 @@ def _field_values(env: Any, arguments: dict[str, Any]) -> dict[str, Any]:
     if kind == "selection":
         values["selection"] = "\n".join(str(o) for o in options) if isinstance(
             options, list) else str(options)  # fmt: skip
-    if kind == "many2one":
+    if kind in cf.RELATIONS:
         values["relation"] = arguments.get("linked_model")
+    if kind == "one2many":
+        values["inverse_name"] = arguments.get("linked_by")
+    if kind == cf.RELATED:
+        values["related"] = arguments.get("path")
+    computed = bool(arguments.get("formula") or kind == cf.RELATED)
+    for name in ("formula", "live") if computed else ("required", "readonly", "unique"):
+        if arguments.get(name):
+            values[name] = arguments[name]
+    if not computed and arguments.get("default") not in (None, ""):
+        values["default_value"] = str(arguments["default"])
     return values
+
+
+def _check_field(env: Any, values: dict[str, Any]) -> None:
+    """Tell what is wrong with a formula or a path before anybody is asked to confirm it."""
+    source = values.get("formula") or values.get("related")
+    if not source:
+        return
+    helped = call(env, "sys.custom_field", "formula_help",
+                  args=[values["model"], source, None, {**values, "name": None}])  # fmt: skip
+    if helped["problem"]:
+        raise UserError(helped["problem"])
 
 
 def _create_field(env: Any, arguments: dict[str, Any]) -> Any:
@@ -703,11 +725,17 @@ def _preview_field(env: Any, arguments: dict[str, Any]) -> str:
     values = _field_values(env, arguments)
     if not env["sys.custom_field"]._access_info("create")[0]:
         raise AccessError(_("Only administrators add custom fields."))
+    _check_field(env, values)
     detail = values["field_type"]
     if values.get("selection"):
         detail += ": " + values["selection"].replace("\n", ", ")
     if values.get("relation"):
         detail += f" to {values['relation']}"
+    if source := values.get("formula") or values.get("related"):
+        detail += f", computed: {source}"
+    rules = [name for name in ("required", "readonly", "unique") if values.get(name)]
+    if rules:
+        detail += ", " + ", ".join(rules)
     return (f"Add the custom field \"{values['string']}\" ({detail}) to "
             f"{env[values['model']]._description} records.")  # fmt: skip
 
@@ -840,9 +868,12 @@ def builder_tools() -> list[AiTool]:
         AiTool(
             "create_custom_field",
             "Add a custom field to a model that takes custom fields "
-            "(administrators). Types: char (text), number, date, boolean, selection (give "
-            "options as 'value: Label'), many2one (give linked_model). Returns the field's "
-            "technical name.",
+            "(administrators). Types: char (short text), text (long), html, integer, number, "
+            "monetary (an amount), boolean, date, datetime, selection (give options as "
+            "'value: Label'), email, phone, url, binary (a file), image, many2one and many2many "
+            "(give linked_model), one2many (the records of linked_model whose field linked_by "
+            "links here), related (shows a field of a linked record: give path). A field with a "
+            "formula is computed. Returns the field's technical name.",
             _object(
                 {
                     "model": _MODEL,
@@ -850,6 +881,24 @@ def builder_tools() -> list[AiTool]:
                     "type": {"type": "string", "enum": _FIELD_TYPES},
                     "options": {"type": "array", "items": {"type": "string"}},
                     "linked_model": {"type": "string"},
+                    "linked_by": {"type": "string"},
+                    "path": {"type": "string", "description": "e.g. customer_id.email"},
+                    "formula": {
+                        "type": "string",
+                        "description": "Over the fields of the record, its links and its lines, "
+                        "e.g. sum(line_ids.quantity) * 2, sum(l.price for l in line_ids if "
+                        "l.quantity > 1), 'big' if amount_total > 1000 else 'small', "
+                        "join(line_ids.product, ', '). Functions: " + ", ".join(formulas.FUNCTIONS),
+                    },
+                    "live": {
+                        "type": "boolean",
+                        "description": "compute when read: the formula may use today, but no "
+                        "filters or groups",
+                    },
+                    "required": {"type": "boolean"},
+                    "readonly": {"type": "boolean"},
+                    "unique": {"type": "boolean"},
+                    "default": {"type": "string", "description": "a value; today or now"},
                     "help": {"type": "string"},
                 },
                 "model",

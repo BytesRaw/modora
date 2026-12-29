@@ -1,34 +1,68 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Custom fields defined by administrators (PLAN P11.10, :mod:`modora.orm.custom_fields`).
+"""Custom fields defined by administrators (ARCHITECTURE §6.7, :mod:`modora.orm.custom_fields`).
 
 A row adds a typed field to a model that opts in (``_custom_fields = True``); its values live
-in the model's ``custom`` JSON column, so adding, changing or removing one runs no DDL and
-rebuilds no registry: the transaction installs the new definitions in its registry at once,
-and other processes do on their next request (a stamp bumped at commit). Marking a field
-indexed creates an expression index on PostgreSQL. Deleting a field removes its values.
+in the model's ``custom`` JSON column, so adding, changing or removing one runs no DDL on the
+table and rebuilds no registry: the transaction installs the new definitions in its registry at
+once, and other processes do on their next request (a stamp bumped at commit). A field with a
+formula is computed; for large tables a job goes through the records. Marking a field indexed or
+unique creates an index on its values. Deleting a field removes its values.
 """
 
 from __future__ import annotations
 
 import re
+from collections.abc import Sequence
 from typing import Any
 
 import sqlalchemy as sa
 
 from modora import _, ui, view
-from modora.exceptions import ValidationError
-from modora.orm import api, fields, models
+from modora.exceptions import AccessError, UserError, ValidationError
+from modora.orm import api, fields, formulas, models
 from modora.orm import custom_fields as cf
+from modora.tools.i18n import registry_catalog
 
 KINDS = [
     ("char", "Text"),
+    ("text", "Long text"),
+    ("html", "Formatted text"),
+    ("integer", "Whole number"),
     ("number", "Number"),
-    ("date", "Date"),
+    ("monetary", "Amount"),
     ("boolean", "Yes/No"),
     ("selection", "Selection"),
+    ("date", "Date"),
+    ("datetime", "Date and time"),
+    ("email", "Email address"),
+    ("phone", "Phone number"),
+    ("url", "Web address"),
+    ("binary", "File"),
+    ("image", "Picture"),
     ("many2one", "Link to a record"),
+    ("many2many", "Links to several records"),
+    ("one2many", "Records that link here"),
+    ("related", "Field of a linked record"),
 ]
-_FIXED = ("model", "name", "field_type", "relation")
+AT_ONCE = 1000
+"""Records whose formula is computed while the field is saved; for more, jobs do it."""
+BATCH = 5000
+"""Records one job computes a formula for, before it queues the next."""
+
+_FIXED = ("model", "name", "field_type", "relation", "inverse_name", "related")
+_PROGRESS = frozenset({"calculating", "calculation"})
+SETTINGS = (
+    "string", "field_type", "help", "selection", "relation", "inverse_name", "related",
+    "currency_field", "formula", "live", "required", "readonly", "unique", "default_value",
+    "group_ids",
+)  # fmt: skip
+"""What people say about a new field, besides its model and its technical name."""
+_ENTERED = "field_type in ['related', 'one2many'] or formula"
+
+
+def _is(*kinds: str) -> str:
+    """The condition that the field is of none of ``kinds`` (for ``invisible``)."""
+    return f"field_type not in [{', '.join(map(repr, sorted(kinds)))}]"
 
 
 def _models(model: Any) -> list[tuple[str, str]]:
@@ -37,12 +71,12 @@ def _models(model: Any) -> list[tuple[str, str]]:
     return sorted(
         (name, cls._description or name)
         for name, cls in registry.models.items()
-        if getattr(cls, "_custom_fields", False) and not cls._abstract
+        if cf.takes_fields(registry, name)
     )
 
 
 def _relations(model: Any) -> list[tuple[str, str]]:
-    """The models a custom many2one may link to."""
+    """The models a custom field may link to."""
     registry = model.env.registry
     found = sorted(
         (name, cls._description or name)
@@ -71,10 +105,44 @@ class SysCustomField(models.Model):
         "Options", help="Selection fields: one option per line, 'value: Label' or 'Label'."
     )
     relation = fields.Selection(_relations, string="Linked model")
+    inverse_name = fields.Char(
+        "Linked by", help="The field of the linked model that points to these records."
+    )
+    related = fields.Char(
+        "Field to show", help="The way to it through the links, such as customer_id.email."
+    )
+    currency_field = fields.Char(
+        "Currency", help="The field with the currency the amount is rounded to. Empty: the "
+        "currency of the record, else that of the company.",
+    )  # fmt: skip
+    formula = fields.Text(
+        help="Computes the value, for example sum(line_ids.quantity) * 2. Such a field cannot be "
+        "edited."
+    )
+    live = fields.Boolean(
+        "Compute when read", help="The value is always that of the moment, so the formula may use "
+        "today. Records cannot be filtered or grouped by it.",
+    )  # fmt: skip
+    required = fields.Boolean(help="People cannot save a record without it.")
+    readonly = fields.Boolean("Read-only", help="Shown, but not edited in forms and lists.")
+    unique = fields.Boolean(help="Two records cannot have the same value.")
+    default_value = fields.Char(
+        "Default", help="The value of new records; today and now for dates."
+    )
+    group_ids = fields.Many2many(
+        "auth.group", relation="sys_custom_field_group_rel", column1="field_id",
+        column2="group_id", string="Visible to", help="Only these groups see it. Empty: everyone.",
+    )  # fmt: skip
     indexed = fields.Boolean(
         help="Faster filters and sorting on large tables (an index on PostgreSQL)."
     )
     sequence = fields.Integer(default=10)
+    calculating = fields.Boolean(
+        "Being computed", readonly=True, copy=False,
+        help="A job is going through the records; those not done yet are empty or as they were.",
+    )  # fmt: skip
+    calculation = fields.Integer(readonly=True, copy=False, private=True)
+    problem = fields.Char("Does not work", compute="_compute_problem")
 
     _name_unique = models.UniqueIndex(
         "model", "name", message="A model has one custom field of each name."
@@ -88,7 +156,15 @@ class SysCustomField(models.Model):
         name = self.env["sys.model"].browse(chosen).exists().name
         return name if name in dict(_models(self)) else None
 
-    @api.constrains("name", "field_type", "selection", "relation")
+    @api.depends("model", "name")
+    def _compute_problem(self) -> None:
+        """Why the field does not work any more: what it needs went with a module."""
+        built = self.env.registry.custom.built
+        for row in self:
+            found = built.get((row.model or "", row.name or ""))
+            row.problem = found.problem if found is not None else None
+
+    @api.constrains("name", "field_type", "selection", "unique", "formula")
     def _check_definition(self) -> None:
         for row in self:
             if not cf.valid_name(row.name or ""):
@@ -101,9 +177,9 @@ class SysCustomField(models.Model):
                 )
             if row.field_type == "selection" and not cf.parse_selection(row.selection or ""):
                 raise ValidationError(_("Custom field {row}: give the options.", row=row.string))
-            if row.field_type == "many2one" and row.relation not in self.env.registry:
+            if row.unique and (row.field_type not in cf.UNIQUE_KINDS or row.formula):
                 raise ValidationError(
-                    _("Custom field {row}: choose the linked model.", row=row.string)
+                    _("Custom field {row}: this kind cannot be unique.", row=row.string)
                 )
 
     # ------------------------------------------------------------ changes
@@ -115,69 +191,148 @@ class SysCustomField(models.Model):
             slug = f"field_{slug}".strip("_")  # a label in another script, or a number
         return f"{cf.PREFIX}{slug}"[:63]
 
+    @api.private
+    def _clear_unused(self, vals: dict[str, Any], kind: str | None) -> None:
+        """Drop from ``vals`` what a field of this kind does not have."""
+        formula = bool(vals.get("formula")) and kind in cf.FORMULA_KINDS
+        unused = {
+            "selection": kind != "selection",
+            "relation": kind not in cf.RELATIONS,
+            "inverse_name": kind != "one2many",
+            "related": kind != "related",
+            "currency_field": kind != "monetary",
+            "formula": not formula,
+            "live": not formula and kind != "related",
+            "required": formula or kind in ("one2many", "related", "boolean"),
+            "readonly": formula or kind in ("one2many", "related"),
+            "default_value": formula or kind not in cf.DEFAULT_KINDS,
+            "indexed": kind not in cf.INDEXED_KINDS and kind != "related",
+        }
+        for name, unwanted in unused.items():
+            if unwanted and name in vals:
+                vals[name] = False
+
     def create(self, vals_list: Any) -> Any:
         for vals in vals_list:
             if not vals.get("name") and vals.get("string"):
                 vals["name"] = self._name_for(str(vals["string"]))
-            if vals.get("field_type") != "many2one":
-                vals["relation"] = False
+            self._clear_unused(vals, vals.get("field_type") or "char")
         rows = super().create(vals_list)
-        rows._changed(indexes=rows.filtered("indexed"))
+        rows._check_author()
+        rows._changed(indexes=rows.filtered("indexed"), unique=rows.filtered("unique"))
+        rows._calculate()
         return rows
 
     def write(self, vals: Any) -> bool:
+        if _PROGRESS.issuperset(vals):  # the jobs tell how far they are
+            return super().write(vals)
         fixed = [key for key in _FIXED if key in vals]
-        if fixed:
-            for row in self:
-                if any(vals[key] != (row[key] or False) for key in fixed):
-                    raise ValidationError(_("Custom field {row}: its model, name, type and linked model cannot change.", row=row.string))  # fmt: skip
-        dropped = self.filtered("indexed") if vals.get("indexed") is False else self.browse()
+        for row in self:
+            if any((vals[key] or False) != (row[key] or False) for key in fixed):
+                raise ValidationError(_("Custom field {row}: its model, name, type and linked model cannot change.", row=row.string))  # fmt: skip
+            if vals.get("formula") and not row.formula and not row.calculation:
+                raise ValidationError(_("Custom field {row}: it holds values people entered. Make a new field for the formula.", row=row.string))  # fmt: skip
+        before = {row.id: (row.formula, row.live, row.indexed, row.unique) for row in self}
         result = super().write(vals)
-        added = self.filtered("indexed") if vals.get("indexed") else self.browse()
-        self._changed(indexes=added, dropped=dropped)
+        if "formula" in vals:
+            self._check_author()
+        none = self.browse()
+        changed: dict[str, Any] = {"index": none, "drop": none, "unique": none, "free": none}
+        again = none
+        for row in self:
+            formula, live, indexed, unique = before[row.id]
+            stored = not row.live
+            if row.indexed and stored and not (indexed and not live):
+                changed["index"] |= row
+            elif indexed and not live and not (row.indexed and stored):
+                changed["drop"] |= row
+            if row.unique and not unique:
+                changed["unique"] |= row
+            elif unique and not row.unique:
+                changed["free"] |= row
+            if row.formula != formula or live != row.live:
+                again |= row
+        self._changed(indexes=changed["index"], dropped=changed["drop"], unique=changed["unique"],
+                      freed=changed["free"])  # fmt: skip
+        for row in again.filtered("live"):
+            self.env[row.model].flush_model()
+            cf.strip_values(self.env[row.model], [row.name])
+            self.env[row.model].invalidate_model()
+        again._calculate()
         return result
 
     def unlink(self) -> bool:
+        registry = self.env.registry
+        gone = {(row.model, row.name) for row in self}
+        self.flush_model()
+        left = [d for d in cf.load(registry, self.env.cr) if d.key not in gone]
+        known = registry.custom.built
+        labels = {d.key: d.string for d in left}
+        users = [
+            labels[key] for key, problem in cf.problems(registry, left).items()
+            if key in known and known[key].problem != problem
+        ]  # fmt: skip
+        if users and not self.env.context.get("module_uninstall"):
+            raise UserError(
+                _(
+                    "{fields} would no longer work: it reads what you are deleting. Change or "
+                    "delete it first.",
+                    fields=", ".join(users),
+                )
+            )
         by_model: dict[str, list[str]] = {}
         for row in self:
             by_model.setdefault(row.model, []).append(row.name)
         indexed = [(row.model, row.name) for row in self if row.indexed]
+        unique = [(row.model, row.name) for row in self if row.unique]
         result = super().unlink()
         for model, names in by_model.items():
-            if model in self.env.registry:
+            if model in registry:
                 self.env[model].flush_model()
                 cf.strip_values(self.env[model], names)
-        self._changed(dropped_names=indexed)
+                self.env[model].invalidate_model()
+                self.env["sys.attachment"].sudo().search(
+                    [("res_model", "=", model), ("res_field", "in", names)]
+                ).unlink()
+        self._changed(dropped_names=indexed, freed_names=unique)
         return result
 
     @api.private
     def _changed(
         self,
-        indexes: Any = None,
-        dropped: Any = None,
-        dropped_names: list[tuple[str, str]] | None = None,
+        indexes: Any = (),
+        dropped: Any = (),
+        unique: Any = (),
+        freed: Any = (),
+        dropped_names: Sequence[tuple[str, str]] = (),
+        freed_names: Sequence[tuple[str, str]] = (),
     ) -> None:
-        """Install the definitions in this registry now, and in every process after the
-        commit; create or drop expression indexes."""
+        """Check the definitions, install them in this registry now, and in every process
+        after the commit; create or drop the indexes on their values."""
         env = self.env
         cr = env.cr
         self.flush_model()
         registry = env.registry
+        env.flush_all()  # results of the fields as they were
+        definitions = cf.load(registry, cr)
+        problems = cf.problems(registry, definitions)
+        for row in self.exists():
+            if problem := problems.get((row.model, row.name)):
+                raise ValidationError(f"{row.string}: {problem}")
         cf.reload(registry, cr)
-        names = list(dropped_names or [])
-        names += [(row.model, row.name) for row in (dropped or self.browse())]
-        for model_name, name in names:
-            if model_name in registry:
-                model = env[model_name]
-                statement = cf.drop_index_statement(model, name)
+        self._drop_indexes([*dropped_names, *((r.model, r.name) for r in dropped)], False)
+        self._drop_indexes([*freed_names, *((r.model, r.name) for r in freed)], True)
+        for row in unique:
+            self._check_repeated(row)
+        for rows, only in ((indexes, False), (unique, True)):
+            for row in rows:
+                model = env[row.model]
+                field = model._fields.get(row.name)
+                if field is None or not field.keyed:
+                    continue
+                statement = cf.create_index_statement(model, field, only)
                 if statement:
                     cr.execute(sa.text(statement))
-        for row in indexes or self.browse():
-            model = env[row.model]
-            field = model._fields.get(row.name)
-            statement = cf.create_index_statement(model, field) if field else None
-            if statement:
-                cr.execute(sa.text(statement))
         if not cr.precommit.data.get("custom_fields.bump"):
             cr.precommit.data["custom_fields.bump"] = True
             cr.precommit.add(lambda: cf.bump_stamp(cr))
@@ -187,33 +342,280 @@ class SysCustomField(models.Model):
 
             cr.postrollback.add(forget)
 
+    @api.private
+    def _drop_indexes(self, names: Sequence[tuple[str, str]], unique: bool) -> None:
+        for model_name, name in names:
+            if model_name in self.env.registry:
+                statement = cf.drop_index_statement(self.env[model_name], name, unique)
+                if statement:
+                    self.env.cr.execute(sa.text(statement))
+
+    @api.private
+    def _check_repeated(self, row: Any) -> None:
+        model = self.env[row.model]
+        model.flush_model()
+        found = cf.repeated_values(model, model._fields[row.name])
+        if found:
+            raise ValidationError(
+                _(
+                    "{field} cannot be unique: more than one record has {values}.",
+                    field=row.string,
+                    values=", ".join(str(value) for value in found),
+                )
+            )
+
+    # ------------------------------------------------------------ formulas
+    @api.private
+    def _calculate(self) -> None:
+        """Compute the stored formulas of these fields for all records: now when they are few,
+        else by jobs, 5,000 records each."""
+        registry = self.env.registry
+        for row in self:
+            field = registry[row.model]._fields.get(row.name)
+            if field is None or field.formula is None or not field.keyed:
+                if row.calculating:
+                    row.sudo().write({"calculating": False})
+                continue
+            number = row.calculation + 1
+            table = self.env[row.model]._sa_table
+            count = self.env.cr.execute(sa.select(sa.func.count()).select_from(table)).scalar()
+            many = (count or 0) > AT_ONCE
+            row.sudo().write({"calculation": number, "calculating": many})
+            if many:
+                row._calculate_later(0, number)
+            else:
+                row._calculate_batch(0, AT_ONCE)
+
+    @api.private
+    def _calculate_later(self, after: int, number: int) -> None:
+        name = _("Compute {field} of {model}", field=self.string,
+                 model=self.env[self.model]._description)  # fmt: skip
+        self.sudo().with_delay(description=name, priority=20)._calculate_from(after, number)
+
+    @api.private
+    def _calculate_from(self, after: int, number: int) -> None:
+        """(job) Compute the formula for the next records, and queue the rest."""
+        row = self.exists()
+        if not row or row.calculation != number:
+            return  # deleted, or changed since: another job is at it
+        last = row._calculate_batch(after, BATCH)
+        if last is None:
+            row.sudo().write({"calculating": False})
+        else:
+            row._calculate_later(last, number)
+
+    @api.private
+    def _calculate_batch(self, after: int, size: int) -> int | None:
+        """Compute the formula for ``size`` records after id ``after``; returns the last id,
+        ``None`` when there are no more."""
+        model = self.env(su=True)[self.model]
+        field = model._fields.get(self.name)
+        if field is None or field.formula is None or not field.keyed:
+            return None
+        table = model._sa_table
+        stmt = sa.select(table.c.id).where(table.c.id > after).order_by(table.c.id).limit(size)
+        ids = list(self.env.cr.execute(stmt).scalars().all())
+        records = model.browse(ids)
+        records._mark_to_compute(field, set())
+        records._modified([self.name])  # and the formulas that read it
+        self.env.flush_all()
+        return ids[-1] if len(ids) == size else None
+
+    @api.private
+    def _check_author(self) -> None:
+        """A field shows what its formula reads to whoever sees the field, so whoever makes it
+        must be able to read all of that."""
+        if self.env.su:
+            return
+        self.flush_model()
+        registry = self.env.registry
+        built = cf.build(registry, cf.load(registry, self.env.cr))
+        for row in self:
+            field = built[row.model, row.name].made
+            if field is not None and (problem := self._unreadable(field)):
+                raise AccessError(f"{row.string}: {problem}")
+
+    @api.private
+    def _unreadable(self, field: Any) -> str | None:
+        """What this user may not read of what ``field`` is computed from."""
+        for step in cf.reads(self.env.registry, field):
+            model = self.env[step.model_name]
+            if not model._access_info("read")[0] or (
+                step.groups and not model._user_in_groups(step.groups)
+            ):
+                return _("You may not read “{field}”, which it uses.", field=step.string)
+        return None
+
+    @api.model
+    @api.private
+    def _new_field(self, model: str, values: dict[str, Any]) -> Any:
+        """Make a field of ``model`` from :data:`SETTINGS`, with a technical name that is
+        free."""
+        if not cf.takes_fields(self.env.registry, model):
+            raise UserError(_("New fields cannot be added to these records."))
+        if set(values) - set(SETTINGS) or not str(values.get("string") or "").strip():
+            raise ValidationError(_("A new field needs a label."))
+        base = self._name_for(str(values["string"]))
+        name, number = base, 1
+        while name in self.env.registry[model]._fields:  # another field with this label
+            number += 1
+            name = f"{base[:58]}_{number}"
+        return self.create({**values, "model": model, "name": name})
+
+    @api.private
+    def _check_may_define(self) -> None:
+        if not self._access_info("write")[0]:
+            raise AccessError(_("Only administrators add custom fields."))
+
+    @api.model
+    @api.readonly
+    @api.tool(listed=True)
+    def formula_help(
+        self,
+        model: str,
+        source: str = "",
+        cursor: int | None = None,
+        options: dict[str, Any] | None = None,
+    ) -> dict[str, Any]:
+        """What helps to write a formula for ``model``: ``{"start", "items"}`` that may follow
+        at ``cursor``, the ``problem`` of the formula as it is, or its ``preview`` on a record
+        (``{"record", "name", "value", "kind"}``). ``options``: the ``field_type``, ``relation``
+        and ``live`` of the field, the ``record_id`` to show, and ``path`` when only the way to
+        a field is asked for."""
+        self._check_may_define()
+        registry = self.env.registry
+        if not cf.takes_fields(registry, model):
+            raise UserError(_("New fields cannot be added to these records."))
+        options = options or {}
+        source = str(source or "")
+        found: dict[str, Any] = {"start": 0, "items": [], "problem": None, "preview": None}
+
+        def fields_of(name: str) -> Any:
+            return registry[name]._fields
+
+        if cursor is not None:
+            terms = registry_catalog(registry, self.env.lang)
+            found.update(formulas.suggest(source, cursor, model, fields_of, terms))
+            if options.get("path"):
+                found["items"] = [item for item in found["items"] if item["kind"] == "field"]
+        if not source.strip():
+            return found
+        kind = str(options.get("field_type") or ("related" if options.get("path") else "char"))
+        name = str(options.get("name") or f"{cf.PREFIX}preview")
+        definition = cf.Definition(
+            model=model, name=name, kind=kind, string=str(options.get("string") or name),
+            formula=None if kind == "related" else source,
+            related=source if kind == "related" else None,
+            relation=options.get("relation") or None, live=bool(options.get("live")),
+            selection=cf.parse_selection(str(options.get("selection") or "")),
+        )  # fmt: skip
+        others = [d for d in cf.load(registry, self.env.cr) if d.key != definition.key]
+        built = cf.build(registry, [*others, definition])[definition.key]
+        found["problem"] = built.problem or (built.made and self._unreadable(built.made))
+        if found["problem"]:
+            found["problem"] = str(found["problem"])
+        if found["problem"] or built.made is None or built.made.formula is None:
+            return found
+        records: Any = self.env[model].with_context(active_test=False)
+        chosen = options.get("record_id")
+        record = records.browse(chosen).exists() if isinstance(chosen, int) else None
+        record = record or records.search([], order="id desc", limit=1)
+        if record:
+            record.check_access("read")
+            formula = built.made.formula
+            value = formula.evaluate(record.sudo())[0]
+            shown = value.display_name if hasattr(value, "_ids") else value
+            found["preview"] = {"record": record.id, "name": record.display_name, "value": shown,
+                                "kind": formula.kind.name}  # fmt: skip
+        return found
+
+    @api.model
+    @api.readonly
+    @api.tool(listed=True)
+    def fields_for(self, model: str, use: str, relation: str | None = None) -> list[list[str]]:
+        """``[[name, label]]`` of the fields a definition may name: ``use`` is ``"inverse"``
+        (links of ``relation`` to ``model``) or ``"currency"`` (of ``model``)."""
+        self._check_may_define()
+        registry = self.env.registry
+        terms = registry_catalog(registry, self.env.lang)
+        source = (relation if use == "inverse" else model) or ""
+        if source not in registry or model not in registry:
+            return []
+        found = []
+        for name, field in registry[source]._fields.items():
+            if field.type != "many2one" or field.per_company or field.private:
+                continue
+            if not (field.column or (field.keyed and field.formula is None)):
+                continue
+            wanted = (
+                field.comodel_name == model if use == "inverse"
+                else hasattr(registry[field.comodel_name], "_round_amounts")
+            )  # fmt: skip
+            if wanted:
+                found.append([name, terms.get(field.string, field.string)])
+        return found
+
     # ------------------------------------------------------------ views
     @view(id="custom_field_list", type="list")
     def _view_list(self) -> Any:
         return ui.list(
             ui.field("model"), ui.field("string"), ui.field("name"), ui.field("field_type"),
-            ui.field("indexed"),
+            ui.field("formula", optional="hide"), ui.field("required", optional="hide"),
+            ui.field("indexed", optional="hide"), ui.field("problem"),
         )  # fmt: skip
 
     @view(id="custom_field_form", type="form")
     def _view_form(self) -> Any:
         return ui.form(
             ui.sheet(
+                ui.group(ui.field("problem", invisible="not problem"),
+                         ui.field("calculating", invisible="not calculating"),
+                         name="state", invisible="not problem and not calculating"),
                 ui.group(
-                    ui.group(ui.field("model"), ui.field("string"), ui.field("field_type"),
-                             ui.field("name", placeholder="Set from the label"), name="main"),
-                    ui.group(ui.field("indexed"), ui.field("sequence"), ui.field("help"),
-                             name="options"),
+                    ui.group(
+                        ui.field("model"), ui.field("string"), ui.field("field_type"),
+                        ui.field("relation", invisible=_is("many2one", "many2many", "one2many"),
+                                 required="field_type in ['many2one', 'many2many', 'one2many']"),
+                        ui.field("inverse_name", widget="model_field", invisible=_is("one2many"),
+                                 options={"use": "inverse"}, required="field_type == 'one2many'"),
+                        ui.field("related", widget="formula", options={"path": True},
+                                 invisible=_is("related"), required="field_type == 'related'"),
+                        ui.field("selection", invisible=_is("selection"),
+                                 required="field_type == 'selection'",
+                                 placeholder="high: High\nlow: Low"),
+                        ui.field("currency_field", widget="model_field",
+                                 invisible=_is("monetary"), options={"use": "currency"}),
+                        name="main",
+                    ),
+                    ui.group(
+                        ui.field("name", placeholder="Set from the label"),
+                        ui.field("help"), ui.field("group_ids"), ui.field("sequence"),
+                        name="options",
+                    ),
                 ),
                 ui.group(
-                    ui.field("selection", invisible="field_type != 'selection'",
-                             placeholder="high: High\nlow: Low"),
-                    ui.field("relation", invisible="field_type != 'many2one'"),
-                    name="values",
+                    ui.field("formula", widget="formula", invisible="field_type == 'related'",
+                             placeholder="sum(line_ids.quantity) * 2"),
+                    ui.field("live", invisible="not formula and field_type != 'related'"),
+                    string="Formula", name="formula",
+                    invisible=_is("related", *cf.FORMULA_KINDS),
+                ),
+                ui.group(
+                    ui.group(ui.field("default_value", invisible=_is(*cf.DEFAULT_KINDS)),
+                             ui.field("required", invisible="field_type == 'boolean'"),
+                             ui.field("readonly"), name="rules_values"),
+                    ui.group(ui.field("unique", invisible=_is(*cf.UNIQUE_KINDS)),
+                             ui.field("indexed", invisible=_is(*cf.INDEXED_KINDS)),
+                             name="rules_tables"),
+                    string="Rules", name="rules", invisible=_ENTERED,
                 ),
             )
         )  # fmt: skip
 
     @view(id="custom_field_search", type="search")
     def _view_search(self) -> Any:
-        return ui.search(ui.field("string"), ui.field("model"), ui.group_by("model"))
+        return ui.search(
+            ui.field("string"), ui.field("model"),
+            ui.filter("computed", string="With a formula", domain=[("formula", "!=", False)]),
+            ui.group_by("model"), ui.group_by("field_type"),
+        )  # fmt: skip

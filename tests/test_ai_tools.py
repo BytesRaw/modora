@@ -15,7 +15,7 @@ import pytest
 
 from modora.addons.ai.agent import Agent
 from modora.data import Command
-from modora.exceptions import UserError
+from modora.exceptions import AccessError, UserError
 from modora.http.errors import NotFound
 from modora.orm import Environment, Registry
 from modora.tests import make_pdf
@@ -157,9 +157,12 @@ def test_hidden_fields_never_reach_the_model(env):
                                                     "aggregates": [f"{name}:max"]})  # fmt: skip
         described = tools["describe_model"].run(mallory, {"model": model})
         assert name not in described["fields"]
-        if record_id and env[model].search([], limit=1):
-            with env.cr.savepoint():
-                row = tools["read_record"].run(mallory, {"model": model, "id": record_id})
+        if record := mallory[model].search([], limit=1):
+            try:
+                with env.cr.savepoint():
+                    row = tools["read_record"].run(mallory, {"model": model, "id": record.id})
+            except AccessError:  # it names a record she may not see (the order of a line)
+                continue
             assert name not in row
     # through a relation
     _refused(

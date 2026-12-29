@@ -21,6 +21,16 @@ public APIs and a patch version (0.x.y) only fixes bugs.
 - **Jobs for every database** (P25.3): `modora jobs` and `job_workers` serve all databases with a host
   name or matching a `dbfilter` you set, in fair turns, where they served one. Databases nobody uses
   are unloaded after `db_idle` minutes (15), in web workers too.
+- **Every kind of field without code** (P26.1): long and formatted text, whole numbers, amounts, date
+  and time, email, phone, web address, file, picture, links to several records, the records that link
+  here, and a field of a linked record; in Settings, in the studio and by asking Ora.
+- **Formulas** (P26.2): `sum(line_ids.quantity) * 2`, conditions, dates and texts, over a record, its
+  links and its lines, written with completion and a result on a real record. They follow what they
+  read, also while a form is edited, and are stored for filters, groups and totals, or computed when
+  read. They never run Python.
+- **Rules for custom fields, on every business record** (P26.3): required, unique, read-only, a default
+  and *Visible to* groups. Lines, teams, companies, events, activities, pipelines and the rest take
+  custom fields now, not only contacts and deals. All of it is in an export as an addon.
 - **Arabic, and right to left** (P25.6): the web client, messages, emails, notifications and PDFs are
   translated into Arabic and mirrored; Hebrew, Persian and Urdu mirror too. Activate the language in Settings,
   then choose it in your profile. Countries and currencies have their names in every active language.
@@ -29,6 +39,10 @@ public APIs and a patch version (0.x.y) only fixes bugs.
 - `@api.needed` lets a method called by a scheduled action say when it has something to do next (P25.3).
 
 ### Changed
+- The `custom` column is private (P26): it is no longer read or written over the APIs; its fields are.
+- Merging records moves the links in custom fields, and computes again what depended on a moved link (P26).
+- Exporting customizations leaves out the windows and menus an app makes for its own records, such as those
+  of a pipeline, which made the addon fail to install (P26.3).
 - Emails, inbox items and notifications are in the language of who gets them (P25.6).
 - `locale.country.name` and `locale.currency.full_name` have a text per language (P25.6); the upgrade converts them.
 - `modora db dump` no longer reads whole files into memory, and writes tables of more than 2 GB (P25.5).

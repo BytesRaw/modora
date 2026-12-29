@@ -15,6 +15,7 @@ agenda.attendee
   crm.group_team                   cud: [('event_id.user_id', '=', uid)], r: ['|', ('event_id.private', '=', False), ('event_id.attendee_ids.user_id', '=', uid)] | [('event_id.user_id', '=', uid)]
   locale.group_multi_currency      -
   studio.group_studio              cud: [('event_id.user_id', '=', uid)], r: ['|', ('event_id.private', '=', False), ('event_id.attendee_ids.user_id', '=', uid)] | [('event_id.user_id', '=', uid)]
+  hidden fields                    custom (private)
 agenda.event
   (no group)                       -
   ai.group_manager                 -
@@ -29,6 +30,7 @@ agenda.event
   crm.group_team                   cud: [('user_id', '=', uid)], r: ['|', ('private', '=', False), ('attendee_ids.user_id', '=', uid)] | [('user_id', '=', uid)]
   locale.group_multi_currency      -
   studio.group_studio              cud: [('user_id', '=', uid)], r: ['|', ('private', '=', False), ('attendee_ids.user_id', '=', uid)] | [('user_id', '=', uid)]
+  hidden fields                    custom (private)
 agenda.feed
   (no group)                       -
   ai.group_manager                 -
@@ -199,6 +201,7 @@ attribution.campaign
   crm.group_team                   r
   locale.group_multi_currency      -
   studio.group_studio              r
+  hidden fields                    custom (private)
 attribution.channel
   (no group)                       -
   ai.group_manager                 -
@@ -213,6 +216,7 @@ attribution.channel
   crm.group_team                   r
   locale.group_multi_currency      -
   studio.group_studio              r
+  hidden fields                    custom (private)
 attribution.source
   (no group)                       -
   ai.group_manager                 -
@@ -227,6 +231,7 @@ attribution.source
   crm.group_team                   r
   locale.group_multi_currency      -
   studio.group_studio              r
+  hidden fields                    custom (private)
 auth.group
   (no group)                       -
   ai.group_manager                 -
@@ -357,6 +362,7 @@ contact.address
   crm.group_team                   crud
   locale.group_multi_currency      -
   studio.group_studio              crud
+  hidden fields                    custom (private)
 contact.bank_account
   (no group)                       -
   ai.group_manager                 -
@@ -371,6 +377,7 @@ contact.bank_account
   crm.group_team                   crud
   locale.group_multi_currency      -
   studio.group_studio              crud
+  hidden fields                    custom (private)
 contact.contact
   (no group)                       -
   ai.group_manager                 -
@@ -385,6 +392,7 @@ contact.contact
   crm.group_team                   crud
   locale.group_multi_currency      -
   studio.group_studio              crud
+  hidden fields                    custom (private)
 contact.industry
   (no group)                       -
   ai.group_manager                 -
@@ -399,6 +407,7 @@ contact.industry
   crm.group_team                   r
   locale.group_multi_currency      -
   studio.group_studio              r
+  hidden fields                    custom (private)
 contact.merge
   (no group)                       -
   ai.group_manager                 -
@@ -427,6 +436,7 @@ contact.tag
   crm.group_team                   r
   locale.group_multi_currency      -
   studio.group_studio              r
+  hidden fields                    custom (private)
 crm.assignment_rule
   (no group)                       -
   ai.group_manager                 -
@@ -497,6 +507,7 @@ crm.close_reason
   crm.group_team                   r
   locale.group_multi_currency      -
   studio.group_studio              -
+  hidden fields                    custom (private)
 crm.deal
   (no group)                       -
   ai.group_manager                 -
@@ -511,6 +522,7 @@ crm.deal
   crm.group_team                   cru: [('company_id', 'in', company_ids), '|', ('team_id.member_ids.user_id', '=', uid), ('team_id.leader_id', '=', uid)] | [('company_id', 'in', company_ids), ('user_id', '=', uid)]
   locale.group_multi_currency      -
   studio.group_studio              -
+  hidden fields                    custom (private)
 crm.deal.close
   (no group)                       -
   ai.group_manager                 -
@@ -539,6 +551,7 @@ crm.deal.label
   crm.group_team                   cr
   locale.group_multi_currency      -
   studio.group_studio              -
+  hidden fields                    custom (private)
 crm.deal.log
   (no group)                       -
   ai.group_manager                 -
@@ -637,6 +650,7 @@ crm.pipeline
   crm.group_team                   r: ['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]
   locale.group_multi_currency      -
   studio.group_studio              -
+  hidden fields                    custom (private)
 crm.pipeline.stage
   (no group)                       -
   ai.group_manager                 -
@@ -651,6 +665,7 @@ crm.pipeline.stage
   crm.group_team                   r: ['|', ('pipeline_id.company_id', '=', False), ('pipeline_id.company_id', 'in', company_ids)]
   locale.group_multi_currency      -
   studio.group_studio              -
+  hidden fields                    custom (private)
 crm.score_model
   (no group)                       -
   ai.group_manager                 -
@@ -707,6 +722,7 @@ crm.target
   crm.group_team                   r: [('company_id', 'in', company_ids), '|', ('team_id.member_ids.user_id', '=', uid), ('team_id.leader_id', '=', uid)] | [('company_id', 'in', company_ids), ('user_id', '=', uid)]
   locale.group_multi_currency      -
   studio.group_studio              -
+  hidden fields                    custom (private)
 crm.target.month
   (no group)                       -
   ai.group_manager                 -
@@ -721,6 +737,7 @@ crm.target.month
   crm.group_team                   r: [('company_id', 'in', company_ids), '|', ('team_id.member_ids.user_id', '=', uid), ('team_id.leader_id', '=', uid)] | [('company_id', 'in', company_ids), ('user_id', '=', uid)]
   locale.group_multi_currency      -
   studio.group_studio              -
+  hidden fields                    custom (private)
 crm.win_rate
   (no group)                       -
   ai.group_manager                 -
@@ -904,6 +921,7 @@ mail.activity
   crm.group_team                   crud: ['|', ('user_id', '=', uid), ('create_uid', '=', uid)]
   locale.group_multi_currency      -
   studio.group_studio              crud: ['|', ('user_id', '=', uid), ('create_uid', '=', uid)]
+  hidden fields                    custom (private)
 mail.activity.kind
   (no group)                       -
   ai.group_manager                 -
@@ -1059,6 +1077,7 @@ org.company
   crm.group_team                   r
   locale.group_multi_currency      r
   studio.group_studio              r
+  hidden fields                    custom (private)
 org.schedule
   (no group)                       -
   ai.group_manager                 -
@@ -1115,6 +1134,7 @@ org.team
   crm.group_team                   r
   locale.group_multi_currency      -
   studio.group_studio              r
+  hidden fields                    custom (private)
 org.team.member
   (no group)                       -
   ai.group_manager                 -
@@ -1129,6 +1149,7 @@ org.team.member
   crm.group_team                   r
   locale.group_multi_currency      -
   studio.group_studio              r
+  hidden fields                    custom (private)
 studio.customization
   (no group)                       -
   ai.group_manager                 -
@@ -1369,6 +1390,7 @@ sys.custom_field
   crm.group_team                   r
   locale.group_multi_currency      -
   studio.group_studio              r
+  hidden fields                    calculation (private)
 sys.error
   (no group)                       -
   ai.group_manager                 -

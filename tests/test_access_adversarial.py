@@ -302,10 +302,10 @@ def test_hidden_fields_cannot_be_read_searched_grouped_or_sorted(demo, env):
 
 def test_openapi_leaves_out_hidden_fields(demo, env):
     document = _ok(demo.get("/api/v1/openapi.json"))
-    text = str(document)
-    for _model, name in _hidden_fields(env):
-        if env.registry[_model]._fields[name].private:
-            assert f"'{name}'" not in text, name
+    schemas = document["components"]["schemas"]
+    for model, name in _hidden_fields(env):
+        if env.registry[model]._fields[name].private:
+            assert name not in schemas[model]["properties"], (model, name)
 
 
 # ---------------------------------------------------------------- methods and context

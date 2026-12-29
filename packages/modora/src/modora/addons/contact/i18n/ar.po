@@ -170,7 +170,8 @@ msgstr "البلد"
 msgid "Currency"
 msgstr "العملة"
 
-#: field:contact.contact.custom
+#: field:contact.address.custom field:contact.bank_account.custom field:contact.contact.custom
+#: field:contact.industry.custom field:contact.tag.custom
 msgid "Custom fields"
 msgstr "الحقول المخصصة"
 
@@ -488,7 +489,8 @@ msgstr "النوع"
 msgid "VAT or other tax number, stored without spaces."
 msgstr "رقم ضريبة القيمة المضافة أو رقم ضريبي آخر، يُحفظ دون مسافات."
 
-#: field:contact.contact.custom
+#: field:contact.address.custom field:contact.bank_account.custom field:contact.contact.custom
+#: field:contact.industry.custom field:contact.tag.custom
 msgid "Values of the custom fields (sys.custom_field)."
 msgstr "قيم الحقول المخصصة (sys.custom_field)."
 

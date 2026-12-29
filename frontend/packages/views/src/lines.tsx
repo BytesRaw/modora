@@ -6,7 +6,7 @@
 import { plural, t } from "@modora/i18n";
 import { type Action, type ArchNode, call, type Fields, registry, today, useSession, useUserSetting } from "@modora/core";
 import { evalFlag, type Scope } from "@modora/expr";
-import { type FieldProps, formatValue, type LineParent, normalize, type Row, widgetFor } from "@modora/fields";
+import { attrsOf, type FieldProps, formatValue, type LineParent, normalize, type Row, widgetFor } from "@modora/fields";
 import { type Column, KanbanIcon, ListIcon, RecordCards, RecordTable, SegmentedControl, Skeleton, useMedia, useToast } from "@modora/ui";
 import { type ComponentType, type SyntheticEvent, useEffect, useMemo, useRef, useState } from "react";
 import { bothSpecs, fieldNodes, linesAtOnce, lineViews, readSpec, type Spec, unsavedValues, writeValues } from "./arch";
@@ -455,10 +455,10 @@ function lineButton(row: Row, lines: Lines, field: FieldProps) {
 
 /** One field of a line, in a column of the list. */
 function LineCell({ node, row, lines, field, editable }: { node: ArchNode; row: Row; lines: Lines; field: FieldProps; editable: boolean }) {
-  const { attrs } = node;
   const scope = lines.scope(row);
-  if (evalFlag(attrs.invisible, scope)) return null;
-  const info = lines.fields[attrs.name];
+  if (evalFlag(node.attrs.invisible, scope)) return null;
+  const info = lines.fields[node.attrs.name];
+  const attrs = attrsOf(node, info);
   const Widget = widgetFor(attrs.widget, info.type) as ComponentType<FieldProps>;
   const cell = (
     <Widget

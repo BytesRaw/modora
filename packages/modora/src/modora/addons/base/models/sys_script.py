@@ -434,7 +434,7 @@ class SysScript(models.Model):
         found: dict[int, dict[str, str]] = {}
         names = [
             name for name, field in records._fields.items()
-            if name not in magic and field.store and not getattr(field, "private", False)
+            if name not in magic and field.saved and not getattr(field, "private", False)
             and field.type not in ("binary", "one2many")
         ]  # fmt: skip
         for record in records:

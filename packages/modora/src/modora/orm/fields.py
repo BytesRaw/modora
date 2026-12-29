@@ -81,6 +81,9 @@ _BASE_ATTRS: dict[str, Any] = {
     "implies_group": None,
     "installs_module": None,
     "custom": False,
+    "formula": None,
+    "live": False,
+    "widget": None,
 }
 
 UNTRACKABLE = frozenset({"one2many", "many2many", "binary", "json"})
@@ -164,9 +167,17 @@ class Field[T]:
     installs_module: str | None
     """(``sys.settings`` Boolean fields) the module that saving the field set installs."""
     custom: bool
-    """A custom field (``sys.custom_field``): its value is a key of the model's ``custom``
-    JSON column, read, searched, sorted and grouped like a stored field
+    """A custom field: made in the client, by a row of ``sys.custom_field``
     (:mod:`modora.orm.custom_fields`)."""
+    keyed: bool = False
+    """The value is a key of the model's ``custom`` JSON column: read, searched, sorted and
+    grouped like a stored field, though it has no column. True of most custom fields."""
+    formula: Any
+    """(custom fields) the :class:`~modora.orm.formulas.Formula` that computes the field."""
+    live: bool
+    """(custom fields with a formula) the result is computed when read, never stored."""
+    widget: str | None
+    """The widget of the views that name none (``email``, ``image``)."""
     column: bool
     value_to_column: Callable[[Any], Any]
     """(``per_company`` fields) one company's cache value → its JSON value."""
@@ -321,25 +332,34 @@ class Field[T]:
         self.value_from_column = base_from_column
 
     def _setup_custom(self, model_cls: type[BaseModel]) -> None:
-        """A custom field: computed from the ``custom`` JSON column and written back into it,
-        with the JSON conversions of its values (``value_to_column``/``value_from_column``)."""
-        from modora.orm.custom_fields import CUSTOM_TYPES, from_json, to_json
+        """A custom field: a formula, a file, a list, or a value kept in the ``custom`` JSON
+        column, with the JSON conversions of its values (``value_to_column`` and
+        ``value_from_column``)."""
+        from modora.orm import custom_fields
 
-        if self.type not in CUSTOM_TYPES.values() or self.per_company or self.translate:
-            raise TypeError(f"{self}: custom fields are char, float, date, boolean, selection "
-                            "or many2one fields")  # fmt: skip
+        if self.type not in custom_fields.TYPES or self.per_company or self.translate:
+            raise TypeError(f"{self}: a {self.type} field cannot be a custom field")
         if not getattr(model_cls, "_custom_fields", False):
             raise TypeError(f"{self}: {model_cls._name} has no custom fields (_custom_fields)")
-        self.store = False
         self.column = False
-        self.compute = "_compute_custom_fields"
-        self.inverse = "_inverse_custom_fields"
-        self.depends = ("custom",)
-        self.readonly = False
-        self.copy = True
-        self.prefetch = False
-        self.value_to_column = functools.partial(to_json, self)
-        self.value_from_column = functools.partial(from_json, self)
+        self.value_to_column = functools.partial(custom_fields.to_json, self)
+        self.value_from_column = functools.partial(custom_fields.from_json, self)
+        if self.formula is not None:
+            self.store = self.keyed = not self.live
+            self.compute = functools.partial(custom_fields.calculate, field=self)
+            self.depends = (*self.formula.depends, *(() if self.live else ("custom",)))
+            self.readonly, self.copy, self.prefetch = True, False, False
+        elif self.related or self.type in ("one2many", "binary"):
+            self.copy = self.type == "binary" and not self.related
+        else:
+            self.keyed = True
+            self.store = False
+            self.compute = "_compute_custom_fields"
+            self.inverse = "_inverse_custom_fields"
+            self.depends = ("custom",)
+            self.readonly = bool(self._args.get("readonly"))
+            self.copy = self._args.get("copy") is not False
+            self.prefetch = False
 
     def merge_company(self, current: Any, value: Any, record: BaseModel) -> Any:
         """The cache value of a ``per_company`` field after writing ``value`` for the current
@@ -396,6 +416,10 @@ class Field[T]:
             )
         if not target._setup_done and target.related:
             target.setup_full(current, registry)
+        self.follow(target)
+
+    def follow(self, target: Field[Any]) -> None:
+        """Become the value of ``target``, the field at the end of the path ``related``."""
         self.related_field = target
         for key in self._related_attrs():
             if key not in self._args:
@@ -459,6 +483,19 @@ class Field[T]:
         )
 
     # ------------------------------------------------------------ value conversion
+    @property
+    def saved(self) -> bool:
+        """Whether the value is in the database: in a column, a table of links or, for custom
+        fields, the ``custom`` column."""
+        return bool(self.store or self.keyed)
+
+    @property
+    def entered(self) -> bool:
+        """Whether the value is saved as people enter it, not computed from others."""
+        if self.keyed:
+            return self.formula is None
+        return bool(self.store and not self.compute and not self.related)
+
     def null(self) -> Any:
         """The cache value meaning "no value"."""
         return None
@@ -604,7 +641,7 @@ class Field[T]:
             field_cache = transaction.cache[self]
             for id_ in ids:
                 field_cache[id_] = cache_value
-            if self.column:
+            if self.column or (self.keyed and self.store):
                 transaction.dirty[self].update(id_ for id_ in ids if type(id_) is int)
             if unknown:
                 records._round_amounts((self.name,))

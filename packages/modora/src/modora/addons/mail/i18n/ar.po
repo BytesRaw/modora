@@ -259,6 +259,10 @@ msgstr "جهة الاتصال"
 msgid "Creates the records, and is their user when the model has a user_id field."
 msgstr "ينشئ السجلات، ويكون مستخدمها عندما يحتوي النموذج على حقل user_id."
 
+#: field:mail.activity.custom
+msgid "Custom fields"
+msgstr "الحقول المخصصة"
+
 #: field:auth.user.notify_by
 msgid "Daily digest"
 msgstr "ملخص يومي"
@@ -1062,6 +1066,10 @@ msgstr "طريقة نقل بريد غير معروفة {transport!r} (smtp أو 
 #: field:mail.cadence.step.user_id field:mail.device.user_id field:mail.inbox.user_id
 msgid "User"
 msgstr "المستخدم"
+
+#: field:mail.activity.custom
+msgid "Values of the custom fields (sys.custom_field)."
+msgstr "قيم الحقول المخصصة (sys.custom_field)."
 
 #: field:mail.route.defaults
 #, python-brace-format

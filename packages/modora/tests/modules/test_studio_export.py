@@ -313,3 +313,64 @@ def test_names_that_are_refused(make_loader) -> None:
             studio_export.export(env, "contact")
         with pytest.raises(UserError, match="nothing to export"):
             studio_export.export(env, "empty")
+
+
+def test_fields_of_every_kind_travel_and_survive_an_upgrade(
+    make_loader, other_loader, tmp_path
+) -> None:
+    loader = make_loader()
+    loader.init()
+    registry = loader.install(["crm", "studio"])
+    deal, target = "crm.deal", "crm.target.month"
+
+    with registry.environment() as env:
+        add, admins = env["studio.customization"].add_field, env.ref("base.group_admin").id
+        add(deal, {"string": "Helper", "field_type": "many2one", "relation": CONTACT})
+        add(CONTACT, {"string": "Deals", "field_type": "one2many", "relation": deal,
+                      "inverse_name": "custom_helper"})  # fmt: skip
+        add(deal, {"string": "Twice", "field_type": "number", "formula": "1 * 2"})
+        add(CONTACT, {"string": "Value", "field_type": "number",
+                      "formula": "sum(custom_deals.custom_twice)"})  # fmt: skip
+        add(deal, {"string": "Code", "field_type": "char", "unique": True, "required": True,
+                   "group_ids": [Command.set([admins])]})  # fmt: skip
+        add(deal, {"string": "Mail", "field_type": "related",
+                   "related": "custom_helper.email"})  # fmt: skip
+        add(deal, {"string": "Boxes", "field_type": "integer", "default_value": "3"})
+        add(target, {"string": "Double", "field_type": "monetary", "formula": "amount * 2"})
+        only_here = env["auth.group"].create({"name": "Here"})
+        add(deal, {"string": "Secret", "field_type": "char", "group_ids": [only_here.id]})
+        env["sys.custom_field"].search([("name", "=", "custom_value")]).write(
+            {"sequence": 1, "indexed": True}
+        )
+        result = studio_export.export(env, "our_fields")
+    assert result.counts == {"fields": 8}
+    assert ["Secret" in line and "Here" in line for line in result.left_out] == [True]
+    studio_export.write(result, tmp_path / "fields")
+
+    other = other_loader(tmp_path / "fields")
+    other.init()
+    registry = other.install(["our_fields"])
+    assert "crm" in registry.modules
+
+    def works(env: Any) -> None:
+        ann = env[CONTACT].search([("email", "=", "ann@example.com")])
+        assert ann.custom_value == 4 and len(ann.custom_deals) == 2
+        assert ann.custom_deals.mapped("custom_mail") == ["ann@example.com"] * 2
+        assert ann.custom_deals.mapped("custom_boxes") == [3, 3]
+        assert env[CONTACT].search([("custom_value", ">", 3)]) == ann
+        assert not env["sys.custom_field"].search([]).filtered("problem")
+        code = env["sys.custom_field"].search([("name", "=", "custom_code")])
+        assert code.group_ids == env.ref("base.group_admin")
+        assert code.unique and code.required
+
+    with registry.environment() as env:
+        ann = env[CONTACT].create({"name": "Ann", "email": "ann@example.com"})
+        env[deal].create(
+            [{"name": f"D{i}", "custom_helper": ann.id, "custom_code": f"C{i}"} for i in range(2)]
+        )
+        env.flush_all()
+        env.invalidate_all()
+        works(env)
+    registry = other.upgrade(["contact", "crm", "our_fields"])
+    with registry.environment() as env:
+        works(env)

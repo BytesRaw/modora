@@ -45,6 +45,10 @@ msgstr "القناة"
 msgid "Channels"
 msgstr "القنوات"
 
+#: field:attribution.campaign.custom field:attribution.channel.custom field:attribution.source.custom
+msgid "Custom fields"
+msgstr "الحقول المخصصة"
+
 #: field:attribution.campaign.description
 msgid "Description"
 msgstr "الوصف"
@@ -103,6 +107,10 @@ msgstr "الموقع أو القائمة أو الشخص الذي جاء منه.
 #: field:attribution.campaign.date_to
 msgid "Until"
 msgstr "حتى"
+
+#: field:attribution.campaign.custom field:attribution.channel.custom field:attribution.source.custom
+msgid "Values of the custom fields (sys.custom_field)."
+msgstr "قيم الحقول المخصصة (sys.custom_field)."
 
 #: field:attribution.mixin.attribution_content
 msgid "Which link or ad of the campaign."

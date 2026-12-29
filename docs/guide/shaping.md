@@ -15,7 +15,7 @@ Settings › Technical › **Data model** lists what the installed modules defin
   **Attachments**.
 
 Models and fields are read-only, because the code defines them. *Add a field* on a model that
-takes custom fields adds one of yours.
+takes custom fields adds [one of yours](#your-own-fields).
 
 An **access rule** says who may read, create, change and delete the records of a model. The
 rights of a user are the sum of the rules of their groups; *Only records* limits a rule to the
@@ -26,6 +26,78 @@ records of a condition. A change takes effect at the user's next click.
 Turn on *Developer details* in your profile (administrators only) and a small button appears
 beside every field and in the top bar. Point at it to see the technical name, the type and the
 module; click a name to open the definition.
+
+## Your own fields
+
+Contacts, deals, pipelines, events, activities, teams, companies and the other records of the
+apps, their lines included, take fields you make: in Settings › Technical › **Custom fields**, or
+with *New field…* while you [customize a screen](#customizing-screens). A field works at once, for
+everybody: in forms, lists, filters, groups, totals, import and export, rules and the API.
+
+| Kind | Holds |
+|---|---|
+| Text, Long text, Formatted text | a line, a paragraph, a text with headings and lists |
+| Whole number, Number, Amount | an amount is rounded to the currency of the record, else of the company |
+| Yes/No, Selection | selection: one option per line, `high: High` or only `High` |
+| Date, Date and time | |
+| Email address, Phone number, Web address | shown as a link that writes, calls or opens |
+| File, Picture | |
+| Link to a record, Links to several records | choose what it links to |
+| Records that link here | choose the other records and which of their links points here |
+| Field of a linked record | the way to it: `customer_id.email`. It follows its source and is not edited |
+
+### Formulas
+
+Text, number, amount, yes/no, selection, date, contact detail and link fields can be **computed**.
+Write the formula where the field is made: names are completed while you type (<kbd>Ctrl</kbd>+<kbd>Space</kbd>
+shows them all), by their label or their technical name, and below stands the result for a real
+record, or what is wrong.
+
+```text
+sum(line_ids.quantity) * 2
+amount_total * 0.1 if amount_total > 1000 else 0
+sum(line.quantity * line.price for line in line_ids if line.quantity > 1)
+customer_id.name + ', ' + customer_id.city
+date + 14
+'late' if deadline < today else 'on time'
+```
+
+- A dot follows a link: `customer_id.country_id.code`. After a list it takes the value of every
+  line: `line_ids.quantity`.
+- `+ - * / // %`, comparisons, `and`, `or`, `not`, `in`, and *a* `if` *condition* `else` *b*. A text
+  stands in quotes. A date plus a number is so many days later; one date minus another is a number
+  of days.
+- An empty date, or a division by zero, gives an empty result. An empty text adds nothing.
+
+| Function | |
+|---|---|
+| `sum`, `avg`, `min`, `max`, `count` | of a list, or with `for … in … if …`; `min` and `max` also of several values |
+| `any`, `all` | whether one, or every one, of a list is true |
+| `round(x, 2)`, `floor`, `ceil`, `abs` | |
+| `text(x, 2)`, `upper`, `lower`, `len`, `join(tag_ids.name, ', ')` | |
+| `date(2026, 12, 31)`, `date(moment)`, `year`, `month`, `day`, `weekday`, `add_months(date, 3)` | Monday is 1 |
+
+The result changes while a form is edited, and whenever something it reads changes: a line, the
+customer, another formula. It is **stored**, so it can be filtered, grouped and added up; for a
+table of more than 1,000 records it is computed in the background, and the field says *Being
+computed* until that is done. For *today* choose **Compute when read**: always right, but not for
+filters and groups. Formulas that need each other are refused, with the way they go in a circle.
+
+A formula is not Python: it can only read, and only what you may read yourself, because everybody
+who sees the field sees its result.
+
+### Rules of a field
+
+- **Required**: people cannot save a record without it. Imports, rules and other work of the server
+  that do not know it go on.
+- **Read-only**: shown, not edited in forms and lists.
+- **Unique**: no two records have the same value; a copy of a record leaves it empty.
+- **Default**: the value of new records; for dates also `today` and `now`.
+- **Visible to**: only these groups see the field, find by it, or change it.
+
+Kind, technical name and what a field links to stay as they were made. Deleting a field deletes its
+values, after you changed the formulas that read it. When an upgrade takes away something a field
+needs, the field keeps its values, read-only, and says in Settings why it does not work.
 
 ## What every record can do
 
@@ -135,8 +207,8 @@ one person arranges for themselves (their columns, their favourites) stays their
 - **Remove** it with *Remove* or <kbd>Delete</kbd>. Nothing is lost: it is listed under
   *Removed*, with *Bring back*. Removing a field from a form deletes no data.
 - **Add** groups, tabs, lines, buttons, counters and the fields that are not on the form. New parts go beside the
-  part you chose last. *New field…* asks for a label and a kind and makes the field; it can then
-  be used in filters, exports and rules like any other.
+  part you chose last. *New field…* asks for a label and a kind, or a formula, and makes [the
+  field](#your-own-fields); it can then be used in filters, exports and rules like any other.
 
 ### Buttons
 
@@ -294,7 +366,7 @@ modora studio export our_customizations addons -d test
 modora module install our_customizations -d production --addons-path addons
 ```
 
-- **In it**: custom fields, changed screens with their buttons, counters and lines, the views added
+- **In it**: custom fields with their formulas and rules, changed screens with their buttons, counters and lines, the views added
   to records, dashboards, actions on records, automation rules and menus.
   Scripts only when you ask for them (`--scripts`), by members of *Write scripts*; in the other
   database they run only if its server allows scripts.

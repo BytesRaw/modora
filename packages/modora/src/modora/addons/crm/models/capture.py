@@ -297,7 +297,7 @@ class CrmCaptureEntry(models.Model):
             return
         entries = self.search([("contact_id", "in", ids)])
         said = {name for name, field in self._fields.items()
-                if field.type in ("char", "text") and field.store}  # fmt: skip
+                if field.type in ("char", "text") and field.entered}  # fmt: skip
         entries.write({**dict.fromkeys(said, False), "answers": False})
         deals = self.env["crm.deal"]
         scrub(self.env.cr, deals._sa_table, ["name", "description", "close_note"], texts, sa.true())

@@ -93,7 +93,10 @@ def _field(env: Any, cls: Any, field: Any) -> dict[str, Any]:
     for flag in _FIELD_FLAGS:
         if getattr(field, flag, False):
             info[flag] = True
-    if field.compute:
+    if field.formula is not None:
+        info["formula"] = field.formula.source
+        info["store"] = field.saved
+    elif field.compute and not field.custom:
         info["compute"] = field.compute if isinstance(field.compute, str) else True
         info["store"] = bool(field.store)
     if field.related:

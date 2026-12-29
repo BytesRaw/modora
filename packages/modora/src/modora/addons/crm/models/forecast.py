@@ -32,6 +32,7 @@ up to twelve days, whatever the day."""
 class CrmTarget(models.Model):
     _name = "crm.target"
     _description = "Target"
+    _custom_fields = True
     _order = "date_start desc, team_id, user_id, id"
 
     user_id = fields.Many2one("auth.user", string="Salesperson", ondelete="cascade", index=True,
@@ -116,26 +117,26 @@ class CrmTarget(models.Model):
     def _view_list(self) -> Any:
         return ui.list(ui.field("date_start"), ui.field("period"), ui.field("team_id"),
                        ui.field("user_id", widget="many2one_avatar"),
-                       ui.field("amount", sum="Total"))  # fmt: skip
+                       ui.field("amount", sum="Total"), ui.custom_fields())  # fmt: skip
 
     @view(id="target_form", type="form")
     def _view_form(self) -> Any:
         return ui.form(ui.sheet(
             ui.group(
                 ui.group(ui.field("user_id", widget="many2one_avatar"), ui.field("team_id"),
-                         ui.field("company_id"), name="whose"),
+                         ui.field("company_id"), ui.custom_fields(), name="whose"),
                 ui.group(ui.field("period"), ui.field("date_start"), ui.field("amount"),
                          name="what"),
             ),
             ui.notebook(ui.page("Months", ui.field("month_ids", ui.list(
-                ui.field("date"), ui.field("amount", sum="Total"), editable="bottom",
+                ui.field("date"), ui.field("amount", sum="Total"), ui.custom_fields(), editable="bottom",
             ), nolabel=True), name="months")),
         ))  # fmt: skip
 
     @view(id="target_search", type="search")
     def _view_search(self) -> Any:
         return ui.search(ui.field("user_id"), ui.field("team_id"), ui.group_by("team_id"),
-                         ui.group_by("user_id"), ui.group_by("date_start"))  # fmt: skip
+                         ui.group_by("user_id"), ui.group_by("date_start"), ui.custom_fields())  # fmt: skip
 
 
 class CrmTargetMonth(models.Model):
@@ -143,6 +144,7 @@ class CrmTargetMonth(models.Model):
 
     _name = "crm.target.month"
     _description = "Month of a target"
+    _custom_fields = True
     _order = "date, id"
     _log_access = False
 

@@ -710,6 +710,16 @@ def _check_search(w: World) -> dict[str, bool]:
             "finds the right orders": set(orders.search(domain).ids) == set(expected.ids)}  # fmt: skip
 
 
+def _check_formula(w: World) -> dict[str, bool]:
+    rows = w.env["sys.custom_field"].search([("model", "=", "contact.contact")])
+    contacts = w.env["contact.contact"]
+    right = False
+    if len(rows) == 1 and rows.formula:
+        company = contacts.search([("child_ids", "!=", False)], limit=1)
+        right = company[rows.name] == len(company.child_ids)
+    return {"made once": len(rows) == 1, "computed": bool(rows[:1].formula), "right": right}
+
+
 RULE_ARGUMENTS = {
     "model": "contact.contact", "name": "Porto is north", "trigger": "create",
     "condition": [["city", "=", "Porto"]],
@@ -726,6 +736,17 @@ BUILDING = [
                   type="selection",
                   options=["morning: Morning", "afternoon: Afternoon", "evening: Evening"]),
             "Contacts have a delivery window now.",
+        ],
+    ),
+    Task(
+        "formula_field", "building", user="base.user_admin",
+        prompt='Add a field "Headcount" to contacts that always shows how many people a company '
+        "has. Nobody should have to type it.",
+        check=_check_formula,
+        solution=lambda _s: [
+            _tool("create_custom_field", model="contact.contact", label="Headcount",
+                  type="integer", formula="count(child_ids)"),
+            "Companies show their headcount now.",
         ],
     ),
     Task(

@@ -19,6 +19,7 @@ from modora.orm import api, fields, models
 class ContactIndustry(models.Model):
     _name = "contact.industry"
     _description = "Industry"
+    _custom_fields = True
     _order = "name"
 
     name = fields.Char(required=True, translate=True)
@@ -29,24 +30,28 @@ class ContactIndustry(models.Model):
 
     @view(id="industry_list", type="list")
     def _view_list(self) -> Any:
-        return ui.list(ui.field("name"), ui.field("full_name"), editable="bottom")
+        return ui.list(
+            ui.field("name"), ui.field("full_name"), ui.custom_fields(), editable="bottom"
+        )
 
     @view(id="industry_form", type="form")
     def _view_form(self) -> Any:
         return ui.form(ui.sheet(ui.group(ui.field("name"), ui.field("full_name"),
-                                         ui.field("active"), name="main")))  # fmt: skip
+                                         ui.field("active"), ui.custom_fields(), name="main")))  # fmt: skip
 
     @view(id="industry_search", type="search")
     def _view_search(self) -> Any:
         return ui.search(
             ui.field("name"),
             ui.filter("archived", "Archived", domain=[("active", "=", False)]),
+            ui.custom_fields(),
         )
 
 
 class ContactBankAccount(models.Model):
     _name = "contact.bank_account"
     _description = "Bank account"
+    _custom_fields = True
     _order = "contact_id, sequence, id"
 
     contact_id = fields.Many2one("contact.contact", string="Holder", required=True,
@@ -113,7 +118,7 @@ class ContactBankAccount(models.Model):
     @view(id="bank_account_list", type="list")
     def _view_list(self) -> Any:
         return ui.list(ui.field("acc_number"), ui.field("bank_name"), ui.field("bic"),
-                       ui.field("holder_name"), ui.field("currency_id"))  # fmt: skip
+                       ui.field("holder_name"), ui.field("currency_id"), ui.custom_fields())  # fmt: skip
 
     @view(id="bank_account_form", type="form")
     def _view_form(self) -> Any:
@@ -121,7 +126,7 @@ class ContactBankAccount(models.Model):
             ui.sheet(
                 ui.group(
                     ui.group(ui.field("acc_number"), ui.field("acc_type"),
-                             ui.field("holder_name"), name="account"),
+                             ui.field("holder_name"), ui.custom_fields(), name="account"),
                     ui.group(ui.field("bank_name"), ui.field("bic"), ui.field("currency_id"),
                              name="bank"),
                 ),

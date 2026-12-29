@@ -31,6 +31,10 @@ export interface FieldInfo {
   digits?: [number, number];
   size?: number;
   related?: string;
+  /** The widget it shows with unless the view names one. */
+  widget?: string;
+  /** What computes it, for a field made without code. */
+  formula?: string;
   /** A text kept per language (`translate=True`). */
   translate?: boolean;
 }

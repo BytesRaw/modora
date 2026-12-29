@@ -157,6 +157,10 @@ def test_matrix_follows_the_real_checks(registry):
 REVIEWED: dict[str, str] = {
     "addons/base/models/sys_error.py:SysError.action_done": "reading is checked first (only "
     "administrators may); it only puts the errors aside",
+    "addons/base/models/sys_custom_field.py:SysCustomField.formula_help": "only those who may "
+    "make fields, who could show the same value with a field; the record shown must be readable",
+    "addons/base/models/sys_custom_field.py:SysCustomField.unlink": "unlink is checked; sudo "
+    "removes the files of the deleted field",
     "addons/mail/models/settings.py:SysSettingsMail.action_test_email": "administrators only; one "
     "fixed email to their own address",
     "addons/crm/models/assist.py:CrmDealAssist.brief": "read is checked first; the messages and "
@@ -232,7 +236,8 @@ REVIEWED: dict[str, str] = {
     # base
     "addons/base/models/auth.py:AuthGroup.write": "reads memberships for the audit log; the "
     "write itself is checked (administrators only)",
-    "addons/base/models/auth.py:AuthGroup.unlink": "audit log only; unlink is checked",
+    "addons/base/models/auth.py:AuthGroup.unlink": "audit log, and the fields only the group "
+    "sees, to refuse; unlink is checked",
     "addons/base/models/auth.py:AuthUser.write": "audit log and password hash; check_access "
     "runs before the password is set",
     "addons/base/models/auth.py:AuthUser.update_preferences": "only the caller's own record, "

@@ -3,11 +3,11 @@
  * them (PLAN P16.3): what a form saves does not change with the look. */
 import type { FieldInfo } from "@modora/core";
 import type { Scope } from "@modora/expr";
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { type ComponentType, useState } from "react";
 
 import { afterEach, describe, expect, test, vi } from "vitest";
-import { type FieldProps, toServerDatetime, widgetFor } from "../src";
+import { attrsOf, type FieldProps, FormulaInput, toServerDatetime, widgetFor } from "../src";
 import { formatFloatTime } from "../src/basic";
 import { CodeArea } from "../src/script";
 
@@ -260,5 +260,65 @@ describe("phone numbers and sites", () => {
   test("nothing but a site is a link", () => {
     show(field("char"), "javascript:alert(1)", { widget: "url", readonly: true });
     expect(screen.queryByRole("link")).toBeNull();
+  });
+});
+
+describe("formulas", () => {
+  const FIELDS = { start: 4, items: [
+    { insert: "custom_weight", label: "Weight", detail: "a number", kind: "field" },
+    { insert: "width", label: "Width", detail: "a number", kind: "field" },
+  ], problem: null, preview: null };
+
+  /** The server's answers; what was asked is told. */
+  function served(answer: (args: any[]) => unknown) {
+    const asked: any[][] = [];
+    vi.stubGlobal("fetch", vi.fn(async (_url: string, init: RequestInit) => {
+      const { args } = JSON.parse(String(init.body));
+      asked.push(args);
+      return new Response(JSON.stringify(answer(args)), { status: 200, headers: { "Content-Type": "application/json" } });
+    }));
+    return asked;
+  }
+  afterEach(() => vi.unstubAllGlobals());
+
+  function Formula({ start = "" }: { start?: string }) {
+    const [value, setValue] = useState(start);
+    return <FormulaInput model="shop.order" value={value} onChange={setValue} options={{ field_type: "number" }} label="Formula" />;
+  }
+  const area = () => screen.getByRole("combobox", { name: "Formula" }) as HTMLTextAreaElement;
+  const type = (text: string) => {
+    area().focus();
+    fireEvent.change(area(), { target: { value: text, selectionStart: text.length } });
+  };
+
+  test("a name is completed with the keyboard, where it was typed", async () => {
+    const asked = served(([, source]) => (source === "sum(w" ? FIELDS : { start: 0, items: [], problem: null, preview: null }));
+    render(<Formula />);
+    type("sum(w");
+    expect((await screen.findAllByRole("option")).map((one) => one.textContent)).toEqual(["Weightcustom_weight a number", "Widthwidth a number"]);
+    expect(asked.at(-1)).toEqual(["shop.order", "sum(w", 5, { field_type: "number" }]);
+    fireEvent.keyDown(area(), { key: "ArrowDown" });
+    expect(area().getAttribute("aria-activedescendant")).toBe(screen.getAllByRole("option")[1].id);
+    fireEvent.keyDown(area(), { key: "Enter" });
+    expect(area().value).toBe("sum(width");
+    await waitFor(() => expect(screen.queryByRole("listbox")).toBeNull());
+  });
+
+  test("it tells the result on a record, or what is wrong", async () => {
+    const asked = served(([, source]) => ({ start: 0, items: [], problem: source === "nope" ? "There is no field “nope” here." : null,
+      preview: source === "1 + 1" ? { record: 4, name: "S0004", value: 1234.5, kind: "number" } : null }));
+    render(<Formula start="1 + 1" />);
+    await waitFor(() => expect(screen.getByRole("status").textContent).toBe("1,234.5 for S0004"));
+    type("1 + 1 * 2"); // a number: nothing to complete
+    await waitFor(() => expect(asked.at(-1)).toEqual(["shop.order", "1 + 1 * 2", null, { field_type: "number" }]));
+    type("nope");
+    await waitFor(() => expect(screen.getByRole("status").textContent).toContain("no field"));
+    expect(area().getAttribute("aria-invalid")).toBe("true");
+  });
+
+  test("an address made without code shows as one", () => {
+    const node = { tag: "field", attrs: { name: "custom_mail" }, children: [] };
+    expect(attrsOf(node, field("char", { widget: "email" }))).toEqual({ name: "custom_mail", widget: "email" });
+    expect(attrsOf({ ...node, attrs: { name: "x", widget: "badge" } }, field("char", { widget: "email" })).widget).toBe("badge");
   });
 });

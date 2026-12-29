@@ -44,7 +44,7 @@ def links(env: Environment, model: str) -> list[dict[str, str]]:
             continue
         named = [
             field for field in cls._fields.values()
-            if field.type in _LINKS and field.store and not field.private
+            if field.type in _LINKS and field.saved and not field.private
             and field.comodel_name == model  # type: ignore[attr-defined]
         ]  # fmt: skip
         if not named or not env[name]._access_info("read")[0]:

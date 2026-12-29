@@ -144,9 +144,10 @@ class Member(models.Model):
 ```
 
 A custom field has a label, a technical name (`custom_` followed by lowercase letters, digits
-and underscores; set from the label when empty), a type (text, number, date, yes/no,
-selection, link to another model), an optional tooltip and, for selections, one option per line
-(`value: Label` or `Label`). Its values are kept in the record's `custom` column, so adding or
+and underscores; set from the label when empty) and a kind: every kind of field a module has, a
+field of a linked record, or a formula. [Your own fields](shaping.md#your-own-fields) describes
+them, and the rules a field can have (required, unique, read-only, a default, some groups only).
+Its values are kept in the record's `custom` column (files as attachments), so adding or
 removing one changes no table and restarts nothing: every server process picks up the change
 with its next request. In code, a custom field is used like any other:
 
@@ -156,11 +157,17 @@ members.read_group([], ["custom_level"], ["__count"])
 member.custom_level = "silver"
 ```
 
-Forms show them where the view has `ui.custom_fields()`, lists as optional columns, and search
-views as fields to search (text, selection, link) and to group by. Import and export include
-them. Marking one *indexed* creates an index on PostgreSQL for fast filters and sorting on large
+Forms show them where the view has `ui.custom_fields()`, lists as optional columns with amounts
+added up, and search views as fields to search (text, selection, link) and to group by. Put it in
+the list of the lines of a form too. Import and export include them.
+
+A formula depends on what it reads, like a method with `@api.depends`, and its results are stored
+in batches with the rest of the `custom` column. A new formula on more than 1,000 records is
+computed by [jobs](#jobs) of 5,000. The `custom` column itself is private: read and write the
+fields. Marking one *indexed* creates an index on PostgreSQL for fast filters and sorting on large
 tables. The type, model, name and linked model cannot change later; deleting a field removes
-its values from every record. The Contacts app allows custom fields.
+its values from every record. Every record people fill in in the built-in apps allows custom
+fields.
 
 ## Events and webhooks
 

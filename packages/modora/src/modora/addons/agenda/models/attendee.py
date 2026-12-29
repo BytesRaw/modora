@@ -30,6 +30,7 @@ def _said(lang: str | None, reply: str, who: str, event: str) -> str:
 class AgendaAttendee(models.Model):
     _name = "agenda.attendee"
     _description = "Attendee"
+    _custom_fields = True
     _order = "id"
     _rec_name = "contact_id"
 

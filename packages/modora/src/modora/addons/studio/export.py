@@ -25,6 +25,7 @@ from modora.addons.studio import operations as ops
 from modora.data import Format, Record, Ref
 from modora.exceptions import UserError, ValidationError
 from modora.orm import Environment
+from modora.orm import custom_fields as cf
 
 __all__ = ["Export", "export", "write"]
 
@@ -33,7 +34,8 @@ _WIDTH = 96
 
 # the fields of each kind of record that are exported; the others belong to the database
 _CUSTOM_FIELD = ("model", "string", "name", "field_type", "help", "selection", "relation",
-                 "indexed", "sequence")  # fmt: skip
+                 "inverse_name", "related", "currency_field", "formula", "live", "required",
+                 "readonly", "unique", "default_value", "indexed", "sequence")  # fmt: skip
 _ACTION = ("name", "type", "res_model", "view_mode", "domain", "context", "target", "url",
            "method", "condition", "in_list", "in_form", "group_ids", "run_as", "confirm", "tag",
            "help", "report", "path", "from_model")  # fmt: skip
@@ -140,8 +142,23 @@ class _Collector:
         return found
 
     def own(self, model: str, domain: Iterable[Any] = ()) -> Any:
-        """The records of ``model`` that no module made."""
-        return self.env[model].search([("id", "not in", list(self.known(model))), *domain])
+        """The records of ``model`` that people made."""
+        others = [*self.known(model), *self.kept(model)]
+        return self.env[model].search([("id", "not in", others), *domain])
+
+    def kept(self, model: str) -> list[int]:
+        """The windows and menus that a record of an app keeps for itself (the menu of a
+        pipeline): whoever has such a record has them already."""
+        if model not in ("sys.action", "sys.menu"):
+            return []
+        found: list[int] = []
+        for link in self.env.registry.fields_referencing.get(model, ()):
+            if link.type == "many2one" and link.column and link.readonly and (
+                not link.model_name.startswith(("sys.", "studio."))
+            ):  # fmt: skip
+                rows = self.env[link.model_name].search([(link.name, "!=", False)])
+                found += rows.mapped(link.name).ids
+        return found
 
     def ref(self, model: str, res_id: int) -> Ref:
         xml_id = self.xml_ids.get((model, res_id))
@@ -243,15 +260,28 @@ class _Collector:
 
     # -------------------------------------------------------- what is exported
     def custom_fields(self) -> None:
-        for row in self.own("sys.custom_field"):
+        registry = self.env.registry
+        built = cf.build(registry, cf.load(registry, self.env.cr))
+        place = {key: index for index, key in enumerate(built)}  # after what each one reads
+        rows = self.own("sys.custom_field")
+        for row in rows.sorted(lambda one: place.get((one.model, one.name), len(place))):
+            values = {name: row[name] for name in _CUSTOM_FIELD if row[name]}
             try:
                 self.model(row.model)
                 if row.relation:
                     self.model(row.relation)
+                made = built[row.model, row.name]
+                if made.problem:
+                    raise Unnamed(made.problem)
+                for step in cf.reads(registry, made.made) if made.made else ():
+                    self.model(step.model_name)
+                    if step.module and not step.custom:
+                        self.depends.add(step.module)
+                if row.group_ids:
+                    values["group_ids"] = self.groups(row.group_ids.ids)
             except Unnamed as why:
                 self.leave(f"Field {row.string}", why)
                 continue
-            values = {name: row[name] for name in _CUSTOM_FIELD if row[name]}
             name = self.give(row, "field", row.model, row.name.removeprefix("custom_"))
             self.add("fields", Record(name, row._name, values))
 

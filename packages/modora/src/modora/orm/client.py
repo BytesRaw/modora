@@ -45,7 +45,7 @@ import sqlalchemy as sa
 
 from modora.db.functions import in_ids
 from modora.exceptions import AccessError, ConflictError
-from modora.orm import api
+from modora.orm import api, custom_fields
 from modora.orm.domains import And, Matches, Query, parse
 from modora.orm.search_index import MIN_WORD
 from modora.tools import json
@@ -117,18 +117,24 @@ def custom_field_nodes(
         shown = ("field", name) in placed
         attrs: dict[str, Any] = {"name": name}
         if parent == "list":
-            attrs["optional"] = "show"
+            wide = field.type in ("text", "html", "one2many")
+            attrs["optional"] = "hide" if wide else "show"
+            if field.type == "monetary" and field.keyed:
+                attrs["sum"] = field.string
         elif parent == "search":
-            shown = shown or field.type not in ("char", "selection", "many2one")
+            shown = shown or not (field.keyed or field.search) or field.type not in _SEARCHED
         if not shown:
             nodes.append({"tag": "field", "attrs": attrs, "children": []})
-        groupable = field.type not in _NOT_GROUPABLE and ("group_by", name) not in placed
+        groupable = (
+            field.keyed and field.type not in _NOT_GROUPABLE and ("group_by", name) not in placed
+        )
         if parent == "search" and groupable:
             nodes.append({"tag": "group_by", "attrs": {"name": f"group_by_{name}", "field": name},
                           "children": []})  # fmt: skip
     return nodes
 
 
+_SEARCHED = frozenset({"char", "text", "selection", "many2one", "many2many"})
 _LIST_SKIP = frozenset({"text", "html", "binary", "json", "one2many", "many2many"})
 _LIST_MAX = 7
 
@@ -250,12 +256,12 @@ class ClientMethods:
                 "help": terms.get(field.help, field.help) if field.help else field.help,
                 "required": bool(field.required),
                 "readonly": bool(field.readonly),
-                "store": bool(field.store or field.custom),
+                "store": field.saved,
                 # usable in a domain (the client's custom filters offer these)
-                "searchable": bool(field.store or field.custom or field.search),
-                "sortable": bool(field.column or field.custom) or name == "id",
-                "groupable": bool(field.column or field.custom)
-                and field.type not in _NOT_GROUPABLE,
+                "searchable": bool(field.saved or field.search),
+                "sortable": (bool(field.column or field.keyed) and field.type != "many2many")
+                or name == "id",
+                "groupable": bool(field.column or field.keyed) and field.type not in _NOT_GROUPABLE,
                 # changing it in a form may change other fields (computes, @onchange methods)
                 "on_change": name in onchanges or field in registry.field_triggers,
             }
@@ -280,6 +286,10 @@ class ClientMethods:
                 description["per_company"] = True
             if field.custom:
                 description["custom"] = True
+                if field.formula is not None:
+                    description["formula"] = field.formula.source
+            if field.widget:
+                description["widget"] = field.widget
             if getattr(field, "same_company", False):
                 description["same_company"] = True
             if wanted is not None:
@@ -299,7 +309,7 @@ class ClientMethods:
                 field = self._fields[name]
                 if len(names) >= _LIST_MAX:
                     break
-                if name in names or name == "active" or not field.store:
+                if name in names or name == "active" or not field.saved:
                     continue
                 if field.type not in _LIST_SKIP:
                     names.append(name)
@@ -551,7 +561,7 @@ class ClientMethods:
     def _default_calendar_field(self) -> str:
         """The first stored date of the model, else the day its records were created."""
         for name, field in self._fields.items():
-            if field.type in ("date", "datetime") and field.store and name not in _MAGIC:
+            if field.type in ("date", "datetime") and field.saved and name not in _MAGIC:
                 return name
         return "create_date"
 
@@ -768,8 +778,10 @@ class ClientMethods:
             n for n in names
             if n != "id" and self._fields[n].column and self._fields[n].type != "binary"
         ]  # fmt: skip
-        # the page's columns come with the search (one query), read_spec finds them cached
-        columns += self._columns_behind(names)
+        # the page's columns come with the search (one query), read_spec finds them cached; the
+        # private column behind custom fields is asked for by their names
+        columns += [n for n in names if self._fields[n].keyed]
+        columns += [n for n in self._columns_behind(names) if n != custom_fields.COLUMN]
         records = self.search_fetch(domain or [], columns, offset=offset, limit=limit, order=order)
         rows = records.read_spec(spec)
         if count_limit == 0:
