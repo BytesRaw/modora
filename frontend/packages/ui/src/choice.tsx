@@ -110,6 +110,10 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(function Select
         ref={ref}
         value={value ?? ""}
         aria-invalid={invalid || undefined}
+        // A choice is made at once, and `change` tells of it. The `input` a browser sends just
+        // before must not reach the form, which takes it for typing and renders: that would put
+        // the list back to its old value before `change` is read.
+        onInput={(event) => event.stopPropagation()}
         onChange={(event) => onChange(event.target.value || null)}
         {...rest}
       >

@@ -55,6 +55,8 @@ public APIs and a patch version (0.x.y) only fixes bugs.
   own are not affected.
 
 ### Fixed
+- A choice in a list of a form counts the first time: it went back to the old value, and only the
+  second try stayed.
 - Job workers close all their connections when they stop or a database goes away (P25.6).
 - A scheduled action that is needed again starts at once; it could wait a second more (P25.6).
 

@@ -143,6 +143,25 @@ describe("Switch, Checkbox, Select", () => {
     fireEvent.change(screen.getByRole("combobox", { name: "Region" }), { target: { value: "" } });
     expect(change).toHaveBeenCalledWith(null);
   });
+  test("a form that renders on input does not undo a choice before it is read", () => {
+    function Form() {
+      const [region, setRegion] = useState<string | null>(null);
+      const [typing, setTyping] = useState(false);
+      return (
+        <form onInput={() => setTyping(true)} data-typing={typing}>
+          <Select aria-label="Region" value={region} onChange={setRegion} options={[{ value: "eu", label: "Europe" }, { value: "me", label: "Middle East" }]} />
+        </form>
+      );
+    }
+    render(<Form />);
+    const list = screen.getByRole("combobox", { name: "Region" }) as HTMLSelectElement;
+    // as a browser does it: the list has its new value, then tells of it twice
+    list.value = "me";
+    fireEvent.input(list);
+    expect(list.value).toBe("me");
+    fireEvent.change(list);
+    expect(list.value).toBe("me");
+  });
 });
 
 describe("Inputs", () => {
