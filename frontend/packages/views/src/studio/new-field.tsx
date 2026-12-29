@@ -141,6 +141,7 @@ export function NewFieldDialog({ model, relations, onClose, onMade }: { model: s
         {kind === "related" ? (
           <div className="md-field">
             <span className="md-field-label">{t("Field to show")}</span>
+            {/* an example in code, not shown translated */}
             <FormulaInput model={model} value={path} onChange={setPath} options={{ field_type: "related", path: true, live }} label={t("Field to show")} placeholder="customer_id.email" />
           </div>
         ) : null}
@@ -154,7 +155,7 @@ export function NewFieldDialog({ model, relations, onClose, onMade }: { model: s
               onChange={setFormula}
               options={{ field_type: kind, relation, selection: choices, live }}
               label={t("Formula")}
-              placeholder="sum(line_ids.quantity) * 2"
+              placeholder="sum(line_ids.quantity) * 2" // an example in code, not shown translated
             />
           </div>
         ) : null}
