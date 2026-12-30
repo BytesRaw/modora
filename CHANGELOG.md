@@ -27,7 +27,8 @@ public APIs and a patch version (0.x.y) only fixes bugs.
 - **Formulas** (P26.2): `sum(line_ids.quantity) * 2`, conditions, dates and texts, over a record, its
   links and its lines, written with completion and a result on a real record. They follow what they
   read, also while a form is edited, and are stored for filters, groups and totals, or computed when
-  read. They never run Python.
+  read. They never run Python. A *Help* tab lists every function, example and field, and default values
+  are completed while they are typed too.
 - **Rules for custom fields, on every business record** (P26.3): required, unique, read-only, a default
   and *Visible to* groups. Lines, teams, companies, events, activities, pipelines and the rest take
   custom fields now, not only contacts and deals. All of it is in an export as an addon.
@@ -70,6 +71,7 @@ public APIs and a patch version (0.x.y) only fixes bugs.
 - A required custom field that a user may not see no longer stops them from creating records.
 - A field that only the view requires has its star in the form too, while the condition holds.
 - Job workers close all their connections when they stop or a database goes away (P25.6).
+- Making a custom field with a formula no longer fails when another request comes at that moment.
 - `modora run` waits up to 8 seconds for the jobs it is running when it stops; it cut them off.
 - A scheduled action that is needed again starts at once; it could wait a second more (P25.6).
 

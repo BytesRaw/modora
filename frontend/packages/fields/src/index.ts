@@ -21,7 +21,7 @@ import {
   TextField,
 } from "./basic";
 import { BinaryField, ImageField } from "./binary";
-import { FormulaField, ModelFieldField } from "./formula";
+import { FormulaField, FormulaGuideField, ModelFieldField } from "./formula";
 import { Many2manyTagsField, Many2oneField } from "./relational";
 import { ScriptField, ScriptVersionsField } from "./script";
 import { StatusbarField } from "./status";
@@ -58,6 +58,7 @@ const builtins: Record<string, (props: FieldProps) => unknown> = {
   handle: HandleField,
   script: ScriptField,
   formula: FormulaField,
+  formula_guide: FormulaGuideField,
   model_field: ModelFieldField,
   script_versions: ScriptVersionsField,
   email: CharField,

@@ -201,6 +201,44 @@ def test_other_processes_sync_and_deletion_strips_values(registry):
         assert "custom_codename" not in other["contact.contact"]._fields
 
 
+def test_other_requests_leave_a_field_that_is_being_made(registry):
+    """They share the registry: one that came while a formula was computed took the new field
+    away, and making it failed."""
+    contacts = registry["contact.contact"]
+
+    def another_request():
+        with registry.cursor() as cr:
+            cf.sync(registry, cr)
+
+    another_request()
+    cr = registry.cursor()
+    try:
+        env = Environment(cr, 1, {}, su=True)
+        values = {"model": "contact.contact", "string": "Halfway", "field_type": "char"}
+        env["sys.custom_field"].create({**values, "formula": "upper(name)"})
+        another_request()
+        assert "custom_halfway" in contacts._fields
+        assert env["contact.contact"].create({"name": "Ada"}).custom_halfway == "ADA"
+        cr.rollback()
+        another_request()
+        assert "custom_halfway" not in contacts._fields  # it was not made after all
+        row = env["sys.custom_field"].create(values)
+        cr.commit()
+        another_request()
+        assert "custom_halfway" in contacts._fields
+        row.unlink()
+        another_request()
+        assert "custom_halfway" not in contacts._fields
+        cr.commit()
+        another_request()
+        assert "custom_halfway" not in contacts._fields
+        env["sys.custom_field"].create(values)
+    finally:
+        cr.close()
+    another_request()
+    assert "custom_halfway" not in contacts._fields  # closed, and never committed
+
+
 @pytest.mark.pg
 def test_indexed_fields_get_an_expression_index(env):
     if env.cr.dialect != "postgresql":
@@ -340,6 +378,9 @@ def test_people_say_that_a_field_has_a_formula(env):
     assert not plain.may_compute  # it holds what people enter
     with pytest.raises(ValidationError, match="Write the formula"):
         custom.create({**values, "string": "Nothing", "by_formula": True})
+    # switched on, and then another type was chosen
+    photo = {"string": "Photo", "field_type": "image", "by_formula": True}
+    assert not custom.create({**values, **photo}).by_formula
     start = custom.onchange({}, [], ["by_formula", "may_compute"])["value"]
     assert start["may_compute"] and not start["by_formula"]
     # what was written is no reason to say it for them, nor to take it back

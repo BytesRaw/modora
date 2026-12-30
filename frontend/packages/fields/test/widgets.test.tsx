@@ -316,6 +316,37 @@ describe("formulas", () => {
     expect(area().getAttribute("aria-invalid")).toBe("true");
   });
 
+  test("the value of new records is completed after =, and shown", async () => {
+    const TODAY = { insert: "today", label: "today", detail: "the current day", kind: "name" };
+    const asked = served(([, source]) => ({ start: 2, items: source === "= to" ? [TODAY] : [], problem: null,
+      preview: source === "= today" ? { record: 0, name: "", value: "2026-12-31", kind: "date" } : null }));
+    function Given() {
+      const [value, setValue] = useState("");
+      return <FormulaInput model="shop.order" value={value} onChange={setValue} options={{ field_type: "date", default: true }} label="Formula" />;
+    }
+    render(<Given />);
+    expect(area().tagName).toBe("INPUT"); // Enter saves the form, as in other inputs
+    type("=");
+    await waitFor(() => expect(asked.at(-1)).toEqual(["shop.order", "=", 1, { field_type: "date", default: true }]));
+    type("= to");
+    fireEvent.click(await screen.findByRole("option"));
+    expect(area().value).toBe("= today");
+    await waitFor(() => expect(screen.getByRole("status").textContent).toMatch(/^New records get .*2026/));
+  });
+
+  test("the guide asks for what fits the field, and shows it", async () => {
+    const asked = served(() => ({ note: "A value, or a formula.", sections: [{ title: "Dates", rows: [{ code: "year(today)", text: "the year of a date" }] }] }));
+    const Guide = widgetFor("formula_guide", "char") as (props: FieldProps) => any;
+    const shown = (values: Record<string, unknown>) => <Guide {...({ name: "may_compute", record: { values: { model: "shop.order", ...values } } } as unknown as FieldProps)} />;
+    const { rerender } = render(shown({ field_type: "date" }));
+    expect((await screen.findByRole("region", { name: "Dates" })).textContent).toBe("Datesyear(today)the year of a date");
+    expect(asked.at(-1)).toEqual(["shop.order", { default: true, field_type: "date" }]);
+    rerender(shown({ field_type: "date", by_formula: true }));
+    await waitFor(() => expect(asked.at(-1)).toEqual(["shop.order", {}]));
+    rerender(shown({ field_type: "related" }));
+    await waitFor(() => expect(asked.at(-1)).toEqual(["shop.order", { path: true }]));
+  });
+
   test("an address made without code shows as one", () => {
     const node = { tag: "field", attrs: { name: "custom_mail" }, children: [] };
     expect(attrsOf(node, field("char", { widget: "email" }))).toEqual({ name: "custom_mail", widget: "email" });

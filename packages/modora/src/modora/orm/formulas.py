@@ -22,7 +22,7 @@ from __future__ import annotations
 import ast
 import math
 import re
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from typing import TYPE_CHECKING, Any
@@ -914,6 +914,43 @@ FUNCTIONS: dict[str, tuple[str, str]] = {
 }
 """How each function is written, and what it does."""
 
+ALONE: dict[str, str] = {
+    "round": "round(10 / 3, 2)",
+    "floor": "floor(10 / 3)",
+    "ceil": "ceil(10 / 3)",
+    "min": "min(day(today), 28)",
+    "max": "max(day(today), 5)",
+    "text": "text(year(today))",
+    "date": "date(year(today), 12, 31)",
+    "year": "year(today)",
+    "month": "month(today)",
+    "day": "day(today)",
+    "weekday": "weekday(today)",
+    "add_months": "add_months(today, 1)",
+}
+"""The functions that are of use without a record, as in a default value, written for that."""
+
+SECTIONS: tuple[tuple[str, tuple[str, ...]], ...] = (
+    (_lt("Numbers"), ("round", "floor", "ceil", "abs", "min", "max")),
+    (_lt("Texts"), ("text", "upper", "lower", "len", "join")),
+    (_lt("Dates"), ("date", "year", "month", "day", "weekday", "add_months")),
+    (_lt("Lists"), ("sum", "avg", "count", "any", "all")),
+)
+"""The functions by what they work on, for the help."""
+
+_EXAMPLES: tuple[tuple[str, str], ...] = (
+    ("amount * 2 + 1", _lt("calculates, with + - * / // and %")),
+    ("customer_id.email", _lt("a field of the linked record")),
+    ("line_ids.quantity", _lt("the values of all lines, for the functions of lists")),
+    ("'high' if amount > 100 else 'low'", _lt("one or the other, by a condition")),
+    ("date + 14", _lt("so many days later")),
+)
+_EXAMPLES_ALONE: tuple[tuple[str, str], ...] = (
+    ("today + 30", _lt("so many days later")),
+    ("now() + 1/24", _lt("an hour later")),
+    ("1 if month(today) < 7 else 2", _lt("one or the other, by a condition")),
+)
+
 
 # ---------------------------------------------------------------- completion
 _TOKEN = re.compile(r"[^\W\d]\w*(?:\.\w*)*$")
@@ -937,10 +974,12 @@ def suggest(
     fields_of: Callable[[str], Mapping[str, Field[Any]]],
     terms: Mapping[str, str],
     limit: int = 40,
+    *,
+    alone: bool = False,
 ) -> dict[str, Any]:
     """What may be written at ``cursor``: ``{"start": where the typed name begins, "items":
     [{"insert", "label", "detail", "kind"}]}``. A field is found by its name or its label
-    (translated by ``terms``)."""
+    (translated by ``terms``). ``alone``: there is no record to read."""
     before = source[:cursor]
     quoted = before.count("'") % 2 or before.count('"') % 2
     match = _TOKEN.search(before)
@@ -951,7 +990,7 @@ def suggest(
     *path, typed = token.split(".")
     if path and path[0] in loops:
         path = [*loops[path[0]], *path[1:]]
-    target = _model_at(path, model, fields_of) if path else model
+    target = None if alone else _model_at(path, model, fields_of) if path else model
     typed_lower = typed.lower()
     items: list[tuple[int, dict[str, Any]]] = []
 
@@ -984,13 +1023,15 @@ def suggest(
             if (found := rank(name)) is not None
         ]
         for name, (usage, what) in FUNCTIONS.items():
+            if alone and name not in ALONE:
+                continue
             if (found := rank(name)) is not None:
                 items.append(
                     (
                         found + 2,
                         {
                             "insert": f"{name}(",
-                            "label": usage,
+                            "label": ALONE[name] if alone else usage,
                             "detail": str(what),
                             "kind": "function",
                         },
@@ -998,3 +1039,39 @@ def suggest(
                 )
     items.sort(key=lambda item: item[0])
     return {"start": cursor - len(typed), "items": [item for _rank, item in items[:limit]]}
+
+
+# ---------------------------------------------------------------- the help
+def field_rows(
+    model: str,
+    fields_of: Callable[[str], Mapping[str, Field[Any]]],
+    terms: Mapping[str, str],
+) -> list[dict[str, str]]:
+    """The fields of ``model`` a formula may read, by label: ``[{"code", "text"}]``."""
+    rows = []
+    for name, field in fields_of(model).items():
+        kind = field_kind(field)
+        if kind is not None and name not in _UNLISTED:
+            label = terms.get(field.string, field.string)
+            rows.append({"code": name, "text": f"{label} ({kind})"})
+    return sorted(rows, key=lambda row: row["text"].casefold())
+
+
+def guide(*, alone: bool = False) -> list[dict[str, Any]]:
+    """What a formula may be made of: ``[{"title", "rows": [{"code", "text"}]}]``. ``alone``:
+    only what works without a record, as in a default value."""
+
+    def section(title: str, rows: Iterable[tuple[str, str]]) -> dict[str, Any]:
+        return {"title": title, "rows": [{"code": code, "text": str(text)} for code, text in rows]}
+
+    examples = _EXAMPLES_ALONE if alone else _EXAMPLES
+    found = [section(_("Examples"), examples), section(_("The moment"), _MOMENTS.items())]
+    for title, names in SECTIONS:
+        rows = [
+            (ALONE[name] if alone else FUNCTIONS[name][0], FUNCTIONS[name][1])
+            for name in names
+            if not alone or name in ALONE
+        ]
+        if rows:
+            found.append(section(str(title), rows))
+    return found

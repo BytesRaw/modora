@@ -183,9 +183,11 @@ export function NewFieldDialog({ model, relations, onClose, onMade }: { model: s
             {!computed && RULED.has(kind) ? (
               <>
                 {DEFAULTS.has(kind) ? (
-                  <Labelled label={t("Value of new records")} hint={DEFAULT_HINTS[kind] ?? t("A text, or a formula after =")}>
-                    <TextInput block value={initial} onChange={(event) => setInitial(event.target.value)} />
-                  </Labelled>
+                  <div className="md-field">
+                    <span className="md-field-label">{t("Value of new records")}</span>
+                    <FormulaInput model={model} value={initial} onChange={setInitial} options={{ field_type: kind, selection: choices, default: true }} label={t("Value of new records")} />
+                    <span className="md-field-hint">{DEFAULT_HINTS[kind] ?? t("A text, or a formula after =")}</span>
+                  </div>
                 ) : null}
                 {kind === "boolean" ? null : rule("required", t("People must fill it in"))}
                 {UNIQUE.has(kind) ? rule("unique", t("No two records have the same value")) : null}

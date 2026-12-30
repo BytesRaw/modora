@@ -2617,6 +2617,11 @@ msgstr "كلمة المرور الجديدة"
 msgid "New record"
 msgstr "سجل جديد"
 
+#: client/packages/fields/src/formula.tsx
+#, python-brace-format
+msgid "New records get {result}"
+msgstr "تحصل السجلات الجديدة على {result}"
+
 #: client/apps/web/src/discuss/rooms.tsx
 msgid "New room"
 msgstr "غرفة جديدة"

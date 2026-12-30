@@ -33,7 +33,7 @@ test("a custom field is added, filled, searched and grouped without a restart", 
   await expect(formula).toBeHidden();
   await computed.click();
   await expect(formula).toBeVisible();
-  await expect(page.getByRole("textbox", { name: "Default" })).toBeHidden();
+  await expect(page.getByRole("combobox", { name: "Default" })).toBeHidden();
   await computed.click();
   await expect(formula).toBeHidden();
   await page.getByRole("textbox", { name: "Technical name" }).fill("loyalty_tier");
@@ -89,6 +89,51 @@ test("a custom field is added, filled, searched and grouped without a restart", 
   await page.locator(".md-switcher").getByRole("radio", { name: "List" }).click();
   await expect(rows.first()).toBeVisible();
   await expect(page.locator("thead")).not.toContainText("Loyalty tier");
+});
+
+test("what may be written for a field is offered and explained", async ({ page }) => {
+  const shot = async (name: string, part = "body") => {
+    if (process.env.MODORA_SHOTS) await page.locator(part).screenshot({ path: `${process.env.MODORA_SHOTS}/${name}.png` });
+  };
+  await page.goto("/web");
+  await page.getByLabel("Login").fill("admin");
+  await page.getByLabel("Password").fill("admin");
+  await page.getByRole("button", { name: "Log in" }).click();
+  await expect(page.locator(".md-navbar")).toBeVisible();
+  await page.goto("/web/custom-fields");
+  await page.getByRole("button", { name: "New", exact: true }).click();
+  const help = page.getByRole("tab", { name: "Help" });
+  await expect(page.getByRole("tab", { name: "Rules" })).toBeVisible();
+  await expect(help).toBeHidden(); // of no model yet
+  await page.getByRole("combobox", { name: "Model" }).fill("contact.con");
+  await page.getByRole("option", { name: "Contact", exact: true }).click();
+  await page.getByRole("textbox", { name: "Label" }).fill("Follow-up");
+  await page.getByLabel("Type").selectOption("date");
+
+  // the default value is completed, and says what it gives
+  const initial = page.getByRole("combobox", { name: "Default" });
+  await initial.click();
+  await initial.pressSequentially("add");
+  await expect(page.getByRole("listbox", { name: "What can follow" }).getByRole("option")).toHaveText([/add_months\(today, 1\)/]);
+  await shot("default");
+  await initial.press("Enter");
+  await initial.pressSequentially("today, 1)");
+  await expect(page.locator("#f-default_value").getByRole("status")).toHaveText(/^New records get .*\d/);
+
+  // the help has what works there, and with a formula all of it and the fields
+  await help.click();
+  const dates = page.getByRole("region", { name: "Dates" });
+  await expect(dates).toContainText("add_months(today, 1)");
+  await expect(page.getByRole("region", { name: "Fields" })).toBeHidden();
+  await shot("help-default", ".md-guide");
+  await page.getByLabel("Computed by a formula").click();
+  await expect(page.getByRole("region", { name: "Fields" })).toContainText("country_id");
+  await expect(page.getByRole("region", { name: "Lists" })).toContainText("sum(line_ids.quantity)");
+  await expect(page.getByRole("tab", { name: "Rules" })).toBeHidden();
+  await shot("help-formula", ".md-guide");
+  await page.getByLabel("Type").selectOption("image"); // neither a formula nor a default
+  await expect(help).toBeHidden();
+  await expect(page.getByRole("tab", { name: "Rules" })).toBeVisible(); // nothing is computed any more
 });
 
 test("a required field is asked for, also on records made before it, and a default may be a formula", async ({ page }) => {

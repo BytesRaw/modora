@@ -545,6 +545,68 @@ def test_help_while_a_formula_is_written(env):
     demo = env["auth.user"].search([("login", "=", "demo")])
     with pytest.raises(AccessError):
         env["sys.custom_field"].with_user(demo).formula_help(ORDER, "note", None)
+    with pytest.raises(AccessError):
+        env["sys.custom_field"].with_user(demo).formula_guide(ORDER)
+
+
+def test_help_while_a_default_is_written(env):
+    def helped(source, kind, cursor=None, **options):
+        return env["sys.custom_field"].formula_help(
+            ORDER, source, cursor, {"default": True, "field_type": kind, **options}
+        )
+
+    def offered(*args, **options):
+        return [item["insert"] for item in helped(*args, **options)["items"]]
+
+    # what reads no record, and no field of it
+    names = offered("", "date", 0)
+    assert names[:2] == ["today", "now"] and "add_months(" in names
+    assert not {"note", "sum(", "count("} & set(names)
+    assert offered("today + da", "date", 10) == ["date(", "day(", "today", "weekday("]
+    # a text is what it says until it begins with =
+    assert offered("to", "char", 2) == []
+    found = helped("= to", "char", 4)
+    assert found["start"] == 2 and found["items"][0]["insert"] == "today"
+    options = {"selection": "high: Very high\nlow: Low"}
+    assert offered("", "selection", 0, **options) == ["high", "low"]
+    assert offered("very", "selection", 4, **options) == ["high"]
+    assert offered("", "boolean", 0)[:3] == ["yes", "no", "today"]
+    assert offered("", "image", 0) == []
+    # what new records get, or what is wrong
+    today = fields.Date.today(env)
+    shown = helped("today + 30", "date")["preview"]
+    assert (shown["value"], shown["kind"]) == (today + timedelta(days=30), "date")
+    assert helped("now()", "datetime")["preview"]["kind"] == "datetime"
+    high = "= 'high' if 1 < 2 else 'low'"
+    assert helped(high, "selection", **options)["preview"]["value"] == "Very high"
+    plain = helped("20", "number")
+    assert plain["preview"] is None and plain["problem"] is None
+    assert "“note”" in helped("note", "number")["problem"]
+
+
+def test_the_guide_tells_all_that_works(env):
+    from modora.orm import formulas
+
+    define(env, ORDER, "Fragile", "boolean")
+    guide = env["sys.custom_field"].formula_guide
+    *sections, last = guide(ORDER)["sections"]
+    codes = {row["code"] for section in sections for row in section["rows"]}
+    assert {usage for usage, _what in formulas.FUNCTIONS.values()} | {"today", "now"} <= codes
+    listed = {row["code"]: row["text"] for row in last["rows"]}
+    assert listed["custom_fragile"] == "Fragile (yes or no)"
+    assert listed["line_ids"].endswith("(a list)") and "custom" not in listed
+    assert [section["title"] for section in guide(ORDER, {"path": True})["sections"]] == ["Fields"]
+    # each line for a default value is one
+    given = guide(ORDER, {"default": True, "field_type": "date"})
+    for section in given["sections"]:
+        for row in section["rows"]:
+            formulas.compile_formula(row["code"], ORDER, lambda _model: {}, alone=True)
+    assert "=" not in given["note"]
+    assert "= 'Y'" in guide(ORDER, {"default": True, "field_type": "char"})["note"]
+    # a function that is added gets its place in the help
+    placed = [name for _title, names in formulas.SECTIONS for name in names]
+    assert sorted(placed) == sorted(formulas.FUNCTIONS) == sorted(formulas._FUNCTIONS)
+    assert set(formulas.ALONE) <= set(placed)
 
 
 NOT_CUSTOM = {

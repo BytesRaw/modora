@@ -4,8 +4,8 @@
 
 import { call, type FieldInfo } from "@modora/core";
 import { rich, t } from "@modora/i18n";
-import { cx, Select, TextArea } from "@modora/ui";
-import { type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
+import { cx, Select, TextArea, TextInput } from "@modora/ui";
+import { type ChangeEvent, type KeyboardEvent, type Ref, useEffect, useId, useRef, useState } from "react";
 import { labelOf } from "./basic";
 import { formatNumber, formatValue } from "./format";
 import type { FieldProps } from "./types";
@@ -14,7 +14,7 @@ interface Suggestion {
   insert: string;
   label: string;
   detail: string;
-  kind: "field" | "name" | "function";
+  kind: "field" | "name" | "function" | "value";
 }
 
 interface Help {
@@ -34,11 +34,15 @@ export interface FormulaOptions {
   string?: string | null;
   /** Only the way to a field of a linked record is asked for. */
   path?: boolean;
+  /** It is the value of new records: a value, or a formula that reads no field. */
+  default?: boolean;
 }
+
+type Box = HTMLTextAreaElement | HTMLInputElement;
 
 const WAIT = 200;
 /** A name is being typed, or one comes next: then completion opens by itself (else Ctrl+Space). */
-const NAME_COMES = /(^|[.(]|[\p{L}_][\p{L}\p{N}_]*)$/u;
+const NAME_COMES = /(^|[.(]|^\s*=\s*|[\p{L}_][\p{L}\p{N}_]*)$/u;
 
 /** The result of a formula in words. */
 export function resultText(kind: string, value: unknown): string {
@@ -62,7 +66,7 @@ export function FormulaInput({ model, value, onChange, onCommit, options, label,
   required?: boolean;
 }) {
   const listId = useId();
-  const area = useRef<HTMLTextAreaElement>(null);
+  const area = useRef<Box>(null);
   const [cursor, setCursor] = useState<number | null>(null); // where completion was asked for
   const [help, setHelp] = useState<Help | null>(null);
   const [active, setActive] = useState(0);
@@ -98,15 +102,15 @@ export function FormulaInput({ model, value, onChange, onCommit, options, label,
     // the event tells React, and the browser can undo it
     input.setRangeText(item.insert, help.start, cursor, "end");
     input.dispatchEvent(new Event("input", { bubbles: true }));
-    if (item.kind === "field") setCursor(null); // a dot, or something else, comes next
+    if (item.kind === "field" || item.kind === "value") setCursor(null); // a dot, or something else, comes next
   };
-  const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
+  const onKeyDown = (event: KeyboardEvent<Box>) => {
     if (event.key === " " && event.ctrlKey) {
       event.preventDefault();
       return setCursor(event.currentTarget.selectionStart);
     }
     if (!open) {
-      if (event.key === "Enter") event.preventDefault(); // a formula is one line
+      if (event.key === "Enter" && !options.default) event.preventDefault(); // a formula is one line
       return;
     }
     const moves = { ArrowDown: 1, ArrowUp: -1 }[event.key];
@@ -122,42 +126,48 @@ export function FormulaInput({ model, value, onChange, onCommit, options, label,
       setCursor(null);
     }
   };
+  const box = {
+    className: "md-formula-text",
+    name,
+    role: "combobox",
+    "aria-label": label,
+    "aria-autocomplete": "list" as const,
+    "aria-expanded": open,
+    "aria-controls": open ? listId : undefined,
+    "aria-activedescendant": open ? `${listId}-${active}` : undefined,
+    "aria-describedby": `${listId}-state`,
+    "aria-required": required || undefined,
+    placeholder,
+    value,
+    spellCheck: false,
+    autoCapitalize: "off",
+    autoCorrect: "off",
+    autoComplete: "off",
+    invalid: invalid || Boolean(help?.problem && !open),
+    onChange: (event: ChangeEvent<Box>) => {
+      const text = event.target.value;
+      const at = event.target.selectionStart ?? text.length;
+      onChange(text.replace(/\s*\n\s*/g, " "));
+      setCursor(NAME_COMES.test(text.slice(0, at)) ? at : null);
+    },
+    onClick: () => setCursor(null),
+    onFocus: () => {
+      if (!value) setCursor(0);
+    },
+    onBlur: () => {
+      setCursor(null);
+      onCommit?.();
+    },
+    onKeyDown,
+  };
   return (
     <div className="md-formula">
-      <TextArea
-        ref={area}
-        className="md-formula-text"
-        dir="ltr"
-        name={name}
-        role="combobox"
-        aria-label={label}
-        aria-autocomplete="list"
-        aria-expanded={open}
-        aria-controls={open ? listId : undefined}
-        aria-activedescendant={open ? `${listId}-${active}` : undefined}
-        aria-describedby={`${listId}-state`}
-        aria-required={required || undefined}
-        placeholder={placeholder}
-        value={value}
-        rows={options.path ? 1 : 2}
-        spellCheck={false}
-        autoCapitalize="off"
-        autoCorrect="off"
-        autoComplete="off"
-        invalid={invalid || Boolean(help?.problem && !open)}
-        onChange={(event) => {
-          const { value: text, selectionStart: at } = event.target;
-          onChange(text.replace(/\s*\n\s*/g, " "));
-          setCursor(NAME_COMES.test(text.slice(0, at)) ? at : null);
-        }}
-        onClick={() => setCursor(null)}
-        onFocus={() => value || setCursor(0)}
-        onBlur={() => {
-          setCursor(null);
-          onCommit?.();
-        }}
-        onKeyDown={onKeyDown}
-      />
+      {options.default ? (
+        // what is typed may be a text of any language
+        <TextInput ref={area as Ref<HTMLInputElement>} dir="auto" block {...box} />
+      ) : (
+        <TextArea ref={area as Ref<HTMLTextAreaElement>} dir="ltr" rows={options.path ? 1 : 2} {...box} />
+      )}
       {open ? (
         <ul className="md-formula-list md-glass md-glass-float" id={listId} role="listbox" aria-label={t("What can follow")}>
           {items.map((item, index) => (
@@ -174,7 +184,7 @@ export function FormulaInput({ model, value, onChange, onCommit, options, label,
               <span className="md-option-text">
                 <span className="md-option-label">{item.label}</span>
                 <span className="md-option-description">
-                  {item.kind === "field" ? <code dir="ltr">{item.insert}</code> : null} {item.detail}
+                  {item.kind === "field" || (item.kind === "value" && item.insert !== item.label) ? <code dir="ltr">{item.insert}</code> : null} {item.detail}
                 </span>
               </span>
             </li>
@@ -185,7 +195,9 @@ export function FormulaInput({ model, value, onChange, onCommit, options, label,
         {help?.problem && !open
           ? help.problem
           : help?.preview
-            ? rich("{result} for {record}", { result: <strong>{resultText(help.preview.kind, help.preview.value)}</strong>, record: help.preview.name })
+            ? options.default
+              ? rich("New records get {result}", { result: <strong>{resultText(help.preview.kind, help.preview.value)}</strong> })
+              : rich("{result} for {record}", { result: <strong>{resultText(help.preview.kind, help.preview.value)}</strong>, record: help.preview.name })
             : null}
       </p>
     </div>
@@ -194,7 +206,18 @@ export function FormulaInput({ model, value, onChange, onCommit, options, label,
 
 const textOf = (value: unknown) => (typeof value === "string" ? value : "");
 
-/** `widget="formula"`: the formula of a custom field, or (option `path`) the way to a field. */
+/** What the definition being edited says about its field. */
+const aboutOf = (values: Record<string, unknown>): FormulaOptions => ({
+  field_type: textOf(values.field_type),
+  relation: textOf(values.relation) || null,
+  selection: textOf(values.selection),
+  live: Boolean(values.live),
+  name: textOf(values.name) || null,
+  string: textOf(values.string) || null,
+});
+
+/** `widget="formula"`: the formula of a custom field, (option `path`) the way to a field, or
+ * (option `default`) the value of new records. */
 export function FormulaField(props: FieldProps) {
   const { value, readonly, onChange, attrs, record } = props;
   const stored = textOf(value);
@@ -224,21 +247,65 @@ export function FormulaField(props: FieldProps) {
       value={draft}
       onChange={setDraft}
       onCommit={() => commit.current()}
-      options={{
-        field_type: textOf(values.field_type),
-        relation: textOf(values.relation) || null,
-        selection: textOf(values.selection),
-        live: Boolean(values.live),
-        name: textOf(values.name) || null,
-        string: textOf(values.string) || null,
-        path: Boolean(attrs.options?.path),
-      }}
+      options={{ ...aboutOf(values), path: Boolean(attrs.options?.path), default: Boolean(attrs.options?.default) }}
       label={labelOf(props)}
       name={props.name}
       placeholder={attrs.placeholder}
       invalid={props.invalid}
       required={props.required}
     />
+  );
+}
+
+interface Guide {
+  note: string;
+  sections: { title: string; rows: { code: string; text: string }[] }[];
+}
+
+/** `widget="formula_guide"`, on any field of a custom field's form: all that may be written for it, as
+ * a formula or as the value of new records. */
+export function FormulaGuideField({ record }: FieldProps) {
+  const model = textOf(record.values.model) || null;
+  const { field_type, by_formula } = record.values;
+  const path = field_type === "related";
+  const about = JSON.stringify(path ? { path } : by_formula ? {} : { default: true, field_type: textOf(field_type) });
+  const [guide, setGuide] = useState<Guide | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  useEffect(() => {
+    let current = true;
+    if (!model) return setGuide(null);
+    call<Guide>("sys.custom_field", "formula_guide", { args: [model, JSON.parse(about)] })
+      .then((found) => {
+        if (!current) return;
+        setGuide(found);
+        setProblem(null);
+      })
+      .catch((error) => current && setProblem(error instanceof Error ? error.message : String(error)));
+    return () => {
+      current = false;
+    };
+  }, [model, about]);
+  if (problem) return <p className="md-error" role="alert">{problem}</p>;
+  if (!guide) return null;
+  return (
+    <div className="md-guide">
+      <p className="md-guide-note">{guide.note}</p>
+      <div className="md-guide-sections">
+        {guide.sections.map((section) => (
+          <section key={section.title} aria-label={section.title}>
+            <h3 className="md-group-title">{section.title}</h3>
+            <dl>
+              {section.rows.map((row) => (
+                <div key={row.code}>
+                  <dt><code dir="ltr">{row.code}</code></dt>
+                  <dd>{row.text}</dd>
+                </div>
+              ))}
+            </dl>
+          </section>
+        ))}
+      </div>
+    </div>
   );
 }
 

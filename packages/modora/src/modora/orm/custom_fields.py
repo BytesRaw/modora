@@ -27,6 +27,7 @@ from __future__ import annotations
 
 import hashlib
 import re
+import weakref
 from collections import defaultdict
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
@@ -93,6 +94,8 @@ UNIQUE_KINDS = frozenset(
 )  # fmt: skip
 INDEXED_KINDS = UNIQUE_KINDS | {"monetary", "boolean"}
 DEFAULT_KINDS = FORMULA_KINDS - {"many2one"}
+TEXT_DEFAULTS = DEFAULT_KINDS - {"integer", "number", "monetary", "boolean", "date", "datetime"}
+"""Kinds whose default is what it says, and a formula only after ``=``."""
 
 _LIVE = frozenset({"binary", "one2many", "many2many"})  # read through a link, never stored
 _STAMP_ID = 5  # row of sys_registry_signal counting changes of custom field definitions
@@ -560,6 +563,20 @@ def default_value(definition: Definition) -> Any:
     return default
 
 
+def checked_default(definition: Definition) -> Any:
+    """:func:`default_value`, whose error names what was written."""
+    try:
+        return default_value(definition)
+    except FormulaError as problem:
+        raise FormulaError(
+            _(
+                "“{text}” is no default value for this kind of field: {problem}",
+                text=definition.default,
+                problem=str(problem),
+            )
+        ) from None
+
+
 def _plain_default(kind: str, text: str) -> Any:
     """The value ``text`` is for a field of ``kind``. Raises ``ValueError``."""
     if kind == "integer":
@@ -708,16 +725,7 @@ class _Builder:
     @staticmethod
     def default(definition: Definition) -> None:
         if definition.default:
-            try:
-                default_value(definition)
-            except FormulaError as problem:
-                raise FormulaError(
-                    _(
-                        "“{text}” is no default value for this kind of field: {problem}",
-                        text=definition.default,
-                        problem=str(problem),
-                    )
-                ) from None
+            checked_default(definition)
 
     def computed(self, definition: Definition) -> Built:
         if definition.kind not in FORMULA_KINDS:
@@ -948,6 +956,10 @@ def read_stamp(cr: Cursor) -> int:
     signals = getattr(cr, "signals", None)
     if signals is not None:
         return signals.get(_STAMP_ID, 0)
+    return _stored_stamp(cr)
+
+
+def _stored_stamp(cr: Cursor) -> int:
     stmt = sa.select(_SIGNAL.c.sequence).where(_SIGNAL.c.id == _STAMP_ID)
     return int(cr.execute(stmt).scalar() or 0)
 
@@ -1003,15 +1015,28 @@ def sync(registry: Registry, cr: Cursor, stamp: int | None = None) -> None:
         stamp = read_stamp(cr)
     if stamp == registry.custom_stamp:
         return
+    if registry.custom_writer is not None:
+        cursor, found = registry.custom_writer
+        writer = cursor()
+        if writer is not None and not writer.closed and stamp == found:
+            return  # what is installed is what that transaction made, and it is at work with it
+        registry.custom_writer = None
     install(registry, load(registry, cr))
     registry.custom_stamp = stamp
 
 
 def reload(registry: Registry, cr: Cursor) -> None:
-    """Install the definitions this transaction sees now (it changed them); the next
-    :func:`sync` reads them again, after the commit or the rollback."""
+    """Install the definitions this transaction sees now (it changed them). The other requests
+    of this process use them too, and leave them until the transaction ends (its cursor is
+    closed, or :func:`release`): then :func:`sync` reads them again."""
     install(registry, load(registry, cr))
     registry.custom_stamp = None
+    registry.custom_writer = (weakref.ref(cr), _stored_stamp(cr))
+
+
+def release(registry: Registry) -> None:
+    """The transaction that changed definitions has ended, or is about to be committed."""
+    registry.custom_stamp = registry.custom_writer = None
 
 
 def bump_stamp(cr: Cursor) -> None:

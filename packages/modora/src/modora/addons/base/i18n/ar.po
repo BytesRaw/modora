@@ -132,6 +132,10 @@ msgstr "يلزم تحديد التاريخ والوقت."
 msgid "A domain, e.g. [[\"state\", \"=\", \"draft\"]]."
 msgstr "نطاق، مثل [[\"state\", \"=\", \"draft\"]]."
 
+#: code:models/sys_custom_field.py
+msgid "A dot after a link leads to the fields of the linked record."
+msgstr "النقطة بعد الرابط توصل إلى حقول السجل المرتبط."
+
 #: code:orm/formulas.py
 msgid "A formula goes through one list at a time."
 msgstr "تمر الصيغة على قائمة واحدة في كل مرة."
@@ -179,6 +183,10 @@ msgstr "تنتمي الخطوة إلى قاعدة أتمتة واحدة أو إ�
 #: code:models/sys_automation.py
 msgid "A time trigger needs a stored Date or Datetime field."
 msgstr "مشغّل الوقت يحتاج إلى حقل مخزّن من نوع تاريخ أو تاريخ ووقت."
+
+#: code:models/sys_custom_field.py
+msgid "A value, or a formula. It cannot read other fields, because a new record is still empty."
+msgstr "قيمة أو صيغة. لا يمكنها قراءة الحقول الأخرى، لأن السجل الجديد ما زال فارغًا."
 
 #: code:models/sys_script.py
 msgid "A version never changes."
@@ -891,6 +899,10 @@ msgstr "صيغة التاريخ"
 msgid "Date started"
 msgstr "تاريخ البدء"
 
+#: code:orm/formulas.py
+msgid "Dates"
+msgstr "التواريخ"
+
 #: field:sys.automation_rule.offset_unit field:sys.cron.interval_type
 msgid "Days"
 msgstr "أيام"
@@ -1079,6 +1091,10 @@ msgstr "كل المستخدمين"
 msgid "Every week"
 msgstr "كل أسبوع"
 
+#: code:orm/formulas.py
+msgid "Examples"
+msgstr "أمثلة"
+
 #: field:auth.token.expires_at field:sys.api_key.expires_at field:sys.session.expires_at
 msgid "Expires at"
 msgstr "ينتهي في"
@@ -1159,7 +1175,7 @@ msgstr "الحقل المعروض"
 msgid "Field values to write, e.g. {\"state\": \"done\"}."
 msgstr "قيم الحقول المراد كتابتها، مثل {\"state\": \"done\"}."
 
-#: field:sys.model.field_ids field:sys.saved_search.field_names
+#: code:models/sys_custom_field.py field:sys.model.field_ids field:sys.saved_search.field_names
 #: model:sys.action,name:base.action_model_fields model:sys.menu,name:base.menu_model_fields
 #: view:base.model_form
 msgid "Fields"
@@ -1332,7 +1348,7 @@ msgstr ""
 "\n"
 "اسم الدخول: {login}\n"
 
-#: field:sys.action.help field:sys.model.field.help
+#: field:sys.action.help field:sys.model.field.help view:base.custom_field_form
 msgid "Help"
 msgstr "المساعدة"
 
@@ -1389,6 +1405,11 @@ msgstr ""
 #: field:auth.group.implied_ids
 msgid "Implied groups"
 msgstr "المجموعات المتضمَّنة"
+
+#: code:models/sys_custom_field.py
+#, python-brace-format
+msgid "In a text, a formula begins with =, such as {example}."
+msgstr "في النص تبدأ الصيغة بعلامة =، مثل {example}."
 
 #: field:sys.action.in_form
 msgid "In forms"
@@ -1646,6 +1667,10 @@ msgid "Listing databases is disabled"
 msgstr "عرض قواعد البيانات معطّل"
 
 #: code:orm/formulas.py
+msgid "Lists"
+msgstr "القوائم"
+
+#: code:orm/formulas.py
 msgid "Lists cannot be compared; use sum, count, any or all."
 msgstr "لا يمكن مقارنة القوائم؛ استخدم sum أو count أو any أو all."
 
@@ -1689,7 +1714,9 @@ msgstr "الأرقام الأصغر تعمل أولًا."
 msgid ""
 "Lowercase letters, digits and underscores; custom_ is put before it. Set from the label when "
 "empty. It cannot change later."
-msgstr "حروف إنجليزية صغيرة وأرقام وشرطات سفلية؛ تُضاف custom_ قبله. يؤخذ من التسمية إذا تُرك فارغًا. لا يمكن تغييره لاحقًا."
+msgstr ""
+"حروف إنجليزية صغيرة وأرقام وشرطات سفلية؛ تُضاف custom_ قبله. يؤخذ من التسمية إذا تُرك فارغًا. لا "
+"يمكن تغييره لاحقًا."
 
 #: field:sys.action.target
 msgid "Main area"
@@ -1905,6 +1932,10 @@ msgstr "التشغيل التالي"
 msgid "Next try"
 msgstr "المحاولة التالية"
 
+#: code:models/sys_custom_field.py
+msgid "No"
+msgstr "لا"
+
 #: code:models/sys_sequence.py
 #, python-brace-format
 msgid "No sequence with code {code!r}."
@@ -1959,6 +1990,10 @@ msgstr "لم يُحفظ شيء. وإعادة المحاولة ستفشل على 
 #: field:sys.custom_field.field_type
 msgid "Number"
 msgstr "رقم"
+
+#: code:orm/formulas.py
+msgid "Numbers"
+msgstr "الأرقام"
 
 #: field:sys.action.in_list
 msgid "Offered for the records selected in a list."
@@ -2753,6 +2788,10 @@ msgstr "سجلات مؤقتة"
 msgid "Text"
 msgstr "نص"
 
+#: code:orm/formulas.py
+msgid "Texts"
+msgstr "النصوص"
+
 #: code:models/auth_account.py
 msgid "That code is not right. Check the app and try again."
 msgstr "هذا الرمز غير صحيح. راجع التطبيق وحاول مرة أخرى."
@@ -2917,6 +2956,10 @@ msgstr "الوحدة التي تعرّف النموذج."
 msgid "The module whose code failed, when it is in one."
 msgstr "الوحدة التي فشلت شيفرتها، إن كان الخطأ في إحداها."
 
+#: code:orm/formulas.py
+msgid "The moment"
+msgstr "اللحظة الحالية"
+
 #: field:sys.audit.address
 msgid "The network address of the request."
 msgstr "عنوان الشبكة الذي جاء منه الطلب."
@@ -3063,7 +3106,9 @@ msgstr "تُحسب القيمة من حقول أخرى ولا يدخلها أح�
 msgid ""
 "The value of new records, such as 20, yes or 2026-12-31, or a formula: today, now(), today + 30, "
 "add_months(today, 1). In a text, a formula begins with =."
-msgstr "قيمة السجلات الجديدة، مثل 20 أو yes أو 2026-12-31، أو صيغة: today أو now() أو today + 30 أو add_months(today, 1). في النص تبدأ الصيغة بعلامة =."
+msgstr ""
+"قيمة السجلات الجديدة، مثل 20 أو yes أو 2026-12-31، أو صيغة: today أو now() أو today + 30 أو "
+"add_months(today, 1). في النص تبدأ الصيغة بعلامة =."
 
 #: code:orm/formulas.py
 msgid "The values of a list"
@@ -3617,6 +3662,10 @@ msgstr "اكتب الصيغة."
 msgid "Wrong login or password."
 msgstr "اسم الدخول أو كلمة المرور غير صحيحين."
 
+#: code:models/sys_custom_field.py
+msgid "Yes"
+msgstr "نعم"
+
 #: code:models/auth_rights.py
 msgid "Yes, for some records:"
 msgstr "نعم، لبعض السجلات:"
@@ -3710,6 +3759,10 @@ msgid "a dot follows the name of a field"
 msgstr "تأتي النقطة بعد اسم حقل"
 
 #: code:orm/formulas.py
+msgid "a field of the linked record"
+msgstr "حقل في السجل المرتبط"
+
+#: code:orm/formulas.py
 msgid "a line"
 msgstr "سطر"
 
@@ -3741,6 +3794,10 @@ msgstr "يجمع قيم قائمة"
 msgid "allowed_company_ids must be a list of company ids"
 msgstr "يجب أن تكون allowed_company_ids قائمة بمعرّفات الشركات"
 
+#: code:orm/formulas.py
+msgid "an hour later"
+msgstr "بعد ساعة"
+
 #: code:models/auth_rights.py
 #, python-brace-format
 msgid "and {count} more rules"
@@ -3754,6 +3811,10 @@ msgstr "{MAX_CALLS} استدعاءً على الأكثر في الطلب الو�
 #: code:orm/formulas.py
 msgid "brackets only hold lists of values"
 msgstr "لا تحوي الأقواس المربعة غير قوائم القيم"
+
+#: code:orm/formulas.py
+msgid "calculates, with + - * / // and %"
+msgstr "عملية حسابية، بالعلامات + و- و* و/ و// و%"
 
 #: code:controllers/session.py
 msgid "company_ids must be a non-empty list of company ids"
@@ -3882,6 +3943,10 @@ msgid "nothing to print"
 msgstr "لا شيء للطباعة"
 
 #: code:orm/formulas.py
+msgid "one or the other, by a condition"
+msgstr "هذه القيمة أو تلك، حسب شرط"
+
+#: code:orm/formulas.py
 msgid "only the functions of formulas can be called"
 msgstr "لا يمكن استدعاء غير دوال الصيغ"
 
@@ -3901,6 +3966,10 @@ msgstr "يقرّب، والنصف بعيدًا عن الصفر"
 #: code:controllers/content.py
 msgid "send the files as multipart/form-data"
 msgstr "أرسل الملفات بصيغة multipart/form-data"
+
+#: code:orm/formulas.py
+msgid "so many days later"
+msgstr "بعد هذا العدد من الأيام"
 
 #: view:base.custom_field_form
 msgid "sum(line_ids.quantity) * 2"
@@ -3966,6 +4035,10 @@ msgstr "الأصغر في قائمة أو بين عدة قيم"
 #: code:orm/formulas.py
 msgid "the texts of a list in one"
 msgstr "نصوص القائمة في نص واحد"
+
+#: code:orm/formulas.py
+msgid "the values of all lines, for the functions of lists"
+msgstr "قيم كل البنود، لدوال القوائم"
 
 #: code:orm/formulas.py
 msgid "the whole number above"

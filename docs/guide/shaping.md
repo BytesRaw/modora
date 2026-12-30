@@ -77,6 +77,9 @@ date + 14
 | `text(x, 2)`, `upper`, `lower`, `len`, `join(tag_ids.name, ', ')` | |
 | `date(2026, 12, 31)`, `date(moment)`, `year`, `month`, `day`, `weekday`, `add_months(date, 3)` | Monday is 1 |
 
+The **Help** tab of a custom field (*Settings › Technical › Custom fields*) lists all of this with
+the fields of the chosen records. For a field people fill in, it shows what a default value can use.
+
 The result changes while a form is edited, and whenever something it reads changes: a line, the
 customer, another formula. It is **stored**, so it can be filtered, grouped and added up; for a
 table of more than 1,000 records it is computed in the background, and the field says *Being
@@ -95,6 +98,7 @@ who sees the field sees its result.
 - **Default**: the value of new records: `20`, `yes`, `2026-12-31`, or a formula that needs no
   record, such as `today`, `now()`, `today + 30`, `now() + 1/24` (in an hour) or
   `add_months(today, 1)`. In a text a formula begins with `=`: `= 'Y' + text(year(today))`.
+  What fits is offered while you type, and below stands what a new record would get now.
 - **Visible to**: only these groups see the field, find by it, or change it.
 
 Kind, technical name and what a field links to stay as they were made. Deleting a field deletes its

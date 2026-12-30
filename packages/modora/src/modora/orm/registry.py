@@ -17,6 +17,7 @@ import functools
 import hashlib
 import re
 import threading
+import weakref
 from collections import defaultdict
 from collections.abc import Iterator, Mapping, Sequence
 from contextlib import contextmanager
@@ -119,6 +120,8 @@ class Registry(Mapping[str, type[BaseModel]]):
         """The custom fields installed on the models (:mod:`modora.orm.custom_fields`)."""
         self.custom_stamp: int | None = None
         """The custom field stamp the registry was last synced at (``None``: never)."""
+        self.custom_writer: tuple[weakref.ref[Cursor], int] | None = None
+        """The transaction that is changing custom fields, and the stamp it found."""
         self.followed: frozenset[str] = frozenset()
         """Models whose changes are told to the clients showing them (events.record_change)."""
         self.event_interest: dict[str, Any] = {}

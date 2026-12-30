@@ -12,7 +12,7 @@ unique creates an index on its values. Deleting a field removes its values.
 from __future__ import annotations
 
 import re
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from typing import Any
 
 import sqlalchemy as sa
@@ -60,12 +60,25 @@ SETTINGS = (
     "group_ids",
 )  # fmt: skip
 """What people say about a new field, besides its model and its technical name."""
-_ENTERED = "field_type in ['related', 'one2many'] or by_formula"
+
+
+def _one_of(kinds: Iterable[str]) -> str:
+    return f"field_type in [{', '.join(map(repr, sorted(kinds)))}]"
+
+
+_BY_FORMULA = f"(by_formula and {_one_of(cf.FORMULA_KINDS)})"
+"""It is computed; the switch may still be on from another type."""
+_ENTERED = f"field_type in ['related', 'one2many'] or {_BY_FORMULA}"
+
+_NO_HELP = (
+    f"not model or not ({_BY_FORMULA} or field_type == 'related' or {_one_of(cf.DEFAULT_KINDS)})"
+)
+"""Neither a formula nor a default value is written for the field."""
 
 
 def _is(*kinds: str) -> str:
     """The condition that the field is of none of ``kinds`` (for ``invisible``)."""
-    return f"field_type not in [{', '.join(map(repr, sorted(kinds)))}]"
+    return _one_of(kinds).replace(" in ", " not in ", 1)
 
 
 class SysCustomField(models.Model):
@@ -223,7 +236,8 @@ class SysCustomField(models.Model):
         """Take what people say about a formula out of ``vals``: without one, it goes."""
         if "by_formula" not in vals:
             return
-        if not vals.pop("by_formula"):
+        kind = vals.get("field_type") or self.field_type or "char"
+        if not vals.pop("by_formula") or kind not in cf.FORMULA_KINDS:
             vals["formula"] = False
         elif not str(vals.get("formula") or self.formula or "").strip():
             raise ValidationError(_("Write the formula."))
@@ -420,12 +434,13 @@ class SysCustomField(models.Model):
                     cr.execute(sa.text(statement))
         if not cr.precommit.data.get("custom_fields.bump"):
             cr.precommit.data["custom_fields.bump"] = True
-            cr.precommit.add(lambda: cf.bump_stamp(cr))
 
-            def forget() -> None:
-                registry.custom_stamp = None  # sync again from what the database has
+            def bump() -> None:
+                cf.bump_stamp(cr)
+                cf.release(registry)  # now, as a commit that fails runs no hook
 
-            cr.postrollback.add(forget)
+            cr.precommit.add(bump)
+            cr.postrollback.add(lambda: cf.release(registry))
 
     @api.private
     def _drop_indexes(self, names: Sequence[tuple[str, str]], unique: bool) -> None:
@@ -565,8 +580,8 @@ class SysCustomField(models.Model):
         """What helps to write a formula for ``model``: ``{"start", "items"}`` that may follow
         at ``cursor``, the ``problem`` of the formula as it is, or its ``preview`` on a record
         (``{"record", "name", "value", "kind"}``). ``options``: the ``field_type``, ``relation``
-        and ``live`` of the field, the ``record_id`` to show, and ``path`` when only the way to
-        a field is asked for."""
+        and ``live`` of the field, the ``record_id`` to show, ``path`` when only the way to a
+        field is asked for, and ``default`` when ``source`` is the value of new records."""
         self._check_may_define()
         registry = self.env.registry
         if not cf.takes_fields(registry, model):
@@ -578,6 +593,8 @@ class SysCustomField(models.Model):
         def fields_of(name: str) -> Any:
             return registry[name]._fields
 
+        if options.get("default"):
+            return {**found, **self._default_help(model, source, cursor, options)}
         if cursor is not None:
             terms = registry_catalog(registry, self.env.lang)
             found.update(formulas.suggest(source, cursor, model, fields_of, terms))
@@ -614,6 +631,74 @@ class SysCustomField(models.Model):
             found["preview"] = {"record": record.id, "name": record.display_name, "value": shown,
                                 "kind": formula.kind.name}  # fmt: skip
         return found
+
+    def _default_help(
+        self, model: str, source: str, cursor: int | None, options: dict[str, Any]
+    ) -> dict[str, Any]:
+        """:meth:`formula_help` for a default value; its ``preview`` is what a new record would
+        get now, if a formula says it."""
+        kind = str(options.get("field_type") or "char")
+        if kind not in cf.DEFAULT_KINDS:
+            return {}
+        choices = cf.parse_selection(str(options.get("selection") or ""))
+        found: dict[str, Any] = {}
+        formula = source.lstrip().startswith("=")
+        if cursor is not None:
+            if formula or kind not in cf.TEXT_DEFAULTS:
+                found = formulas.suggest(source, cursor, model, lambda _model: {}, {}, alone=True)
+            if not formula:
+                plain = {"boolean": [("yes", _("Yes")), ("no", _("No"))], "selection": choices}
+                typed = source[:cursor].strip().lower()
+                values = [
+                    {"insert": value, "label": label, "detail": "", "kind": "value"}
+                    for value, label in plain.get(kind, ())
+                    if typed in value.lower() or typed in label.lower()
+                ]
+                if values:  # they take the place of all that was typed
+                    more = found["items"] if found and not found["start"] else []
+                    found = {"start": 0, "items": [*values, *more]}
+        if not source.strip():
+            return found
+        definition = cf.Definition(model=model, name=cf.PREFIX, kind=kind, string="",
+                                   default=source, selection=choices)  # fmt: skip
+        try:
+            given = cf.checked_default(definition)
+        except formulas.FormulaError as problem:
+            return {**found, "problem": str(problem)}
+        if callable(given):
+            value = given(self.env[model])
+            if kind == "selection":
+                value = dict(choices).get(str(value))
+            shown = formulas.FIELD_KINDS[cf.KINDS[kind][0].type].name
+            found["preview"] = {"record": 0, "name": "", "value": value, "kind": shown}
+        return found
+
+    @api.model
+    @api.readonly
+    @api.tool(listed=True)
+    def formula_guide(self, model: str, options: dict[str, Any] | None = None) -> dict[str, Any]:
+        """All that may be written in a formula for ``model``: ``{"note", "sections": [{"title",
+        "rows": [{"code", "text"}]}]}``, with the fields it may read. ``options``: ``default``
+        for the value of new records, which reads no field, with its ``field_type``, and
+        ``path`` when only the way to a field is asked for."""
+        self._check_may_define()
+        registry = self.env.registry
+        if not cf.takes_fields(registry, model):
+            raise UserError(_("New fields cannot be added to these records."))
+        options = options or {}
+        if options.get("default"):
+            note = _("A value, or a formula. It cannot read other fields, because a new record "
+                     "is still empty.")  # fmt: skip
+            if options.get("field_type") in cf.TEXT_DEFAULTS:
+                note += " " + _("In a text, a formula begins with =, such as {example}.",
+                                example="= 'Y' + text(year(today))")  # fmt: skip
+            return {"note": note, "sections": formulas.guide(alone=True)}
+        rows = formulas.field_rows(
+            model, lambda name: registry[name]._fields, registry_catalog(registry, self.env.lang)
+        )
+        sections = [] if options.get("path") else formulas.guide()
+        note = _("A dot after a link leads to the fields of the linked record.")
+        return {"note": note, "sections": [*sections, {"title": _("Fields"), "rows": rows}]}
 
     @api.model
     @api.readonly
@@ -683,10 +768,9 @@ class SysCustomField(models.Model):
                                  placeholder="high: High\nlow: Low"),
                         ui.field("currency_field", widget="model_field",
                                  invisible=_is("monetary"), options={"use": "currency"}),
-                        ui.field("may_compute", invisible=True),
                         ui.field("by_formula",
                                  invisible=f"{_is(*cf.FORMULA_KINDS)} or not may_compute"),
-                        ui.field("live", invisible="field_type != 'related' and not by_formula"),
+                        ui.field("live", invisible=f"field_type != 'related' and not {_BY_FORMULA}"),
                         name="main",
                     ),
                     ui.group(
@@ -696,20 +780,33 @@ class SysCustomField(models.Model):
                     ),
                 ),
                 ui.group(
-                    ui.field("formula", widget="formula", required="by_formula",
+                    ui.field("formula", widget="formula", required=_BY_FORMULA,
                              placeholder="sum(line_ids.quantity) * 2"),
                     string="Formula", name="formula",
-                    invisible=f"not by_formula or {_is(*cf.FORMULA_KINDS)}",
+                    invisible=f"not {_BY_FORMULA}",
                 ),
-                ui.group(
-                    ui.group(ui.field("default_value", invisible=_is(*cf.DEFAULT_KINDS),
-                                      placeholder="20, now() or today + 30"),
-                             ui.field("required", invisible="field_type == 'boolean'"),
-                             ui.field("readonly"), name="rules_values"),
-                    ui.group(ui.field("unique", invisible=_is(*cf.UNIQUE_KINDS)),
-                             ui.field("indexed", invisible=_is(*cf.INDEXED_KINDS)),
-                             name="rules_tables"),
-                    string="Rules", name="rules", invisible=_ENTERED,
+                ui.notebook(
+                    ui.page(
+                        "Rules",
+                        ui.group(
+                            ui.group(ui.field("default_value", widget="formula",
+                                              options={"default": True},
+                                              invisible=_is(*cf.DEFAULT_KINDS),
+                                              placeholder="20, now() or today + 30"),
+                                     ui.field("required", invisible="field_type == 'boolean'"),
+                                     ui.field("readonly"), name="rules_values"),
+                            ui.group(ui.field("unique", invisible=_is(*cf.UNIQUE_KINDS)),
+                                     ui.field("indexed", invisible=_is(*cf.INDEXED_KINDS)),
+                                     name="rules_tables"),
+                            name="rules",
+                        ),
+                        name="rules_page", invisible=_ENTERED,
+                    ),
+                    # what may be written, as the engine of the formulas says it (the widget
+                    # reads the whole definition; a field has one place in a form)
+                    ui.page("Help", ui.field("may_compute", widget="formula_guide", nolabel=True),
+                            name="help_page", invisible=_NO_HELP),
+                    name="more",
                 ),
             )
         )  # fmt: skip

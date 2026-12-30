@@ -606,3 +606,42 @@
 .md-formula-state.md-error {
   color: var(--md-danger);
 }
+
+/* what may be written in it: the Help tab */
+.md-guide-note {
+  max-width: 72ch;
+  margin: 0 0 14px;
+  color: var(--md-muted);
+}
+.md-guide-sections {
+  columns: 2 340px;
+  column-gap: 32px;
+}
+.md-guide-sections section {
+  margin-bottom: 18px;
+  break-inside: avoid;
+}
+.md-guide-sections dl {
+  margin: 0;
+}
+.md-guide-sections dl > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 2px 12px;
+  padding: 4px 0;
+  break-inside: avoid;
+}
+.md-guide-sections h3 {
+  margin-top: 0; /* the columns begin at one height */
+  break-after: avoid;
+}
+.md-guide-sections code {
+  overflow-wrap: anywhere;
+  font-family: var(--md-font-mono);
+  font-size: 13px;
+  user-select: all; /* one click takes all of it */
+}
+.md-guide-sections dd {
+  margin: 0;
+  color: var(--md-muted);
+}
