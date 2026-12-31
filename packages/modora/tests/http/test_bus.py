@@ -12,7 +12,7 @@ import sqlalchemy as sa
 from starlette.websockets import WebSocketDisconnect
 
 from modora.bus import BusHub
-from modora.orm import fields
+from modora.orm import SUPERUSER_ID, Environment, fields
 from modora.presence import GRACE, beat
 from modora.tests import assert_query_count
 
@@ -32,8 +32,6 @@ def test_messages_are_inserted_on_commit_only(databases):
     assert _count(registry, "test:commit") == 1
     cr = registry.cursor()
     try:
-        from modora.orm import Environment
-
         Environment(cr, 1, {}, su=True)["sys.bus"]._send("test:rollback", "ping")
         cr.rollback()
         cr.commit()
@@ -46,8 +44,6 @@ def test_messages_of_a_transaction_are_one_insert(databases):
     registry = databases["one"]
     cr = registry.cursor()
     try:
-        from modora.orm import Environment
-
         env = Environment(cr, 1, {}, su=True)
         for n in range(25):
             env["sys.bus"]._send("test:batch", "ping", n)
@@ -428,9 +424,12 @@ def test_a_session_that_ended_follows_nothing_more(client, login, databases):
     with client.websocket_connect("/websocket") as ws:
         ws.send_json({"subscribe": ["broadcast"]})
         assert ws.receive_json()["event"] == "subscribed"
-        with databases["one"].environment() as env:
+        # it writes after reading, while the server may write too: on SQLite, take the lock first
+        with databases["one"].cursor(immediate=True) as cr:
+            env = Environment(cr, SUPERUSER_ID)
             env["sys.session"].search([("user_id.login", "=", "demo")]).unlink()
         ws.send_json({"subscribe": ["broadcast"]})
         with pytest.raises(WebSocketDisconnect) as closed:
-            ws.receive_json()
+            while ws.receive_json()["event"] == "messages":  # other tests broadcast too
+                pass
         assert closed.value.code == 4401
