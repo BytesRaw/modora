@@ -490,6 +490,7 @@ All of these are built in (§5.1).
 | `attribution`, `crm` | §5.8 |
 | `catalog` | §5.9 |
 | `sales`, `crm_sales` | §5.10, §5.11 |
+| `approvals`, `purchasing` | §5.12, §5.13 |
 | `agenda` | `agenda.event`, `agenda.attendee`, `agenda.series`, `agenda.feed`, `agenda.feed.link` (wizard): events of any record, invitations by email, repeated events and calendar feeds (§9.3.1) |
 | `discuss` | `discuss.room`, `discuss.member`, `discuss.message`, `discuss.reaction`, `discuss.reference`: team chat (§9.9); `discuss.call`, `discuss.call.person`: calls (§9.10) |
 | `discuss_agenda` | no models of its own: meetings held as calls (§9.10); installed by itself when `discuss` and `agenda` both are |
@@ -688,6 +689,49 @@ A **connection** is a module that joins two apps and holds nothing else (`crm_sa
 - **On again** takes back what was put aside, fills the defaults of its fields for the records made meanwhile (`sys.module.off_since`), and calls the hook `switched_on`, where the module catches up with what happened without it (`crm_sales`: what deals are worth).
 - **Uninstalling** an app that a connection needs uninstalls the connection too, off or not, with what it made. The page says so.
 - From the command line: `modora module off crm_sales`, `modora module on crm_sales`.
+
+### 5.12 Approvals
+The built-in `approvals` addon (P29.2) asks people before something is done. It is a service: a model inherits `approval.mixin`, and purchase orders and discounts of quotations use it. It needs `catalog` (categories) and `mail` (inbox).
+
+| Model | Holds |
+|---|---|
+| `approval.rule` | For which documents, from which amount or discount, for which product categories and teams; and who approves: the leader of the team, or people, any one of them |
+| `approval.request` (+ `approval.step`) | What was asked, by whom, about which content, and who decided what. One step per rule that fits |
+| `approval.substitute` | Who decides for somebody from one day to another |
+| `approval.mixin` | What a document says about itself, and the gate before an action |
+
+- **The gate.** `records._approved("action_order")` returns the records that may go on: no rule fits, or an approval of exactly this content is there. It asks for the others. When the last step is approved, the action runs by itself as the person who asked.
+- **An approval is for a content, not for a record.** The request keeps a SHA-256 of what was asked (`_approval_content`: partner, currency, lines, prices). A document that changed since has none and is asked for again; one that was opened and closed unchanged is not. While a request waits its document is locked, and whoever asked can take the request back.
+- **Rules add up.** Each rule that fits is a step, in their sequence; the next is asked when the one before is done. An amount is the company's, without tax; with categories it is what the lines of these categories come to. One refusal ends the request.
+- **Nobody approves their own.** Whoever asked, and whoever the document belongs to (`_approval_owners`), decides no step of it, not as a substitute either, whatever their rights. A leader's own request goes to the people of the rule. When nobody else is left, the request is refused with the rule's name: it never passes by itself.
+- **Substitutes** decide beside the person they stand in for, not instead, and the step says for whom. They do not pass it on.
+- **Who decides needs no rights on the document.** The request shows its content as it was asked. Its form, its inbox item and the notice on a phone have *Approve* and *Refuse*; refusing takes a reason.
+- **No way around.** Documents created in a later state by a client (an import) are refused when a rule fits. Ora decides nothing (`OWN_HANDS`).
+- **Out of the way.** The app shows once there is a rule; rules are in *Settings*.
+
+**Left out**: two of three people, limits of a person per month, and approving by answering an email.
+
+### 5.13 Purchasing
+The built-in `purchasing` addon (P29) asks suppliers for prices, orders, and follows what is still to come. It needs `catalog`, `mail` and `approvals`, and works without stock and accounting.
+
+| Model | Holds |
+|---|---|
+| `purchasing.order` (+ lines) | A supplier's answer and the order it becomes are **one record**: `draft` → `asked` → `answered` → `ordered`, or `unchosen`, `cancelled`. It inherits `catalog.document.mixin`, `approval.mixin`, `mail.link.mixin` and `mail.thread` |
+| `purchasing.request` (+ lines) | What is needed, asked of several suppliers: it makes one order for each, and compares them |
+| `purchasing.send`, `purchasing.receive` (transient) | *Send* to one or several suppliers; *Receive* what came |
+| `purchasing.receipt` | What came, when, and who took it in |
+
+- **Access** is that of Sales: *Own orders*, *Team orders*, *All orders*, *Manager*. Buyers read the prices of suppliers; what an order teaches the catalogue is written for them.
+- **Comparison.** Rows are the lines of the request, columns the suppliers, amounts in the company's currency. One answer is picked for each row, by hand or by *Cheapest*, *One supplier* and *Fastest*. *Order* turns the picks into one order for each supplier they are from: lines nobody picked stay on the order as `left_out`, outside its total. When every row is ordered, the other answers are `unchosen`. A price a supplier has not given yet is the remembered one, and says so.
+- **Suppliers answer** by email, which a buyer types in, or on their private link: price, days and a remark for each line, or that they do not have it. The page carries what it showed; a request that changed meanwhile is shown anew. On the link of an order they confirm it and say when it comes.
+- **Remembered.** Ordering writes price, days and currency to `catalog.supplier`, on the row for that quantity. The next order, and the next request, start from it. A price is taken from the row of the supplier with the largest *From quantity* that fits, else the cost of the product.
+- **Locked once ordered**, or while its approval waits. *Change* keeps the printed document on the record, counts `version` up and opens it again; what the change makes of the approval follows from §5.12.
+- **Expected and late.** A line is expected on the day of the order plus its days, or on the day the supplier named. Late is a comparison with today, searched on the columns: what is ordered, not all there, and expected before today. No job changes it.
+- **Received** by hand: *Receive* proposes what is missing, takes less or more, and leaves a receipt. The order shows what is still to come, and *Ask about it* writes to the supplier with these lines. `purchasing_inventory` will write the quantities instead.
+- **For the reports** a line stores what it costs in the company's currency, with date, supplier, category, buyer, team and company, as in Sales; a covering partial index answers the overview. Target: 1 s for the dashboard with a million lines (`pgpurchasing`).
+- **Shared with Sales.** Lines that are sections and notes, the lock of a document that left the house and the parts of its printed page are in `catalog.document.mixin` and `catalog.line.mixin`; asking on a private link is in `mail.link.mixin`.
+
+**Left out**: requests of employees who do not buy, framework contracts, ordering by minimum stock (P36), bills of suppliers (P32), and orders made from what was sold (P37).
 
 ---
 
