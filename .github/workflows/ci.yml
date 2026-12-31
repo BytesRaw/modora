@@ -149,7 +149,7 @@ jobs:
       # the project folders in tests/addons are the addons: their wheels map them to
       # modora/addons/<name>/, which the editable installs of the test jobs never exercise
       - run: |
-          for package in modora-shop modora-shop-discount modora-crm-shop modora-widget-example; do
+          for package in modora-shop modora-shop-discount modora-widget-example; do
             uv build --package "$package" --wheel -o wheel
           done
       - name: install the wheels in a clean environment and serve the client
