@@ -23,7 +23,7 @@ import {
   usePhone,
 } from "@modora/ui";
 import { useEffect, useState } from "react";
-import { formatNumber, formatValue, selectionLabel, toLocalInput, toServerDatetime } from "./format";
+import { decimalsOf, formatNumber, formatValue, selectionLabel, toLocalInput, toServerDatetime } from "./format";
 import type { FieldProps } from "./types";
 
 /** The name a widget is read with: the node's `string`, else the field's. */
@@ -127,9 +127,9 @@ export function TextField(props: FieldProps) {
 export function NumberField(props: FieldProps) {
   const { value, readonly, onChange, field, attrs, name, required, invalid } = props;
   const integer = field.type === "integer";
-  const digits = integer ? 0 : (field.digits?.[1] ?? 2);
+  const [digits, most] = decimalsOf(field);
   const number = typeof value === "number" ? value : null;
-  if (readonly) return <Text form={props.mode === "form"} text={number === null ? "" : formatNumber(number, digits)} className="md-num" />;
+  if (readonly) return <Text form={props.mode === "form"} text={number === null ? "" : formatNumber(number, digits, most)} className="md-num" />;
   return (
     <NumberInput
       name={name}
@@ -139,6 +139,7 @@ export function NumberField(props: FieldProps) {
       value={number}
       integer={integer}
       digits={digits}
+      most={most}
       invalid={invalid}
       // an emptied number is 0, as the server stores it
       onChange={(next) => onChange(next ?? 0)}

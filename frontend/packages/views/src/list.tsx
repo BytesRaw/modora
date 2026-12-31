@@ -2,9 +2,9 @@
 /** The list view interpreter: TanStack Table columns, virtualized rows, groups. */
 
 import { locale, plural, rich, t } from "@modora/i18n";
-import { type Access, type Action, type ArchNode, type BatchAction, call, type Fields, type OnAction, type RecordAction, runMessage, runRecordAction, screen, useKept, useKeptScroll, useSession, useShellSlots, today } from "@modora/core";
+import { type Access, type Action, type ArchNode, addAmounts, type BatchAction, call, type Fields, type OnAction, type RecordAction, runMessage, runRecordAction, screen, useKept, useKeptScroll, useSession, useShellSlots, today } from "@modora/core";
 import { evalFlag, type Scope } from "@modora/expr";
-import { formatNumber, normalize } from "@modora/fields";
+import { decimalsOf, formatNumber, normalize } from "@modora/fields";
 import { ActionSheet, ArchiveIcon, Button, Checkbox, ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, ChevronUpIcon, CheckIcon, CloseIcon, Dialog, ExternalIcon, iconFor, Menu, type MenuEntry, MoreIcon, PencilIcon, RefreshIcon, SegmentedControl, Skeleton, SkeletonRows, TrashIcon, useConfirm, usePhone, useToast } from "@modora/ui";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type ColumnDef, flexRender, getCoreRowModel, useReactTable } from "@tanstack/react-table";
@@ -619,11 +619,11 @@ function Records(props: ListViewProps & { columns: ArchNode[]; allColumns: ArchN
                   const name = node.attrs.name as string;
                   if (!node.attrs.sum && !node.attrs.avg) return <td key={name} />;
                   const values = records.map((r) => Number(r[name] ?? 0));
-                  const total = values.reduce((a, b) => a + b, 0);
+                  const total = addAmounts(values);
                   const value = node.attrs.sum ? total : total / values.length;
                   return (
                     <td key={name} className="md-total" title={node.attrs.sum ?? node.attrs.avg} data-label={node.attrs.string ?? fields[name]?.string}>
-                      {formatNumber(value, fields[name]?.type === "integer" ? 0 : (fields[name]?.digits?.[1] ?? 2))}
+                      {formatNumber(value, ...decimalsOf(fields[name]))}
                     </td>
                   );
                 })}

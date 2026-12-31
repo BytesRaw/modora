@@ -148,10 +148,10 @@ export function parseLocaleNumber(text: string, locale = pageLocale()): number |
   return Number(value);
 }
 
-export function formatLocaleNumber(value: number, digits: number | undefined, locale = pageLocale()): string {
+export function formatLocaleNumber(value: number, digits: number | undefined, locale = pageLocale(), most = digits): string {
   return new Intl.NumberFormat(locale, {
     minimumFractionDigits: digits ?? 0,
-    maximumFractionDigits: digits ?? 20,
+    maximumFractionDigits: most ?? 20,
   }).format(value);
 }
 
@@ -162,6 +162,8 @@ export interface NumberInputProps
   /** Called with the number once the text is committed (blur, Enter, a step); null when empty. */
   onChange: (value: number | null) => void;
   digits?: number;
+  /** More decimals than `digits`, where the number has them. */
+  most?: number;
   integer?: boolean;
   /** The step of the arrow keys (Shift: ten times). */
   step?: number;
@@ -171,14 +173,18 @@ export interface NumberInputProps
 }
 
 export const NumberInput = forwardRef<HTMLInputElement, NumberInputProps>(function NumberInput(
-  { value, onChange, digits, integer = false, step = 1, locale = pageLocale(), onInvalid, onBlur, onKeyDown, error, invalid, ...rest },
+  { value, onChange, digits, most = digits, integer = false, step = 1, locale = pageLocale(), onInvalid, onBlur, onKeyDown, error, invalid, ...rest },
   ref,
 ) {
-  const shown = value === null || value === undefined ? "" : formatLocaleNumber(value, integer ? 0 : digits, locale);
+  const shown = value === null || value === undefined ? "" : formatLocaleNumber(value, integer ? 0 : digits, locale, integer ? 0 : most);
   const [text, setText] = useState(shown);
   const [bad, setBad] = useState(false);
   useEffect(() => setText(shown), [shown]);
   const commit = (raw: string) => {
+    if (raw === shown) { // nobody typed: the decimals that are not shown stay
+      setBad(false);
+      return;
+    }
     const number = parseLocaleNumber(raw, locale);
     if (number !== null && Number.isNaN(number)) {
       setBad(true);
@@ -269,6 +275,10 @@ export const DurationInput = forwardRef<HTMLInputElement, DurationInputProps>(fu
   const [bad, setBad] = useState(false);
   useEffect(() => setText(shown), [shown]);
   const commit = (raw: string) => {
+    if (raw === shown) { // nobody typed: the decimals that are not shown stay
+      setBad(false);
+      return;
+    }
     const hours = parseDuration(raw);
     if (hours !== null && Number.isNaN(hours)) {
       setBad(true);

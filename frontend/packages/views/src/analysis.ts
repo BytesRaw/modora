@@ -6,7 +6,7 @@
 
 import { t } from "@modora/i18n";
 import { type ArchNode, call, type FieldInfo, type Fields } from "@modora/core";
-import { formatNumber } from "@modora/fields";
+import { decimalsOf, formatNumber } from "@modora/fields";
 import { fieldNodes } from "./arch";
 import { groupLabel } from "./groups";
 
@@ -117,7 +117,7 @@ export function formatMeasure(value: number | null | undefined, { field, aggrega
   if (value === null || value === undefined) return "";
   const info: FieldInfo | undefined = field ? fields[field] : undefined;
   if (!info || (info.type === "integer" && aggregate !== "avg")) return formatNumber(value, 0);
-  return formatNumber(value, info.digits?.[1] ?? 2);
+  return formatNumber(value, ...decimalsOf(info.type === "integer" ? undefined : info));
 }
 
 /** One question: the groups of `domain`, or an error when there are too many to show. */

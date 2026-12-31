@@ -19,6 +19,7 @@ from sqlalchemy.pool import QueuePool, StaticPool
 from sqlalchemy.sql.base import Executable
 
 from modora.db import errors
+from modora.db.amounts import SQLITE_FUNCTIONS
 from modora.db.functions import SQLITE_LOCAL_TIME, sqlite_local_time
 from modora.tools import json as fast_json
 
@@ -211,6 +212,8 @@ def _setup_sqlite(engine: Engine) -> None:
         dbapi_connection.create_function(
             SQLITE_LOCAL_TIME, 2, sqlite_local_time, deterministic=True
         )
+        for name, (arguments, function) in SQLITE_FUNCTIONS.items():
+            dbapi_connection.create_function(name, arguments, function, deterministic=True)
         cur = dbapi_connection.cursor()
         cur.execute("PRAGMA foreign_keys = ON")
         cur.execute("PRAGMA busy_timeout = 10000")

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 export * from "./actions";
 export * from "./address";
+export * from "./amounts";
 export * from "./bus";
 export * from "./device";
 export * from "./errors";

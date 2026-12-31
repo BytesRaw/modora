@@ -8,7 +8,7 @@
 import { lineKey, locale, plural, rich, t } from "@modora/i18n";
 import { type Access, type ArchNode, call, type Fields, type OnAction, today, useKeptScroll, useSession, useUserSetting } from "@modora/core";
 import { evalFlag, type Scope } from "@modora/expr";
-import { formatNumber, normalize } from "@modora/fields";
+import { decimalsOf, formatNumber, normalize } from "@modora/fields";
 import { Button, ChevronLeftIcon, ChevronRightIcon, cx, Menu, MoreIcon, PlusIcon, SkeletonCards, toneForState, usePhone, useToast } from "@modora/ui";
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -115,6 +115,8 @@ interface Board {
   move: (record: Values, from: number, to: number) => void;
 }
 
+/** Several totals above one column: no decimals. */
+const WHOLE = { type: "integer" } as Fields[string];
 const BoardContext = createContext<Board | null>(null);
 
 /** The column under a point (the lifted card itself lets the pointer through). */
@@ -698,7 +700,7 @@ export function KanbanView(props: KanbanViewProps) {
                 {sums.map((name, index) => (
                   <span key={name} title={t("Total {string}", { string: fields[name]?.string ?? name })}>
                     {index ? <small>{fields[name]?.string ?? name} </small> : null}
-                    {formatNumber(column.sums[index], fields[name]?.type === "integer" || sums.length > 1 ? 0 : (fields[name]?.digits?.[1] ?? 2))}
+                    {formatNumber(column.sums[index], ...decimalsOf(sums.length > 1 ? WHOLE : fields[name]))}
                   </span>
                 ))}
               </p>

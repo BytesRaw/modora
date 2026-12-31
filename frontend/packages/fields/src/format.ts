@@ -26,18 +26,33 @@ export function toLocalInput(value: string): string {
 // One formatter per locale and precision (building one costs far more than using it).
 const numberFormats = new Map<string, Intl.NumberFormat>();
 
-export function formatNumber(value: number, digits?: number): string {
+/** `value` with `digits` decimals, and up to `most` where it has them. */
+export function formatNumber(value: number, digits?: number, most = digits): string {
   const lang = locale();
-  const key = `${lang}|${digits ?? ""}`;
+  const key = `${lang}|${digits ?? ""}|${most ?? ""}`;
   let format = numberFormats.get(key);
   if (!format) {
     format = new Intl.NumberFormat(lang, {
       minimumFractionDigits: digits ?? 0,
-      maximumFractionDigits: digits ?? 20,
+      maximumFractionDigits: most ?? 20,
     });
     numberFormats.set(key, format);
   }
   return format.format(value);
+}
+
+const MOST = 6;
+
+/**
+ * The decimals a number of `field` shows: at least, at most. A field that keeps more than two
+ * shows those a value has (a quantity of 1.00 or 0.125), and so does an amount without digits
+ * of its own: its currency decides how many it has (1.234 dinars), on the server.
+ */
+export function decimalsOf(field: FieldInfo | undefined): [number, number] {
+  if (field?.type === "integer") return [0, 0];
+  const digits = field?.digits?.[1];
+  if (digits !== undefined) return [Math.min(digits, 2), digits];
+  return [2, field?.type === "monetary" ? MOST : 2];
 }
 
 export function selectionLabel(field: FieldInfo, value: unknown): string {
@@ -54,7 +69,7 @@ export function formatValue(field: FieldInfo, value: unknown): string {
       return formatNumber(Number(value), 0);
     case "float":
     case "monetary":
-      return formatNumber(Number(value), field.digits?.[1] ?? 2);
+      return formatNumber(Number(value), ...decimalsOf(field));
     case "boolean":
       return value ? "✓" : "";
     case "date": // as the date picker shows it: "Dec 15, 2026"
