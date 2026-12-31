@@ -106,6 +106,23 @@ test("the bar keeps the title of the page readable on small laptops and tablets"
     await expect(page.locator(".md-company-name")).toBeVisible({ visible: named });
     expect(await title.evaluate((node) => node.scrollWidth - node.clientWidth), `at ${width} px`).toBe(0);
   }
+  // the buttons of the search stay inside it, however long the filters in it are
+  await page.goto("/web/orders?view=list");
+  await expect(page.locator("tr.md-record").first()).toBeVisible();
+  const filters = page.getByRole("button", { name: "Filters and grouping" });
+  for (const width of [1440, 1280, 1024, 900]) {
+    await page.setViewportSize({ width, height: 700 });
+    await filters.click();
+    const panel = page.locator(".md-search-panel, .md-search-sheet").first();
+    await expect(panel).toBeVisible();
+    if (width === 1440) {
+      for (const name of ["Customer", "Status"]) await panel.getByRole("checkbox", { name, exact: true }).click();
+      await panel.getByLabel("Custom group").selectOption({ label: "Order date" });
+    }
+    await page.keyboard.press("Escape");
+    const [button, box] = [await filters.boundingBox(), await page.locator(".md-navbar-search").boundingBox()];
+    expect(button!.x + button!.width, `at ${width} px`).toBeLessThanOrEqual(box!.x + box!.width);
+  }
 });
 
 test("on a phone it is a sheet, two taps from anywhere", async ({ browser }) => {

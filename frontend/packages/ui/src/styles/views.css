@@ -191,10 +191,11 @@
 .md-facets {
   display: flex;
   gap: 4px;
+  min-width: 0;
   max-width: 68%;
   overflow-x: auto;
   scrollbar-width: none;
-  flex: none;
+  flex: 0 1 auto; /* a narrow box scrolls them, its buttons stay inside */
 }
 .md-facets:empty {
   display: none;
