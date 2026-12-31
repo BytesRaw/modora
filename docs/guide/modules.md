@@ -266,6 +266,9 @@ def migrate(env, version):
     env.cr.execute(sql("UPDATE library_book SET name = 'Untitled' WHERE name IS NULL"))
 ```
 
+A new required field and a new yes/no field with a constant default need no script: the records that
+are there get the default. Other new fields start empty.
+
 **An upgrade deletes what the code no longer has**: the columns of removed fields and the
 tables of removed models. When one only changed its name, say so, and its data stays:
 

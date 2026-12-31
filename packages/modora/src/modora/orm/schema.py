@@ -148,14 +148,15 @@ def missing_schema(registry: Registry, cr: Cursor) -> list[str]:
 
 
 def _column_defaults(registry: Registry) -> dict[tuple[str, str], Any]:
-    """Constant defaults of required columns, used to fill existing rows of new columns."""
+    """Constant defaults that existing rows get in new columns: those of required fields, and
+    those of booleans, where an empty value would mean no (an ``active`` record: archived)."""
     result: dict[tuple[str, str], Any] = {}
     for model in registry.models.values():
         if model._abstract or model._virtual:
             continue
         empty = model._browse(None, (), ())  # type: ignore[arg-type]
         for field in model._fields.values():
-            if field.required and _has_constant(field):
+            if (field.required or field.type == "boolean") and _has_constant(field):
                 result[(model._table, field.name)] = _constant(field, empty)
     return result
 

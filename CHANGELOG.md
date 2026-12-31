@@ -108,6 +108,9 @@ public APIs and a patch version (0.x.y) only fixes bugs.
   own are not affected.
 
 ### Fixed
+- A yes/no field that an upgrade adds gets its default in the records that were there. It stayed empty,
+  which reads as no: after an upgrade to 0.3, buttons and reports made in Settings were missing from lists
+  and forms. An upgrade repairs them.
 - Access rules that read a stored computed field see its value at once. Creating a record together with its
   lines was refused when the rule of the lines used a field they take from the record.
 - Related fields of a mixin follow what they are related to in the models that use the mixin.

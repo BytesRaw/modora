@@ -269,3 +269,35 @@ def test_the_preview_counts_what_would_be_lost(make_loader, write_addon, table_n
     assert plan.drops == [("todo_task.title", 1)]
     loader.upgrade()
     assert loader.plan_upgrade().drops == []
+
+
+def test_empty_booleans_of_older_versions_get_their_default(make_loader, write_addon):
+    """Before base 0.4.0 an upgrade left a new boolean empty in the records of before: no, also
+    where its default is yes."""
+    source = """
+from modora import fields, models
+
+
+class Note(models.Model):
+    _name = "todo.note"
+
+    name = fields.Char()
+    active = fields.Boolean(default=True)
+    done = fields.Boolean()
+"""
+    write_addon("todo", {"depends": ["base"]}, {"__init__.py": source})
+    loader = make_loader()
+    loader.init()
+    with loader.install(["todo"]).environment() as env:
+        env["todo.note"].create([{"name": "old"}, {"name": "archived", "active": False}])
+        env.flush_all()
+        env.cr.execute(
+            sql("UPDATE todo_note SET active = NULL, done = NULL WHERE name = 'old'"),
+        )
+        env.cr.execute(sql("UPDATE sys_module SET version = '0.3.0' WHERE name = 'base'"))
+        assert not env["todo.note"].search([])
+
+    with make_loader().upgrade(["base"]).environment() as env:
+        notes = env["todo.note"].search([])
+        assert notes.mapped("name") == ["old"]
+        assert not notes.done

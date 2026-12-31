@@ -131,6 +131,8 @@ for model, kind in (("contact.contact", "form"), ("crm.deal", "list")):
     found[f"{model} {kind}"] = {"fields": names(arch, []),
                                 "order": arch["attrs"].get("default_order")}
 states = env["studio.customization"].search([], order="id")
+found["actions"] = {action.path: action.name for action in
+                    env["sys.action"].search([("path", "!=", False)], order="id")}
 found["states"] = [[s.view_id.model, s.state, s.version, s.change_count] for s in states]
 found["files"] = {str(f.id): f.content.decode("latin-1") for f in
                   env["sys.attachment"].search([], order="id") if f.content}
@@ -362,6 +364,9 @@ def check(version: str, folder: Path, url: str) -> None:
     if whole:
         problems += differences(tables, read_tables(url))
         now = json.loads(checker.shell(checker.new, SCREENS, "SCREENS="))
+        # every screen is still found by its address, except the shop's orders (see EXPECTED)
+        lost = {path for path in screens.pop("actions") if path not in now["actions"]}
+        problems += [f"no screen at {path}" for path in sorted(lost - {"orders"})]
         for screen, added in NEW_FIELDS.items():
             had = screens[screen]["fields"]
             now[screen]["fields"] = [

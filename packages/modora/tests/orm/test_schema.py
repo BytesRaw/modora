@@ -32,6 +32,7 @@ class ItemV2(models.Model):  # the same model after a module upgrade
     weight = fields.Float(digits=(10, 3), required=True, default=0)  # new column
     note = fields.Text()  # new column
     label = fields.Char(required=True, translate=True, default="Item")  # new, translated
+    active = fields.Boolean(default=True)  # new: nobody archived what was there before
     owner_id = fields.Many2one("inv.owner", ondelete="cascade")  # ondelete changed
     tag_ids = fields.Many2many(
         "inv.owner", relation="inv_item_owner_tag_rel", column1="item_id", column2="owner_id"
@@ -91,6 +92,7 @@ def test_upgrade_applies_changes_and_keeps_data(database):
         assert items.mapped("name") == ["a", "b"]  # data survived (SQLite rebuilt the table)
         assert items.mapped("qty") == [1, 2]
         assert items.mapped("label") == ["Item", "Item"]  # the default of the new column
+        assert items.mapped("active") == [True, True]
         env["inv.item"].create({"qty": 3})  # name is optional now
         owner = items[0].owner_id
         items[0].tag_ids = owner
