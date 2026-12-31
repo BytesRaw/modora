@@ -462,6 +462,8 @@ def test_a_database_that_goes_away_during_a_transaction(
 @pytest.mark.pg
 def test_searches_of_texts_are_never_prepared(database):
     """A prepared statement gets one plan for every text, which may read the whole table."""
+    if database.dialect != "postgresql":  # MODORA_TEST_PG_URL may be set in a run on SQLite
+        pytest.skip("PostgreSQL only")
     with database.cursor() as cr:
         for _ in range(8):
             cr.execute(
