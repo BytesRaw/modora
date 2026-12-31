@@ -9,7 +9,7 @@ RECORDS = [
     action("action_dashboard", "Overview", "shop.order", views=("dashboard",),
            path="shop-overview"),
     action("action_orders", "Orders", "shop.order",
-           views=("list", "kanban", "pivot", "graph", "calendar", "activity", "form"), path="orders"),
+           views=("list", "kanban", "pivot", "graph", "calendar", "activity", "form"), path="shop-orders"),
     action("action_orders_to_deliver", "To deliver", "shop.order", views=("list", "form"),
            domain=[("state", "=", "confirmed")], path="orders-to-deliver"),
     # its own action: the address and the sidebar of an action belong to one app

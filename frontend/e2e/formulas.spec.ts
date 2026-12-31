@@ -64,7 +64,7 @@ test("a formula over lines, written with completion, follows the order while it 
     const [order] = await rpc(page.request, "shop.order", "search_read", [[["state", "=", "draft"]], ["id"], 0, 1]);
     const lines = await rpc(page.request, "shop.order.line", "search_read", [[["order_id", "=", order.id]], ["quantity", "price"]]);
     const total = (rows: { quantity: number }[]) => rows.reduce((sum, row) => sum + row.quantity, 0) * 2;
-    await page.goto(`/web/orders/${order.id}`);
+    await page.goto(`/web/shop-orders/${order.id}`);
     const pieces = page.locator("#f-custom_my_pieces");
     await expect(pieces).toHaveText(`${total(lines)}.00`);
     const row = page.locator(".md-record-table tbody tr").first();

@@ -6,7 +6,6 @@
     confirmation email sent by a job;
   - `shop_discount`: extends `shop.order` from a second module: fields, compute, confirmation,
     printed totals and views;
-  - `crm_shop`: orders of the shop made from deals of the CRM;
   - `widget_example`: a field widget shipped as a prebuilt ES module, loaded by the web client
     through its import map without rebuilding it.
 - `test_*.py`: tests that use several addons together.

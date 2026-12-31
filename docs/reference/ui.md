@@ -70,7 +70,7 @@ library.book_form: form > sheet > group[main] > field[nope]: library.book has no
 | `parent` | For a stored view of lines: the model of the records that have them, for conditions on `parent.<field>`. |
 
 In a list, a `field` also takes `sum` or `avg` (the label of a total under the column),
-`optional` (`"show"` or `"hide"`: the user may toggle the column) and `column_invisible` (an
+`optional` (`"show"` or `"hide"`: the user may toggle the column, also in the lines of a form) and `column_invisible` (an
 expression on the parent record, for subviews).
 
 ### `ui.form`
@@ -191,7 +191,8 @@ def _view_pivot(self):
 ```
 
 `default_order` names a measure of the view: how the rows are sorted. Users may change the
-groupings and measures; the view says what they start with.
+groupings and measures; the view says what they start with. As a tile of a dashboard, a pivot with
+`limit=6` asks the database for its first six rows only; it needs a `default_order`.
 
 ### `ui.graph`
 

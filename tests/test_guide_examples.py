@@ -31,6 +31,7 @@ from modora.addons.ai.models.provider import AiProvider
 from modora.ai import FakeProvider, Message, Request, ToolCall
 from modora.exceptions import UserError, ValidationError
 from modora.modules.discovery import forget_addons
+from modora.modules.manifest import load_manifest
 from modora.orm import Environment, Registry
 from modora.tests import run_jobs
 from modora.tests.case import registry_provider
@@ -519,7 +520,7 @@ RAISES = {"services.md: is already lent": UserError}
 OUTSIDE = ["ai.md: make_provider("]
 TESTS = ["testing.md: class TestLoan", "testing.md: def test_list_reads_are_batched",
          "testing.md: def test_reminder_is_sent"]  # fmt: skip
-ELSEWHERE = ["testing.md: install_modules"]
+ELSEWHERE = ["testing.md: install_modules", "modules.md: catch_up"]
 
 
 @pytest.mark.parametrize("name", STATEMENTS)
@@ -620,6 +621,12 @@ def test_test_cases(registry) -> None:
 
     exec(compile(example(ELSEWHERE[0]), "testing.md", "exec"), namespace)
     namespace["test_with_fixtures"](lambda *_args, **_kwargs: nullcontext(registry))
+
+
+def test_the_manifest_of_a_connection(tmp_path) -> None:
+    (tmp_path / "__manifest__.py").write_text(example(ELSEWHERE[1]), "utf-8")
+    manifest = load_manifest(tmp_path)
+    assert manifest.connects and manifest.depends == ("library", "sales")
 
 
 def test_every_example_is_used() -> None:

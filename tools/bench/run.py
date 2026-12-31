@@ -39,6 +39,7 @@ import bench_discuss
 import bench_flows
 import bench_orm
 import bench_pg
+import bench_sales
 
 Suite = Callable[[Path, str | None], None]
 
@@ -59,8 +60,9 @@ SUITES: dict[str, Suite] = {
     "pgdiscuss": lambda tmp, pg: bench_discuss.bench_discuss(pg, "pgdiscuss") if pg else None,
     "pgcrm": lambda tmp, pg: bench_crm.bench_crm(pg, "pgcrm") if pg else None,
     "pgcatalog": lambda tmp, pg: bench_catalog.bench_catalog(pg, "pgcatalog") if pg else None,
+    "pgsales": lambda tmp, pg: bench_sales.bench_sales(pg, "pgsales") if pg else None,
 }
-PG_SUITES = {"pgdb", "pgorm", "pgapi", "pgflows", "pgdiscuss", "pgcrm", "pgcatalog"}
+PG_SUITES = {"pgdb", "pgorm", "pgapi", "pgflows", "pgdiscuss", "pgcrm", "pgcatalog", "pgsales"}
 # Suites compared as ratios to their reference case, so a baseline travels between machines.
 NORMALIZED = {"orm": bench_orm.REFERENCE, "pgorm": bench_orm.REFERENCE}
 

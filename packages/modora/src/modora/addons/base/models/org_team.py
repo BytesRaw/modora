@@ -38,6 +38,24 @@ class OrgTeam(models.Model):
         for team in self:
             team.member_count = len(team.member_ids)
 
+    @api.model
+    @api.private
+    def _teams_of(self, user_ids: Any) -> dict[int, int]:
+        """``{user id: team id}``: the first team each user is in, else the first they lead."""
+        users = list(user_ids)
+        if not users:
+            return {}
+        teams = self.sudo().search(
+            ["|", ("member_ids.user_id", "in", users), ("leader_id", "in", users)]
+        )  # fmt: skip
+        result: dict[int, int] = {}
+        for team in teams:
+            for member in team.member_ids:
+                result.setdefault(member.user_id.id, team.id)
+        for team in teams:
+            result.setdefault(team.leader_id.id, team.id)
+        return {user: result[user] for user in users if user in result}
+
     @api.private
     def _schedule(self) -> Any:
         """The team's working schedule, else its company's, else the standard one."""

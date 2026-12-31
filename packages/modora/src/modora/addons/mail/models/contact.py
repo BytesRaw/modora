@@ -18,6 +18,14 @@ class ContactMail(models.Model):
                                     help="When an email to this address last bounced; "
                                     "cleared when the address changes.")  # fmt: skip
 
+    lang_id = fields.Many2one("sys.lang", string="Language", ondelete="set null",
+                              help="Of what is sent to them: emails, documents and private "
+                              "links. Empty: that of whoever sends it.")  # fmt: skip
+
+    @view(id="contact_form_lang", inherit_id="contact.contact_form")
+    def _view_form_lang(self) -> Any:
+        return ui.inherit(ui.after(ui.field("website"), ui.field("lang_id")))
+
     def write(self, vals: dict[str, Any]) -> bool:
         if "email" in vals and "email_bounced" not in vals:
             vals = {**vals, "email_bounced": False}

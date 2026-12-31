@@ -76,7 +76,7 @@ class CatalogTaxRule(models.Model):
         contact = (contact if contact is not None else self.env["contact.contact"]).sudo()
         country = country or contact.country_id or company.country_id
         field = "sale_tax_ids" if use == "sale" else "purchase_tax_ids"
-        rules = self.sudo().search(
+        rules = self.sudo().with_context(active_test=True).search(
             [("use", "=", use), "|", ("company_id", "=", False), ("company_id", "=", company.id)]
         )  # fmt: skip
         family = set()

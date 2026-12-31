@@ -225,23 +225,25 @@ test("a deal is quoted, and confirming the order wins it", async ({ page }) => {
   await expect(page.getByRole("combobox", { name: "Deal" })).toHaveValue(`Quote ${stamp}`);
   await page.getByRole("button", { name: "Add a line" }).click();
   const row = page.locator(".md-record-table tbody tr").last();
-  await row.getByLabel("Product").fill("Desk");
-  await row.getByLabel("Quantity").fill("3");
-  await row.getByLabel("Unit price").fill("400");
-  await row.getByLabel("Unit price").press("Tab");
+  await row.getByRole("combobox", { name: "Product" }).fill("DESK-01");
+  await page.getByRole("option", { name: /Standing desk/ }).click();
+  await row.getByRole("textbox", { name: "Quantity" }).fill("3");
+  await row.getByRole("textbox", { name: "Price" }).fill("400");
+  await page.keyboard.press("Tab");
   await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(page.locator(".md-form-title")).toHaveText(/^SO\d{5}$/);
+  await expect(page.locator(".md-form-title")).toHaveText(/^S\d{5}$/);
 
   // worth the quotation, and won by it
   const deal = async () => (await rpc(page.request, "crm.deal", "read", [["value", "kind"]], [id]))[0];
   expect(await deal()).toMatchObject({ value: 1200, kind: "open" });
   await page.getByRole("button", { name: "Confirm", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Mark done" })).toBeVisible();
+  await expect(page.locator(".md-step[data-state=current]")).toContainText("Order");
   expect(await deal()).toMatchObject({ value: 1200, kind: "won" });
   await page.goto(`/web/deals/${id}`);
   await expect(page.getByRole("button", { name: /Orders/ })).toContainText("1");
   await expect(page.getByRole("region", { name: "Discussion" })).toContainText("Won by an order");
-  const orders = await rpc(page.request, "shop.order", "search", [[["deal_id", "=", id]]]);
-  await rpc(page.request, "shop.order", "unlink", [], orders);
+  const orders = await rpc(page.request, "sales.order", "search", [[["deal_id", "=", id]]]);
+  await rpc(page.request, "sales.order", "action_cancel", [], orders);
+  await rpc(page.request, "sales.order", "unlink", [], orders);
   await rpc(page.request, "crm.deal", "unlink", [], [id]);
 });

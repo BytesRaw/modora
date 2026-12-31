@@ -160,6 +160,35 @@ def test_two_registries_coexist(new_database):
             assert "discount" not in small_doc.read()[0]
 
 
+class OwnedMixin(models.AbstractModel):
+    _name = "mixin.owned"
+
+    stamp_id = fields.Many2one("owner.stamp")
+    stamp_name = fields.Char(related="stamp_id.name")
+
+
+class OwnerStamp(models.Model):
+    _name = "owner.stamp"
+
+    name = fields.Char()
+
+
+class OwnedThing(models.Model):
+    _name = "owned.thing"
+    _inherit = "mixin.owned"
+
+
+def test_related_fields_of_a_mixin_follow_in_the_models_that_use_it(make_registry):
+    registry = make_registry(OwnerStamp, OwnedMixin, OwnedThing)
+    with registry.cursor() as cr:
+        env = Environment(cr, 1, {}, su=True)
+        stamp = env["owner.stamp"].create({"name": "One"})
+        thing = env["owned.thing"].create({"stamp_id": stamp.id})
+        assert thing.stamp_name == "One"
+        stamp.name = "Two"  # the mixin itself has no table to look in
+        assert thing.stamp_name == "Two"
+
+
 def test_mixins(make_registry):
     registry = make_registry(Timestamps, Archivable, Ticket, StampedExtension)
     cr, env = open_env(registry)

@@ -67,6 +67,32 @@ const priceCheck = async (page: Page) => {
   await page.goto(`/web/price-check/${Array.isArray(made) ? made[0] : made}`);
   await expect(page.getByText("VAT 15%").first()).toBeVisible();
 };
+/** A sent quotation with a heading, a note and an optional item, made once per `reference`. */
+const quotation = async (page: Page, reference: string) => {
+  const known = await rpc(page.request, "sales.order", "search", [[["customer_reference", "=", reference]], 0, 1]);
+  if (known.length) return known[0] as number;
+  const product = async (code: string) => idOf(page, "catalog.product", [["code", "=", code]]);
+  const lines = [
+    { kind: "section", description: "Your office" },
+    { product_id: await product("DESK-01"), quantity: 2 },
+    { product_id: await product("CHAIR-01"), quantity: 2 },
+    { kind: "note", description: "We can deliver from Monday to Thursday." },
+    { product_id: await product("LAMP-01"), quantity: 2, optional: true },
+  ];
+  const values = { name: reference, customer_reference: reference, date: "2026-06-15", valid_until: "2099-01-31", contact_id: await idOf(page, "contact.contact", [["name", "=", "Jonas Weber"]]) };
+  const [id] = await rpc(page.request, "sales.order", "create", [[{ ...values, line_ids: lines.map((line) => ["create", 0, line]) }]]);
+  await rpc(page.request, "sales.order", "action_mark_sent", [], [id]);
+  return id as number;
+};
+const quotationForm = async (page: Page) => {
+  await page.goto(`/web/quotations/${await quotation(page, "S-FORM")}`);
+  await expect(page.getByText("[DESK-01] Standing desk").first()).toBeVisible();
+};
+const quotationOnline = async (page: Page) => {
+  const { url } = await rpc(page.request, "sales.order", "action_open_online", [], [await quotation(page, "S-ONLINE")]);
+  await page.goto(`/link/${url.split("/link/")[1]}`);
+  await expect(page.getByRole("button", { name: "Sign and order" })).toBeVisible();
+};
 const room = async (page: Page) => {
   const [{ id }] = (await rpc(page.request, "discuss.room", "overview")).filter((known: { name: string }) => known.name === "General");
   await page.goto(`/web/discuss/${id}`);
@@ -130,7 +156,7 @@ const SCREENS: Screen[] = [
         ]);
         id = Array.isArray(created) ? created[0] : created;
       }
-      await page.goto(`/web/orders/${id}`);
+      await page.goto(`/web/shop-orders/${id}`);
       await expect(page.getByRole("toolbar", { name: "Write" })).toBeVisible();
     },
     mask: (page) => [...dates(page), page.getByLabel("Order date", { exact: true })],
@@ -139,7 +165,7 @@ const SCREENS: Screen[] = [
     // by customer and status: the demo orders are dated the day they were made
     name: "orders-pivot",
     open: async (page) => {
-      await page.goto("/web/orders?view=pivot");
+      await page.goto("/web/shop-orders?view=pivot");
       await page.getByRole("button", { name: "Order date: Month" }).click();
       await page.getByRole("menuitem", { name: "Remove" }).click();
       await page.getByRole("button", { name: "Add to columns" }).click();
@@ -150,7 +176,7 @@ const SCREENS: Screen[] = [
   {
     name: "orders-graph",
     open: async (page) => {
-      await page.goto("/web/orders?view=graph");
+      await page.goto("/web/shop-orders?view=graph");
       await page.getByRole("button", { name: "Order date: Month" }).click();
       await page.getByRole("menuitem", { name: "Remove" }).click();
       await expect(page.locator(".md-chart-bar").first()).toBeVisible();
@@ -160,14 +186,14 @@ const SCREENS: Screen[] = [
     // the fixed day of these pictures has no orders: the empty month, always the same
     name: "orders-calendar",
     open: async (page) => {
-      await page.goto("/web/orders?view=calendar");
+      await page.goto("/web/shop-orders?view=calendar");
       await expect(page.getByRole("heading", { name: "June 2026" })).toBeVisible();
     },
   },
   {
     name: "orders-grouped",
     open: async (page) => {
-      await page.goto("/web/orders?view=kanban");
+      await page.goto("/web/shop-orders?view=kanban");
       await expect(page.locator("section[data-column]").first()).toBeVisible();
     },
     mask: (page) => [...dates(page), page.locator(".md-card")],
@@ -316,11 +342,22 @@ const SCREENS: Screen[] = [
     },
   },
   { name: "price-check", open: priceCheck },
+  { name: "quotation-form", open: quotationForm, mask: dates },
+  { name: "quotation-online", open: quotationOnline },
+  {
+    name: "connections",
+    open: async (page) => {
+      await page.goto("/web/connections");
+      await expect(page.getByRole("button", { name: "Switch off" }).first()).toBeVisible();
+    },
+  },
   { name: "phone-discuss", phone: true, open: room, mask: chatTimes },
   { name: "phone-list", phone: true, open: contactList },
   { name: "phone-custom-filter", phone: true, open: customFilter },
   { name: "phone-form", phone: true, open: contactForm, mask: dates },
   { name: "phone-price-check", phone: true, open: priceCheck },
+  { name: "phone-quotation-form", phone: true, open: quotationForm, mask: dates },
+  { name: "phone-quotation-online", phone: true, open: quotationOnline },
 ];
 
 for (const theme of ["light", "dark"] as const) {

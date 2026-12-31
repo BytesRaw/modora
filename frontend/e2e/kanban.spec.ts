@@ -73,7 +73,7 @@ async function centre(locator: Locator) {
 }
 
 async function board(page: Page) {
-  await page.goto("/web/orders?view=kanban");
+  await page.goto("/web/shop-orders?view=kanban");
   await expect(column(page, "Draft")).toBeVisible();
   await expect(column(page, "Cancelled")).toBeVisible();
 }
@@ -101,7 +101,7 @@ test("a card moves to another column by mouse, the target marked", async ({ page
     await expect(page.locator(".md-card-floating")).toHaveCount(0);
     // a plain click still opens the record
     await cardIn(page, "Cancelled", data.name).click();
-    await expect(page).toHaveURL(/\/web\/orders\/\d+/);
+    await expect(page).toHaveURL(/\/web\/shop-orders\/\d+/);
   } finally {
     await data.remove();
   }
@@ -135,7 +135,7 @@ test("a card moves to another column by keyboard, and back with Escape", async (
     await expect(page.locator("[aria-live=assertive]")).toContainText(`Moved ${data.name} to Cancelled`);
     // Enter opens it
     await page.keyboard.press("Enter");
-    await expect(page).toHaveURL(/\/web\/orders\/\d+/);
+    await expect(page).toHaveURL(/\/web\/shop-orders\/\d+/);
   } finally {
     await data.remove();
   }

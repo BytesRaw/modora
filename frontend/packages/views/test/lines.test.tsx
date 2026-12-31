@@ -233,6 +233,30 @@ describe("headings and notes among the lines", () => {
   });
 });
 
+describe("optional columns of lines", () => {
+  const list = node("list", {}, [field("product"), field("quantity"), field("note", { optional: "hide" }), field("subtotal", { optional: "show" })]);
+  const show = (view: ArchNode) => {
+    const props = {
+      name: "line_ids", value: [{ id: 1, product: "Pen", quantity: 1, note: "blue", subtotal: 3 }], field: info("one2many", { relation: "x.line" }), attrs: { name: "line_ids" },
+      readonly: true, required: false, invalid: false, mode: "form", record: { model: "x.order", id: 3, values: {}, scope: { values: {} } }, models: MODELS, subviews: { list: view }, domain: [], context: {}, onChange: () => undefined,
+    };
+    render(<LinesField {...(props as any)} />);
+    return screen.getAllByRole("columnheader").map((header) => header.textContent);
+  };
+
+  it("start as the view says, and can be chosen", () => {
+    expect(show(list).filter(Boolean)).toEqual(["Product", "float", "float"]);
+    expect(screen.queryByText("blue")).toBeNull();
+    expect(screen.getByRole("button", { name: "Columns" })).toBeTruthy();
+  });
+
+  it("are not offered where the view has none", () => {
+    show(node("list", {}, [field("product"), field("note")]));
+    expect(screen.getByText("blue")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Columns" })).toBeNull();
+  });
+});
+
 describe("a set of records the server changes", () => {
   const fields: Fields = { product: info("char"), tax_ids: info("many2many", { relation: "x.tax" }), part_ids: info("one2many", { relation: "x.part" }) };
   const spec = { product: {}, tax_ids: { fields: { display_name: {} } }, part_ids: { fields: { weight: {} } } };

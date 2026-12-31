@@ -12,6 +12,7 @@ from modora.addons.mail.models.contact import ContactMail
 from modora.addons.mail.models.device import MailDevice
 from modora.addons.mail.models.follower import MailFollower
 from modora.addons.mail.models.inbox import MailInbox
+from modora.addons.mail.models.link import MailLink, MailLinkMixin
 from modora.addons.mail.models.message import MailMessage
 from modora.addons.mail.models.message_change import MailMessageChange
 from modora.addons.mail.models.route import MailRoute
@@ -32,6 +33,8 @@ __all__ = [
     "MailDevice",
     "MailFollower",
     "MailInbox",
+    "MailLink",
+    "MailLinkMixin",
     "MailMessage",
     "MailMessageChange",
     "MailRoute",

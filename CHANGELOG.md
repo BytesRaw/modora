@@ -66,6 +66,27 @@ public APIs and a patch version (0.x.y) only fixes bugs.
 - **More demo data**: two companies with branches in three currencies, each with its own deals, prices and
   taxes; exchange rates, holidays, addresses, bank accounts, campaigns, web form entries, email templates
   and shared searches.
+- **Sales** (P28.1), a built-in app: quotations with sections, notes and optional items, templates, days of
+  validity, versions, and orders. What is delivered and invoiced is noted by hand until other apps do it.
+- **Quotations online** (P28.2): the customer reads, asks, ticks optional items, signs or declines behind a
+  private link, without an account. The signed document is kept unchanged, with its checksum.
+- **Private links for any model** (`mail.link.mixin`, P28.2): they expire, can be withdrawn, are stored only as
+  a fingerprint, and are masked in the server's log.
+- **A printed layout per company** (P28.2): classic, a band in your colour, or plain for paper with a letterhead,
+  with a footer. `report.page(…, company=…)` gives it to any document; `report.span` and `report.block` are new.
+- **Sales overview** (P28.3): sales by product, customer, person and month, margins, and targets of people and
+  teams; under a second with a million order lines. `org.target.mixin` gives other apps targets.
+- **Connections** (P28.5): modules that join two apps (`connects` in the manifest) are switched on and off in
+  *Settings > Connections* or with `modora module on|off`, and lose nothing. The first is `crm_sales` (P28.4):
+  a deal makes quotations, is worth what they come to, and is won by the order.
+- Lines of a form may hold headings and notes across the table (`text_rows`), and their `optional` columns can
+  be chosen, as in other lists.
+- `limit` on a pivot of a dashboard reads its first rows only, and `read_group_spec(count=False)` does not count
+  the groups past the limit.
+- Contacts have a language, for what is sent to them.
+
+### Removed
+- The example addon `crm_shop`; `crm_sales` replaces it (P28.4).
 
 ### Changed
 - Amounts show the decimals of their currency (1.234 dinars), and numbers with more than two decimals those
@@ -87,6 +108,11 @@ public APIs and a patch version (0.x.y) only fixes bugs.
   own are not affected.
 
 ### Fixed
+- Access rules that read a stored computed field see its value at once. Creating a record together with its
+  lines was refused when the rule of the lines used a field they take from the record.
+- Related fields of a mixin follow what they are related to in the models that use the mixin.
+- While data files load, an archived tax rule is not applied (P27.3).
+- Reports print a quantity as 8.00, not 8.000000.
 - The title of the page stays readable in the top bar of small laptops and tablets: the search box gives
   way first.
 - Access rules that go by company follow a company that is changed within one transaction

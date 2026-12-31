@@ -118,6 +118,7 @@ FORM_TYPES = ("application/x-www-form-urlencoded", "multipart/form-data")
 PAGE_POLICY = "frame-ancestors 'self'; base-uri 'self'; object-src 'none'"
 """The ``Content-Security-Policy`` of HTML responses that set none: other sites cannot show
 Modora's pages in a frame (and so trick its users into clicking there)."""
+_SECRET = re.compile(r"(?<=/)[\w-]{32,}(?=/|$)")
 _SWEEP_EVERY = 60.0  # seconds between two looks for databases nobody uses
 _LIST_TTL = 5.0  # seconds a listing of databases and hosts is reused
 _LIST_LIMIT = 30.0  # and at most, once hosts are listed: a removed one must not answer for long
@@ -539,7 +540,9 @@ class Server:
             db, registry, endpoint, path_params = resolved
             body, form = await self._read_input(http, endpoint)
         except ClientDisconnect:  # a phone without network: nothing failed here, nobody reads this
-            _logger.info("%s %s: the client left while sending", http.method, http.url.path)
+            _logger.info(
+                "%s %s: the client left while sending", http.method, shown_path(http.url.path)
+            )
             return Response(status_code=400), None
         except Exception as exc:
             return self._error_response(exc, endpoint, http), None
@@ -680,7 +683,7 @@ class Server:
             elapsed = time.monotonic() - started
             if self.slow_seconds and elapsed >= self.slow_seconds:
                 _logger.warning(
-                    "%s %s: slow request, %.0f ms (status %s)", req.method, req.path,
+                    "%s %s: slow request, %.0f ms (status %s)", req.method, shown_path(req.path),
                     elapsed * 1000, response.status_code if response is not None else "-",
                 )  # fmt: skip
             current_request.reset(token)
@@ -846,11 +849,12 @@ class Server:
         info = describe(exc)
         if not info.expected:
             _logger.error(
-                "%s %s failed", http.method, http.url.path, exc_info=(type(exc), exc, exc.__traceback__)
+                "%s %s failed", http.method, shown_path(http.url.path), exc_info=(type(exc), exc, exc.__traceback__)
             )  # fmt: skip
         else:  # refused requests are worth a line: they are what users run into
-            _logger.info("%s %s: %s %s: %s", http.method, http.url.path, info.status, info.type,
-                         info.message)  # fmt: skip
+            path = shown_path(http.url.path)
+            _logger.info("%s %s: %s %s: %s", http.method, path, info.status, info.type,
+                         str(info.message).replace(http.url.path, path))  # fmt: skip
         wants_json = endpoint is None or endpoint.type == "json"
         if endpoint is None:
             accept = http.headers.get("accept", "")
@@ -877,6 +881,12 @@ def _secured(response: Response) -> Response:
     if headers.get("content-type", "").startswith("text/html"):
         headers.setdefault("Content-Security-Policy", PAGE_POLICY)
     return response
+
+
+def shown_path(path: str) -> str:
+    """The path of a request for the log. A long random part is the key of a page (a private
+    link, a form): who reads the log must not be able to open it."""
+    return _SECRET.sub(lambda match: f"{match[0][:4]}…", path)
 
 
 def _multi(form: FormData) -> list[tuple[str, list[Any]]]:

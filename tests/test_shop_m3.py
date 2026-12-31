@@ -109,4 +109,4 @@ def test_records_open_in_the_list_not_the_dashboard(registry):
         (group,) = [
             g for g in env["sys.search"].find("SO0")["records"] if g["model"] == "shop.order"
         ]
-        assert group["path"] == "orders"
+        assert group["path"] == "shop-orders"

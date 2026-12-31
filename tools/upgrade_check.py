@@ -31,15 +31,15 @@ ROOT = Path(__file__).resolve().parent.parent
 # the test addons of a release, from addons/ of its tag (tests/addons/ from 0.4 on)
 ADDONS = {
     "0.1.0": ("shop", "shop_discount"),
-    "0.2.0": ("shop", "shop_discount", "crm_shop"),
-    "0.3.0": ("shop", "shop_discount", "crm_shop"),
+    "0.2.0": ("shop", "shop_discount"),
+    "0.3.0": ("shop", "shop_discount"),
 }
 MODULES = {
     "0.1.0": ("contact", "mail", "shop", "shop_discount"),
     "0.2.0": ("contact", "mail", "crm", "agenda", "discuss", "studio", "ai", "attribution",
-              "discuss_ai", "shop", "shop_discount", "crm_shop"),
+              "discuss_ai", "shop", "shop_discount"),
     "0.3.0": ("contact", "mail", "crm", "agenda", "discuss", "studio", "ai", "attribution",
-              "discuss_ai", "discuss_agenda", "shop", "shop_discount", "crm_shop"),
+              "discuss_ai", "discuss_agenda", "shop", "shop_discount"),
 }  # fmt: skip
 
 FILL = """
@@ -168,7 +168,10 @@ EXPECTED: dict[str, set[str]] = {
     "sys_module": {"version"},
     "sys_registry_signal": {"sequence"},
     "sys_view": {"arch"},  # SCREENS compares the ones changed in the studio
+    "sys_action": {"path"},  # the shop's orders gave `orders` to those of Sales (0.4)
 }
+# fields that a screen shows since a release
+NEW_FIELDS = {"contact.contact form": {"lang_id"}}
 
 # what both versions are asked: the records of every table the older one filled, by id
 READ = """
@@ -359,6 +362,11 @@ def check(version: str, folder: Path, url: str) -> None:
     if whole:
         problems += differences(tables, read_tables(url))
         now = json.loads(checker.shell(checker.new, SCREENS, "SCREENS="))
+        for screen, added in NEW_FIELDS.items():
+            had = screens[screen]["fields"]
+            now[screen]["fields"] = [
+                one for one in now[screen]["fields"] if one[0] not in added or one in had
+            ]
         problems += [f"screens: {key}: {screens[key]} -> {now[key]}"
                      for key in screens if key != "files" and screens[key] != now[key]]  # fmt: skip
         problems += [f"file {key}" for key, content in screens["files"].items()

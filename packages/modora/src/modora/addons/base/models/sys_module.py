@@ -180,7 +180,7 @@ class SysModule(models.Model):
     def _view_connections(self) -> Any:
         return ui.kanban(
             ui.div(ui.field("connection_name"), class_="md-card-title"),
-            ui.field("connection_text"),
+            ui.div(ui.field("connection_text"), class_="md-card-text"),
             ui.div(ui.field("connected_apps"), ui.field("state", widget="badge"),
                    ui.field("is_on", invisible=True), class_="md-card-meta"),
             ui.button("action_switch_on", string="Switch on", class_="md-primary",

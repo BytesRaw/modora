@@ -614,11 +614,12 @@ apply.
 |---|---|
 | `document(*parts)` | The whole document; `header` and `footer` repeat on every page. |
 | `header`, `footer` | Page header and footer; `page_number()` inside. |
-| `page(*parts)` | Starts a new page. |
+| `page(*parts, company=None)` | Starts a new page. With a `company`, it has the letterhead, colour and footer that company chose for its documents. |
+| `block(*parts)` | Several parts, one under the other, where one is expected: a column of `columns`. |
 | `for_each(records, fn)` | One part per record. |
 | `title`, `heading`, `text` | Text. |
 | `field(record, name, label=None)`, `fields(record, names)` | Labelled values, formatted for the user's language. |
-| `table(records, cols, headers=None)` | A table of records; numbers aligned right. |
+| `table(records, cols, headers=None, span=None)` | A table of records; numbers aligned right. `span` is a function that returns `span(text, value)` for a record that is one text across the table, such as a heading. |
 | `totals(record, names)` | Amounts, right-aligned under a table. |
 | `columns(*parts)` | Parts side by side. |
 | `image(data)`, `company_logo()` | Images (PNG, JPEG, GIF, SVG). |

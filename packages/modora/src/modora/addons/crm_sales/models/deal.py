@@ -8,7 +8,7 @@ from typing import Any
 
 from modora import _, api, fields, models, ui, view
 
-SURE = ("confirmed", "done")
+OPEN = ("draft", "sent")
 
 
 class CrmPipelineOrders(models.Model):
@@ -25,17 +25,17 @@ class CrmPipelineOrders(models.Model):
 class CrmDealOrders(models.Model):
     _inherit = "crm.deal"
 
-    order_ids = fields.One2many("shop.order", "deal_id", string="Orders")
+    order_ids = fields.One2many("sales.order", "deal_id", string="Orders")
     value_from_orders = fields.Boolean(string="Worth its orders", default=True, help="The "
-                                       "one-off value is that of the confirmed orders, or of the "
-                                       "latest quotation until there is one.")  # fmt: skip
+                                       "one-off value is that of the confirmed orders without "
+                                       "taxes, or of the latest quotation until there is one.")  # fmt: skip
     order_count = fields.Integer(string="Orders", compute="_compute_order_count")
     can_order = fields.Boolean(compute="_compute_order_count")
 
     @api.depends("order_ids")
     def _compute_order_count(self) -> None:
         """Counted for those who may read orders (one query)."""
-        orders = self.env["shop.order"]
+        orders = self.env["sales.order"]
         allowed = orders._access_info("read")[0]
         rows = orders.read_group(
             [("deal_id", "in", [d.id for d in self if type(d.id) is int])], ["deal_id"]
@@ -48,7 +48,7 @@ class CrmDealOrders(models.Model):
     # everything the CRM's own method depends on, and the orders
     @api.depends("amount", "recurring_amount", "recurring_period", "currency_id",
                  "company_id.currency_id", "value_from_orders", "order_ids.state",
-                 "order_ids.amount_total", "order_ids.currency_id")  # fmt: skip
+                 "order_ids.untaxed", "order_ids.currency_id")  # fmt: skip
     def _compute_value(self) -> None:
         super()._compute_value()
 
@@ -58,33 +58,39 @@ class CrmDealOrders(models.Model):
         orders = self.sudo()._counted_orders() if self.value_from_orders else None
         if not orders:
             return [once, *others]
-        return [*((order.amount_total, order.currency_id) for order in orders), *others]
+        return [*((order.untaxed, order.currency_id) for order in orders), *others]
 
     @api.private
     def _counted_orders(self) -> Any:
         """The confirmed orders, or the latest quotation while there is none."""
-        sure = self.order_ids.filtered(lambda order: order.state in SURE)
-        drafts = self.order_ids.filtered(lambda order: order.state == "draft")
+        sure = self.order_ids.filtered(lambda order: order.state == "confirmed")
+        drafts = self.order_ids.filtered(lambda order: order.state in OPEN)
         return sure or drafts.sorted("id")[-1:]
 
     @api.private
-    def _ordered(self, user: Any) -> None:
-        """An order of these deals (superuser) was confirmed by ``user``."""
+    def _ordered(self, who: str) -> None:
+        """An order of these deals (superuser) was confirmed by ``who``."""
         won = self.filtered(lambda d: d.kind == "open" and d.pipeline_id.win_on_order)
         if won:  # the customer has decided: what a stage asks for does not hold the order back
             won.with_context(crm_gate=False)._close("won")
-            text = _("Won by an order that %s confirmed.", user.name)
+            text = _("Won by an order that %s confirmed.", who)
             won._message_log_many(dict.fromkeys(won.ids, f"<p>{text}</p>"))
+
+    @api.private
+    def _recompute_value(self) -> None:
+        """Work out again what these deals are worth."""
+        self._mark_to_compute(self._fields["value"], set())
+        self.env.flush_all()
 
     @view(id="deal_form_orders", inherit_id="crm.deal_form")
     def _view_form_orders(self) -> Any:
         return ui.inherit(
             ui.before(ui.button("action_won"), ui.button(
-                "crm_shop.action_new_order", type="action", string="New quotation",
+                "crm_sales.action_new_order", type="action", string="New quotation",
                 invisible="kind != 'open' or not id or not can_order",
             )),
             ui.inside(ui.stat_buttons(), ui.stat_button(
-                "crm_shop.action_deal_orders", type="action", string="Orders", icon="cart",
+                "crm_sales.action_deal_orders", type="action", string="Orders", icon="cart",
                 count="order_count", invisible="not can_order",
             )),
             ui.after(ui.field("amount"),

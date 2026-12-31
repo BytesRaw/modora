@@ -158,7 +158,7 @@ jobs:
           VIRTUAL_ENV="$RUNNER_TEMP/env" uv pip install wheel/*.whl
           cd "$RUNNER_TEMP"
           bin="$RUNNER_TEMP/env/bin"
-          env -i HOME="$HOME" PATH="$bin" "$bin/modora" db init -d "sqlite:///$RUNNER_TEMP/w.db" -i shop_discount -i crm_shop -i widget_example --admin-password admin
+          env -i HOME="$HOME" PATH="$bin" "$bin/modora" db init -d "sqlite:///$RUNNER_TEMP/w.db" -i shop_discount -i crm_sales -i widget_example --admin-password admin
           env -i HOME="$HOME" PATH="$bin" "$bin/modora" run -d "sqlite:///$RUNNER_TEMP/w.db" --port 8069 &
           for i in $(seq 1 60); do curl -sf http://127.0.0.1:8069/web/health && break; sleep 1; done
           curl -sf http://127.0.0.1:8069/web | grep -q importmap

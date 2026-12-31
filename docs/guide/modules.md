@@ -90,6 +90,8 @@ data files.
 | `demo` | Data files loaded only when demo data is requested. |
 | `application` | Shown as an app. |
 | `auto_install` | `True`: installed automatically once all of `depends` are installed. A list: once those modules are. |
+| `connects` | One sentence on what the module changes, for a [connection](#connections) between the apps it depends on. |
+| `switched_on` | Name of a function of the package, called with `env` when a connection is switched on again. |
 | `installable` | `False` hides the module. |
 | `modora` | The Modora versions the module works with: `">=0.2"`, `">=0.2,<0.4"`. Installing or upgrading it with another version is refused, naming the module; empty means any. |
 | `pre_init`, `post_init`, `uninstall` | Names of functions of the module's package, called with `env`: before the tables are created, after the module's data is loaded, and before the module's data and tables are removed. |
@@ -112,6 +114,26 @@ A module that depends on another can change everything that module defines:
 Models are composed per database from the modules installed there, in dependency order.
 Installing `library_fines` in one database changes nothing in another database on the same
 server.
+
+## Connections
+
+A module that joins two apps and holds nothing else is a **connection**. Its manifest says in one sentence
+what it changes:
+
+```python
+{
+    "name": "Library and Sales",
+    "version": "0.1.0",
+    "depends": ["library", "sales"],
+    "connects": "A book that is out of stock can be ordered for the reader.",
+    "switched_on": "catch_up",
+}
+```
+
+**Settings > Connections** offers it once both apps are installed; it never installs itself. An administrator
+switches it off and on. Off, none of its code runs, and its views, menus, access rules and scheduled actions
+are put aside, so the module needs no `if` for it. Its fields and records stay in the database. `switched_on`
+is where it catches up with what happened meanwhile. `crm_sales` is a complete example.
 
 ## Data files
 

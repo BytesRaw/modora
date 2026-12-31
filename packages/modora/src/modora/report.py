@@ -57,6 +57,7 @@ __all__ = [
     "ReportDefinition",
     "Reports",
     "address",
+    "block",
     "collect_reports",
     "columns",
     "company_logo",
@@ -76,6 +77,7 @@ __all__ = [
     "report",
     "separator",
     "spacer",
+    "span",
     "table",
     "text",
     "title",
@@ -200,6 +202,13 @@ class _Container(Node):
         return "".join(child.html(ctx) for child in self.children)
 
 
+class _Lines(_Container):
+    """Texts under each other as the lines of one paragraph."""
+
+    def typst(self, ctx: _Context) -> str:
+        return f"#block[#set par(spacing: 0.65em)\n{super().typst(ctx)}]\n"
+
+
 class Text(Node):
     def __init__(self, value: Any, *, bold: bool = False, size: float | None = None,
                  align: str | None = None, muted: bool = False,
@@ -317,7 +326,92 @@ class Columns(_Container):
 
 
 class Page(_Container):
-    """Content that starts on a new page."""
+    """Content that starts on a new page, with a company in its printed layout."""
+
+    def __init__(self, *children: Any, company: BaseModel | None = None) -> None:
+        super().__init__(*children)
+        self.layout = _Layout(company) if company else None
+
+    def typst(self, ctx: _Context) -> str:
+        return (self.layout.typst(ctx) if self.layout else "") + super().typst(ctx)
+
+    def html(self, ctx: _Context) -> str:
+        return self.layout.html(ctx, super().html(ctx)) if self.layout else super().html(ctx)
+
+
+class _Layout:
+    """How the documents of a company look (``org.company``: layout, colour and footer)."""
+
+    def __init__(self, company: BaseModel) -> None:
+        self.company = company.sudo()
+        self.kind = self.company.document_layout or "classic"
+        self.color = self.company.document_color or "#1F3A5F"
+        red, green, blue = (int(self.color[i : i + 2], 16) for i in (1, 3, 5))
+        # what is read on the colour: white, or black on a light one
+        self.ink = "#000000" if (299 * red + 587 * green + 114 * blue) / 1000 > 150 else "#FFFFFF"
+
+    def _about(self) -> list[str]:
+        company = self.company
+        place = " ".join(
+            str(company[n]) for n in ("zip", "city") if n in company._fields and company[n]
+        )
+        lines = [company[n] for n in ("street", "street2") if n in company._fields and company[n]]
+        lines += [place] if place else []
+        lines.append(" · ".join(company[n] for n in ("phone", "email", "website") if company[n]))
+        return [line for line in lines if line]
+
+    def typst(self, ctx: _Context) -> str:
+        if self.kind == "plain":  # the paper has the rest
+            return "#set page(margin: (x: 18mm, top: 48mm, bottom: 32mm), header: [], footer: [])\n"
+        band, company = self.kind == "band", self.company
+        logo = ""
+        if company.logo:
+            name = ctx.add_image(company.logo)
+            logo = f'#box(height: 15mm, image("{name}", height: 15mm, fit: "contain"))'
+        ink = f"rgb({_q(self.ink)})" if band else "luma(70)"
+        about = "".join(
+            f"#linebreak()#text(size: 8pt, fill: {ink}, {_q(line)})" for line in self._about()
+        )
+        name_ = f'#text(size: 12pt, weight: "bold", fill: {ink if band else "black"}, {_q(company.name)})'
+        header = (
+            f"#grid(columns: (1fr, 1fr), align: (start + horizon, end + horizon), [{logo}], "
+            f"[#set par(leading: 0.45em);{name_}{about}])"
+        )
+        color = f"rgb({_q(self.color)})"
+        if band:  # in the middle of the colour
+            header = f"#block(width: 100%, height: 30mm, align(horizon)[{header}])"
+        else:
+            header += f"#v(-1mm)#line(length: 100%, stroke: 1pt + {color})"
+        footer = (
+            "#set text(size: 8pt, fill: luma(70));#grid(columns: (1fr, auto), column-gutter: 6mm, "
+            f'text({_q(company.document_footer)}), context counter(page).display("1 / 1", both: true))'
+        )
+        background = (
+            f"#place(top, rect(width: 100%, height: 30mm, fill: {color}))"
+            f"#place(bottom, rect(width: 100%, height: 3mm, fill: {color}))"
+        ) if band else ""  # fmt: skip
+        return (
+            f"#set page(margin: (x: 18mm, top: 42mm, bottom: 28mm), header-ascent: 12mm, "
+            f"background: [{background}], header: [{header}], footer: [{footer}])\n"
+            f"#show heading: set text(fill: {color})\n"
+        )
+
+    def html(self, ctx: _Context, body: str) -> str:
+        if self.kind == "plain":
+            return f'<div style="height:30mm"></div>{body}'
+        band, company = self.kind == "band", self.company
+        logo = Image(company.logo, None).html(ctx).replace("<img ", '<img class="logo" ')
+        about = "".join(f"<br><small>{_e(line)}</small>" for line in self._about())
+        style = (
+            f"background:{self.color};color:{self.ink}" if band else f"border-color:{self.color}"
+        )
+        footer = _e(company.document_footer).replace("\n", "<br>")
+        return (
+            f'<div class="letterhead {self.kind}" style="{style}"><div>{logo}</div>'
+            f"<div><b>{_e(company.name)}</b>{about}</div></div>"
+            f'<div style="--accent:{self.color}" class="letter">{body}</div>'
+            f"<footer><small>{footer}</small></footer>"
+        )
 
 
 class Header(_Container):
@@ -328,10 +422,37 @@ class Footer(_Container):
     """Shown at the bottom of every page."""
 
 
+class Span:
+    """A row of a table that is a text across it, with a value at its end."""
+
+    def __init__(self, value: Any, amount: str = "", *, bold: bool = False) -> None:
+        self.value = value
+        self.amount = amount
+        self.bold = bold
+
+    def typst(self, ctx: _Context, columns: int) -> str:
+        style = 'weight: "bold", ' if self.bold else "fill: luma(70), "
+        ends = bool(self.amount) and columns > 1
+        text = f"table.cell(colspan: {columns - ends}, align: start, text({style}{_q(self.value)}))"
+        return f"{text}, strong({ctx.value(self.amount)})" if ends else text
+
+    def html(self, ctx: _Context, columns: int) -> str:
+        ends = bool(self.amount) and columns > 1
+        text = _e(self.value).replace("\n", "<br>")
+        text = f"<b>{text}</b>" if self.bold else text
+        amount = f'<td class="num"><b>{ctx.html_value(self.amount)}</b></td>' if ends else ""
+        return f'<tr><td colspan="{columns - ends}">{text}</td>{amount}</tr>'
+
+
 class Table(Node):
     def __init__(
-        self, records: BaseModel, cols: Sequence[str], headers: Sequence[str] | None = None
+        self,
+        records: BaseModel,
+        cols: Sequence[str],
+        headers: Sequence[str] | None = None,
+        span: Callable[[Any], Span | None] | None = None,
     ) -> None:
+        self.span = span
         self.records = records
         self.cols = list(cols)
         self.headers = list(headers) if headers else None
@@ -349,8 +470,12 @@ class Table(Node):
         self._model_fields()  # the names are right
         return [_label(self.records, name) for name in self.cols]
 
-    def _rows(self) -> list[list[str]]:
-        return [[format_field(record, name) for name in self.cols] for record in self.records]
+    def _rows(self) -> list[Span | list[str]]:
+        spans = [self.span(record) if self.span else None for record in self.records]
+        return [
+            span or [format_field(record, name) for name in self.cols]
+            for record, span in zip(self.records, spans, strict=True)
+        ]
 
     def typst(self, ctx: _Context) -> str:
         model_fields = self._model_fields()
@@ -358,7 +483,11 @@ class Table(Node):
         widths = ", ".join("auto" if num else "1fr" for num in numeric)
         aligns = ", ".join("end" if num else "start" for num in numeric)
         header = ", ".join(f"strong({_q(label)})" for label in self._labels())
-        cells = ",\n  ".join(", ".join(ctx.value(cell) for cell in row) for row in self._rows())
+        cells = ",\n  ".join(
+            row.typst(ctx, len(self.cols)) if isinstance(row, Span)
+            else ", ".join(ctx.value(cell) for cell in row)
+            for row in self._rows()
+        )  # fmt: skip
         body = f",\n  {cells}" if cells else ""
         return (
             f"#table(columns: ({widths},), align: ({aligns},), stroke: none, inset: 5pt,\n"
@@ -372,14 +501,15 @@ class Table(Node):
             for label, num in zip(self._labels(), numeric, strict=True)
         )
         rows = "".join(
-            "<tr>"
+            row.html(ctx, len(numeric)) if isinstance(row, Span)
+            else "<tr>"
             + "".join(
                 f'<td class="{"num" if num else ""}">{ctx.html_value(cell)}</td>'
                 for cell, num in zip(row, numeric, strict=True)
             )
             + "</tr>"
             for row in self._rows()
-        )
+        )  # fmt: skip
         return f"<table><thead><tr>{head}</tr></thead><tbody>{rows}</tbody></table>"
 
 
@@ -404,7 +534,7 @@ class Pairs(Node):
                 f"#align(end, table(columns: (auto, auto), align: (start, end), "
                 f"stroke: none, inset: 4pt, {cells}))\n"
             )
-        return f"#grid(columns: (auto, 1fr), column-gutter: 6mm, row-gutter: 3pt, {cells})\n"
+        return f"#grid(columns: (auto, 1fr), column-gutter: 6mm, row-gutter: 0.65em, {cells})\n"
 
     def html(self, ctx: _Context) -> str:
         rows = "".join(
@@ -444,8 +574,8 @@ class Document(_Container):
         pages_seen = False
         for child in body:
             if isinstance(child, Page):
-                if pages_seen:
-                    lines.append("#pagebreak()")
+                if pages_seen:  # with a layout of its own, a page starts by itself
+                    lines.append("#pagebreak(weak: true)" if child.layout else "#pagebreak()")
                 pages_seen = True
             lines.append(child.typst(ctx))
         return "\n".join(lines) + "\n"
@@ -478,6 +608,10 @@ _CSS = (
     "thead th{border-bottom:1px solid #333}.num{text-align:end}"
     "table.totals{width:auto;margin-inline-start:auto}table.pairs{width:auto}"
     "table.pairs th{padding-inline-end:6mm}.columns{display:flex;gap:8mm}.col{flex:1}hr{border:0;border-top:1px solid #aaa}"
+    ".letterhead{display:flex;justify-content:space-between;gap:8mm;margin-bottom:8mm}"
+    ".letterhead>div:last-child{text-align:end}.letterhead .logo{max-height:16mm;max-width:60mm}"
+    ".letterhead.classic{border-bottom:2px solid;padding-bottom:3mm}.letterhead.band{padding:6mm}"
+    ".letter h1,.letter h2{color:var(--accent)}td{white-space:pre-line}"
     "header,footer{color:#333}h1{font-size:16pt}p{margin:1mm 0}"
 )
 
@@ -500,9 +634,15 @@ def footer(*children: Any) -> Footer:
     return Footer(*children)
 
 
-def page(*children: Any) -> Page:
-    """Content starting on a new page."""
-    return Page(*children)
+def page(*children: Any, company: BaseModel | None = None) -> Page:
+    """Content starting on a new page. ``company``: in its printed layout, with its logo,
+    address, colour and footer (*Settings → Companies → Documents*)."""
+    return Page(*children, company=company)
+
+
+def block(*children: Any) -> _Container:
+    """Children one under the other, where one is expected: a column of :func:`columns`."""
+    return _Container(*children)
 
 
 def for_each(records: Iterable[Any], render: Callable[[Any], Any]) -> list[Node]:
@@ -543,9 +683,16 @@ def totals(record: BaseModel, names: Sequence[str]) -> Pairs:
     return Pairs(record, names, totals=True)
 
 
-def table(records: BaseModel, cols: Sequence[str], headers: Sequence[str] | None = None) -> Table:
-    """One row per record, one column per field (numbers aligned right)."""
-    return Table(records, cols, headers)
+def table(records: BaseModel, cols: Sequence[str], headers: Sequence[str] | None = None,
+          span: Callable[[Any], Span | None] | None = None) -> Table:  # fmt: skip
+    """One row per record, one column per field (numbers aligned right). ``span`` answers for a
+    record that is a text across the table, such as a heading, with :func:`span`."""
+    return Table(records, cols, headers, span)
+
+
+def span(value: Any, amount: str = "", *, bold: bool = False) -> Span:
+    """A row that is a text across a :func:`table`, with an ``amount`` at its end."""
+    return Span(value, amount, bold=bold)
 
 
 def columns(*children: Any) -> Columns:
@@ -595,7 +742,7 @@ def address(record: BaseModel | None) -> Columns | Text | _Container:
         for name in ("email", "phone")
         if name in available and record[name]
     )
-    return _Container(*lines)
+    return _Lines(*lines)
 
 
 def spacer(height: float = 4) -> Spacer:
@@ -817,6 +964,7 @@ class Reports:
 
     report = staticmethod(report)
     address = staticmethod(address)
+    block = staticmethod(block)
     columns = staticmethod(columns)
     company_logo = staticmethod(company_logo)
     document = staticmethod(document)
@@ -831,6 +979,7 @@ class Reports:
     page_number = staticmethod(page_number)
     separator = staticmethod(separator)
     spacer = staticmethod(spacer)
+    span = staticmethod(span)
     table = staticmethod(table)
     text = staticmethod(text)
     title = staticmethod(title)

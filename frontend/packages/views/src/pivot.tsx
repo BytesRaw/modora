@@ -7,7 +7,7 @@ import { downloadFile, useKept } from "@modora/core";
 import { Button, ChevronDownIcon, ChevronRightIcon, ChevronUpIcon, cx, DownloadIcon, EmptyState, ExpandIcon, FlipIcon, ViewSkeleton, useToast } from "@modora/ui";
 import { useQueries } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef } from "react";
-import { aggregatesOf, availableMeasures, formatMeasure, groupingsOf, loadGroups, measured, measuresOf } from "./analysis";
+import { adds, aggregatesOf, availableMeasures, formatMeasure, groupingsOf, loadGroups, measured, measuresOf } from "./analysis";
 import { AnalysisBar, type AnalysisProps, GroupingChips, MeasureMenu, WideTable } from "./analysis-bar";
 import { andDomains } from "./arch";
 import {
@@ -63,13 +63,18 @@ export function PivotView(props: AnalysisProps & { /** The table alone: a tile o
   const chosen = useMemo(() => available.filter((one) => state.measures.includes(one.key)), [available, state.measures]);
   const aggregates = useMemo(() => aggregatesOf(chosen), [chosen]);
 
+  // a tile may show its largest rows only: one grouping, by a measure that the server can sort by
+  const limit = props.compact && state.rows.length === 1 && !state.columns.length ? Number(arch.attrs.limit ?? 0) : 0;
+  const leading = chosen.find((one) => one.key === state.sort?.measure);
+  const top = limit && leading && adds(leading) ? { limit, order: `${leading.key} ${state.sort?.desc ? "desc" : "asc"}` } : null;
+
   const queries = useQueries({
     queries: loads.map((load) => {
       const groupings = loadGroupings(load, state.rows, state.columns);
       const within = andDomains(domain, loadConditions(load, state.rows, state.columns));
       return {
-        queryKey: ["records", model, "groups", within, groupings, aggregates, context],
-        queryFn: () => loadGroups(model, within, groupings, aggregates, context),
+        queryKey: ["records", model, "groups", within, groupings, aggregates, context, top],
+        queryFn: () => loadGroups(model, within, groupings, aggregates, context, top),
       };
     }),
   });
@@ -96,6 +101,8 @@ export function PivotView(props: AnalysisProps & { /** The table alone: a tile o
   if (!last.current) return <ViewSkeleton kind="list" />;
   const { table, rows, columns, measures } = last.current;
 
+  // what adds up the rows shown is not the total of all there are
+  if (top && table.rows.children.length >= top.limit) table.rows.label = t("The first {count}", { count: top.limit });
   const lines = shownRows(table.rows);
   const { levels, leaves } = shownColumns(table.columns);
   const empty = !table.cell(table.rows, table.columns)?.__count;

@@ -155,6 +155,26 @@ def test_matrix_follows_the_real_checks(registry):
 
 # ---------------------------------------------------------------- reviewed elevation
 REVIEWED: dict[str, str] = {
+    "addons/base/models/sys_ui.py:SysAction.load_action": "sudo only sees whether the action is "
+    "switched off, which answers like one that does not exist",
+    "addons/mail/models/link.py:MailLink.action_withdraw": "read is checked: who sees a link may "
+    "end it; nothing else is written",
+    "addons/mail/models/link.py:MailLinkMixin.unlink": "unlink is checked by the deletion between; "
+    "the links of the deleted records go with them",
+    "addons/sales/models/order.py:SalesOrder.create": "create is checked; sudo takes the next "
+    "numbers of the orders",
+    "addons/sales/models/order_online.py:SalesOrderOnline.unlink": "unlink is checked; sudo sees "
+    "whether an order was signed, which keeps it",
+    "addons/sales/models/order_send.py:SalesOrderSend.action_open_online": "write is checked when "
+    "the link is made; sudo reads the language of the customer",
+    "addons/sales/models/order_send.py:SalesSend.action_send": "write on the order is checked "
+    "first; sudo reads the languages of those it goes to",
+    "addons/sales/models/order_send.py:SalesSend.default_get": "read on the order is checked "
+    "first; sudo reads the language of the customer",
+    "addons/sales/models/signature.py:SalesSignature.write": "sudo sees whether the signature is "
+    "sealed, which refuses every change; the rest is checked as always",
+    "addons/sales/models/version.py:SalesOrderVersion.action_restore": "write on the order is "
+    "checked first; sudo reads what the version kept, and which of its taxes still exist",
     "addons/catalog/models/attribute.py:CatalogAttributeValue.unlink": "unlink is checked first; "
     "names one product that uses the value",
     "addons/catalog/models/document.py:CatalogDocumentMixin.create": "the document was just "

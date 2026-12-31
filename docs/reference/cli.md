@@ -86,6 +86,7 @@ The files of attachments, in a folder or in a bucket (the option `file_store`).
 | `modora module install <modules…> [--with-demo]` | Install modules and the modules they depend on. |
 | `modora module upgrade [modules…] [--dry-run]` | Upgrade modules (default: all installed): migrations, schema, data. `--dry-run` only shows what would run, be created and be deleted. |
 | `modora module uninstall <modules…> [--yes]` | Uninstall modules and every module depending on them; their data is deleted. |
+| `modora module off <modules…>`, `modora module on <modules…>` | Switch [connections](../guide/modules.md#connections) off and on; what they made stays. |
 | `modora module list [--installed]` | Available and installed modules with their versions. |
 
 ### `modora shell`

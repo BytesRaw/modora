@@ -54,6 +54,21 @@ const room = async (page: Page) => {
   await page.goto(`/web/discuss/${id}`);
   await expect(page.getByText("I will take care of the leaflets.", { exact: true })).toBeVisible();
 };
+/** What a customer who reads Arabic gets. */
+const quotationOnline = async (page: Page) => {
+  const find = async (model: string, domain: unknown[]) => (await rpc(page.request, model, "search", [domain, 0, 1]))[0] as number | undefined;
+  let id = await find("sales.order", [["customer_reference", "=", "S-ARABIC"]]);
+  if (!id) {
+    const lang = await find("sys.lang", [["code", "=", "ar_SA"]]);
+    const [customer] = await rpc(page.request, "contact.contact", "create", [[{ name: "ليلى", lang_id: lang }]]);
+    const lines = [["create", 0, { product_id: await find("catalog.product", [["code", "=", "DESK-01"]]) }], ["create", 0, { product_id: await find("catalog.product", [["code", "=", "LAMP-01"]]), optional: true }]];
+    [id] = await rpc(page.request, "sales.order", "create", [[{ name: "S-ARABIC", customer_reference: "S-ARABIC", date: "2026-06-15", valid_until: "2099-01-31", contact_id: customer, line_ids: lines }]]);
+    await rpc(page.request, "sales.order", "action_mark_sent", [], [id!]);
+  }
+  const { url } = await rpc(page.request, "sales.order", "action_open_online", [], [id!]);
+  await page.goto(`/link/${url.split("/link/")[1]}`);
+  await expect(page.getByRole("button", { name: "وقّع واطلب" })).toBeVisible();
+};
 const chatTimes = (page: Page) => [page.locator(".md-talk-day"), page.locator(".md-talk time"), page.locator(".md-room time")];
 
 const SCREENS: Screen[] = [
@@ -128,6 +143,7 @@ const SCREENS: Screen[] = [
   { name: "phone-list", phone: true, open: contactList },
   { name: "phone-form", phone: true, open: contactForm, mask: dates },
   { name: "phone-discuss", phone: true, open: room, mask: chatTimes },
+  { name: "phone-quotation-online", phone: true, open: quotationOnline },
 ];
 
 test.beforeAll(async ({ playwright, baseURL, browserName }) => {

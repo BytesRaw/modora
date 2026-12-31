@@ -1013,9 +1013,12 @@ class ClientMethods:
         limit: int | None = None,
         offset: int = 0,
         lanes: bool = False,
+        count: bool = True,
     ) -> dict[str, Any]:
         """``{"groups": [...], "length": n}``: :meth:`read_group` with Many2one groups as
         ``{"id", "display_name"}`` (and ``"place"``, their order, for a field with lanes) and a ``"__domain"`` that selects each group's records.
+        ``length`` counts the groups past the ``limit`` too, which reads them all once more;
+        with ``count=False`` it counts those returned.
         With ``lanes`` (a board), the groups follow the ``lanes`` of the first field, those
         without records included with a count of 0."""
         domain = list(domain or [])
@@ -1048,7 +1051,7 @@ class ClientMethods:
             for spec in groupby:
                 conditions += _group_conditions(spec, group[spec])
             group["__domain"] = conditions
-        if limit is not None and (len(groups) == limit or offset):
+        if count and limit is not None and (len(groups) == limit or offset):
             length = len(self.read_group(domain, groupby, ["__count"]))
         else:
             length = offset + len(groups)

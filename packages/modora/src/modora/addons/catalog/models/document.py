@@ -26,6 +26,7 @@ from modora import _
 from modora.exceptions import UserError
 from modora.orm import Command, api, fields, models
 from modora.tools import amounts
+from modora.tools.formatting import format_amount
 
 from .pricelist import PriceRequest
 
@@ -67,32 +68,34 @@ class CatalogDocumentMixin(models.AbstractModel):
     total = fields.Monetary(compute="_compute_totals", store=True)
     tax_summary = fields.Char(string="Which taxes", compute="_compute_tax_summary")
 
-    @api.depends(_through("line_ids", "untaxed", "total"))
+    @api.depends(_through("line_ids", "untaxed", "total", "counts"))
     def _compute_totals(self) -> None:
         for document in self:
-            lines = document.line_ids
+            lines = document.line_ids.filtered("counts")
             document.untaxed = amounts.add(lines.mapped("untaxed"))
             document.total = amounts.add(lines.mapped("total"))
             document.tax_amount = amounts.add([document.total, -document.untaxed])
 
-    @api.depends(_through("line_ids", "total", "tax_ids"))
+    @api.depends(_through("line_ids", "total", "tax_ids", "counts"))
     def _compute_tax_summary(self) -> None:
         for document in self:
             found = document._taxes().taxes if document.currency_id else {}
             taxes = self.env["catalog.tax"].sudo().browse(list(found))
             document.tax_summary = ", ".join(
-                f"{tax.label or tax.name}: {document.currency_id.format(found[tax.id])}"
+                f"{tax.label or tax.name}: "
+                f"{format_amount(found[tax.id], document.currency_id.sudo(), self.env.lang)}"
                 for tax in taxes
             )
 
     @api.private
-    def _taxes(self) -> amounts.Taxes:
-        """What the document comes to, tax by tax (:func:`modora.tools.amounts.compute_taxes`)."""
+    def _taxes(self, given: Any = None) -> amounts.Taxes:
+        """What the document comes to, tax by tax (:func:`modora.tools.amounts.compute_taxes`):
+        its lines that count, or the ``given`` ones alone."""
         self.ensure_one()
         currency = self.currency_id.sudo()
         exact: dict[tuple[int, ...], tuple[amounts.Tax, ...]] = {}
         lines = []
-        for line in self.line_ids:
+        for line in self.line_ids.filtered("counts") if given is None else given:
             key = tuple(line.tax_ids.ids)
             if key not in exact:
                 exact[key] = line.tax_ids._exact(currency, self.date)
@@ -253,6 +256,9 @@ class CatalogLineMixin(models.AbstractModel):
     tax_rule_id = fields.Many2one("catalog.tax.rule", string="Tax rule", readonly=True,
                                   ondelete="set null")  # fmt: skip
     price_note = fields.Char(string="Why this price", compute="_compute_price_note")
+    counts = fields.Boolean(string="In the total", compute="_compute_counts")
+    allowed_option_ids = fields.Many2many("catalog.attribute.value",
+                                          compute="_compute_allowed_option_ids")  # fmt: skip
     untaxed = fields.Monetary(string="Without taxes", compute="_compute_amounts", store=True)
     tax_amount = fields.Monetary(string="Tax", compute="_compute_amounts", store=True)
     total = fields.Monetary(compute="_compute_amounts", store=True)
@@ -270,18 +276,31 @@ class CatalogLineMixin(models.AbstractModel):
         for line in self:
             line.currency_id = line._document().currency_id
 
+    def _compute_counts(self) -> None:
+        """Whether a line adds to the total of its document. Documents with other lines, such
+        as headings and options nobody has chosen, say here which ones do."""
+        for line in self:
+            line.counts = True
+
+    @api.depends("product_id")
+    def _compute_allowed_option_ids(self) -> None:
+        for line in self:
+            line.allowed_option_ids = line.product_id.sudo().mapped("attribute_ids.value_ids")
+
     @api.depends(_through(
         "_document_field", "currency_id", "date", "line_ids.price", "line_ids.quantity",
-        "line_ids.discount", "line_ids.tax_ids",
+        "line_ids.discount", "line_ids.tax_ids", "line_ids.counts",
     ))  # fmt: skip
     def _compute_amounts(self) -> None:
         """A tax is rounded for the document and shared out over its lines, so the lines of a
-        document are computed together."""
+        document are computed together, and those outside the total each alone."""
         for document in self._document():
-            found = document._taxes()
-            for line, taxed in zip(document.line_ids, found.lines, strict=True):
-                line.untaxed, line.total = taxed.untaxed, taxed.total
-                line.tax_amount = amounts.add(taxed.taxes.values())
+            counted = document.line_ids.filtered("counts")
+            for lines in (counted, *(document.line_ids - counted)):
+                found = document._taxes(lines)
+                for line, taxed in zip(lines, found.lines, strict=True):
+                    line.untaxed, line.total = taxed.untaxed, taxed.total
+                    line.tax_amount = amounts.add(taxed.taxes.values())
         for line in self.filtered(lambda line: not line._document()):
             line.untaxed = line.tax_amount = line.total = 0.0
 

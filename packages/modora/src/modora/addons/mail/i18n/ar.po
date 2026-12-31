@@ -143,6 +143,10 @@ msgstr "النص"
 msgid "Business hours"
 msgstr "ساعات عمل"
 
+#: view:mail.link_list
+msgid "By"
+msgstr "بواسطة"
+
 #: field:auth.user.notify_by
 msgid "By email"
 msgstr "بالبريد الإلكتروني"
@@ -432,10 +436,18 @@ msgstr "الحقل"
 msgid "Files in the data folder"
 msgstr "ملفات في مجلد البيانات"
 
+#: field:mail.link.first_opened
+msgid "First opened"
+msgstr "أول فتح"
+
 #: model:mail.activity.kind,name:mail.kind_follow_up
 #: model:mail.activity.kind,summary:mail.kind_follow_up
 msgid "Follow up"
 msgstr "متابعة"
+
+#: field:mail.link.contact_id
+msgid "For"
+msgstr "لـ"
 
 #: field:mail.inbox.author_id field:mail.template.email_from
 msgid "From"
@@ -501,6 +513,10 @@ msgstr "نطاق البريد الوارد"
 msgid "Internal note"
 msgstr "ملاحظة داخلية"
 
+#: code:models/link.py
+msgid "It may have expired or been withdrawn. Ask whoever sent it to you for a new one."
+msgstr "ربما انتهت صلاحيته أو سُحب. اطلب رابطًا جديدًا ممن أرسله إليك."
+
 #: field:mail.activity.kind_id field:mail.inbox.kind
 msgid "Kind"
 msgstr "النوع"
@@ -509,9 +525,17 @@ msgstr "النوع"
 msgid "Kinds of notifications the user's devices are not told of."
 msgstr "أنواع التنبيهات التي لا تُبلَّغ بها أجهزة المستخدم."
 
+#: field:contact.contact.lang_id field:mail.link.lang
+msgid "Language"
+msgstr "اللغة"
+
 #: field:auth.user.digest_date
 msgid "Last digest"
 msgstr "آخر ملخص"
+
+#: field:mail.link.last_opened
+msgid "Last opened"
+msgstr "آخر فتح"
 
 #: field:mail.device.last_sent
 msgid "Last sent"
@@ -520,6 +544,10 @@ msgstr "آخر إرسال"
 #: view:mail.contact_search_mail
 msgid "Late activities"
 msgstr "الأنشطة المتأخرة"
+
+#: view:mail.link_list
+msgid "Made"
+msgstr "أُنشئ في"
 
 #: field:mail.template.recipient_field
 msgid "Many2one or x2many field of the record holding the contacts to email, e.g. customer_id."
@@ -572,8 +600,8 @@ msgid "Missing or invalid signature"
 msgstr "التوقيع ناقص أو غير صالح"
 
 #: field:mail.activity.res_model field:mail.cadence.model field:mail.follower.res_model
-#: field:mail.inbox.res_model field:mail.message.change.res_model field:mail.message.res_model
-#: field:mail.route.model field:mail.template.model
+#: field:mail.inbox.res_model field:mail.link.res_model field:mail.message.change.res_model
+#: field:mail.message.res_model field:mail.route.model field:mail.template.model
 msgid "Model"
 msgstr "النموذج"
 
@@ -669,6 +697,10 @@ msgstr "تصل الإشعارات إلى هذا الجهاز."
 msgid "Of the next activity: late, for today or planned."
 msgstr "للنشاط التالي: متأخر أو لليوم أو مخطط له."
 
+#: field:contact.contact.lang_id
+msgid "Of what is sent to them: emails, documents and private links. Empty: that of whoever sends it."
+msgstr "لغة ما يُرسل إليهم: الرسائل والمستندات والروابط الخاصة. فارغ: لغة المرسِل."
+
 #: field:mail.activity.kind.next_kind_id
 msgid "Offered as the next activity once one is done."
 msgstr "يُعرض كنشاط تالٍ عند إتمام نشاط."
@@ -725,6 +757,10 @@ msgstr "من فقط"
 msgid "Only who added a file, or an administrator, can delete it."
 msgstr "لا يحق حذف الملف إلا لمن أضافه أو للمسؤول."
 
+#: field:mail.link.open_count
+msgid "Opened (times)"
+msgstr "مرات الفتح"
+
 #: field:mail.message.email_state view:mail.message_search view:mail.settings_form_mail
 msgid "Outgoing"
 msgstr "الصادر"
@@ -741,6 +777,10 @@ msgstr "المالك"
 msgid "P256dh"
 msgstr "P256dh"
 
+#: field:mail.link.pending
+msgid "Pending"
+msgstr "قيد الانتظار"
+
 #: field:contact.contact.activity_state field:mail.activity.state field:mail.thread.activity_state
 msgid "Planned"
 msgstr "مخطط له"
@@ -748,6 +788,11 @@ msgstr "مخطط له"
 #: code:models/thread.py
 msgid "Post a comment or a note."
 msgstr "انشر تعليقًا أو ملاحظة."
+
+#: field:mail.link.mixin.link_count model:sys.action,name:mail.action_links
+#: model:sys.menu,name:mail.menu_links
+msgid "Private links"
+msgstr "الروابط الخاصة"
 
 #: field:auth.user.quiet_from
 msgid "Quiet from"
@@ -774,9 +819,13 @@ msgid "Recipients"
 msgstr "المستلمون"
 
 #: field:mail.activity.res_id field:mail.follower.res_id field:mail.inbox.res_id
-#: field:mail.message.change.res_id field:mail.message.res_id
+#: field:mail.link.record_name field:mail.message.change.res_id field:mail.message.res_id
 msgid "Record"
 msgstr "السجل"
+
+#: field:mail.link.res_id
+msgid "Record id"
+msgstr "معرّف السجل"
 
 #: field:mail.inbox.record_name field:mail.message.record_name
 msgid "Record name"
@@ -890,6 +939,10 @@ msgstr "أُرسل"
 msgid "Sent to {address} at {when}. If it does not arrive, look in the spam folder."
 msgstr "أُرسلت إلى {address} في {when}. إن لم تصل، فابحث في مجلد الرسائل غير المرغوبة."
 
+#: field:mail.link.message_id
+msgid "Sent with"
+msgstr "أُرسل مع"
+
 #: field:mail.activity.kind.sequence field:mail.cadence.step.sequence
 msgid "Sequence"
 msgstr "التسلسل"
@@ -978,9 +1031,22 @@ msgstr "يحتاج نقل البريد إلى ملفات إلى data_dir."
 msgid "The key that signs POST /mail/inbound requests."
 msgstr "المفتاح الذي يوقّع طلبات POST /mail/inbound."
 
+#: view:mail.link_list
+msgid "The link stops working at once. Withdraw it?"
+msgstr "يتوقف الرابط عن العمل فورًا. هل تسحبه؟"
+
 #: field:sys.settings.mail_reply_alias
 msgid "The mailbox part of reply addresses (default 'reply')."
 msgstr "جزء صندوق البريد في عناوين الرد (الافتراضي 'reply')."
+
+#: code:models/link.py
+#, python-brace-format
+msgid "The private link for {name} was opened."
+msgstr "فُتح الرابط الخاص بـ {name}."
+
+#: code:models/link.py
+msgid "The private link was opened."
+msgstr "فُتح الرابط الخاص."
 
 #: field:auth.user.quiet_to
 msgid "The same hour as the beginning: no quiet hours."
@@ -1013,6 +1079,10 @@ msgstr "جهات الاتصال هذه تخص مستخدمين ({names}): أزل
 msgid "This browser's subscription cannot be used: {exc}."
 msgstr "لا يمكن استخدام اشتراك هذا المتصفح: {exc}."
 
+#: code:models/link.py
+msgid "This cannot be done."
+msgstr "لا يمكن فعل ذلك."
+
 #: code:models/device.py
 msgid "This device is not on your list any more."
 msgstr "لم يعد هذا الجهاز في قائمتك."
@@ -1024,6 +1094,10 @@ msgstr "لم يعد هذا الملف موجودًا."
 #: code:models/attachment.py code:models/thread.py
 msgid "This file was sent by email and stays with its message."
 msgstr "أُرسل هذا الملف بالبريد ويبقى مع رسالته."
+
+#: code:models/link.py
+msgid "This link does not work"
+msgstr "هذا الرابط لا يعمل"
 
 #: code:models/thread.py
 msgid "This message is no longer here."
@@ -1045,6 +1119,10 @@ msgstr "للإرسال"
 #: field:contact.contact.activity_state field:mail.activity.state field:mail.thread.activity_state
 msgid "Today"
 msgstr "اليوم"
+
+#: field:mail.link.token_hash
+msgid "Token hash"
+msgstr "بصمة الرمز"
 
 #: field:mail.message.change.field_type
 msgid "Type"
@@ -1115,6 +1193,26 @@ msgstr "من بدأ سلسلة المتابعة"
 #: field:mail.cadence.step.assignee_field
 msgid "With 'A user field of the record': the field, e.g. user_id."
 msgstr "مع «حقل مستخدم في السجل»: الحقل، مثل user_id."
+
+#: view:mail.link_list
+msgid "Withdraw"
+msgstr "سحب"
+
+#: field:mail.link.withdrawn
+msgid "Withdrawn on"
+msgstr "سُحب في"
+
+#: view:mail.link_search
+msgid "Working"
+msgstr "تعمل"
+
+#: field:mail.link.works
+msgid "Works"
+msgstr "يعمل"
+
+#: field:mail.link.expires
+msgid "Works until"
+msgstr "يعمل حتى"
 
 #: code:models/automation.py
 msgid "Write the message to post."

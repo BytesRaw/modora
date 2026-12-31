@@ -10,6 +10,7 @@ import { attrsOf, type FieldProps, formatValue, type LineParent, normalize, type
 import { type Column, KanbanIcon, ListIcon, RecordCards, RecordTable, SegmentedControl, Skeleton, useMedia, useToast } from "@modora/ui";
 import { type ComponentType, type SyntheticEvent, useEffect, useMemo, useRef, useState } from "react";
 import { bothSpecs, fieldNodes, linesAtOnce, lineViews, readSpec, type Spec, unsavedValues, writeValues } from "./arch";
+import { chosenColumns, ColumnChooser, useColumnChoice } from "./columns";
 import { CardLayout } from "./kanban";
 import { type LineAnswer, LineDialog } from "./line";
 import { changedRow, editedNames, sameLine } from "./line-record";
@@ -275,6 +276,7 @@ export function LinesField(props: FieldProps) {
   const toast = useToast();
   // how the user looks at these lines, in every record
   const [chosen, choose] = useUserSetting<string | null>(`lines.${record.model}.${name}`, null); // not shown
+  const [choice, chooseColumns] = useColumnChoice(`${record.model}.${name}`, null);
   const phone = useMedia("(max-width: 600px)");
   const columnsFrom = subviews.list ?? views[0];
   const form = useMemo(() => subviews.form ?? (columnsFrom ? formOfColumns(columnsFrom) : NO_FORM), [subviews.form, columnsFrom]);
@@ -319,7 +321,10 @@ export function LinesField(props: FieldProps) {
     const node = { ...textNode, attrs: { ...textNode.attrs, ...(texts.headings?.includes(kind) ? { widget: "char" } : {}), placeholder: labels[kind] ?? kind } };
     return { heading: texts.headings?.includes(kind) ?? false, content: <LineCell node={node} row={row} lines={lines} field={props} editable={editable} /> };
   };
-  const columns = fieldNodes(view).filter((one) => lines.fields[one.attrs.name] && one.attrs.widget !== "handle" && !evalFlag(one.attrs.column_invisible, record.scope));
+  const allColumns = fieldNodes(view).filter((one) => lines.fields[one.attrs.name] && one.attrs.widget !== "handle" && !evalFlag(one.attrs.column_invisible, record.scope));
+  // a list that names optional columns lets everybody choose theirs
+  const choosable = view.tag === "list" && allColumns.some((column) => column.attrs.optional);
+  const columns = choosable ? chosenColumns(allColumns, choice) : allColumns;
   const buttons = view.tag === "list" ? rowButtons(view) : [];
   const buttonsOf = (row: Row) => <RowButtons nodes={buttons} scope={lines.scope(row)} {...lineButton(row, lines, props)} />;
   const buttonColumn: Column<Row> = { key: "__buttons", header: <span className="md-visually-hidden">{t("Actions")}</span>, align: "end", cell: buttonsOf };
@@ -369,7 +374,7 @@ export function LinesField(props: FieldProps) {
   };
   return (
     <div data-field={name}>
-      {paged || (views.length > 1 && !phone) ? (
+      {paged || ((views.length > 1 || choosable) && !phone) ? (
         <div className="md-lines-tools">
           {paged ? <Pager offset={lines.page.offset} limit={lines.page.limit} length={lines.count} onChange={lines.goTo} /> : null}
           {views.length > 1 && !phone ? (
@@ -381,6 +386,7 @@ export function LinesField(props: FieldProps) {
               onChange={(tag) => choose(tag === views[0].tag ? null : tag)}
             />
           ) : null}
+          {choosable && !phone ? <ColumnChooser columns={allColumns} fields={lines.fields} choice={choice} onChange={chooseColumns} /> : null}
         </div>
       ) : null}
       {lines.error ? (

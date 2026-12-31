@@ -46,6 +46,7 @@ LIMITS: dict[str, tuple[int, timedelta]] = {
     "confirm": (5, timedelta(minutes=15)),
     "reset": (5, timedelta(hours=1)),
     "form": (20, timedelta(hours=1)),  # a public form, sent from one address
+    "link": (30, timedelta(hours=1)),  # what is sent through a private link
 }
 """Failures allowed per kind of key within a window before the key is locked."""
 MAX_LOCK = timedelta(hours=1)
@@ -377,3 +378,17 @@ class AuthPasskey(models.Model):
     def _view_list(self) -> Any:
         return ui.list(ui.field("name"), ui.field("user_id"), ui.field("create_date"),
                        ui.field("last_used"), create=False)  # fmt: skip
+
+
+def database_suffix() -> str:
+    """``?db=`` when a visitor's browser would not be sent to this database by itself."""
+    from urllib.parse import quote
+
+    from modora.http import request
+
+    try:
+        if request.server.databases.default == request.db:
+            return ""
+        return f"?db={quote(request.db or '', safe='')}"
+    except (RuntimeError, LookupError, AttributeError):
+        return ""

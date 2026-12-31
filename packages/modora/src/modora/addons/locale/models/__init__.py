@@ -3,6 +3,7 @@ from .country import Country, CountryState
 from .currency import Currency, CurrencyRate
 from .lang import Lang
 from .org_company import Company
+from .org_target import OrgTargetMixin, OrgTargetMonthMixin
 from .settings import SysSettingsLocale
 
 __all__ = [
@@ -12,5 +13,7 @@ __all__ = [
     "Currency",
     "CurrencyRate",
     "Lang",
+    "OrgTargetMixin",
+    "OrgTargetMonthMixin",
     "SysSettingsLocale",
 ]

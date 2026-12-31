@@ -14,6 +14,7 @@ RECORDS = [
            path="activity-kinds"),
     action("action_cadences", "Cadences", "mail.cadence", path="cadences"),
     action("action_routes", "Email routes", "mail.route", path="email-routes"),
+    action("action_links", "Private links", "mail.link", views=("list",), path="private-links"),
     menu("menu_email", "Email", parent="base.menu_technical", sequence=85),
     menu("menu_messages", "Messages", parent="menu_email", action="action_messages", sequence=10),
     menu("menu_templates", "Templates", parent="menu_email", action="action_templates",
@@ -25,4 +26,5 @@ RECORDS = [
     menu("menu_cadences", "Cadences", parent="menu_email", action="action_cadences",
          sequence=50),
     menu("menu_routes", "Routes", parent="menu_email", action="action_routes", sequence=60),
+    menu("menu_links", "Private links", parent="menu_email", action="action_links", sequence=70),
 ]  # fmt: skip

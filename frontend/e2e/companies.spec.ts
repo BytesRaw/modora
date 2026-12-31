@@ -107,7 +107,7 @@ test("the bar keeps the title of the page readable on small laptops and tablets"
     expect(await title.evaluate((node) => node.scrollWidth - node.clientWidth), `at ${width} px`).toBe(0);
   }
   // the buttons of the search stay inside it, however long the filters in it are
-  await page.goto("/web/orders?view=list");
+  await page.goto("/web/shop-orders?view=list");
   await expect(page.locator("tr.md-record").first()).toBeVisible();
   const filters = page.getByRole("button", { name: "Filters and grouping" });
   for (const width of [1440, 1280, 1024, 900]) {

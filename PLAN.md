@@ -6,11 +6,11 @@
 
 ## Now
 
-0.3.0 is released (2026-12-28). **P25** to **P27**, the first phases of 0.4.0, are done; **P28** is next.
+0.3.0 is released (2026-12-28). **P25** to **P28**, the first phases of 0.4.0, are done; **P29** is next.
 
 | Release | Theme | Phases | Status |
 |---|---|---|---|
-| **0.4.0** | Sell and buy | P25 Platform · P26 Fields without code · P27 Catalogue · P28 Sales · P29 Purchasing · P30 Release | P25 to P27 done, P28 next |
+| **0.4.0** | Sell and buy | P25 Platform · P26 Fields without code · P27 Catalogue · P28 Sales · P29 Purchasing · P30 Release | P25 to P28 done, P29 next |
 | **0.5.0** | Money | P31 Ledger · P32 Invoices and payments · P33 Reports and closing · P34 Countries and connections · P35 Release | |
 | **0.6.0** | Goods and the counter | P36 Inventory · P37 Connections of stock · P38 Point of sale · P39 Release | |
 | **0.7.0** | Online | P40 Portal · P41 Website · P42 Online shop · P43 Release | |
@@ -64,11 +64,11 @@ Custom fields had six types, only on contacts and deals, and computed nothing. D
 - [x] **P27.4 Prices.** Price lists by customer, quantity, period and currency; discounts; the price of a line says which rule gave it. *Done when:* 1,000 lines are priced with a constant number of queries.
 
 ### P28: Sales
-- [ ] **P28.1 Quotations and orders.** Lines with sections, notes and optional items, templates, expiry, versions, cancelling, copying. Works alone: what was delivered and invoiced is ticked by hand until the joining modules do it. *Done when:* a quotation becomes a confirmed order in three clicks.
-- [ ] **P28.2 To the customer.** A printed layout per company, email, and a private link where the customer reads, asks, signs or declines without an account. *Done when:* a link expires, can be withdrawn, shows nothing else, and the signed document is kept unchanged.
-- [ ] **P28.3 Overview.** Orders by product, customer, person and time; margins; targets of teams. *Done when:* the dashboard opens within 1 s with a million order lines.
-- [ ] **P28.4 From the CRM.** `crm_sales`: quotations made from a deal give its value and win it. It replaces `crm_shop`, which is removed. *Done when:* the tests of `crm_shop` pass on it.
-- [ ] **P28.5 Connections in Settings.** The page and the way modules declare a join (see above). *Done when:* `crm_sales` is switched on, off and on again without losing data.
+- [x] **P28.1 Quotations and orders.** Lines with sections, notes and optional items, templates, expiry, versions, cancelling, copying. Works alone: what was delivered and invoiced is ticked by hand until the joining modules do it. *Done when:* a quotation becomes a confirmed order in three clicks.
+- [x] **P28.2 To the customer.** A printed layout per company, email, and a private link where the customer reads, asks, signs or declines without an account. *Done when:* a link expires, can be withdrawn, shows nothing else, and the signed document is kept unchanged.
+- [x] **P28.3 Overview.** Orders by product, customer, person and time; margins; targets of teams. *Done when:* the dashboard opens within 1 s with a million order lines.
+- [x] **P28.4 From the CRM.** `crm_sales`: quotations made from a deal give its value and win it. It replaces `crm_shop`, which is removed. *Done when:* the tests of `crm_shop` pass on it.
+- [x] **P28.5 Connections in Settings.** The page and the way modules declare a join (see above). *Done when:* `crm_sales` is switched on, off and on again without losing data.
 
 ### P29: Purchasing
 - [ ] **P29.1 Requests and orders.** Ask several suppliers, compare their answers, order; prices and delivery times per supplier are remembered. *Done when:* three answers side by side become one order or two.

@@ -29,7 +29,7 @@ async function openContact(page: Page, name: string): Promise<() => Promise<void
   const [customer] = await rpc(page.request, "contact.contact", "search", [[], 0, 1]);
   const created = await rpc(page.request, "shop.order", "create", [{ customer_id: customer, note: name }]);
   const id: number = Array.isArray(created) ? created[0] : created;
-  await page.goto(`/web/orders/${id}`);
+  await page.goto(`/web/shop-orders/${id}`);
   await expect(page.getByRole("toolbar", { name: "Write" })).toBeVisible();
   return async () => {
     await rpc(page.request, "shop.order", "unlink", [], [id]);

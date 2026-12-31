@@ -125,7 +125,7 @@ def format_field(record: BaseModel, name: str) -> str:
         return format_amount(value, currency or None, lang)
     if kind == "float":
         digits = getattr(field, "digits", None)
-        return format_number(value, digits[1] if digits else None, lang)
+        return format_number(value, _decimals(value, digits[1]) if digits else None, lang)
     if kind == "integer":
         return format_number(int(value), None, lang)
     if kind == "date":
@@ -135,6 +135,13 @@ def format_field(record: BaseModel, name: str) -> str:
     if kind in ("binary", "json"):
         return ""
     return str(value)
+
+
+def _decimals(value: float, most: int) -> int:
+    """How many decimals a number with up to ``most`` of them shows: two (as the screens do),
+    or as many as it has."""
+    text = f"{value:.{most}f}".rstrip("0")
+    return max(min(most, 2), len(text.partition(".")[2]))
 
 
 def _is_empty(value: Any) -> bool:

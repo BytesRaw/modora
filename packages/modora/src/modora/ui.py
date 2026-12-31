@@ -208,7 +208,8 @@ def pivot(*children: Node, **attrs: Any) -> Node:
         )
 
     Attributes: ``string``, ``default_order`` (a measure, ``"amount_total desc"``: how the
-    rows are sorted by their totals).
+    rows are sorted by their totals), ``limit`` (in a dashboard's tile: only so many rows, the
+    first in ``default_order``; the database leaves out the others).
     """
     return Node("pivot", attrs, children)
 

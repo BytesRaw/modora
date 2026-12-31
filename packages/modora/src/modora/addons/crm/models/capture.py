@@ -20,6 +20,7 @@ from typing import Any
 import sqlalchemy as sa
 
 from modora import _, ui, view
+from modora.addons.base.models.auth_account import database_suffix
 from modora.addons.base.models.sys_privacy import scrub
 from modora.addons.contact.models.checks import normalize_phone
 from modora.exceptions import UserError, ValidationError
@@ -120,7 +121,7 @@ class CrmCaptureForm(models.Model):
 
     @api.depends("token")
     def _compute_url(self) -> None:
-        base, suffix = self.env.user._base_url(), _database_suffix()
+        base, suffix = self.env.user._base_url(), database_suffix()
         for form in self:
             address = f"{base}/crm/form/{form.token}"
             form.url = f"{address}{suffix}"
@@ -592,17 +593,3 @@ def _as_html(row: Mapping[str, Any]) -> str:
         lines = (f"<li>{escape(q)}: {escape(a)}</li>" for q, a in row["answers"].items())
         parts.append(f"<ul>{''.join(lines)}</ul>")
     return "".join(parts)
-
-
-def _database_suffix() -> str:
-    """``?db=`` when a visitor's browser would not be sent to this database by itself."""
-    from urllib.parse import quote
-
-    from modora.http import request
-
-    try:
-        if request.server.databases.default == request.db:
-            return ""
-        return f"?db={quote(request.db or '', safe='')}"
-    except (RuntimeError, LookupError, AttributeError):
-        return ""

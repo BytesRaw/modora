@@ -38,9 +38,9 @@ test("related-record buttons open the records of the form's record", async ({ pa
   try {
     await page.goto(`/web/contacts/${company}`);
     const related = page.getByRole("group", { name: "Related records" });
-    // the contact module's button, and the shop's, added through view inheritance
+    // the contact module's button, and those of the shop and of Sales, added through view inheritance
     await expect(related.getByRole("button", { name: /2\s*Contacts/ })).toBeVisible();
-    await expect(related.getByRole("button", { name: /0\s*Orders/ })).toBeVisible();
+    await expect(related.getByRole("button", { name: /0\s*Orders/ })).toHaveCount(2);
 
     await related.getByRole("button", { name: /Contacts/ }).click();
     await expect(page).toHaveURL(new RegExp(`/web/contacts/${company}/company-contacts`));

@@ -93,8 +93,8 @@ moves on.
 
 ## Building on it
 
-A module extends the CRM like any other model. `tests/addons/crm_shop` in the repository is a complete
-example: it makes shop orders from deals.
+A module extends the CRM like any other model. The built-in `crm_sales` is a complete example: it
+makes quotations from deals.
 
 **What a deal is worth** is the sum of `_amounts()`. Change it, and name what it depends on:
 

@@ -104,7 +104,7 @@ test("open groups and the view are kept through an action opened from a record",
 });
 
 test("a custom filter and custom groups, saved as a favourite", async ({ page }) => {
-  await page.goto("/web/orders?view=list");
+  await page.goto("/web/shop-orders?view=list");
   await expect(rows(page).first()).toBeVisible();
   const all = await rows(page).count();
 

@@ -37,7 +37,7 @@ test("Ora answers about the open order and applies an approved change", async ({
   const script = [
     { tool: "read_record", arguments: { model: "shop.order", id: orderId, fields: ["state", "note"] } },
     { tool: "update_records", arguments: { model: "shop.order", ids: [orderId], values: { note: "Rush delivery" } } },
-    `Done: [${orderName}](/web/orders/${orderId}) is now marked **Rush delivery**.`,
+    `Done: [${orderName}](/web/shop-orders/${orderId}) is now marked **Rush delivery**.`,
   ];
   const [providerId] = await rpc(request, "ai.provider", "create", [[{ name: "Ora script", kind: "fake", fake_script: script }]]);
   const [llmId] = await rpc(request, "ai.llm", "create", [
@@ -48,7 +48,7 @@ test("Ora answers about the open order and applies an approved change", async ({
 
   // the order is open; Ora sees it (from 1240 px the panel is a column beside the stage)
   await page.setViewportSize({ width: 1240, height: 860 });
-  await page.goto(`/web/orders/${orderId}`);
+  await page.goto(`/web/shop-orders/${orderId}`);
   await expect(page.locator(".md-form-title")).toHaveText(orderName);
   await page.getByRole("button", { name: "Ask Ora" }).click();
   const panel = page.getByRole("complementary", { name: "Ora" });
@@ -80,7 +80,7 @@ test("Ora answers about the open order and applies an approved change", async ({
   // the chat is in the history; the panel stays open on other screens
   await panel.getByRole("button", { name: "Chat history" }).click();
   await expect(panel.getByRole("button", { name: /This one is urgent/ })).toBeVisible();
-  await page.goto("/web/orders");
+  await page.goto("/web/shop-orders");
   await expect(page.getByRole("complementary", { name: "Ora" })).toBeVisible();
   await expect(page.getByRole("complementary", { name: "Ora" }).getByText("Sees: Orders")).toBeVisible();
   // Ctrl+J closes it

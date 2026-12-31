@@ -38,7 +38,7 @@ def test_targets_are_shared_out_over_months(env, people):
                                        "date_start": date(2027, 5, 20), "amount": 1000})  # fmt: skip
     assert target.date_start == date(2027, 4, 1)
     assert [(m.date.month, m.amount) for m in target.month_ids] == [
-        (4, 333.33), (5, 333.33), (6, 333.34)]  # fmt: skip
+        (4, 333.34), (5, 333.33), (6, 333.33)]  # fmt: skip
     target.write({"period": "year", "amount": 1200})
     assert target.date_start == date(2027, 1, 1)
     assert target.month_ids.mapped("amount") == [100] * 12

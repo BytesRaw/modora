@@ -674,6 +674,8 @@ class Registry(Mapping[str, type[BaseModel]]):
                     continue
                 if isinstance(field.compute, str):
                     computed[(cls._name, field.compute)].append(field)
+                if cls._abstract:  # it has no records: those of its users are computed
+                    continue
                 for path in field.depends:
                     chain = self._resolve_path(cls, path, field)
                     for index, dependency in enumerate(chain):

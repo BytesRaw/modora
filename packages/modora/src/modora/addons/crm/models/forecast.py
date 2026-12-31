@@ -14,16 +14,14 @@ from typing import Any
 
 import sqlalchemy as sa
 
-from modora import _, ui, view
+from modora import ui, view
+from modora.addons.locale.models.org_target import add_months, period_start
 from modora.db.functions import date_trunc
-from modora.exceptions import ValidationError
 from modora.orm import api, fields, models
 from modora.tools.timezones import to_local, zone
 
 from .stage import FORECAST, SEEN_BY
 
-PERIODS = [("month", "Month"), ("quarter", "Quarter"), ("year", "Year")]
-MONTHS = {"month": 1, "quarter": 3, "year": 12}
 WEEK = 6
 """Days after which a snapshot is the one to compare with: those of Mondays are a week old, or
 up to twelve days, whatever the day."""
@@ -31,87 +29,11 @@ up to twelve days, whatever the day."""
 
 class CrmTarget(models.Model):
     _name = "crm.target"
+    _inherit = "org.target.mixin"
     _description = "Target"
     _custom_fields = True
-    _order = "date_start desc, team_id, user_id, id"
 
-    user_id = fields.Many2one("auth.user", string="Salesperson", ondelete="cascade", index=True,
-                              help="Empty: the target is the whole team's.")  # fmt: skip
-    team_id = fields.Many2one("org.team", string="Team", ondelete="cascade", index=True)
-    company_id = fields.Many2one("org.company", string="Company", required=True, index=True,
-                                 default=lambda self: self.env.company.id,
-                                 ondelete="cascade")  # fmt: skip
-    company_currency_id = fields.Many2one(related="company_id.currency_id")
-    period = fields.Selection(PERIODS, default="month", required=True)
-    date_start = fields.Date(string="From", required=True,
-                             default=lambda self: _start(fields.Date.today(self), "month"),
-                             help="A day of the period.")  # fmt: skip
-    amount = fields.Monetary(string="Target", currency_field="company_currency_id", required=True)
     month_ids = fields.One2many("crm.target.month", "target_id", string="Months", readonly=True)
-
-    _whose = models.Constraint("user_id IS NOT NULL OR team_id IS NOT NULL",
-                               "A target is somebody's or a team's.")  # fmt: skip
-    _amount_positive = models.Constraint("amount >= 0", "A target cannot be negative.")
-
-    def _compute_display_name(self) -> None:
-        for target in self:
-            who = target.user_id.name or target.team_id.name
-            target.display_name = f"{who}: {target.date_start or ''}"
-
-    def create(self, vals_list: Any) -> Any:
-        rows = [dict(row) for row in ([vals_list] if isinstance(vals_list, dict) else vals_list)]
-        targets = super().create(rows)
-        targets._spread()
-        return targets
-
-    def write(self, vals: Any) -> bool:
-        result = super().write(vals)
-        self._spread()
-        return result
-
-    @api.private
-    def _spread(self) -> None:
-        """Share each target out over the months of its period."""
-        months = self.env["crm.target.month"].sudo()
-        months.search([("target_id", "in", self.ids)]).unlink()
-        rows = []
-        for target in self:
-            start, count = _start(target.date_start, target.period), MONTHS[target.period]
-            if target.date_start != start:
-                super(CrmTarget, target).write({"date_start": start})
-            share = round(target.amount / count, 2)
-            for i in range(count):
-                rest = target.amount - share * (count - 1)
-                rows.append({
-                    "target_id": target.id, "date": _add_months(start, i),
-                    "amount": round(rest, 2) if i == count - 1 else share,
-                    "user_id": target.user_id.id, "team_id": target.team_id.id,
-                    "company_id": target.company_id.id,
-                })  # fmt: skip
-        months.create(rows)
-        self._check_twice(rows)
-
-    @api.private
-    def _check_twice(self, rows: list[dict[str, Any]]) -> None:
-        """A month of somebody has one target: a year's and its months' would be counted twice."""
-        if not rows:
-            return
-        found = self.env["crm.target.month"].sudo().search(
-            [("date", "in", sorted({row["date"] for row in rows})),
-             ("company_id", "in", list({row["company_id"] for row in rows}))]
-        )  # fmt: skip
-        seen: dict[tuple[Any, ...], Any] = {}
-        mine = set(self.ids)
-        for month in found:
-            whose = month.user_id.id or None
-            # a person has one target in all, a team one of its own
-            key = (month.company_id.id, whose, None if whose else month.team_id.id, month.date)
-            other = seen.setdefault(key, month.target_id)
-            if other != month.target_id and mine & {other.id, month.target_id.id}:
-                raise ValidationError(_(
-                    "%s has another target for %s.", month.user_id.name or month.team_id.name,
-                    f"{month.date:%Y-%m}",
-                ))  # fmt: skip
 
     @view(id="target_list", type="list")
     def _view_list(self) -> Any:
@@ -140,21 +62,13 @@ class CrmTarget(models.Model):
 
 
 class CrmTargetMonth(models.Model):
-    """What a target asks of each month, written by the target."""
-
     _name = "crm.target.month"
+    _inherit = "org.target.month.mixin"
     _description = "Month of a target"
     _custom_fields = True
-    _order = "date, id"
-    _log_access = False
 
     target_id = fields.Many2one("crm.target", string="Target", required=True, ondelete="cascade",
                                 index=True)  # fmt: skip
-    date = fields.Date(string="Month", required=True, index=True)
-    amount = fields.Float(digits=(16, 2))
-    user_id = fields.Many2one("auth.user", string="Salesperson", ondelete="cascade")
-    team_id = fields.Many2one("org.team", string="Team", ondelete="cascade")
-    company_id = fields.Many2one("org.company", string="Company", ondelete="cascade")
 
 
 class CrmForecastSnapshot(models.Model):
@@ -195,7 +109,7 @@ class CrmForecastSnapshot(models.Model):
             month, *groups, sa.func.count(), sa.func.sum(deal.c.value),
             sa.func.sum(deal.c.weighted_value),
         ).where(
-            deal.c.forecast_date >= _add_months(_start(today, "quarter"), -3),
+            deal.c.forecast_date >= add_months(period_start(today, "quarter"), -3),
             deal.c.active.is_(True),
         ).group_by(month, *groups)  # fmt: skip
         self.env.cr.execute(sa.delete(table).where(table.c.date == today))
@@ -268,14 +182,14 @@ class CrmForecast(models.QueryModel):
                                 search="_search_is_current")  # fmt: skip
 
     def _compute_is_current(self) -> None:
-        start = _start(fields.Date.today(self), "quarter")
+        start = period_start(fields.Date.today(self), "quarter")
         for row in self:
             row.is_current = bool(row.date and row.date >= start)
 
     def _search_is_current(self, operator: str, value: Any) -> list[Any]:
         if operator != "=" or not value:
             raise ValueError("is_current: only = True is supported")
-        return [("date", ">=", _start(fields.Date.today(self), "quarter"))]
+        return [("date", ">=", period_start(fields.Date.today(self), "quarter"))]
 
     @classmethod
     def _query(cls, tables: Any) -> Any:
@@ -363,15 +277,3 @@ class CrmForecast(models.QueryModel):
 
 ZERO = sa.cast(sa.literal_column("0"), sa.Float)
 PARTS = ("deals", "targets", "last week")
-
-
-def _start(day: date, period: str) -> date:
-    """The first day of the month, quarter or year of ``day``."""
-    month = {"month": day.month, "quarter": (day.month - 1) // 3 * 3 + 1, "year": 1}[period]
-    return date(day.year, month, 1)
-
-
-def _add_months(day: date, count: int) -> date:
-    """The first day of the month ``count`` months after that of ``day``."""
-    months = day.year * 12 + day.month - 1 + count
-    return date(months // 12, months % 12 + 1, 1)

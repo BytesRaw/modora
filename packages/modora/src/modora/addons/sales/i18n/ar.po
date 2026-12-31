@@ -1,0 +1,1101 @@
+# Translations of the sales module (ar).
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: sales VERSION\n"
+"Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
+"Language: ar\n"
+"Plural-Forms: nplurals=6; plural=(n == 0 ? 0 : n == 1 ? 1 : n == 2 ? 2 : n % 100 >= 3 && n % 100 "
+"<= 10 ? 3 : n % 100 >= 11 && n % 100 <= 99 ? 4 : 5);\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Generated-By: Babel 2.19.0\n"
+
+#: view:sales.settings_form_sales
+msgid "#1F3A5F"
+msgstr "#1F3A5F"
+
+#: field:sales.template.valid_days
+msgid "0: as in the settings."
+msgstr "0: كما في الإعدادات."
+
+#: field:org.company.sales_valid_days field:sys.settings.sales_valid_days
+msgid "0: without an end."
+msgstr "0: بلا نهاية."
+
+#: field:sales.target.date_start
+msgid "A day of the period."
+msgstr "يوم من الفترة."
+
+#: code:models/order_online.py
+msgid "A new version of this quotation is being prepared. You will hear from us."
+msgstr "يجري إعداد إصدار جديد من عرض السعر هذا. سنتواصل معك."
+
+#: code:models/signature.py
+msgid "A signature is not deleted."
+msgstr "لا يُحذف توقيع."
+
+#: code:models/signature.py
+msgid "A signature stays as it was given."
+msgstr "يبقى التوقيع كما أُعطي."
+
+#: code:models/version.py
+msgid "A version stays as it was."
+msgstr "يبقى الإصدار كما كان."
+
+#: field:sales.template.active
+msgid "Active"
+msgstr "مفعّل"
+
+#: field:sales.order.activity_user_ids
+msgid "Activities of"
+msgstr "أنشطة"
+
+#: field:sales.order.activity_state
+msgid "Activity state"
+msgstr "حالة النشاط"
+
+#: view:sales.order_form
+msgid "Add the lines of the template"
+msgstr "أضف سطور القالب"
+
+#: field:sales.signature.ip
+msgid "Address"
+msgstr "العنوان"
+
+#: field:sales.order.delivery_state field:sales.order.invoice_state
+msgid "All"
+msgstr "الكل"
+
+#: view:sales.order_form
+msgid "All is delivered"
+msgstr "سُلّم كل شيء"
+
+#: view:sales.order_form
+msgid "All is invoiced"
+msgstr "فُوتر كل شيء"
+
+#: field:sales.order.line.allowed_option_ids
+msgid "Allowed option"
+msgstr "الخيار المسموح"
+
+#: code:models/order.py code:models/order_online.py field:sales.target.month.amount
+msgid "Amount"
+msgstr "مبلغ"
+
+#: view:sales.template_search
+msgid "Archived"
+msgstr "مؤرشف"
+
+#: field:sys.settings.document_color
+msgid "As #1F3A5F. Empty: dark blue."
+msgstr "مثل #1F3A5F. فارغ: أزرق داكن."
+
+#: field:sales.order.version.document
+msgid "As it was printed"
+msgstr "كما طُبع"
+
+#: field:sys.settings.document_footer
+msgid "At the end of every page: bank, registration, tax number."
+msgstr "في نهاية كل صفحة: البنك والسجل والرقم الضريبي."
+
+#: field:sales.send.with_document
+msgid "Attach the PDF"
+msgstr "إرفاق ملف PDF"
+
+#: code:models/version.py
+#, python-brace-format
+msgid "Back to version {number}."
+msgstr "العودة إلى الإصدار {number}."
+
+#: field:sys.settings.document_layout
+msgid "Band in your colour"
+msgstr "شريط بلونك"
+
+#: field:sales.signature.browser
+msgid "Browser"
+msgstr "المتصفح"
+
+#: code:models/order_online.py
+#, python-brace-format
+msgid "By signing you order what is above for {total}."
+msgstr "بتوقيعك تطلب ما ورد أعلاه بمبلغ {total}."
+
+#: field:sales.order.can_make_template
+msgid "Can make template"
+msgstr "يمكنه إنشاء قالب"
+
+#: view:sales.order_form
+msgid "Cancel"
+msgstr "إلغاء"
+
+#: view:sales.order_form
+msgid "Cancel this order?"
+msgstr "هل تلغي هذا الطلب؟"
+
+#: code:models/order.py
+#, python-brace-format
+msgid "Cancel {order} before you delete it."
+msgstr "ألغِ {order} قبل حذفه."
+
+#: field:sales.order.line.state field:sales.order.state
+msgid "Cancelled"
+msgstr "ملغى"
+
+#: view:sales.order_form
+msgid "Change"
+msgstr "تغيير"
+
+#: field:sales.order.version.user_id
+msgid "Changed by"
+msgstr "غيّره"
+
+#: code:models/order_send.py
+msgid "Choose who gets it."
+msgstr "اختر من يستلمه."
+
+#: field:sys.settings.document_layout
+msgid "Classic: logo and address"
+msgstr "كلاسيكي: الشعار والعنوان"
+
+#: code:models/order_online.py
+msgid "Clear"
+msgstr "مسح"
+
+#: field:sys.settings.document_color
+msgid "Colour"
+msgstr "اللون"
+
+#: field:sales.order.company_id field:sales.order.line.company_id field:sales.performance.company_id
+#: field:sales.target.company_id field:sales.target.month.company_id field:sales.template.company_id
+msgid "Company"
+msgstr "الشركة"
+
+#: field:sales.order.company_currency_id field:sales.order.line.company_currency_id
+msgid "Company currency"
+msgstr "عملة الشركة"
+
+#: model:sys.menu,name:sales.menu_configuration
+msgid "Configuration"
+msgstr "الإعدادات والتهيئة"
+
+#: view:sales.order_form
+msgid "Confirm"
+msgstr "تأكيد"
+
+#: field:sales.order.version.content
+msgid "Content"
+msgstr "المحتوى"
+
+#: field:sales.order.currency_id field:sales.order.line.currency_id
+#: field:sales.order.version.currency_id field:sales.signature.currency_id
+#: field:sales.target.company_currency_id
+msgid "Currency"
+msgstr "العملة"
+
+#: field:sales.order.custom field:sales.order.line.custom field:sales.target.custom
+#: field:sales.template.custom
+msgid "Custom fields"
+msgstr "الحقول المخصصة"
+
+#: field:sales.order.contact_id field:sales.order.line.contact_id
+msgid "Customer"
+msgstr "العميل"
+
+#: view:sales.order_form
+msgid "Customer's page"
+msgstr "صفحة العميل"
+
+#: field:sales.order.customer_reference
+msgid "Customer's reference"
+msgstr "مرجع العميل"
+
+#: view:sales.sales_dashboard
+msgid "Customers"
+msgstr "العملاء"
+
+#: code:models/order_online.py field:sales.order.date
+msgid "Date"
+msgstr "التاريخ"
+
+#: code:models/order_send.py
+#, python-brace-format
+msgid "Dear {name},"
+msgstr "مرحبًا {name}،"
+
+#: code:models/order_online.py
+msgid "Decline"
+msgstr "رفض"
+
+#: code:models/order_online.py
+msgid "Decline the quotation"
+msgstr "رفض عرض السعر"
+
+#: field:sales.order.line.state field:sales.order.state view:sales.order_form view:sales.order_search
+msgid "Declined"
+msgstr "مرفوض"
+
+#: code:models/order_online.py
+msgid "Declined the quotation."
+msgstr "رفض عرض السعر."
+
+#: field:sales.order.delivery_state field:sales.order.line.quantity_delivered
+msgid "Delivered"
+msgstr "سُلّم"
+
+#: field:sales.order.sold_ids view:sales.order_form
+msgid "Delivered and invoiced"
+msgstr "التسليم والفوترة"
+
+#: field:sales.order.delivery_address_id
+msgid "Delivery address"
+msgstr "عنوان التسليم"
+
+#: code:models/order.py
+msgid "Delivery to"
+msgstr "التسليم إلى"
+
+#: code:models/order.py code:models/order_online.py field:sales.order.line.description
+#: field:sales.template.line.description
+msgid "Description"
+msgstr "الوصف"
+
+#: field:sales.order.line.label
+msgid "Description of the line"
+msgstr "وصف السطر"
+
+#: code:models/order.py field:sales.order.line.discount
+msgid "Discount (%)"
+msgstr "الخصم (%)"
+
+#: field:sales.order.version.document_name field:sales.signature.document_name
+msgid "Document name"
+msgstr "اسم المستند"
+
+#: field:sales.order.version_ids
+msgid "Earlier versions"
+msgstr "الإصدارات السابقة"
+
+#: field:org.company.sales_mail_template_id field:sys.settings.sales_mail_template_id
+msgid "Email of quotations"
+msgstr "رسالة عروض الأسعار"
+
+#: field:org.company.sales_mail_template_id field:sys.settings.sales_mail_template_id
+msgid "Empty: a short text in the language of the customer."
+msgstr "فارغ: نص قصير بلغة العميل."
+
+#: field:sales.template.company_id
+msgid "Empty: for all companies."
+msgstr "فارغ: لكل الشركات."
+
+#: field:sales.target.user_id
+msgid "Empty: the target is the whole team's."
+msgstr "فارغ: الهدف للفريق كله."
+
+#: field:sales.template.terms
+msgid "Empty: those of the company."
+msgstr "فارغ: شروط الشركة."
+
+#: field:sales.order.is_expired view:sales.order_search
+msgid "Expired"
+msgstr "منتهٍ"
+
+#: field:sys.settings.document_footer
+msgid "Footer"
+msgstr "التذييل"
+
+#: field:sales.target.date_start
+msgid "From"
+msgstr "من"
+
+#: code:models/order_send.py
+#, python-brace-format
+msgid "Here is our quotation {name} for {total}."
+msgstr "إليك عرض السعر {name} بمبلغ {total}."
+
+#: field:sales.order.delivery_state field:sales.order.invoice_state
+msgid "In part"
+msgstr "جزئيًا"
+
+#: field:sales.order.line.counts
+msgid "In the total"
+msgstr "ضمن الإجمالي"
+
+#: field:sales.order.intro field:sales.template.intro
+msgid "Introduction"
+msgstr "المقدمة"
+
+#: field:sales.order.billing_address_id
+msgid "Invoice address"
+msgstr "عنوان الفاتورة"
+
+#: field:sales.order.invoice_state field:sales.order.line.quantity_invoiced
+msgid "Invoiced"
+msgstr "فُوتر"
+
+#: code:models/order_send.py
+#, python-brace-format
+msgid "It is valid until {day}."
+msgstr "وهو صالح حتى {day}."
+
+#: field:sales.order.delivery_address_id
+msgid "Its country decides the taxes."
+msgstr "تحدد دولته الضرائب."
+
+#: view:sales.order_form
+msgid "Its lines come in when the quotation is saved."
+msgstr "تُضاف سطوره عند حفظ عرض السعر."
+
+#: field:sales.order.line.kind field:sales.template.line.kind
+msgid "Kind of line"
+msgstr "نوع السطر"
+
+#: code:models/order_send.py
+msgid "Kind regards,"
+msgstr "مع أطيب التحيات،"
+
+#: view:sales.order_search
+msgid "Late activities"
+msgstr "الأنشطة المتأخرة"
+
+#: code:models/order.py
+#, python-brace-format
+msgid "Like {order}"
+msgstr "مثل {order}"
+
+#: view:sales.order_line_form
+msgid "Line"
+msgstr "سطر"
+
+#: field:sales.order.line_ids field:sales.template.line_ids view:sales.order_form
+#: view:sales.template_form
+msgid "Lines"
+msgstr "السطور"
+
+#: field:sales.signature.contact_id
+msgid "Link of"
+msgstr "رابط"
+
+#: view:sales.order_version_list
+msgid "Make a new draft of this version?"
+msgstr "هل تُنشئ مسودة جديدة من هذا الإصدار؟"
+
+#: view:sales.order_form
+msgid "Make a new version? The one there is stays under “Versions”."
+msgstr "هل تُنشئ إصدارًا جديدًا؟ يبقى الحالي ضمن «الإصدارات»."
+
+#: field:sales.order.line.margin field:sales.order.margin
+msgid "Margin"
+msgstr "الهامش"
+
+#: field:sales.order.margin_rate
+msgid "Margin (%)"
+msgstr "الهامش (%)"
+
+#: field:sales.order.company_margin field:sales.order.line.company_margin
+msgid "Margin in company currency"
+msgstr "الهامش بعملة الشركة"
+
+#: view:sales.sales_dashboard
+msgid "Margin this month"
+msgstr "هامش هذا الشهر"
+
+#: view:sales.order_form
+msgid "Mark as sent"
+msgstr "تحديد كمُرسل"
+
+#: code:models/order_send.py
+msgid "Mark it as sent first: a customer sees no drafts."
+msgstr "حدّده كمُرسل أولًا: لا يرى العميل المسودات."
+
+#: field:sales.send.body
+msgid "Message"
+msgstr "الرسالة"
+
+#: view:sales.order_line_search view:sales.order_search view:sales.performance_search
+msgid "Mine"
+msgstr "طلباتي"
+
+#: field:sales.performance.date field:sales.target.month.date field:sales.target.period
+msgid "Month"
+msgstr "شهر"
+
+#: field:sales.target.month_ids view:sales.target_form
+msgid "Months"
+msgstr "أشهر"
+
+#: view:sales.order_search
+msgid "My team"
+msgstr "فريقي"
+
+#: field:sales.template.name
+msgid "Name"
+msgstr "الاسم"
+
+#: field:sales.order.activity_date
+msgid "Next activity"
+msgstr "النشاط التالي"
+
+#: field:sales.order.line.kind field:sales.template.line.kind
+msgid "Note"
+msgstr "ملاحظة"
+
+#: field:sales.order.delivery_state field:sales.order.invoice_state
+msgid "Nothing"
+msgstr "لا شيء"
+
+#: code:models/order_line.py
+msgid "Nothing is delivered or invoiced less than zero times."
+msgstr "لا يُسلّم شيء ولا يُفوتر أقل من صفر مرة."
+
+#: field:sales.order.name
+msgid "Number"
+msgstr "رقم"
+
+#: field:sales.order.line.sold
+msgid "Of a confirmed order, and in its total."
+msgstr "من طلب مؤكد، وضمن إجماليه."
+
+#: field:sales.order.line.option_ids
+msgid "Of a product with variants."
+msgstr "لمنتج له متغيرات."
+
+#: field:sys.settings.document_layout
+msgid "Of quotations, invoices and other printed documents."
+msgstr "لعروض الأسعار والفواتير والمستندات المطبوعة الأخرى."
+
+#: field:sales.order.activity_state
+msgid "Of the next activity: late, for today or planned."
+msgstr "للنشاط التالي: متأخر أو لليوم أو مخطط له."
+
+#: field:sales.performance.target
+msgid "Of the salespeople."
+msgstr "لمندوبي المبيعات."
+
+#: field:sales.signature.checksum
+msgid "Of the signed document."
+msgstr "للمستند الموقّع."
+
+#: field:sales.order.line.optional
+msgid "Offered beside the rest: in the total once the customer takes it."
+msgstr "معروض إلى جانب الباقي: يدخل في الإجمالي متى أخذه العميل."
+
+#: code:models/order.py
+msgid "Only confirmed orders are delivered and invoiced."
+msgstr "لا يُسلّم ولا يُفوتر إلا الطلب المؤكد."
+
+#: code:models/order_online.py
+msgid "Open as PDF"
+msgstr "فتح كملف PDF"
+
+#: view:sales.sales_dashboard
+msgid "Open quotations"
+msgstr "عروض الأسعار المفتوحة"
+
+#: field:sales.order.line.optional field:sales.template.line.optional
+msgid "Optional"
+msgstr "اختياري"
+
+#: code:models/order.py code:models/order_online.py
+msgid "Optional items"
+msgstr "عناصر اختيارية"
+
+#: field:sales.order.line.option_ids
+msgid "Options"
+msgstr "الخيارات"
+
+#: field:sales.order.line.order_id field:sales.order.line.state field:sales.order.state
+#: field:sales.order.version.order_id field:sales.send.order_id field:sales.signature.order_id
+msgid "Order"
+msgstr "الطلب"
+
+#: code:models/order.py
+#, python-brace-format
+msgid "Order {name}"
+msgstr "الطلب {name}"
+
+#: code:models/order_online.py field:sales.order.date_confirmed field:sales.order.line.date
+msgid "Ordered on"
+msgstr "تاريخ الطلب"
+
+#: model:sys.action,name:sales.action_contact_orders model:sys.action,name:sales.action_orders
+#: model:sys.menu,name:sales.menu_orders view:sales.contact_form_sales view:sales.order_search
+msgid "Orders"
+msgstr "الطلبات"
+
+#: view:sales.sales_dashboard
+msgid "Orders this month"
+msgstr "طلبات هذا الشهر"
+
+#: view:sales.order_form
+msgid "Other"
+msgstr "أخرى"
+
+#: field:sales.order.activity_state
+msgid "Overdue"
+msgstr "متأخر"
+
+#: model:sys.action,name:sales.action_dashboard model:sys.menu,name:sales.menu_dashboard
+msgid "Overview"
+msgstr "نظرة عامة"
+
+#: field:sales.target.period
+msgid "Period"
+msgstr "الفترة"
+
+#: field:sys.settings.document_layout
+msgid "Plain: for paper with a letterhead"
+msgstr "بسيط: لورق عليه ترويسة"
+
+#: field:sales.order.activity_state
+msgid "Planned"
+msgstr "مخطط له"
+
+#: code:models/order.py code:models/order_online.py
+msgid "Price"
+msgstr "السعر"
+
+#: field:sales.order.pricelist_id
+msgid "Price list"
+msgstr "قائمة الأسعار"
+
+#: field:sales.order.line.price_rule_id
+msgid "Price rule"
+msgstr "قاعدة السعر"
+
+#: field:sales.order.line.price_manual
+msgid "Price typed by hand"
+msgstr "سعر مكتوب يدويًا"
+
+#: field:sales.order.intro
+msgid "Printed above the lines."
+msgstr "يُطبع فوق السطور."
+
+#: field:org.company.sales_terms field:sys.settings.sales_terms
+msgid "Printed at the end."
+msgstr "يُطبع في النهاية."
+
+#: field:sys.settings.document_layout
+msgid "Printed layout"
+msgstr "تخطيط الطباعة"
+
+#: field:sales.send.with_link
+msgid "Private link"
+msgstr "الرابط الخاص"
+
+#: field:sales.order.link_count model:sys.action,name:sales.action_order_links view:sales.order_form
+msgid "Private links"
+msgstr "الروابط الخاصة"
+
+#: field:sales.order.line.kind field:sales.order.line.product_id field:sales.template.line.kind
+#: field:sales.template.line.product_id view:sales.order_search
+msgid "Product"
+msgstr "المنتج"
+
+#: view:sales.sales_dashboard
+msgid "Products"
+msgstr "المنتجات"
+
+#: model:sys.action,name:sales.action_lines model:sys.menu,name:sales.menu_lines
+msgid "Products sold"
+msgstr "المنتجات المباعة"
+
+#: view:sales.order_version_list
+msgid "Put back"
+msgstr "استعادة"
+
+#: code:models/order.py code:models/order_online.py field:sales.order.line.quantity
+#: field:sales.template.line.quantity
+msgid "Quantity"
+msgstr "الكمية"
+
+#: field:sales.target.period
+msgid "Quarter"
+msgstr "ربع سنة"
+
+#: code:models/order_online.py
+msgid "Questions?"
+msgstr "هل لديك أسئلة؟"
+
+#: field:sales.order.line.state field:sales.order.state
+msgid "Quotation"
+msgstr "عرض سعر"
+
+#: model:sys.action,name:sales.report_order
+msgid "Quotation or order"
+msgstr "عرض سعر أو طلب"
+
+#: code:models/order.py
+#, python-brace-format
+msgid "Quotation {name}"
+msgstr "عرض السعر {name}"
+
+#: model:sys.action,name:sales.action_quotations model:sys.menu,name:sales.menu_quotations
+#: view:sales.order_search
+msgid "Quotations"
+msgstr "عروض الأسعار"
+
+#: field:org.company.sales_valid_days field:sys.settings.sales_valid_days
+msgid "Quotations are valid for (days)"
+msgstr "مدة صلاحية عروض الأسعار (أيام)"
+
+#: view:sales.sales_dashboard
+msgid "Quotations that wait"
+msgstr "عروض أسعار بانتظار الرد"
+
+#: code:models/order_send.py
+msgid "Read it online"
+msgstr "اقرأه عبر الإنترنت"
+
+#: model:sys.menu,name:sales.menu_reports
+msgid "Reports"
+msgstr "التقارير"
+
+#: field:sales.order.line.revenue field:sales.order.revenue
+msgid "Revenue"
+msgstr "الإيراد"
+
+#: field:sales.signature.checksum
+msgid "SHA-256"
+msgstr "SHA-256"
+
+#: model:sys.menu,name:sales.menu_sales view:sales.settings_form_sales
+msgid "Sales"
+msgstr "المبيعات"
+
+#: model:sys.action,name:sales.action_performance model:sys.menu,name:sales.menu_performance
+#: view:sales.sales_dashboard
+msgid "Sales and targets"
+msgstr "المبيعات والأهداف"
+
+#: view:sales.sales_dashboard
+msgid "Salespeople"
+msgstr "مندوبو المبيعات"
+
+#: field:sales.order.line.user_id field:sales.order.user_id field:sales.performance.user_id
+#: field:sales.target.month.user_id field:sales.target.user_id
+msgid "Salesperson"
+msgstr "مندوب المبيعات"
+
+#: view:sales.order_form
+msgid "Save as template"
+msgstr "حفظ كقالب"
+
+#: code:models/order_send.py
+msgid "Say until when the link works."
+msgstr "حدّد إلى متى يعمل الرابط."
+
+#: field:sales.order.line.kind field:sales.template.line.kind
+msgid "Section"
+msgstr "قسم"
+
+#: code:models/order_online.py model:sys.action,name:sales.action_send view:sales.order_form
+#: view:sales.send_form
+msgid "Send"
+msgstr "إرسال"
+
+#: code:models/order_send.py
+#, python-brace-format
+msgid "Send {order}"
+msgstr "إرسال {order}"
+
+#: field:sales.order.line.state field:sales.order.state
+msgid "Sent"
+msgstr "أُرسل"
+
+#: field:sales.order.line.sequence field:sales.template.line.sequence field:sales.template.sequence
+msgid "Sequence"
+msgstr "التسلسل"
+
+#: code:models/order_online.py
+msgid "Sign"
+msgstr "التوقيع"
+
+#: code:models/order_online.py
+msgid "Sign and order"
+msgstr "وقّع واطلب"
+
+#: field:sales.signature.drawing
+msgid "Signature"
+msgstr "التوقيع"
+
+#: field:sales.order.signature_ids view:sales.order_form
+msgid "Signatures"
+msgstr "التوقيعات"
+
+#: field:sales.order.is_signed
+msgid "Signed"
+msgstr "موقّع"
+
+#: field:sales.signature.name
+msgid "Signed by"
+msgstr "وقّعه"
+
+#: code:models/order_online.py
+#, python-brace-format
+msgid "Signed by {name} on {date}"
+msgstr "وقّعه {name} في {date}"
+
+#: field:sales.signature.document
+msgid "Signed document"
+msgstr "المستند الموقّع"
+
+#: field:sales.signature.date
+msgid "Signed on"
+msgstr "تاريخ التوقيع"
+
+#: code:models/order_online.py
+#, python-brace-format
+msgid "Signed online from {address} with a private link."
+msgstr "وُقّع عبر الإنترنت من {address} برابط خاص."
+
+#: code:models/order_online.py
+#, python-brace-format
+msgid "Signed the quotation as {name}."
+msgstr "وقّع عرض السعر باسم {name}."
+
+#: field:sales.order.line.sold field:sales.performance.revenue view:sales.order_line_search
+msgid "Sold"
+msgstr "المُباع"
+
+#: view:sales.sales_dashboard
+msgid "Sold by month"
+msgstr "المبيعات حسب الشهر"
+
+#: view:sales.sales_dashboard
+msgid "Sold this month"
+msgstr "مبيعات هذا الشهر"
+
+#: code:models/order.py
+#, python-brace-format
+msgid "Something of {order} is delivered or invoiced already."
+msgstr "سُلّم شيء من {order} أو فُوتر بالفعل."
+
+#: field:sales.order.line.state field:sales.order.state
+msgid "Status"
+msgstr "الحالة"
+
+#: field:sales.send.subject
+msgid "Subject"
+msgstr "الموضوع"
+
+#: field:sales.order.line.chosen
+msgid "Taken"
+msgstr "مأخوذ"
+
+#: field:sales.performance.target field:sales.target.amount field:sales.target.month.target_id
+msgid "Target"
+msgstr "الهدف"
+
+#: model:sys.action,name:sales.action_targets model:sys.menu,name:sales.menu_targets
+msgid "Targets"
+msgstr "الأهداف"
+
+#: field:sales.order.line.tax_amount
+msgid "Tax"
+msgstr "الضريبة"
+
+#: field:sales.order.line.tax_rule_id
+msgid "Tax rule"
+msgstr "قاعدة ضريبية"
+
+#: code:models/order_online.py field:sales.order.line.tax_ids field:sales.order.tax_amount
+msgid "Taxes"
+msgstr "الضرائب"
+
+#: field:sales.order.line.team_id field:sales.order.team_id field:sales.performance.team_id
+#: field:sales.target.month.team_id field:sales.target.team_id
+msgid "Team"
+msgstr "الفريق"
+
+#: field:sales.performance.team_target
+msgid "Team target"
+msgstr "هدف الفريق"
+
+#: model:sys.menu,name:sales.menu_teams
+msgid "Teams"
+msgstr "الفرق"
+
+#: field:sales.order.template_id field:sales.template.line.template_id
+msgid "Template"
+msgstr "القالب"
+
+#: model:sys.action,name:sales.action_templates model:sys.menu,name:sales.menu_templates
+msgid "Templates"
+msgstr "القوالب"
+
+#: field:sales.order.terms field:sales.template.terms
+msgid "Terms"
+msgstr "الشروط"
+
+#: field:org.company.sales_terms field:sys.settings.sales_terms
+msgid "Terms of quotations"
+msgstr "شروط عروض الأسعار"
+
+#: view:sales.order_form view:sales.template_form
+msgid "Texts"
+msgstr "النصوص"
+
+#: code:models/order_online.py
+msgid "Thank you for telling us."
+msgstr "شكرًا لإخبارنا."
+
+#: code:models/order_send.py
+#, python-brace-format
+msgid "Thank you for your order {name} of {total}."
+msgstr "شكرًا لطلبك {name} بمبلغ {total}."
+
+#: code:models/order_online.py
+msgid "Thank you for your order."
+msgstr "شكرًا لطلبك."
+
+#: code:models/order_online.py
+msgid "Thank you for your order. This is what you signed."
+msgstr "شكرًا لطلبك. هذا ما وقّعته."
+
+#: code:models/order_online.py
+msgid "Thank you. We have your message and will answer you soon."
+msgstr "شكرًا لك. وصلتنا رسالتك وسنرد عليك قريبًا."
+
+#: code:models/order_online.py
+msgid "The customer"
+msgstr "العميل"
+
+#: field:sales.order.valid_until
+msgid "The customer can sign until the end of this day."
+msgstr "يمكن للعميل التوقيع حتى نهاية هذا اليوم."
+
+#: field:sales.order.is_signed
+msgid "The customer signed this version online."
+msgstr "وقّع العميل هذا الإصدار عبر الإنترنت."
+
+#: field:sales.order.line.chosen
+msgid "The customer takes this optional item."
+msgstr "يأخذ العميل هذا العنصر الاختياري."
+
+#: field:sales.send.link_until
+msgid "The link works until"
+msgstr "يعمل الرابط حتى"
+
+#: field:sales.order.customer_reference
+msgid "The number of their own order."
+msgstr "رقم طلبه لديه."
+
+#: code:models/order_online.py
+msgid "The signature could not be read. Draw it again, or leave it out."
+msgstr "تعذّرت قراءة التوقيع. ارسمه مرة أخرى أو اتركه."
+
+#: code:models/order.py
+msgid "The status, the version and the day of an order follow from its buttons."
+msgstr "حالة الطلب وإصداره وتاريخه تتبع أزراره."
+
+#: code:models/order_online.py
+msgid "The total is up to date."
+msgstr "الإجمالي محدّث."
+
+#: field:sales.send.with_link
+msgid "They read it online, ask, sign or decline there, without an account."
+msgstr "يقرؤونه عبر الإنترنت، ويسألون أو يوقّعون أو يرفضون هناك، دون حساب."
+
+#: code:models/order_online.py
+msgid "This is ordered. Thank you."
+msgstr "تم الطلب. شكرًا لك."
+
+#: code:models/order_online.py
+msgid "This quotation changed in the meantime. Look at it again."
+msgstr "تغيّر عرض السعر في هذه الأثناء. راجعه مرة أخرى."
+
+#: code:models/order_online.py
+msgid "This quotation has expired. Ask us for a new one below."
+msgstr "انتهت صلاحية عرض السعر هذا. اطلب منا عرضًا جديدًا أدناه."
+
+#: code:models/order_online.py
+msgid "This quotation was withdrawn."
+msgstr "سُحب عرض السعر هذا."
+
+#: code:models/signature.py
+msgid "This version is signed already."
+msgstr "هذا الإصدار موقّع بالفعل."
+
+#: code:models/order_online.py
+msgid "Tick what you would like as well."
+msgstr "ضع علامة على ما تريده أيضًا."
+
+#: field:sales.send.contact_ids
+msgid "To"
+msgstr "إلى"
+
+#: view:sales.order_search
+msgid "To deliver"
+msgstr "للتسليم"
+
+#: view:sales.order_search
+msgid "To invoice"
+msgstr "للفوترة"
+
+#: field:sales.order.activity_state
+msgid "Today"
+msgstr "اليوم"
+
+#: code:models/order_online.py field:sales.order.line.total field:sales.order.total
+#: field:sales.order.version.total field:sales.signature.total
+msgid "Total"
+msgstr "الإجمالي"
+
+#: code:models/order.py field:sales.order.line.unit_id field:sales.template.line.unit_id
+msgid "Unit"
+msgstr "الوحدة"
+
+#: field:sales.order.line.cost
+msgid "Unit cost"
+msgstr "تكلفة الوحدة"
+
+#: field:sales.order.line.price
+msgid "Unit price"
+msgstr "سعر الوحدة"
+
+#: field:sales.order.version.date
+msgid "Until"
+msgstr "حتى"
+
+#: code:models/order_online.py
+msgid "Update the total"
+msgstr "تحديث الإجمالي"
+
+#: code:models/order_send.py
+msgid "Use “Change” to make a new version first."
+msgstr "استخدم «تغيير» لإنشاء إصدار جديد أولًا."
+
+#: field:sales.template.valid_days
+msgid "Valid for (days)"
+msgstr "صالح لمدة (أيام)"
+
+#: code:models/order_online.py field:sales.order.valid_until
+msgid "Valid until"
+msgstr "صالح حتى"
+
+#: field:sales.order.custom field:sales.order.line.custom field:sales.target.custom
+#: field:sales.template.custom
+msgid "Values of the custom fields (sys.custom_field)."
+msgstr "قيم الحقول المخصصة (sys.custom_field)."
+
+#: field:sales.order.version field:sales.order.version.version field:sales.signature.version
+msgid "Version"
+msgstr "الإصدار"
+
+#: code:models/version.py
+#, python-brace-format
+msgid "Version {number}"
+msgstr "الإصدار {number}"
+
+#: view:sales.order_form
+msgid "Versions"
+msgstr "الإصدارات"
+
+#: code:models/order_online.py
+msgid "What did not suit you? (optional)"
+msgstr "ما الذي لم يناسبك؟ (اختياري)"
+
+#: field:sales.order.activity_summary
+msgid "What is next"
+msgstr "ما التالي"
+
+#: field:sales.order.line.cost
+msgid "What one costs you, as it was when the line was made."
+msgstr "تكلفة الوحدة عليك، كما كانت عند إنشاء السطر."
+
+#: field:sales.order.tax_summary
+msgid "Which taxes"
+msgstr "أي ضرائب"
+
+#: field:sales.order.activity_user_ids
+msgid "Who has something to do about the record."
+msgstr "من لديه ما يفعله بشأن السجل."
+
+#: field:sales.signature.contact_id
+msgid "Whose private link it was signed with."
+msgstr "الرابط الخاص الذي وُقّع به."
+
+#: field:sales.order.decline_reason
+msgid "Why declined"
+msgstr "سبب الرفض"
+
+#: field:sales.order.line.price_note
+msgid "Why this price"
+msgstr "سبب هذا السعر"
+
+#: code:models/order_online.py field:sales.order.line.untaxed field:sales.order.untaxed
+msgid "Without taxes"
+msgstr "دون الضرائب"
+
+#: field:sales.order.line.revenue field:sales.order.revenue
+msgid "Without taxes, in the company's currency at the rate of the day."
+msgstr "دون الضرائب، بعملة الشركة وبسعر صرف ذلك اليوم."
+
+#: code:models/order_online.py
+msgid "Write your full name to sign."
+msgstr "اكتب اسمك الكامل للتوقيع."
+
+#: code:models/order_online.py
+msgid "Write your question first."
+msgstr "اكتب سؤالك أولًا."
+
+#: field:sales.target.period
+msgid "Year"
+msgstr "سنة"
+
+#: code:models/order_online.py
+msgid "You declined this quotation."
+msgstr "لقد رفضت عرض السعر هذا."
+
+#: code:models/order_online.py
+msgid "Your contact"
+msgstr "جهة الاتصال لديك"
+
+#: code:models/order_online.py
+msgid "Your full name"
+msgstr "اسمك الكامل"
+
+#: code:models/order_online.py
+msgid "Your message"
+msgstr "رسالتك"
+
+#: code:models/order_online.py
+msgid "Your reference"
+msgstr "مرجعك"
+
+#: code:models/order_online.py
+msgid "Your signature (you may leave it out)"
+msgstr "توقيعك (يمكنك تركه)"
+
+#: code:models/order.py
+#, python-brace-format
+msgid "version {number}"
+msgstr "الإصدار {number}"
+
+#: code:models/order_send.py
+#, python-brace-format
+msgid "{name} has no email address."
+msgstr "ليس لدى {name} بريد إلكتروني."
+
+#: code:models/order.py
+#, python-brace-format
+msgid "{order} has no products."
+msgstr "لا توجد منتجات في {order}."
+
+#: code:models/order.py
+#, python-brace-format
+msgid "{order} is not a draft any more. Use “Change” to make a new version of it."
+msgstr "لم يعد {order} مسودة. استخدم «تغيير» لإنشاء إصدار جديد منه."
+
+#: code:models/order_online.py
+#, python-brace-format
+msgid "{order} was signed by the customer and stays."
+msgstr "وقّع العميل {order} ويبقى كما هو."
+
+#: code:models/order.py
+#, python-brace-format
+msgid "{order}: this cannot be done now, its status is “{state}”."
+msgstr "{order}: لا يمكن فعل ذلك الآن، حالته «{state}»."
+

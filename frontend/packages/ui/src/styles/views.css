@@ -930,6 +930,10 @@
 .md-card-title {
   font-weight: 650;
 }
+/* a sentence to read in full, where other values of a card keep to one line */
+.md-card-text .md-readout {
+  white-space: normal;
+}
 .md-card-tags {
   display: flex;
   flex-wrap: wrap;

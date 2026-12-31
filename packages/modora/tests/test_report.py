@@ -193,6 +193,38 @@ def test_components(env):
         r.typst_source(r.table(invoice.line_ids, cols=["nope"]), env)
 
 
+@pytest.mark.parametrize("layout", ["classic", "band", "plain"])
+def test_the_letterhead_of_a_company(env, layout):
+    company = env.company
+    company.write({"name": "Ledger & <Co>", "document_layout": layout, "phone": "+44 20",
+                   "document_color": "#F2C200", "document_footer": "Bank: 12\nLine two"})  # fmt: skip
+    doc = r.document(r.page(r.text("Body"), company=company))
+    assert r.render_pdf(doc, env).startswith(b"%PDF")
+    page = r.render_html(doc, env)
+    assert "Body" in page and "<Co>" not in page
+    shown = layout != "plain"  # the paper has the rest
+    assert ("Ledger &amp; &lt;Co&gt;" in page) is shown
+    assert ("Bank: 12<br>Line two" in page) is shown
+    if layout == "band":
+        assert "background:#F2C200;color:#000000" in page  # black is read on yellow
+
+
+def test_a_text_across_a_table(env):
+    invoice = env["rep.invoice"].create({
+        "name": "INV", "line_ids": [
+            ("create", 0, {"product": "Tools & <more>", "price": 0}),
+            ("create", 0, {"product": "Hammer", "price": 12.5}),
+        ],
+    })  # fmt: skip
+    doc = r.document(r.table(
+        invoice.line_ids, ["product", "quantity", "price"], None,
+        lambda line: None if line.price else r.span(line.product, "12.50", bold=True),
+    ))  # fmt: skip
+    page = r.render_html(doc, env)
+    assert '<td colspan="2"><b>Tools &amp; &lt;more&gt;</b></td>' in page
+    assert r.render_pdf(doc, env).startswith(b"%PDF")
+
+
 def test_right_to_left(env):
     invoice = _invoice(env).with_context(lang="ar_SA")
     env["org.company"].browse(1).write({"email": "office@acme.example", "phone": "+966 11 000"})

@@ -67,7 +67,7 @@ _ATTRS: dict[str, set[str]] = {
     "search": {"string"},
     "kanban": {"string", "default_group_by", "default_order", "quick_create", "create", "limit",
                "progress", "sum", "class", "parent"},
-    "pivot": {"string", "default_order"},
+    "pivot": {"string", "default_order", "limit"},
     "graph": {"string", "type", "stacked", "cumulative"},
     "calendar": {"string", "date_start", "date_stop", "all_day", "color", "mode", "create",
                  "edit", "delete", "quick_create", "limit"},
@@ -260,6 +260,10 @@ class _Validator:
                 raise self.fail(path, f"default_order: {name} is not a measure")
             if direction not in ("", "asc", "desc"):
                 raise self.fail(path, "default_order is a measure, then asc or desc")
+        if node.tag == "pivot" and "limit" in node.attrs:
+            limit = node.attrs["limit"]
+            if type(limit) is not int or limit < 1 or "default_order" not in node.attrs:
+                raise self.fail(path, "limit is a number of rows, with a default_order")
 
     def text_rows(self, node: Node, model: type[BaseModel], path: str) -> None:
         """The rows of a list that hold a text instead of values."""

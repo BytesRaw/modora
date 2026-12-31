@@ -22,11 +22,6 @@ msgstr "%s وأكثر"
 msgid "%s asks for the same thing twice."
 msgstr "يطلب %s الشيء نفسه مرتين."
 
-#: code:models/forecast.py
-#, python-format
-msgid "%s has another target for %s."
-msgstr "لدى %s هدف آخر لـ %s."
-
 #: code:models/pipeline.py
 #, python-format
 msgid "%s has deals: archive it instead."

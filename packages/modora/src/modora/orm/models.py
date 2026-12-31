@@ -536,6 +536,7 @@ class BaseModel(ClientMethods):
         real = [i for i in self._ids if type(i) is int]
         if rule is None or not real:
             return
+        self._flush_rule(rule)
         # under one rule for both, what was read needs no other check
         same = rule == self._access_info("read")[1]
         operation_seen = "read" if same else operation
@@ -561,6 +562,29 @@ class BaseModel(ClientMethods):
                     permitted=sorted(set(real) - permitted)[:10],
                 )
             )
+
+    def _flush_rule(self, rule: Node) -> None:
+        """Write the computed values ``rule`` looks at: records are checked in the database."""
+        transaction = self.env.transaction
+        if not transaction.dirty and not any(transaction.tocompute.values()):
+            return
+        root = transaction.root_env
+        for path in paths_in(rule):
+            model: BaseModel = self
+            for name in path.split("."):
+                field = model._fields.get(name)
+                if field is None:
+                    break
+                owner = root[model._name]
+                # what is being computed right now is not pending
+                waiting = transaction.tocompute.get(field, set())
+                if waiting := waiting - transaction.protected.get(field, set()):
+                    owner._recompute_field(field, waiting)
+                if transaction.dirty.get(field):
+                    owner._flush([field])
+                if not field.comodel_name:
+                    break
+                model = root[field.comodel_name]
 
     def _seen(self, operation: str = "read") -> set[int]:
         """Records of the model that a query of this transaction found under the user's rule
@@ -618,6 +642,7 @@ class BaseModel(ClientMethods):
         if rule is None:
             verified.update(batch)
             return
+        self._flush_rule(rule)
         query = Query(self)
         stmt = query.select(
             [query.table.c.id], And((parse([("id", "in", batch)]), rule)), order=False

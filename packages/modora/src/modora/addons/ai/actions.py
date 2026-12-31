@@ -54,6 +54,7 @@ MAX_ACTION_RECORDS = 500
 OWN_HANDS = frozenset({
     "ai.action", "auth.passkey", "sys.api_key", "sys.session", "sys.script", "sys.script_version",
     "agenda.feed.link", "mail.device", "auth.user.action_totp_reset", "sys.webhook.action_new_secret",
+    "sys.module.action_switch_on", "sys.module.action_switch_off",
 })  # fmt: skip
 _KEPT = "This is left to the user: they do it in the web client themselves."
 

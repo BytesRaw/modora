@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import re
 from collections.abc import Mapping
 from typing import Any
 
@@ -10,6 +11,9 @@ from modora import _, ui, view
 from modora.addons.base.models.sys_access import access_changed
 from modora.exceptions import ValidationError
 from modora.orm import SUPERUSER_ID, Command, api, fields, models
+
+LAYOUTS = [("classic", "Classic: logo and address"), ("band", "Band in your colour"),
+           ("plain", "Plain: for paper with a letterhead")]  # fmt: skip
 
 
 class OrgCompany(models.Model):
@@ -31,6 +35,12 @@ class OrgCompany(models.Model):
     logo = fields.Binary(attachment=True)
     user_ids = fields.Many2many("auth.user", string="Users",
                                 help="Who may work in the company.")  # fmt: skip
+    document_layout = fields.Selection(LAYOUTS, string="Layout", default="classic", required=True,
+                                       help="Of quotations, invoices and other printed "
+                                            "documents.")  # fmt: skip
+    document_color = fields.Char(string="Colour", size=7, help="As #1F3A5F. Empty: dark blue.")
+    document_footer = fields.Text(string="Footer", help="At the end of every page: bank, "
+                                                        "registration, tax number.")  # fmt: skip
     schedule_id = fields.Many2one("org.schedule", string="Working schedule",
                                   help="Working hours for deadlines and service levels.")  # fmt: skip
 
@@ -64,6 +74,14 @@ class OrgCompany(models.Model):
         result = super().unlink()
         access_changed(self.env)
         return result
+
+    @api.constrains("document_color")
+    def _check_document_color(self) -> None:
+        for company in self:
+            color = company.document_color
+            if color and not re.fullmatch(r"#[0-9a-fA-F]{6}", color):
+                raise ValidationError(_("{color} is not a colour. Write it as #1F3A5F.",
+                                        color=color))  # fmt: skip
 
     @api.constrains("parent_id")
     def _check_parent(self) -> None:
@@ -100,6 +118,13 @@ class OrgCompany(models.Model):
                             ui.field("child_ids", ui.list(ui.field("name"), ui.field("email")),
                                      nolabel=True),
                             name="branches"),
+                    ui.page("Documents",
+                            ui.group(
+                                ui.group(ui.field("document_layout"),
+                                         ui.field("document_color", placeholder="#1F3A5F"),
+                                         name="layout"),
+                                ui.group(ui.field("document_footer"), name="footer"),
+                            ), name="documents"),
                     ui.page("Users",
                             ui.group(ui.field("user_ids", widget="many2many_tags"), name="users"),
                             name="users"),

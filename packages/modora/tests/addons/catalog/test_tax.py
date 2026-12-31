@@ -98,6 +98,14 @@ def test_the_first_rule_that_fits_decides(env, taxes, products):
         Rule.create({"name": "Nowhere", "area": "some"})
 
 
+def test_an_archived_rule_decides_nothing(env, taxes, products):
+    rules = env["catalog.tax.rule"]
+    rules.create({"name": "Export", "active": False})
+    # code that looks at archived records too, as the loading of data does
+    choice = rules.with_context(active_test=False)._choose(products[0], "sale")[products[0].id]
+    assert not choice.rule and choice.taxes == products[0].sale_tax_ids
+
+
 def test_a_tax_in_use_is_archived(env, taxes, products):
     with pytest.raises(ValidationError, match="archive the tax instead"):
         taxes.vat.unlink()

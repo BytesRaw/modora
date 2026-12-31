@@ -276,8 +276,7 @@ msgstr "إضافة تجميع…"
 msgid "Add a group…"
 msgstr "إضافة مجموعة…"
 
-#: client/packages/ui/src/record-cards.tsx client/packages/ui/src/table.tsx
-#: client/packages/views/src/lines.tsx
+#: client/packages/ui/src/table.tsx client/packages/views/src/lines.tsx
 msgid "Add a line"
 msgstr "إضافة سطر"
 
@@ -4215,6 +4214,11 @@ msgstr "يُنشأ الحقل فورًا؛ أما مكان ظهوره فيُحف
 #: client/packages/views/src/studio/screen-studio.tsx
 msgid "The filter"
 msgstr "المرشّح"
+
+#: client/packages/views/src/pivot.tsx
+#, python-brace-format
+msgid "The first {count}"
+msgstr "أول {count}"
 
 #: client/packages/ui/src/viewer.tsx
 #, python-brace-format

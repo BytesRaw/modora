@@ -10,8 +10,8 @@ from typing import Any
 from modora import api, fields, models, ui, view
 
 
-class ShopOrderDeal(models.Model):
-    _inherit = "shop.order"
+class SalesOrderDeal(models.Model):
+    _inherit = "sales.order"
 
     deal_id = fields.Many2one("crm.deal", string="Deal", ondelete="set null", index=True)
 
@@ -22,7 +22,7 @@ class ShopOrderDeal(models.Model):
         deal_id = self.env.context.get("default_deal_id")
         if isinstance(deal_id, int) and not isinstance(deal_id, bool):
             deal = self.env["crm.deal"].search([("id", "=", deal_id)])  # none: not theirs to read
-            for name, found in (("customer_id", deal.organization_id or deal.contact_id),
+            for name, found in (("contact_id", deal.organization_id or deal.contact_id),
                                 ("currency_id", deal.currency_id)):  # fmt: skip
                 if name in names and found and f"default_{name}" not in self.env.context:
                     values[name] = found.id
@@ -31,21 +31,21 @@ class ShopOrderDeal(models.Model):
     @api.onchange("deal_id")
     def _onchange_deal(self) -> None:
         """The customer of a deal's order is the deal's."""
-        if self.deal_id and not self.customer_id:
-            self.customer_id = self.deal_id.organization_id or self.deal_id.contact_id
+        if self.deal_id and not self.contact_id:
+            self.contact_id = self.deal_id.organization_id or self.deal_id.contact_id
 
-    def action_confirm(self) -> bool:
+    @api.private
+    def _confirmed(self, who: str) -> None:
         """The customer said yes: the open deals of the orders are won."""
-        result = super().action_confirm()
-        self.sudo().mapped("deal_id")._ordered(self.env.user)
-        return result
+        super()._confirmed(who)
+        self.sudo().mapped("deal_id")._ordered(who)
 
-    @view(id="order_form_deal", inherit_id="shop.order_form")
+    @view(id="order_form_deal", inherit_id="sales.order_form")
     def _view_form_deal(self) -> Any:
         return ui.inherit(ui.after(
-            ui.field("customer_id"), ui.field("deal_id", readonly="state != 'draft'"),
+            ui.field("contact_id"), ui.field("deal_id", readonly="state != 'draft'"),
         ))  # fmt: skip
 
-    @view(id="order_search_deal", inherit_id="shop.order_search")
+    @view(id="order_search_deal", inherit_id="sales.order_search")
     def _view_search_deal(self) -> Any:
-        return ui.inherit(ui.after(ui.field("customer_id"), ui.field("deal_id")))
+        return ui.inherit(ui.after(ui.field("contact_id"), ui.field("deal_id")))

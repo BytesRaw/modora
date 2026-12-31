@@ -127,10 +127,12 @@ export async function loadGroups(
   groupby: string[],
   aggregates: string[],
   context: Record<string, unknown>,
+  /** Only the first of them in this order: the server sorts, and leaves out the rest. */
+  top?: { limit: number; order: string } | null,
 ): Promise<GroupRow[]> {
   const { groups } = await call<{ groups: GroupRow[] }>(model, "read_group_spec", {
     args: [domain, groupby, aggregates],
-    kwargs: { limit: MOST_GROUPS },
+    kwargs: top ? { ...top, count: false } : { limit: MOST_GROUPS },
     context,
     together: true,
   });

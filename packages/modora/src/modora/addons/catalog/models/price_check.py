@@ -6,7 +6,7 @@ from __future__ import annotations
 from typing import Any
 
 from modora import _, ui, view
-from modora.orm import api, fields, models
+from modora.orm import fields, models
 
 
 class CatalogPriceCheck(models.TransientModel):
@@ -68,10 +68,3 @@ class CatalogPriceCheckLine(models.TransientModel):
     check_id = fields.Many2one("catalog.price_check", required=True, ondelete="cascade",
                                index=True)  # fmt: skip
     product_id = fields.Many2one(ondelete="cascade")
-    allowed_option_ids = fields.Many2many("catalog.attribute.value",
-                                          compute="_compute_allowed_option_ids")  # fmt: skip
-
-    @api.depends("product_id")
-    def _compute_allowed_option_ids(self) -> None:
-        for line in self:
-            line.allowed_option_ids = line.product_id.sudo().mapped("attribute_ids.value_ids")

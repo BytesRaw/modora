@@ -46,7 +46,7 @@ def _default_user(model: Any) -> Any:
 
 
 def _default_team(model: Any) -> Any:
-    return model._teams_of([model.env.uid]).get(model.env.uid, False)
+    return model.env["org.team"]._teams_of([model.env.uid]).get(model.env.uid, False)
 
 
 def _default_pipeline(model: Any) -> Any:
@@ -264,24 +264,6 @@ class CrmDeal(models.Model):
         return stages.search([("pipeline_id.active", "=", True)])
 
     # ------------------------------------------------------------ defaults
-    @api.model
-    @api.private
-    def _teams_of(self, user_ids: Any) -> dict[int, int]:
-        """``{user id: team id}``: the first team each user is in, else the first they lead."""
-        users = list(user_ids)
-        if not users:
-            return {}
-        teams = self.env["org.team"].sudo().search(
-            ["|", ("member_ids.user_id", "in", users), ("leader_id", "in", users)]
-        )  # fmt: skip
-        result: dict[int, int] = {}
-        for team in teams:
-            for member in team.member_ids:
-                result.setdefault(member.user_id.id, team.id)
-        for team in teams:
-            result.setdefault(team.leader_id.id, team.id)
-        return {user: result[user] for user in users if user in result}
-
     def default_get(self, fields_list: Any) -> dict[str, Any]:
         """A form of a new deal shows the stage it starts in and what comes with it."""
         names = list(fields_list)
@@ -307,7 +289,7 @@ class CrmDeal(models.Model):
         by_stage = {stage.id: stage for stage in stages}
         others = {vals["user_id"] for vals in vals_list
                   if vals.get("user_id") and "team_id" not in vals}  # fmt: skip
-        teams = self._teams_of(others)
+        teams = self.env["org.team"]._teams_of(others)
         pipelines: dict[int, Any] = {}
         rows = []
         for given in vals_list:
@@ -549,7 +531,8 @@ class CrmDeal(models.Model):
     def _onchange_user(self) -> None:
         """An owner works for their team."""
         if self.user_id and self.pipeline_id.team_id != self.team_id:
-            self.team_id = self._teams_of([self.user_id.id]).get(self.user_id.id) or self.team_id
+            teams = self.env["org.team"]._teams_of([self.user_id.id])
+            self.team_id = teams.get(self.user_id.id) or self.team_id
 
     @api.onchange("pipeline_id")
     def _onchange_pipeline(self) -> None:

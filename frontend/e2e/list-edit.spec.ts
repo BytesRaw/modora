@@ -78,7 +78,7 @@ test("many records change with one write, and run an action together", async ({ 
     [1, 2, 3].map((i) => ({ customer_id: customer, line_ids: [["create", 0, { product: `P${i}`, quantity: i, price: 2 }]] })),
   ]);
   try {
-    await page.goto("/web/orders");
+    await page.goto("/web/shop-orders");
     await page.getByRole("searchbox").fill(mark);
     await page.getByRole("listbox", { name: "Search in" }).getByText("Customer").click();
     await expect(page.locator("tr.md-record")).toHaveCount(3);
@@ -120,7 +120,7 @@ test("many records change with one write, and run an action together", async ({ 
 
 test("the columns a user chose stay chosen", async ({ page }) => {
   await login(page);
-  await page.goto("/web/orders");
+  await page.goto("/web/shop-orders");
   const header = (name: string) => page.locator(".md-list th", { hasText: name });
   await expect(header("Customer")).toBeVisible();
   await expect(header("Lines")).toHaveCount(0);

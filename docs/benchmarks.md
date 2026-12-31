@@ -511,3 +511,24 @@ What it took, against the first version:
   (two letters: from 237 to under 60 ms).
 - **Searches of texts are never prepared statements.** After a few runs of the same statement
   PostgreSQL used one plan for every text, which read the whole table: 350 ms instead of 14.
+
+## Sales (PLAN P28.3)
+
+```bash
+uv run --group bench python tools/bench/run.py --only pgsales --pg-url postgresql://…/modora_bench
+```
+
+250,000 orders with 1,000,000 lines on PostgreSQL 18, measured on 2026-12-31 on the server described above,
+as somebody who sees all orders: every request the overview sends, one after the other.
+
+| Case | Result | Target |
+|---|---:|---:|
+| the overview of Sales | 0.52–0.65 s | 1 s |
+| the first page of orders | 16–18 ms | 100 ms |
+
+What it took, against the first version (5.2 s):
+
+- **What is not about products sums orders, not lines**: a quarter of the rows.
+- **Access rules look at columns of the line itself.** They named the salesperson of the order, and
+  joined it for every line.
+- **A tile asks for the rows it shows**, and does not count the others.

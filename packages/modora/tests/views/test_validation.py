@@ -363,6 +363,16 @@ def test_text_rows_of_a_list(registry: Registry) -> None:
     fails(registry, ui.list(ui.field("name"), text_rows=True), "an object")
 
 
+def test_the_first_rows_of_a_pivot(registry: Registry) -> None:
+    def pivot(**attrs: object) -> ui.Node:
+        measure = ui.field("amount_total", role="measure")
+        return ui.pivot(ui.field("customer_id"), measure, **attrs)
+
+    check(registry, pivot(limit=6, default_order="amount_total desc"))
+    fails(registry, pivot(limit=6), "limit is a number of rows, with a default_order")
+    fails(registry, pivot(limit=0, default_order="amount_total desc"), "limit")
+
+
 def test_pivot_and_graph(registry: Registry) -> None:
     check(
         registry,

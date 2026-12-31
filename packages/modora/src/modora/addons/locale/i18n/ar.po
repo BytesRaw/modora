@@ -12,9 +12,18 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Generated-By: Babel 2.19.0\n"
 
+#: code:models/org_target.py
+#, python-format
+msgid "%s has another target for %s."
+msgstr "لدى %s هدف آخر لـ %s."
+
 #: code:models/currency.py
 msgid "A currency has one rate per day and company."
 msgstr "للعملة سعر واحد لكل يوم وشركة."
+
+#: field:org.target.mixin.date_start
+msgid "A day of the period."
+msgstr "يوم من الفترة."
 
 #: field:locale.country.active field:locale.currency.active view:locale.currency_search
 msgid "Active"
@@ -23,6 +32,10 @@ msgstr "مفعّل"
 #: field:locale.currency.position
 msgid "After the amount"
 msgstr "بعد المبلغ"
+
+#: field:org.target.month.mixin.amount
+msgid "Amount"
+msgstr "مبلغ"
 
 #: field:locale.currency.position
 msgid "Before the amount"
@@ -36,7 +49,8 @@ msgstr "الرمز"
 msgid "Code3"
 msgstr "الرمز الثلاثي"
 
-#: field:locale.currency.rate.company_id
+#: field:locale.currency.rate.company_id field:org.target.mixin.company_id
+#: field:org.target.month.mixin.company_id
 msgid "Company"
 msgstr "الشركة"
 
@@ -58,7 +72,8 @@ msgid "Currencies"
 msgstr "العملات"
 
 #: field:locale.country.currency_id field:locale.currency.rate.currency_id
-#: field:org.company.currency_id field:sys.settings.company_currency_id
+#: field:org.company.currency_id field:org.target.mixin.company_currency_id
+#: field:sys.settings.company_currency_id
 msgid "Currency"
 msgstr "العملة"
 
@@ -87,6 +102,14 @@ msgstr "التاريخ"
 #: field:locale.currency.decimal_places
 msgid "Decimal places"
 msgstr "المنازل العشرية"
+
+#: field:org.target.mixin.user_id
+msgid "Empty: the target is the whole team's."
+msgstr "فارغ: الهدف للفريق كله."
+
+#: field:org.target.mixin.date_start
+msgid "From"
+msgstr "من"
 
 #: field:locale.currency.full_name
 msgid "Full name"
@@ -124,6 +147,10 @@ msgstr "نوع التقسيم: ولاية، محافظة، منطقة، …"
 msgid "Localization"
 msgstr "التوطين"
 
+#: field:org.target.mixin.period field:org.target.month.mixin.date
+msgid "Month"
+msgstr "شهر"
+
 #: field:sys.settings.group_multi_currency
 msgid "Multiple currencies"
 msgstr "عملات متعددة"
@@ -140,6 +167,14 @@ msgstr "الرمز الرقمي"
 msgid "Official name"
 msgstr "الاسم الرسمي"
 
+#: field:org.target.mixin.period
+msgid "Period"
+msgstr "الفترة"
+
+#: field:org.target.mixin.period
+msgid "Quarter"
+msgstr "ربع سنة"
+
 #: field:locale.currency.rate field:locale.currency.rate.rate
 msgid "Rate"
 msgstr "السعر"
@@ -155,6 +190,10 @@ msgstr "الأسعار"
 #: field:locale.currency.rounding
 msgid "Rounding"
 msgstr "التقريب"
+
+#: field:org.target.mixin.user_id field:org.target.month.mixin.user_id
+msgid "Salesperson"
+msgstr "مندوب المبيعات"
 
 #: field:sys.settings.group_multi_currency
 msgid "Show currencies and exchange rates to users."
@@ -184,6 +223,14 @@ msgstr "الرمز"
 msgid "Symbol position"
 msgstr "موضع الرمز"
 
+#: field:org.target.mixin.amount
+msgid "Target"
+msgstr "الهدف"
+
+#: field:org.target.mixin.team_id field:org.target.month.mixin.team_id
+msgid "Team"
+msgstr "الفريق"
+
 #: field:sys.settings.company_currency_id
 msgid "The currency the company keeps its accounts in."
 msgstr "العملة التي تمسك بها الشركة حساباتها."
@@ -191,6 +238,10 @@ msgstr "العملة التي تمسك بها الشركة حساباتها."
 #: field:locale.country.state.type
 msgid "Type"
 msgstr "النوع"
+
+#: field:org.target.mixin.period
+msgid "Year"
+msgstr "سنة"
 
 #: field:locale.currency.full_name
 msgid "e.g. Euro"

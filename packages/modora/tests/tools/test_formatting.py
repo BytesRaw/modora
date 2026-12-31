@@ -4,6 +4,7 @@
 from datetime import date, datetime
 
 from modora.tools.formatting import (
+    _decimals,
     format_amount,
     format_date,
     format_datetime,
@@ -21,6 +22,11 @@ def test_numbers_and_amounts():
     assert format_amount(7.5, "USD") == "$7.50"
     assert format_amount(7.5) == "7.50"
     assert format_amount(1234.5, "EUR", "de_DE") == "1.234,50\xa0€"
+
+
+def test_decimals_of_a_field():
+    assert [_decimals(value, 6) for value in (8, 0.5, 1.255, 0.000001)] == [2, 2, 3, 6]
+    assert (_decimals(8, 0), _decimals(8.5, 1), _decimals(0.1 + 0.2, 6)) == (0, 1, 2)
 
 
 def test_dates():

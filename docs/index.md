@@ -87,6 +87,7 @@ guide/client
 guide/discuss
 guide/crm
 guide/catalogue
+guide/sales
 guide/services
 guide/ai
 guide/testing

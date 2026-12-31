@@ -12,6 +12,10 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Generated-By: Babel 2.19.0\n"
 
+#: view:base.company_form
+msgid "#1F3A5F"
+msgstr "#1F3A5F"
+
 #: field:sys.settings.backup_hour
 msgid "00:00"
 msgstr ""
@@ -304,10 +308,10 @@ msgid "Actions on records"
 msgstr "إجراءات على السجلات"
 
 #: field:auth.oidc_provider.active field:auth.user.active field:org.company.active
-#: field:org.schedule.active field:org.team.active field:sys.access.active field:sys.api_key.active
-#: field:sys.automation_rule.active field:sys.cron.active field:sys.lang.active field:sys.menu.active
-#: field:sys.script.active field:sys.sequence.active field:sys.view.active field:sys.webhook.active
-#: field:sys.webhook.inbound.active
+#: field:org.schedule.active field:org.team.active field:sys.access.active field:sys.action.active
+#: field:sys.api_key.active field:sys.automation_rule.active field:sys.cron.active
+#: field:sys.lang.active field:sys.menu.active field:sys.script.active field:sys.sequence.active
+#: field:sys.view.active field:sys.webhook.active field:sys.webhook.inbound.active
 msgid "Active"
 msgstr "مفعّل"
 
@@ -392,6 +396,14 @@ msgstr "بما فيها المؤرشفة؛ 1,000,000 على الأكثر."
 msgid "Arguments"
 msgstr "المعاملات"
 
+#: field:org.company.document_color
+msgid "As #1F3A5F. Empty: dark blue."
+msgstr "مثل #1F3A5F. فارغ: أزرق داكن."
+
+#: field:sys.module.aside
+msgid "Aside"
+msgstr "موقوف مؤقتًا"
+
 #: field:sys.automation_action.kind
 msgid "Ask Ora"
 msgstr "سؤال أورا"
@@ -407,6 +419,10 @@ msgstr "في الساعة"
 #: code:models/sys_lang.py
 msgid "At least one language must stay active."
 msgstr "يجب أن تبقى لغة واحدة على الأقل مفعّلة."
+
+#: field:org.company.document_footer
+msgid "At the end of every page: bank, registration, tax number."
+msgstr "في نهاية كل صفحة: البنك والسجل والرقم الضريبي."
 
 #: view:base.attachment_search
 msgid "Attached by people"
@@ -483,6 +499,10 @@ msgstr "نسخة احتياطية"
 msgid "Backups"
 msgstr "النسخ الاحتياطية"
 
+#: field:org.company.document_layout
+msgid "Band in your colour"
+msgstr "شريط بلونك"
+
 #: field:sys.automation_rule.batch_size field:sys.webhook.batch_size
 msgid "Batch size"
 msgstr "حجم الدفعة"
@@ -498,6 +518,10 @@ msgstr "بدأ"
 #: field:sys.custom_field.calculating
 msgid "Being computed"
 msgstr "قيد الحساب"
+
+#: field:sys.module.connected_apps
+msgid "Between"
+msgstr "بين"
 
 #: field:sys.attachment.res_field
 msgid "Binary field the attachment stores, if any."
@@ -634,6 +658,10 @@ msgstr "اختر خطاف الويب الذي تُرسل إليه السجلات
 msgid "Choose what the access rule allows."
 msgstr "اختر ما تسمح به قاعدة الوصول."
 
+#: field:org.company.document_layout
+msgid "Classic: logo and address"
+msgstr "كلاسيكي: الشعار والعنوان"
+
 #: field:auth.user.glass
 msgid "Clear"
 msgstr "شفاف"
@@ -658,6 +686,10 @@ msgstr "إغلاق هذه الصفقات؟"
 #: view:base.script_form
 msgid "Code"
 msgstr "الرمز"
+
+#: field:org.company.document_color
+msgid "Colour"
+msgstr "اللون"
 
 #: field:auth.user.theme
 msgid "Colour scheme of the web client; System follows the device setting."
@@ -743,6 +775,19 @@ msgstr "الشرط"
 #: field:sys.session.confirmed_at
 msgid "Confirmed at"
 msgstr "تأكّد في"
+
+#: field:sys.module.connection_name
+msgid "Connection"
+msgstr "الربط"
+
+#: model:sys.action,name:base.action_connections model:sys.menu,name:base.menu_connections
+#: view:base.connection_kanban
+msgid "Connections"
+msgstr "الروابط"
+
+#: field:sys.module.connects
+msgid "Connects"
+msgstr "ما يربطه"
 
 #: field:sys.settings.module_contact
 msgid "Contacts"
@@ -971,6 +1016,10 @@ msgstr "مربع حوار"
 #: field:sys.lang.direction
 msgid "Direction"
 msgstr "الاتجاه"
+
+#: view:base.company_form
+msgid "Documents"
+msgstr "المستندات"
 
 #: field:sys.custom_field.problem
 msgid "Does not work"
@@ -1221,6 +1270,15 @@ msgstr "أول أيام الأسبوع: 1 = الاثنين … 7 = الأحد."
 #: field:auth.throttle.first_failure
 msgid "First failure"
 msgstr "أول فشل"
+
+#: code:models/sys_module.py
+#, python-brace-format
+msgid "First install what it joins: {apps}."
+msgstr "ثبّت أولًا ما يربط بينه: {apps}."
+
+#: field:org.company.document_footer
+msgid "Footer"
+msgstr "التذييل"
 
 #: view:base.access_search
 msgid "For every user"
@@ -1499,6 +1557,10 @@ msgstr "جهة الإصدار"
 msgid "It happened in the browser. Open the page and do the same again."
 msgstr "حدث ذلك في المتصفح. افتح الصفحة وأعد ما فعلته."
 
+#: field:sys.module.is_possible
+msgid "Its apps are installed"
+msgstr "تطبيقاته مثبّتة"
+
 #: field:sys.error.source view:base.error_search
 msgid "Job"
 msgstr "المهمة"
@@ -1609,6 +1671,10 @@ msgstr "آخر محاولة"
 #: field:auth.passkey.last_used
 msgid "Last used"
 msgstr "آخر استخدام"
+
+#: field:org.company.document_layout
+msgid "Layout"
+msgstr "التخطيط"
 
 #: field:org.team.member.role
 msgid "Lead"
@@ -1857,7 +1923,7 @@ msgstr "الوحدة {unknown} غير متاحة."
 msgid "Modules"
 msgstr "الوحدات"
 
-#: code:models/sys_settings.py
+#: code:models/sys_module.py code:models/sys_settings.py
 msgid "Modules cannot be installed from here: use `modora module install`."
 msgstr "لا يمكن تثبيت الوحدات من هنا: استخدم `modora module install`."
 
@@ -1995,6 +2061,18 @@ msgstr "رقم"
 msgid "Numbers"
 msgstr "الأرقام"
 
+#: field:org.company.document_layout
+msgid "Of quotations, invoices and other printed documents."
+msgstr "لعروض الأسعار والفواتير والمستندات المطبوعة الأخرى."
+
+#: field:sys.module.off_since
+msgid "Off since"
+msgstr "متوقف منذ"
+
+#: field:sys.action.active
+msgid "Off while the module it belongs to is switched off."
+msgstr "متوقف ما دامت الوحدة التي ينتمي إليها متوقفة."
+
 #: field:sys.action.in_list
 msgid "Offered for the records selected in a list."
 msgstr "يُعرض للسجلات المحددة في قائمة."
@@ -2014,6 +2092,10 @@ msgstr "وحدة الإزاحة"
 #: field:sys.settings.backup_keep
 msgid "Older scheduled backups are removed; those made by hand stay."
 msgstr "تُحذف النسخ المجدولة الأقدم؛ وتبقى النسخ المنشأة يدويًا."
+
+#: field:sys.module.is_on
+msgid "On"
+msgstr "مشغّل"
 
 #: field:sys.model.field.ondelete
 msgid "Ondelete"
@@ -2035,7 +2117,7 @@ msgstr "لا تصح المقارنة مع None إلا بـ == و!=."
 msgid "Only administrators add custom fields."
 msgstr "المسؤولون وحدهم يضيفون الحقول المخصصة."
 
-#: code:models/sys_settings.py
+#: code:models/sys_module.py code:models/sys_settings.py
 msgid "Only administrators change the settings."
 msgstr "يغيّر المسؤولون وحدهم الإعدادات."
 
@@ -2187,6 +2269,10 @@ msgstr "صورة"
 #: field:sys.view.type
 msgid "Pivot"
 msgstr "جدول محوري"
+
+#: field:org.company.document_layout
+msgid "Plain: for paper with a letterhead"
+msgstr "بسيط: لورق عليه ترويسة"
 
 #: field:sys.automation_action.kind
 msgid "Plan an activity"
@@ -2719,6 +2805,22 @@ msgstr "الملخص"
 #: field:org.schedule.hours.weekday
 msgid "Sunday"
 msgstr "الأحد"
+
+#: view:base.connection_kanban
+msgid "Switch it off? What it made stays, and is there again when you switch it on."
+msgstr "هل توقفه؟ يبقى ما أنشأه، ويعود كما كان عندما تشغّله من جديد."
+
+#: view:base.connection_kanban
+msgid "Switch off"
+msgstr "إيقاف"
+
+#: view:base.connection_kanban
+msgid "Switch on"
+msgstr "تشغيل"
+
+#: field:sys.module.state
+msgid "Switched off"
+msgstr "متوقف"
 
 #: field:auth.user.theme
 msgid "System"
@@ -3550,7 +3652,7 @@ msgstr "ما لم يتطابق"
 msgid "What is compared"
 msgstr "ما تجري مقارنته"
 
-#: field:sys.script.note
+#: field:sys.module.connection_text field:sys.script.note
 msgid "What it does"
 msgstr "ما الذي يفعله"
 
@@ -3565,6 +3667,10 @@ msgstr "ما سجّلته النصوص البرمجية."
 #: field:sys.api_key.name
 msgid "What the key is used for."
 msgstr "الغرض من استخدام المفتاح."
+
+#: field:sys.module.connects
+msgid "What the module changes, when it joins the apps it depends on."
+msgstr "ما الذي تغيّره الوحدة حين تربط التطبيقات التي تعتمد عليها."
 
 #: view:base.rights_form
 msgid "What they may do"
@@ -4096,6 +4202,16 @@ msgstr "{\"field\": \"value\"}"
 msgid "{\"type\": ..., \"payload\": ...}"
 msgstr "{\"type\": ..., \"payload\": ...}"
 
+#: code:models/sys_module.py
+#, python-brace-format
+msgid "{apps}: this connection is not on."
+msgstr "{apps}: هذا الربط ليس مشغّلًا."
+
+#: code:models/org_company.py
+#, python-brace-format
+msgid "{color} is not a colour. Write it as #1F3A5F."
+msgstr "{color} ليس لونًا. اكتبه مثل #1F3A5F."
+
 #: code:orm/client.py
 #, python-brace-format
 msgid "{comodel} records cannot be found by name; use /id."
@@ -4220,6 +4336,11 @@ msgstr "قد تكتب {model}.{method} بيانات: استدعها وحدها"
 #, python-brace-format
 msgid "{model}.{method}: {exc}"
 msgstr "{model}.{method}: {exc}"
+
+#: code:models/sys_module.py
+#, python-brace-format
+msgid "{module} is not a connection."
+msgstr "{module} ليس ربطًا."
 
 #: code:models/sys_ui.py
 #, python-brace-format

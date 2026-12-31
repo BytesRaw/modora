@@ -117,7 +117,7 @@ class MailMessage(models.Model):
         reply_to = reply_address(self.env, self.res_model, self.res_id)
         if reply_to:
             msg["Reply-To"] = email.utils.formataddr((self.record_name or "", reply_to))
-        body = self.body or ""
+        body = self.env["mail.link"]._with_addresses(self, self.body or "")
         msg.set_content(html_to_text(body) or " ")
         msg.add_alternative(f"<!doctype html><html><body>{body}</body></html>", subtype="html")
         for attachment in self.attachment_ids:
@@ -171,6 +171,7 @@ class MailMessage(models.Model):
             message.write(
                 {"email_state": "sent", "email_error": False, "message_id": built["Message-ID"]}
             )
+            self.env["mail.link"]._forget_addresses(message)
             self.env.cr.checkpoint()
             sent += 1
         self._notify_sent()

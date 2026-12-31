@@ -141,7 +141,7 @@ msgstr "كل المنتجات"
 msgid "Allowed"
 msgstr "المسموح"
 
-#: field:catalog.price_check.line.allowed_option_ids
+#: field:catalog.line.mixin.allowed_option_ids field:catalog.price_check.line.allowed_option_ids
 msgid "Allowed option"
 msgstr "الخيار المسموح"
 
@@ -388,10 +388,6 @@ msgstr "فارغ: قائمة الشركة التي تتبعها جهة الات�
 msgid "Empty: this is a base unit itself."
 msgstr "فارغ: هذه وحدة أساسية بذاتها."
 
-#: model:catalog.tax.rule,note:catalog.rule_export
-msgid "Export, not subject to VAT"
-msgstr "تصدير، غير خاضع لضريبة القيمة المضافة"
-
 #: view:catalog.tax_rule_form
 msgid "Export: no tax"
 msgstr "تصدير: دون ضريبة"
@@ -480,6 +476,10 @@ msgstr "بعملة الشركة."
 #: field:catalog.tax.included
 msgid "In the price"
 msgstr "ضمن السعر"
+
+#: field:catalog.line.mixin.counts field:catalog.price_check.line.counts
+msgid "In the total"
+msgstr "ضمن الإجمالي"
 
 #: field:catalog.package.quantity field:catalog.price.rule.min_quantity
 msgid "In the unit of the product."
@@ -1053,3 +1053,7 @@ msgstr "{rule}، خصم {percent}%"
 msgid "{unit} cannot be converted into {other}."
 msgstr "لا يمكن تحويل {unit} إلى {other}."
 
+
+#: model:catalog.tax.rule,note:catalog.rule_export
+msgid "Export, not subject to VAT"
+msgstr "تصدير، غير خاضع لضريبة القيمة المضافة"

@@ -11,7 +11,6 @@ resolution-markers = [
 [manifest]
 members = [
     "modora",
-    "modora-crm-shop",
     "modora-shop",
     "modora-shop-discount",
     "modora-widget-example",
@@ -1072,21 +1071,6 @@ requires-dist = [
 provides-extras = ["postgresql"]
 
 [[package]]
-name = "modora-crm-shop"
-version = "0.3.0"
-source = { editable = "tests/addons/crm_shop" }
-dependencies = [
-    { name = "modora" },
-    { name = "modora-shop" },
-]
-
-[package.metadata]
-requires-dist = [
-    { name = "modora", editable = "packages/modora" },
-    { name = "modora-shop", editable = "tests/addons/shop" },
-]
-
-[[package]]
 name = "modora-shop"
 version = "0.3.0"
 source = { editable = "tests/addons/shop" }
@@ -1142,7 +1126,6 @@ bench = [
 dev = [
     { name = "httpx2" },
     { name = "modora" },
-    { name = "modora-crm-shop" },
     { name = "modora-shop" },
     { name = "modora-shop-discount" },
     { name = "modora-widget-example" },
@@ -1181,7 +1164,6 @@ bench = [
 dev = [
     { name = "httpx2", specifier = ">=2.16" },
     { name = "modora", editable = "packages/modora" },
-    { name = "modora-crm-shop", editable = "tests/addons/crm_shop" },
     { name = "modora-shop", editable = "tests/addons/shop" },
     { name = "modora-shop-discount", editable = "tests/addons/shop_discount" },
     { name = "modora-widget-example", editable = "tests/addons/widget_example" },

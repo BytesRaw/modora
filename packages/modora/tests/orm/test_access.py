@@ -29,9 +29,17 @@ class Note(models.Model):
         return True
 
 
+class Remark(models.Model):
+    _name = "test.remark"
+    _description = "Remark"
+
+    note_id = fields.Many2one("test.note", required=True, ondelete="cascade")
+    public = fields.Boolean(related="note_id.public", store=True)
+
+
 @pytest.fixture
 def aenv(make_registry):
-    registry = make_registry(*BASE_MODELS, Note)
+    registry = make_registry(*BASE_MODELS, Note, Remark)
     cr = registry.cursor()
     try:
         root = Environment(cr, SUPERUSER_ID, {}, su=True)
@@ -181,6 +189,22 @@ def test_create_checks_the_record_rule(aenv):
     ann["test.note"].create({"name": "fine"})
     with pytest.raises(AccessError, match="not allowed to create"):
         ann["test.note"].create({"name": "public", "public": True})
+
+
+def test_a_rule_reads_values_computed_just_now(aenv):
+    root, ann = aenv["root"], aenv["ann"]
+    root["sys.access"].create({
+        "name": "remarks", "model": "test.remark", "domain": "[('public', '=', False)]",
+        "can_read": True, "can_create": True, "can_write": True,
+    })  # fmt: skip
+    ann.transaction.access_cache.clear()
+    note, public = root["test.note"].create([{"name": "a"}, {"name": "b", "public": True}])
+    remark = ann["test.remark"].create({"note_id": note.id})
+    with pytest.raises(AccessError, match="not allowed to create"):
+        ann["test.remark"].create({"note_id": public.id})
+    note.public = True  # and so is the remark, though nothing wrote it yet
+    with pytest.raises(AccessError, match="not allowed to write"):
+        remark.check_access("write")
 
 
 def test_field_groups(aenv):

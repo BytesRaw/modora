@@ -129,13 +129,14 @@ class ErrorLogHandler(logging.Handler):
 
     def _keep(self, record: logging.LogRecord) -> None:
         from modora.http.request import current_request
+        from modora.http.server import shown_path
 
         req, at = current_request.get(), _origin.get()
         if at is not None:
             registry, source, place, uid = at.registry, at.source, at.place, None
         elif req is not None and req.registry is not None:
             registry, source, uid = req.registry, "server", req.uid
-            place = f"{req.method} {req.path}"
+            place = f"{req.method} {shown_path(req.path)}"
         else:
             return
         if "sys.error" not in registry:

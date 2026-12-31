@@ -1,0 +1,65 @@
+# Translations of the crm_sales module (ar).
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: crm_sales VERSION\n"
+"Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
+"Language: ar\n"
+"Plural-Forms: nplurals=6; plural=(n == 0 ? 0 : n == 1 ? 1 : n == 2 ? 2 : n % 100 >= 3 && n % 100 "
+"<= 10 ? 3 : n % 100 >= 11 && n % 100 <= 99 ? 4 : 5);\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Generated-By: Babel 2.19.0\n"
+
+#: manifest
+msgid "A deal makes quotations, is worth what they come to, and is won by the order."
+msgstr "تُنشأ من الصفقة عروض أسعار، وتساوي قيمتها، وتُربح بالطلب."
+
+#: manifest
+msgid "CRM and Sales"
+msgstr "إدارة العملاء والمبيعات"
+
+#: field:crm.deal.can_order
+msgid "Can order"
+msgstr "يمكنه الطلب"
+
+#: field:crm.pipeline.win_on_order
+msgid "Confirming an order of a deal moves the deal to the won stage."
+msgstr "تأكيد طلب من صفقة ينقل الصفقة إلى مرحلة الربح."
+
+#: field:sales.order.deal_id
+msgid "Deal"
+msgstr "الصفقة"
+
+#: model:sys.action,name:crm_sales.action_new_order view:crm_sales.deal_form_orders
+msgid "New quotation"
+msgstr "عرض سعر جديد"
+
+#: field:crm.deal.order_count field:crm.deal.order_ids view:crm_sales.deal_form_orders
+msgid "Orders"
+msgstr "الطلبات"
+
+#: model:sys.action,name:crm_sales.action_deal_orders
+msgid "Orders of the deal"
+msgstr "طلبات الصفقة"
+
+#: field:crm.pipeline.win_on_order
+msgid "Orders win deals"
+msgstr "الطلبات تربح الصفقات"
+
+#: field:crm.deal.value_from_orders
+msgid ""
+"The one-off value is that of the confirmed orders without taxes, or of the latest quotation until"
+" there is one."
+msgstr "القيمة لمرة واحدة هي قيمة الطلبات المؤكدة دون الضرائب، أو قيمة آخر عرض سعر إلى أن يوجد طلب."
+
+#: code:models/deal.py
+#, python-format
+msgid "Won by an order that %s confirmed."
+msgstr "رُبحت بطلب أكّده %s."
+
+#: field:crm.deal.value_from_orders
+msgid "Worth its orders"
+msgstr "بقيمة طلباتها"
+
