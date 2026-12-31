@@ -243,6 +243,7 @@ def test_runner_wakes_on_new_jobs(registry, runner):
 
 def test_stopping_waits_for_the_running_jobs(registry, runner, monkeypatch):
     """A process that ended under its job threads would cut the job off."""
+    runner = _queue_runner(runner, "stopping")
     assert runner.stop(wait=0)  # nothing was started
     started, go_on, run_job = threading.Event(), threading.Event(), runner.run_job
 
@@ -255,7 +256,7 @@ def test_stopping_waits_for_the_running_jobs(registry, runner, monkeypatch):
     thread = threading.Thread(target=runner.serve)
     thread.start()
     try:
-        _record, job_id = _queue(registry, 1)
+        _record, job_id = _queue(registry, 1, queue="stopping")
         assert started.wait(60)
         assert not runner.stop(wait=0.2)  # it is still at it
         go_on.set()
