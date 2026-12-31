@@ -246,7 +246,7 @@ def test_an_answer_for_a_room_leaves_out_what_is_personal(env, demo):
 # ---------------------------------------------------------------- a whole turn
 def test_a_turn_asks_acts_and_opens(env):
     demo = env.ref("base.user_demo")
-    deal = env["crm.deal"].search([("kind", "=", "open")], limit=1)
+    deal = env.ref("crm.deal_21")
     provider = env["ai.provider"].create({"name": "Scripted", "kind": "fake", "fake_script": [
         {"tool": "run_action", "arguments": {
             "model": "crm.deal", "ids": [deal.id], "action": "message_post",

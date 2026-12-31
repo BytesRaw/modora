@@ -92,9 +92,13 @@ def test_login_logout_and_session_info(client, login, env):
     assert info["theme"] == "system"
     assert info["glass"] == "clear"
     assert info["db"] == "one"
-    assert info["allowed_companies"] == [
-        {"id": env.ref("base.main_company").id, "name": "My Company"}
-    ]
+    main, *branches = info["allowed_companies"]
+    assert main == {
+        "id": env.ref("base.main_company").id, "name": "My Company", "parent_id": None,
+        "logo": False,
+    }  # fmt: skip
+    parents = {branch["name"]: branch["parent_id"] for branch in branches}
+    assert parents["North Branch"] == main["id"] and parents["Harbour Trading"] is None
     assert "webshop" in info["modules"]
     assert client.cookies.get("modora_db") == "one"
     session = env["sys.session"].search([("user_id", "=", admin.id)], limit=1)
@@ -384,13 +388,18 @@ def test_company_switcher(client, login, env):
     """P11.6: a session chooses its companies; the choice holds for its later requests."""
     admin = env.ref("base.user_admin")
     main = env.ref("base.main_company")
-    branch = env["org.company"].create({"name": "Branch"})
+    branch = env["org.company"].create({
+        "name": "Pier 9", "parent_id": main.id, "logo": "aGVsbG8=",
+    })  # fmt: skip
     admin.write({"company_ids": [("link", branch.id)]})
     env.cr.commit()
     try:
         info = login(client, "admin", ADMIN_PASSWORD)
         assert info["company_ids"] == [main.id]
-        assert {c["id"] for c in info["allowed_companies"]} == {main.id, branch.id}
+        known = {c["id"]: c for c in info["allowed_companies"]}
+        assert known[branch.id] == {"id": branch.id, "name": "Pier 9", "parent_id": main.id,
+                                    "logo": True}  # fmt: skip
+        assert (known[main.id]["parent_id"], known[main.id]["logo"]) == (None, False)
         response = client.post("/web/session/companies", json={"company_ids": [branch.id, main.id]})
         assert response.status_code == 200, response.text
         assert (response.json()["company_id"], response.json()["company_ids"]) == (

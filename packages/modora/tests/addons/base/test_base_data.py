@@ -50,7 +50,7 @@ def test_environment_company(env):
     company = env.ref("base.main_company")
     assert env.company == company
     other = env["org.company"].create({"name": "Branch", "parent_id": company.id})
-    assert company.child_ids == other
+    assert other in company.child_ids
     assert env["org.company"].with_company(other).env.company == other
     with pytest.raises(ValidationError, match="own parent"):
         company.parent_id = other
@@ -92,7 +92,7 @@ def test_access_rules_of_base(env):
     as_demo = env(user=demo.id)
     as_admin = env(user=admin.id)
     assert as_demo["auth.user"].search_count([]) == 2  # root is archived
-    assert as_demo["org.company"].search([]).name == "My Company"
+    assert as_demo["org.company"].search([], limit=1).name == "My Company"
     with pytest.raises(AccessError):
         as_demo["auth.user"].create({"name": "Nope", "login": "nope"})
     with pytest.raises(AccessError):

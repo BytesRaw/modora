@@ -16,5 +16,6 @@
         "security/sys.access.csv",
         "data/menus.py",
     ],
+    "demo": ["demo/companies.py", "demo/rates.py"],
     "post_init": "post_init",
 }

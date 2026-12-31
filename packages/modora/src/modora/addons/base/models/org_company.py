@@ -9,7 +9,7 @@ from typing import Any
 from modora import _, ui, view
 from modora.addons.base.models.sys_access import access_changed
 from modora.exceptions import ValidationError
-from modora.orm import api, fields, models
+from modora.orm import SUPERUSER_ID, Command, api, fields, models
 
 
 class OrgCompany(models.Model):
@@ -29,7 +29,8 @@ class OrgCompany(models.Model):
     website = fields.Char()
     company_registry = fields.Char(string="Company registry")
     logo = fields.Binary(attachment=True)
-    user_ids = fields.Many2many("auth.user", string="Users")
+    user_ids = fields.Many2many("auth.user", string="Users",
+                                help="Who may work in the company.")  # fmt: skip
     schedule_id = fields.Many2one("org.schedule", string="Working schedule",
                                   help="Working hours for deadlines and service levels.")  # fmt: skip
 
@@ -38,13 +39,25 @@ class OrgCompany(models.Model):
     # which companies a user may choose is kept between requests (``auth.user._companies_of``)
     def create(self, vals_list: Any) -> Any:
         companies = super().create(vals_list)
+        uid = self.env.uid
+        if uid and uid != SUPERUSER_ID:  # whoever adds a company works in it too
+            companies.sudo().write({"user_ids": [Command.link(uid)]})
+        companies.sudo().mapped("user_ids")._companies_changed()
         access_changed(self.env)
         return companies
 
     def write(self, vals: Mapping[str, Any]) -> bool:
+        before = {c.id: c.user_ids for c in self.sudo()} if "user_ids" in vals else {}
         result = super().write(vals)
         if "active" in vals or "user_ids" in vals:
             access_changed(self.env)
+        if before:
+            changed = self.env["auth.user"].sudo()
+            for company in self.sudo():
+                old, new = before[company.id], company.user_ids
+                changed |= (old - new) | (new - old)
+            changed._check_company()  # nobody loses the company they work in by default
+            changed._companies_changed()
         return result
 
     def unlink(self) -> bool:
@@ -87,6 +100,9 @@ class OrgCompany(models.Model):
                             ui.field("child_ids", ui.list(ui.field("name"), ui.field("email")),
                                      nolabel=True),
                             name="branches"),
+                    ui.page("Users",
+                            ui.group(ui.field("user_ids", widget="many2many_tags"), name="users"),
+                            name="users"),
                 ),
             )
         )  # fmt: skip

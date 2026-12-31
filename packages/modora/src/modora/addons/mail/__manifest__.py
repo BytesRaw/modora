@@ -10,4 +10,5 @@
     "license": "Apache-2.0",
     "depends": ["contact"],
     "data": ["security/sys.access.csv", "data/activity_kinds.py", "data/menus.py"],
+    "demo": ["demo/templates.py"],
 }

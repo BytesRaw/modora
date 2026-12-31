@@ -376,7 +376,8 @@ msgstr "بعد"
 msgid "Agenda"
 msgstr "جدول الأعمال"
 
-#: client/packages/views/src/calendar.tsx client/packages/views/src/graph-data.ts
+#: client/apps/web/src/companies.tsx client/packages/views/src/calendar.tsx
+#: client/packages/views/src/graph-data.ts
 msgid "All"
 msgstr "الكل"
 
@@ -429,10 +430,6 @@ msgstr "إرسال بالبريد أيضًا"
 #: client/packages/views/src/studio/button.tsx
 msgid "Also for people who may not change these records"
 msgstr "أيضًا لمن لا يحق لهم تغيير هذه السجلات"
-
-#: client/apps/web/src/companies.tsx
-msgid "Also show"
-msgstr "عرض أيضًا"
 
 #: client/packages/views/src/studio/settings.tsx
 msgid "Always"
@@ -639,6 +636,10 @@ msgstr "كلاهما"
 #: client/packages/views/src/studio/button.tsx
 msgid "Box"
 msgstr "صندوق"
+
+#: client/apps/web/src/companies.tsx
+msgid "Branch"
+msgstr "فرع"
 
 #: client/apps/web/src/discuss/screen.tsx client/packages/ui/src/phone.tsx
 #: client/packages/views/src/action.tsx
@@ -874,6 +875,10 @@ msgstr "اختر كلمة مرور جديدة"
 msgid "Choose a value to set, or something to do."
 msgstr "اختر قيمة لتعيينها أو شيئًا لفعله."
 
+#: client/apps/web/src/companies.tsx
+msgid "Choose companies…"
+msgstr "اختيار الشركات…"
+
 #: client/packages/views/src/action.tsx
 msgid "Choose records"
 msgstr "اختيار السجلات"
@@ -923,7 +928,7 @@ msgstr "اختر…"
 msgid "Chrome"
 msgstr "Chrome"
 
-#: client/apps/web/src/preferences.ts client/apps/web/src/profile.tsx
+#: client/apps/web/src/companies.tsx client/apps/web/src/preferences.ts client/apps/web/src/profile.tsx
 msgid "Clear"
 msgstr "شفاف"
 
@@ -2303,6 +2308,10 @@ msgstr "عدسة مكبرة"
 msgid "Main"
 msgstr "رئيسي"
 
+#: client/apps/web/src/companies.tsx
+msgid "Main company"
+msgstr "شركة رئيسية"
+
 #: client/apps/web/src/discuss/details.tsx
 msgid "Make a member"
 msgstr "جعله عضوًا"
@@ -2691,6 +2700,10 @@ msgstr "بلا تغيير"
 #: client/apps/web/src/ora-panel.tsx
 msgid "No chats yet."
 msgstr "لا دردشات بعد."
+
+#: client/apps/web/src/companies.tsx
+msgid "No company has this name."
+msgstr "لا توجد شركة بهذا الاسم."
 
 #: client/apps/web/src/discuss/call/window.tsx
 msgid "No connection to the server. Trying again…"
@@ -3708,6 +3721,10 @@ msgstr ""
 msgid "Search"
 msgstr "بحث"
 
+#: client/apps/web/src/companies.tsx
+msgid "Search companies"
+msgstr "البحث في الشركات"
+
 #: client/apps/web/src/palette.tsx
 msgid "Search everything"
 msgstr "البحث في كل شيء"
@@ -3762,7 +3779,7 @@ msgstr "الأقسام"
 msgid "Sees: {sees}"
 msgstr "ترى: {sees}"
 
-#: client/packages/views/src/list.tsx
+#: client/apps/web/src/companies.tsx client/packages/views/src/list.tsx
 msgid "Select all"
 msgstr "تحديد الكل"
 
@@ -3860,6 +3877,17 @@ msgstr "مشترك. يظهر في: {where}."
 msgid "Show"
 msgstr "عرض"
 
+#: client/apps/web/src/companies.tsx
+#, python-brace-format
+msgid "Show 1 company"
+msgid_plural "Show {count} companies"
+msgstr[0] "عدم عرض أي شركة"
+msgstr[1] "عرض شركة واحدة"
+msgstr[2] "عرض شركتين"
+msgstr[3] "عرض {count} شركات"
+msgstr[4] "عرض {count} شركة"
+msgstr[5] "عرض {count} شركة"
+
 #: client/packages/views/src/studio/settings.tsx
 msgid "Show as"
 msgstr "العرض كـ"
@@ -3871,6 +3899,10 @@ msgstr "عرض بالحجم الكامل"
 #: client/apps/web/src/discuss/details.tsx
 msgid "Show more"
 msgstr "عرض المزيد"
+
+#: client/apps/web/src/companies.tsx
+msgid "Show records of"
+msgstr "عرض سجلات"
 
 #: client/apps/web/src/discuss/call/window.tsx
 msgid "Show the call large"
@@ -3905,6 +3937,10 @@ msgstr "يُعرض كـ"
 #: client/packages/views/src/calendar.tsx
 msgid "Shown on the calendar"
 msgstr "المعروض في التقويم"
+
+#: client/apps/web/src/companies.tsx
+msgid "Shown too"
+msgstr "معروضة أيضًا"
 
 #: client/packages/views/src/studio/new-field.tsx
 msgid "Shown when the pointer rests on the label"
@@ -4383,6 +4419,10 @@ msgstr "لم تعد هذه الرسالة موجودة."
 msgid "This month"
 msgstr "هذا الشهر"
 
+#: client/apps/web/src/companies.tsx
+msgid "This one"
+msgstr "هذه فقط"
+
 #: client/packages/views/src/studio/tiles.tsx
 msgid "This quarter"
 msgstr "هذا الربع"
@@ -4762,6 +4802,10 @@ msgstr "من وماذا يُعرض"
 msgid "Who may join"
 msgstr "من يحق له الانضمام"
 
+#: client/apps/web/src/companies.tsx
+msgid "Whole group"
+msgstr "المجموعة كلها"
+
 #: client/packages/views/src/studio/new-field.tsx
 msgid "Whole number"
 msgstr "عدد صحيح"
@@ -4773,6 +4817,10 @@ msgstr "هل ستتصل المكالمات؟"
 #: client/apps/web/src/push.ts
 msgid "Windows"
 msgstr "Windows"
+
+#: client/apps/web/src/companies.tsx
+msgid "With branches"
+msgstr "مع الفروع"
 
 #: client/apps/web/src/discuss/call/live.tsx
 msgid "With video"

@@ -227,7 +227,9 @@ books.grouped("author_id")                     # {author: books of that author, 
 
 A user works in their default company and may be allowed others (`company_ids`). The web
 client's company switcher picks the current company (`env.company`) and the companies whose
-records are shown too (`env.companies`, from the context's `allowed_company_ids`).
+records are shown too (`env.companies`, from the context's `allowed_company_ids`): the company
+alone, with its branches, all of them, or any choice. Whoever creates a company may work in it;
+others are added on the company's form or on their own.
 
 ```python
 class Supply(models.Model):

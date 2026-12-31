@@ -91,6 +91,23 @@ RECORDS = [
     record("price_furniture", "catalog.price.rule", pricelist_id=ref("pricelist_partners"),
            category_id=ref("category_furniture"), method="margin", percent=40, round_to=0.5,
            sequence=30),
+    # another company: its own tax, price list in its currency, and a product only it sells
+    record("tax_harbour", "catalog.tax", name="VAT 20% (Harbour)", rate=20, use="both",
+           company_id=ref("base.company_harbour"), sequence=30),
+    record("pricelist_harbour", "catalog.pricelist", name="Harbour, in euros", sequence=20,
+           currency_id=ref("locale.currency_EUR"), company_id=ref("base.company_harbour")),
+    record("price_harbour_chair", "catalog.price.rule", pricelist_id=ref("pricelist_harbour"),
+           product_id=ref("product_chair"), method="price", price=179, sequence=10),
+    record("price_harbour_office", "catalog.price.rule", pricelist_id=ref("pricelist_harbour"),
+           category_id=ref("category_office"), method="discount", percent=5, sequence=20),
+    record("base.company_harbour", "org.company", sale_tax_id=ref("tax_harbour"),
+           purchase_tax_id=ref("tax_harbour"), pricelist_id=ref("pricelist_harbour")),
+    *[record(f"base.company_{key}", "org.company", sale_tax_id=ref("tax_vat"),
+             purchase_tax_id=ref("tax_vat")) for key in ("north", "south", "harbour_jeddah")],
+    product("rope", "Mooring rope, 50 m", "ROPE-50", 95, 52, "supplies",
+            company_id=ref("base.company_harbour"),
+            sale_tax_ids=[Command.set([ref("tax_harbour")])],
+            purchase_tax_ids=[Command.set([ref("tax_harbour")])]),
     record("contact.company_bluefin", "contact.contact",  # type: ignore[arg-type]
            pricelist_id=ref("pricelist_partners")),
 ]  # fmt: skip

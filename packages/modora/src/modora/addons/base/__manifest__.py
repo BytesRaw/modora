@@ -19,5 +19,5 @@
         "security/sys.access.csv",
         "data/menus.py",
     ],
-    "demo": ["demo/users.py"],
+    "demo": ["demo/users.py", "demo/companies.py"],
 }

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
-/** PLAN P11.6: the company switcher chooses the current company and the companies shown too. */
+/** The company switcher: companies with their branches, one click for the usual choices, ticks for
+ * the others, and what a page learns of when an administrator adds a company. */
 import { type APIRequestContext, expect, type Page, test } from "@playwright/test";
 
 async function login(page: Page, user: string, password: string) {
@@ -23,39 +24,122 @@ async function rpc(request: APIRequestContext, model: string, method: string, ar
   return response.json();
 }
 
-test("the company switcher keeps its choice with the session", async ({ browser }) => {
+const companiesOf = async (page: Page): Promise<{ ids: number[]; names: string[] }> => {
+  const info = await (await page.request.get("/web/session/info")).json();
+  const name = (id: number) => info.allowed_companies.find((company: { id: number }) => company.id === id).name;
+  return { ids: info.company_ids, names: info.company_ids.map(name) };
+};
+const switcherOf = (page: Page) => page.getByRole("button", { name: "Companies:" });
+const open = async (page: Page) => {
+  await switcherOf(page).click();
+  const menu = page.getByRole("dialog", { name: "Companies" });
+  await expect(menu).toBeVisible();
+  return menu;
+};
+
+test("branches are told from their company, and one click shows the usual choices", async ({ page }) => {
+  await login(page, "admin", "admin");
+  await expect(switcherOf(page)).toHaveText(/My Company$/);
+  let menu = await open(page);
+  const row = (name: string) => menu.getByRole("button", { name: new RegExp(`${name}\\b`) });
+  await expect(row("My Company")).toContainText("Main company");
+  await expect(row("North Branch")).toContainText("Branch");
+  // an icon tells the current company, with a word for who does not see it
+  await expect(row("My Company")).toHaveAttribute("aria-current", "true");
+  await expect(row("My Company").getByTitle("Current company")).toBeVisible();
+  const left = async (name: string) => (await row(name).boundingBox())!.x;
+  expect(await left("North Branch")).toBeGreaterThan(await left("My Company"));
+
+  await menu.getByRole("button", { name: "With branches" }).click();
+  await expect(switcherOf(page)).toHaveText(/My Company\+2$/);
+  expect((await companiesOf(page)).names).toEqual(["My Company", "North Branch", "South Branch"]);
+
+  // a company that is shown becomes the current one, and the others stay
+  menu = await open(page);
+  await expect(menu.getByTitle("Shown too")).toHaveCount(2);
+  await row("South Branch").click();
+  await expect(switcherOf(page)).toHaveText(/South Branch\+2$/);
+
+  menu = await open(page);
+  await expect(menu.getByRole("button", { name: "Whole group" })).toHaveAttribute("aria-pressed", "true");
+  await menu.getByRole("button", { name: "All", exact: true }).click();
+  await expect(switcherOf(page)).toHaveText(/South Branch\+\d+$/);
+  expect((await companiesOf(page)).ids.length).toBeGreaterThanOrEqual(5);
+
+  menu = await open(page);
+  await menu.getByRole("button", { name: "This one" }).click();
+  await expect(switcherOf(page)).toHaveText(/South Branch$/);
+  expect((await companiesOf(page)).names).toEqual(["South Branch"]);
+});
+
+test("any other choice is ticked and applied at once, and closing forgets it", async ({ page }) => {
+  await login(page, "admin", "admin");
+  let menu = await open(page);
+  await menu.getByRole("button", { name: "Choose companies…" }).click();
+  await expect(menu.getByRole("checkbox", { name: /My Company/ })).toBeDisabled(); // the current one
+  await menu.getByRole("checkbox", { name: /Harbour Jeddah/ }).check();
+  await page.keyboard.press("Escape");
+  await expect(menu).toHaveCount(0);
+  expect((await companiesOf(page)).names).toEqual(["My Company"]);
+
+  menu = await open(page);
+  await menu.getByRole("button", { name: "Choose companies…" }).click();
+  await menu.getByRole("checkbox", { name: /North Branch/ }).check();
+  await menu.getByRole("checkbox", { name: /Harbour Trading/ }).check();
+  await menu.getByRole("button", { name: "Show 3 companies" }).click();
+  await expect(switcherOf(page)).toHaveText(/My Company\+2$/);
+  expect((await companiesOf(page)).names).toEqual(["My Company", "North Branch", "Harbour Trading"]);
+  // the choice outlives a new page load, and the lists follow it
+  await page.goto("/web/deals?view=list");
+  await expect(switcherOf(page)).toHaveText(/My Company\+2$/);
+  await expect(page.locator("tr.md-record", { hasText: "Gate control" })).toBeVisible();
+  await expect(page.locator("tr.md-record", { hasText: "Container tracking" })).toHaveCount(0);
+});
+
+test("the bar keeps the title of the page readable on small laptops and tablets", async ({ page }) => {
+  await login(page, "admin", "admin");
+  await page.goto("/web/industries");
+  const title = page.locator(".md-breadcrumbs h1");
+  for (const [width, named] of [[1440, true], [1280, true], [1024, false]] as const) {
+    await page.setViewportSize({ width, height: 700 });
+    await expect(switcherOf(page)).toBeVisible();
+    await expect(page.locator(".md-company-name")).toBeVisible({ visible: named });
+    expect(await title.evaluate((node) => node.scrollWidth - node.clientWidth), `at ${width} px`).toBe(0);
+  }
+});
+
+test("on a phone it is a sheet, two taps from anywhere", async ({ browser }) => {
+  const page = await (await browser.newContext({ viewport: { width: 390, height: 800 } })).newPage();
+  await login(page, "admin", "admin");
+  await page.getByRole("button", { name: /^User menu/ }).click();
+  const menu = await open(page);
+  await menu.getByRole("button", { name: /Harbour Trading/ }).click();
+  await expect.poll(async () => (await companiesOf(page)).names).toEqual(["Harbour Trading"]);
+});
+
+test("who adds a company or is given one finds it in the switcher at once", async ({ browser }) => {
   const admin = await (await browser.newContext()).newPage();
-  await login(admin, "admin", "admin");
-  const name = `Branch ${Date.now() % 100000}`;
-  const created = await rpc(admin.request, "org.company", "create", [{ name }]);
-  const branchId: number = Array.isArray(created) ? created[0] : created;
-  const [[demoId]] = await rpc(admin.request, "auth.user", "name_search", ["Demo User"]);
-  await rpc(admin.request, "auth.user", "write", [{ company_ids: [["link", branchId]] }], [demoId]);
-
   const demo = await (await browser.newContext()).newPage();
+  await login(admin, "admin", "admin");
   await login(demo, "demo", "demo");
-  const switcher = demo.getByRole("button", { name: "Companies" });
-  await expect(switcher).toBeVisible();
-  const main = (await switcher.locator(".md-company-name").textContent()) ?? "";
-  expect(main).not.toContain(name);
-
-  // make the branch the current company: the page reloads under it
-  await switcher.click();
-  await demo.getByRole("menuitemradio", { name }).click();
-  await expect(switcher).toHaveText(`Companies: ${name}`); // the hidden prefix names the button
-  let info = await (await demo.request.get("/web/session/info")).json();
-  expect(info.company_ids).toEqual([branchId]);
-
-  // show the main company's records too
-  await switcher.click();
-  await demo.getByRole("menuitemcheckbox", { name: main }).click();
-  await expect(switcher).toHaveText(`Companies: ${name}+1`);
-  info = await (await demo.request.get("/web/session/info")).json();
-  expect(info.company_ids[0]).toBe(branchId);
-  expect(info.company_ids).toHaveLength(2);
-
-  // the choice outlives a new page load
-  await demo.goto("/web");
-  await expect(demo.getByRole("button", { name: "Companies" })).toHaveText(`Companies: ${name}+1`);
-  await rpc(admin.request, "auth.user", "write", [{ company_ids: [["unlink", branchId]] }], [demoId]);
+  const name = `Pier ${Date.now() % 100000}`;
+  await admin.goto("/web/companies/new");
+  await admin.getByRole("textbox", { name: "Name" }).first().fill(name);
+  await admin.getByRole("tab", { name: "Users" }).click();
+  await admin.getByRole("combobox", { name: "Users" }).fill("Demo");
+  await admin.getByRole("option", { name: "Demo User" }).click();
+  await admin.getByRole("button", { name: "Save" }).click();
+  await expect(admin.locator(".md-form-title")).toHaveText(name);
+  for (const page of [admin, demo]) {
+    await expect(async () => {
+      const menu = await open(page);
+      try {
+        await expect(menu.getByRole("button", { name: new RegExp(name) })).toBeVisible({ timeout: 1000 });
+      } finally {
+        await page.keyboard.press("Escape");
+      }
+    }).toPass({ timeout: 15_000 });
+  }
+  const [id] = await rpc(admin.request, "org.company", "search", [[["name", "=", name]]]);
+  await rpc(admin.request, "org.company", "write", [{ active: false }], [id]);
 });

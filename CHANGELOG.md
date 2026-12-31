@@ -59,6 +59,13 @@ public APIs and a patch version (0.x.y) only fixes bugs.
 - `t`, `plural`, `rich`, `isRtl` and `locale` in `@modora/sdk` for the texts of client modules, `_for(lang, …)`
   for texts somebody else reads, and `modora i18n check --lang ar` to list what is not translated.
 - `@api.needed` lets a method called by a scheduled action say when it has something to do next (P25.3).
+- **A new company switcher**: branches stand below their company, each with its logo or its colour, and one
+  click shows a company alone, with its branches, or all companies. Any other choice is ticked and applied
+  at once. Whoever creates a company may use it straight away, a company's form lists its users, and open
+  pages learn of it without a reload.
+- **More demo data**: two companies with branches in three currencies, each with its own deals, prices and
+  taxes; exchange rates, holidays, addresses, bank accounts, campaigns, web form entries, email templates
+  and shared searches.
 
 ### Changed
 - Amounts show the decimals of their currency (1.234 dinars), and numbers with more than two decimals those
@@ -80,6 +87,10 @@ public APIs and a patch version (0.x.y) only fixes bugs.
   own are not affected.
 
 ### Fixed
+- The title of the page stays readable in the top bar of small laptops and tablets: the search box gives
+  way first.
+- Access rules that go by company follow a company that is changed within one transaction
+  (`with_context(allowed_company_ids=…)`, `with_company`): the rule of the first one was used for all.
 - A form shows and saves the records the server puts in a many2many field when another field changes, such
   as the taxes of the product just chosen; it kept what it showed before (P27.3).
 - A number typed while the server's answer arrives stays; a default could replace it (P27.4).

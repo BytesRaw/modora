@@ -3422,7 +3422,7 @@ msgid "User {user}: unknown timezone {tz!r}."
 msgstr "المستخدم {user}: منطقة زمنية غير معروفة {tz!r}."
 
 #: field:auth.group.user_ids field:org.company.user_ids model:sys.action,name:base.action_users
-#: model:sys.menu,name:base.menu_users view:base.group_form
+#: model:sys.menu,name:base.menu_users view:base.company_form view:base.group_form
 msgid "Users"
 msgstr "المستخدمون"
 
@@ -3593,6 +3593,10 @@ msgstr "المصدر"
 #: field:sys.script.allowed
 msgid "Whether the server's configuration has allow_scripts = true."
 msgstr "هل يحتوي إعداد الخادم على allow_scripts = true."
+
+#: field:org.company.user_ids
+msgid "Who may work in the company."
+msgstr "من يمكنه العمل في الشركة."
 
 #: field:sys.automation_run.user_id
 msgid "Who ran an action on records or a scheduled script."
@@ -4092,7 +4096,7 @@ msgstr "{\"field\": \"value\"}"
 msgid "{\"type\": ..., \"payload\": ...}"
 msgstr "{\"type\": ..., \"payload\": ...}"
 
-#: code:orm/data_exchange.py
+#: code:orm/client.py
 #, python-brace-format
 msgid "{comodel} records cannot be found by name; use /id."
 msgstr "لا يمكن العثور على سجلات {comodel} بالاسم؛ استخدم /id."

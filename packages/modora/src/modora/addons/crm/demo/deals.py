@@ -74,8 +74,41 @@ DEALS = [
     ("Yard cameras", BLUEFIN, None, 11200, 0, "website", ["hardware"], [(N, 0)], None, None),
 ]  # fmt: skip
 
+# the same for the other companies: the company, the currency it works in, its team
+OTHER_DEALS = [
+    ("north", "USD", "north", [
+        ("Loading ramps", BLUEFIN, "demo", 16500, 0, "referral", ["hardware"],
+         [(N, 84), (Q, 76), (P, 60), (WON, 43)], -42, "relation"),
+        ("Night shift lights", CEDAR, "admin", 7400, 0, "website", ["hardware"],
+         [(N, 52), (Q, 41), (LOST, 30)], -20, "price"),
+        ("Gate control", BLUEFIN, "demo", 23000, 0, "fair", ["hardware", "software"],
+         [(N, 40), (Q, 28), (P, 8)], 25, None),
+        ("Yearly service", DUNE, "admin", 0, 640, "website", ["service"], [(N, 6)], 40, None),
+    ]),
+    ("south", "USD", None, [
+        ("Sample room", CEDAR, "demo", 5200, 0, "newsletter", [],
+         [(N, 66), (Q, 58), (WON, 37)], -35, "fit"),
+        ("Archive scanning", JONAS, "demo", 3900, 0, "website", ["service"],
+         [(N, 21), (Q, 9)], 30, None),
+    ]),
+    ("harbour", "EUR", "harbour", [
+        ("Mooring ropes", BLUEFIN, "admin", 28500, 0, "fair", ["hardware"],
+         [(N, 90), (Q, 81), (P, 63), (G, 50), (WON, 34)], -33, "fit"),
+        ("Crane inspection", BLUEFIN, "admin", 0, 850, "referral", ["service"],
+         [(N, 47), (Q, 35), (P, 14)], 18, None),
+        ("Dock sensors", CEDAR, "admin", 19800, 0, "website", ["hardware"], [(N, 13)], 60, None),
+    ]),
+    ("harbour_jeddah", "SAR", None, [
+        ("Container tracking", DUNE, "admin", 142000, 0, "referral", ["software"],
+         [(N, 55), (Q, 42), (P, 20)], 28, None),
+        ("Port training", DUNE, "admin", 36000, 0, "website", ["service"],
+         [(N, 70), (Q, 61), (WON, 29)], -28, "price_won"),
+    ]),
+]  # fmt: skip
 
-def _deal(number, name, who, owner, once, monthly, source, labels, path, close, reason):
+
+def _deal(key, row, company_key=None, currency="USD", team="sales"):
+    name, who, owner, once, monthly, source, labels, path, close, reason = row
     history = [
         Command.create({
             "pipeline_id": ref("crm.pipeline_sales"), "to_stage_id": ref(f"stage_{stage}"),
@@ -87,10 +120,13 @@ def _deal(number, name, who, owner, once, monthly, source, labels, path, close, 
     company, person = who
     stage, since = path[-1]
     return record(
-        f"deal_{number}", "crm.deal", name=name, contact_id=ref(person),
+        f"deal_{key}", "crm.deal", name=name, contact_id=ref(person),
         organization_id=ref(company) if company else False,
-        user_id=ref(f"base.user_{owner}") if owner else False, team_id=ref("team_sales"),
+        user_id=ref(f"base.user_{owner}") if owner else False, team_id=ref(f"team_{team}") if team else False,
+        company_id=ref(f"base.company_{company_key}" if company_key else "base.main_company"),
+        currency_id=ref(f"locale.currency_{currency}"),
         amount=once, recurring_amount=monthly, source_id=ref(f"source_{source}"),
+        campaign_id=ref(f"campaign_{source}") if source in ("fair", "newsletter") else False,
         label_ids=[Command.set([ref(f"label_{label}") for label in labels])],
         priority="2" if once > 20000 else "1" if once > 10000 else "0",
         pipeline_id=ref("pipeline_sales"), stage_id=ref(f"stage_{stage}"),
@@ -105,10 +141,23 @@ RECORDS = [
         Command.create({"user_id": ref("base.user_admin"), "capacity": 0.5}),
         Command.create({"user_id": ref("base.user_demo")}),
     ]),
+    record("team_north", "org.team", name="North sales", sequence=20,
+           company_id=ref("base.company_north"), leader_id=ref("base.user_admin"),
+           member_ids=[Command.create({"user_id": ref("base.user_admin")}),
+                       Command.create({"user_id": ref("base.user_demo")})]),
+    record("team_harbour", "org.team", name="Harbour sales", sequence=30,
+           company_id=ref("base.company_harbour"), leader_id=ref("base.user_admin"),
+           member_ids=[Command.create({"user_id": ref("base.user_admin")})]),
     record("source_website", "attribution.source", name="Website"),
     record("source_referral", "attribution.source", name="Referral"),
     record("source_newsletter", "attribution.source", name="Newsletter"),
     record("source_fair", "attribution.source", name="Trade fair"),
+    record("campaign_fair", "attribution.campaign", name="Trade fair stand", key="fair-stand",
+           user_id=ref("base.user_admin"), date_from=_day(-160), date_to=_day(-50),
+           description="Everybody we met at the stand."),
+    record("campaign_newsletter", "attribution.campaign", name="Customer newsletter",
+           key="newsletter", user_id=ref("base.user_demo"), date_from=_day(-120),
+           description="The letter of every month."),
     record("label_hardware", "crm.deal.label", name="Hardware", color=1),
     record("label_software", "crm.deal.label", name="Software", color=4),
     record("label_service", "crm.deal.label", name="Service", color=3),
@@ -120,7 +169,9 @@ RECORDS = [
            domain="[('value', '>', 10000)]"),
     record("score_newsletter", "crm.score_rule", name="Only read the newsletter", points=-10,
            domain="[('source_id.name', '=', 'Newsletter')]"),
-    *(_deal(number, *row) for number, row in enumerate(DEALS, 1)),
+    *(_deal(number, row) for number, row in enumerate(DEALS, 1)),
+    *(_deal(f"{company}_{number}", row, company, currency, team)
+      for company, currency, team, rows in OTHER_DEALS for number, row in enumerate(rows, 1)),
     record("form_contact", "crm.capture_form", name="Talk to us", source_id=ref("source_website"),
            intro="Tell us what you are looking for and we will call you back.",
            consent="I agree that my details are kept to answer me."),
@@ -144,6 +195,25 @@ RECORDS = [
     call("crm.forecast_snapshot", "_cron_take", TODAY - timedelta(days=7)),  # last week's forecast
     record("rule_all", "crm.assignment_rule", name="Everything by turns",
            team_id=ref("team_sales")),
+    record("template_offer", "mail.template", name="After the offer", model="crm.deal",
+           subject="Our offer: {{ object.name }}", recipient_field="contact_id",
+           body_html="<p>Dear {{ object.contact_id.name }},</p><p>Did you have time to look at "
+                     "our offer? I am glad to answer your questions.</p><p>{{ user.name }}</p>"),
+    record("entry_samples", "crm.capture_entry", via="form", form_id=ref("form_contact"),
+           result="new", deal_id=ref("deal_21"), contact_id=ref("contact.person_mei"),
+           date=_ago(11), name="Mei Lin", email="mei@cedarstone.example",
+           organization="Cedar & Stone", subject="Stone samples",
+           message="Could you send us samples of your three lightest colours?",
+           consent="I agree that my details are kept to answer me."),
+    record("entry_cameras", "crm.capture_entry", via="form", form_id=ref("form_contact"),
+           result="new", deal_id=ref("deal_24"), contact_id=ref("contact.person_alice"),
+           date=_ago(0), name="Alice Martin", email="alice@bluefin.example",
+           organization="Bluefin Logistics", subject="Yard cameras",
+           message="We need eight cameras for the yard before the summer.",
+           consent="I agree that my details are kept to answer me."),
+    record("search_large", "sys.saved_search", name="Worth more than 20,000", model="crm.deal",
+           action_id=ref("action_deals"), user_id=False,
+           domain=[["kind", "=", "open"], ["value", ">", 20000]], group_by=["user_id"]),
     record("activity_offer", "mail.activity", res_model="crm.deal", res_id=ref("deal_13"),
            summary="Send the revised offer", date_deadline=_day(-1),
            kind_id=ref("mail.kind_email"), user_id=ref("base.user_demo")),

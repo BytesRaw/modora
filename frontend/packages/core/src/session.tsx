@@ -13,6 +13,15 @@ export type Theme = "system" | "light" | "dark";
 /** How much of the wallpaper shows through floating bars and panels. */
 export type Glass = "clear" | "tinted";
 
+/** A company the user may work in. */
+export interface Company {
+  id: number;
+  name: string;
+  /** Of a branch: the company it belongs to. */
+  parent_id: number | null;
+  logo: boolean;
+}
+
 export interface SessionInfo {
   uid: number;
   name: string;
@@ -29,7 +38,7 @@ export interface SessionInfo {
   /** With the studio module: whether the user may change screens for everyone. */
   studio?: boolean;
   company_id: number | null;
-  allowed_companies: { id: number; name: string }[];
+  allowed_companies: Company[];
   /** The companies the session works with; the first is the current one. */
   company_ids?: number[];
   csrf_token: string;

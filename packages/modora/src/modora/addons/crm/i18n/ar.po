@@ -353,6 +353,10 @@ msgstr "نص الموافقة"
 msgid "Contact"
 msgstr "جهة الاتصال"
 
+#: code:demo/deals.py
+msgid "Could you send us samples of your three lightest colours?"
+msgstr "هل يمكنكم إرسال عينات من أفتح ثلاثة ألوان لديكم؟"
+
 #: code:models/score.py
 msgid "Country"
 msgstr "البلد"
@@ -1356,6 +1360,10 @@ msgstr "على الزوار وضع علامة عليه، ويُحفظ مع ما 
 #: view:crm.deal_search_assignment
 msgid "Waiting for an answer"
 msgstr "بانتظار الرد"
+
+#: code:demo/deals.py
+msgid "We need eight cameras for the yard before the summer."
+msgstr "نحتاج إلى ثماني كاميرات للساحة قبل الصيف."
 
 #: field:crm.capture_entry.via
 msgid "Web form"

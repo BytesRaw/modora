@@ -89,7 +89,7 @@ import {
   ViewSkeleton,
 } from "@modora/ui";
 import { AppIcon, Avatar } from "./avatar";
-import { CompanySwitcher } from "./companies";
+import { CompaniesLive, CompanySwitcher } from "./companies";
 import { Inbox } from "./inbox";
 import { ConfirmIdentity } from "./confirm-identity";
 import { closeChat, DiscussButton, DiscussLive, DiscussPanel, useDiscussOpen } from "./discuss";
@@ -217,6 +217,7 @@ export function App() {
       <ConfirmIdentity />
       <BackClosesSheets />
       <AppNotices />
+      <CompaniesLive />
       <RouterProvider router={router} context={{}} />
     </SessionProvider>
   );

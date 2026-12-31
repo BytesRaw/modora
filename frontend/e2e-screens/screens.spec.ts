@@ -190,6 +190,33 @@ const SCREENS: Screen[] = [
     },
   },
   {
+    name: "companies",
+    open: async (page) => {
+      await contactList(page);
+      await page.getByRole("button", { name: "Companies:" }).click();
+      await expect(page.getByRole("button", { name: "With branches" })).toBeVisible();
+    },
+  },
+  {
+    name: "companies-ticked",
+    open: async (page) => {
+      await contactList(page);
+      await page.getByRole("button", { name: "Companies:" }).click();
+      await page.getByRole("button", { name: "Choose companies…" }).click();
+      await page.getByRole("checkbox", { name: /Harbour Trading/ }).check();
+    },
+  },
+  {
+    name: "phone-companies",
+    phone: true,
+    open: async (page) => {
+      await contactList(page);
+      await page.getByRole("button", { name: /^User menu/ }).click();
+      await page.getByRole("button", { name: "Companies:" }).click();
+      await expect(page.getByRole("button", { name: "With branches" })).toBeVisible();
+    },
+  },
+  {
     name: "user-menu",
     open: async (page) => {
       await page.goto("/web");

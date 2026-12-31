@@ -356,11 +356,6 @@
   .md-you .md-company {
     gap: 11px;
   }
-  .md-you .md-company-icon svg {
-    width: 20px;
-    height: 20px;
-    color: var(--md-muted);
-  }
   .md-you .md-company-name {
     display: block;
     font-weight: 600;

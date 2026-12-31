@@ -507,7 +507,7 @@ class BaseModel(ClientMethods):
         env = self.env
         if env.su or "sys.access" not in self.pool:
             return True, None
-        key = ("access", self._name, env.uid, operation, env.audience)
+        key = ("access", self._name, env.uid, operation, env.reach)
         cache = env.transaction.access_cache
         if key not in cache:
             access = env(su=True)["sys.access"]
@@ -571,7 +571,7 @@ class BaseModel(ClientMethods):
         if changes != env.cr.changes:
             by_user = {}
             cache[("seen",)] = (env.cr.changes, by_user)
-        return by_user.setdefault((self._name, env.uid, env.audience, operation), set())
+        return by_user.setdefault((self._name, env.uid, env.reach, operation), set())
 
     def _mark_seen(self, ids: Iterable[int]) -> None:
         """A query found ``ids`` under the user's read rule: they need no other check."""
@@ -580,13 +580,13 @@ class BaseModel(ClientMethods):
             return
         found = set(ids)
         self._seen().update(found)
-        key = ("readable", self._name, env.uid, env.audience)
+        key = ("readable", self._name, env.uid, env.reach)
         env.transaction.access_cache.setdefault(key, set()).update(found)
 
     def _verified_ids(self) -> set[int]:
         """The records of the model the user was found to be allowed to read."""
         env = self.env
-        key = ("readable", self._name, env.uid, env.audience)
+        key = ("readable", self._name, env.uid, env.reach)
         verified = env.transaction.access_cache.get(key)
         if verified is None:
             verified = env.transaction.access_cache[key] = set()

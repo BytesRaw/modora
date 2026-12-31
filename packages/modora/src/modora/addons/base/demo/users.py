@@ -12,7 +12,7 @@ RECORDS = [
         email="demo@example.com",
         password="demo",
         company_id=ref("main_company"),
-        company_ids=[Command.set([ref("main_company")])],
+        company_ids=[Command.link(ref("main_company"))],  # type: ignore[arg-type]  # (keeps others)
         group_ids=[Command.link(ref("group_user"))],  # type: ignore[arg-type]  # (keeps others)
     ),
 ]

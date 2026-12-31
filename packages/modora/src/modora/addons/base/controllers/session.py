@@ -60,7 +60,7 @@ def session_info() -> dict[str, Any]:
         "is_admin": user.has_group("base.group_admin"),
         "company_id": current.id if current else None,
         "company_ids": env.companies.ids,
-        "allowed_companies": [{"id": c.id, "name": c.name} for c in companies],
+        "allowed_companies": _companies_info(companies),
         "csrf_token": request.csrf_token,
         "server_version": __version__,
         "registry_sequence": env.registry.sequence,
@@ -68,6 +68,21 @@ def session_info() -> dict[str, Any]:
         "totp_enabled": bool(user.totp_enabled),
         **user.sudo()._session_values(),
     }
+
+
+def _companies_info(companies: Any) -> list[dict[str, Any]]:
+    """The companies the user may choose: which is a branch of which, and whether they have a
+    logo (asked only when there is something to choose)."""
+    logos = set()
+    if len(companies) > 1:
+        logos = set(companies.env["sys.attachment"].sudo().search([
+            ("res_model", "=", companies._name), ("res_field", "=", "logo"),
+            ("res_id", "in", companies.ids),
+        ]).mapped("res_id"))  # fmt: skip
+    return [
+        {"id": c.id, "name": c.name, "parent_id": c.parent_id.id or None, "logo": c.id in logos}
+        for c in companies
+    ]
 
 
 def root_env() -> Any:

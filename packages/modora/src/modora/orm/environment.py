@@ -175,6 +175,9 @@ class Environment(Mapping[str, "BaseModel"]):
     audience: tuple[int, ...]
     """Users who will see what is read here (the context's :data:`AUDIENCE`): records and
     fields one of them may not read are out of reach, whatever the user's own rights are."""
+    reach: tuple[tuple[int, ...], tuple[int, ...]]
+    """What access rules depend on besides the user: the audience and the chosen companies. What
+    a transaction keeps of access checks is kept for each."""
     registry: Registry
     transaction: Transaction
 
@@ -197,6 +200,10 @@ class Environment(Mapping[str, "BaseModel"]):
             env.context = ctx
             env.su = bool(su)
             env.audience = _audience(ctx.get(AUDIENCE))
+            companies = ctx.get("allowed_company_ids")
+            env.reach = (
+                env.audience, tuple(companies) if isinstance(companies, list | tuple) else ()
+            )  # fmt: skip
             env.registry = transaction.registry
             env.transaction = transaction
             transaction.envs[key] = env

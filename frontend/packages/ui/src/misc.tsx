@@ -28,6 +28,8 @@ export interface AvatarProps {
   /** A picture; the initials show while it loads or when it fails. */
   src?: string | null;
   size?: number;
+  /** Take the colour of another name: a branch has that of its company. */
+  hueOfName?: string;
   /** A presence dot: online (green, with the word in the label) or away. */
   presence?: "online" | "away" | null;
   /** Read out instead of hidden (when the avatar is the only sign of the person). */
@@ -35,9 +37,9 @@ export interface AvatarProps {
   className?: string;
 }
 
-export function Avatar({ name, src, size = 36, presence = null, labelled = false, className }: AvatarProps) {
+export function Avatar({ name, src, size = 36, hueOfName = name, presence = null, labelled = false, className }: AvatarProps) {
   const [failed, setFailed] = useState<string | null>(null);
-  const style = { "--md-avatar-size": `${size}px`, "--md-avatar-hue": hueOf(name) } as CSSProperties;
+  const style = { "--md-avatar-size": `${size}px`, "--md-avatar-hue": hueOf(hueOfName) } as CSSProperties;
   const label = presence ? `${name} (${presence})` : name;
   return (
     <span

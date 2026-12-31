@@ -328,7 +328,7 @@ class AuthUser(models.Model):
         if not _ACCESS_FIELDS.isdisjoint(vals):
             access_changed(self.env)  # again: checking the rights to write read the old state
         if "company_ids" in vals and "sys.session" in self.env.registry:
-            self._forget_companies()
+            self._companies_changed()
         if groups_before is not None:
             rows = []
             for user in self.sudo():
@@ -343,9 +343,13 @@ class AuthUser(models.Model):
         return result
 
     @api.private
-    def _forget_companies(self) -> None:
-        """Sessions keep the companies chosen in the client: drop the choices that include a
-        company the user may no longer use."""
+    def _companies_changed(self) -> None:
+        """The companies of the users changed: their open pages read them again. Sessions keep
+        the companies chosen in the client: drop the choices that include one the user may no
+        longer use."""
+        self.env["sys.bus"].sudo()._send_many(
+            [(f"user:{uid}", "session/companies", {}) for uid in self.ids]
+        )
         sessions = self.env["sys.session"].sudo().search([("user_id", "in", self.ids)])
         for session in sessions:
             context = dict(session.context or {})

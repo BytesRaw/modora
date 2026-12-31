@@ -253,6 +253,10 @@ REVIEWED: dict[str, str] = {
     "runs before the password is set",
     "addons/base/models/auth.py:AuthUser.update_preferences": "only the caller's own record, "
     "only the fields of _self_writeable()",
+    "addons/base/models/org_company.py:OrgCompany.create": "the create is checked first "
+    "(administrators only); adds the user who made the companies to them",
+    "addons/base/models/org_company.py:OrgCompany.write": "the write is checked (administrators "
+    "only); compares who works there, to tell their pages",
     "addons/base/models/auth_account.py:AuthUserAccount.action_invite": "check_access('write') "
     "first",
     "addons/base/models/auth_account.py:AuthUserAccount.invite_link": "check_access('write') first",
