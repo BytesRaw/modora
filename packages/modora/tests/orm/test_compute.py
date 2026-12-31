@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """P2.8: computed fields, dependency chains, related, inverse, search, precompute."""
 
+from itertools import pairwise
+
 import pytest
 import sqlalchemy as sa
 
@@ -324,3 +326,40 @@ def test_a_stored_compute_may_search(make_registry):
         env.flush_all()
         env.invalidate_all()
         assert lines.mapped("total") == [10, 10, 10]
+
+
+class Place(models.Model):
+    _name = "test.place"
+
+    name = fields.Char()
+    parent_id = fields.Many2one("test.place")
+    full_name = fields.Char(compute="_compute_full_name", store=True)
+
+    @api.depends("name", "parent_id.full_name")
+    def _compute_full_name(self) -> None:
+        for place in self:
+            above = place.parent_id.full_name
+            place.full_name = f"{above}/{place.name}" if above else place.name
+
+
+def test_a_tree_is_computed_whatever_the_order_of_its_records(make_registry):
+    """Children that wait for their name before their parents do."""
+    registry = make_registry(Place)
+    cr = registry.cursor()
+    try:
+        env = Environment(cr, 1, su=True)
+        places = env["test.place"].create([{"name": str(i)} for i in range(12)])
+        env.flush_all()
+        for child, parent in pairwise(places):
+            child.parent_id = parent  # each below the one after it: the last is the root
+        env.flush_all()
+        env.invalidate_all()
+        whole = "/".join(str(i) for i in range(11, -1, -1))
+        assert places[0].full_name == whole
+        places.write({"name": "x"})  # all of them wait at once
+        env.flush_all()
+        env.invalidate_all()
+        assert places.mapped("full_name")[0] == "/".join("x" * 12)
+        assert len(places[5].full_name.split("/")) == 7
+    finally:
+        cr.close()

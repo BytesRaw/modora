@@ -283,3 +283,28 @@ def test_constrains_unknown_field(make_registry):
         make_registry(Broken, sync=False)
     with pytest.raises(ValueError, match="field names"):
         api.constrains("a.b")
+
+
+def test_a_new_record_keeps_the_defaults_the_form_does_not_send(make_registry):
+    """Read-only fields are not sent: a change of another field leaves a new record its status,
+    also for what is computed from it."""
+
+    class Ticket(models.Model):
+        _name = "test.ticket"
+        name = fields.Char()
+        state = fields.Selection([("new", "New"), ("done", "Done")], default="new", readonly=True)
+        is_open = fields.Boolean(compute="_compute_is_open")
+
+        @api.depends("name", "state")
+        def _compute_is_open(self):
+            for ticket in self:
+                ticket.is_open = bool(ticket.name) and ticket.state == "new"
+
+    registry = make_registry(Ticket)
+    with registry.cursor() as cr:
+        tickets = Environment(cr, 1, {}, su=True)["test.ticket"]
+        value = tickets.onchange({"name": "A"}, "name", ["state", "is_open"])["value"]
+        assert value == {"state": "new", "is_open": True}
+        done = tickets.create({"name": "B", "state": "done"})
+        value = done.onchange({"name": "C"}, "name", ["state", "is_open"])["value"]
+        assert value["state"] == "done" and not value["is_open"]

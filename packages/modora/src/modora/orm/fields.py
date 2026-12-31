@@ -590,7 +590,11 @@ class Field[T]:
         if self.compute:
             if self.store and real:
                 if id_ in transaction.tocompute.get(self, ()):
-                    record._recompute_field(self)
+                    # asked for while others are computed (the name of a parent, for its
+                    # child): this one alone, as those may be waiting for it
+                    record._recompute_field(
+                        self, (id_,) if transaction.protected.get(self) else None
+                    )
                 else:
                     record._fetch_field(self)
             else:
@@ -661,6 +665,8 @@ class Field[T]:
         transaction = records.env.transaction
         fields = records.pool.field_computed.get(self, [self])
         ids = set(records._ids)
+        # those a computation further out has protected already stay so until it ends
+        fresh = {field: ids - transaction.protected[field] for field in fields}
         for field in fields:
             transaction.protected[field].update(ids)
         try:
@@ -672,7 +678,7 @@ class Field[T]:
                 self.compute(records)  # type: ignore[misc]
         finally:
             for field in fields:
-                transaction.protected[field].difference_update(ids)
+                transaction.protected[field].difference_update(fresh[field])
         for field in fields:
             if field.store:
                 pending = transaction.tocompute.get(field)

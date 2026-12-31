@@ -2425,6 +2425,16 @@ class BaseModel(ClientMethods):
         start = dict(values)
         if not field_names and origin is None:
             start = {**self.default_get([n for n in self._fields if n not in values]), **start}
+        elif origin is None:
+            # the form does not send what it shows of read-only fields: a new record has their
+            # defaults, or a change would take its status away
+            unsent = [
+                name for name, field in self._fields.items()
+                if field.readonly and not field.compute and name not in values
+                and name not in MAGIC_FIELDS
+            ]  # fmt: skip
+            given = self.default_get(unsent)
+            start = {**{name: given[name] for name in unsent if name in given}, **start}
         if parent is not None:
             holder = self._holding(parent)
             start[parent["field"]] = holder
@@ -2462,7 +2472,9 @@ class BaseModel(ClientMethods):
             # come from a change taken back since
             field = self._fields[name]
             unsent = (
-                field.readonly and name not in start and field.type not in ("one2many", "many2many")
+                field.readonly
+                and name not in values
+                and field.type not in ("one2many", "many2many")
             )
             return unsent or name not in before or before[name] != after[name]
 
