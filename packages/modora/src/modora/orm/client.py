@@ -44,7 +44,7 @@ from typing import TYPE_CHECKING, Any, ClassVar
 import sqlalchemy as sa
 
 from modora.db.functions import in_ids
-from modora.exceptions import AccessError, ConflictError
+from modora.exceptions import AccessError, ConflictError, UserError
 from modora.orm import api, custom_fields
 from modora.orm.domains import And, Matches, Query, parse
 from modora.orm.search_index import MIN_WORD
@@ -606,7 +606,10 @@ class ClientMethods:
                 subviews = [comodel._client_arch(sub, models, wanted) for sub in child["children"]]
                 children.append({**child, "children": subviews})
             else:
-                children.append(self._client_arch(child, models, wanted, whole))
+                part = self._client_arch(child, models, wanted, whole)
+                if child["tag"] == "page" and child["children"] and not part["children"]:
+                    continue  # a tab with nothing the user may read
+                children.append(part)
         return {**arch, "children": children}
 
     def _client_tile(
@@ -887,6 +890,21 @@ class ClientMethods:
 
         model: Any = self
         return load_rows(model, list(fields), rows, options=dict(options or {}), first_row=1)
+
+    @api.private
+    def _records_named(self, names: Sequence[str]) -> dict[str, list[int]]:
+        """What the cells of an import mean: the ids of the records with each of ``names``,
+        those without one left out. Models whose records are shown as more than their name
+        (``[CODE] Name``) find them by that too, so that an export can be imported again."""
+        rec_name = self._rec_name or ("name" if "name" in self._fields else None)
+        if rec_name is None or rec_name not in self._fields:
+            raise UserError(
+                _("{comodel} records cannot be found by name; use /id.", comodel=self._name)
+            )
+        found: dict[str, list[int]] = {}
+        for match in self.search_read([(rec_name, "in", list(names))], [rec_name]):
+            found.setdefault(match[rec_name], []).append(match["id"])
+        return found
 
     def name_search(
         self, name: str = "", domain: Any = None, operator: str = "ilike", limit: int | None = 100

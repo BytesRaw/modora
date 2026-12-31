@@ -457,3 +457,17 @@ def test_a_database_that_goes_away_during_a_transaction(
         database.dispose()
         admin.dispose()
     assert cr.closed
+
+
+@pytest.mark.pg
+def test_searches_of_texts_are_never_prepared(database):
+    """A prepared statement gets one plan for every text, which may read the whole table."""
+    with database.cursor() as cr:
+        for _ in range(8):
+            cr.execute(
+                sql("SELECT relname FROM pg_class WHERE relname ILIKE :text"), {"text": "%x%"}
+            )
+            cr.execute(sql("SELECT relname FROM pg_class WHERE relname = :text"), {"text": "x"})
+        prepared = cr.execute(sql("SELECT statement FROM pg_prepared_statements")).scalars().all()
+        assert any("relname = " in statement for statement in prepared)
+        assert not any("ILIKE" in statement for statement in prepared)

@@ -356,6 +356,7 @@ jobs:
       - name: all suites (the results table)
         env:
           MODORA_BENCH_CRM_DEALS: 200000  # a million (the default) takes minutes to fill
+          MODORA_BENCH_CATALOG_PRODUCTS: 20000
         run: >-
           uv run --frozen --group bench python tools/bench/run.py
           --pg-url postgresql://modora:modora@localhost:5432/modora_bench

@@ -202,6 +202,17 @@ def _setup_postgresql(engine: Engine) -> None:
         except Exception as exc:  # closed by the server: the pool connects again
             raise sa_exc.DisconnectionError() from exc
 
+    # A statement that ran a few times is prepared, and then has one plan for every parameter.
+    # For a text to look for that plan is a guess, often reading the whole table where the
+    # trigram index finds the few rows at once (100,000 products: 350 ms instead of 14): such
+    # a statement is planned with its text each time, which takes a fraction of a millisecond.
+    @event.listens_for(engine, "do_execute")
+    def _on_execute(cursor: Any, statement: str, parameters: Any, context: Any) -> bool:
+        if " ILIKE " not in statement or context is None or context._is_server_side:
+            return False
+        cursor.execute(statement, parameters, prepare=False)
+        return True
+
 
 def _setup_sqlite(engine: Engine) -> None:
     # The stdlib driver's implicit transactions break SAVEPOINT handling; take control of

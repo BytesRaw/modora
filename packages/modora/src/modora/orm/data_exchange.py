@@ -236,17 +236,10 @@ class _Relations:
             by_pair = {(r["module"], r["name"]): r["res_id"] for r in rows}
             self.found = {k: by_pair[p] for k, p in pairs.items() if p in by_pair}
         else:
-            rec_name = comodel._rec_name or ("name" if "name" in comodel._fields else None)
-            if rec_name is None or rec_name not in comodel._fields:
-                raise UserError(
-                    _("{comodel} records cannot be found by name; use /id.", comodel=comodel._name)
-                )
-            matches = comodel.search_read([(rec_name, "in", sorted(keys))], [rec_name])
-            for match in matches:
-                key = match[rec_name]
-                if key in self.found:
+            for key, ids in comodel._records_named(sorted(keys)).items():
+                if len(ids) > 1:
                     self.ambiguous.add(key)
-                self.found.setdefault(key, match["id"])
+                self.found[key] = ids[0]
 
     def convert(self, cell: Any) -> Any:
         keys = self.keys(cell)

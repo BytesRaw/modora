@@ -11,7 +11,8 @@ Contents: [reference flows](#reference-flows-plan-p92) · [framework suites](#fr
 [profile and hot spots](#profile-of-the-reference-flows-plan-p91) ·
 [request overhead](#request-overhead-plan-p97) · [native speedups](#native-speedups-plan-p93-p94) ·
 [free-threaded Python](#free-threaded-python-plan-p95) ·
-[Discuss](#discuss-plan-p178) · [CRM](#crm-plan-p1412)
+[Discuss](#discuss-plan-p178) · [CRM](#crm-plan-p1412) ·
+[Catalogue](#catalogue-plan-p272-p274)
 
 ## Reproducing
 
@@ -478,3 +479,35 @@ What it took, against the first version of the same screens:
 - **One update per deal instead of two** when deals are assigned (25 s to 10 s): the score rules come
   from a cache shared by the transactions of a process, as access rules do. Indexes that the
   covering ones replace are gone, which every write gains from.
+
+## Catalogue (PLAN P27.2, P27.4)
+
+```bash
+uv run --group bench python tools/bench/run.py --only pgcatalog --pg-url postgresql://…/modora_bench
+MODORA_BENCH_CATALOG_PRODUCTS=20000 uv run …   # a fifth of the size: what CI runs
+```
+
+100,000 products (80,000 of them variants) on PostgreSQL 18, measured on 2026-12-30 on the server
+described above, as an employee who reads products. The targets are those of ARCHITECTURE §5.9.
+
+| Case | Result | Target |
+|---|---:|---:|
+| importing 100,000 products with their options | 78–114 s | 300 s |
+| finding a name typed in full | 44–64 ms | 100 ms |
+| finding two words of a name | 66–84 ms | 100 ms |
+| finding a word of 10,000 names | 29–44 ms | 100 ms |
+| finding two letters | 35–54 ms | 100 ms |
+| finding a reference | 44–58 ms | 100 ms |
+| finding a barcode | 36 ms | 100 ms |
+| scanning a barcode, a reference | 22–30 ms, 14–27 ms | 100 ms |
+| finding nothing | 36 ms | 100 ms |
+| pricing 1,000 lines | 123–142 ms | 500 ms |
+| a document of 1,000 lines, priced and taxed | 0.9 s | 3 s |
+
+What it took, against the first version:
+
+- **References in any case come from the search index.** Comparing them alone read the whole table
+  (50–130 ms); the trigram index finds them, and also how words begin for one or two letters
+  (two letters: from 237 to under 60 ms).
+- **Searches of texts are never prepared statements.** After a few runs of the same statement
+  PostgreSQL used one plan for every text, which read the whole table: 350 ms instead of 14.

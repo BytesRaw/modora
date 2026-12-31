@@ -9,6 +9,11 @@ agenda.attendee
   base.group_public                -
   base.group_script                cud: [('event_id.user_id', '=', uid)], r: ['|', ('event_id.private', '=', False), ('event_id.attendee_ids.user_id', '=', uid)] | [('event_id.user_id', '=', uid)]
   base.group_user                  cud: [('event_id.user_id', '=', uid)], r: ['|', ('event_id.private', '=', False), ('event_id.attendee_ids.user_id', '=', uid)] | [('event_id.user_id', '=', uid)]
+  catalog.group_manager            cud: [('event_id.user_id', '=', uid)], r: ['|', ('event_id.private', '=', False), ('event_id.attendee_ids.user_id', '=', uid)] | [('event_id.user_id', '=', uid)]
+  catalog.group_packages           -
+  catalog.group_pricelists         -
+  catalog.group_products           cud: [('event_id.user_id', '=', uid)], r: ['|', ('event_id.private', '=', False), ('event_id.attendee_ids.user_id', '=', uid)] | [('event_id.user_id', '=', uid)]
+  catalog.group_variants           -
   crm.group_all                    cud: [('event_id.user_id', '=', uid)], r: ['|', ('event_id.private', '=', False), ('event_id.attendee_ids.user_id', '=', uid)] | [('event_id.user_id', '=', uid)]
   crm.group_manager                cud: [('event_id.user_id', '=', uid)], r: ['|', ('event_id.private', '=', False), ('event_id.attendee_ids.user_id', '=', uid)] | [('event_id.user_id', '=', uid)]
   crm.group_own                    cud: [('event_id.user_id', '=', uid)], r: ['|', ('event_id.private', '=', False), ('event_id.attendee_ids.user_id', '=', uid)] | [('event_id.user_id', '=', uid)]
@@ -24,6 +29,11 @@ agenda.event
   base.group_public                -
   base.group_script                cud: [('user_id', '=', uid)], r: ['|', ('private', '=', False), ('attendee_ids.user_id', '=', uid)] | [('user_id', '=', uid)]
   base.group_user                  cud: [('user_id', '=', uid)], r: ['|', ('private', '=', False), ('attendee_ids.user_id', '=', uid)] | [('user_id', '=', uid)]
+  catalog.group_manager            cud: [('user_id', '=', uid)], r: ['|', ('private', '=', False), ('attendee_ids.user_id', '=', uid)] | [('user_id', '=', uid)]
+  catalog.group_packages           -
+  catalog.group_pricelists         -
+  catalog.group_products           cud: [('user_id', '=', uid)], r: ['|', ('private', '=', False), ('attendee_ids.user_id', '=', uid)] | [('user_id', '=', uid)]
+  catalog.group_variants           -
   crm.group_all                    cud: [('user_id', '=', uid)], r: ['|', ('private', '=', False), ('attendee_ids.user_id', '=', uid)] | [('user_id', '=', uid)]
   crm.group_manager                cud: [('user_id', '=', uid)], r: ['|', ('private', '=', False), ('attendee_ids.user_id', '=', uid)] | [('user_id', '=', uid)]
   crm.group_own                    cud: [('user_id', '=', uid)], r: ['|', ('private', '=', False), ('attendee_ids.user_id', '=', uid)] | [('user_id', '=', uid)]
@@ -39,6 +49,11 @@ agenda.feed
   base.group_public                -
   base.group_script                rd: [('user_id', '=', uid)]
   base.group_user                  rd: [('user_id', '=', uid)]
+  catalog.group_manager            rd: [('user_id', '=', uid)]
+  catalog.group_packages           -
+  catalog.group_pricelists         -
+  catalog.group_products           rd: [('user_id', '=', uid)]
+  catalog.group_variants           -
   crm.group_all                    rd: [('user_id', '=', uid)]
   crm.group_manager                rd: [('user_id', '=', uid)]
   crm.group_own                    rd: [('user_id', '=', uid)]
@@ -54,6 +69,11 @@ agenda.feed.link
   base.group_public                -
   base.group_script                crud: [('create_uid', '=', uid)]
   base.group_user                  crud: [('create_uid', '=', uid)]
+  catalog.group_manager            crud: [('create_uid', '=', uid)]
+  catalog.group_packages           -
+  catalog.group_pricelists         -
+  catalog.group_products           crud: [('create_uid', '=', uid)]
+  catalog.group_variants           -
   crm.group_all                    crud: [('create_uid', '=', uid)]
   crm.group_manager                crud: [('create_uid', '=', uid)]
   crm.group_own                    crud: [('create_uid', '=', uid)]
@@ -68,6 +88,11 @@ agenda.series
   base.group_public                -
   base.group_script                r: ['|', ('event_ids.private', '=', False), ('event_ids.attendee_ids.user_id', '=', uid)]
   base.group_user                  r: ['|', ('event_ids.private', '=', False), ('event_ids.attendee_ids.user_id', '=', uid)]
+  catalog.group_manager            r: ['|', ('event_ids.private', '=', False), ('event_ids.attendee_ids.user_id', '=', uid)]
+  catalog.group_packages           -
+  catalog.group_pricelists         -
+  catalog.group_products           r: ['|', ('event_ids.private', '=', False), ('event_ids.attendee_ids.user_id', '=', uid)]
+  catalog.group_variants           -
   crm.group_all                    r: ['|', ('event_ids.private', '=', False), ('event_ids.attendee_ids.user_id', '=', uid)]
   crm.group_manager                r: ['|', ('event_ids.private', '=', False), ('event_ids.attendee_ids.user_id', '=', uid)]
   crm.group_own                    r: ['|', ('event_ids.private', '=', False), ('event_ids.attendee_ids.user_id', '=', uid)]
@@ -82,6 +107,11 @@ ai.action
   base.group_public                -
   base.group_script                r: [('user_id', '=', uid)]
   base.group_user                  r: [('user_id', '=', uid)]
+  catalog.group_manager            r: [('user_id', '=', uid)]
+  catalog.group_packages           -
+  catalog.group_pricelists         -
+  catalog.group_products           r: [('user_id', '=', uid)]
+  catalog.group_variants           -
   crm.group_all                    r: [('user_id', '=', uid)]
   crm.group_manager                r: [('user_id', '=', uid)]
   crm.group_own                    r: [('user_id', '=', uid)]
@@ -96,6 +126,11 @@ ai.budget
   base.group_public                -
   base.group_script                r: ['|', ('user_id', '=', uid), ('user_id', '=', False)]
   base.group_user                  r: ['|', ('user_id', '=', uid), ('user_id', '=', False)]
+  catalog.group_manager            r: ['|', ('user_id', '=', uid), ('user_id', '=', False)]
+  catalog.group_packages           -
+  catalog.group_pricelists         -
+  catalog.group_products           r: ['|', ('user_id', '=', uid), ('user_id', '=', False)]
+  catalog.group_variants           -
   crm.group_all                    r: ['|', ('user_id', '=', uid), ('user_id', '=', False)]
   crm.group_manager                r: ['|', ('user_id', '=', uid), ('user_id', '=', False)]
   crm.group_own                    r: ['|', ('user_id', '=', uid), ('user_id', '=', False)]
@@ -110,6 +145,11 @@ ai.chat
   base.group_public                -
   base.group_script                crud: [('user_id', '=', uid)]
   base.group_user                  crud: [('user_id', '=', uid)]
+  catalog.group_manager            crud: [('user_id', '=', uid)]
+  catalog.group_packages           -
+  catalog.group_pricelists         -
+  catalog.group_products           crud: [('user_id', '=', uid)]
+  catalog.group_variants           -
   crm.group_all                    crud: [('user_id', '=', uid)]
   crm.group_manager                crud: [('user_id', '=', uid)]
   crm.group_own                    crud: [('user_id', '=', uid)]
@@ -124,6 +164,11 @@ ai.chat.message
   base.group_public                -
   base.group_script                crud: [('chat_id.user_id', '=', uid)]
   base.group_user                  crud: [('chat_id.user_id', '=', uid)]
+  catalog.group_manager            crud: [('chat_id.user_id', '=', uid)]
+  catalog.group_packages           -
+  catalog.group_pricelists         -
+  catalog.group_products           crud: [('chat_id.user_id', '=', uid)]
+  catalog.group_variants           -
   crm.group_all                    crud: [('chat_id.user_id', '=', uid)]
   crm.group_manager                crud: [('chat_id.user_id', '=', uid)]
   crm.group_own                    crud: [('chat_id.user_id', '=', uid)]
@@ -138,6 +183,11 @@ ai.document
   base.group_public                -
   base.group_script                -
   base.group_user                  -
+  catalog.group_manager            -
+  catalog.group_packages           -
+  catalog.group_pricelists         -
+  catalog.group_products           -
+  catalog.group_variants           -
   crm.group_all                    -
   crm.group_manager                -
   crm.group_own                    -
@@ -152,6 +202,11 @@ ai.llm
   base.group_public                -
   base.group_script                r
   base.group_user                  r
+  catalog.group_manager            r
+  catalog.group_packages           -
+  catalog.group_pricelists         -
+  catalog.group_products           r
+  catalog.group_variants           -
   crm.group_all                    r
   crm.group_manager                r
   crm.group_own                    r
@@ -166,6 +221,11 @@ ai.provider
   base.group_public                -
   base.group_script                -
   base.group_user                  -
+  catalog.group_manager            -
+  catalog.group_packages           -
+  catalog.group_pricelists         -
+  catalog.group_products           -
+  catalog.group_variants           -
   crm.group_all                    -
   crm.group_manager                -
   crm.group_own                    -
@@ -181,6 +241,11 @@ ai.run
   base.group_public                -
   base.group_script                r: [('user_id', '=', uid)]
   base.group_user                  r: [('user_id', '=', uid)]
+  catalog.group_manager            r: [('user_id', '=', uid)]
+  catalog.group_packages           -
+  catalog.group_pricelists         -
+  catalog.group_products           r: [('user_id', '=', uid)]
+  catalog.group_variants           -
   crm.group_all                    r: [('user_id', '=', uid)]
   crm.group_manager                r: [('user_id', '=', uid)]
   crm.group_own                    r: [('user_id', '=', uid)]
@@ -195,6 +260,11 @@ attribution.campaign
   base.group_public                -
   base.group_script                r
   base.group_user                  r
+  catalog.group_manager            r
+  catalog.group_packages           -
+  catalog.group_pricelists         -
+  catalog.group_products           r
+  catalog.group_variants           -
   crm.group_all                    r
   crm.group_manager                crud
   crm.group_own                    r
@@ -210,6 +280,11 @@ attribution.channel
   base.group_public                -
   base.group_script                r
   base.group_user                  r
+  catalog.group_manager            r
+  catalog.group_packages           -
+  catalog.group_pricelists         -
+  catalog.group_products           r
+  catalog.group_variants           -
   crm.group_all                    r
   crm.group_manager                crud
   crm.group_own                    r
@@ -225,6 +300,11 @@ attribution.source
   base.group_public                -
   base.group_script                r
   base.group_user                  r
+  catalog.group_manager            r
+  catalog.group_packages           -
+  catalog.group_pricelists         -
+  catalog.group_products           r
+  catalog.group_variants           -
   crm.group_all                    r
   crm.group_manager                crud
   crm.group_own                    r
@@ -240,6 +320,11 @@ auth.group
   base.group_public                -
   base.group_script                r
   base.group_user                  r
+  catalog.group_manager            r
+  catalog.group_packages           -
+  catalog.group_pricelists         -
+  catalog.group_products           r
+  catalog.group_variants           -
   crm.group_all                    r
   crm.group_manager                r
   crm.group_own                    r
@@ -254,6 +339,11 @@ auth.oidc_identity
   base.group_public                -
   base.group_script                rd: [('user_id', '=', uid)]
   base.group_user                  rd: [('user_id', '=', uid)]
+  catalog.group_manager            rd: [('user_id', '=', uid)]
+  catalog.group_packages           -
+  catalog.group_pricelists         -
+  catalog.group_products           rd: [('user_id', '=', uid)]
+  catalog.group_variants           -
   crm.group_all                    rd: [('user_id', '=', uid)]
   crm.group_manager                rd: [('user_id', '=', uid)]
   crm.group_own                    rd: [('user_id', '=', uid)]
@@ -268,6 +358,11 @@ auth.oidc_provider
   base.group_public                -
   base.group_script                -
   base.group_user                  -
+  catalog.group_manager            -
+  catalog.group_packages           -
+  catalog.group_pricelists         -
+  catalog.group_products           -
+  catalog.group_variants           -
   crm.group_all                    -
   crm.group_manager                -
   crm.group_own                    -
@@ -283,6 +378,11 @@ auth.passkey
   base.group_public                -
   base.group_script                rud: [('user_id', '=', uid)]
   base.group_user                  rud: [('user_id', '=', uid)]
+  catalog.group_manager            rud: [('user_id', '=', uid)]
+  catalog.group_packages           -
+  catalog.group_pricelists         -
+  catalog.group_products           rud: [('user_id', '=', uid)]
+  catalog.group_variants           -
   crm.group_all                    rud: [('user_id', '=', uid)]
   crm.group_manager                rud: [('user_id', '=', uid)]
   crm.group_own                    rud: [('user_id', '=', uid)]
@@ -298,6 +398,11 @@ auth.rights
   base.group_public                -
   base.group_script                -
   base.group_user                  -
+  catalog.group_manager            -
+  catalog.group_packages           -
+  catalog.group_pricelists         -
+  catalog.group_products           -
+  catalog.group_variants           -
   crm.group_all                    -
   crm.group_manager                -
   crm.group_own                    -
@@ -312,6 +417,11 @@ auth.throttle
   base.group_public                -
   base.group_script                -
   base.group_user                  -
+  catalog.group_manager            -
+  catalog.group_packages           -
+  catalog.group_pricelists         -
+  catalog.group_products           -
+  catalog.group_variants           -
   crm.group_all                    -
   crm.group_manager                -
   crm.group_own                    -
@@ -326,6 +436,11 @@ auth.token
   base.group_public                -
   base.group_script                -
   base.group_user                  -
+  catalog.group_manager            -
+  catalog.group_packages           -
+  catalog.group_pricelists         -
+  catalog.group_products           -
+  catalog.group_variants           -
   crm.group_all                    -
   crm.group_manager                -
   crm.group_own                    -
@@ -341,6 +456,11 @@ auth.user
   base.group_public                -
   base.group_script                r
   base.group_user                  r
+  catalog.group_manager            r
+  catalog.group_packages           -
+  catalog.group_pricelists         -
+  catalog.group_products           r
+  catalog.group_variants           -
   crm.group_all                    r
   crm.group_manager                r
   crm.group_own                    r
@@ -348,6 +468,342 @@ auth.user
   locale.group_multi_currency      -
   studio.group_studio              r
   hidden fields                    password_hash (private), totp_last_step (private), totp_pending (private), totp_secret (private)
+catalog.attribute
+  (no group)                       -
+  ai.group_manager                 -
+  ai.group_user                    -
+  base.group_admin                 crud
+  base.group_public                -
+  base.group_script                r
+  base.group_user                  r
+  catalog.group_manager            crud
+  catalog.group_packages           -
+  catalog.group_pricelists         -
+  catalog.group_products           crud
+  catalog.group_variants           -
+  crm.group_all                    r
+  crm.group_manager                r
+  crm.group_own                    r
+  crm.group_team                   r
+  locale.group_multi_currency      -
+  studio.group_studio              r
+  hidden fields                    custom (private)
+catalog.attribute.value
+  (no group)                       -
+  ai.group_manager                 -
+  ai.group_user                    -
+  base.group_admin                 crud
+  base.group_public                -
+  base.group_script                r
+  base.group_user                  r
+  catalog.group_manager            crud
+  catalog.group_packages           -
+  catalog.group_pricelists         -
+  catalog.group_products           crud
+  catalog.group_variants           -
+  crm.group_all                    r
+  crm.group_manager                r
+  crm.group_own                    r
+  crm.group_team                   r
+  locale.group_multi_currency      -
+  studio.group_studio              r
+  hidden fields                    custom (private)
+catalog.bundle.item
+  (no group)                       -
+  ai.group_manager                 -
+  ai.group_user                    -
+  base.group_admin                 crud: ['|', ('bundle_id.company_id', '=', False), ('bundle_id.company_id', 'in', company_ids)]
+  base.group_public                -
+  base.group_script                r: ['|', ('bundle_id.company_id', '=', False), ('bundle_id.company_id', 'in', company_ids)]
+  base.group_user                  r: ['|', ('bundle_id.company_id', '=', False), ('bundle_id.company_id', 'in', company_ids)]
+  catalog.group_manager            crud: ['|', ('bundle_id.company_id', '=', False), ('bundle_id.company_id', 'in', company_ids)]
+  catalog.group_packages           -
+  catalog.group_pricelists         -
+  catalog.group_products           crud: ['|', ('bundle_id.company_id', '=', False), ('bundle_id.company_id', 'in', company_ids)]
+  catalog.group_variants           -
+  crm.group_all                    r: ['|', ('bundle_id.company_id', '=', False), ('bundle_id.company_id', 'in', company_ids)]
+  crm.group_manager                r: ['|', ('bundle_id.company_id', '=', False), ('bundle_id.company_id', 'in', company_ids)]
+  crm.group_own                    r: ['|', ('bundle_id.company_id', '=', False), ('bundle_id.company_id', 'in', company_ids)]
+  crm.group_team                   r: ['|', ('bundle_id.company_id', '=', False), ('bundle_id.company_id', 'in', company_ids)]
+  locale.group_multi_currency      -
+  studio.group_studio              r: ['|', ('bundle_id.company_id', '=', False), ('bundle_id.company_id', 'in', company_ids)]
+catalog.category
+  (no group)                       -
+  ai.group_manager                 -
+  ai.group_user                    -
+  base.group_admin                 crud
+  base.group_public                -
+  base.group_script                r
+  base.group_user                  r
+  catalog.group_manager            crud
+  catalog.group_packages           -
+  catalog.group_pricelists         -
+  catalog.group_products           crud
+  catalog.group_variants           -
+  crm.group_all                    r
+  crm.group_manager                r
+  crm.group_own                    r
+  crm.group_team                   r
+  locale.group_multi_currency      -
+  studio.group_studio              r
+  hidden fields                    custom (private)
+catalog.package
+  (no group)                       -
+  ai.group_manager                 -
+  ai.group_user                    -
+  base.group_admin                 crud: ['|', ('product_id.company_id', '=', False), ('product_id.company_id', 'in', company_ids)]
+  base.group_public                -
+  base.group_script                r: ['|', ('product_id.company_id', '=', False), ('product_id.company_id', 'in', company_ids)]
+  base.group_user                  r: ['|', ('product_id.company_id', '=', False), ('product_id.company_id', 'in', company_ids)]
+  catalog.group_manager            crud: ['|', ('product_id.company_id', '=', False), ('product_id.company_id', 'in', company_ids)]
+  catalog.group_packages           -
+  catalog.group_pricelists         -
+  catalog.group_products           crud: ['|', ('product_id.company_id', '=', False), ('product_id.company_id', 'in', company_ids)]
+  catalog.group_variants           -
+  crm.group_all                    r: ['|', ('product_id.company_id', '=', False), ('product_id.company_id', 'in', company_ids)]
+  crm.group_manager                r: ['|', ('product_id.company_id', '=', False), ('product_id.company_id', 'in', company_ids)]
+  crm.group_own                    r: ['|', ('product_id.company_id', '=', False), ('product_id.company_id', 'in', company_ids)]
+  crm.group_team                   r: ['|', ('product_id.company_id', '=', False), ('product_id.company_id', 'in', company_ids)]
+  locale.group_multi_currency      -
+  studio.group_studio              r: ['|', ('product_id.company_id', '=', False), ('product_id.company_id', 'in', company_ids)]
+  hidden fields                    custom (private)
+catalog.price.rule
+  (no group)                       -
+  ai.group_manager                 -
+  ai.group_user                    -
+  base.group_admin                 cud: ['|', ('pricelist_id.company_id', '=', False), ('pricelist_id.company_id', 'in', company_ids)], r: ['|', ('pricelist_id.company_id', '=', False), ('pricelist_id.company_id', 'in', company_ids)] | [('method', '!=', 'margin'), '|', ('pricelist_id.company_id', '=', False), ('pricelist_id.company_id', 'in', company_ids)]
+  base.group_public                -
+  base.group_script                r: [('method', '!=', 'margin'), '|', ('pricelist_id.company_id', '=', False), ('pricelist_id.company_id', 'in', company_ids)]
+  base.group_user                  r: [('method', '!=', 'margin'), '|', ('pricelist_id.company_id', '=', False), ('pricelist_id.company_id', 'in', company_ids)]
+  catalog.group_manager            cud: ['|', ('pricelist_id.company_id', '=', False), ('pricelist_id.company_id', 'in', company_ids)], r: ['|', ('pricelist_id.company_id', '=', False), ('pricelist_id.company_id', 'in', company_ids)] | [('method', '!=', 'margin'), '|', ('pricelist_id.company_id', '=', False), ('pricelist_id.company_id', 'in', company_ids)]
+  catalog.group_packages           -
+  catalog.group_pricelists         -
+  catalog.group_products           r: ['|', ('pricelist_id.company_id', '=', False), ('pricelist_id.company_id', 'in', company_ids)] | [('method', '!=', 'margin'), '|', ('pricelist_id.company_id', '=', False), ('pricelist_id.company_id', 'in', company_ids)]
+  catalog.group_variants           -
+  crm.group_all                    r: [('method', '!=', 'margin'), '|', ('pricelist_id.company_id', '=', False), ('pricelist_id.company_id', 'in', company_ids)]
+  crm.group_manager                r: [('method', '!=', 'margin'), '|', ('pricelist_id.company_id', '=', False), ('pricelist_id.company_id', 'in', company_ids)]
+  crm.group_own                    r: [('method', '!=', 'margin'), '|', ('pricelist_id.company_id', '=', False), ('pricelist_id.company_id', 'in', company_ids)]
+  crm.group_team                   r: [('method', '!=', 'margin'), '|', ('pricelist_id.company_id', '=', False), ('pricelist_id.company_id', 'in', company_ids)]
+  locale.group_multi_currency      -
+  studio.group_studio              r: [('method', '!=', 'margin'), '|', ('pricelist_id.company_id', '=', False), ('pricelist_id.company_id', 'in', company_ids)]
+  hidden fields                    custom (private)
+catalog.price_check
+  (no group)                       -
+  ai.group_manager                 -
+  ai.group_user                    -
+  base.group_admin                 crud: [('create_uid', '=', uid)]
+  base.group_public                -
+  base.group_script                crud: [('create_uid', '=', uid)]
+  base.group_user                  crud: [('create_uid', '=', uid)]
+  catalog.group_manager            crud: [('create_uid', '=', uid)]
+  catalog.group_packages           -
+  catalog.group_pricelists         -
+  catalog.group_products           crud: [('create_uid', '=', uid)]
+  catalog.group_variants           -
+  crm.group_all                    crud: [('create_uid', '=', uid)]
+  crm.group_manager                crud: [('create_uid', '=', uid)]
+  crm.group_own                    crud: [('create_uid', '=', uid)]
+  crm.group_team                   crud: [('create_uid', '=', uid)]
+  locale.group_multi_currency      -
+  studio.group_studio              crud: [('create_uid', '=', uid)]
+  hidden fields                    pricelist_id (catalog.group_pricelists)
+catalog.price_check.line
+  (no group)                       -
+  ai.group_manager                 -
+  ai.group_user                    -
+  base.group_admin                 crud: [('create_uid', '=', uid)]
+  base.group_public                -
+  base.group_script                crud: [('create_uid', '=', uid)]
+  base.group_user                  crud: [('create_uid', '=', uid)]
+  catalog.group_manager            crud: [('create_uid', '=', uid)]
+  catalog.group_packages           -
+  catalog.group_pricelists         -
+  catalog.group_products           crud: [('create_uid', '=', uid)]
+  catalog.group_variants           -
+  crm.group_all                    crud: [('create_uid', '=', uid)]
+  crm.group_manager                crud: [('create_uid', '=', uid)]
+  crm.group_own                    crud: [('create_uid', '=', uid)]
+  crm.group_team                   crud: [('create_uid', '=', uid)]
+  locale.group_multi_currency      -
+  studio.group_studio              crud: [('create_uid', '=', uid)]
+  hidden fields                    option_ids (catalog.group_variants)
+catalog.pricelist
+  (no group)                       -
+  ai.group_manager                 -
+  ai.group_user                    -
+  base.group_admin                 crud: ['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]
+  base.group_public                -
+  base.group_script                r: ['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]
+  base.group_user                  r: ['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]
+  catalog.group_manager            crud: ['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]
+  catalog.group_packages           -
+  catalog.group_pricelists         -
+  catalog.group_products           r: ['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]
+  catalog.group_variants           -
+  crm.group_all                    r: ['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]
+  crm.group_manager                r: ['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]
+  crm.group_own                    r: ['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]
+  crm.group_team                   r: ['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]
+  locale.group_multi_currency      -
+  studio.group_studio              r: ['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]
+  hidden fields                    custom (private)
+catalog.product
+  (no group)                       -
+  ai.group_manager                 -
+  ai.group_user                    -
+  base.group_admin                 crud: ['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]
+  base.group_public                -
+  base.group_script                r: ['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]
+  base.group_user                  r: ['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]
+  catalog.group_manager            crud: ['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]
+  catalog.group_packages           -
+  catalog.group_pricelists         -
+  catalog.group_products           crud: ['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]
+  catalog.group_variants           -
+  crm.group_all                    r: ['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]
+  crm.group_manager                r: ['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]
+  crm.group_own                    r: ['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]
+  crm.group_team                   r: ['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]
+  locale.group_multi_currency      -
+  studio.group_studio              r: ['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]
+  hidden fields                    attribute_ids (catalog.group_variants), cost (catalog.group_products), custom (private), extra_ids (catalog.group_variants), package_ids (catalog.group_packages), supplier_ids (catalog.group_products)
+catalog.product.attribute
+  (no group)                       -
+  ai.group_manager                 -
+  ai.group_user                    -
+  base.group_admin                 crud: ['|', ('product_id.company_id', '=', False), ('product_id.company_id', 'in', company_ids)]
+  base.group_public                -
+  base.group_script                r: ['|', ('product_id.company_id', '=', False), ('product_id.company_id', 'in', company_ids)]
+  base.group_user                  r: ['|', ('product_id.company_id', '=', False), ('product_id.company_id', 'in', company_ids)]
+  catalog.group_manager            crud: ['|', ('product_id.company_id', '=', False), ('product_id.company_id', 'in', company_ids)]
+  catalog.group_packages           -
+  catalog.group_pricelists         -
+  catalog.group_products           crud: ['|', ('product_id.company_id', '=', False), ('product_id.company_id', 'in', company_ids)]
+  catalog.group_variants           -
+  crm.group_all                    r: ['|', ('product_id.company_id', '=', False), ('product_id.company_id', 'in', company_ids)]
+  crm.group_manager                r: ['|', ('product_id.company_id', '=', False), ('product_id.company_id', 'in', company_ids)]
+  crm.group_own                    r: ['|', ('product_id.company_id', '=', False), ('product_id.company_id', 'in', company_ids)]
+  crm.group_team                   r: ['|', ('product_id.company_id', '=', False), ('product_id.company_id', 'in', company_ids)]
+  locale.group_multi_currency      -
+  studio.group_studio              r: ['|', ('product_id.company_id', '=', False), ('product_id.company_id', 'in', company_ids)]
+catalog.product.extra
+  (no group)                       -
+  ai.group_manager                 -
+  ai.group_user                    -
+  base.group_admin                 crud: ['|', ('product_id.company_id', '=', False), ('product_id.company_id', 'in', company_ids)]
+  base.group_public                -
+  base.group_script                r: ['|', ('product_id.company_id', '=', False), ('product_id.company_id', 'in', company_ids)]
+  base.group_user                  r: ['|', ('product_id.company_id', '=', False), ('product_id.company_id', 'in', company_ids)]
+  catalog.group_manager            crud: ['|', ('product_id.company_id', '=', False), ('product_id.company_id', 'in', company_ids)]
+  catalog.group_packages           -
+  catalog.group_pricelists         -
+  catalog.group_products           crud: ['|', ('product_id.company_id', '=', False), ('product_id.company_id', 'in', company_ids)]
+  catalog.group_variants           -
+  crm.group_all                    r: ['|', ('product_id.company_id', '=', False), ('product_id.company_id', 'in', company_ids)]
+  crm.group_manager                r: ['|', ('product_id.company_id', '=', False), ('product_id.company_id', 'in', company_ids)]
+  crm.group_own                    r: ['|', ('product_id.company_id', '=', False), ('product_id.company_id', 'in', company_ids)]
+  crm.group_team                   r: ['|', ('product_id.company_id', '=', False), ('product_id.company_id', 'in', company_ids)]
+  locale.group_multi_currency      -
+  studio.group_studio              r: ['|', ('product_id.company_id', '=', False), ('product_id.company_id', 'in', company_ids)]
+catalog.supplier
+  (no group)                       -
+  ai.group_manager                 -
+  ai.group_user                    -
+  base.group_admin                 crud: ['|', ('product_id.company_id', '=', False), ('product_id.company_id', 'in', company_ids)]
+  base.group_public                -
+  base.group_script                -
+  base.group_user                  -
+  catalog.group_manager            crud: ['|', ('product_id.company_id', '=', False), ('product_id.company_id', 'in', company_ids)]
+  catalog.group_packages           -
+  catalog.group_pricelists         -
+  catalog.group_products           crud: ['|', ('product_id.company_id', '=', False), ('product_id.company_id', 'in', company_ids)]
+  catalog.group_variants           -
+  crm.group_all                    -
+  crm.group_manager                -
+  crm.group_own                    -
+  crm.group_team                   -
+  locale.group_multi_currency      -
+  studio.group_studio              -
+  hidden fields                    custom (private)
+catalog.tax
+  (no group)                       -
+  ai.group_manager                 -
+  ai.group_user                    -
+  base.group_admin                 crud: ['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]
+  base.group_public                -
+  base.group_script                r: ['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]
+  base.group_user                  r: ['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]
+  catalog.group_manager            crud: ['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]
+  catalog.group_packages           -
+  catalog.group_pricelists         -
+  catalog.group_products           r: ['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]
+  catalog.group_variants           -
+  crm.group_all                    r: ['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]
+  crm.group_manager                r: ['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]
+  crm.group_own                    r: ['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]
+  crm.group_team                   r: ['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]
+  locale.group_multi_currency      -
+  studio.group_studio              r: ['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]
+  hidden fields                    custom (private)
+catalog.tax.rule
+  (no group)                       -
+  ai.group_manager                 -
+  ai.group_user                    -
+  base.group_admin                 crud: ['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]
+  base.group_public                -
+  base.group_script                r: ['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]
+  base.group_user                  r: ['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]
+  catalog.group_manager            crud: ['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]
+  catalog.group_packages           -
+  catalog.group_pricelists         -
+  catalog.group_products           r: ['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]
+  catalog.group_variants           -
+  crm.group_all                    r: ['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]
+  crm.group_manager                r: ['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]
+  crm.group_own                    r: ['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]
+  crm.group_team                   r: ['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]
+  locale.group_multi_currency      -
+  studio.group_studio              r: ['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]
+  hidden fields                    custom (private)
+catalog.unit
+  (no group)                       -
+  ai.group_manager                 -
+  ai.group_user                    -
+  base.group_admin                 crud
+  base.group_public                -
+  base.group_script                r
+  base.group_user                  r
+  catalog.group_manager            crud
+  catalog.group_packages           -
+  catalog.group_pricelists         -
+  catalog.group_products           r
+  catalog.group_variants           -
+  crm.group_all                    r
+  crm.group_manager                r
+  crm.group_own                    r
+  crm.group_team                   r
+  locale.group_multi_currency      -
+  studio.group_studio              r
+  hidden fields                    custom (private)
+catalog.variant.choice
+  (no group)                       -
+  ai.group_manager                 -
+  ai.group_user                    -
+  base.group_admin                 crud: [('create_uid', '=', uid)]
+  base.group_public                -
+  base.group_script                -
+  base.group_user                  -
+  catalog.group_manager            crud: [('create_uid', '=', uid)]
+  catalog.group_packages           -
+  catalog.group_pricelists         -
+  catalog.group_products           crud: [('create_uid', '=', uid)]
+  catalog.group_variants           -
+  crm.group_all                    -
+  crm.group_manager                -
+  crm.group_own                    -
+  crm.group_team                   -
+  locale.group_multi_currency      -
+  studio.group_studio              -
 contact.address
   (no group)                       -
   ai.group_manager                 -
@@ -356,6 +812,11 @@ contact.address
   base.group_public                -
   base.group_script                crud
   base.group_user                  crud
+  catalog.group_manager            crud
+  catalog.group_packages           -
+  catalog.group_pricelists         -
+  catalog.group_products           crud
+  catalog.group_variants           -
   crm.group_all                    crud
   crm.group_manager                crud
   crm.group_own                    crud
@@ -371,6 +832,11 @@ contact.bank_account
   base.group_public                -
   base.group_script                crud
   base.group_user                  crud
+  catalog.group_manager            crud
+  catalog.group_packages           -
+  catalog.group_pricelists         -
+  catalog.group_products           crud
+  catalog.group_variants           -
   crm.group_all                    crud
   crm.group_manager                crud
   crm.group_own                    crud
@@ -386,13 +852,18 @@ contact.contact
   base.group_public                -
   base.group_script                crud
   base.group_user                  crud
+  catalog.group_manager            crud
+  catalog.group_packages           -
+  catalog.group_pricelists         -
+  catalog.group_products           crud
+  catalog.group_variants           -
   crm.group_all                    crud
   crm.group_manager                crud
   crm.group_own                    crud
   crm.group_team                   crud
   locale.group_multi_currency      -
   studio.group_studio              crud
-  hidden fields                    custom (private)
+  hidden fields                    custom (private), pricelist_id (catalog.group_pricelists)
 contact.industry
   (no group)                       -
   ai.group_manager                 -
@@ -401,6 +872,11 @@ contact.industry
   base.group_public                -
   base.group_script                r
   base.group_user                  r
+  catalog.group_manager            r
+  catalog.group_packages           -
+  catalog.group_pricelists         -
+  catalog.group_products           r
+  catalog.group_variants           -
   crm.group_all                    r
   crm.group_manager                r
   crm.group_own                    r
@@ -416,6 +892,11 @@ contact.merge
   base.group_public                -
   base.group_script                crud
   base.group_user                  crud
+  catalog.group_manager            crud
+  catalog.group_packages           -
+  catalog.group_pricelists         -
+  catalog.group_products           crud
+  catalog.group_variants           -
   crm.group_all                    crud
   crm.group_manager                crud
   crm.group_own                    crud
@@ -430,6 +911,11 @@ contact.tag
   base.group_public                -
   base.group_script                r
   base.group_user                  r
+  catalog.group_manager            r
+  catalog.group_packages           -
+  catalog.group_pricelists         -
+  catalog.group_products           r
+  catalog.group_variants           -
   crm.group_all                    r
   crm.group_manager                r
   crm.group_own                    r
@@ -445,6 +931,11 @@ crm.assignment_rule
   base.group_public                -
   base.group_script                -
   base.group_user                  -
+  catalog.group_manager            -
+  catalog.group_packages           -
+  catalog.group_pricelists         -
+  catalog.group_products           -
+  catalog.group_variants           -
   crm.group_all                    r: ['|', ('team_id.company_id', '=', False), ('team_id.company_id', 'in', company_ids)]
   crm.group_manager                crud: ['|', ('team_id.company_id', '=', False), ('team_id.company_id', 'in', company_ids)]
   crm.group_own                    r: ['|', ('team_id.company_id', '=', False), ('team_id.company_id', 'in', company_ids)]
@@ -459,6 +950,11 @@ crm.capture_entry
   base.group_public                -
   base.group_script                -
   base.group_user                  -
+  catalog.group_manager            -
+  catalog.group_packages           -
+  catalog.group_pricelists         -
+  catalog.group_products           -
+  catalog.group_variants           -
   crm.group_all                    r: [('deal_id.company_id', 'in', company_ids), '|', ('deal_id.team_id.member_ids.user_id', '=', uid), ('deal_id.team_id.leader_id', '=', uid)] | [('deal_id.company_id', 'in', company_ids), ('deal_id.user_id', '=', uid)] | [('deal_id.company_id', 'in', company_ids)]
   crm.group_manager                r: [('deal_id.company_id', 'in', company_ids), '|', ('deal_id.team_id.member_ids.user_id', '=', uid), ('deal_id.team_id.leader_id', '=', uid)] | [('deal_id.company_id', 'in', company_ids), ('deal_id.user_id', '=', uid)] | [('deal_id.company_id', 'in', company_ids)]
   crm.group_own                    r: [('deal_id.company_id', 'in', company_ids), ('deal_id.user_id', '=', uid)]
@@ -473,6 +969,11 @@ crm.capture_field
   base.group_public                -
   base.group_script                -
   base.group_user                  -
+  catalog.group_manager            -
+  catalog.group_packages           -
+  catalog.group_pricelists         -
+  catalog.group_products           -
+  catalog.group_variants           -
   crm.group_all                    r
   crm.group_manager                crud
   crm.group_own                    r
@@ -487,6 +988,11 @@ crm.capture_form
   base.group_public                -
   base.group_script                -
   base.group_user                  -
+  catalog.group_manager            -
+  catalog.group_packages           -
+  catalog.group_pricelists         -
+  catalog.group_products           -
+  catalog.group_variants           -
   crm.group_all                    r: ['|', ('pipeline_id.company_id', '=', False), ('pipeline_id.company_id', 'in', company_ids)]
   crm.group_manager                crud: ['|', ('pipeline_id.company_id', '=', False), ('pipeline_id.company_id', 'in', company_ids)]
   crm.group_own                    r: ['|', ('pipeline_id.company_id', '=', False), ('pipeline_id.company_id', 'in', company_ids)]
@@ -501,6 +1007,11 @@ crm.close_reason
   base.group_public                -
   base.group_script                -
   base.group_user                  -
+  catalog.group_manager            -
+  catalog.group_packages           -
+  catalog.group_pricelists         -
+  catalog.group_products           -
+  catalog.group_variants           -
   crm.group_all                    r
   crm.group_manager                crud
   crm.group_own                    r
@@ -516,6 +1027,11 @@ crm.deal
   base.group_public                -
   base.group_script                -
   base.group_user                  -
+  catalog.group_manager            -
+  catalog.group_packages           -
+  catalog.group_pricelists         -
+  catalog.group_products           -
+  catalog.group_variants           -
   crm.group_all                    cru: [('company_id', 'in', company_ids), '|', ('team_id.member_ids.user_id', '=', uid), ('team_id.leader_id', '=', uid)] | [('company_id', 'in', company_ids), ('user_id', '=', uid)] | [('company_id', 'in', company_ids)]
   crm.group_manager                cru: [('company_id', 'in', company_ids), '|', ('team_id.member_ids.user_id', '=', uid), ('team_id.leader_id', '=', uid)] | [('company_id', 'in', company_ids), ('user_id', '=', uid)] | [('company_id', 'in', company_ids)], d: [('company_id', 'in', company_ids)]
   crm.group_own                    cru: [('company_id', 'in', company_ids), ('user_id', '=', uid)]
@@ -531,6 +1047,11 @@ crm.deal.close
   base.group_public                -
   base.group_script                -
   base.group_user                  -
+  catalog.group_manager            -
+  catalog.group_packages           -
+  catalog.group_pricelists         -
+  catalog.group_products           -
+  catalog.group_variants           -
   crm.group_all                    crud: [('create_uid', '=', uid)]
   crm.group_manager                crud: [('create_uid', '=', uid)]
   crm.group_own                    crud: [('create_uid', '=', uid)]
@@ -545,6 +1066,11 @@ crm.deal.label
   base.group_public                -
   base.group_script                -
   base.group_user                  -
+  catalog.group_manager            -
+  catalog.group_packages           -
+  catalog.group_pricelists         -
+  catalog.group_products           -
+  catalog.group_variants           -
   crm.group_all                    cr
   crm.group_manager                crud
   crm.group_own                    cr
@@ -560,6 +1086,11 @@ crm.deal.log
   base.group_public                -
   base.group_script                -
   base.group_user                  -
+  catalog.group_manager            -
+  catalog.group_packages           -
+  catalog.group_pricelists         -
+  catalog.group_products           -
+  catalog.group_variants           -
   crm.group_all                    crud: [('create_uid', '=', uid)]
   crm.group_manager                crud: [('create_uid', '=', uid)]
   crm.group_own                    crud: [('create_uid', '=', uid)]
@@ -574,6 +1105,11 @@ crm.deal.stage_change
   base.group_public                -
   base.group_script                -
   base.group_user                  -
+  catalog.group_manager            -
+  catalog.group_packages           -
+  catalog.group_pricelists         -
+  catalog.group_products           -
+  catalog.group_variants           -
   crm.group_all                    r: [('deal_id.company_id', 'in', company_ids), '|', ('deal_id.team_id.member_ids.user_id', '=', uid), ('deal_id.team_id.leader_id', '=', uid)] | [('deal_id.company_id', 'in', company_ids), ('deal_id.user_id', '=', uid)] | [('deal_id.company_id', 'in', company_ids)]
   crm.group_manager                r: [('deal_id.company_id', 'in', company_ids), '|', ('deal_id.team_id.member_ids.user_id', '=', uid), ('deal_id.team_id.leader_id', '=', uid)] | [('deal_id.company_id', 'in', company_ids), ('deal_id.user_id', '=', uid)] | [('deal_id.company_id', 'in', company_ids)]
   crm.group_own                    r: [('deal_id.company_id', 'in', company_ids), ('deal_id.user_id', '=', uid)]
@@ -588,6 +1124,11 @@ crm.forecast
   base.group_public                -
   base.group_script                -
   base.group_user                  -
+  catalog.group_manager            -
+  catalog.group_packages           -
+  catalog.group_pricelists         -
+  catalog.group_products           -
+  catalog.group_variants           -
   crm.group_all                    r: [('company_id', 'in', company_ids), '|', ('team_id.member_ids.user_id', '=', uid), ('team_id.leader_id', '=', uid)] | [('company_id', 'in', company_ids), ('user_id', '=', uid)] | [('company_id', 'in', company_ids)]
   crm.group_manager                r: [('company_id', 'in', company_ids), '|', ('team_id.member_ids.user_id', '=', uid), ('team_id.leader_id', '=', uid)] | [('company_id', 'in', company_ids), ('user_id', '=', uid)] | [('company_id', 'in', company_ids)]
   crm.group_own                    r: [('company_id', 'in', company_ids), ('user_id', '=', uid)]
@@ -602,6 +1143,11 @@ crm.forecast_snapshot
   base.group_public                -
   base.group_script                -
   base.group_user                  -
+  catalog.group_manager            -
+  catalog.group_packages           -
+  catalog.group_pricelists         -
+  catalog.group_products           -
+  catalog.group_variants           -
   crm.group_all                    r: [('company_id', 'in', company_ids), '|', ('team_id.member_ids.user_id', '=', uid), ('team_id.leader_id', '=', uid)] | [('company_id', 'in', company_ids), ('user_id', '=', uid)] | [('company_id', 'in', company_ids)]
   crm.group_manager                r: [('company_id', 'in', company_ids), '|', ('team_id.member_ids.user_id', '=', uid), ('team_id.leader_id', '=', uid)] | [('company_id', 'in', company_ids), ('user_id', '=', uid)] | [('company_id', 'in', company_ids)]
   crm.group_own                    r: [('company_id', 'in', company_ids), ('user_id', '=', uid)]
@@ -616,6 +1162,11 @@ crm.funnel
   base.group_public                -
   base.group_script                -
   base.group_user                  -
+  catalog.group_manager            -
+  catalog.group_packages           -
+  catalog.group_pricelists         -
+  catalog.group_products           -
+  catalog.group_variants           -
   crm.group_all                    r: [('company_id', 'in', company_ids), '|', ('team_id.member_ids.user_id', '=', uid), ('team_id.leader_id', '=', uid)] | [('company_id', 'in', company_ids), ('user_id', '=', uid)] | [('company_id', 'in', company_ids)]
   crm.group_manager                r: [('company_id', 'in', company_ids), '|', ('team_id.member_ids.user_id', '=', uid), ('team_id.leader_id', '=', uid)] | [('company_id', 'in', company_ids), ('user_id', '=', uid)] | [('company_id', 'in', company_ids)]
   crm.group_own                    r: [('company_id', 'in', company_ids), ('user_id', '=', uid)]
@@ -630,6 +1181,11 @@ crm.label_win_rate
   base.group_public                -
   base.group_script                -
   base.group_user                  -
+  catalog.group_manager            -
+  catalog.group_packages           -
+  catalog.group_pricelists         -
+  catalog.group_products           -
+  catalog.group_variants           -
   crm.group_all                    r: [('company_id', 'in', company_ids), '|', ('team_id.member_ids.user_id', '=', uid), ('team_id.leader_id', '=', uid)] | [('company_id', 'in', company_ids), ('user_id', '=', uid)] | [('company_id', 'in', company_ids)]
   crm.group_manager                r: [('company_id', 'in', company_ids), '|', ('team_id.member_ids.user_id', '=', uid), ('team_id.leader_id', '=', uid)] | [('company_id', 'in', company_ids), ('user_id', '=', uid)] | [('company_id', 'in', company_ids)]
   crm.group_own                    r: [('company_id', 'in', company_ids), ('user_id', '=', uid)]
@@ -644,6 +1200,11 @@ crm.pipeline
   base.group_public                -
   base.group_script                -
   base.group_user                  -
+  catalog.group_manager            -
+  catalog.group_packages           -
+  catalog.group_pricelists         -
+  catalog.group_products           -
+  catalog.group_variants           -
   crm.group_all                    r: ['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]
   crm.group_manager                crud: ['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]
   crm.group_own                    r: ['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]
@@ -659,6 +1220,11 @@ crm.pipeline.stage
   base.group_public                -
   base.group_script                -
   base.group_user                  -
+  catalog.group_manager            -
+  catalog.group_packages           -
+  catalog.group_pricelists         -
+  catalog.group_products           -
+  catalog.group_variants           -
   crm.group_all                    r: ['|', ('pipeline_id.company_id', '=', False), ('pipeline_id.company_id', 'in', company_ids)]
   crm.group_manager                crud: ['|', ('pipeline_id.company_id', '=', False), ('pipeline_id.company_id', 'in', company_ids)]
   crm.group_own                    r: ['|', ('pipeline_id.company_id', '=', False), ('pipeline_id.company_id', 'in', company_ids)]
@@ -674,6 +1240,11 @@ crm.score_model
   base.group_public                -
   base.group_script                -
   base.group_user                  -
+  catalog.group_manager            -
+  catalog.group_packages           -
+  catalog.group_pricelists         -
+  catalog.group_products           -
+  catalog.group_variants           -
   crm.group_all                    r: ['|', ('pipeline_id.company_id', '=', False), ('pipeline_id.company_id', 'in', company_ids)]
   crm.group_manager                r: ['|', ('pipeline_id.company_id', '=', False), ('pipeline_id.company_id', 'in', company_ids)]
   crm.group_own                    r: ['|', ('pipeline_id.company_id', '=', False), ('pipeline_id.company_id', 'in', company_ids)]
@@ -688,6 +1259,11 @@ crm.score_rule
   base.group_public                -
   base.group_script                -
   base.group_user                  -
+  catalog.group_manager            -
+  catalog.group_packages           -
+  catalog.group_pricelists         -
+  catalog.group_products           -
+  catalog.group_variants           -
   crm.group_all                    r
   crm.group_manager                crud
   crm.group_own                    r
@@ -702,6 +1278,11 @@ crm.stage_time
   base.group_public                -
   base.group_script                -
   base.group_user                  -
+  catalog.group_manager            -
+  catalog.group_packages           -
+  catalog.group_pricelists         -
+  catalog.group_products           -
+  catalog.group_variants           -
   crm.group_all                    r: [('company_id', 'in', company_ids), '|', ('team_id.member_ids.user_id', '=', uid), ('team_id.leader_id', '=', uid)] | [('company_id', 'in', company_ids), ('user_id', '=', uid)] | [('company_id', 'in', company_ids)]
   crm.group_manager                r: [('company_id', 'in', company_ids), '|', ('team_id.member_ids.user_id', '=', uid), ('team_id.leader_id', '=', uid)] | [('company_id', 'in', company_ids), ('user_id', '=', uid)] | [('company_id', 'in', company_ids)]
   crm.group_own                    r: [('company_id', 'in', company_ids), ('user_id', '=', uid)]
@@ -716,6 +1297,11 @@ crm.target
   base.group_public                -
   base.group_script                -
   base.group_user                  -
+  catalog.group_manager            -
+  catalog.group_packages           -
+  catalog.group_pricelists         -
+  catalog.group_products           -
+  catalog.group_variants           -
   crm.group_all                    r: [('company_id', 'in', company_ids), '|', ('team_id.member_ids.user_id', '=', uid), ('team_id.leader_id', '=', uid)] | [('company_id', 'in', company_ids), ('user_id', '=', uid)] | [('company_id', 'in', company_ids)]
   crm.group_manager                cud: [('company_id', 'in', company_ids)], r: [('company_id', 'in', company_ids), '|', ('team_id.member_ids.user_id', '=', uid), ('team_id.leader_id', '=', uid)] | [('company_id', 'in', company_ids), ('user_id', '=', uid)] | [('company_id', 'in', company_ids)]
   crm.group_own                    r: [('company_id', 'in', company_ids), ('user_id', '=', uid)]
@@ -731,6 +1317,11 @@ crm.target.month
   base.group_public                -
   base.group_script                -
   base.group_user                  -
+  catalog.group_manager            -
+  catalog.group_packages           -
+  catalog.group_pricelists         -
+  catalog.group_products           -
+  catalog.group_variants           -
   crm.group_all                    r: [('company_id', 'in', company_ids), '|', ('team_id.member_ids.user_id', '=', uid), ('team_id.leader_id', '=', uid)] | [('company_id', 'in', company_ids), ('user_id', '=', uid)] | [('company_id', 'in', company_ids)]
   crm.group_manager                r: [('company_id', 'in', company_ids), '|', ('team_id.member_ids.user_id', '=', uid), ('team_id.leader_id', '=', uid)] | [('company_id', 'in', company_ids), ('user_id', '=', uid)] | [('company_id', 'in', company_ids)]
   crm.group_own                    r: [('company_id', 'in', company_ids), ('user_id', '=', uid)]
@@ -746,6 +1337,11 @@ crm.win_rate
   base.group_public                -
   base.group_script                -
   base.group_user                  -
+  catalog.group_manager            -
+  catalog.group_packages           -
+  catalog.group_pricelists         -
+  catalog.group_products           -
+  catalog.group_variants           -
   crm.group_all                    r: [('company_id', 'in', company_ids), '|', ('team_id.member_ids.user_id', '=', uid), ('team_id.leader_id', '=', uid)] | [('company_id', 'in', company_ids), ('user_id', '=', uid)] | [('company_id', 'in', company_ids)]
   crm.group_manager                r: [('company_id', 'in', company_ids), '|', ('team_id.member_ids.user_id', '=', uid), ('team_id.leader_id', '=', uid)] | [('company_id', 'in', company_ids), ('user_id', '=', uid)] | [('company_id', 'in', company_ids)]
   crm.group_own                    r: [('company_id', 'in', company_ids), ('user_id', '=', uid)]
@@ -760,6 +1356,11 @@ discuss.call
   base.group_public                -
   base.group_script                r: [('room_id.member_ids.user_id', '=', uid)]
   base.group_user                  r: [('room_id.member_ids.user_id', '=', uid)]
+  catalog.group_manager            r: [('room_id.member_ids.user_id', '=', uid)]
+  catalog.group_packages           -
+  catalog.group_pricelists         -
+  catalog.group_products           r: [('room_id.member_ids.user_id', '=', uid)]
+  catalog.group_variants           -
   crm.group_all                    r: [('room_id.member_ids.user_id', '=', uid)]
   crm.group_manager                r: [('room_id.member_ids.user_id', '=', uid)]
   crm.group_own                    r: [('room_id.member_ids.user_id', '=', uid)]
@@ -774,6 +1375,11 @@ discuss.call.person
   base.group_public                -
   base.group_script                r: [('call_id.room_id.member_ids.user_id', '=', uid)]
   base.group_user                  r: [('call_id.room_id.member_ids.user_id', '=', uid)]
+  catalog.group_manager            r: [('call_id.room_id.member_ids.user_id', '=', uid)]
+  catalog.group_packages           -
+  catalog.group_pricelists         -
+  catalog.group_products           r: [('call_id.room_id.member_ids.user_id', '=', uid)]
+  catalog.group_variants           -
   crm.group_all                    r: [('call_id.room_id.member_ids.user_id', '=', uid)]
   crm.group_manager                r: [('call_id.room_id.member_ids.user_id', '=', uid)]
   crm.group_own                    r: [('call_id.room_id.member_ids.user_id', '=', uid)]
@@ -789,6 +1395,11 @@ discuss.member
   base.group_public                -
   base.group_script                r: [('room_id.member_ids.user_id', '=', uid)]
   base.group_user                  r: [('room_id.member_ids.user_id', '=', uid)]
+  catalog.group_manager            r: [('room_id.member_ids.user_id', '=', uid)]
+  catalog.group_packages           -
+  catalog.group_pricelists         -
+  catalog.group_products           r: [('room_id.member_ids.user_id', '=', uid)]
+  catalog.group_variants           -
   crm.group_all                    r: [('room_id.member_ids.user_id', '=', uid)]
   crm.group_manager                r: [('room_id.member_ids.user_id', '=', uid)]
   crm.group_own                    r: [('room_id.member_ids.user_id', '=', uid)]
@@ -803,6 +1414,11 @@ discuss.message
   base.group_public                -
   base.group_script                r: [('room_id.member_ids.user_id', '=', uid)]
   base.group_user                  r: [('room_id.member_ids.user_id', '=', uid)]
+  catalog.group_manager            r: [('room_id.member_ids.user_id', '=', uid)]
+  catalog.group_packages           -
+  catalog.group_pricelists         -
+  catalog.group_products           r: [('room_id.member_ids.user_id', '=', uid)]
+  catalog.group_variants           -
   crm.group_all                    r: [('room_id.member_ids.user_id', '=', uid)]
   crm.group_manager                r: [('room_id.member_ids.user_id', '=', uid)]
   crm.group_own                    r: [('room_id.member_ids.user_id', '=', uid)]
@@ -817,6 +1433,11 @@ discuss.reaction
   base.group_public                -
   base.group_script                r: [('message_id.room_id.member_ids.user_id', '=', uid)]
   base.group_user                  r: [('message_id.room_id.member_ids.user_id', '=', uid)]
+  catalog.group_manager            r: [('message_id.room_id.member_ids.user_id', '=', uid)]
+  catalog.group_packages           -
+  catalog.group_pricelists         -
+  catalog.group_products           r: [('message_id.room_id.member_ids.user_id', '=', uid)]
+  catalog.group_variants           -
   crm.group_all                    r: [('message_id.room_id.member_ids.user_id', '=', uid)]
   crm.group_manager                r: [('message_id.room_id.member_ids.user_id', '=', uid)]
   crm.group_own                    r: [('message_id.room_id.member_ids.user_id', '=', uid)]
@@ -831,6 +1452,11 @@ discuss.reference
   base.group_public                -
   base.group_script                r: [('message_id.room_id.member_ids.user_id', '=', uid)]
   base.group_user                  r: [('message_id.room_id.member_ids.user_id', '=', uid)]
+  catalog.group_manager            r: [('message_id.room_id.member_ids.user_id', '=', uid)]
+  catalog.group_packages           -
+  catalog.group_pricelists         -
+  catalog.group_products           r: [('message_id.room_id.member_ids.user_id', '=', uid)]
+  catalog.group_variants           -
   crm.group_all                    r: [('message_id.room_id.member_ids.user_id', '=', uid)]
   crm.group_manager                r: [('message_id.room_id.member_ids.user_id', '=', uid)]
   crm.group_own                    r: [('message_id.room_id.member_ids.user_id', '=', uid)]
@@ -845,6 +1471,11 @@ discuss.room
   base.group_public                -
   base.group_script                r: ['|', ('member_ids.user_id', '=', uid), '&', ('kind', '=', 'open'), '&', '|', ('company_id', '=', False), ('company_id', 'in', company_ids), '|', ('group_ids', '=', False), ('group_ids', 'in', group_ids)]
   base.group_user                  r: ['|', ('member_ids.user_id', '=', uid), '&', ('kind', '=', 'open'), '&', '|', ('company_id', '=', False), ('company_id', 'in', company_ids), '|', ('group_ids', '=', False), ('group_ids', 'in', group_ids)]
+  catalog.group_manager            r: ['|', ('member_ids.user_id', '=', uid), '&', ('kind', '=', 'open'), '&', '|', ('company_id', '=', False), ('company_id', 'in', company_ids), '|', ('group_ids', '=', False), ('group_ids', 'in', group_ids)]
+  catalog.group_packages           -
+  catalog.group_pricelists         -
+  catalog.group_products           r: ['|', ('member_ids.user_id', '=', uid), '&', ('kind', '=', 'open'), '&', '|', ('company_id', '=', False), ('company_id', 'in', company_ids), '|', ('group_ids', '=', False), ('group_ids', 'in', group_ids)]
+  catalog.group_variants           -
   crm.group_all                    r: ['|', ('member_ids.user_id', '=', uid), '&', ('kind', '=', 'open'), '&', '|', ('company_id', '=', False), ('company_id', 'in', company_ids), '|', ('group_ids', '=', False), ('group_ids', 'in', group_ids)]
   crm.group_manager                r: ['|', ('member_ids.user_id', '=', uid), '&', ('kind', '=', 'open'), '&', '|', ('company_id', '=', False), ('company_id', 'in', company_ids), '|', ('group_ids', '=', False), ('group_ids', 'in', group_ids)]
   crm.group_own                    r: ['|', ('member_ids.user_id', '=', uid), '&', ('kind', '=', 'open'), '&', '|', ('company_id', '=', False), ('company_id', 'in', company_ids), '|', ('group_ids', '=', False), ('group_ids', 'in', group_ids)]
@@ -859,6 +1490,11 @@ locale.country
   base.group_public                r
   base.group_script                r
   base.group_user                  r
+  catalog.group_manager            r
+  catalog.group_packages           r
+  catalog.group_pricelists         r
+  catalog.group_products           r
+  catalog.group_variants           r
   crm.group_all                    r
   crm.group_manager                r
   crm.group_own                    r
@@ -873,6 +1509,11 @@ locale.country.state
   base.group_public                r
   base.group_script                r
   base.group_user                  r
+  catalog.group_manager            r
+  catalog.group_packages           r
+  catalog.group_pricelists         r
+  catalog.group_products           r
+  catalog.group_variants           r
   crm.group_all                    r
   crm.group_manager                r
   crm.group_own                    r
@@ -887,6 +1528,11 @@ locale.currency
   base.group_public                r
   base.group_script                r
   base.group_user                  r
+  catalog.group_manager            r
+  catalog.group_packages           r
+  catalog.group_pricelists         r
+  catalog.group_products           r
+  catalog.group_variants           r
   crm.group_all                    r
   crm.group_manager                r
   crm.group_own                    r
@@ -901,6 +1547,11 @@ locale.currency.rate
   base.group_public                -
   base.group_script                r
   base.group_user                  r
+  catalog.group_manager            r
+  catalog.group_packages           -
+  catalog.group_pricelists         -
+  catalog.group_products           r
+  catalog.group_variants           -
   crm.group_all                    r
   crm.group_manager                r
   crm.group_own                    r
@@ -915,6 +1566,11 @@ mail.activity
   base.group_public                -
   base.group_script                crud: ['|', ('user_id', '=', uid), ('create_uid', '=', uid)]
   base.group_user                  crud: ['|', ('user_id', '=', uid), ('create_uid', '=', uid)]
+  catalog.group_manager            crud: ['|', ('user_id', '=', uid), ('create_uid', '=', uid)]
+  catalog.group_packages           -
+  catalog.group_pricelists         -
+  catalog.group_products           crud: ['|', ('user_id', '=', uid), ('create_uid', '=', uid)]
+  catalog.group_variants           -
   crm.group_all                    crud: ['|', ('user_id', '=', uid), ('create_uid', '=', uid)]
   crm.group_manager                crud: ['|', ('user_id', '=', uid), ('create_uid', '=', uid)]
   crm.group_own                    crud: ['|', ('user_id', '=', uid), ('create_uid', '=', uid)]
@@ -930,6 +1586,11 @@ mail.activity.kind
   base.group_public                -
   base.group_script                r
   base.group_user                  r
+  catalog.group_manager            r
+  catalog.group_packages           -
+  catalog.group_pricelists         -
+  catalog.group_products           r
+  catalog.group_variants           -
   crm.group_all                    r
   crm.group_manager                r
   crm.group_own                    r
@@ -944,6 +1605,11 @@ mail.cadence
   base.group_public                -
   base.group_script                r
   base.group_user                  r
+  catalog.group_manager            r
+  catalog.group_packages           -
+  catalog.group_pricelists         -
+  catalog.group_products           r
+  catalog.group_variants           -
   crm.group_all                    r
   crm.group_manager                cud: [('model', '=', 'crm.deal')], r
   crm.group_own                    r
@@ -958,6 +1624,11 @@ mail.cadence.step
   base.group_public                -
   base.group_script                r
   base.group_user                  r
+  catalog.group_manager            r
+  catalog.group_packages           -
+  catalog.group_pricelists         -
+  catalog.group_products           r
+  catalog.group_variants           -
   crm.group_all                    r
   crm.group_manager                cud: [('cadence_id.model', '=', 'crm.deal')], r
   crm.group_own                    r
@@ -972,6 +1643,11 @@ mail.device
   base.group_public                -
   base.group_script                rd: [('user_id', '=', uid)]
   base.group_user                  rd: [('user_id', '=', uid)]
+  catalog.group_manager            rd: [('user_id', '=', uid)]
+  catalog.group_packages           -
+  catalog.group_pricelists         -
+  catalog.group_products           rd: [('user_id', '=', uid)]
+  catalog.group_variants           -
   crm.group_all                    rd: [('user_id', '=', uid)]
   crm.group_manager                rd: [('user_id', '=', uid)]
   crm.group_own                    rd: [('user_id', '=', uid)]
@@ -987,6 +1663,11 @@ mail.follower
   base.group_public                -
   base.group_script                -
   base.group_user                  -
+  catalog.group_manager            -
+  catalog.group_packages           -
+  catalog.group_pricelists         -
+  catalog.group_products           -
+  catalog.group_variants           -
   crm.group_all                    -
   crm.group_manager                -
   crm.group_own                    -
@@ -1001,6 +1682,11 @@ mail.inbox
   base.group_public                -
   base.group_script                r: [('user_id', '=', uid)]
   base.group_user                  r: [('user_id', '=', uid)]
+  catalog.group_manager            r: [('user_id', '=', uid)]
+  catalog.group_packages           -
+  catalog.group_pricelists         -
+  catalog.group_products           r: [('user_id', '=', uid)]
+  catalog.group_variants           -
   crm.group_all                    r: [('user_id', '=', uid)]
   crm.group_manager                r: [('user_id', '=', uid)]
   crm.group_own                    r: [('user_id', '=', uid)]
@@ -1015,6 +1701,11 @@ mail.message
   base.group_public                -
   base.group_script                r: [('author_id', '=', uid)]
   base.group_user                  r: [('author_id', '=', uid)]
+  catalog.group_manager            r: [('author_id', '=', uid)]
+  catalog.group_packages           -
+  catalog.group_pricelists         -
+  catalog.group_products           r: [('author_id', '=', uid)]
+  catalog.group_variants           -
   crm.group_all                    r: [('author_id', '=', uid)]
   crm.group_manager                r: [('author_id', '=', uid)]
   crm.group_own                    r: [('author_id', '=', uid)]
@@ -1029,6 +1720,11 @@ mail.message.change
   base.group_public                -
   base.group_script                -
   base.group_user                  -
+  catalog.group_manager            -
+  catalog.group_packages           -
+  catalog.group_pricelists         -
+  catalog.group_products           -
+  catalog.group_variants           -
   crm.group_all                    -
   crm.group_manager                -
   crm.group_own                    -
@@ -1043,6 +1739,11 @@ mail.route
   base.group_public                -
   base.group_script                r
   base.group_user                  r
+  catalog.group_manager            r
+  catalog.group_packages           -
+  catalog.group_pricelists         -
+  catalog.group_products           r
+  catalog.group_variants           -
   crm.group_all                    r
   crm.group_manager                r
   crm.group_own                    r
@@ -1057,6 +1758,11 @@ mail.template
   base.group_public                -
   base.group_script                r
   base.group_user                  r
+  catalog.group_manager            r
+  catalog.group_packages           -
+  catalog.group_pricelists         -
+  catalog.group_products           r
+  catalog.group_variants           -
   crm.group_all                    r
   crm.group_manager                r
   crm.group_own                    r
@@ -1071,6 +1777,11 @@ org.company
   base.group_public                r
   base.group_script                r
   base.group_user                  r
+  catalog.group_manager            r
+  catalog.group_packages           r
+  catalog.group_pricelists         r
+  catalog.group_products           r
+  catalog.group_variants           r
   crm.group_all                    r
   crm.group_manager                r
   crm.group_own                    r
@@ -1086,6 +1797,11 @@ org.schedule
   base.group_public                -
   base.group_script                r
   base.group_user                  r
+  catalog.group_manager            r
+  catalog.group_packages           -
+  catalog.group_pricelists         -
+  catalog.group_products           r
+  catalog.group_variants           -
   crm.group_all                    r
   crm.group_manager                r
   crm.group_own                    r
@@ -1100,6 +1816,11 @@ org.schedule.holiday
   base.group_public                -
   base.group_script                r
   base.group_user                  r
+  catalog.group_manager            r
+  catalog.group_packages           -
+  catalog.group_pricelists         -
+  catalog.group_products           r
+  catalog.group_variants           -
   crm.group_all                    r
   crm.group_manager                r
   crm.group_own                    r
@@ -1114,6 +1835,11 @@ org.schedule.hours
   base.group_public                -
   base.group_script                r
   base.group_user                  r
+  catalog.group_manager            r
+  catalog.group_packages           -
+  catalog.group_pricelists         -
+  catalog.group_products           r
+  catalog.group_variants           -
   crm.group_all                    r
   crm.group_manager                r
   crm.group_own                    r
@@ -1128,6 +1854,11 @@ org.team
   base.group_public                -
   base.group_script                r
   base.group_user                  r
+  catalog.group_manager            r
+  catalog.group_packages           -
+  catalog.group_pricelists         -
+  catalog.group_products           r
+  catalog.group_variants           -
   crm.group_all                    r
   crm.group_manager                r
   crm.group_own                    r
@@ -1143,6 +1874,11 @@ org.team.member
   base.group_public                -
   base.group_script                r
   base.group_user                  r
+  catalog.group_manager            r
+  catalog.group_packages           -
+  catalog.group_pricelists         -
+  catalog.group_products           r
+  catalog.group_variants           -
   crm.group_all                    r
   crm.group_manager                r
   crm.group_own                    r
@@ -1158,6 +1894,11 @@ studio.customization
   base.group_public                -
   base.group_script                -
   base.group_user                  -
+  catalog.group_manager            -
+  catalog.group_packages           -
+  catalog.group_pricelists         -
+  catalog.group_products           -
+  catalog.group_variants           -
   crm.group_all                    -
   crm.group_manager                -
   crm.group_own                    -
@@ -1172,6 +1913,11 @@ studio.export
   base.group_public                -
   base.group_script                -
   base.group_user                  -
+  catalog.group_manager            -
+  catalog.group_packages           -
+  catalog.group_pricelists         -
+  catalog.group_products           -
+  catalog.group_variants           -
   crm.group_all                    -
   crm.group_manager                -
   crm.group_own                    -
@@ -1186,6 +1932,11 @@ studio.menu
   base.group_public                -
   base.group_script                -
   base.group_user                  -
+  catalog.group_manager            -
+  catalog.group_packages           -
+  catalog.group_pricelists         -
+  catalog.group_products           -
+  catalog.group_variants           -
   crm.group_all                    -
   crm.group_manager                -
   crm.group_own                    -
@@ -1200,6 +1951,11 @@ studio.version
   base.group_public                -
   base.group_script                -
   base.group_user                  -
+  catalog.group_manager            -
+  catalog.group_packages           -
+  catalog.group_pricelists         -
+  catalog.group_products           -
+  catalog.group_variants           -
   crm.group_all                    -
   crm.group_manager                -
   crm.group_own                    -
@@ -1214,6 +1970,11 @@ sys.access
   base.group_public                -
   base.group_script                -
   base.group_user                  -
+  catalog.group_manager            -
+  catalog.group_packages           -
+  catalog.group_pricelists         -
+  catalog.group_products           -
+  catalog.group_variants           -
   crm.group_all                    -
   crm.group_manager                -
   crm.group_own                    -
@@ -1228,6 +1989,11 @@ sys.action
   base.group_public                -
   base.group_script                r: ['|', ('group_ids', '=', False), ('group_ids', 'in', group_ids)]
   base.group_user                  r: ['|', ('group_ids', '=', False), ('group_ids', 'in', group_ids)]
+  catalog.group_manager            r: ['|', ('group_ids', '=', False), ('group_ids', 'in', group_ids)]
+  catalog.group_packages           -
+  catalog.group_pricelists         -
+  catalog.group_products           r: ['|', ('group_ids', '=', False), ('group_ids', 'in', group_ids)]
+  catalog.group_variants           -
   crm.group_all                    r: ['|', ('group_ids', '=', False), ('group_ids', 'in', group_ids)]
   crm.group_manager                r: ['|', ('group_ids', '=', False), ('group_ids', 'in', group_ids)]
   crm.group_own                    r: ['|', ('group_ids', '=', False), ('group_ids', 'in', group_ids)]
@@ -1242,6 +2008,11 @@ sys.api_key
   base.group_public                -
   base.group_script                crud: [('user_id', '=', uid)]
   base.group_user                  crud: [('user_id', '=', uid)]
+  catalog.group_manager            crud: [('user_id', '=', uid)]
+  catalog.group_packages           -
+  catalog.group_pricelists         -
+  catalog.group_products           crud: [('user_id', '=', uid)]
+  catalog.group_variants           -
   crm.group_all                    crud: [('user_id', '=', uid)]
   crm.group_manager                crud: [('user_id', '=', uid)]
   crm.group_own                    crud: [('user_id', '=', uid)]
@@ -1257,6 +2028,11 @@ sys.attachment
   base.group_public                -
   base.group_script                cud: [('create_uid', '=', uid)], r
   base.group_user                  cud: [('create_uid', '=', uid)], r
+  catalog.group_manager            cud: [('create_uid', '=', uid)], r
+  catalog.group_packages           -
+  catalog.group_pricelists         -
+  catalog.group_products           cud: [('create_uid', '=', uid)], r
+  catalog.group_variants           -
   crm.group_all                    cud: [('create_uid', '=', uid)], r
   crm.group_manager                cud: [('create_uid', '=', uid)], r
   crm.group_own                    cud: [('create_uid', '=', uid)], r
@@ -1271,6 +2047,11 @@ sys.audit
   base.group_public                -
   base.group_script                -
   base.group_user                  -
+  catalog.group_manager            -
+  catalog.group_packages           -
+  catalog.group_pricelists         -
+  catalog.group_products           -
+  catalog.group_variants           -
   crm.group_all                    -
   crm.group_manager                -
   crm.group_own                    -
@@ -1285,6 +2066,11 @@ sys.automation_action
   base.group_public                -
   base.group_script                -
   base.group_user                  -
+  catalog.group_manager            -
+  catalog.group_packages           -
+  catalog.group_pricelists         -
+  catalog.group_products           -
+  catalog.group_variants           -
   crm.group_all                    -
   crm.group_manager                -
   crm.group_own                    -
@@ -1299,6 +2085,11 @@ sys.automation_rule
   base.group_public                -
   base.group_script                -
   base.group_user                  -
+  catalog.group_manager            -
+  catalog.group_packages           -
+  catalog.group_pricelists         -
+  catalog.group_products           -
+  catalog.group_variants           -
   crm.group_all                    -
   crm.group_manager                -
   crm.group_own                    -
@@ -1314,6 +2105,11 @@ sys.automation_run
   base.group_public                -
   base.group_script                -
   base.group_user                  -
+  catalog.group_manager            -
+  catalog.group_packages           -
+  catalog.group_pricelists         -
+  catalog.group_products           -
+  catalog.group_variants           -
   crm.group_all                    -
   crm.group_manager                -
   crm.group_own                    -
@@ -1328,6 +2124,11 @@ sys.backup
   base.group_public                -
   base.group_script                -
   base.group_user                  -
+  catalog.group_manager            -
+  catalog.group_packages           -
+  catalog.group_pricelists         -
+  catalog.group_products           -
+  catalog.group_variants           -
   crm.group_all                    -
   crm.group_manager                -
   crm.group_own                    -
@@ -1342,6 +2143,11 @@ sys.bus
   base.group_public                -
   base.group_script                -
   base.group_user                  -
+  catalog.group_manager            -
+  catalog.group_packages           -
+  catalog.group_pricelists         -
+  catalog.group_products           -
+  catalog.group_variants           -
   crm.group_all                    -
   crm.group_manager                -
   crm.group_own                    -
@@ -1356,6 +2162,11 @@ sys.config
   base.group_public                -
   base.group_script                -
   base.group_user                  -
+  catalog.group_manager            -
+  catalog.group_packages           -
+  catalog.group_pricelists         -
+  catalog.group_products           -
+  catalog.group_variants           -
   crm.group_all                    -
   crm.group_manager                -
   crm.group_own                    -
@@ -1370,6 +2181,11 @@ sys.cron
   base.group_public                -
   base.group_script                -
   base.group_user                  -
+  catalog.group_manager            -
+  catalog.group_packages           -
+  catalog.group_pricelists         -
+  catalog.group_products           -
+  catalog.group_variants           -
   crm.group_all                    -
   crm.group_manager                -
   crm.group_own                    -
@@ -1384,6 +2200,11 @@ sys.custom_field
   base.group_public                -
   base.group_script                r
   base.group_user                  r
+  catalog.group_manager            r
+  catalog.group_packages           -
+  catalog.group_pricelists         -
+  catalog.group_products           r
+  catalog.group_variants           -
   crm.group_all                    r
   crm.group_manager                r
   crm.group_own                    r
@@ -1399,6 +2220,11 @@ sys.error
   base.group_public                -
   base.group_script                -
   base.group_user                  -
+  catalog.group_manager            -
+  catalog.group_packages           -
+  catalog.group_pricelists         -
+  catalog.group_products           -
+  catalog.group_variants           -
   crm.group_all                    -
   crm.group_manager                -
   crm.group_own                    -
@@ -1413,6 +2239,11 @@ sys.event
   base.group_public                -
   base.group_script                -
   base.group_user                  -
+  catalog.group_manager            -
+  catalog.group_packages           -
+  catalog.group_pricelists         -
+  catalog.group_products           -
+  catalog.group_variants           -
   crm.group_all                    -
   crm.group_manager                -
   crm.group_own                    -
@@ -1427,6 +2258,11 @@ sys.external_id
   base.group_public                -
   base.group_script                r
   base.group_user                  r
+  catalog.group_manager            r
+  catalog.group_packages           -
+  catalog.group_pricelists         -
+  catalog.group_products           r
+  catalog.group_variants           -
   crm.group_all                    r
   crm.group_manager                r
   crm.group_own                    r
@@ -1441,6 +2277,11 @@ sys.field_default
   base.group_public                -
   base.group_script                crud: [('user_id', '=', uid)]
   base.group_user                  crud: [('user_id', '=', uid)]
+  catalog.group_manager            crud: [('user_id', '=', uid)]
+  catalog.group_packages           -
+  catalog.group_pricelists         -
+  catalog.group_products           crud: [('user_id', '=', uid)]
+  catalog.group_variants           -
   crm.group_all                    crud: [('user_id', '=', uid)]
   crm.group_manager                crud: [('user_id', '=', uid)]
   crm.group_own                    crud: [('user_id', '=', uid)]
@@ -1455,6 +2296,11 @@ sys.import
   base.group_public                -
   base.group_script                crud: [('create_uid', '=', uid)]
   base.group_user                  crud: [('create_uid', '=', uid)]
+  catalog.group_manager            crud: [('create_uid', '=', uid)]
+  catalog.group_packages           -
+  catalog.group_pricelists         -
+  catalog.group_products           crud: [('create_uid', '=', uid)]
+  catalog.group_variants           -
   crm.group_all                    crud: [('create_uid', '=', uid)]
   crm.group_manager                crud: [('create_uid', '=', uid)]
   crm.group_own                    crud: [('create_uid', '=', uid)]
@@ -1469,6 +2315,11 @@ sys.job
   base.group_public                -
   base.group_script                r: [('user_id', '=', uid)]
   base.group_user                  r: [('user_id', '=', uid)]
+  catalog.group_manager            r: [('user_id', '=', uid)]
+  catalog.group_packages           -
+  catalog.group_pricelists         -
+  catalog.group_products           r: [('user_id', '=', uid)]
+  catalog.group_variants           -
   crm.group_all                    r: [('user_id', '=', uid)]
   crm.group_manager                r: [('user_id', '=', uid)]
   crm.group_own                    r: [('user_id', '=', uid)]
@@ -1483,6 +2334,11 @@ sys.lang
   base.group_public                r
   base.group_script                r
   base.group_user                  r
+  catalog.group_manager            r
+  catalog.group_packages           r
+  catalog.group_pricelists         r
+  catalog.group_products           r
+  catalog.group_variants           r
   crm.group_all                    r
   crm.group_manager                r
   crm.group_own                    r
@@ -1497,6 +2353,11 @@ sys.menu
   base.group_public                -
   base.group_script                r
   base.group_user                  r
+  catalog.group_manager            r
+  catalog.group_packages           -
+  catalog.group_pricelists         -
+  catalog.group_products           r
+  catalog.group_variants           -
   crm.group_all                    r
   crm.group_manager                r
   crm.group_own                    r
@@ -1511,6 +2372,11 @@ sys.model
   base.group_public                -
   base.group_script                r
   base.group_user                  r
+  catalog.group_manager            r
+  catalog.group_packages           -
+  catalog.group_pricelists         -
+  catalog.group_products           r
+  catalog.group_variants           -
   crm.group_all                    r
   crm.group_manager                r
   crm.group_own                    r
@@ -1526,6 +2392,11 @@ sys.model.field
   base.group_public                -
   base.group_script                r
   base.group_user                  r
+  catalog.group_manager            r
+  catalog.group_packages           -
+  catalog.group_pricelists         -
+  catalog.group_products           r
+  catalog.group_variants           -
   crm.group_all                    r
   crm.group_manager                r
   crm.group_own                    r
@@ -1540,6 +2411,11 @@ sys.module
   base.group_public                -
   base.group_script                -
   base.group_user                  -
+  catalog.group_manager            -
+  catalog.group_packages           -
+  catalog.group_pricelists         -
+  catalog.group_products           -
+  catalog.group_variants           -
   crm.group_all                    -
   crm.group_manager                -
   crm.group_own                    -
@@ -1554,6 +2430,11 @@ sys.module.dependency
   base.group_public                -
   base.group_script                -
   base.group_user                  -
+  catalog.group_manager            -
+  catalog.group_packages           -
+  catalog.group_pricelists         -
+  catalog.group_products           -
+  catalog.group_variants           -
   crm.group_all                    -
   crm.group_manager                -
   crm.group_own                    -
@@ -1568,6 +2449,11 @@ sys.presence
   base.group_public                -
   base.group_script                r
   base.group_user                  r
+  catalog.group_manager            r
+  catalog.group_packages           -
+  catalog.group_pricelists         -
+  catalog.group_products           r
+  catalog.group_variants           -
   crm.group_all                    r
   crm.group_manager                r
   crm.group_own                    r
@@ -1582,6 +2468,11 @@ sys.saved_search
   base.group_public                -
   base.group_script                cud: [('user_id', '=', uid)], r: ['|', ('user_id', '=', uid), ('user_id', '=', False)]
   base.group_user                  cud: [('user_id', '=', uid)], r: ['|', ('user_id', '=', uid), ('user_id', '=', False)]
+  catalog.group_manager            cud: [('user_id', '=', uid)], r: ['|', ('user_id', '=', uid), ('user_id', '=', False)]
+  catalog.group_packages           -
+  catalog.group_pricelists         -
+  catalog.group_products           cud: [('user_id', '=', uid)], r: ['|', ('user_id', '=', uid), ('user_id', '=', False)]
+  catalog.group_variants           -
   crm.group_all                    cud: [('user_id', '=', uid)], r: ['|', ('user_id', '=', uid), ('user_id', '=', False)]
   crm.group_manager                cud: [('user_id', '=', uid)], r: ['|', ('user_id', '=', uid), ('user_id', '=', False)]
   crm.group_own                    cud: [('user_id', '=', uid)], r: ['|', ('user_id', '=', uid), ('user_id', '=', False)]
@@ -1596,6 +2487,11 @@ sys.script
   base.group_public                -
   base.group_script                cru
   base.group_user                  -
+  catalog.group_manager            -
+  catalog.group_packages           -
+  catalog.group_pricelists         -
+  catalog.group_products           -
+  catalog.group_variants           -
   crm.group_all                    -
   crm.group_manager                -
   crm.group_own                    -
@@ -1610,6 +2506,11 @@ sys.script_version
   base.group_public                -
   base.group_script                r
   base.group_user                  -
+  catalog.group_manager            -
+  catalog.group_packages           -
+  catalog.group_pricelists         -
+  catalog.group_products           -
+  catalog.group_variants           -
   crm.group_all                    -
   crm.group_manager                -
   crm.group_own                    -
@@ -1624,6 +2525,11 @@ sys.sequence
   base.group_public                -
   base.group_script                r
   base.group_user                  r
+  catalog.group_manager            r
+  catalog.group_packages           -
+  catalog.group_pricelists         -
+  catalog.group_products           r
+  catalog.group_variants           -
   crm.group_all                    r
   crm.group_manager                r
   crm.group_own                    r
@@ -1638,6 +2544,11 @@ sys.session
   base.group_public                -
   base.group_script                rd: [('user_id', '=', uid)]
   base.group_user                  rd: [('user_id', '=', uid)]
+  catalog.group_manager            rd: [('user_id', '=', uid)]
+  catalog.group_packages           -
+  catalog.group_pricelists         -
+  catalog.group_products           rd: [('user_id', '=', uid)]
+  catalog.group_variants           -
   crm.group_all                    rd: [('user_id', '=', uid)]
   crm.group_manager                rd: [('user_id', '=', uid)]
   crm.group_own                    rd: [('user_id', '=', uid)]
@@ -1653,6 +2564,11 @@ sys.settings
   base.group_public                -
   base.group_script                -
   base.group_user                  -
+  catalog.group_manager            -
+  catalog.group_packages           -
+  catalog.group_pricelists         -
+  catalog.group_products           -
+  catalog.group_variants           -
   crm.group_all                    -
   crm.group_manager                -
   crm.group_own                    -
@@ -1667,6 +2583,11 @@ sys.user_setting
   base.group_public                -
   base.group_script                crud: [('user_id', '=', uid)]
   base.group_user                  crud: [('user_id', '=', uid)]
+  catalog.group_manager            crud: [('user_id', '=', uid)]
+  catalog.group_packages           -
+  catalog.group_pricelists         -
+  catalog.group_products           crud: [('user_id', '=', uid)]
+  catalog.group_variants           -
   crm.group_all                    crud: [('user_id', '=', uid)]
   crm.group_manager                crud: [('user_id', '=', uid)]
   crm.group_own                    crud: [('user_id', '=', uid)]
@@ -1681,6 +2602,11 @@ sys.view
   base.group_public                -
   base.group_script                r
   base.group_user                  r
+  catalog.group_manager            r
+  catalog.group_packages           -
+  catalog.group_pricelists         -
+  catalog.group_products           r
+  catalog.group_variants           -
   crm.group_all                    r
   crm.group_manager                r
   crm.group_own                    r
@@ -1695,6 +2621,11 @@ sys.webhook
   base.group_public                -
   base.group_script                -
   base.group_user                  -
+  catalog.group_manager            -
+  catalog.group_packages           -
+  catalog.group_pricelists         -
+  catalog.group_products           -
+  catalog.group_variants           -
   crm.group_all                    -
   crm.group_manager                -
   crm.group_own                    -
@@ -1710,6 +2641,11 @@ sys.webhook.delivery
   base.group_public                -
   base.group_script                -
   base.group_user                  -
+  catalog.group_manager            -
+  catalog.group_packages           -
+  catalog.group_pricelists         -
+  catalog.group_products           -
+  catalog.group_variants           -
   crm.group_all                    -
   crm.group_manager                -
   crm.group_own                    -
@@ -1724,6 +2660,11 @@ sys.webhook.inbound
   base.group_public                -
   base.group_script                -
   base.group_user                  -
+  catalog.group_manager            -
+  catalog.group_packages           -
+  catalog.group_pricelists         -
+  catalog.group_products           -
+  catalog.group_variants           -
   crm.group_all                    -
   crm.group_manager                -
   crm.group_own                    -

@@ -114,9 +114,11 @@ class Not(Node):
 @dataclass(frozen=True, slots=True)
 class Matches(Node):
     """The model's ``_search_fields`` hold every word of a text (server code only: the client
-    has no way to send it)."""
+    has no way to send it). ``begins``: each is how a word of them begins, which the index also
+    finds for one or two letters."""
 
     words: tuple[str, ...]
+    begins: bool = False
 
 
 TRUE = And(())
@@ -401,7 +403,8 @@ class Query:
             return sa.not_(sa.func.coalesce(self._compile(node.child, model, alias), sa.false()))
         if isinstance(node, Matches):
             table = model._sa_table
-            return search_index.matches(alias, table, node.words, model.env.cr.dialect)
+            dialect = model.env.cr.dialect
+            return search_index.matches(alias, table, node.words, dialect, node.begins)
         assert isinstance(node, Cond)
         return self._condition(model, alias, node.path, node.operator, node.value)
 

@@ -6,11 +6,11 @@
 
 ## Now
 
-0.3.0 is released (2026-12-28). **P25** and **P26**, the first phases of 0.4.0, are done; **P27** is next.
+0.3.0 is released (2026-12-28). **P25** to **P27**, the first phases of 0.4.0, are done; **P28** is next.
 
 | Release | Theme | Phases | Status |
 |---|---|---|---|
-| **0.4.0** | Sell and buy | P25 Platform · P26 Fields without code · P27 Catalogue · P28 Sales · P29 Purchasing · P30 Release | P25 and P26 done, P27 next |
+| **0.4.0** | Sell and buy | P25 Platform · P26 Fields without code · P27 Catalogue · P28 Sales · P29 Purchasing · P30 Release | P25 to P27 done, P28 next |
 | **0.5.0** | Money | P31 Ledger · P32 Invoices and payments · P33 Reports and closing · P34 Countries and connections · P35 Release | |
 | **0.6.0** | Goods and the counter | P36 Inventory · P37 Connections of stock · P38 Point of sale · P39 Release | |
 | **0.7.0** | Online | P40 Portal · P41 Website · P42 Online shop · P43 Release | |
@@ -58,10 +58,10 @@ Custom fields had six types, only on contacts and deals, and computed nothing. D
 - [x] **P26.3 Every model, every rule.** Custom fields on all models of the business apps, their lines included; required, unique, read-only, default, visible to groups. *Done when:* a computed amount on the lines of a record adds up in their list, and all of it survives an upgrade and an export as an addon.
 
 ### P27: Catalogue
-- [ ] **P27.1 Exact amounts.** One set of helpers for rounding, tax and splitting an amount, used by every app. *Done when:* for 100,000 random documents in currencies with 0, 2 and 3 decimals, the parts add up to the total to the last digit in Python, in SQL and in the client.
-- [ ] **P27.2 Products.** Goods, services and bundles; variants by attributes (made when first used); categories, pictures, barcodes, codes of suppliers, units with conversions and packages. *Done when:* 100,000 products with variants are imported, and found by name, code or barcode in under 100 ms.
-- [ ] **P27.3 Taxes.** Percent, fixed, included in the price or not, groups, and rules that pick them by customer, country and product. They need no accounting. *Done when:* the same lines give the same tax in Python, in SQL and in the client, whatever their order.
-- [ ] **P27.4 Prices.** Price lists by customer, quantity, period and currency; discounts; the price of a line says which rule gave it. *Done when:* 1,000 lines are priced with a constant number of queries.
+- [x] **P27.1 Exact amounts.** One set of helpers for rounding, tax and splitting an amount, used by every app. *Done when:* for 100,000 random documents in currencies with 0, 2 and 3 decimals, the parts add up to the total to the last digit in Python, in SQL and in the client.
+- [x] **P27.2 Products.** Goods, services and bundles; variants by attributes (made when first used); categories, pictures, barcodes, codes of suppliers, units with conversions and packages. *Done when:* 100,000 products with variants are imported, and found by name, code or barcode in under 100 ms.
+- [x] **P27.3 Taxes.** Percent, fixed, included in the price or not, groups, and rules that pick them by customer, country and product. They need no accounting. *Done when:* the same lines give the same tax in Python, in SQL and in the client, whatever their order.
+- [x] **P27.4 Prices.** Price lists by customer, quantity, period and currency; discounts; the price of a line says which rule gave it. *Done when:* 1,000 lines are priced with a constant number of queries.
 
 ### P28: Sales
 - [ ] **P28.1 Quotations and orders.** Lines with sections, notes and optional items, templates, expiry, versions, cancelling, copying. Works alone: what was delivered and invoiced is ticked by hand until the joining modules do it. *Done when:* a quotation becomes a confirmed order in three clicks.

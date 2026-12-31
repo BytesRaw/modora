@@ -155,6 +155,17 @@ def test_matrix_follows_the_real_checks(registry):
 
 # ---------------------------------------------------------------- reviewed elevation
 REVIEWED: dict[str, str] = {
+    "addons/catalog/models/attribute.py:CatalogAttributeValue.unlink": "unlink is checked first; "
+    "names one product that uses the value",
+    "addons/catalog/models/document.py:CatalogDocumentMixin.create": "the document was just "
+    "created with the user's rights; gives it the price list of its customer, a field that may be "
+    "hidden while price lists are switched off",
+    "addons/catalog/models/product.py:CatalogProduct.write": "the products are written with the "
+    "user's rights first; their variants follow them, also archived ones",
+    "addons/catalog/models/product_lookup.py:CatalogProductLookup.find_products": "read is "
+    "checked first; the options products come in, which their readers choose from",
+    "addons/catalog/models/tax.py:CatalogTax.unlink": "unlink is checked first; names one product "
+    "that has the tax",
     "addons/base/models/sys_error.py:SysError.action_done": "reading is checked first (only "
     "administrators may); it only puts the errors aside",
     "addons/base/models/sys_custom_field.py:SysCustomField.formula_help": "only those who may "

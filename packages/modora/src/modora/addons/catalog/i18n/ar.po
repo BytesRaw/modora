@@ -1,0 +1,1055 @@
+# Translations of the catalog module (ar).
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: catalog VERSION\n"
+"Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
+"Language: ar\n"
+"Plural-Forms: nplurals=6; plural=(n == 0 ? 0 : n == 1 ? 1 : n == 2 ? 2 : n % 100 >= 3 && n % 100 "
+"<= 10 ? 3 : n % 100 >= 11 && n % 100 <= 99 ? 4 : 5);\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Generated-By: Babel 2.19.0\n"
+
+#: code:models/category.py
+#, python-format
+msgid "%s cannot be in itself."
+msgstr "لا يمكن أن يكون %s داخل نفسه."
+
+#: code:models/unit.py
+#, python-format
+msgid "%s has no base unit: its factor is 1."
+msgstr "ليس لـ %s وحدة أساسية: معاملها 1."
+
+#: code:models/product.py
+#, python-format
+msgid "%s has options, but no product it is a variant of."
+msgstr "لـ %s خيارات، لكن دون منتج يتفرع منه."
+
+#: code:models/tax.py
+#, python-format
+msgid "%s has this tax: archive the tax instead."
+msgstr "هذه الضريبة مستخدمة في %s: أرشف الضريبة بدلًا من حذفها."
+
+#: code:models/product.py
+#, python-format
+msgid "%s is a variant itself."
+msgstr "%s متغير هو نفسه."
+
+#: code:models/product.py
+#, python-format
+msgid "%s is archived."
+msgstr "%s مؤرشف."
+
+#: code:models/attribute.py
+#, python-format
+msgid "%s uses this value."
+msgstr "%s يستخدم هذه القيمة."
+
+#: code:models/tax.py
+#, python-format
+msgid "%s would take the whole price."
+msgstr "ستأخذ %s السعر كله."
+
+#: code:models/tax.py
+#, python-format
+msgid "%s: a group holds no other group."
+msgstr "%s: لا تضم المجموعة مجموعة أخرى."
+
+#: code:models/tax_rule.py
+#, python-format
+msgid "%s: choose the countries."
+msgstr "%s: اختر الدول."
+
+#: code:models/supply.py
+#, python-format
+msgid "A bundle does not hold another: %s."
+msgstr "لا تضم الحزمة حزمة أخرى: %s."
+
+#: field:catalog.price.rule.method
+msgid "A discount"
+msgstr "خصمًا"
+
+#: code:models/pricelist.py
+msgid "A discount is between 0 and 100%."
+msgstr "الخصم بين 0 و100%."
+
+#: code:models/pricelist.py
+msgid "A discount is shown on the line and not rounded."
+msgstr "يظهر الخصم في البند ولا يُقرَّب."
+
+#: code:models/pricelist.py
+msgid "A margin is not less than -100%."
+msgstr "لا يقل الهامش عن -100%."
+
+#: field:catalog.price.rule.method
+msgid "A price"
+msgstr "سعرًا"
+
+#: code:models/attribute.py
+msgid "A product has each attribute once."
+msgstr "لكل منتج كل خاصية مرة واحدة."
+
+#: code:models/product.py
+msgid "A product has one variant for the same options."
+msgstr "للمنتج متغير واحد للخيارات نفسها."
+
+#: code:models/unit.py
+msgid "A unit that others are based on is a base unit."
+msgstr "الوحدة التي تُبنى عليها وحدات أخرى هي وحدة أساسية."
+
+#: code:models/attribute.py
+#, python-format
+msgid "A value has no comma or colon: %s"
+msgstr "لا تحتوي القيمة على فاصلة أو نقطتين: %s"
+
+#: code:models/attribute.py
+msgid "A value stays with its attribute."
+msgstr "تبقى القيمة مع خاصيتها."
+
+#: code:models/product.py
+msgid "A variant exists once: copy the product."
+msgstr "المتغير موجود مرة واحدة: انسخ المنتج."
+
+#: code:models/attribute.py
+msgid "A variant has no options of its own."
+msgstr "ليس للمتغير خيارات خاصة به."
+
+#: field:catalog.product.has_options
+msgid "A variant of it is sold, not the product itself."
+msgstr "يُباع أحد متغيراته لا المنتج نفسه."
+
+#: field:catalog.pricelist.active field:catalog.product.active field:catalog.tax.active
+#: field:catalog.tax.rule.active field:catalog.unit.active
+msgid "Active"
+msgstr "نشط"
+
+#: view:catalog.product_dashboard
+msgid "Added last"
+msgstr "أُضيف حديثًا"
+
+#: field:catalog.product.extra.amount
+msgid "Added to the price of the product."
+msgstr "يُضاف إلى سعر المنتج."
+
+#: code:models/pricelist.py
+msgid "All products"
+msgstr "كل المنتجات"
+
+#: field:catalog.variant.choice.allowed_ids
+msgid "Allowed"
+msgstr "المسموح"
+
+#: field:catalog.price_check.line.allowed_option_ids
+msgid "Allowed option"
+msgstr "الخيار المسموح"
+
+#: field:catalog.tax.amount
+msgid "Amount for each unit"
+msgstr "المبلغ لكل وحدة"
+
+#: code:models/attribute.py
+msgid "An attribute has each value once."
+msgstr "لكل خاصية كل قيمة مرة واحدة."
+
+#: code:models/attribute.py
+msgid "An option has one extra price for a product."
+msgstr "لكل خيار سعر إضافي واحد في المنتج."
+
+#: field:catalog.tax.rule.contact_id
+msgid "And the people and companies that belong to it."
+msgstr "ومن يتبعه من أشخاص وشركات."
+
+#: code:models/supply.py
+msgid "Another package has this barcode."
+msgstr "هذا الباركود لعبوة أخرى."
+
+#: code:models/product.py
+msgid "Another product has this barcode."
+msgstr "هذا الباركود لمنتج آخر."
+
+#: field:catalog.tax.rule.area
+msgid "Any country"
+msgstr "أي دولة"
+
+#: field:catalog.tax.rule.customer view:catalog.price_check_form
+msgid "Anybody"
+msgstr "أي شخص"
+
+#: view:catalog.pricelist_search view:catalog.product_search view:catalog.tax_rule_search
+#: view:catalog.tax_search view:catalog.unit_search
+msgid "Archived"
+msgstr "مؤرشف"
+
+#: field:catalog.supplier.name
+msgid "As it is on their price list."
+msgstr "كما في قائمة أسعارهم."
+
+#: field:catalog.attribute.value.attribute_id field:catalog.product.attribute.attribute_id
+msgid "Attribute"
+msgstr "خاصية"
+
+#: model:sys.action,name:catalog.action_attributes model:sys.menu,name:catalog.menu_attributes
+msgid "Attributes"
+msgstr "الخصائص"
+
+#: field:catalog.package.barcode field:catalog.product.barcode
+msgid "Barcode"
+msgstr "الباركود"
+
+#: field:catalog.unit.base_id
+msgid "Base unit"
+msgstr "الوحدة الأساسية"
+
+#: field:catalog.package.name
+msgid "Box, pallet …"
+msgstr "صندوق، منصة …"
+
+#: field:sys.settings.group_packages
+msgid "Boxes and pallets with a barcode of their own."
+msgstr "صناديق ومنصات لكل منها باركود خاص."
+
+#: field:catalog.bundle.item.bundle_id field:catalog.product.kind field:catalog.tax.rule.kind
+msgid "Bundle"
+msgstr "حزمة"
+
+#: view:catalog.product_search
+msgid "Bundles"
+msgstr "الحزم"
+
+#: field:catalog.tax.rule.customer
+msgid "Businesses with a tax ID"
+msgstr "المنشآت ذات الرقم الضريبي"
+
+#: field:catalog.product.can_buy view:catalog.product_search
+msgid "Can be bought"
+msgstr "يمكن شراؤه"
+
+#: field:catalog.product.can_sell view:catalog.product_search
+msgid "Can be sold"
+msgstr "يمكن بيعه"
+
+#: model:sys.menu,name:catalog.menu_catalog view:catalog.settings_form_catalog
+msgid "Catalogue"
+msgstr "الكتالوج"
+
+#: model:sys.action,name:catalog.action_categories model:sys.menu,name:catalog.menu_categories
+msgid "Categories"
+msgstr "الفئات"
+
+#: field:catalog.category.full_name field:catalog.price.rule.category_id
+#: field:catalog.product.category_id field:catalog.tax.rule.category_id
+msgid "Category"
+msgstr "الفئة"
+
+#: model:catalog.unit,name:catalog.unit_centimetre
+msgid "Centimetre"
+msgstr "سنتيمتر"
+
+#: field:catalog.price_check.line.check_id
+msgid "Check"
+msgstr "تحقق"
+
+#: code:models/product.py model:sys.action,name:catalog.action_choose_variant view:catalog.product_form
+#: view:catalog.variant_choice_form
+msgid "Choose a variant"
+msgstr "اختيار متغير"
+
+#: code:models/supply.py
+#, python-format
+msgid "Choose a variant of %s."
+msgstr "اختر متغيرًا من %s."
+
+#: code:models/product_lookup.py
+msgid "Choose products."
+msgstr "اختر منتجات."
+
+#: code:models/tax.py
+#, python-format
+msgid "Choose the taxes of %s."
+msgstr "اختر ضرائب %s."
+
+#: code:models/attribute.py
+#, python-format
+msgid "Choose the values of %s."
+msgstr "اختر قيم %s."
+
+#: code:models/product.py
+#, python-brace-format
+msgid "Choose {options} of {product}."
+msgstr "اختر {options} من {product}."
+
+#: field:catalog.unit.code
+msgid "Code"
+msgstr "الرمز"
+
+#: field:catalog.attribute.name
+msgid "Colour, size, material …"
+msgstr "اللون، المقاس، الخامة …"
+
+#: field:catalog.product.attribute_ids
+msgid "Comes in"
+msgstr "يتوفر بـ"
+
+#: field:catalog.document.mixin.company_id field:catalog.price_check.company_id
+#: field:catalog.pricelist.company_id field:catalog.product.company_id field:catalog.tax.company_id
+#: field:catalog.tax.rule.company_id
+msgid "Company"
+msgstr "الشركة"
+
+#: model:sys.menu,name:catalog.menu_configuration
+msgid "Configuration"
+msgstr "الإعدادات"
+
+#: field:catalog.tax.rule.customer
+msgid "Consumers"
+msgstr "المستهلكون"
+
+#: field:catalog.product.cost
+msgid "Cost"
+msgstr "التكلفة"
+
+#: field:catalog.tax.rule.country_ids
+msgid "Countries"
+msgstr "الدول"
+
+#: model:catalog.unit,name:catalog.unit_cubic_metre
+msgid "Cubic metre"
+msgstr "متر مكعب"
+
+#: field:catalog.document.mixin.currency_id field:catalog.line.mixin.currency_id
+#: field:catalog.price.rule.currency_id field:catalog.price_check.currency_id
+#: field:catalog.price_check.line.currency_id field:catalog.pricelist.currency_id
+#: field:catalog.product.currency_id field:catalog.product.extra.currency_id
+#: field:catalog.supplier.currency_id field:catalog.tax.currency_id
+#: field:catalog.variant.choice.currency_id
+msgid "Currency"
+msgstr "العملة"
+
+#: field:catalog.attribute.custom field:catalog.attribute.value.custom field:catalog.category.custom
+#: field:catalog.package.custom field:catalog.price.rule.custom field:catalog.pricelist.custom
+#: field:catalog.product.custom field:catalog.supplier.custom field:catalog.tax.custom
+#: field:catalog.tax.rule.custom field:catalog.unit.custom
+msgid "Custom fields"
+msgstr "الحقول المخصصة"
+
+#: field:catalog.document.mixin.contact_id field:catalog.price_check.contact_id
+msgid "Customer"
+msgstr "العميل"
+
+#: field:catalog.tax.rule.contact_id
+msgid "Customer or supplier"
+msgstr "عميل أو مورد"
+
+#: field:catalog.document.mixin.date field:catalog.price_check.date
+msgid "Date"
+msgstr "التاريخ"
+
+#: field:catalog.supplier.days
+msgid "Days to deliver"
+msgstr "أيام التسليم"
+
+#: field:catalog.unit.decimals
+msgid "Decimals"
+msgstr "المنازل العشرية"
+
+#: field:org.company.pricelist_id field:sys.settings.pricelist_id
+msgid "Default price list"
+msgstr "قائمة الأسعار الافتراضية"
+
+#: field:catalog.line.mixin.description field:catalog.price_check.line.description
+#: field:catalog.product.description view:catalog.product_form
+msgid "Description"
+msgstr "الوصف"
+
+#: field:catalog.line.mixin.discount field:catalog.price_check.line.discount
+msgid "Discount (%)"
+msgstr "الخصم (%)"
+
+#: model:catalog.unit,name:catalog.unit_dozen
+msgid "Dozen"
+msgstr "دزينة"
+
+#: field:catalog.pricelist.company_id field:catalog.product.company_id field:catalog.tax.company_id
+#: field:catalog.tax.rule.company_id
+msgid "Empty: for all companies."
+msgstr "فارغ: لكل الشركات."
+
+#: field:catalog.tax.rule.tax_ids
+msgid "Empty: no tax."
+msgstr "فارغ: دون ضريبة."
+
+#: field:contact.contact.pricelist_id
+msgid "Empty: that of the company the contact belongs to, else the default one."
+msgstr "فارغ: قائمة الشركة التي تتبعها جهة الاتصال، وإلا فالافتراضية."
+
+#: field:catalog.unit.base_id
+msgid "Empty: this is a base unit itself."
+msgstr "فارغ: هذه وحدة أساسية بذاتها."
+
+#: model:catalog.tax.rule,note:catalog.rule_export
+msgid "Export, not subject to VAT"
+msgstr "تصدير، غير خاضع لضريبة القيمة المضافة"
+
+#: view:catalog.tax_rule_form
+msgid "Export: no tax"
+msgstr "تصدير: دون ضريبة"
+
+#: field:catalog.product.extra.amount
+msgid "Extra price"
+msgstr "سعر إضافي"
+
+#: field:catalog.product.extra_ids
+msgid "Extra prices"
+msgstr "الأسعار الإضافية"
+
+#: field:catalog.unit.factor
+msgid "Factor"
+msgstr "المعامل"
+
+#: field:catalog.tax.kind
+msgid "Fixed, for each unit"
+msgstr "ثابتة لكل وحدة"
+
+#: model:catalog.unit,name:catalog.unit_foot
+msgid "Foot"
+msgstr "قدم"
+
+#: field:catalog.tax.rule.use field:catalog.tax.use
+msgid "For"
+msgstr "لـ"
+
+#: field:catalog.price.rule.price field:catalog.supplier.price
+msgid "For one unit of the product."
+msgstr "لوحدة واحدة من المنتج."
+
+#: field:catalog.product.price
+msgid "For one unit, before any price list."
+msgstr "لوحدة واحدة، قبل أي قائمة أسعار."
+
+#: field:catalog.price.rule.date_from
+msgid "From"
+msgstr "من"
+
+#: field:catalog.price.rule.min_quantity field:catalog.supplier.min_quantity
+msgid "From quantity"
+msgstr "ابتداءً من كمية"
+
+#: code:models/product.py
+#, python-format
+msgid "Give the options of the variant of %s."
+msgstr "حدد خيارات متغير %s."
+
+#: field:catalog.price.rule.method
+msgid "Gives"
+msgstr "يعطي"
+
+#: field:catalog.product.kind field:catalog.tax.rule.kind view:catalog.product_search
+msgid "Goods"
+msgstr "سلعة"
+
+#: view:catalog.product_dashboard
+msgid "Goods, services and bundles"
+msgstr "السلع والخدمات والحزم"
+
+#: model:catalog.unit,name:catalog.unit_gram
+msgid "Gram"
+msgstr "غرام"
+
+#: field:catalog.product.has_options
+msgid "Has variants"
+msgstr "له متغيرات"
+
+#: model:catalog.unit,name:catalog.unit_hour
+msgid "Hour"
+msgstr "ساعة"
+
+#: field:catalog.unit.factor
+msgid "How many base units it is: 12 for a dozen."
+msgstr "كم وحدة أساسية فيها: 12 للدزينة."
+
+#: model:catalog.unit,name:catalog.unit_hundred
+msgid "Hundred"
+msgstr "مئة"
+
+#: field:catalog.tax.amount
+msgid "In the currency of the company."
+msgstr "بعملة الشركة."
+
+#: field:catalog.tax.included
+msgid "In the price"
+msgstr "ضمن السعر"
+
+#: field:catalog.package.quantity field:catalog.price.rule.min_quantity
+msgid "In the unit of the product."
+msgstr "بوحدة المنتج."
+
+#: model:catalog.unit,name:catalog.unit_inch
+msgid "Inch"
+msgstr "بوصة"
+
+#: field:catalog.price.rule.category_id field:catalog.tax.rule.category_id
+msgid "Its subcategories included."
+msgstr "بما فيها فئاتها الفرعية."
+
+#: field:catalog.price.rule.product_id field:catalog.tax.rule.product_id
+msgid "Its variants included."
+msgstr "بما فيه متغيراته."
+
+#: model:catalog.unit,name:catalog.unit_kilogram
+msgid "Kilogram"
+msgstr "كيلوغرام"
+
+#: model:catalog.unit,name:catalog.unit_kilometre
+msgid "Kilometre"
+msgstr "كيلومتر"
+
+#: field:catalog.product.kind field:catalog.tax.kind
+msgid "Kind"
+msgstr "النوع"
+
+#: field:catalog.tax.rule.kind
+msgid "Kind of product"
+msgstr "نوع المنتج"
+
+#: model:catalog.unit,name:catalog.unit_litre
+msgid "Litre"
+msgstr "لتر"
+
+#: model:catalog.unit,name:catalog.unit_metre
+msgid "Metre"
+msgstr "متر"
+
+#: model:catalog.unit,name:catalog.unit_millilitre
+msgid "Millilitre"
+msgstr "مليلتر"
+
+#: field:catalog.attribute.name field:catalog.attribute.value.name field:catalog.category.name
+#: field:catalog.package.name field:catalog.pricelist.name field:catalog.product.name
+#: field:catalog.tax.name field:catalog.tax.rule.name field:catalog.unit.name view:catalog.product_form
+msgid "Name"
+msgstr "الاسم"
+
+#: view:catalog.product_dashboard
+msgid "New this month"
+msgstr "جديد هذا الشهر"
+
+#: view:catalog.tax_rule_form
+msgid "No tax"
+msgstr "دون ضريبة"
+
+#: view:catalog.price_check_form
+msgid "None"
+msgstr "لا شيء"
+
+#: field:catalog.line.mixin.option_ids field:catalog.price_check.line.option_ids
+msgid "Of a product with variants."
+msgstr "لمنتج له متغيرات."
+
+#: field:catalog.product.options
+msgid "Of a variant, as files have them: “Colour: Red, Size: L”."
+msgstr "لمتغير، كما تُكتب في الملفات: «اللون: أحمر, المقاس: L»."
+
+#: field:catalog.unit.decimals
+msgid "Of quantities in this unit: 0 for pieces."
+msgstr "للكميات بهذه الوحدة: 0 للقطع."
+
+#: field:catalog.unit.code
+msgid "Of the UN list (Recommendation 20), as electronic invoices name units: C62, KGM, HUR."
+msgstr "من قائمة الأمم المتحدة (التوصية 20)، كما تسمي الفواتير الإلكترونية الوحدات: C62 وKGM وHUR."
+
+#: field:catalog.price.rule.percent
+msgid "Off the price of the product, or on top of its cost."
+msgstr "تُخصم من سعر المنتج أو تُضاف إلى تكلفته."
+
+#: field:catalog.tax.label
+msgid "On documents. Empty: the name."
+msgstr "في المستندات. فارغ: الاسم."
+
+#: view:catalog.variant_choice_form
+msgid "Open"
+msgstr "فتح"
+
+#: field:catalog.product.extra.value_id
+msgid "Option"
+msgstr "خيار"
+
+#: field:catalog.line.mixin.option_ids field:catalog.price_check.line.option_ids
+#: field:catalog.product.options field:catalog.variant.choice.value_ids
+msgid "Options"
+msgstr "الخيارات"
+
+#: code:models/product.py
+#, python-format
+msgid "Options are written “Colour: Red, Size: L”, not “%s”."
+msgstr "تُكتب الخيارات هكذا: «اللون: أحمر, المقاس: L» لا «%s»."
+
+#: view:catalog.product_form
+msgid "Other"
+msgstr "أخرى"
+
+#: field:catalog.tax.rule.area
+msgid "Other countries"
+msgstr "دول أخرى"
+
+#: model:catalog.unit,name:catalog.unit_ounce
+msgid "Ounce"
+msgstr "أونصة"
+
+#: model:sys.action,name:catalog.action_dashboard model:sys.menu,name:catalog.menu_dashboard
+msgid "Overview"
+msgstr "نظرة عامة"
+
+#: field:catalog.product.package_ids field:sys.settings.group_packages view:catalog.product_form
+msgid "Packages"
+msgstr "العبوات"
+
+#: field:catalog.category.parent_id
+msgid "Parent category"
+msgstr "الفئة الأم"
+
+#: field:catalog.product.item_ids view:catalog.product_form
+msgid "Parts"
+msgstr "الأجزاء"
+
+#: field:catalog.price.rule.percent
+msgid "Percent"
+msgstr "النسبة المئوية"
+
+#: field:catalog.tax.kind
+msgid "Percent of the price"
+msgstr "نسبة من السعر"
+
+#: field:catalog.product.image
+msgid "Picture"
+msgstr "الصورة"
+
+#: model:catalog.unit,name:catalog.unit_piece
+msgid "Piece"
+msgstr "قطعة"
+
+#: model:catalog.unit,name:catalog.unit_pound
+msgid "Pound"
+msgstr "رطل"
+
+#: field:catalog.price.rule.price field:catalog.product.price field:catalog.supplier.price
+#: field:catalog.variant.choice.price
+msgid "Price"
+msgstr "السعر"
+
+#: code:models/price_check.py model:sys.action,name:catalog.action_price_check
+#: model:sys.menu,name:catalog.menu_price_check view:catalog.price_check_form
+msgid "Price check"
+msgstr "فحص السعر"
+
+#: field:catalog.document.mixin.pricelist_id field:catalog.price.rule.pricelist_id
+#: field:catalog.price_check.pricelist_id field:contact.contact.pricelist_id
+msgid "Price list"
+msgstr "قائمة الأسعار"
+
+#: field:sys.settings.group_pricelists model:sys.action,name:catalog.action_pricelists
+#: model:sys.menu,name:catalog.menu_pricelists
+msgid "Price lists"
+msgstr "قوائم الأسعار"
+
+#: field:catalog.product.parts_price
+msgid "Price of the parts"
+msgstr "سعر الأجزاء"
+
+#: field:catalog.line.mixin.price_rule_id field:catalog.price_check.line.price_rule_id
+msgid "Price rule"
+msgstr "قاعدة السعر"
+
+#: field:catalog.line.mixin.price_manual field:catalog.price_check.line.price_manual
+msgid "Price typed by hand"
+msgstr "سعر مكتوب يدويًا"
+
+#: field:catalog.pricelist.rule_ids
+msgid "Prices"
+msgstr "الأسعار"
+
+#: field:sys.settings.group_pricelists
+msgid "Prices by customer, quantity, period and currency."
+msgstr "أسعار حسب العميل والكمية والفترة والعملة."
+
+#: field:catalog.tax.included
+msgid "Prices of products with this tax already contain it."
+msgstr "أسعار المنتجات ذات هذه الضريبة تشملها أصلًا."
+
+#: field:catalog.tax.label
+msgid "Printed as"
+msgstr "تُطبع باسم"
+
+#: field:catalog.product.description view:catalog.product_form
+msgid "Printed on quotations, orders and invoices."
+msgstr "يُطبع على عروض الأسعار والطلبات والفواتير."
+
+#: field:catalog.bundle.item.product_id field:catalog.line.mixin.product_id
+#: field:catalog.package.product_id field:catalog.price.rule.product_id
+#: field:catalog.price_check.line.product_id field:catalog.product.attribute.product_id
+#: field:catalog.product.extra.product_id field:catalog.supplier.product_id
+#: field:catalog.tax.rule.product_id field:catalog.variant.choice.product_id
+#: view:catalog.product_search
+msgid "Product"
+msgstr "المنتج"
+
+#: field:catalog.category.product_count field:catalog.price_check.line_ids
+#: model:sys.action,name:catalog.action_category_products model:sys.action,name:catalog.action_products
+#: model:sys.menu,name:catalog.menu_products view:catalog.category_form view:catalog.product_dashboard
+#: view:catalog.product_search
+msgid "Products"
+msgstr "المنتجات"
+
+#: view:catalog.product_dashboard
+msgid "Products by category"
+msgstr "المنتجات حسب الفئة"
+
+#: field:sys.settings.group_variants
+msgid "Products in several colours, sizes …"
+msgstr "منتجات بألوان ومقاسات عدة …"
+
+#: field:catalog.tax.rule.use field:catalog.tax.use view:catalog.tax_search
+msgid "Purchases"
+msgstr "المشتريات"
+
+#: field:catalog.bundle.item.quantity field:catalog.line.mixin.quantity field:catalog.package.quantity
+#: field:catalog.price_check.line.quantity
+msgid "Quantity"
+msgstr "الكمية"
+
+#: field:catalog.tax.rate
+msgid "Rate (%)"
+msgstr "النسبة (%)"
+
+#: field:catalog.product.code
+msgid "Reference"
+msgstr "المرجع"
+
+#: view:catalog.pricelist_form
+msgid "Retailers"
+msgstr "تجار التجزئة"
+
+#: field:catalog.price.rule.round_to
+msgid "Round to"
+msgstr "التقريب إلى"
+
+#: field:catalog.tax.rule.use field:catalog.tax.use view:catalog.tax_search
+msgid "Sales"
+msgstr "المبيعات"
+
+#: field:catalog.tax.use
+msgid "Sales and purchases"
+msgstr "المبيعات والمشتريات"
+
+#: field:catalog.attribute.sequence field:catalog.attribute.value.sequence
+#: field:catalog.bundle.item.sequence field:catalog.line.mixin.sequence
+#: field:catalog.price.rule.sequence field:catalog.price_check.line.sequence
+#: field:catalog.pricelist.sequence field:catalog.product.attribute.sequence
+#: field:catalog.supplier.sequence field:catalog.tax.rule.sequence field:catalog.tax.sequence
+#: field:catalog.unit.sequence
+msgid "Sequence"
+msgstr "الترتيب"
+
+#: field:catalog.product.kind field:catalog.tax.rule.kind
+msgid "Service"
+msgstr "خدمة"
+
+#: view:catalog.product_search
+msgid "Services"
+msgstr "الخدمات"
+
+#: field:catalog.tax.kind
+msgid "Several taxes"
+msgstr "عدة ضرائب"
+
+#: field:catalog.tax.rule.area
+msgid "Some countries"
+msgstr "بعض الدول"
+
+#: model:catalog.unit,name:catalog.unit_square_metre
+msgid "Square metre"
+msgstr "متر مربع"
+
+#: field:catalog.category.child_ids
+msgid "Subcategories"
+msgstr "الفئات الفرعية"
+
+#: field:catalog.supplier.contact_id view:catalog.product_search
+msgid "Supplier"
+msgstr "المورد"
+
+#: field:catalog.product.supplier_ids view:catalog.product_form
+msgid "Suppliers"
+msgstr "الموردون"
+
+#: field:catalog.line.mixin.tax_amount field:catalog.price_check.line.tax_amount
+msgid "Tax"
+msgstr "الضريبة"
+
+#: field:org.company.purchase_tax_id field:sys.settings.purchase_tax_id
+msgid "Tax of new products when bought"
+msgstr "ضريبة المنتجات الجديدة عند الشراء"
+
+#: field:org.company.sale_tax_id field:sys.settings.sale_tax_id
+msgid "Tax of new products when sold"
+msgstr "ضريبة المنتجات الجديدة عند البيع"
+
+#: field:catalog.line.mixin.tax_rule_id field:catalog.price_check.line.tax_rule_id
+msgid "Tax rule"
+msgstr "قاعدة ضريبية"
+
+#: model:sys.action,name:catalog.action_tax_rules model:sys.menu,name:catalog.menu_tax_rules
+msgid "Tax rules"
+msgstr "القواعد الضريبية"
+
+#: field:catalog.tax.in_base
+msgid "Taxed by later taxes"
+msgstr "تخضع للضرائب اللاحقة"
+
+#: field:catalog.document.mixin.tax_amount field:catalog.line.mixin.tax_ids
+#: field:catalog.price_check.line.tax_ids field:catalog.price_check.tax_amount
+#: field:catalog.tax.child_ids model:sys.action,name:catalog.action_taxes
+#: model:sys.menu,name:catalog.menu_taxes
+msgid "Taxes"
+msgstr "الضرائب"
+
+#: field:catalog.tax.rule.tax_ids
+msgid "Taxes that apply"
+msgstr "الضرائب المطبقة"
+
+#: field:catalog.product.purchase_tax_ids
+msgid "Taxes when bought"
+msgstr "ضرائب الشراء"
+
+#: field:catalog.product.sale_tax_ids
+msgid "Taxes when sold"
+msgstr "ضرائب البيع"
+
+#: field:catalog.tax.rule.note
+msgid "Text on documents"
+msgstr "النص في المستندات"
+
+#: code:models/product.py
+#, python-brace-format
+msgid "The barcode {code} is that of a package of {product}."
+msgstr "الباركود {code} لعبوة من {product}."
+
+#: code:models/supply.py
+#, python-brace-format
+msgid "The barcode {code} is that of {product}."
+msgstr "الباركود {code} للمنتج {product}."
+
+#: code:models/unit.py
+#, python-format
+msgid "The base of %s must be a base unit."
+msgstr "يجب أن يكون أساس %s وحدة أساسية."
+
+#: field:catalog.tax.rule.area
+msgid "The company's country"
+msgstr "دولة الشركة"
+
+#: field:catalog.price.rule.method
+msgid "The cost and a margin"
+msgstr "التكلفة مع هامش"
+
+#: field:catalog.tax.rule.area
+msgid "The country the goods or the service go to."
+msgstr "الدولة التي تذهب إليها السلع أو الخدمة."
+
+#: view:catalog.tax_form
+msgid "The name"
+msgstr "الاسم"
+
+#: code:models/document.py
+msgid "The price of the product"
+msgstr "سعر المنتج"
+
+#: field:catalog.tax.in_base
+msgid "The taxes after it, in the order of the list, are also paid on this one: an excise under a VAT."
+msgstr ""
+"تُحسب الضرائب التالية لها، بترتيب القائمة، على هذه أيضًا: كالضريبة الانتقائية تحت ضريبة القيمة "
+"المضافة."
+
+#: code:models/attribute.py
+#, python-format
+msgid "The values of %s belong to another attribute."
+msgstr "قيم %s تتبع خاصية أخرى."
+
+#: field:catalog.supplier.name
+msgid "Their name"
+msgstr "اسمه لديهم"
+
+#: field:catalog.supplier.code
+msgid "Their reference"
+msgstr "مرجعه لديهم"
+
+#: code:models/attribute.py
+msgid "There is one attribute of each name."
+msgstr "لكل اسم خاصية واحدة."
+
+#: field:catalog.price.rule.date_to
+msgid "This day included."
+msgstr "بما فيه هذا اليوم."
+
+#: field:catalog.category.product_count
+msgid "Those of its subcategories included."
+msgstr "بما فيها منتجات فئاتها الفرعية."
+
+#: model:catalog.unit,name:catalog.unit_tonne
+msgid "Tonne"
+msgstr "طن"
+
+#: field:catalog.document.mixin.total field:catalog.line.mixin.total
+#: field:catalog.price_check.line.total field:catalog.price_check.total
+msgid "Total"
+msgstr "الإجمالي"
+
+#: code:models/document.py
+msgid "Typed by hand"
+msgstr "مكتوب يدويًا"
+
+#: field:catalog.bundle.item.unit_id field:catalog.line.mixin.unit_id
+#: field:catalog.price_check.line.unit_id field:catalog.product.unit_id
+msgid "Unit"
+msgstr "الوحدة"
+
+#: field:catalog.line.mixin.price field:catalog.price_check.line.price
+msgid "Unit price"
+msgstr "سعر الوحدة"
+
+#: model:sys.action,name:catalog.action_units model:sys.menu,name:catalog.menu_units
+msgid "Units"
+msgstr "الوحدات"
+
+#: field:catalog.price.rule.date_to
+msgid "Until"
+msgstr "حتى"
+
+#: view:catalog.tax_form
+msgid "VAT 15%"
+msgstr "ضريبة القيمة المضافة 15%"
+
+#: field:catalog.attribute.value_ids field:catalog.product.attribute.value_ids
+msgid "Values"
+msgstr "القيم"
+
+#: field:catalog.attribute.custom field:catalog.attribute.value.custom field:catalog.category.custom
+#: field:catalog.package.custom field:catalog.price.rule.custom field:catalog.pricelist.custom
+#: field:catalog.product.custom field:catalog.supplier.custom field:catalog.tax.custom
+#: field:catalog.tax.rule.custom field:catalog.unit.custom
+msgid "Values of the custom fields (sys.custom_field)."
+msgstr "قيم الحقول المخصصة (sys.custom_field)."
+
+#: field:catalog.product.variant_key
+msgid "Variant key"
+msgstr "مفتاح المتغير"
+
+#: field:catalog.product.parent_id
+msgid "Variant of"
+msgstr "متغير من"
+
+#: field:catalog.product.value_ids
+msgid "Variant options"
+msgstr "خيارات المتغير"
+
+#: field:catalog.product.variant_ids field:sys.settings.group_variants
+#: model:sys.action,name:catalog.action_variants view:catalog.product_form view:catalog.product_search
+msgid "Variants"
+msgstr "المتغيرات"
+
+#: field:catalog.product.variant_count
+msgid "Variants used"
+msgstr "المتغيرات المستخدمة"
+
+#: field:catalog.product.cost
+msgid "What one unit costs you."
+msgstr "ما تكلفك إياه الوحدة الواحدة."
+
+#: view:catalog.tax_rule_form
+msgid "When it applies"
+msgstr "متى تُطبق"
+
+#: field:catalog.tax.rule.area
+msgid "Where"
+msgstr "أين"
+
+#: field:catalog.document.mixin.tax_summary field:catalog.price_check.tax_summary
+msgid "Which taxes"
+msgstr "أي ضرائب"
+
+#: field:catalog.tax.rule.customer
+msgid "Who"
+msgstr "من"
+
+#: field:catalog.line.mixin.price_note field:catalog.price_check.line.price_note
+msgid "Why this price"
+msgstr "سبب هذا السعر"
+
+#: view:catalog.product_dashboard view:catalog.product_search
+msgid "Without barcode"
+msgstr "دون باركود"
+
+#: view:catalog.product_dashboard view:catalog.product_search
+msgid "Without price"
+msgstr "دون سعر"
+
+#: field:catalog.document.mixin.untaxed field:catalog.line.mixin.untaxed
+#: field:catalog.price_check.line.untaxed field:catalog.price_check.untaxed
+msgid "Without taxes"
+msgstr "دون الضرائب"
+
+#: model:catalog.unit,name:catalog.unit_day
+msgid "Working day"
+msgstr "يوم عمل"
+
+#: field:catalog.product.code
+msgid "Your own number of the product."
+msgstr "رقمك الخاص للمنتج."
+
+#: field:catalog.price.rule.round_to
+msgid "e.g. 0.5. Empty: the smallest amount of the currency."
+msgstr "مثل 0.5. فارغ: أصغر مبلغ في العملة."
+
+#: field:catalog.tax.rule.name
+msgid "e.g. Export: no tax"
+msgstr "مثل: تصدير: دون ضريبة"
+
+#: field:catalog.tax.rule.note
+msgid "e.g. Reverse charge"
+msgstr "مثل: احتساب عكسي"
+
+#: field:catalog.tax.name
+msgid "e.g. VAT 15%"
+msgstr "مثل: ضريبة القيمة المضافة 15%"
+
+#: code:models/product.py
+#, python-brace-format
+msgid "{fields} of {variant}: change the product it is a variant of."
+msgstr "{fields} في {variant}: غيّر المنتج الذي يتفرع منه."
+
+#: code:models/document.py
+#, python-brace-format
+msgid "{product} belongs to {company}."
+msgstr "المنتج {product} يخص {company}."
+
+#: code:models/product.py
+#, python-brace-format
+msgid "{product} does not come in {options}."
+msgstr "لا يتوفر {product} بـ {options}."
+
+#: code:models/pricelist.py
+#, python-brace-format
+msgid "{rule}, from {quantity}"
+msgstr "{rule}، من {quantity}"
+
+#: code:models/pricelist.py
+#, python-brace-format, python-format
+msgid "{rule}, {percent}% off"
+msgstr "{rule}، خصم {percent}%"
+
+#: code:models/unit.py
+#, python-brace-format
+msgid "{unit} cannot be converted into {other}."
+msgstr "لا يمكن تحويل {unit} إلى {other}."
+

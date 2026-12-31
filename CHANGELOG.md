@@ -43,11 +43,27 @@ public APIs and a patch version (0.x.y) only fixes bugs.
 - **Arabic, and right to left** (P25.6): the web client, messages, emails, notifications and PDFs are
   translated into Arabic and mirrored; Hebrew, Persian and Urdu mirror too. Activate the language in Settings,
   then choose it in your profile. Countries and currencies have their names in every active language.
+- **The catalogue** (`catalog`, P27.2): goods, services and bundles, with categories, pictures, barcodes,
+  units that convert, packages and suppliers. A product comes in attributes such as colour and size; a
+  variant is made when it is first used. Found by name, reference or any barcode. Variants are imported
+  with `Colour: Red, Size: L`. Variants, packages and price lists are switched on in Settings.
+- **Taxes** (P27.3): percent or fixed, in the price or on top, groups, and rules by customer, country,
+  business or consumer, category and product, with the text to print. No accounting needed.
+- **Price lists** (P27.4): prices, discounts or a margin on the cost, by product, category, quantity,
+  period and currency. *Price check* shows what a customer pays and which rule gave the price; Ora
+  answers the same. `catalog.document.mixin` and `catalog.line.mixin` give any document such lines.
+- **Exact amounts** (P27.1): `modora.tools.amounts`, `modora.db.amounts` and `@modora/core` round, split
+  and tax alike in Python, SQL and the web client: parts always add up to their total.
+- `_write_each` writes different values to many records in one go, and `_records_named` says by which
+  names an import finds the records of a model.
 - `t`, `plural`, `rich`, `isRtl` and `locale` in `@modora/sdk` for the texts of client modules, `_for(lang, …)`
   for texts somebody else reads, and `modora i18n check --lang ar` to list what is not translated.
 - `@api.needed` lets a method called by a scheduled action say when it has something to do next (P25.3).
 
 ### Changed
+- Amounts show the decimals of their currency (1.234 dinars), and numbers with more than two decimals those
+  they have: a quantity of 1.00 or 0.125, not 1.000000 (P27.1).
+- A tab of a form is left out for users who may read none of its fields.
 - The `custom` column is private (P26): it is no longer read or written over the APIs; its fields are.
 - Merging records moves the links in custom fields, and computes again what depended on a moved link (P26).
 - Exporting customizations leaves out the windows and menus an app makes for its own records, such as those
@@ -64,6 +80,14 @@ public APIs and a patch version (0.x.y) only fixes bugs.
   own are not affected.
 
 ### Fixed
+- A form shows and saves the records the server puts in a many2many field when another field changes, such
+  as the taxes of the product just chosen; it kept what it showed before (P27.3).
+- A number typed while the server's answer arrives stays; a default could replace it (P27.4).
+- Lines edited in place leave room to read the chosen record and the amounts (P27.4).
+- Searching texts on PostgreSQL stays fast on a connection that ran the same search before: the database
+  then used one plan for every text, and could read the whole table (P27.2).
+- Leaving a number field without typing keeps the decimals it does not show; it rounded them away.
+- Totals below a list no longer show the noise of adding floats.
 - A choice in a list of a form counts the first time: it went back to the old value, and only the
   second try stayed.
 - Forms ask for every required field they show before they save: choices, dates, links and files too, and

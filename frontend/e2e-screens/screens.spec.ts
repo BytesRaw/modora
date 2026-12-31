@@ -59,6 +59,14 @@ const contactList = async (page: Page) => {
   await page.goto("/web/contacts?view=list");
   await expect(page.locator("tr.md-record").first()).toBeVisible();
 };
+const priceCheck = async (page: Page) => {
+  const read = async (model: string, field: string, value: string) => idOf(page, model, [[field, "=", value]]);
+  const customer = await read("contact.contact", "name", "Bluefin Logistics");
+  const lines = await Promise.all(["PAPER-A4", "CHAIR-01"].map(async (code) => ["create", 0, { product_id: await read("catalog.product", "code", code), quantity: 3 }]));
+  const made = await rpc(page.request, "catalog.price_check", "create", [{ contact_id: customer, date: "2026-06-15", line_ids: lines }]);
+  await page.goto(`/web/price-check/${Array.isArray(made) ? made[0] : made}`);
+  await expect(page.getByText("VAT 15%").first()).toBeVisible();
+};
 const room = async (page: Page) => {
   const [{ id }] = (await rpc(page.request, "discuss.room", "overview")).filter((known: { name: string }) => known.name === "General");
   await page.goto(`/web/discuss/${id}`);
@@ -272,10 +280,20 @@ const SCREENS: Screen[] = [
     },
     mask: (page) => [...dates(page), ...chatTimes(page)],
   },
+  {
+    name: "product-form",
+    open: async (page) => {
+      await page.goto(`/web/products/${await idOf(page, "catalog.product", [["code", "=", "SHIRT"]])}`);
+      await page.getByRole("tab", { name: "Variants" }).click();
+      await expect(page.getByText("Colour: Blue").first()).toBeVisible();
+    },
+  },
+  { name: "price-check", open: priceCheck },
   { name: "phone-discuss", phone: true, open: room, mask: chatTimes },
   { name: "phone-list", phone: true, open: contactList },
   { name: "phone-custom-filter", phone: true, open: customFilter },
   { name: "phone-form", phone: true, open: contactForm, mask: dates },
+  { name: "phone-price-check", phone: true, open: priceCheck },
 ];
 
 for (const theme of ["light", "dark"] as const) {

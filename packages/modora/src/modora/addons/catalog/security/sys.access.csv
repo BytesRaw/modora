@@ -1,0 +1,32 @@
+id,name,model,group_id,operations,domain
+access_product_read,Products: read,catalog.product,base.group_user,r,"['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]"
+access_product_edit,Products: edit,catalog.product,group_products,crud,"['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]"
+access_option_read,Options of products: read,catalog.product.attribute,base.group_user,r,"['|', ('product_id.company_id', '=', False), ('product_id.company_id', 'in', company_ids)]"
+access_option_edit,Options of products: edit,catalog.product.attribute,group_products,crud,"['|', ('product_id.company_id', '=', False), ('product_id.company_id', 'in', company_ids)]"
+access_extra_read,Extra prices of options: read,catalog.product.extra,base.group_user,r,"['|', ('product_id.company_id', '=', False), ('product_id.company_id', 'in', company_ids)]"
+access_extra_edit,Extra prices of options: edit,catalog.product.extra,group_products,crud,"['|', ('product_id.company_id', '=', False), ('product_id.company_id', 'in', company_ids)]"
+access_part_read,Parts of bundles: read,catalog.bundle.item,base.group_user,r,"['|', ('bundle_id.company_id', '=', False), ('bundle_id.company_id', 'in', company_ids)]"
+access_part_edit,Parts of bundles: edit,catalog.bundle.item,group_products,crud,"['|', ('bundle_id.company_id', '=', False), ('bundle_id.company_id', 'in', company_ids)]"
+access_package_read,Packages: read,catalog.package,base.group_user,r,"['|', ('product_id.company_id', '=', False), ('product_id.company_id', 'in', company_ids)]"
+access_package_edit,Packages: edit,catalog.package,group_products,crud,"['|', ('product_id.company_id', '=', False), ('product_id.company_id', 'in', company_ids)]"
+access_supplier_edit,Suppliers of products,catalog.supplier,group_products,crud,"['|', ('product_id.company_id', '=', False), ('product_id.company_id', 'in', company_ids)]"
+access_category_read,Product categories: read,catalog.category,base.group_user,r,
+access_category_edit,Product categories: edit,catalog.category,group_products,crud,
+access_attribute_read,Attributes: read,catalog.attribute,base.group_user,r,
+access_attribute_edit,Attributes: edit,catalog.attribute,group_products,crud,
+access_value_read,Attribute values: read,catalog.attribute.value,base.group_user,r,
+access_value_edit,Attribute values: edit,catalog.attribute.value,group_products,crud,
+access_unit_read,Units: read,catalog.unit,base.group_user,r,
+access_unit_manage,Units: manage,catalog.unit,group_manager,crud,
+access_tax_read,Taxes: read,catalog.tax,base.group_user,r,"['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]"
+access_tax_manage,Taxes: manage,catalog.tax,group_manager,crud,"['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]"
+access_tax_rule_read,Tax rules: read,catalog.tax.rule,base.group_user,r,"['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]"
+access_tax_rule_manage,Tax rules: manage,catalog.tax.rule,group_manager,crud,"['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]"
+access_pricelist_read,Price lists: read,catalog.pricelist,base.group_user,r,"['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]"
+access_pricelist_manage,Price lists: manage,catalog.pricelist,group_manager,crud,"['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]"
+access_price_rule_read,Price rules: read (a margin tells the cost),catalog.price.rule,base.group_user,r,"[('method', '!=', 'margin'), '|', ('pricelist_id.company_id', '=', False), ('pricelist_id.company_id', 'in', company_ids)]"
+access_price_rule_read_all,Price rules: read all,catalog.price.rule,group_products,r,"['|', ('pricelist_id.company_id', '=', False), ('pricelist_id.company_id', 'in', company_ids)]"
+access_price_rule_manage,Price rules: manage,catalog.price.rule,group_manager,crud,"['|', ('pricelist_id.company_id', '=', False), ('pricelist_id.company_id', 'in', company_ids)]"
+access_price_check,Price checks,catalog.price_check,base.group_user,crud,"[('create_uid', '=', uid)]"
+access_price_check_line,Lines of price checks,catalog.price_check.line,base.group_user,crud,"[('create_uid', '=', uid)]"
+access_variant_choice,Choose variants,catalog.variant.choice,group_products,crud,"[('create_uid', '=', uid)]"

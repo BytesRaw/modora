@@ -1,0 +1,50 @@
+# SPDX-License-Identifier: Apache-2.0
+"""The Catalogue app."""
+
+from modora.data import action, menu
+
+PRODUCTS = ("list", "kanban", "pivot", "graph", "form")
+
+RECORDS = [
+    action("action_products", "Products", "catalog.product", views=PRODUCTS, path="products",
+           context={"search_defaults": ["products"]}),
+    action("action_variants", "Variants", "catalog.product", views=("list", "kanban", "form"),
+           path="variants", domain="[('parent_id', '=', active_id)]"),
+    action("action_category_products", "Products", "catalog.product",
+           views=("list", "kanban", "form"), path="category-products",
+           domain="[('category_id', 'child_of', active_id)]",
+           context={"search_defaults": ["products"]}),
+    action("action_choose_variant", "Choose a variant", "catalog.variant.choice", views=("form",),
+           target="new"),
+    action("action_price_check", "Price check", "catalog.price_check", views=("form",),
+           path="price-check"),
+    action("action_dashboard", "Overview", "catalog.product", views=("dashboard",),
+           path="catalogue"),
+    action("action_categories", "Categories", "catalog.category", path="product-categories"),
+    action("action_attributes", "Attributes", "catalog.attribute", path="product-attributes"),
+    action("action_units", "Units", "catalog.unit", path="units"),
+    action("action_taxes", "Taxes", "catalog.tax", path="taxes"),
+    action("action_tax_rules", "Tax rules", "catalog.tax.rule", path="tax-rules"),
+    action("action_pricelists", "Price lists", "catalog.pricelist", path="price-lists"),
+    menu("menu_catalog", "Catalogue", sequence=30, icon="catalog/icons/app.svg"),
+    menu("menu_dashboard", "Overview", parent="menu_catalog", action="action_dashboard",
+         sequence=5),
+    menu("menu_products", "Products", parent="menu_catalog", action="action_products",
+         sequence=10),
+    menu("menu_price_check", "Price check", parent="menu_catalog", action="action_price_check",
+         sequence=20),
+    menu("menu_pricelists", "Price lists", parent="menu_catalog", action="action_pricelists",
+         sequence=30, groups=["group_pricelists"]),
+    menu("menu_configuration", "Configuration", parent="menu_catalog", sequence=90,
+         groups=["group_products"]),
+    menu("menu_categories", "Categories", parent="menu_configuration",
+         action="action_categories", sequence=10),
+    menu("menu_attributes", "Attributes", parent="menu_configuration",
+         action="action_attributes", sequence=20, groups=["group_variants"]),
+    menu("menu_units", "Units", parent="menu_configuration", action="action_units", sequence=30,
+         groups=["group_manager"]),
+    menu("menu_taxes", "Taxes", parent="menu_configuration", action="action_taxes", sequence=40,
+         groups=["group_manager"]),
+    menu("menu_tax_rules", "Tax rules", parent="menu_configuration", action="action_tax_rules",
+         sequence=50, groups=["group_manager"]),
+]  # fmt: skip

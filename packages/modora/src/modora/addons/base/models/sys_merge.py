@@ -59,6 +59,8 @@ def merge_records(target: Any, sources: Any) -> Any:
     moved: list[tuple[Any, Any]] = []  # links others are computed from, and their records
     for field in registry.fields_referencing.get(model_name, ()):
         other = root[field.model_name]
+        if other._abstract:  # a mix-in has no records: the models that use it are here themselves
+            continue
         if field.keyed:
             if field.entered:
                 other._merge_prepare(model_name, field.name, target_id, source_ids)

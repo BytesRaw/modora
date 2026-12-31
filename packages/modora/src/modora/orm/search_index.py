@@ -14,7 +14,8 @@ also for rows written by SQL:
 * SQLite: an FTS5 table with the ``trigram`` tokenizer, filled by triggers.
 
 A trigram index serves words of :data:`MIN_WORD` letters or more; shorter ones only narrow
-what the longer ones find.
+what the longer ones find. How a word begins (``begins``) is found by fewer letters too, on
+PostgreSQL by the index.
 """
 
 from __future__ import annotations
@@ -67,9 +68,11 @@ def _text_sql(cr: Cursor, columns: tuple[str, ...], prefix: str = "") -> str:
     return " || ' ' || ".join(parts)
 
 
-def matches(source: Any, table: sa.Table, words: tuple[str, ...], dialect: str) -> Any:
+def matches(
+    source: Any, table: sa.Table, words: tuple[str, ...], dialect: str, begins: bool = False
+) -> Any:
     """The condition that the searched text of ``source`` (``table`` or an alias of it) holds
-    every word, whatever the case."""
+    every word, whatever the case; ``begins``: as the beginning of one of its words."""
     columns: tuple[str, ...] = table.info[INFO]
     conditions: list[Any] = []
     indexed = [word for word in words if len(word) >= MIN_WORD] if dialect == "sqlite" else []
@@ -81,8 +84,11 @@ def matches(source: Any, table: sa.Table, words: tuple[str, ...], dialect: str) 
         conditions.append(source.c.id.in_(found))
     text = _text(source, columns)
     for word in words:
-        if word not in indexed:
-            escaped = word.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+        escaped = word.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+        if begins:
+            starts = (f"{escaped}%", f"% {escaped}%")
+            conditions.append(sa.or_(*(text.ilike(start, escape="\\") for start in starts)))
+        elif word not in indexed:
             conditions.append(text.ilike(f"%{escaped}%", escape="\\"))
     return sa.and_(sa.true(), *conditions)
 

@@ -1515,6 +1515,80 @@ class BaseModel(ClientMethods):
             events.record_change(self)
         return True
 
+    def _write_each(self, vals_list: Sequence[Mapping[str, Any]]) -> None:
+        """Write to each record the values it has at the same place of ``vals_list``: what a
+        method worked out for all of them at once, like the prices of the lines of an order.
+
+        Unlike a ``write`` per record, access is checked, dependents are found and constraints
+        run once. The ``write`` methods of the models are not called, and values that are there
+        already are left out. For stored fields (no texts in several languages, no values per
+        company, no One2many); records in memory take their values like drafts.
+        """
+        rows = list(zip(self, vals_list, strict=True))
+        if any(type(i) is not int for i in self._ids):
+            for record, vals in rows:
+                record._update_new_records(vals)
+            return
+        names = list(dict.fromkeys(name for _record, vals in rows for name in vals))
+        if not names:
+            return
+        fields = [self._fields[name] for name in names]
+        for field in fields:
+            plain = field.column and not (field.translate or field.per_company or field.keyed)
+            if not (plain or (field.type == "many2many" and field.store)):
+                raise ValueError(f"{field} cannot be written record by record")
+        self.check_access("write")
+        self._check_field_access(names, "write")
+        transaction = self.env.transaction
+        known = self.sudo()
+        tracked = [field for field in fields if field.tracking]
+        if tracked:
+            self._track_capture(tracked)
+        changed: dict[f.Field[Any], list[int]] = {}
+        before: dict[f.Field[Any], dict[Any, Any]] = {}
+        for field in fields:
+            for record in known:  # one query for all of them
+                field.__get__(record)
+            cache = transaction.cache[field]
+            own = [(record, vals[field.name]) for record, vals in rows if field.name in vals]
+            if not field.column:
+                self._write_x2many(field, own)
+                continue
+            before[field] = {id_: cache.get(id_) for id_ in self._ids}
+            for record, value in own:
+                converted = field.convert_to_cache(value, self)
+                if converted != cache.get(record.id):
+                    cache[record.id] = converted
+                    changed.setdefault(field, []).append(record.id)
+        if self._log_access and changed:
+            ids = list(dict.fromkeys(i for some in changed.values() for i in some))
+            stamp = {"write_uid": self.env.uid,
+                     "write_date": datetime.now(UTC).replace(tzinfo=None)}  # fmt: skip
+            for name, value in stamp.items():
+                field = self._fields[name]
+                transaction.cache[field].update(dict.fromkeys(ids, value))
+                transaction.dirty[field].update(ids)
+        for field, ids in changed.items():
+            transaction.dirty[field].update(ids)
+            if field.compute and (pending := transaction.tocompute.get(field)):
+                pending.difference_update(ids)
+        if self._name in self.pool.amounts:
+            self._round_amounts([field.name for field in changed])
+        with _protecting(transaction, {x: ids for x, ids in changed.items() if x.compute}):
+            for ids in {tuple(ids): None for ids in changed.values()}:
+                self.browse(ids)._modified([x.name for x, own in changed.items()
+                                            if tuple(own) == ids])  # fmt: skip
+        for field, ids in changed.items():
+            if field.type == "many2one" and self.pool.inverse_one2many.get(field):
+                self.browse(ids)._update_one2many_caches(field, before[field])
+        self._validate_constraints(set(names))
+        if changed:
+            touched = self.browse(dict.fromkeys(i for ids in changed.values() for i in ids))
+            if self._name in self.pool.event_interest:
+                events.record_write(touched, [field.name for field in changed])
+            if self._name in self.pool.followed:
+                events.record_change(touched)
+
     def _round_amounts(self, names: Collection[str]) -> None:
         """Round the amounts among ``names``, just put in the cache, to each record's currency;
         when ``names`` holds a currency field, also the amounts entered in that currency."""

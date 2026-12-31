@@ -206,3 +206,50 @@ def test_new_records(env, data):
     assert edited.note == "edited"
     with pytest.raises(ValueError, match="in-memory"):
         draft.write({"name": "x"})
+
+
+# ---------------------------------------------------------------- different values at once
+def test_write_each_writes_different_values_with_a_constant_number_of_queries(env, data):
+    lines = env["shop.order.line"].create([
+        {"order_id": data["orders"][0].id, "product": f"P{i}", "quantity": 1} for i in range(200)
+    ])  # fmt: skip
+    counts = []
+    for some in (lines[:3], lines):
+        env.flush_all()
+        env.invalidate_all()
+        before = env.cr.query_count
+        some._write_each([{"price": i + 1.5, "product": f"Q{i}"} for i in range(len(some))])
+        env.flush_all()
+        counts.append(env.cr.query_count - before)
+    assert counts[0] == counts[1], counts
+    env.invalidate_all()
+    assert lines.mapped("price") == [i + 1.5 for i in range(200)]
+    assert lines[7].subtotal == 8.5 and lines[7].product == "Q7"
+    assert data["orders"][0].amount_total == sum(data["orders"][0].line_ids.mapped("subtotal"))
+
+
+def test_write_each_moves_records_and_links(env, data):
+    first, second = data["orders"][:2]
+    lines = first.line_ids
+    assert len(second.line_ids) == 2
+    lines._write_each([{"order_id": second.id}, {"order_id": first.id}])
+    assert first.line_ids == lines[1] and len(second.line_ids) == 3
+    data["orders"][:2]._write_each([{"tag_ids": [data["vip"].id]}, {"note": "Later"}])
+    env.flush_all()
+    env.invalidate_all()
+    assert first.tag_ids == data["vip"] and second.note == "Later" and not second.tag_ids
+    assert first.line_ids == lines[1] and second.line_count == 3
+    with pytest.raises(ValidationError, match="Quantity cannot be negative"):
+        lines._write_each([{"quantity": 1}, {"quantity": -1}])
+        env.flush_all()
+
+
+def test_write_each_leaves_the_rest_alone(env, data):
+    orders = data["orders"][:2]
+    with pytest.raises(ValueError, match="cannot be written record by record"):
+        orders._write_each([{"line_ids": []}, {}])
+    with pytest.raises(ValueError, match=r"zip|shorter|longer"):
+        orders._write_each([{"note": "x"}])
+    draft = env["shop.order"].new({"name": "Draft"})
+    draft._write_each([{"note": "In memory"}])
+    assert draft.note == "In memory"
