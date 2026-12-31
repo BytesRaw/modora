@@ -32,8 +32,9 @@ import modora
 from modora.db import Cursor
 from modora.db.functions import sync_id_sequence
 from modora.modules.discovery import ModuleError
-from modora.modules.loader import _SIGNAL, Loader, _bump_sequence
+from modora.modules.loader import _SIGNAL, OFF, Loader, _bump_sequence
 from modora.orm.registry import Registry
+from modora.orm.schema import relax_columns
 from modora.tools import json as fast_json
 
 __all__ = ["FORMAT", "ArchiveError", "dump", "load", "read_manifest", "table_lines"]
@@ -75,14 +76,14 @@ def _decoder(column: sa.Column[Any]) -> Any:
 
 def _installed_versions(cr: Cursor) -> dict[str, str]:
     table = sa.table("sys_module", sa.column("name"), sa.column("state"), sa.column("version"))
-    stmt = sa.select(table.c.name, table.c.version).where(table.c.state == "installed")
+    stmt = sa.select(table.c.name, table.c.version).where(table.c.state.in_(["installed", OFF]))
     return {row.name: row.version for row in cr.execute(stmt)}
 
 
 def dump(loader: Loader, target: str | Path) -> dict[str, Any]:
     """Write the database of ``loader`` to the archive ``target``; returns its manifest."""
     target = Path(target)
-    registry = loader.registry()
+    registry = loader.stored_registry()  # what is switched off is kept too
     tables = sorted(registry.metadata.tables.values(), key=lambda t: t.name)
     with registry.cursor() as cr:
         modules = _installed_versions(cr)
@@ -98,6 +99,7 @@ def dump(loader: Loader, target: str | Path) -> dict[str, Any]:
             "database": loader.database.name,
             "created": datetime.now().astimezone().isoformat(timespec="seconds"),
             "modules": modules,
+            "off": sorted(name for name, row in loader.installed(cr).items() if row.off),
             "tables": [table.name for table in tables],
         }
         store_paths: set[str] = set()
@@ -167,6 +169,8 @@ def load(loader: Loader, source: str | Path) -> Registry:
     registry = loader.build_registry(modules)
     with zipfile.ZipFile(source) as archive, registry.cursor() as cr:
         registry.sync_schema(cr)
+        if off := set(manifest.get("off", ())):
+            relax_columns(registry, loader.build_registry(set(modules) - off), cr)
         _SIGNAL.create(cr.connection, checkfirst=True)
         tables = registry.metadata.tables
         foreign_keys = [fk for table in tables.values() for fk in table.foreign_key_constraints]

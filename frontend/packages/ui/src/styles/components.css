@@ -1886,6 +1886,22 @@ textarea.md-input-control {
 .md-record-table-add {
   margin-top: 4px;
 }
+.md-record-table-adds {
+  display: flex;
+  flex-wrap: wrap;
+}
+/* rows that are a text across the table: headings and notes among the lines */
+.md-line-heading,
+.md-line-heading input {
+  font-weight: 700;
+}
+.md-line-note {
+  color: var(--md-muted);
+}
+.md-line-note textarea {
+  min-height: var(--md-target);
+  field-sizing: content;
+}
 .md-drag-handle {
   display: grid;
   place-items: center;

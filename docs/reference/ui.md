@@ -63,6 +63,7 @@ library.book_form: form > sheet > group[main] > field[nope]: library.book has no
 |---|---|
 | `string` | Title. |
 | `editable` | `"top"` or `"bottom"`: a click edits the row in place and New adds one there (on phones and in groups they open in the form). |
+| `text_rows` | Lines that hold a text across the table, such as headings and notes: `{"by": "kind", "text": "description", "headings": ["section"], "notes": ["note"]}`. `by` is a selection field and `text` the field with the text, both in the list (`by` with `column_invisible=True`). Each value gets a button beside *Add a line*. |
 | `default_order` | Order of the rows: `"date desc, id desc"`. |
 | `create`, `delete` | `False` hides the buttons. |
 | `limit` | Records per page (default 80). |

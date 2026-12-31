@@ -57,10 +57,10 @@ export interface Lines {
   remove: (row: Row) => void;
   /** Moves a line within the page. */
   move: (from: number, to: number) => void;
-  /** Adds an empty line, with its defaults. */
-  add: () => void;
+  /** Adds an empty line, with its defaults, or with `given` values. */
+  add: (given?: Values) => void;
   /** A line that is not among the others yet, for its form. */
-  blank: () => Row;
+  blank: (given?: Values) => Row;
   /** Puts a line in the place it has, or after the others. */
   put: (row: Row) => void;
   /** The record of the lines as `onchange` takes it, when `row` is the one that changes. */
@@ -160,13 +160,13 @@ function useLines(props: FieldProps, views: ArchNode[]): Lines {
     const place = handle ? whole(line)?.[handle] : undefined;
     return typeof place === "number" ? place : undefined;
   };
-  const blank = (): Row => {
-    const row: Row = { id: 0, __key: `new_${++newKey}`, __state: "new", __changes: [] };
+  const blank = (given: Values = {}): Row => {
+    const row: Row = { ...given, id: 0, __key: `new_${++newKey}`, __state: "new", __changes: Object.keys(given) };
     if (handle) {
       // after the last line, which may not be read
       const places = latest.current.filter((line) => !isRemoved(line)).map((line) => placeOf(line) ?? 0);
       row[handle] = places.reduce((most, place) => Math.max(most, place), totals[`${handle}:max`] ?? 0) + 1;
-      row.__changes = [handle];
+      row.__changes = [...(row.__changes ?? []), handle];
     }
     return row;
   };
@@ -235,8 +235,8 @@ function useLines(props: FieldProps, views: ArchNode[]): Lines {
       }
       set([...order, ...latest.current.filter(isRemoved)]);
     },
-    add: () => {
-      const row = blank();
+    add: (given) => {
+      const row = blank(given);
       for (const [column, empty] of Object.entries(blanks({}, Object.keys(spec), fields))) {
         // null, not false: a required column left so takes the server's default
         if (!(column in row)) row[column] = empty === false && fields[column]?.type !== "boolean" ? null : empty;
@@ -255,6 +255,14 @@ const NO_ROWS = new Map<number, Row>();
 const NO_FIELDS: Fields = {};
 
 const stop = (event: SyntheticEvent) => event.stopPropagation();
+
+/** The rows of a list that hold a text across the table (`text_rows`): headings and notes. */
+interface TextRows {
+  by: string;
+  text: string;
+  headings?: string[];
+  notes?: string[];
+}
 
 const SWITCH = { list: { label: t("List"), icon: ListIcon }, kanban: { label: t("Board"), icon: KanbanIcon } };
 
@@ -299,6 +307,18 @@ export function LinesField(props: FieldProps) {
       if (given.another) setOpened(lines.blank());
     }
   };
+  // headings and notes among the lines, which show nothing but their text
+  const texts = subviews.list?.attrs.text_rows as TextRows | undefined;
+  const textKinds = texts ? [...(texts.headings ?? []), ...(texts.notes ?? [])] : [];
+  const labels = Object.fromEntries((texts && lines.fields[texts.by]?.selection) || []) as Record<string, string>;
+  const textNode = texts && fieldNodes(subviews.list!).find((one) => one.attrs.name === texts.text);
+  const isText = (row: Row) => Boolean(texts && textKinds.includes(String(row[texts.by])));
+  const wide = (row: Row, editable = false) => {
+    if (!texts || !textNode || !isText(row)) return undefined;
+    const kind = String(row[texts.by]);
+    const node = { ...textNode, attrs: { ...textNode.attrs, ...(texts.headings?.includes(kind) ? { widget: "char" } : {}), placeholder: labels[kind] ?? kind } };
+    return { heading: texts.headings?.includes(kind) ?? false, content: <LineCell node={node} row={row} lines={lines} field={props} editable={editable} /> };
+  };
   const columns = fieldNodes(view).filter((one) => lines.fields[one.attrs.name] && one.attrs.widget !== "handle" && !evalFlag(one.attrs.column_invisible, record.scope));
   const buttons = view.tag === "list" ? rowButtons(view) : [];
   const buttonsOf = (row: Row) => <RowButtons nodes={buttons} scope={lines.scope(row)} {...lineButton(row, lines, props)} />;
@@ -315,8 +335,14 @@ export function LinesField(props: FieldProps) {
     onRemove: may("delete") ? lines.remove : undefined,
     // edited in place: the form is worth a button when it is another than the list's columns
     onOpen: inPlace && !subviews.form ? undefined : setOpened,
-    onAdd: may("create") ? (inPlace ? lines.add : () => setOpened(lines.blank())) : undefined,
+    onAdd: may("create") ? () => (inPlace ? lines.add() : setOpened(lines.blank())) : undefined,
     addLabel: t("Add a line"),
+    adds: may("create")
+      ? textKinds.map((kind) => {
+          const given = { [texts!.by]: kind };
+          return { label: labels[kind] ?? kind, onAdd: () => (inPlace ? lines.add(given) : setOpened(lines.blank(given))) };
+        })
+      : [],
   };
   const cell = (column: ArchNode, row: Row, editable = false) => <LineCell node={column} row={row} lines={lines} field={props} editable={editable} />;
   // edited in place, a field is as wide as its table leaves it: enough to read the name of what
@@ -384,6 +410,8 @@ export function LinesField(props: FieldProps) {
           {...common}
           nameOf={nameOf}
           card={(row) => {
+            const text = wide(row);
+            if (text) return <div className={text.heading ? "md-card-title md-line-heading" : "md-line-note"}>{text.content}</div>;
             const [first, ...others] = columns;
             return (
               <>
@@ -407,6 +435,7 @@ export function LinesField(props: FieldProps) {
         <RecordTable<Row>
           {...common}
           openRow={!inPlace || !may("edit")}
+          wide={(row) => wide(row, inPlace && may("edit"))}
           columns={[
             ...columns.map((column): Column<Row> => ({
               key: column.attrs.name,

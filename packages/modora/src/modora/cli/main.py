@@ -668,6 +668,39 @@ def module_uninstall(
     typer.echo(f"uninstalled: {', '.join(targets)}")
 
 
+@module_app.command("on")
+def module_on(
+    ctx: typer.Context,
+    modules: ModulesArgument,
+    db: DbOption = None,
+    addons_path: AddonsPathOption = None,
+) -> None:
+    """Switch connections on: the modules that join two installed apps."""
+    with _errors():
+        loader = _module_command(ctx, None, db, addons_path)
+        for name in modules:
+            if name in loader.addons and not loader.addons[name].manifest.connects:
+                _fail(f"module {name!r} is not a connection: use `modora module install`")
+        loader.install(modules)
+        loader.database.dispose()
+    typer.echo(f"on: {', '.join(modules)}")
+
+
+@module_app.command("off")
+def module_off(
+    ctx: typer.Context,
+    modules: ModulesArgument,
+    db: DbOption = None,
+    addons_path: AddonsPathOption = None,
+) -> None:
+    """Switch connections off. What they made stays, for when they are on again."""
+    with _errors():
+        loader = _module_command(ctx, None, db, addons_path)
+        loader.switch_off(modules)
+        loader.database.dispose()
+    typer.echo(f"off: {', '.join(modules)}")
+
+
 @module_app.command("list")
 def module_list(
     ctx: typer.Context,

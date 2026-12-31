@@ -155,20 +155,54 @@ def _column_defaults(registry: Registry) -> dict[tuple[str, str], Any]:
             continue
         empty = model._browse(None, (), ())  # type: ignore[arg-type]
         for field in model._fields.values():
-            if (
-                field.column
-                and field.required
-                and field.default is not None
-                and not callable(field.default)
-            ):
-                given = field.default
-                if getattr(field, "translate", False) and not isinstance(given, dict):
-                    given = {SOURCE_LANG: given}  # there is no user here to have a language
-                value = field.convert_to_column(
-                    field.convert_to_cache(given, empty, validate=False)
-                )
-                result[(model._table, field.name)] = value
+            if field.required and _has_constant(field):
+                result[(model._table, field.name)] = _constant(field, empty)
     return result
+
+
+def _has_constant(field: Any) -> bool:
+    return bool(field.column and field.default is not None and not callable(field.default))
+
+
+def _constant(field: Any, empty: Any) -> Any:
+    """The constant default of ``field`` as its column holds it."""
+    given = field.default
+    if getattr(field, "translate", False) and not isinstance(given, dict):
+        given = {SOURCE_LANG: given}  # there is no user here to have a language
+    return field.convert_to_column(field.convert_to_cache(given, empty, validate=False))
+
+
+def relax_columns(stored: Registry, running: Registry, cr: Cursor) -> None:
+    """Let the required columns that ``running`` does not know, on tables it writes, be empty:
+    those of modules that are switched off (``stored`` is the registry with them)."""
+    relaxed = False
+    for name, table in running.metadata.tables.items():
+        for column in stored.metadata.tables[name].columns:
+            if column.name not in table.c and not column.nullable:
+                column.nullable = relaxed = True
+    if relaxed:
+        sync_schema(stored, cr)
+
+
+def fill_since(registry: Registry, cr: Cursor, modules: Iterable[str], since: Any) -> None:
+    """Give the records of other modules made since ``since``, while ``modules`` were off, the
+    defaults of the fields these add to them."""
+    names = set(modules)
+    for model in registry.models.values():
+        if model._abstract or model._virtual or model._module in names:
+            continue
+        added = [f for f in model._fields.values() if f.module in names and _has_constant(f)]
+        table = registry.metadata.tables[model._table]
+        if not added or since is None or "create_date" not in table.c:
+            continue
+        empty = model._browse(None, (), ())  # type: ignore[arg-type]
+        for field in added:
+            column = table.c[field.name]
+            cr.execute(
+                sa.update(table)
+                .where(column.is_(None), table.c.create_date >= since)
+                .values({field.name: _constant(field, empty)})
+            )
 
 
 def _quote(connection: sa.Connection, name: str) -> str:

@@ -377,10 +377,16 @@ def _arch_terms(node: Any, where: str, terms: dict[Term, list[str]]) -> None:
 def extract_terms(env: Environment, module: str) -> dict[Term, list[str]]:
     """The translatable terms of ``module`` → where they occur (code, client, views, fields,
     data). ``base`` has those of the framework too."""
+    from modora.modules.manifest import load_manifest
+
     folder = _addon_folder(module)
     terms: dict[Term, list[str]] = _code_terms(folder) if folder is not None else {}
     if folder is not None:
         _client_terms(module, folder, terms)
+        connects = load_manifest(folder)
+        if connects.connects:  # shown on the page of connections, also before it is installed
+            for text in (connects.title, connects.connects):
+                terms.setdefault(text, []).append("manifest")
     if module == "base":
         for source, places in _code_terms(Path(__file__).parents[1], "addons").items():
             terms.setdefault(source, []).extend(places)

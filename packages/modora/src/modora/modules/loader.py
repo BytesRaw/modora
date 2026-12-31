@@ -12,6 +12,10 @@ early when a table must be rebuilt) and follows the same pipeline::
     6. end-migrations, then bump the registry sequence so other processes reload
 
 Uninstalling deletes the modules' data records, then drops their tables and columns.
+
+A connection (a manifest with ``connects``) can be switched ``off``: it stays installed, so every
+operation here works on it like on the others and keeps its tables, columns and data, but the
+registry that runs is composed without it (:meth:`Loader._settle`, ARCHITECTURE §5.11).
 """
 
 from __future__ import annotations
@@ -42,7 +46,13 @@ from modora.orm import live
 from modora.orm.environment import SUPERUSER_ID, Environment
 from modora.orm.fields import Datetime
 from modora.orm.registry import Registry, module_of
-from modora.orm.schema import drop_columns, drop_tables, missing_schema
+from modora.orm.schema import (
+    drop_columns,
+    drop_tables,
+    fill_since,
+    missing_schema,
+    relax_columns,
+)
 from modora.orm.search_index import sync_search
 from modora.tools.filestore import Storage
 from modora.views import view_records
@@ -51,6 +61,7 @@ if TYPE_CHECKING:
     from modora.config import Config
 
 __all__ = [
+    "OFF",
     "DatabaseNewer",
     "DatabaseNotInitialized",
     "DatabaseOutdated",
@@ -75,7 +86,12 @@ _SIGNAL = sa.Table(
     sa.Column("id", sa.Integer, primary_key=True, autoincrement=False),
     sa.Column("sequence", sa.Integer, nullable=False),
 )
-_INSTALLED_STATES = ("installed", "to upgrade", "to remove")
+OFF = "off"
+"""The state of a connection that is installed and does nothing."""
+_INSTALLED_STATES = ("installed", "to upgrade", "to remove", OFF)
+_PUT_ASIDE = ("sys.view", "sys.menu", "sys.action", "sys.access", "sys.cron",
+              "sys.automation_rule", "mail.template")  # fmt: skip
+"""What a module adds that works by being there: archived while the module is off."""
 _MODEL_FIELDS = ["name", "description", "module", "modules", "table", "abstract", "transient"]
 _FIELD_FIELDS = [
     "model", "name", "type", "string", "help", "module", "required", "readonly", "store",
@@ -84,7 +100,7 @@ _FIELD_FIELDS = [
 ]  # fmt: skip
 _CATALOGUE_FIELDS = [
     "title", "summary", "description", "author", "website", "category", "license",
-    "application", "auto_install",
+    "application", "auto_install", "connects",
 ]  # fmt: skip
 
 
@@ -127,6 +143,10 @@ class ModuleRow:
     version: str | None
     demo: bool
 
+    @property
+    def off(self) -> bool:
+        return self.state == OFF
+
 
 @dataclass(frozen=True, slots=True)
 class UpgradePlan:
@@ -149,6 +169,11 @@ def _count(cr: Cursor, table: str, column: str | None = None) -> int:
     source = sa.table(table, *([sa.column(column)] if column else []))
     counted = sa.func.count(source.c[column]) if column else sa.func.count()
     return int(cr.execute(sa.select(counted).select_from(source)).scalar() or 0)
+
+
+def _running(rows: dict[str, ModuleRow]) -> list[str]:
+    """The installed modules whose code runs."""
+    return [name for name, row in rows.items() if not row.off]
 
 
 def read_sequence(cr: Cursor) -> int:
@@ -221,7 +246,7 @@ class Loader:
         return sa.inspect(cr.connection).has_table("sys_module")
 
     def installed(self, cr: Cursor | None = None) -> dict[str, ModuleRow]:
-        """Installed modules, by name."""
+        """Installed modules, by name; those that are switched off too (``row.off``)."""
         if cr is None:
             with self.database.cursor() as own:
                 return self.installed(own)
@@ -266,13 +291,21 @@ class Loader:
             ]  # fmt: skip
             if newer:
                 raise DatabaseNewer(self.database.name, newer, sequence)
-            registry = self.build_registry(rows)
+            registry = self.build_registry(_running(rows))
             registry.sequence = sequence
             missing = missing_schema(registry, cr)
             if missing:
                 raise DatabaseOutdated(self.database.name, missing, sequence)
             live.sync(registry, cr)
         return registry
+
+    def stored_registry(self) -> Registry:
+        """The registry of everything the database stores: also of what is switched off."""
+        rows = self.installed()
+        if not any(row.off for row in rows.values()):
+            return self.registry()
+        self.registry()  # refuses a database that is older or newer than the code
+        return self.build_registry(rows)
 
     # ------------------------------------------------------------ operations
     def init(self, modules: Sequence[str] = (), *, with_demo: bool | None = None) -> Registry:
@@ -289,7 +322,8 @@ class Loader:
         return registry
 
     def install(self, names: Sequence[str], *, with_demo: bool | None = None) -> Registry:
-        """Install modules (and their dependencies); returns the new registry."""
+        """Install modules (and their dependencies), and switch on those that are off; returns
+        the new registry."""
         demo = self.with_demo if with_demo is None else with_demo
         with self.database.cursor() as cr:
             rows = self.installed(cr)
@@ -299,12 +333,45 @@ class Loader:
             wanted = set(resolve_order(self.addons, [*rows, *names]))
             final = self._with_auto_install(wanted)
             new = [name for name in final if name not in rows]
-            if not new:
+            needed = set(resolve_order(self.addons, [*names, *new]))
+            back = [name for name, row in rows.items() if row.off and name in needed]
+            if not new and not back:
                 _logger.info("nothing to install: %s already installed", ", ".join(names))
                 return self._current(cr, rows)
             self._check_installable(new)
-            registry = self._apply(cr, final, install=new, update=[], rows=rows, demo=demo)
-        _logger.info("installed %s", ", ".join(new))
+            registry = self._apply(
+                cr, final, install=new, update=[], rows=rows, demo=demo, switch_on=back
+            )
+        _logger.info("installed %s", ", ".join([*new, *back]))
+        return registry
+
+    def switch_off(self, names: Sequence[str]) -> Registry:
+        """Switch connections off: nothing they do happens any more, and all they made stays.
+        :meth:`install` switches them on again."""
+        with self.database.cursor() as cr:
+            rows = self.installed(cr)
+            for name in names:
+                if name not in rows:
+                    raise ModuleError(f"module {name!r} is not installed")
+                if not self.addons[name].manifest.connects:
+                    raise ModuleError(
+                        f"module {name!r} is not a connection: it can only be uninstalled"
+                    )
+            needing = self._dependents(rows, names) - set(names)
+            if needing := sorted(name for name in needing if not rows[name].off):
+                raise ModuleError(f"still needed by {', '.join(needing)}")
+            turned = [name for name in names if not rows[name].off]
+            if not turned:
+                return self._current(cr, rows)
+            registry = self.build_registry(rows)
+            registry.attach(cr)
+            env = Environment(cr, SUPERUSER_ID, {LOADING: True}, su=True)
+            self._take_back(env)
+            env["sys.module"].search([("name", "in", turned)]).write(
+                {"state": OFF, "off_since": Datetime.now()}
+            )
+            registry = self._settle(env, registry)
+        _logger.info("switched off %s", ", ".join(turned))
         return registry
 
     def upgrade(self, names: Sequence[str] | None = None) -> Registry:
@@ -379,6 +446,7 @@ class Loader:
             old = self.build_registry(rows)
             old.attach(cr)
             env = Environment(cr, SUPERUSER_ID, {LOADING: True}, su=True)
+            self._take_back(env)
             for name in reversed(old.modules):
                 if name in targets:
                     self._hook(name, "uninstall", env)
@@ -393,17 +461,16 @@ class Loader:
             xids = env["sys.external_id"]
             xids.search([("model", "not in", sorted(registry.models))]).unlink()
             env["sys.module"].search([("name", "in", sorted(targets))]).write(
-                {"state": "uninstalled", "version": None, "demo": False}
+                {"state": "uninstalled", "version": None, "demo": False, "off_since": False}
             )
             env["sys.view"]._check_models(())  # customizations of what is gone
-            registry.sequence = _bump_sequence(cr)
-            live.sync(registry, cr)
+            registry = self._settle(env, registry)
         _logger.info("uninstalled %s", ", ".join(sorted(targets)))
         return registry
 
     # ------------------------------------------------------------ pipeline
     def _current(self, cr: Cursor, rows: dict[str, ModuleRow]) -> Registry:
-        registry = self.build_registry(rows)
+        registry = self.build_registry(_running(rows))
         registry.sequence = read_sequence(cr)
         live.sync(registry, cr)
         return registry
@@ -417,6 +484,7 @@ class Loader:
         update: Iterable[str],
         rows: dict[str, ModuleRow],
         demo: bool,
+        switch_on: Iterable[str] = (),
     ) -> Registry:
         to_install, to_update = set(install), set(update) - set(install)
         registry = self.build_registry(final)
@@ -427,6 +495,9 @@ class Loader:
                 self._hook(name, "pre_init", env)
             elif name in to_update:
                 self._migrate(env, name, rows[name], "pre")
+        back = sorted(switch_on)
+        if back:
+            fill_since(registry, cr, back, self._off_since(cr, back))
         registry.sync_schema(cr)
         if "base" in to_install:
             self._bootstrap(env)
@@ -435,6 +506,9 @@ class Loader:
         self._reflect(env, registry)
         self._sync_catalogue(env)
         modules = env["sys.module"]
+        self._take_back(env)
+        if back:
+            modules.search([("name", "in", back)]).write({"state": "installed", "off_since": False})
         for name in registry.modules:
             if name not in to_install and name not in to_update:
                 continue
@@ -452,7 +526,11 @@ class Loader:
                 loader.remove_obsolete()
             self._load_translations(env, name)
             modules.search([("name", "=", name)]).write(
-                {"state": "installed", "version": manifest.version, "demo": with_demo}
+                {
+                    "state": OFF if name in rows and rows[name].off else "installed",
+                    "version": manifest.version,
+                    "demo": with_demo,
+                }
             )
             if name in to_install:
                 self._hook(name, "post_init", env)
@@ -464,9 +542,63 @@ class Loader:
         changed = to_install | to_update
         view_models = {v.model for v in registry.views.values() if v.module in changed}
         env["sys.view"]._check_models(view_models, changed)
+        for name in back:
+            self._hook(name, "switched_on", env)
+        return self._settle(env, registry)
+
+    def _settle(self, env: Environment, registry: Registry) -> Registry:
+        """End an operation done with ``registry``, that of every installed module: puts aside
+        what the modules that are off added, and returns the registry that runs."""
+        cr = env.cr
+        env.flush_all()
+        rows = self.installed(cr)
+        off = {name for name, row in rows.items() if row.off}
+        if off:
+            for module in env["sys.module"].search([("name", "in", sorted(off))]):
+                module.aside = self._put_aside(env, module.name)
+            env.flush_all()
+            running = self.build_registry(_running(rows))
+            relax_columns(registry, running, cr)
+            registry = running
+            registry.attach(cr)
+            env = Environment(cr, SUPERUSER_ID, {LOADING: True}, su=True)
+            env["sys.view"]._check_models(())  # customizations of what is off
         registry.sequence = _bump_sequence(cr)
         live.sync(registry, cr)
         return registry
+
+    @staticmethod
+    def _put_aside(env: Environment, module: str) -> dict[str, list[int]]:
+        """Archive what ``module`` added to the interface; returns what was active."""
+        rows = env["sys.external_id"].search_read(
+            [("module", "=", module), ("model", "in", list(_PUT_ASIDE))], ["model", "res_id"]
+        )
+        by_model: dict[str, list[int]] = defaultdict(list)
+        for row in rows:
+            by_model[row["model"]].append(row["res_id"])
+        aside = {}
+        for model, ids in by_model.items():
+            active = env[model].search([("id", "in", ids), ("active", "=", True)])
+            if active:
+                active.write({"active": False})
+                aside[model] = active.ids
+        return aside
+
+    @staticmethod
+    def _take_back(env: Environment) -> None:
+        """Make active again what was put aside, for an operation on all installed modules."""
+        for module in env["sys.module"].search([("aside", "!=", False)]):
+            for model, ids in module.aside.items():
+                env[model].browse(ids).exists().write({"active": True})
+            module.aside = False
+        env.flush_all()
+
+    @staticmethod
+    def _off_since(cr: Cursor, names: Sequence[str]) -> Any:
+        """When the first of the modules ``names`` was switched off."""
+        table = sa.table("sys_module", sa.column("name"), sa.column("off_since", sa.DateTime))
+        stmt = sa.select(sa.func.min(table.c.off_since)).where(table.c.name.in_(names))
+        return cr.execute(stmt).scalar()
 
     def _load_translations(self, env: Environment, name: str) -> None:
         """Copy the module's data translations for the active languages."""
@@ -726,6 +858,7 @@ class Loader:
                 "license": manifest.license or None,
                 "application": manifest.application,
                 "auto_install": bool(manifest.auto_install),
+                "connects": manifest.connects or None,
             }
             depends = list(manifest.depends)
             row = rows.get(name)

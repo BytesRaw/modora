@@ -156,7 +156,11 @@ def list(*children: Node, **attrs: Any) -> Node:
 
     Attributes: ``string``, ``editable`` (``"top"``/``"bottom"``: edit rows in place),
     ``default_order``, ``create``, ``delete``, ``limit``, ``parent`` (for a view of lines: the
-    model of the records that have them, so conditions may use ``parent.<field>``).
+    model of the records that have them, so conditions may use ``parent.<field>``) and
+    ``text_rows`` (for a view of lines: those that hold a text across the table, as
+    ``{"by": "kind", "text": "description", "headings": ["section"], "notes": ["note"]}``, where
+    ``by`` is a selection field and ``text`` the field that holds it, both in the list; the user
+    adds them beside the lines).
     """
     return Node("list", attrs, children)
 

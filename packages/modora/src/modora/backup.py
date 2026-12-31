@@ -256,7 +256,7 @@ def verify(loader: Loader, name: str | None = None) -> Report:
 def _compare(copy: Loader, path: Path, manifest: dict[str, Any], report: Report) -> None:
     from modora.modules.archive import table_lines
 
-    registry = copy.registry()
+    registry = copy.stored_registry()
     wanted: set[str] = set()
     with zipfile.ZipFile(path) as archive, registry.cursor() as cr:
         for name in manifest["tables"]:

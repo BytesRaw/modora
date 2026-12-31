@@ -105,6 +105,9 @@ class Manifest:
     pre_init: str | None = None
     post_init: str | None = None
     uninstall: str | None = None
+    switched_on: str | None = None
+    connects: str = ""
+    """Of a connection: what joining the apps it depends on changes (ARCHITECTURE §5.11)."""
     modora: str = ""
     """The Modora versions the module works with, e.g. ``">=0.2,<0.4"`` (empty: any)."""
     raw: Mapping[str, Any] = field(default_factory=dict, compare=False, repr=False)
@@ -211,6 +214,8 @@ _KEYS = {
     "pre_init": _hook,
     "post_init": _hook,
     "uninstall": _hook,
+    "switched_on": _hook,
+    "connects": _string,
     "modora": _requirement,
 }
 
@@ -257,6 +262,12 @@ def load_manifest(addon_path: Path | str) -> Manifest:
         values = {key: _KEYS[key](key, value) for key, value in raw.items()}
         if name in values.get("depends", ()):
             raise ManifestError("a module cannot depend on itself")
+        if values.get("connects"):
+            if values.get("auto_install") or values.get("application"):
+                raise ManifestError("a module with 'connects' is switched on by hand: it is "
+                                    "neither 'auto_install' nor an 'application'")  # fmt: skip
+        elif "switched_on" in values:
+            raise ManifestError("key 'switched_on' is for modules with 'connects'")
         for kind in ("data", "demo"):
             for entry in values.get(kind, ()):
                 if not (folder / entry).is_file():

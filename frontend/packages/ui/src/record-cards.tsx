@@ -6,8 +6,8 @@
 import { t } from "@modora/i18n";
 import { type ReactNode, useRef, useState } from "react";
 import { cx } from "./cx";
-import { PlusIcon, TrashIcon } from "./icons";
-import { capital, DragHandle, type RecordRows } from "./table";
+import { TrashIcon } from "./icons";
+import { AddRows, capital, DragHandle, type RecordRows } from "./table";
 
 export interface RecordCardsProps<R> extends RecordRows<R> {
   /** What a card shows. */
@@ -16,7 +16,7 @@ export interface RecordCardsProps<R> extends RecordRows<R> {
   nameOf: (row: R) => string;
 }
 
-export function RecordCards<R>({ label, rows, rowKey, card, nameOf, onMove, onRemove, onOpen, onAdd, addLabel = t("Add a line"), readOnly = false, rowName = "line", before = 0, count = rows.length, empty, className }: RecordCardsProps<R>) {
+export function RecordCards<R>({ label, rows, rowKey, card, nameOf, onMove, onRemove, onOpen, onAdd, addLabel, adds, readOnly = false, rowName = "line", before = 0, count = rows.length, empty, className }: RecordCardsProps<R>) {
   const list = useRef<HTMLUListElement>(null);
   const [dragging, setDragging] = useState<number | null>(null);
   const [target, setTarget] = useState<number | null>(null);
@@ -92,12 +92,7 @@ export function RecordCards<R>({ label, rows, rowKey, card, nameOf, onMove, onRe
         ))}
       </ul>
       {!rows.length && empty ? <div className="md-record-table-empty">{empty}</div> : null}
-      {onAdd && !readOnly ? (
-        <button type="button" className="md-btn md-btn-link md-record-table-add" onClick={onAdd}>
-          <PlusIcon size={18} />
-          {addLabel}
-        </button>
-      ) : null}
+      <AddRows onAdd={onAdd} addLabel={addLabel} adds={adds} readOnly={readOnly} />
       <span className="md-visually-hidden" aria-live="assertive">
         {announce}
       </span>

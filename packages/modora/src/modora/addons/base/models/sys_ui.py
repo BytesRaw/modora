@@ -118,6 +118,10 @@ class SysAction(models.Model):
         "(without one, addresses use action-<id>)."
     )
 
+    active = fields.Boolean(
+        default=True, help="Off while the module it belongs to is switched off."
+    )
+
     _path_unique = models.UniqueIndex("path", message="Another action already has this path.")
 
     @api.constrains("path")
@@ -245,10 +249,10 @@ class SysAction(models.Model):
         elif isinstance(ref, str) and "." in ref:
             found = self.env.ref(ref, raise_if_not_found=False)
             if found is not None and found._name == self._name:
-                action = found
+                action = found.exists()
         elif isinstance(ref, str) and ref:
             action = self.search([("path", "=", ref)], limit=1)
-        if not action:
+        if not action or not action.sudo().active:
             raise MissingError(_("Action {ref} not found.", ref=ref))
         fields_ = ["name", "type", "res_model", "view_mode", "domain", "context", "target",
                    "url", "method", "help", "path", "report", "tag", "view_id"]  # fmt: skip

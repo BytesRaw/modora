@@ -350,6 +350,19 @@ def test_dashboard(registry: Registry) -> None:
     fails(registry, ui.dashboard(ui.field("name")), "not allowed in a dashboard view")
 
 
+def test_text_rows_of_a_list(registry: Registry) -> None:
+    def lines(**given: object) -> ui.Node:
+        texts = {"by": "state", "text": "note", **given}
+        return ui.list(ui.field("state"), ui.field("note"), ui.field("name"), text_rows=texts)
+
+    check(registry, lines(headings=["draft"]))
+    fails(registry, lines(titles=["draft"]), "text_rows has by, text, and headings or notes")
+    fails(registry, lines(text="customer_id"), "text_rows: the list has no field 'customer_id'")
+    fails(registry, lines(by="name"), "by is a selection, text a text field")
+    fails(registry, lines(notes=["none"]), "state has no value 'none'")
+    fails(registry, ui.list(ui.field("name"), text_rows=True), "an object")
+
+
 def test_pivot_and_graph(registry: Registry) -> None:
     check(
         registry,

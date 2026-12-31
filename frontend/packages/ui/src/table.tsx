@@ -32,6 +32,8 @@ export interface RecordRows<R> {
   onOpen?: (row: R, index: number) => void;
   onAdd?: () => void;
   addLabel?: string;
+  /** Other kinds of rows to add, beside the first. */
+  adds?: { label: string; onAdd: () => void }[];
   readOnly?: boolean;
   /** What a row is called in announcements and button labels ("line"). */
   rowName?: string;
@@ -46,6 +48,8 @@ export interface RecordRows<R> {
 export interface RecordTableProps<R> extends RecordRows<R> {
   columns: Column<R>[];
   openRow?: boolean;
+  /** A row that is one text across the table, a heading or a note, instead of its columns. */
+  wide?: (row: R) => { content: ReactNode; heading: boolean } | undefined;
 }
 
 export function RecordTable<R>({
@@ -57,8 +61,10 @@ export function RecordTable<R>({
   onRemove,
   onOpen,
   openRow = false,
+  wide,
   onAdd,
   addLabel = t("Add a line"),
+  adds,
   readOnly = false,
   rowName = "line",
   before = 0,
@@ -133,11 +139,21 @@ export function RecordTable<R>({
                   />
                 </td>
               ) : null}
-              {columns.map((column) => (
-                <td key={column.key} className={column.align === "end" ? "md-num" : undefined}>
-                  {column.cell(row, index)}
-                </td>
-              ))}
+              {(() => {
+                const text = wide?.(row);
+                if (text) {
+                  return (
+                    <td colSpan={columns.length} className={text.heading ? "md-line-heading" : "md-line-note"}>
+                      {text.content}
+                    </td>
+                  );
+                }
+                return columns.map((column) => (
+                  <td key={column.key} className={column.align === "end" ? "md-num" : undefined}>
+                    {column.cell(row, index)}
+                  </td>
+                ));
+              })()}
               {removable || onOpen ? (
                 <td className="md-col-actions">
                   {onOpen ? (
@@ -176,17 +192,24 @@ export function RecordTable<R>({
         ) : null}
       </table>
       {!rows.length && empty ? <div className="md-record-table-empty">{empty}</div> : null}
-      {onAdd && !readOnly ? (
-        <button type="button" className="md-btn md-btn-link md-record-table-add" onClick={onAdd}>
-          <PlusIcon size={18} />
-          {addLabel}
-        </button>
-      ) : null}
+      <AddRows onAdd={onAdd} addLabel={addLabel} adds={adds} readOnly={readOnly} />
       <span className="md-visually-hidden" aria-live="assertive">
         {announce}
       </span>
     </div>
   );
+}
+
+/** The buttons under the rows that add one: a row as the others, then the other kinds. */
+export function AddRows({ onAdd, addLabel = t("Add a line"), adds = [], readOnly }: Pick<RecordRows<unknown>, "onAdd" | "addLabel" | "adds" | "readOnly">) {
+  if (!onAdd || readOnly) return null;
+  const buttons = [{ label: addLabel, onAdd }, ...adds].map((one) => (
+    <button key={one.label} type="button" className="md-btn md-btn-link md-record-table-add" onClick={one.onAdd}>
+      <PlusIcon size={18} />
+      {one.label}
+    </button>
+  ));
+  return adds.length ? <div className="md-record-table-adds">{buttons}</div> : buttons[0];
 }
 
 export function capital(text: string): string {

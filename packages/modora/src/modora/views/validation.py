@@ -62,7 +62,7 @@ _NAMED = {
 
 _ATTRS: dict[str, set[str]] = {
     "list": {"string", "editable", "default_order", "create", "delete", "limit", "class",
-             "parent"},
+             "parent", "text_rows"},
     "form": {"string", "create", "edit", "delete", "class", "settings", "parent"},
     "search": {"string"},
     "kanban": {"string", "default_group_by", "default_order", "quick_create", "create", "limit",
@@ -148,7 +148,7 @@ def _check_value(where: str, name: str, value: Any) -> None:
         ok, expected = isinstance(value, list | str), "a domain list or an expression"
     elif name == "context":
         ok, expected = isinstance(value, Mapping | str), "an object or an expression"
-    elif name == "options":
+    elif name in ("options", "text_rows"):
         ok, expected = isinstance(value, Mapping), "an object"
     elif name in _BOOLEANS:
         ok, expected = isinstance(value, bool), "a boolean"
@@ -250,6 +250,8 @@ class _Validator:
                     raise self.fail(path, "sum is a stored number field, or a list of them")
         if node.tag == "calendar":
             self.calendar(node, model, path)
+        if node.tag == "list" and "text_rows" in node.attrs:
+            self.text_rows(node, model, path)
         if node.tag == "activity" and not hasattr(model, "activity_board"):
             raise self.fail(path, f"{model._name} has no activities (inherit mail.thread)")
         if node.tag == "pivot" and "default_order" in node.attrs:
@@ -258,6 +260,23 @@ class _Validator:
                 raise self.fail(path, f"default_order: {name} is not a measure")
             if direction not in ("", "asc", "desc"):
                 raise self.fail(path, "default_order is a measure, then asc or desc")
+
+    def text_rows(self, node: Node, model: type[BaseModel], path: str) -> None:
+        """The rows of a list that hold a text instead of values."""
+        given = node.attrs["text_rows"]
+        if not {"by", "text"} <= given.keys() <= {"by", "text", "headings", "notes"}:
+            raise self.fail(path, "text_rows has by, text, and headings or notes")
+        shown = {child.attrs.get("name") for child in node.children if child.tag == "field"}
+        for name in (given["by"], given["text"]):
+            if name not in shown:
+                raise self.fail(path, f"text_rows: the list has no field {name!r}")
+        by, text = (self.field(model, given[key], path) for key in ("by", "text"))
+        if by.type != "selection" or text.type not in ("char", "text"):
+            raise self.fail(path, "text_rows: by is a selection, text a text field")
+        known = getattr(by, "selection", None)
+        for value in (*given.get("headings", ()), *given.get("notes", ())):
+            if isinstance(known, list) and value not in dict(known):
+                raise self.fail(path, f"text_rows: {given['by']} has no value {value!r}")
 
     def calendar(self, node: Node, model: type[BaseModel], path: str) -> None:
         """The fields a calendar places its records by."""

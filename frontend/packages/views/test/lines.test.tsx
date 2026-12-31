@@ -173,6 +173,66 @@ describe("a line in its form", () => {
   });
 });
 
+describe("headings and notes among the lines", () => {
+  const KINDS: Fields = {
+    kind: info("selection", { selection: [["product", "Product"], ["section", "Section"], ["note", "Note"]] }),
+    description: info("text", { string: "Description" }),
+    quantity: info("float", { string: "Quantity" }),
+  };
+  const texts = { by: "kind", text: "description", headings: ["section"], notes: ["note"] };
+  const list = node("list", { editable: "bottom", text_rows: texts }, [field("kind", { column_invisible: true }), field("description"), field("quantity")]);
+  const ROWS: Row[] = [
+    { id: 1, kind: "section", description: "Hardware", quantity: 0 },
+    { id: 2, kind: "product", description: "A desk", quantity: 2 },
+  ];
+
+  const show = () => {
+    const seen: { rows: Row[] } = { rows: ROWS };
+    function Order() {
+      const [rows, setRows] = useState(ROWS);
+      seen.rows = rows;
+      const props = {
+        name: "line_ids",
+        value: rows,
+        field: info("one2many", { relation: "x.kind" }),
+        attrs: { name: "line_ids" },
+        readonly: false,
+        required: false,
+        invalid: false,
+        mode: "form",
+        record: { model: "x.order", id: 3, values: {}, scope: { values: {} } },
+        models: { "x.kind": KINDS },
+        subviews: { list },
+        domain: [],
+        context: {},
+        onChange: (next: any) => setRows((before) => (typeof next === "function" ? next(before) : next)),
+      };
+      return <LinesField {...(props as any)} />;
+    }
+    render(<Order />);
+    return seen;
+  };
+
+  it("fill the table with their text", () => {
+    show();
+    const heading = screen.getByDisplayValue("Hardware").closest("td")!;
+    expect(heading.colSpan).toBe(2);
+    expect(heading.className).toBe("md-line-heading");
+    expect(heading.closest("tr")!.querySelectorAll("td.md-num")).toHaveLength(0);
+    expect(screen.getByDisplayValue("A desk").closest("tr")!.querySelectorAll("td.md-num")).toHaveLength(1);
+  });
+
+  it("are added with a button of their own", async () => {
+    answers = { onchange: { value: {} } };
+    const seen = show();
+    fireEvent.click(screen.getByRole("button", { name: "Note" }));
+    await waitFor(() => expect(seen.rows).toHaveLength(3));
+    expect(seen.rows[2]).toMatchObject({ kind: "note", __state: "new" });
+    expect(toWrite(seen.rows, "one2many", KINDS, {})).toEqual([["create", 0, expect.objectContaining({ kind: "note" })]]);
+    expect(screen.getByPlaceholderText("Note").closest("td")!.className).toBe("md-line-note");
+  });
+});
+
 describe("a set of records the server changes", () => {
   const fields: Fields = { product: info("char"), tax_ids: info("many2many", { relation: "x.tax" }), part_ids: info("one2many", { relation: "x.part" }) };
   const spec = { product: {}, tax_ids: { fields: { display_name: {} } }, part_ids: { fields: { weight: {} } } };
