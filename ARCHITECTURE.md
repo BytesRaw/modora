@@ -454,7 +454,7 @@ One process runs one version of each addon's code, so all the databases it serve
     "post_init": "setup_defaults",     # a function of the addon package, called with env
 }
 ```
-The file is read with `ast.literal_eval`, never executed. Keys: `name` (required), `version` (numbers, `1.2.0`), `summary`, `description`, `author`, `website`, `category`, `license`, `depends`, `data`, `demo` (`.py`/`.csv` paths inside the addon), `application`, `auto_install` (`True`: when all `depends` are installed; a list: when those modules are), `installable`, `modora` (conditions on Modora's version, `>=0.2,<0.4`: installing and upgrading refuse the module otherwise, a running server warns; a manifest for another version may have keys this one does not know), and the hooks `pre_init` (before the schema sync), `post_init` (after the module's data) and `uninstall` (before its data and tables go), each naming a function of the addon package that receives `env`. Unknown keys and wrong types are errors that name the file.
+The file is read with `ast.literal_eval`, never executed. Keys: `name` (required), `version` (numbers, `1.2.0`), `summary`, `description`, `author`, `website`, `category`, `license`, `depends`, `data`, `demo` (`.py`/`.csv` paths inside the addon), `application`, `auto_install` (`True`: when all `depends` are installed; a list: when those modules are), `connects` (a sentence: the module joins the apps it depends on and is switched on and off in Settings, §5.11), `installable`, `modora` (conditions on Modora's version, `>=0.2,<0.4`: installing and upgrading refuse the module otherwise, a running server warns; a manifest for another version may have keys this one does not know), and the hooks `pre_init` (before the schema sync), `post_init` (after the module's data) and `uninstall` (before its data and tables go), each naming a function of the addon package that receives `env`. Unknown keys and wrong types are errors that name the file.
 
 ### 5.3 Addon layout
 A built-in addon is the `modora/addons/<name>/` folder under `packages/modora/src/`, with its tests in `packages/modora/tests/addons/<name>/`. A separately packaged addon has the same layout, with its `pyproject.toml` (and `README.md`) next to the manifest; the wheel maps the folder to `modora/addons/<name>/` (§5.1):
@@ -489,6 +489,7 @@ All of these are built in (§5.1).
 | `mail` | `mail.message`, `mail.message.change`, `mail.follower`, `mail.activity`, `mail.activity.kind`, `mail.cadence` (+ steps), `mail.inbox`, `mail.route`, `mail.template`, the `mail.thread` mixin and the form `chatter` (§9.3) |
 | `attribution`, `crm` | §5.8 |
 | `catalog` | §5.9 |
+| `sales`, `crm_sales` | §5.10, §5.11 |
 | `agenda` | `agenda.event`, `agenda.attendee`, `agenda.series`, `agenda.feed`, `agenda.feed.link` (wizard): events of any record, invitations by email, repeated events and calendar feeds (§9.3.1) |
 | `discuss` | `discuss.room`, `discuss.member`, `discuss.message`, `discuss.reaction`, `discuss.reference`: team chat (§9.9); `discuss.call`, `discuss.call.person`: calls (§9.10) |
 | `discuss_agenda` | no models of its own: meetings held as calls (§9.10); installed by itself when `discuss` and `agenda` both are |
@@ -644,6 +645,48 @@ The built-in `catalog` addon (P27) holds what is sold and bought, what it costs 
 - Quantities compare in the product's unit; prices convert between units and currencies, at the rate of the document's day.
 
 **Left out**: prices below the currency's precision, price lists built on others, rounding taxes line by line, names of products per language (P42), and taxes of countries (P34).
+
+### 5.10 Sales
+The built-in `sales` addon (P28) makes quotations and orders. It needs `catalog` and `mail`, and works without the CRM, stock and accounting. A joining module (§5.11) adds what two apps do together.
+
+| Model | Holds |
+|---|---|
+| `sales.order` | A quotation and the order it becomes are **one record**: `draft` → `sent` → `confirmed`, or `declined`, `cancelled`. It inherits `catalog.document.mixin` and `mail.thread` |
+| `sales.order.line` | A product, a section or a note (`kind`); an *optional* item counts once the customer has chosen it |
+| `sales.order.version` | What an order said before it was changed: its printed document and its lines |
+| `sales.template` (+ lines) | Lines, terms and days of validity to start from |
+| `sales.signature` | Who signed, when, from where, and the document as it was signed |
+| `sales.send` (transient) | *Send*: to whom, what to say, until when the link works |
+| `sales.target` (+ months), `sales.performance` (query) | What people and teams should sell, beside what they sold |
+| `mail.link`, `mail.link.mixin` (in `mail`) | Private links to a record, for any app |
+| `org.target.mixin`, `org.target.month.mixin` (in `locale`) | What `crm.target` and `sales.target` share |
+
+- **Access.** *Own orders*, *Team orders*, *All orders*, *Manager*, each implying the one before, as in the CRM (§5.8). Lines, versions and signatures follow the order. Costs and margins are for who sees costs in the catalogue (`catalog.group_products`), which a sales manager does.
+- **Locked once sent.** What a customer has in hand does not change under them: the content (`LOCKED`, and the lines) of an order that is not a draft is refused by the server, whoever writes. *Change* keeps the version there was, counts `version` up and makes the order a draft again; the link then says that a new version is on its way. A version can be put back.
+- **Optional items** have amounts of their own and are left out of the totals until `chosen` (`catalog.line.mixin._counts`). Sections and notes have no product and no amount; a section shows the total of what follows it.
+- **Delivered and invoiced** are quantities of a line, typed or filled by *Delivered* and *Invoiced*. The order says from them whether nothing, a part or all is done. `sales_inventory` and `sales_accounting` will write them instead.
+- **Expired** is a comparison with `valid_until`, searched on the column; no job changes the state. An expired quotation can still be confirmed by a colleague, not by the customer.
+- **For the reports**, a line stores the date, state, customer, salesperson, team and company of its order, its revenue without tax and its margin in the company's currency. Partial indexes on confirmed lines answer the dashboard without reading orders. Target: 1 s for the whole dashboard with a million lines (`pgsales` in `tools/bench`).
+
+**Private links** (`mail.link`). `record._link_issue(contact, expires)` makes a random token of 256 bits, stored only as a digest, so an address is shown once and a copy of the database opens nothing. A link has an end and can be withdrawn; an unknown, expired or withdrawn one gets the same answer, which names nobody. It opens `/link/<token>` and nothing else: the page, the printed document and the actions the model offers (`_link_page`, `_link_document`, `_link_action`), run for that one record. Pages are plain HTML made on the server, work without scripts, are not kept by caches or search engines, and send no referrer. What a link did is logged on the record.
+
+**Signing.** The customer types a name and may draw a signature. The page carries the version, the total and the options it showed: if any of them is another by then, nothing is signed and the page is shown anew. Signing confirms the order and stores the printed document with the signature on it, its SHA-256, the time, the address and the browser. `sales.signature` and its files refuse every change and deletion, also from the superuser, and a signed order cannot be deleted. It is a simple electronic signature: it says who had the link, not who they are.
+
+**Printed layout.** `org.company` has a layout (`classic`, `band`, `plain` for printed letterheads), a colour and a footer. `report.document(..., company=order.company_id)` puts them on any document, so invoices and purchase orders look alike.
+
+**Left out**: payments and deposits (P32), reservations and deliveries (P37), qualified signatures, and quotations a customer fills in alone (P42).
+
+### 5.11 Connections
+A **connection** is a module that joins two apps and holds nothing else (`crm_sales`). Its manifest says so with one sentence on what it changes, shown in *Settings → Connections*:
+```python
+{"name": "Quotations from deals", "depends": ["crm", "sales"],
+ "connects": "A deal makes quotations, is worth what they come to, and is won by the order."}
+```
+- **Offered, never assumed.** The page lists the connections whose `depends` are installed. A connection cannot be `auto_install`, and it is no application.
+- **Off is not uninstalled.** Switching one off gives the module the state `off`: the registry is composed without it, so none of its code runs and no `if` is needed in it. Its tables and columns stay (`Loader` keeps them out of what a schema sync drops, with their rows in `sys.model` and `sys.model.field`), required columns of its own on other tables accept nothing meanwhile, and its views, menus, actions, access rules and scheduled actions are put aside: what was active is written to `sys.module.aside` and is active again afterwards.
+- **On again** runs as an upgrade from the version it had, migrations included, so a connection that was off through a release catches up.
+- **Uninstalling** an app that a connection needs uninstalls the connection too, off or not, with what it made. The page says so.
+- From the command line: `modora module off crm_sales`, `modora module on crm_sales`.
 
 ---
 
