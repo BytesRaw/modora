@@ -252,6 +252,10 @@ def databases(install_modules, http_addons) -> Iterator[dict[str, Registry]]:
     ):
         _prepare(one)
         _prepare(two)
+        for registry in (one, two):
+            # the server reads the last seconds again: not what the installation told the users
+            with registry.environment() as env:
+                env["sys.bus"].search([]).unlink()
         yield {"one": one, "two": two}
 
 
