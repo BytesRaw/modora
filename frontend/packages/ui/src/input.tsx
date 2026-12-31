@@ -12,6 +12,7 @@ import {
   type TextareaHTMLAttributes,
   useEffect,
   useId,
+  useRef,
   useState,
 } from "react";
 import { cx } from "./cx";
@@ -179,8 +180,12 @@ export const NumberInput = forwardRef<HTMLInputElement, NumberInputProps>(functi
   const shown = value === null || value === undefined ? "" : formatLocaleNumber(value, integer ? 0 : digits, locale, integer ? 0 : most);
   const [text, setText] = useState(shown);
   const [bad, setBad] = useState(false);
-  useEffect(() => setText(shown), [shown]);
+  const typing = useRef(false); // a value that comes from elsewhere leaves what is typed alone
+  useEffect(() => {
+    if (!typing.current) setText(shown);
+  }, [shown]);
   const commit = (raw: string) => {
+    typing.current = false;
     if (raw === shown) { // nobody typed: the decimals that are not shown stay
       setBad(false);
       return;
@@ -206,6 +211,7 @@ export const NumberInput = forwardRef<HTMLInputElement, NumberInputProps>(functi
       const base = current === null || Number.isNaN(current) ? 0 : current;
       const delta = (event.key === "ArrowUp" ? 1 : -1) * step * (event.shiftKey ? 10 : 1);
       const next = Math.round((base + delta) * 1e9) / 1e9;
+      typing.current = false;
       setBad(false);
       onChange(next);
     }
@@ -218,7 +224,10 @@ export const NumberInput = forwardRef<HTMLInputElement, NumberInputProps>(functi
       value={text}
       error={error}
       invalid={invalid || bad}
-      onChange={(event) => setText(event.target.value)}
+      onChange={(event) => {
+        typing.current = true;
+        setText(event.target.value);
+      }}
       onBlur={(event) => {
         commit(text);
         onBlur?.(event);

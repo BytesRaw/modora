@@ -319,6 +319,14 @@ export function LinesField(props: FieldProps) {
     addLabel: t("Add a line"),
   };
   const cell = (column: ArchNode, row: Row, editable = false) => <LineCell node={column} row={row} lines={lines} field={props} editable={editable} />;
+  // edited in place, a field is as wide as its table leaves it: enough to read the name of what
+  // the line is about, those of the others and an amount; a small table then scrolls sideways
+  const relations = columns.filter((column) => ["many2one", "many2many"].includes(lines.fields[column.attrs.name].type));
+  const roomOf = (column: ArchNode) => {
+    if (!inPlace) return undefined;
+    if (relations.includes(column)) return column === relations[0] ? "230px" : "112px";
+    return ["float", "monetary"].includes(lines.fields[column.attrs.name].type) ? "92px" : undefined;
+  };
   const headerOf = (column: ArchNode) => column.attrs.string ?? lines.fields[column.attrs.name].string;
   const paged = lines.count > linesAtOnce(views);
   // the totals of the list's columns, also under the board of the same lines
@@ -403,6 +411,7 @@ export function LinesField(props: FieldProps) {
             ...columns.map((column): Column<Row> => ({
               key: column.attrs.name,
               header: headerOf(column),
+              minWidth: roomOf(column),
               align: ["integer", "float", "monetary"].includes(lines.fields[column.attrs.name].type) ? "end" : "start",
               cell: (row) => cell(column, row, inPlace && may("edit")),
               total: totalOf(column),

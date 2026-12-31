@@ -15,6 +15,8 @@ export interface Column<R> {
   cell: (row: R, index: number) => ReactNode;
   align?: "start" | "end";
   width?: string;
+  /** At least this wide: a narrow table scrolls sideways instead of squeezing it. */
+  minWidth?: string;
   /** Under the column, over all rows. */
   total?: ReactNode;
 }
@@ -94,7 +96,7 @@ export function RecordTable<R>({
           <tr>
             {movable ? <th className="md-col-handle" aria-label={t("Order")} /> : null}
             {columns.map((column) => (
-              <th key={column.key} style={{ width: column.width }} className={column.align === "end" ? "md-num" : undefined}>
+              <th key={column.key} style={{ width: column.width, minWidth: column.minWidth }} className={column.align === "end" ? "md-num" : undefined}>
                 {column.header}
               </th>
             ))}

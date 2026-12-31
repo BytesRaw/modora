@@ -184,6 +184,19 @@ describe("Inputs", () => {
     key(input, "Enter");
     expect(change).toHaveBeenLastCalledWith(1234);
   });
+  test("a value that comes while a number is typed leaves it alone", () => {
+    const change = vi.fn();
+    const input = (value: number | null) => <NumberInput aria-label="Quantity" value={value} digits={2} onChange={change} locale="en-US" />;
+    const { rerender } = render(input(null));
+    const box = screen.getByRole("textbox", { name: "Quantity" }) as HTMLInputElement;
+    fireEvent.change(box, { target: { value: "4" } });
+    rerender(input(1)); // the default of a new line
+    expect(box.value).toBe("4");
+    fireEvent.blur(box);
+    expect(change).toHaveBeenLastCalledWith(4);
+    rerender(input(7));
+    expect(box.value).toBe("7.00");
+  });
   test("text that is no number marks the input invalid and changes nothing", () => {
     const change = vi.fn();
     render(<NumberInput aria-label="Price" value={2} onChange={change} locale="en-US" />);

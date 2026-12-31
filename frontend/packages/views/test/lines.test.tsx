@@ -19,7 +19,7 @@ vi.mock("@modora/core", async (original) => ({
 }));
 
 const { lineViews, readSpec, toWrite, unsavedValues } = await import("../src/arch");
-const { missingFields } = await import("../src/record");
+const { askChange, missingFields } = await import("../src/record");
 const { changedRow, useLineRecord } = await import("../src/line-record");
 const { formOfColumns, LinesField } = await import("../src/lines");
 
@@ -170,6 +170,28 @@ describe("a line in its form", () => {
     const list = node("list", { editable: "bottom" }, [field("sequence", { widget: "handle" }), field("product"), field("note", { column_invisible: true })]);
     const [sheet] = formOfColumns(list).children;
     expect(sheet.children[0].children.map((child) => child.attrs.name)).toEqual(["product"]);
+  });
+});
+
+describe("a set of records the server changes", () => {
+  const fields: Fields = { product: info("char"), tax_ids: info("many2many", { relation: "x.tax" }), part_ids: info("one2many", { relation: "x.part" }) };
+  const spec = { product: {}, tax_ids: { fields: { display_name: {} } }, part_ids: { fields: { weight: {} } } };
+  const of = { model: "x.line", id: null, fields, models: MODELS, spec, context: {} };
+  const VAT = { id: 1, display_name: "VAT" };
+
+  it("is shown, and sent with the next change", async () => {
+    answers = { onchange: { value: { tax_ids: [1], part_ids: [7] } }, read_spec: [VAT] };
+    // the lines being edited stay as they are, the taxes of the product come
+    expect(await askChange(of, {}, ["product"], { product: "Pen", tax_ids: [], part_ids: [] })).toEqual({ tax_ids: [VAT] });
+    answers.onchange = { value: { tax_ids: [] } };
+    expect(await askChange(of, {}, ["product"], { product: "Pen", tax_ids: [VAT] })).toEqual({ tax_ids: [] });
+  });
+
+  it("stays when it is the same, or edited in place", async () => {
+    answers = { onchange: { value: { tax_ids: [1] } } };
+    expect(await askChange(of, {}, ["product"], { tax_ids: [VAT] })).toEqual({});
+    expect(await askChange(of, {}, ["product"], { tax_ids: [{ id: 2, __state: "changed" }] })).toEqual({});
+    expect(calls.map((call) => call.method)).toEqual(["onchange", "onchange"]); // nothing is read
   });
 });
 

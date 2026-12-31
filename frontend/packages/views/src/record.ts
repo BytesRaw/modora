@@ -117,6 +117,15 @@ export async function askChange(
   return Object.fromEntries(Object.entries(found).filter(([name, value]) => !(name in current) || JSON.stringify(value ?? null) !== JSON.stringify(current[name] ?? null)));
 }
 
+/** Whether `given`, the ids of an answer, are other records than the untouched rows `shown`. */
+function otherRecords(shown: unknown, given: unknown): boolean {
+  const rows = (Array.isArray(shown) ? shown : []) as (number | Row)[];
+  const ids = Array.isArray(given) ? given : [];
+  if (rows.some((row) => typeof row === "object" && row.__state) || ids.some((id) => typeof id !== "number")) return false;
+  const has = new Set(rows.map((row) => (typeof row === "object" ? row.id : row)));
+  return ids.length !== has.size || ids.some((id) => !has.has(id));
+}
+
 /** Many2one values that onchange returned as ids → `{id, display_name}`. */
 async function withNames(values: Values, fields: Fields, current: Values, related: Related): Promise<Values> {
   const result: Values = {};
@@ -138,8 +147,8 @@ async function withNames(values: Values, fields: Fields, current: Values, relate
         );
       }
     } else if (info.type === "one2many" || info.type === "many2many") {
-      // the rows being edited stay as they are
-      if (current[name] !== undefined) continue;
+      // the rows being edited stay as they are; a set of records (tags) is what the server says
+      if (current[name] !== undefined && (info.type === "one2many" || !otherRecords(current[name], value))) continue;
       if (!Array.isArray(value) || value.length === 0) result[name] = [];
       else {
         pending.push(
