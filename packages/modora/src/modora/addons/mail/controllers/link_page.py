@@ -33,9 +33,13 @@ label{display:block;font-weight:600;margin-bottom:.3rem}
 .tick{display:flex;gap:.6rem;font-weight:400;align-items:flex-start;padding:.6rem 0;
 border-bottom:1px solid var(--line);margin:0}
 .tick input{width:1.25rem;height:1.25rem;flex:none;margin:.15rem 0 0}.tick b{margin-inline-start:auto}
-input[type=text],textarea{width:100%;font:inherit;color:inherit;background:var(--paper);
+input[type=text],input[type=number],input[type=date],textarea{width:100%;font:inherit;color:inherit;background:var(--paper);
 border:1px solid var(--line);border-radius:8px;padding:.6rem .7rem;margin-bottom:1rem}
 textarea{min-height:5rem;resize:vertical}
+fieldset{border:1px solid var(--line);border-radius:8px;padding:1rem;margin:0 0 1rem;min-width:0}
+legend{font-weight:700;padding:0 .4rem}fieldset small{display:block;color:var(--soft)}
+.answer{display:grid;grid-template-columns:repeat(auto-fit,minmax(11rem,1fr));gap:0 1rem}
+.answer>small,.answer>p,.answer>.tick{grid-column:1/-1;border:0}.answer>p{margin-bottom:.5rem}
 canvas{display:block;width:100%;height:9rem;border:1px dashed var(--soft);border-radius:8px;
 background:#fff;touch-action:none;margin-bottom:.5rem}
 :focus-visible{outline:2px solid var(--act);outline-offset:2px}

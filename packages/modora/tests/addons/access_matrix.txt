@@ -5,6 +5,8 @@ agenda.attendee
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
+  approvals.group_app              -
+  approvals.group_manager          cud: [('event_id.user_id', '=', uid)], r: ['|', ('event_id.private', '=', False), ('event_id.attendee_ids.user_id', '=', uid)] | [('event_id.user_id', '=', uid)]
   base.group_admin                 crud
   base.group_public                -
   base.group_script                cud: [('event_id.user_id', '=', uid)], r: ['|', ('event_id.private', '=', False), ('event_id.attendee_ids.user_id', '=', uid)] | [('event_id.user_id', '=', uid)]
@@ -19,6 +21,10 @@ agenda.attendee
   crm.group_own                    cud: [('event_id.user_id', '=', uid)], r: ['|', ('event_id.private', '=', False), ('event_id.attendee_ids.user_id', '=', uid)] | [('event_id.user_id', '=', uid)]
   crm.group_team                   cud: [('event_id.user_id', '=', uid)], r: ['|', ('event_id.private', '=', False), ('event_id.attendee_ids.user_id', '=', uid)] | [('event_id.user_id', '=', uid)]
   locale.group_multi_currency      -
+  purchasing.group_all             cud: [('event_id.user_id', '=', uid)], r: ['|', ('event_id.private', '=', False), ('event_id.attendee_ids.user_id', '=', uid)] | [('event_id.user_id', '=', uid)]
+  purchasing.group_manager         cud: [('event_id.user_id', '=', uid)], r: ['|', ('event_id.private', '=', False), ('event_id.attendee_ids.user_id', '=', uid)] | [('event_id.user_id', '=', uid)]
+  purchasing.group_own             cud: [('event_id.user_id', '=', uid)], r: ['|', ('event_id.private', '=', False), ('event_id.attendee_ids.user_id', '=', uid)] | [('event_id.user_id', '=', uid)]
+  purchasing.group_team            cud: [('event_id.user_id', '=', uid)], r: ['|', ('event_id.private', '=', False), ('event_id.attendee_ids.user_id', '=', uid)] | [('event_id.user_id', '=', uid)]
   sales.group_all                  cud: [('event_id.user_id', '=', uid)], r: ['|', ('event_id.private', '=', False), ('event_id.attendee_ids.user_id', '=', uid)] | [('event_id.user_id', '=', uid)]
   sales.group_manager              cud: [('event_id.user_id', '=', uid)], r: ['|', ('event_id.private', '=', False), ('event_id.attendee_ids.user_id', '=', uid)] | [('event_id.user_id', '=', uid)]
   sales.group_own                  cud: [('event_id.user_id', '=', uid)], r: ['|', ('event_id.private', '=', False), ('event_id.attendee_ids.user_id', '=', uid)] | [('event_id.user_id', '=', uid)]
@@ -29,6 +35,8 @@ agenda.event
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
+  approvals.group_app              -
+  approvals.group_manager          cud: [('user_id', '=', uid)], r: ['|', ('private', '=', False), ('attendee_ids.user_id', '=', uid)] | [('user_id', '=', uid)]
   base.group_admin                 crud
   base.group_public                -
   base.group_script                cud: [('user_id', '=', uid)], r: ['|', ('private', '=', False), ('attendee_ids.user_id', '=', uid)] | [('user_id', '=', uid)]
@@ -43,6 +51,10 @@ agenda.event
   crm.group_own                    cud: [('user_id', '=', uid)], r: ['|', ('private', '=', False), ('attendee_ids.user_id', '=', uid)] | [('user_id', '=', uid)]
   crm.group_team                   cud: [('user_id', '=', uid)], r: ['|', ('private', '=', False), ('attendee_ids.user_id', '=', uid)] | [('user_id', '=', uid)]
   locale.group_multi_currency      -
+  purchasing.group_all             cud: [('user_id', '=', uid)], r: ['|', ('private', '=', False), ('attendee_ids.user_id', '=', uid)] | [('user_id', '=', uid)]
+  purchasing.group_manager         cud: [('user_id', '=', uid)], r: ['|', ('private', '=', False), ('attendee_ids.user_id', '=', uid)] | [('user_id', '=', uid)]
+  purchasing.group_own             cud: [('user_id', '=', uid)], r: ['|', ('private', '=', False), ('attendee_ids.user_id', '=', uid)] | [('user_id', '=', uid)]
+  purchasing.group_team            cud: [('user_id', '=', uid)], r: ['|', ('private', '=', False), ('attendee_ids.user_id', '=', uid)] | [('user_id', '=', uid)]
   sales.group_all                  cud: [('user_id', '=', uid)], r: ['|', ('private', '=', False), ('attendee_ids.user_id', '=', uid)] | [('user_id', '=', uid)]
   sales.group_manager              cud: [('user_id', '=', uid)], r: ['|', ('private', '=', False), ('attendee_ids.user_id', '=', uid)] | [('user_id', '=', uid)]
   sales.group_own                  cud: [('user_id', '=', uid)], r: ['|', ('private', '=', False), ('attendee_ids.user_id', '=', uid)] | [('user_id', '=', uid)]
@@ -53,6 +65,8 @@ agenda.feed
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
+  approvals.group_app              -
+  approvals.group_manager          rd: [('user_id', '=', uid)]
   base.group_admin                 rd
   base.group_public                -
   base.group_script                rd: [('user_id', '=', uid)]
@@ -67,6 +81,10 @@ agenda.feed
   crm.group_own                    rd: [('user_id', '=', uid)]
   crm.group_team                   rd: [('user_id', '=', uid)]
   locale.group_multi_currency      -
+  purchasing.group_all             rd: [('user_id', '=', uid)]
+  purchasing.group_manager         rd: [('user_id', '=', uid)]
+  purchasing.group_own             rd: [('user_id', '=', uid)]
+  purchasing.group_team            rd: [('user_id', '=', uid)]
   sales.group_all                  rd: [('user_id', '=', uid)]
   sales.group_manager              rd: [('user_id', '=', uid)]
   sales.group_own                  rd: [('user_id', '=', uid)]
@@ -77,6 +95,8 @@ agenda.feed.link
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
+  approvals.group_app              -
+  approvals.group_manager          crud: [('create_uid', '=', uid)]
   base.group_admin                 crud: [('create_uid', '=', uid)]
   base.group_public                -
   base.group_script                crud: [('create_uid', '=', uid)]
@@ -91,6 +111,10 @@ agenda.feed.link
   crm.group_own                    crud: [('create_uid', '=', uid)]
   crm.group_team                   crud: [('create_uid', '=', uid)]
   locale.group_multi_currency      -
+  purchasing.group_all             crud: [('create_uid', '=', uid)]
+  purchasing.group_manager         crud: [('create_uid', '=', uid)]
+  purchasing.group_own             crud: [('create_uid', '=', uid)]
+  purchasing.group_team            crud: [('create_uid', '=', uid)]
   sales.group_all                  crud: [('create_uid', '=', uid)]
   sales.group_manager              crud: [('create_uid', '=', uid)]
   sales.group_own                  crud: [('create_uid', '=', uid)]
@@ -100,6 +124,8 @@ agenda.series
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
+  approvals.group_app              -
+  approvals.group_manager          r: ['|', ('event_ids.private', '=', False), ('event_ids.attendee_ids.user_id', '=', uid)]
   base.group_admin                 crud
   base.group_public                -
   base.group_script                r: ['|', ('event_ids.private', '=', False), ('event_ids.attendee_ids.user_id', '=', uid)]
@@ -114,6 +140,10 @@ agenda.series
   crm.group_own                    r: ['|', ('event_ids.private', '=', False), ('event_ids.attendee_ids.user_id', '=', uid)]
   crm.group_team                   r: ['|', ('event_ids.private', '=', False), ('event_ids.attendee_ids.user_id', '=', uid)]
   locale.group_multi_currency      -
+  purchasing.group_all             r: ['|', ('event_ids.private', '=', False), ('event_ids.attendee_ids.user_id', '=', uid)]
+  purchasing.group_manager         r: ['|', ('event_ids.private', '=', False), ('event_ids.attendee_ids.user_id', '=', uid)]
+  purchasing.group_own             r: ['|', ('event_ids.private', '=', False), ('event_ids.attendee_ids.user_id', '=', uid)]
+  purchasing.group_team            r: ['|', ('event_ids.private', '=', False), ('event_ids.attendee_ids.user_id', '=', uid)]
   sales.group_all                  r: ['|', ('event_ids.private', '=', False), ('event_ids.attendee_ids.user_id', '=', uid)]
   sales.group_manager              r: ['|', ('event_ids.private', '=', False), ('event_ids.attendee_ids.user_id', '=', uid)]
   sales.group_own                  r: ['|', ('event_ids.private', '=', False), ('event_ids.attendee_ids.user_id', '=', uid)]
@@ -123,6 +153,8 @@ ai.action
   (no group)                       -
   ai.group_manager                 r: [('user_id', '=', uid)]
   ai.group_user                    r: [('user_id', '=', uid)]
+  approvals.group_app              -
+  approvals.group_manager          r: [('user_id', '=', uid)]
   base.group_admin                 r: [('user_id', '=', uid)]
   base.group_public                -
   base.group_script                r: [('user_id', '=', uid)]
@@ -137,6 +169,10 @@ ai.action
   crm.group_own                    r: [('user_id', '=', uid)]
   crm.group_team                   r: [('user_id', '=', uid)]
   locale.group_multi_currency      -
+  purchasing.group_all             r: [('user_id', '=', uid)]
+  purchasing.group_manager         r: [('user_id', '=', uid)]
+  purchasing.group_own             r: [('user_id', '=', uid)]
+  purchasing.group_team            r: [('user_id', '=', uid)]
   sales.group_all                  r: [('user_id', '=', uid)]
   sales.group_manager              r: [('user_id', '=', uid)]
   sales.group_own                  r: [('user_id', '=', uid)]
@@ -146,6 +182,8 @@ ai.budget
   (no group)                       -
   ai.group_manager                 crud
   ai.group_user                    r: ['|', ('user_id', '=', uid), ('user_id', '=', False)]
+  approvals.group_app              -
+  approvals.group_manager          r: ['|', ('user_id', '=', uid), ('user_id', '=', False)]
   base.group_admin                 crud
   base.group_public                -
   base.group_script                r: ['|', ('user_id', '=', uid), ('user_id', '=', False)]
@@ -160,6 +198,10 @@ ai.budget
   crm.group_own                    r: ['|', ('user_id', '=', uid), ('user_id', '=', False)]
   crm.group_team                   r: ['|', ('user_id', '=', uid), ('user_id', '=', False)]
   locale.group_multi_currency      -
+  purchasing.group_all             r: ['|', ('user_id', '=', uid), ('user_id', '=', False)]
+  purchasing.group_manager         r: ['|', ('user_id', '=', uid), ('user_id', '=', False)]
+  purchasing.group_own             r: ['|', ('user_id', '=', uid), ('user_id', '=', False)]
+  purchasing.group_team            r: ['|', ('user_id', '=', uid), ('user_id', '=', False)]
   sales.group_all                  r: ['|', ('user_id', '=', uid), ('user_id', '=', False)]
   sales.group_manager              r: ['|', ('user_id', '=', uid), ('user_id', '=', False)]
   sales.group_own                  r: ['|', ('user_id', '=', uid), ('user_id', '=', False)]
@@ -169,6 +211,8 @@ ai.chat
   (no group)                       -
   ai.group_manager                 crud: [('user_id', '=', uid)]
   ai.group_user                    crud: [('user_id', '=', uid)]
+  approvals.group_app              -
+  approvals.group_manager          crud: [('user_id', '=', uid)]
   base.group_admin                 crud: [('user_id', '=', uid)]
   base.group_public                -
   base.group_script                crud: [('user_id', '=', uid)]
@@ -183,6 +227,10 @@ ai.chat
   crm.group_own                    crud: [('user_id', '=', uid)]
   crm.group_team                   crud: [('user_id', '=', uid)]
   locale.group_multi_currency      -
+  purchasing.group_all             crud: [('user_id', '=', uid)]
+  purchasing.group_manager         crud: [('user_id', '=', uid)]
+  purchasing.group_own             crud: [('user_id', '=', uid)]
+  purchasing.group_team            crud: [('user_id', '=', uid)]
   sales.group_all                  crud: [('user_id', '=', uid)]
   sales.group_manager              crud: [('user_id', '=', uid)]
   sales.group_own                  crud: [('user_id', '=', uid)]
@@ -192,6 +240,8 @@ ai.chat.message
   (no group)                       -
   ai.group_manager                 crud: [('chat_id.user_id', '=', uid)]
   ai.group_user                    crud: [('chat_id.user_id', '=', uid)]
+  approvals.group_app              -
+  approvals.group_manager          crud: [('chat_id.user_id', '=', uid)]
   base.group_admin                 crud: [('chat_id.user_id', '=', uid)]
   base.group_public                -
   base.group_script                crud: [('chat_id.user_id', '=', uid)]
@@ -206,6 +256,10 @@ ai.chat.message
   crm.group_own                    crud: [('chat_id.user_id', '=', uid)]
   crm.group_team                   crud: [('chat_id.user_id', '=', uid)]
   locale.group_multi_currency      -
+  purchasing.group_all             crud: [('chat_id.user_id', '=', uid)]
+  purchasing.group_manager         crud: [('chat_id.user_id', '=', uid)]
+  purchasing.group_own             crud: [('chat_id.user_id', '=', uid)]
+  purchasing.group_team            crud: [('chat_id.user_id', '=', uid)]
   sales.group_all                  crud: [('chat_id.user_id', '=', uid)]
   sales.group_manager              crud: [('chat_id.user_id', '=', uid)]
   sales.group_own                  crud: [('chat_id.user_id', '=', uid)]
@@ -215,6 +269,8 @@ ai.document
   (no group)                       -
   ai.group_manager                 rd
   ai.group_user                    -
+  approvals.group_app              -
+  approvals.group_manager          -
   base.group_admin                 rd
   base.group_public                -
   base.group_script                -
@@ -229,6 +285,10 @@ ai.document
   crm.group_own                    -
   crm.group_team                   -
   locale.group_multi_currency      -
+  purchasing.group_all             -
+  purchasing.group_manager         -
+  purchasing.group_own             -
+  purchasing.group_team            -
   sales.group_all                  -
   sales.group_manager              -
   sales.group_own                  -
@@ -238,6 +298,8 @@ ai.llm
   (no group)                       -
   ai.group_manager                 crud
   ai.group_user                    r
+  approvals.group_app              -
+  approvals.group_manager          r
   base.group_admin                 crud
   base.group_public                -
   base.group_script                r
@@ -252,6 +314,10 @@ ai.llm
   crm.group_own                    r
   crm.group_team                   r
   locale.group_multi_currency      -
+  purchasing.group_all             r
+  purchasing.group_manager         r
+  purchasing.group_own             r
+  purchasing.group_team            r
   sales.group_all                  r
   sales.group_manager              r
   sales.group_own                  r
@@ -261,6 +327,8 @@ ai.provider
   (no group)                       -
   ai.group_manager                 crud
   ai.group_user                    -
+  approvals.group_app              -
+  approvals.group_manager          -
   base.group_admin                 crud
   base.group_public                -
   base.group_script                -
@@ -275,6 +343,10 @@ ai.provider
   crm.group_own                    -
   crm.group_team                   -
   locale.group_multi_currency      -
+  purchasing.group_all             -
+  purchasing.group_manager         -
+  purchasing.group_own             -
+  purchasing.group_team            -
   sales.group_all                  -
   sales.group_manager              -
   sales.group_own                  -
@@ -285,6 +357,8 @@ ai.run
   (no group)                       -
   ai.group_manager                 r
   ai.group_user                    r: [('user_id', '=', uid)]
+  approvals.group_app              -
+  approvals.group_manager          r: [('user_id', '=', uid)]
   base.group_admin                 r
   base.group_public                -
   base.group_script                r: [('user_id', '=', uid)]
@@ -299,15 +373,167 @@ ai.run
   crm.group_own                    r: [('user_id', '=', uid)]
   crm.group_team                   r: [('user_id', '=', uid)]
   locale.group_multi_currency      -
+  purchasing.group_all             r: [('user_id', '=', uid)]
+  purchasing.group_manager         r: [('user_id', '=', uid)]
+  purchasing.group_own             r: [('user_id', '=', uid)]
+  purchasing.group_team            r: [('user_id', '=', uid)]
   sales.group_all                  r: [('user_id', '=', uid)]
   sales.group_manager              r: [('user_id', '=', uid)]
   sales.group_own                  r: [('user_id', '=', uid)]
   sales.group_team                 r: [('user_id', '=', uid)]
   studio.group_studio              r: [('user_id', '=', uid)]
+approval.refuse
+  (no group)                       -
+  ai.group_manager                 -
+  ai.group_user                    -
+  approvals.group_app              -
+  approvals.group_manager          crud: [('create_uid', '=', uid)]
+  base.group_admin                 crud: [('create_uid', '=', uid)]
+  base.group_public                -
+  base.group_script                crud: [('create_uid', '=', uid)]
+  base.group_user                  crud: [('create_uid', '=', uid)]
+  catalog.group_manager            crud: [('create_uid', '=', uid)]
+  catalog.group_packages           -
+  catalog.group_pricelists         -
+  catalog.group_products           crud: [('create_uid', '=', uid)]
+  catalog.group_variants           -
+  crm.group_all                    crud: [('create_uid', '=', uid)]
+  crm.group_manager                crud: [('create_uid', '=', uid)]
+  crm.group_own                    crud: [('create_uid', '=', uid)]
+  crm.group_team                   crud: [('create_uid', '=', uid)]
+  locale.group_multi_currency      -
+  purchasing.group_all             crud: [('create_uid', '=', uid)]
+  purchasing.group_manager         crud: [('create_uid', '=', uid)]
+  purchasing.group_own             crud: [('create_uid', '=', uid)]
+  purchasing.group_team            crud: [('create_uid', '=', uid)]
+  sales.group_all                  crud: [('create_uid', '=', uid)]
+  sales.group_manager              crud: [('create_uid', '=', uid)]
+  sales.group_own                  crud: [('create_uid', '=', uid)]
+  sales.group_team                 crud: [('create_uid', '=', uid)]
+  studio.group_studio              crud: [('create_uid', '=', uid)]
+approval.request
+  (no group)                       -
+  ai.group_manager                 -
+  ai.group_user                    -
+  approvals.group_app              -
+  approvals.group_manager          r: ['|', '|', ('requester_id', '=', uid), ('owner_ids', '=', uid), ('is_for_me', '=', True)] | [('company_id', 'in', company_ids)]
+  base.group_admin                 r: ['|', '|', ('requester_id', '=', uid), ('owner_ids', '=', uid), ('is_for_me', '=', True)] | [('company_id', 'in', company_ids)]
+  base.group_public                -
+  base.group_script                r: ['|', '|', ('requester_id', '=', uid), ('owner_ids', '=', uid), ('is_for_me', '=', True)]
+  base.group_user                  r: ['|', '|', ('requester_id', '=', uid), ('owner_ids', '=', uid), ('is_for_me', '=', True)]
+  catalog.group_manager            r: ['|', '|', ('requester_id', '=', uid), ('owner_ids', '=', uid), ('is_for_me', '=', True)]
+  catalog.group_packages           -
+  catalog.group_pricelists         -
+  catalog.group_products           r: ['|', '|', ('requester_id', '=', uid), ('owner_ids', '=', uid), ('is_for_me', '=', True)]
+  catalog.group_variants           -
+  crm.group_all                    r: ['|', '|', ('requester_id', '=', uid), ('owner_ids', '=', uid), ('is_for_me', '=', True)]
+  crm.group_manager                r: ['|', '|', ('requester_id', '=', uid), ('owner_ids', '=', uid), ('is_for_me', '=', True)]
+  crm.group_own                    r: ['|', '|', ('requester_id', '=', uid), ('owner_ids', '=', uid), ('is_for_me', '=', True)]
+  crm.group_team                   r: ['|', '|', ('requester_id', '=', uid), ('owner_ids', '=', uid), ('is_for_me', '=', True)]
+  locale.group_multi_currency      -
+  purchasing.group_all             r: ['|', '|', ('requester_id', '=', uid), ('owner_ids', '=', uid), ('is_for_me', '=', True)]
+  purchasing.group_manager         r: ['|', '|', ('requester_id', '=', uid), ('owner_ids', '=', uid), ('is_for_me', '=', True)]
+  purchasing.group_own             r: ['|', '|', ('requester_id', '=', uid), ('owner_ids', '=', uid), ('is_for_me', '=', True)]
+  purchasing.group_team            r: ['|', '|', ('requester_id', '=', uid), ('owner_ids', '=', uid), ('is_for_me', '=', True)]
+  sales.group_all                  r: ['|', '|', ('requester_id', '=', uid), ('owner_ids', '=', uid), ('is_for_me', '=', True)]
+  sales.group_manager              r: ['|', '|', ('requester_id', '=', uid), ('owner_ids', '=', uid), ('is_for_me', '=', True)]
+  sales.group_own                  r: ['|', '|', ('requester_id', '=', uid), ('owner_ids', '=', uid), ('is_for_me', '=', True)]
+  sales.group_team                 r: ['|', '|', ('requester_id', '=', uid), ('owner_ids', '=', uid), ('is_for_me', '=', True)]
+  studio.group_studio              r: ['|', '|', ('requester_id', '=', uid), ('owner_ids', '=', uid), ('is_for_me', '=', True)]
+  hidden fields                    action (private), checksum (private)
+approval.rule
+  (no group)                       -
+  ai.group_manager                 -
+  ai.group_user                    -
+  approvals.group_app              -
+  approvals.group_manager          crud: [('company_id', 'in', company_ids)]
+  base.group_admin                 crud: [('company_id', 'in', company_ids)]
+  base.group_public                -
+  base.group_script                -
+  base.group_user                  -
+  catalog.group_manager            -
+  catalog.group_packages           -
+  catalog.group_pricelists         -
+  catalog.group_products           -
+  catalog.group_variants           -
+  crm.group_all                    -
+  crm.group_manager                -
+  crm.group_own                    -
+  crm.group_team                   -
+  locale.group_multi_currency      -
+  purchasing.group_all             -
+  purchasing.group_manager         -
+  purchasing.group_own             -
+  purchasing.group_team            -
+  sales.group_all                  -
+  sales.group_manager              -
+  sales.group_own                  -
+  sales.group_team                 -
+  studio.group_studio              -
+approval.step
+  (no group)                       -
+  ai.group_manager                 -
+  ai.group_user                    -
+  approvals.group_app              -
+  approvals.group_manager          r: ['|', '|', ('request_id.requester_id', '=', uid), ('request_id.owner_ids', '=', uid), ('request_id.is_for_me', '=', True)] | [('request_id.company_id', 'in', company_ids)]
+  base.group_admin                 r: ['|', '|', ('request_id.requester_id', '=', uid), ('request_id.owner_ids', '=', uid), ('request_id.is_for_me', '=', True)] | [('request_id.company_id', 'in', company_ids)]
+  base.group_public                -
+  base.group_script                r: ['|', '|', ('request_id.requester_id', '=', uid), ('request_id.owner_ids', '=', uid), ('request_id.is_for_me', '=', True)]
+  base.group_user                  r: ['|', '|', ('request_id.requester_id', '=', uid), ('request_id.owner_ids', '=', uid), ('request_id.is_for_me', '=', True)]
+  catalog.group_manager            r: ['|', '|', ('request_id.requester_id', '=', uid), ('request_id.owner_ids', '=', uid), ('request_id.is_for_me', '=', True)]
+  catalog.group_packages           -
+  catalog.group_pricelists         -
+  catalog.group_products           r: ['|', '|', ('request_id.requester_id', '=', uid), ('request_id.owner_ids', '=', uid), ('request_id.is_for_me', '=', True)]
+  catalog.group_variants           -
+  crm.group_all                    r: ['|', '|', ('request_id.requester_id', '=', uid), ('request_id.owner_ids', '=', uid), ('request_id.is_for_me', '=', True)]
+  crm.group_manager                r: ['|', '|', ('request_id.requester_id', '=', uid), ('request_id.owner_ids', '=', uid), ('request_id.is_for_me', '=', True)]
+  crm.group_own                    r: ['|', '|', ('request_id.requester_id', '=', uid), ('request_id.owner_ids', '=', uid), ('request_id.is_for_me', '=', True)]
+  crm.group_team                   r: ['|', '|', ('request_id.requester_id', '=', uid), ('request_id.owner_ids', '=', uid), ('request_id.is_for_me', '=', True)]
+  locale.group_multi_currency      -
+  purchasing.group_all             r: ['|', '|', ('request_id.requester_id', '=', uid), ('request_id.owner_ids', '=', uid), ('request_id.is_for_me', '=', True)]
+  purchasing.group_manager         r: ['|', '|', ('request_id.requester_id', '=', uid), ('request_id.owner_ids', '=', uid), ('request_id.is_for_me', '=', True)]
+  purchasing.group_own             r: ['|', '|', ('request_id.requester_id', '=', uid), ('request_id.owner_ids', '=', uid), ('request_id.is_for_me', '=', True)]
+  purchasing.group_team            r: ['|', '|', ('request_id.requester_id', '=', uid), ('request_id.owner_ids', '=', uid), ('request_id.is_for_me', '=', True)]
+  sales.group_all                  r: ['|', '|', ('request_id.requester_id', '=', uid), ('request_id.owner_ids', '=', uid), ('request_id.is_for_me', '=', True)]
+  sales.group_manager              r: ['|', '|', ('request_id.requester_id', '=', uid), ('request_id.owner_ids', '=', uid), ('request_id.is_for_me', '=', True)]
+  sales.group_own                  r: ['|', '|', ('request_id.requester_id', '=', uid), ('request_id.owner_ids', '=', uid), ('request_id.is_for_me', '=', True)]
+  sales.group_team                 r: ['|', '|', ('request_id.requester_id', '=', uid), ('request_id.owner_ids', '=', uid), ('request_id.is_for_me', '=', True)]
+  studio.group_studio              r: ['|', '|', ('request_id.requester_id', '=', uid), ('request_id.owner_ids', '=', uid), ('request_id.is_for_me', '=', True)]
+approval.substitute
+  (no group)                       -
+  ai.group_manager                 -
+  ai.group_user                    -
+  approvals.group_app              -
+  approvals.group_manager          crud
+  base.group_admin                 crud
+  base.group_public                -
+  base.group_script                cud: [('user_id', '=', uid)], r: [('substitute_id', '=', uid)] | [('user_id', '=', uid)]
+  base.group_user                  cud: [('user_id', '=', uid)], r: [('substitute_id', '=', uid)] | [('user_id', '=', uid)]
+  catalog.group_manager            cud: [('user_id', '=', uid)], r: [('substitute_id', '=', uid)] | [('user_id', '=', uid)]
+  catalog.group_packages           -
+  catalog.group_pricelists         -
+  catalog.group_products           cud: [('user_id', '=', uid)], r: [('substitute_id', '=', uid)] | [('user_id', '=', uid)]
+  catalog.group_variants           -
+  crm.group_all                    cud: [('user_id', '=', uid)], r: [('substitute_id', '=', uid)] | [('user_id', '=', uid)]
+  crm.group_manager                cud: [('user_id', '=', uid)], r: [('substitute_id', '=', uid)] | [('user_id', '=', uid)]
+  crm.group_own                    cud: [('user_id', '=', uid)], r: [('substitute_id', '=', uid)] | [('user_id', '=', uid)]
+  crm.group_team                   cud: [('user_id', '=', uid)], r: [('substitute_id', '=', uid)] | [('user_id', '=', uid)]
+  locale.group_multi_currency      -
+  purchasing.group_all             cud: [('user_id', '=', uid)], r: [('substitute_id', '=', uid)] | [('user_id', '=', uid)]
+  purchasing.group_manager         cud: [('user_id', '=', uid)], r: [('substitute_id', '=', uid)] | [('user_id', '=', uid)]
+  purchasing.group_own             cud: [('user_id', '=', uid)], r: [('substitute_id', '=', uid)] | [('user_id', '=', uid)]
+  purchasing.group_team            cud: [('user_id', '=', uid)], r: [('substitute_id', '=', uid)] | [('user_id', '=', uid)]
+  sales.group_all                  cud: [('user_id', '=', uid)], r: [('substitute_id', '=', uid)] | [('user_id', '=', uid)]
+  sales.group_manager              cud: [('user_id', '=', uid)], r: [('substitute_id', '=', uid)] | [('user_id', '=', uid)]
+  sales.group_own                  cud: [('user_id', '=', uid)], r: [('substitute_id', '=', uid)] | [('user_id', '=', uid)]
+  sales.group_team                 cud: [('user_id', '=', uid)], r: [('substitute_id', '=', uid)] | [('user_id', '=', uid)]
+  studio.group_studio              cud: [('user_id', '=', uid)], r: [('substitute_id', '=', uid)] | [('user_id', '=', uid)]
 attribution.campaign
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
+  approvals.group_app              -
+  approvals.group_manager          r
   base.group_admin                 crud
   base.group_public                -
   base.group_script                r
@@ -322,6 +548,10 @@ attribution.campaign
   crm.group_own                    r
   crm.group_team                   r
   locale.group_multi_currency      -
+  purchasing.group_all             r
+  purchasing.group_manager         r
+  purchasing.group_own             r
+  purchasing.group_team            r
   sales.group_all                  r
   sales.group_manager              r
   sales.group_own                  r
@@ -332,6 +562,8 @@ attribution.channel
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
+  approvals.group_app              -
+  approvals.group_manager          r
   base.group_admin                 crud
   base.group_public                -
   base.group_script                r
@@ -346,6 +578,10 @@ attribution.channel
   crm.group_own                    r
   crm.group_team                   r
   locale.group_multi_currency      -
+  purchasing.group_all             r
+  purchasing.group_manager         r
+  purchasing.group_own             r
+  purchasing.group_team            r
   sales.group_all                  r
   sales.group_manager              r
   sales.group_own                  r
@@ -356,6 +592,8 @@ attribution.source
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
+  approvals.group_app              -
+  approvals.group_manager          r
   base.group_admin                 crud
   base.group_public                -
   base.group_script                r
@@ -370,6 +608,10 @@ attribution.source
   crm.group_own                    r
   crm.group_team                   r
   locale.group_multi_currency      -
+  purchasing.group_all             r
+  purchasing.group_manager         r
+  purchasing.group_own             r
+  purchasing.group_team            r
   sales.group_all                  r
   sales.group_manager              r
   sales.group_own                  r
@@ -380,6 +622,8 @@ auth.group
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
+  approvals.group_app              -
+  approvals.group_manager          r
   base.group_admin                 crud
   base.group_public                -
   base.group_script                r
@@ -394,6 +638,10 @@ auth.group
   crm.group_own                    r
   crm.group_team                   r
   locale.group_multi_currency      -
+  purchasing.group_all             r
+  purchasing.group_manager         r
+  purchasing.group_own             r
+  purchasing.group_team            r
   sales.group_all                  r
   sales.group_manager              r
   sales.group_own                  r
@@ -403,6 +651,8 @@ auth.oidc_identity
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
+  approvals.group_app              -
+  approvals.group_manager          rd: [('user_id', '=', uid)]
   base.group_admin                 crud
   base.group_public                -
   base.group_script                rd: [('user_id', '=', uid)]
@@ -417,6 +667,10 @@ auth.oidc_identity
   crm.group_own                    rd: [('user_id', '=', uid)]
   crm.group_team                   rd: [('user_id', '=', uid)]
   locale.group_multi_currency      -
+  purchasing.group_all             rd: [('user_id', '=', uid)]
+  purchasing.group_manager         rd: [('user_id', '=', uid)]
+  purchasing.group_own             rd: [('user_id', '=', uid)]
+  purchasing.group_team            rd: [('user_id', '=', uid)]
   sales.group_all                  rd: [('user_id', '=', uid)]
   sales.group_manager              rd: [('user_id', '=', uid)]
   sales.group_own                  rd: [('user_id', '=', uid)]
@@ -426,6 +680,8 @@ auth.oidc_provider
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
+  approvals.group_app              -
+  approvals.group_manager          -
   base.group_admin                 crud
   base.group_public                -
   base.group_script                -
@@ -440,6 +696,10 @@ auth.oidc_provider
   crm.group_own                    -
   crm.group_team                   -
   locale.group_multi_currency      -
+  purchasing.group_all             -
+  purchasing.group_manager         -
+  purchasing.group_own             -
+  purchasing.group_team            -
   sales.group_all                  -
   sales.group_manager              -
   sales.group_own                  -
@@ -450,6 +710,8 @@ auth.passkey
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
+  approvals.group_app              -
+  approvals.group_manager          rud: [('user_id', '=', uid)]
   base.group_admin                 rud
   base.group_public                -
   base.group_script                rud: [('user_id', '=', uid)]
@@ -464,6 +726,10 @@ auth.passkey
   crm.group_own                    rud: [('user_id', '=', uid)]
   crm.group_team                   rud: [('user_id', '=', uid)]
   locale.group_multi_currency      -
+  purchasing.group_all             rud: [('user_id', '=', uid)]
+  purchasing.group_manager         rud: [('user_id', '=', uid)]
+  purchasing.group_own             rud: [('user_id', '=', uid)]
+  purchasing.group_team            rud: [('user_id', '=', uid)]
   sales.group_all                  rud: [('user_id', '=', uid)]
   sales.group_manager              rud: [('user_id', '=', uid)]
   sales.group_own                  rud: [('user_id', '=', uid)]
@@ -474,6 +740,8 @@ auth.rights
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
+  approvals.group_app              -
+  approvals.group_manager          -
   base.group_admin                 crud
   base.group_public                -
   base.group_script                -
@@ -488,6 +756,10 @@ auth.rights
   crm.group_own                    -
   crm.group_team                   -
   locale.group_multi_currency      -
+  purchasing.group_all             -
+  purchasing.group_manager         -
+  purchasing.group_own             -
+  purchasing.group_team            -
   sales.group_all                  -
   sales.group_manager              -
   sales.group_own                  -
@@ -497,6 +769,8 @@ auth.throttle
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
+  approvals.group_app              -
+  approvals.group_manager          -
   base.group_admin                 -
   base.group_public                -
   base.group_script                -
@@ -511,6 +785,10 @@ auth.throttle
   crm.group_own                    -
   crm.group_team                   -
   locale.group_multi_currency      -
+  purchasing.group_all             -
+  purchasing.group_manager         -
+  purchasing.group_own             -
+  purchasing.group_team            -
   sales.group_all                  -
   sales.group_manager              -
   sales.group_own                  -
@@ -520,6 +798,8 @@ auth.token
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
+  approvals.group_app              -
+  approvals.group_manager          -
   base.group_admin                 -
   base.group_public                -
   base.group_script                -
@@ -534,6 +814,10 @@ auth.token
   crm.group_own                    -
   crm.group_team                   -
   locale.group_multi_currency      -
+  purchasing.group_all             -
+  purchasing.group_manager         -
+  purchasing.group_own             -
+  purchasing.group_team            -
   sales.group_all                  -
   sales.group_manager              -
   sales.group_own                  -
@@ -544,6 +828,8 @@ auth.user
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
+  approvals.group_app              -
+  approvals.group_manager          r
   base.group_admin                 crud
   base.group_public                -
   base.group_script                r
@@ -558,6 +844,10 @@ auth.user
   crm.group_own                    r
   crm.group_team                   r
   locale.group_multi_currency      -
+  purchasing.group_all             r
+  purchasing.group_manager         r
+  purchasing.group_own             r
+  purchasing.group_team            r
   sales.group_all                  r
   sales.group_manager              r
   sales.group_own                  r
@@ -568,6 +858,8 @@ catalog.attribute
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
+  approvals.group_app              -
+  approvals.group_manager          r
   base.group_admin                 crud
   base.group_public                -
   base.group_script                r
@@ -582,6 +874,10 @@ catalog.attribute
   crm.group_own                    r
   crm.group_team                   r
   locale.group_multi_currency      -
+  purchasing.group_all             r
+  purchasing.group_manager         crud
+  purchasing.group_own             r
+  purchasing.group_team            r
   sales.group_all                  r
   sales.group_manager              crud
   sales.group_own                  r
@@ -592,6 +888,8 @@ catalog.attribute.value
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
+  approvals.group_app              -
+  approvals.group_manager          r
   base.group_admin                 crud
   base.group_public                -
   base.group_script                r
@@ -606,6 +904,10 @@ catalog.attribute.value
   crm.group_own                    r
   crm.group_team                   r
   locale.group_multi_currency      -
+  purchasing.group_all             r
+  purchasing.group_manager         crud
+  purchasing.group_own             r
+  purchasing.group_team            r
   sales.group_all                  r
   sales.group_manager              crud
   sales.group_own                  r
@@ -616,6 +918,8 @@ catalog.bundle.item
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
+  approvals.group_app              -
+  approvals.group_manager          r: ['|', ('bundle_id.company_id', '=', False), ('bundle_id.company_id', 'in', company_ids)]
   base.group_admin                 crud: ['|', ('bundle_id.company_id', '=', False), ('bundle_id.company_id', 'in', company_ids)]
   base.group_public                -
   base.group_script                r: ['|', ('bundle_id.company_id', '=', False), ('bundle_id.company_id', 'in', company_ids)]
@@ -630,6 +934,10 @@ catalog.bundle.item
   crm.group_own                    r: ['|', ('bundle_id.company_id', '=', False), ('bundle_id.company_id', 'in', company_ids)]
   crm.group_team                   r: ['|', ('bundle_id.company_id', '=', False), ('bundle_id.company_id', 'in', company_ids)]
   locale.group_multi_currency      -
+  purchasing.group_all             r: ['|', ('bundle_id.company_id', '=', False), ('bundle_id.company_id', 'in', company_ids)]
+  purchasing.group_manager         crud: ['|', ('bundle_id.company_id', '=', False), ('bundle_id.company_id', 'in', company_ids)]
+  purchasing.group_own             r: ['|', ('bundle_id.company_id', '=', False), ('bundle_id.company_id', 'in', company_ids)]
+  purchasing.group_team            r: ['|', ('bundle_id.company_id', '=', False), ('bundle_id.company_id', 'in', company_ids)]
   sales.group_all                  r: ['|', ('bundle_id.company_id', '=', False), ('bundle_id.company_id', 'in', company_ids)]
   sales.group_manager              crud: ['|', ('bundle_id.company_id', '=', False), ('bundle_id.company_id', 'in', company_ids)]
   sales.group_own                  r: ['|', ('bundle_id.company_id', '=', False), ('bundle_id.company_id', 'in', company_ids)]
@@ -639,6 +947,8 @@ catalog.category
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
+  approvals.group_app              -
+  approvals.group_manager          r
   base.group_admin                 crud
   base.group_public                -
   base.group_script                r
@@ -653,6 +963,10 @@ catalog.category
   crm.group_own                    r
   crm.group_team                   r
   locale.group_multi_currency      -
+  purchasing.group_all             r
+  purchasing.group_manager         crud
+  purchasing.group_own             r
+  purchasing.group_team            r
   sales.group_all                  r
   sales.group_manager              crud
   sales.group_own                  r
@@ -663,6 +977,8 @@ catalog.package
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
+  approvals.group_app              -
+  approvals.group_manager          r: ['|', ('product_id.company_id', '=', False), ('product_id.company_id', 'in', company_ids)]
   base.group_admin                 crud: ['|', ('product_id.company_id', '=', False), ('product_id.company_id', 'in', company_ids)]
   base.group_public                -
   base.group_script                r: ['|', ('product_id.company_id', '=', False), ('product_id.company_id', 'in', company_ids)]
@@ -677,6 +993,10 @@ catalog.package
   crm.group_own                    r: ['|', ('product_id.company_id', '=', False), ('product_id.company_id', 'in', company_ids)]
   crm.group_team                   r: ['|', ('product_id.company_id', '=', False), ('product_id.company_id', 'in', company_ids)]
   locale.group_multi_currency      -
+  purchasing.group_all             r: ['|', ('product_id.company_id', '=', False), ('product_id.company_id', 'in', company_ids)]
+  purchasing.group_manager         crud: ['|', ('product_id.company_id', '=', False), ('product_id.company_id', 'in', company_ids)]
+  purchasing.group_own             r: ['|', ('product_id.company_id', '=', False), ('product_id.company_id', 'in', company_ids)]
+  purchasing.group_team            r: ['|', ('product_id.company_id', '=', False), ('product_id.company_id', 'in', company_ids)]
   sales.group_all                  r: ['|', ('product_id.company_id', '=', False), ('product_id.company_id', 'in', company_ids)]
   sales.group_manager              crud: ['|', ('product_id.company_id', '=', False), ('product_id.company_id', 'in', company_ids)]
   sales.group_own                  r: ['|', ('product_id.company_id', '=', False), ('product_id.company_id', 'in', company_ids)]
@@ -687,6 +1007,8 @@ catalog.price.rule
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
+  approvals.group_app              -
+  approvals.group_manager          r: [('method', '!=', 'margin'), '|', ('pricelist_id.company_id', '=', False), ('pricelist_id.company_id', 'in', company_ids)]
   base.group_admin                 cud: ['|', ('pricelist_id.company_id', '=', False), ('pricelist_id.company_id', 'in', company_ids)], r: ['|', ('pricelist_id.company_id', '=', False), ('pricelist_id.company_id', 'in', company_ids)] | [('method', '!=', 'margin'), '|', ('pricelist_id.company_id', '=', False), ('pricelist_id.company_id', 'in', company_ids)]
   base.group_public                -
   base.group_script                r: [('method', '!=', 'margin'), '|', ('pricelist_id.company_id', '=', False), ('pricelist_id.company_id', 'in', company_ids)]
@@ -701,6 +1023,10 @@ catalog.price.rule
   crm.group_own                    r: [('method', '!=', 'margin'), '|', ('pricelist_id.company_id', '=', False), ('pricelist_id.company_id', 'in', company_ids)]
   crm.group_team                   r: [('method', '!=', 'margin'), '|', ('pricelist_id.company_id', '=', False), ('pricelist_id.company_id', 'in', company_ids)]
   locale.group_multi_currency      -
+  purchasing.group_all             r: [('method', '!=', 'margin'), '|', ('pricelist_id.company_id', '=', False), ('pricelist_id.company_id', 'in', company_ids)]
+  purchasing.group_manager         r: ['|', ('pricelist_id.company_id', '=', False), ('pricelist_id.company_id', 'in', company_ids)] | [('method', '!=', 'margin'), '|', ('pricelist_id.company_id', '=', False), ('pricelist_id.company_id', 'in', company_ids)]
+  purchasing.group_own             r: [('method', '!=', 'margin'), '|', ('pricelist_id.company_id', '=', False), ('pricelist_id.company_id', 'in', company_ids)]
+  purchasing.group_team            r: [('method', '!=', 'margin'), '|', ('pricelist_id.company_id', '=', False), ('pricelist_id.company_id', 'in', company_ids)]
   sales.group_all                  r: [('method', '!=', 'margin'), '|', ('pricelist_id.company_id', '=', False), ('pricelist_id.company_id', 'in', company_ids)]
   sales.group_manager              r: ['|', ('pricelist_id.company_id', '=', False), ('pricelist_id.company_id', 'in', company_ids)] | [('method', '!=', 'margin'), '|', ('pricelist_id.company_id', '=', False), ('pricelist_id.company_id', 'in', company_ids)]
   sales.group_own                  r: [('method', '!=', 'margin'), '|', ('pricelist_id.company_id', '=', False), ('pricelist_id.company_id', 'in', company_ids)]
@@ -711,6 +1037,8 @@ catalog.price_check
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
+  approvals.group_app              -
+  approvals.group_manager          crud: [('create_uid', '=', uid)]
   base.group_admin                 crud: [('create_uid', '=', uid)]
   base.group_public                -
   base.group_script                crud: [('create_uid', '=', uid)]
@@ -725,6 +1053,10 @@ catalog.price_check
   crm.group_own                    crud: [('create_uid', '=', uid)]
   crm.group_team                   crud: [('create_uid', '=', uid)]
   locale.group_multi_currency      -
+  purchasing.group_all             crud: [('create_uid', '=', uid)]
+  purchasing.group_manager         crud: [('create_uid', '=', uid)]
+  purchasing.group_own             crud: [('create_uid', '=', uid)]
+  purchasing.group_team            crud: [('create_uid', '=', uid)]
   sales.group_all                  crud: [('create_uid', '=', uid)]
   sales.group_manager              crud: [('create_uid', '=', uid)]
   sales.group_own                  crud: [('create_uid', '=', uid)]
@@ -735,6 +1067,8 @@ catalog.price_check.line
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
+  approvals.group_app              -
+  approvals.group_manager          crud: [('create_uid', '=', uid)]
   base.group_admin                 crud: [('create_uid', '=', uid)]
   base.group_public                -
   base.group_script                crud: [('create_uid', '=', uid)]
@@ -749,6 +1083,10 @@ catalog.price_check.line
   crm.group_own                    crud: [('create_uid', '=', uid)]
   crm.group_team                   crud: [('create_uid', '=', uid)]
   locale.group_multi_currency      -
+  purchasing.group_all             crud: [('create_uid', '=', uid)]
+  purchasing.group_manager         crud: [('create_uid', '=', uid)]
+  purchasing.group_own             crud: [('create_uid', '=', uid)]
+  purchasing.group_team            crud: [('create_uid', '=', uid)]
   sales.group_all                  crud: [('create_uid', '=', uid)]
   sales.group_manager              crud: [('create_uid', '=', uid)]
   sales.group_own                  crud: [('create_uid', '=', uid)]
@@ -759,6 +1097,8 @@ catalog.pricelist
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
+  approvals.group_app              -
+  approvals.group_manager          r: ['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]
   base.group_admin                 crud: ['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]
   base.group_public                -
   base.group_script                r: ['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]
@@ -773,6 +1113,10 @@ catalog.pricelist
   crm.group_own                    r: ['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]
   crm.group_team                   r: ['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]
   locale.group_multi_currency      -
+  purchasing.group_all             r: ['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]
+  purchasing.group_manager         r: ['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]
+  purchasing.group_own             r: ['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]
+  purchasing.group_team            r: ['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]
   sales.group_all                  r: ['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]
   sales.group_manager              r: ['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]
   sales.group_own                  r: ['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]
@@ -783,6 +1127,8 @@ catalog.product
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
+  approvals.group_app              -
+  approvals.group_manager          r: ['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]
   base.group_admin                 crud: ['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]
   base.group_public                -
   base.group_script                r: ['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]
@@ -797,6 +1143,10 @@ catalog.product
   crm.group_own                    r: ['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]
   crm.group_team                   r: ['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]
   locale.group_multi_currency      -
+  purchasing.group_all             r: ['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]
+  purchasing.group_manager         crud: ['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]
+  purchasing.group_own             r: ['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]
+  purchasing.group_team            r: ['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]
   sales.group_all                  r: ['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]
   sales.group_manager              crud: ['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]
   sales.group_own                  r: ['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]
@@ -807,6 +1157,8 @@ catalog.product.attribute
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
+  approvals.group_app              -
+  approvals.group_manager          r: ['|', ('product_id.company_id', '=', False), ('product_id.company_id', 'in', company_ids)]
   base.group_admin                 crud: ['|', ('product_id.company_id', '=', False), ('product_id.company_id', 'in', company_ids)]
   base.group_public                -
   base.group_script                r: ['|', ('product_id.company_id', '=', False), ('product_id.company_id', 'in', company_ids)]
@@ -821,6 +1173,10 @@ catalog.product.attribute
   crm.group_own                    r: ['|', ('product_id.company_id', '=', False), ('product_id.company_id', 'in', company_ids)]
   crm.group_team                   r: ['|', ('product_id.company_id', '=', False), ('product_id.company_id', 'in', company_ids)]
   locale.group_multi_currency      -
+  purchasing.group_all             r: ['|', ('product_id.company_id', '=', False), ('product_id.company_id', 'in', company_ids)]
+  purchasing.group_manager         crud: ['|', ('product_id.company_id', '=', False), ('product_id.company_id', 'in', company_ids)]
+  purchasing.group_own             r: ['|', ('product_id.company_id', '=', False), ('product_id.company_id', 'in', company_ids)]
+  purchasing.group_team            r: ['|', ('product_id.company_id', '=', False), ('product_id.company_id', 'in', company_ids)]
   sales.group_all                  r: ['|', ('product_id.company_id', '=', False), ('product_id.company_id', 'in', company_ids)]
   sales.group_manager              crud: ['|', ('product_id.company_id', '=', False), ('product_id.company_id', 'in', company_ids)]
   sales.group_own                  r: ['|', ('product_id.company_id', '=', False), ('product_id.company_id', 'in', company_ids)]
@@ -830,6 +1186,8 @@ catalog.product.extra
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
+  approvals.group_app              -
+  approvals.group_manager          r: ['|', ('product_id.company_id', '=', False), ('product_id.company_id', 'in', company_ids)]
   base.group_admin                 crud: ['|', ('product_id.company_id', '=', False), ('product_id.company_id', 'in', company_ids)]
   base.group_public                -
   base.group_script                r: ['|', ('product_id.company_id', '=', False), ('product_id.company_id', 'in', company_ids)]
@@ -844,6 +1202,10 @@ catalog.product.extra
   crm.group_own                    r: ['|', ('product_id.company_id', '=', False), ('product_id.company_id', 'in', company_ids)]
   crm.group_team                   r: ['|', ('product_id.company_id', '=', False), ('product_id.company_id', 'in', company_ids)]
   locale.group_multi_currency      -
+  purchasing.group_all             r: ['|', ('product_id.company_id', '=', False), ('product_id.company_id', 'in', company_ids)]
+  purchasing.group_manager         crud: ['|', ('product_id.company_id', '=', False), ('product_id.company_id', 'in', company_ids)]
+  purchasing.group_own             r: ['|', ('product_id.company_id', '=', False), ('product_id.company_id', 'in', company_ids)]
+  purchasing.group_team            r: ['|', ('product_id.company_id', '=', False), ('product_id.company_id', 'in', company_ids)]
   sales.group_all                  r: ['|', ('product_id.company_id', '=', False), ('product_id.company_id', 'in', company_ids)]
   sales.group_manager              crud: ['|', ('product_id.company_id', '=', False), ('product_id.company_id', 'in', company_ids)]
   sales.group_own                  r: ['|', ('product_id.company_id', '=', False), ('product_id.company_id', 'in', company_ids)]
@@ -853,6 +1215,8 @@ catalog.supplier
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
+  approvals.group_app              -
+  approvals.group_manager          -
   base.group_admin                 crud: ['|', ('product_id.company_id', '=', False), ('product_id.company_id', 'in', company_ids)]
   base.group_public                -
   base.group_script                -
@@ -867,6 +1231,10 @@ catalog.supplier
   crm.group_own                    -
   crm.group_team                   -
   locale.group_multi_currency      -
+  purchasing.group_all             r: ['|', ('product_id.company_id', '=', False), ('product_id.company_id', 'in', company_ids)]
+  purchasing.group_manager         crud: ['|', ('product_id.company_id', '=', False), ('product_id.company_id', 'in', company_ids)]
+  purchasing.group_own             r: ['|', ('product_id.company_id', '=', False), ('product_id.company_id', 'in', company_ids)]
+  purchasing.group_team            r: ['|', ('product_id.company_id', '=', False), ('product_id.company_id', 'in', company_ids)]
   sales.group_all                  -
   sales.group_manager              crud: ['|', ('product_id.company_id', '=', False), ('product_id.company_id', 'in', company_ids)]
   sales.group_own                  -
@@ -877,6 +1245,8 @@ catalog.tax
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
+  approvals.group_app              -
+  approvals.group_manager          r: ['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]
   base.group_admin                 crud: ['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]
   base.group_public                -
   base.group_script                r: ['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]
@@ -891,6 +1261,10 @@ catalog.tax
   crm.group_own                    r: ['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]
   crm.group_team                   r: ['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]
   locale.group_multi_currency      -
+  purchasing.group_all             r: ['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]
+  purchasing.group_manager         r: ['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]
+  purchasing.group_own             r: ['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]
+  purchasing.group_team            r: ['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]
   sales.group_all                  r: ['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]
   sales.group_manager              r: ['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]
   sales.group_own                  r: ['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]
@@ -901,6 +1275,8 @@ catalog.tax.rule
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
+  approvals.group_app              -
+  approvals.group_manager          r: ['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]
   base.group_admin                 crud: ['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]
   base.group_public                -
   base.group_script                r: ['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]
@@ -915,6 +1291,10 @@ catalog.tax.rule
   crm.group_own                    r: ['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]
   crm.group_team                   r: ['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]
   locale.group_multi_currency      -
+  purchasing.group_all             r: ['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]
+  purchasing.group_manager         r: ['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]
+  purchasing.group_own             r: ['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]
+  purchasing.group_team            r: ['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]
   sales.group_all                  r: ['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]
   sales.group_manager              r: ['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]
   sales.group_own                  r: ['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]
@@ -925,6 +1305,8 @@ catalog.unit
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
+  approvals.group_app              -
+  approvals.group_manager          r
   base.group_admin                 crud
   base.group_public                -
   base.group_script                r
@@ -939,6 +1321,10 @@ catalog.unit
   crm.group_own                    r
   crm.group_team                   r
   locale.group_multi_currency      -
+  purchasing.group_all             r
+  purchasing.group_manager         r
+  purchasing.group_own             r
+  purchasing.group_team            r
   sales.group_all                  r
   sales.group_manager              r
   sales.group_own                  r
@@ -949,6 +1335,8 @@ catalog.variant.choice
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
+  approvals.group_app              -
+  approvals.group_manager          -
   base.group_admin                 crud: [('create_uid', '=', uid)]
   base.group_public                -
   base.group_script                -
@@ -963,6 +1351,10 @@ catalog.variant.choice
   crm.group_own                    -
   crm.group_team                   -
   locale.group_multi_currency      -
+  purchasing.group_all             -
+  purchasing.group_manager         crud: [('create_uid', '=', uid)]
+  purchasing.group_own             -
+  purchasing.group_team            -
   sales.group_all                  -
   sales.group_manager              crud: [('create_uid', '=', uid)]
   sales.group_own                  -
@@ -972,6 +1364,8 @@ contact.address
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
+  approvals.group_app              -
+  approvals.group_manager          crud
   base.group_admin                 crud
   base.group_public                -
   base.group_script                crud
@@ -986,6 +1380,10 @@ contact.address
   crm.group_own                    crud
   crm.group_team                   crud
   locale.group_multi_currency      -
+  purchasing.group_all             crud
+  purchasing.group_manager         crud
+  purchasing.group_own             crud
+  purchasing.group_team            crud
   sales.group_all                  crud
   sales.group_manager              crud
   sales.group_own                  crud
@@ -996,6 +1394,8 @@ contact.bank_account
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
+  approvals.group_app              -
+  approvals.group_manager          crud
   base.group_admin                 crud
   base.group_public                -
   base.group_script                crud
@@ -1010,6 +1410,10 @@ contact.bank_account
   crm.group_own                    crud
   crm.group_team                   crud
   locale.group_multi_currency      -
+  purchasing.group_all             crud
+  purchasing.group_manager         crud
+  purchasing.group_own             crud
+  purchasing.group_team            crud
   sales.group_all                  crud
   sales.group_manager              crud
   sales.group_own                  crud
@@ -1020,6 +1424,8 @@ contact.contact
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
+  approvals.group_app              -
+  approvals.group_manager          crud
   base.group_admin                 crud
   base.group_public                -
   base.group_script                crud
@@ -1034,6 +1440,10 @@ contact.contact
   crm.group_own                    crud
   crm.group_team                   crud
   locale.group_multi_currency      -
+  purchasing.group_all             crud
+  purchasing.group_manager         crud
+  purchasing.group_own             crud
+  purchasing.group_team            crud
   sales.group_all                  crud
   sales.group_manager              crud
   sales.group_own                  crud
@@ -1044,6 +1454,8 @@ contact.industry
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
+  approvals.group_app              -
+  approvals.group_manager          r
   base.group_admin                 crud
   base.group_public                -
   base.group_script                r
@@ -1058,6 +1470,10 @@ contact.industry
   crm.group_own                    r
   crm.group_team                   r
   locale.group_multi_currency      -
+  purchasing.group_all             r
+  purchasing.group_manager         r
+  purchasing.group_own             r
+  purchasing.group_team            r
   sales.group_all                  r
   sales.group_manager              r
   sales.group_own                  r
@@ -1068,6 +1484,8 @@ contact.merge
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
+  approvals.group_app              -
+  approvals.group_manager          crud
   base.group_admin                 crud
   base.group_public                -
   base.group_script                crud
@@ -1082,6 +1500,10 @@ contact.merge
   crm.group_own                    crud
   crm.group_team                   crud
   locale.group_multi_currency      -
+  purchasing.group_all             crud
+  purchasing.group_manager         crud
+  purchasing.group_own             crud
+  purchasing.group_team            crud
   sales.group_all                  crud
   sales.group_manager              crud
   sales.group_own                  crud
@@ -1091,6 +1513,8 @@ contact.tag
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
+  approvals.group_app              -
+  approvals.group_manager          r
   base.group_admin                 crud
   base.group_public                -
   base.group_script                r
@@ -1105,6 +1529,10 @@ contact.tag
   crm.group_own                    r
   crm.group_team                   r
   locale.group_multi_currency      -
+  purchasing.group_all             r
+  purchasing.group_manager         r
+  purchasing.group_own             r
+  purchasing.group_team            r
   sales.group_all                  r
   sales.group_manager              r
   sales.group_own                  r
@@ -1115,6 +1543,8 @@ crm.assignment_rule
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
+  approvals.group_app              -
+  approvals.group_manager          -
   base.group_admin                 crud: ['|', ('team_id.company_id', '=', False), ('team_id.company_id', 'in', company_ids)]
   base.group_public                -
   base.group_script                -
@@ -1129,6 +1559,10 @@ crm.assignment_rule
   crm.group_own                    r: ['|', ('team_id.company_id', '=', False), ('team_id.company_id', 'in', company_ids)]
   crm.group_team                   r: ['|', ('team_id.company_id', '=', False), ('team_id.company_id', 'in', company_ids)]
   locale.group_multi_currency      -
+  purchasing.group_all             -
+  purchasing.group_manager         -
+  purchasing.group_own             -
+  purchasing.group_team            -
   sales.group_all                  -
   sales.group_manager              -
   sales.group_own                  -
@@ -1138,6 +1572,8 @@ crm.capture_entry
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
+  approvals.group_app              -
+  approvals.group_manager          -
   base.group_admin                 r: [('deal_id.company_id', 'in', company_ids), '|', ('deal_id.team_id.member_ids.user_id', '=', uid), ('deal_id.team_id.leader_id', '=', uid)] | [('deal_id.company_id', 'in', company_ids), ('deal_id.user_id', '=', uid)] | [('deal_id.company_id', 'in', company_ids)]
   base.group_public                -
   base.group_script                -
@@ -1152,6 +1588,10 @@ crm.capture_entry
   crm.group_own                    r: [('deal_id.company_id', 'in', company_ids), ('deal_id.user_id', '=', uid)]
   crm.group_team                   r: [('deal_id.company_id', 'in', company_ids), '|', ('deal_id.team_id.member_ids.user_id', '=', uid), ('deal_id.team_id.leader_id', '=', uid)] | [('deal_id.company_id', 'in', company_ids), ('deal_id.user_id', '=', uid)]
   locale.group_multi_currency      -
+  purchasing.group_all             -
+  purchasing.group_manager         -
+  purchasing.group_own             -
+  purchasing.group_team            -
   sales.group_all                  -
   sales.group_manager              -
   sales.group_own                  -
@@ -1161,6 +1601,8 @@ crm.capture_field
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
+  approvals.group_app              -
+  approvals.group_manager          -
   base.group_admin                 crud
   base.group_public                -
   base.group_script                -
@@ -1175,6 +1617,10 @@ crm.capture_field
   crm.group_own                    r
   crm.group_team                   r
   locale.group_multi_currency      -
+  purchasing.group_all             -
+  purchasing.group_manager         -
+  purchasing.group_own             -
+  purchasing.group_team            -
   sales.group_all                  -
   sales.group_manager              -
   sales.group_own                  -
@@ -1184,6 +1630,8 @@ crm.capture_form
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
+  approvals.group_app              -
+  approvals.group_manager          -
   base.group_admin                 crud: ['|', ('pipeline_id.company_id', '=', False), ('pipeline_id.company_id', 'in', company_ids)]
   base.group_public                -
   base.group_script                -
@@ -1198,6 +1646,10 @@ crm.capture_form
   crm.group_own                    r: ['|', ('pipeline_id.company_id', '=', False), ('pipeline_id.company_id', 'in', company_ids)]
   crm.group_team                   r: ['|', ('pipeline_id.company_id', '=', False), ('pipeline_id.company_id', 'in', company_ids)]
   locale.group_multi_currency      -
+  purchasing.group_all             -
+  purchasing.group_manager         -
+  purchasing.group_own             -
+  purchasing.group_team            -
   sales.group_all                  -
   sales.group_manager              -
   sales.group_own                  -
@@ -1207,6 +1659,8 @@ crm.close_reason
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
+  approvals.group_app              -
+  approvals.group_manager          -
   base.group_admin                 crud
   base.group_public                -
   base.group_script                -
@@ -1221,6 +1675,10 @@ crm.close_reason
   crm.group_own                    r
   crm.group_team                   r
   locale.group_multi_currency      -
+  purchasing.group_all             -
+  purchasing.group_manager         -
+  purchasing.group_own             -
+  purchasing.group_team            -
   sales.group_all                  -
   sales.group_manager              -
   sales.group_own                  -
@@ -1231,6 +1689,8 @@ crm.deal
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
+  approvals.group_app              -
+  approvals.group_manager          -
   base.group_admin                 cru: [('company_id', 'in', company_ids), '|', ('team_id.member_ids.user_id', '=', uid), ('team_id.leader_id', '=', uid)] | [('company_id', 'in', company_ids), ('user_id', '=', uid)] | [('company_id', 'in', company_ids)], d: [('company_id', 'in', company_ids)]
   base.group_public                -
   base.group_script                -
@@ -1245,6 +1705,10 @@ crm.deal
   crm.group_own                    cru: [('company_id', 'in', company_ids), ('user_id', '=', uid)]
   crm.group_team                   cru: [('company_id', 'in', company_ids), '|', ('team_id.member_ids.user_id', '=', uid), ('team_id.leader_id', '=', uid)] | [('company_id', 'in', company_ids), ('user_id', '=', uid)]
   locale.group_multi_currency      -
+  purchasing.group_all             -
+  purchasing.group_manager         -
+  purchasing.group_own             -
+  purchasing.group_team            -
   sales.group_all                  -
   sales.group_manager              -
   sales.group_own                  -
@@ -1255,6 +1719,8 @@ crm.deal.close
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
+  approvals.group_app              -
+  approvals.group_manager          -
   base.group_admin                 crud: [('create_uid', '=', uid)]
   base.group_public                -
   base.group_script                -
@@ -1269,6 +1735,10 @@ crm.deal.close
   crm.group_own                    crud: [('create_uid', '=', uid)]
   crm.group_team                   crud: [('create_uid', '=', uid)]
   locale.group_multi_currency      -
+  purchasing.group_all             -
+  purchasing.group_manager         -
+  purchasing.group_own             -
+  purchasing.group_team            -
   sales.group_all                  -
   sales.group_manager              -
   sales.group_own                  -
@@ -1278,6 +1748,8 @@ crm.deal.label
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
+  approvals.group_app              -
+  approvals.group_manager          -
   base.group_admin                 crud
   base.group_public                -
   base.group_script                -
@@ -1292,6 +1764,10 @@ crm.deal.label
   crm.group_own                    cr
   crm.group_team                   cr
   locale.group_multi_currency      -
+  purchasing.group_all             -
+  purchasing.group_manager         -
+  purchasing.group_own             -
+  purchasing.group_team            -
   sales.group_all                  -
   sales.group_manager              -
   sales.group_own                  -
@@ -1302,6 +1778,8 @@ crm.deal.log
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
+  approvals.group_app              -
+  approvals.group_manager          -
   base.group_admin                 crud: [('create_uid', '=', uid)]
   base.group_public                -
   base.group_script                -
@@ -1316,6 +1794,10 @@ crm.deal.log
   crm.group_own                    crud: [('create_uid', '=', uid)]
   crm.group_team                   crud: [('create_uid', '=', uid)]
   locale.group_multi_currency      -
+  purchasing.group_all             -
+  purchasing.group_manager         -
+  purchasing.group_own             -
+  purchasing.group_team            -
   sales.group_all                  -
   sales.group_manager              -
   sales.group_own                  -
@@ -1325,6 +1807,8 @@ crm.deal.stage_change
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
+  approvals.group_app              -
+  approvals.group_manager          -
   base.group_admin                 r: [('deal_id.company_id', 'in', company_ids), '|', ('deal_id.team_id.member_ids.user_id', '=', uid), ('deal_id.team_id.leader_id', '=', uid)] | [('deal_id.company_id', 'in', company_ids), ('deal_id.user_id', '=', uid)] | [('deal_id.company_id', 'in', company_ids)]
   base.group_public                -
   base.group_script                -
@@ -1339,6 +1823,10 @@ crm.deal.stage_change
   crm.group_own                    r: [('deal_id.company_id', 'in', company_ids), ('deal_id.user_id', '=', uid)]
   crm.group_team                   r: [('deal_id.company_id', 'in', company_ids), '|', ('deal_id.team_id.member_ids.user_id', '=', uid), ('deal_id.team_id.leader_id', '=', uid)] | [('deal_id.company_id', 'in', company_ids), ('deal_id.user_id', '=', uid)]
   locale.group_multi_currency      -
+  purchasing.group_all             -
+  purchasing.group_manager         -
+  purchasing.group_own             -
+  purchasing.group_team            -
   sales.group_all                  -
   sales.group_manager              -
   sales.group_own                  -
@@ -1348,6 +1836,8 @@ crm.forecast
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
+  approvals.group_app              -
+  approvals.group_manager          -
   base.group_admin                 r: [('company_id', 'in', company_ids), '|', ('team_id.member_ids.user_id', '=', uid), ('team_id.leader_id', '=', uid)] | [('company_id', 'in', company_ids), ('user_id', '=', uid)] | [('company_id', 'in', company_ids)]
   base.group_public                -
   base.group_script                -
@@ -1362,6 +1852,10 @@ crm.forecast
   crm.group_own                    r: [('company_id', 'in', company_ids), ('user_id', '=', uid)]
   crm.group_team                   r: [('company_id', 'in', company_ids), '|', ('team_id.member_ids.user_id', '=', uid), ('team_id.leader_id', '=', uid)] | [('company_id', 'in', company_ids), ('user_id', '=', uid)]
   locale.group_multi_currency      -
+  purchasing.group_all             -
+  purchasing.group_manager         -
+  purchasing.group_own             -
+  purchasing.group_team            -
   sales.group_all                  -
   sales.group_manager              -
   sales.group_own                  -
@@ -1371,6 +1865,8 @@ crm.forecast_snapshot
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
+  approvals.group_app              -
+  approvals.group_manager          -
   base.group_admin                 r: [('company_id', 'in', company_ids), '|', ('team_id.member_ids.user_id', '=', uid), ('team_id.leader_id', '=', uid)] | [('company_id', 'in', company_ids), ('user_id', '=', uid)] | [('company_id', 'in', company_ids)]
   base.group_public                -
   base.group_script                -
@@ -1385,6 +1881,10 @@ crm.forecast_snapshot
   crm.group_own                    r: [('company_id', 'in', company_ids), ('user_id', '=', uid)]
   crm.group_team                   r: [('company_id', 'in', company_ids), '|', ('team_id.member_ids.user_id', '=', uid), ('team_id.leader_id', '=', uid)] | [('company_id', 'in', company_ids), ('user_id', '=', uid)]
   locale.group_multi_currency      -
+  purchasing.group_all             -
+  purchasing.group_manager         -
+  purchasing.group_own             -
+  purchasing.group_team            -
   sales.group_all                  -
   sales.group_manager              -
   sales.group_own                  -
@@ -1394,6 +1894,8 @@ crm.funnel
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
+  approvals.group_app              -
+  approvals.group_manager          -
   base.group_admin                 r: [('company_id', 'in', company_ids), '|', ('team_id.member_ids.user_id', '=', uid), ('team_id.leader_id', '=', uid)] | [('company_id', 'in', company_ids), ('user_id', '=', uid)] | [('company_id', 'in', company_ids)]
   base.group_public                -
   base.group_script                -
@@ -1408,6 +1910,10 @@ crm.funnel
   crm.group_own                    r: [('company_id', 'in', company_ids), ('user_id', '=', uid)]
   crm.group_team                   r: [('company_id', 'in', company_ids), '|', ('team_id.member_ids.user_id', '=', uid), ('team_id.leader_id', '=', uid)] | [('company_id', 'in', company_ids), ('user_id', '=', uid)]
   locale.group_multi_currency      -
+  purchasing.group_all             -
+  purchasing.group_manager         -
+  purchasing.group_own             -
+  purchasing.group_team            -
   sales.group_all                  -
   sales.group_manager              -
   sales.group_own                  -
@@ -1417,6 +1923,8 @@ crm.label_win_rate
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
+  approvals.group_app              -
+  approvals.group_manager          -
   base.group_admin                 r: [('company_id', 'in', company_ids), '|', ('team_id.member_ids.user_id', '=', uid), ('team_id.leader_id', '=', uid)] | [('company_id', 'in', company_ids), ('user_id', '=', uid)] | [('company_id', 'in', company_ids)]
   base.group_public                -
   base.group_script                -
@@ -1431,6 +1939,10 @@ crm.label_win_rate
   crm.group_own                    r: [('company_id', 'in', company_ids), ('user_id', '=', uid)]
   crm.group_team                   r: [('company_id', 'in', company_ids), '|', ('team_id.member_ids.user_id', '=', uid), ('team_id.leader_id', '=', uid)] | [('company_id', 'in', company_ids), ('user_id', '=', uid)]
   locale.group_multi_currency      -
+  purchasing.group_all             -
+  purchasing.group_manager         -
+  purchasing.group_own             -
+  purchasing.group_team            -
   sales.group_all                  -
   sales.group_manager              -
   sales.group_own                  -
@@ -1440,6 +1952,8 @@ crm.pipeline
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
+  approvals.group_app              -
+  approvals.group_manager          -
   base.group_admin                 crud: ['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]
   base.group_public                -
   base.group_script                -
@@ -1454,6 +1968,10 @@ crm.pipeline
   crm.group_own                    r: ['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]
   crm.group_team                   r: ['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]
   locale.group_multi_currency      -
+  purchasing.group_all             -
+  purchasing.group_manager         -
+  purchasing.group_own             -
+  purchasing.group_team            -
   sales.group_all                  -
   sales.group_manager              -
   sales.group_own                  -
@@ -1464,6 +1982,8 @@ crm.pipeline.stage
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
+  approvals.group_app              -
+  approvals.group_manager          -
   base.group_admin                 crud: ['|', ('pipeline_id.company_id', '=', False), ('pipeline_id.company_id', 'in', company_ids)]
   base.group_public                -
   base.group_script                -
@@ -1478,6 +1998,10 @@ crm.pipeline.stage
   crm.group_own                    r: ['|', ('pipeline_id.company_id', '=', False), ('pipeline_id.company_id', 'in', company_ids)]
   crm.group_team                   r: ['|', ('pipeline_id.company_id', '=', False), ('pipeline_id.company_id', 'in', company_ids)]
   locale.group_multi_currency      -
+  purchasing.group_all             -
+  purchasing.group_manager         -
+  purchasing.group_own             -
+  purchasing.group_team            -
   sales.group_all                  -
   sales.group_manager              -
   sales.group_own                  -
@@ -1488,6 +2012,8 @@ crm.score_model
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
+  approvals.group_app              -
+  approvals.group_manager          -
   base.group_admin                 r: ['|', ('pipeline_id.company_id', '=', False), ('pipeline_id.company_id', 'in', company_ids)]
   base.group_public                -
   base.group_script                -
@@ -1502,6 +2028,10 @@ crm.score_model
   crm.group_own                    r: ['|', ('pipeline_id.company_id', '=', False), ('pipeline_id.company_id', 'in', company_ids)]
   crm.group_team                   r: ['|', ('pipeline_id.company_id', '=', False), ('pipeline_id.company_id', 'in', company_ids)]
   locale.group_multi_currency      -
+  purchasing.group_all             -
+  purchasing.group_manager         -
+  purchasing.group_own             -
+  purchasing.group_team            -
   sales.group_all                  -
   sales.group_manager              -
   sales.group_own                  -
@@ -1511,6 +2041,8 @@ crm.score_rule
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
+  approvals.group_app              -
+  approvals.group_manager          -
   base.group_admin                 crud
   base.group_public                -
   base.group_script                -
@@ -1525,6 +2057,10 @@ crm.score_rule
   crm.group_own                    r
   crm.group_team                   r
   locale.group_multi_currency      -
+  purchasing.group_all             -
+  purchasing.group_manager         -
+  purchasing.group_own             -
+  purchasing.group_team            -
   sales.group_all                  -
   sales.group_manager              -
   sales.group_own                  -
@@ -1534,6 +2070,8 @@ crm.stage_time
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
+  approvals.group_app              -
+  approvals.group_manager          -
   base.group_admin                 r: [('company_id', 'in', company_ids), '|', ('team_id.member_ids.user_id', '=', uid), ('team_id.leader_id', '=', uid)] | [('company_id', 'in', company_ids), ('user_id', '=', uid)] | [('company_id', 'in', company_ids)]
   base.group_public                -
   base.group_script                -
@@ -1548,6 +2086,10 @@ crm.stage_time
   crm.group_own                    r: [('company_id', 'in', company_ids), ('user_id', '=', uid)]
   crm.group_team                   r: [('company_id', 'in', company_ids), '|', ('team_id.member_ids.user_id', '=', uid), ('team_id.leader_id', '=', uid)] | [('company_id', 'in', company_ids), ('user_id', '=', uid)]
   locale.group_multi_currency      -
+  purchasing.group_all             -
+  purchasing.group_manager         -
+  purchasing.group_own             -
+  purchasing.group_team            -
   sales.group_all                  -
   sales.group_manager              -
   sales.group_own                  -
@@ -1557,6 +2099,8 @@ crm.target
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
+  approvals.group_app              -
+  approvals.group_manager          -
   base.group_admin                 cud: [('company_id', 'in', company_ids)], r: [('company_id', 'in', company_ids), '|', ('team_id.member_ids.user_id', '=', uid), ('team_id.leader_id', '=', uid)] | [('company_id', 'in', company_ids), ('user_id', '=', uid)] | [('company_id', 'in', company_ids)]
   base.group_public                -
   base.group_script                -
@@ -1571,6 +2115,10 @@ crm.target
   crm.group_own                    r: [('company_id', 'in', company_ids), ('user_id', '=', uid)]
   crm.group_team                   r: [('company_id', 'in', company_ids), '|', ('team_id.member_ids.user_id', '=', uid), ('team_id.leader_id', '=', uid)] | [('company_id', 'in', company_ids), ('user_id', '=', uid)]
   locale.group_multi_currency      -
+  purchasing.group_all             -
+  purchasing.group_manager         -
+  purchasing.group_own             -
+  purchasing.group_team            -
   sales.group_all                  -
   sales.group_manager              -
   sales.group_own                  -
@@ -1581,6 +2129,8 @@ crm.target.month
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
+  approvals.group_app              -
+  approvals.group_manager          -
   base.group_admin                 r: [('company_id', 'in', company_ids), '|', ('team_id.member_ids.user_id', '=', uid), ('team_id.leader_id', '=', uid)] | [('company_id', 'in', company_ids), ('user_id', '=', uid)] | [('company_id', 'in', company_ids)]
   base.group_public                -
   base.group_script                -
@@ -1595,6 +2145,10 @@ crm.target.month
   crm.group_own                    r: [('company_id', 'in', company_ids), ('user_id', '=', uid)]
   crm.group_team                   r: [('company_id', 'in', company_ids), '|', ('team_id.member_ids.user_id', '=', uid), ('team_id.leader_id', '=', uid)] | [('company_id', 'in', company_ids), ('user_id', '=', uid)]
   locale.group_multi_currency      -
+  purchasing.group_all             -
+  purchasing.group_manager         -
+  purchasing.group_own             -
+  purchasing.group_team            -
   sales.group_all                  -
   sales.group_manager              -
   sales.group_own                  -
@@ -1605,6 +2159,8 @@ crm.win_rate
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
+  approvals.group_app              -
+  approvals.group_manager          -
   base.group_admin                 r: [('company_id', 'in', company_ids), '|', ('team_id.member_ids.user_id', '=', uid), ('team_id.leader_id', '=', uid)] | [('company_id', 'in', company_ids), ('user_id', '=', uid)] | [('company_id', 'in', company_ids)]
   base.group_public                -
   base.group_script                -
@@ -1619,6 +2175,10 @@ crm.win_rate
   crm.group_own                    r: [('company_id', 'in', company_ids), ('user_id', '=', uid)]
   crm.group_team                   r: [('company_id', 'in', company_ids), '|', ('team_id.member_ids.user_id', '=', uid), ('team_id.leader_id', '=', uid)] | [('company_id', 'in', company_ids), ('user_id', '=', uid)]
   locale.group_multi_currency      -
+  purchasing.group_all             -
+  purchasing.group_manager         -
+  purchasing.group_own             -
+  purchasing.group_team            -
   sales.group_all                  -
   sales.group_manager              -
   sales.group_own                  -
@@ -1628,6 +2188,8 @@ discuss.call
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
+  approvals.group_app              -
+  approvals.group_manager          r: [('room_id.member_ids.user_id', '=', uid)]
   base.group_admin                 r: [('room_id.member_ids.user_id', '=', uid)]
   base.group_public                -
   base.group_script                r: [('room_id.member_ids.user_id', '=', uid)]
@@ -1642,6 +2204,10 @@ discuss.call
   crm.group_own                    r: [('room_id.member_ids.user_id', '=', uid)]
   crm.group_team                   r: [('room_id.member_ids.user_id', '=', uid)]
   locale.group_multi_currency      -
+  purchasing.group_all             r: [('room_id.member_ids.user_id', '=', uid)]
+  purchasing.group_manager         r: [('room_id.member_ids.user_id', '=', uid)]
+  purchasing.group_own             r: [('room_id.member_ids.user_id', '=', uid)]
+  purchasing.group_team            r: [('room_id.member_ids.user_id', '=', uid)]
   sales.group_all                  r: [('room_id.member_ids.user_id', '=', uid)]
   sales.group_manager              r: [('room_id.member_ids.user_id', '=', uid)]
   sales.group_own                  r: [('room_id.member_ids.user_id', '=', uid)]
@@ -1651,6 +2217,8 @@ discuss.call.person
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
+  approvals.group_app              -
+  approvals.group_manager          r: [('call_id.room_id.member_ids.user_id', '=', uid)]
   base.group_admin                 r: [('call_id.room_id.member_ids.user_id', '=', uid)]
   base.group_public                -
   base.group_script                r: [('call_id.room_id.member_ids.user_id', '=', uid)]
@@ -1665,6 +2233,10 @@ discuss.call.person
   crm.group_own                    r: [('call_id.room_id.member_ids.user_id', '=', uid)]
   crm.group_team                   r: [('call_id.room_id.member_ids.user_id', '=', uid)]
   locale.group_multi_currency      -
+  purchasing.group_all             r: [('call_id.room_id.member_ids.user_id', '=', uid)]
+  purchasing.group_manager         r: [('call_id.room_id.member_ids.user_id', '=', uid)]
+  purchasing.group_own             r: [('call_id.room_id.member_ids.user_id', '=', uid)]
+  purchasing.group_team            r: [('call_id.room_id.member_ids.user_id', '=', uid)]
   sales.group_all                  r: [('call_id.room_id.member_ids.user_id', '=', uid)]
   sales.group_manager              r: [('call_id.room_id.member_ids.user_id', '=', uid)]
   sales.group_own                  r: [('call_id.room_id.member_ids.user_id', '=', uid)]
@@ -1675,6 +2247,8 @@ discuss.member
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
+  approvals.group_app              -
+  approvals.group_manager          r: [('room_id.member_ids.user_id', '=', uid)]
   base.group_admin                 r: [('room_id.member_ids.user_id', '=', uid)]
   base.group_public                -
   base.group_script                r: [('room_id.member_ids.user_id', '=', uid)]
@@ -1689,6 +2263,10 @@ discuss.member
   crm.group_own                    r: [('room_id.member_ids.user_id', '=', uid)]
   crm.group_team                   r: [('room_id.member_ids.user_id', '=', uid)]
   locale.group_multi_currency      -
+  purchasing.group_all             r: [('room_id.member_ids.user_id', '=', uid)]
+  purchasing.group_manager         r: [('room_id.member_ids.user_id', '=', uid)]
+  purchasing.group_own             r: [('room_id.member_ids.user_id', '=', uid)]
+  purchasing.group_team            r: [('room_id.member_ids.user_id', '=', uid)]
   sales.group_all                  r: [('room_id.member_ids.user_id', '=', uid)]
   sales.group_manager              r: [('room_id.member_ids.user_id', '=', uid)]
   sales.group_own                  r: [('room_id.member_ids.user_id', '=', uid)]
@@ -1698,6 +2276,8 @@ discuss.message
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
+  approvals.group_app              -
+  approvals.group_manager          r: [('room_id.member_ids.user_id', '=', uid)]
   base.group_admin                 r: [('room_id.member_ids.user_id', '=', uid)]
   base.group_public                -
   base.group_script                r: [('room_id.member_ids.user_id', '=', uid)]
@@ -1712,6 +2292,10 @@ discuss.message
   crm.group_own                    r: [('room_id.member_ids.user_id', '=', uid)]
   crm.group_team                   r: [('room_id.member_ids.user_id', '=', uid)]
   locale.group_multi_currency      -
+  purchasing.group_all             r: [('room_id.member_ids.user_id', '=', uid)]
+  purchasing.group_manager         r: [('room_id.member_ids.user_id', '=', uid)]
+  purchasing.group_own             r: [('room_id.member_ids.user_id', '=', uid)]
+  purchasing.group_team            r: [('room_id.member_ids.user_id', '=', uid)]
   sales.group_all                  r: [('room_id.member_ids.user_id', '=', uid)]
   sales.group_manager              r: [('room_id.member_ids.user_id', '=', uid)]
   sales.group_own                  r: [('room_id.member_ids.user_id', '=', uid)]
@@ -1721,6 +2305,8 @@ discuss.reaction
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
+  approvals.group_app              -
+  approvals.group_manager          r: [('message_id.room_id.member_ids.user_id', '=', uid)]
   base.group_admin                 r: [('message_id.room_id.member_ids.user_id', '=', uid)]
   base.group_public                -
   base.group_script                r: [('message_id.room_id.member_ids.user_id', '=', uid)]
@@ -1735,6 +2321,10 @@ discuss.reaction
   crm.group_own                    r: [('message_id.room_id.member_ids.user_id', '=', uid)]
   crm.group_team                   r: [('message_id.room_id.member_ids.user_id', '=', uid)]
   locale.group_multi_currency      -
+  purchasing.group_all             r: [('message_id.room_id.member_ids.user_id', '=', uid)]
+  purchasing.group_manager         r: [('message_id.room_id.member_ids.user_id', '=', uid)]
+  purchasing.group_own             r: [('message_id.room_id.member_ids.user_id', '=', uid)]
+  purchasing.group_team            r: [('message_id.room_id.member_ids.user_id', '=', uid)]
   sales.group_all                  r: [('message_id.room_id.member_ids.user_id', '=', uid)]
   sales.group_manager              r: [('message_id.room_id.member_ids.user_id', '=', uid)]
   sales.group_own                  r: [('message_id.room_id.member_ids.user_id', '=', uid)]
@@ -1744,6 +2334,8 @@ discuss.reference
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
+  approvals.group_app              -
+  approvals.group_manager          r: [('message_id.room_id.member_ids.user_id', '=', uid)]
   base.group_admin                 r: [('message_id.room_id.member_ids.user_id', '=', uid)]
   base.group_public                -
   base.group_script                r: [('message_id.room_id.member_ids.user_id', '=', uid)]
@@ -1758,6 +2350,10 @@ discuss.reference
   crm.group_own                    r: [('message_id.room_id.member_ids.user_id', '=', uid)]
   crm.group_team                   r: [('message_id.room_id.member_ids.user_id', '=', uid)]
   locale.group_multi_currency      -
+  purchasing.group_all             r: [('message_id.room_id.member_ids.user_id', '=', uid)]
+  purchasing.group_manager         r: [('message_id.room_id.member_ids.user_id', '=', uid)]
+  purchasing.group_own             r: [('message_id.room_id.member_ids.user_id', '=', uid)]
+  purchasing.group_team            r: [('message_id.room_id.member_ids.user_id', '=', uid)]
   sales.group_all                  r: [('message_id.room_id.member_ids.user_id', '=', uid)]
   sales.group_manager              r: [('message_id.room_id.member_ids.user_id', '=', uid)]
   sales.group_own                  r: [('message_id.room_id.member_ids.user_id', '=', uid)]
@@ -1767,6 +2363,8 @@ discuss.room
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
+  approvals.group_app              -
+  approvals.group_manager          r: ['|', ('member_ids.user_id', '=', uid), '&', ('kind', '=', 'open'), '&', '|', ('company_id', '=', False), ('company_id', 'in', company_ids), '|', ('group_ids', '=', False), ('group_ids', 'in', group_ids)]
   base.group_admin                 r: ['|', ('member_ids.user_id', '=', uid), '&', ('kind', '=', 'open'), '&', '|', ('company_id', '=', False), ('company_id', 'in', company_ids), '|', ('group_ids', '=', False), ('group_ids', 'in', group_ids)]
   base.group_public                -
   base.group_script                r: ['|', ('member_ids.user_id', '=', uid), '&', ('kind', '=', 'open'), '&', '|', ('company_id', '=', False), ('company_id', 'in', company_ids), '|', ('group_ids', '=', False), ('group_ids', 'in', group_ids)]
@@ -1781,6 +2379,10 @@ discuss.room
   crm.group_own                    r: ['|', ('member_ids.user_id', '=', uid), '&', ('kind', '=', 'open'), '&', '|', ('company_id', '=', False), ('company_id', 'in', company_ids), '|', ('group_ids', '=', False), ('group_ids', 'in', group_ids)]
   crm.group_team                   r: ['|', ('member_ids.user_id', '=', uid), '&', ('kind', '=', 'open'), '&', '|', ('company_id', '=', False), ('company_id', 'in', company_ids), '|', ('group_ids', '=', False), ('group_ids', 'in', group_ids)]
   locale.group_multi_currency      -
+  purchasing.group_all             r: ['|', ('member_ids.user_id', '=', uid), '&', ('kind', '=', 'open'), '&', '|', ('company_id', '=', False), ('company_id', 'in', company_ids), '|', ('group_ids', '=', False), ('group_ids', 'in', group_ids)]
+  purchasing.group_manager         r: ['|', ('member_ids.user_id', '=', uid), '&', ('kind', '=', 'open'), '&', '|', ('company_id', '=', False), ('company_id', 'in', company_ids), '|', ('group_ids', '=', False), ('group_ids', 'in', group_ids)]
+  purchasing.group_own             r: ['|', ('member_ids.user_id', '=', uid), '&', ('kind', '=', 'open'), '&', '|', ('company_id', '=', False), ('company_id', 'in', company_ids), '|', ('group_ids', '=', False), ('group_ids', 'in', group_ids)]
+  purchasing.group_team            r: ['|', ('member_ids.user_id', '=', uid), '&', ('kind', '=', 'open'), '&', '|', ('company_id', '=', False), ('company_id', 'in', company_ids), '|', ('group_ids', '=', False), ('group_ids', 'in', group_ids)]
   sales.group_all                  r: ['|', ('member_ids.user_id', '=', uid), '&', ('kind', '=', 'open'), '&', '|', ('company_id', '=', False), ('company_id', 'in', company_ids), '|', ('group_ids', '=', False), ('group_ids', 'in', group_ids)]
   sales.group_manager              r: ['|', ('member_ids.user_id', '=', uid), '&', ('kind', '=', 'open'), '&', '|', ('company_id', '=', False), ('company_id', 'in', company_ids), '|', ('group_ids', '=', False), ('group_ids', 'in', group_ids)]
   sales.group_own                  r: ['|', ('member_ids.user_id', '=', uid), '&', ('kind', '=', 'open'), '&', '|', ('company_id', '=', False), ('company_id', 'in', company_ids), '|', ('group_ids', '=', False), ('group_ids', 'in', group_ids)]
@@ -1790,6 +2392,8 @@ locale.country
   (no group)                       r
   ai.group_manager                 r
   ai.group_user                    r
+  approvals.group_app              r
+  approvals.group_manager          r
   base.group_admin                 crud
   base.group_public                r
   base.group_script                r
@@ -1804,6 +2408,10 @@ locale.country
   crm.group_own                    r
   crm.group_team                   r
   locale.group_multi_currency      r
+  purchasing.group_all             r
+  purchasing.group_manager         r
+  purchasing.group_own             r
+  purchasing.group_team            r
   sales.group_all                  r
   sales.group_manager              r
   sales.group_own                  r
@@ -1813,6 +2421,8 @@ locale.country.state
   (no group)                       r
   ai.group_manager                 r
   ai.group_user                    r
+  approvals.group_app              r
+  approvals.group_manager          r
   base.group_admin                 crud
   base.group_public                r
   base.group_script                r
@@ -1827,6 +2437,10 @@ locale.country.state
   crm.group_own                    r
   crm.group_team                   r
   locale.group_multi_currency      r
+  purchasing.group_all             r
+  purchasing.group_manager         r
+  purchasing.group_own             r
+  purchasing.group_team            r
   sales.group_all                  r
   sales.group_manager              r
   sales.group_own                  r
@@ -1836,6 +2450,8 @@ locale.currency
   (no group)                       r
   ai.group_manager                 r
   ai.group_user                    r
+  approvals.group_app              r
+  approvals.group_manager          r
   base.group_admin                 crud
   base.group_public                r
   base.group_script                r
@@ -1850,6 +2466,10 @@ locale.currency
   crm.group_own                    r
   crm.group_team                   r
   locale.group_multi_currency      r
+  purchasing.group_all             r
+  purchasing.group_manager         r
+  purchasing.group_own             r
+  purchasing.group_team            r
   sales.group_all                  r
   sales.group_manager              r
   sales.group_own                  r
@@ -1859,6 +2479,8 @@ locale.currency.rate
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
+  approvals.group_app              -
+  approvals.group_manager          r
   base.group_admin                 crud
   base.group_public                -
   base.group_script                r
@@ -1873,6 +2495,10 @@ locale.currency.rate
   crm.group_own                    r
   crm.group_team                   r
   locale.group_multi_currency      -
+  purchasing.group_all             r
+  purchasing.group_manager         r
+  purchasing.group_own             r
+  purchasing.group_team            r
   sales.group_all                  r
   sales.group_manager              r
   sales.group_own                  r
@@ -1882,6 +2508,8 @@ mail.activity
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
+  approvals.group_app              -
+  approvals.group_manager          crud: ['|', ('user_id', '=', uid), ('create_uid', '=', uid)]
   base.group_admin                 crud
   base.group_public                -
   base.group_script                crud: ['|', ('user_id', '=', uid), ('create_uid', '=', uid)]
@@ -1896,6 +2524,10 @@ mail.activity
   crm.group_own                    crud: ['|', ('user_id', '=', uid), ('create_uid', '=', uid)]
   crm.group_team                   crud: ['|', ('user_id', '=', uid), ('create_uid', '=', uid)]
   locale.group_multi_currency      -
+  purchasing.group_all             crud: ['|', ('user_id', '=', uid), ('create_uid', '=', uid)]
+  purchasing.group_manager         crud: ['|', ('user_id', '=', uid), ('create_uid', '=', uid)]
+  purchasing.group_own             crud: ['|', ('user_id', '=', uid), ('create_uid', '=', uid)]
+  purchasing.group_team            crud: ['|', ('user_id', '=', uid), ('create_uid', '=', uid)]
   sales.group_all                  crud: ['|', ('user_id', '=', uid), ('create_uid', '=', uid)]
   sales.group_manager              crud: ['|', ('user_id', '=', uid), ('create_uid', '=', uid)]
   sales.group_own                  crud: ['|', ('user_id', '=', uid), ('create_uid', '=', uid)]
@@ -1906,6 +2538,8 @@ mail.activity.kind
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
+  approvals.group_app              -
+  approvals.group_manager          r
   base.group_admin                 crud
   base.group_public                -
   base.group_script                r
@@ -1920,6 +2554,10 @@ mail.activity.kind
   crm.group_own                    r
   crm.group_team                   r
   locale.group_multi_currency      -
+  purchasing.group_all             r
+  purchasing.group_manager         r
+  purchasing.group_own             r
+  purchasing.group_team            r
   sales.group_all                  r
   sales.group_manager              r
   sales.group_own                  r
@@ -1929,6 +2567,8 @@ mail.cadence
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
+  approvals.group_app              -
+  approvals.group_manager          r
   base.group_admin                 crud
   base.group_public                -
   base.group_script                r
@@ -1943,6 +2583,10 @@ mail.cadence
   crm.group_own                    r
   crm.group_team                   r
   locale.group_multi_currency      -
+  purchasing.group_all             r
+  purchasing.group_manager         r
+  purchasing.group_own             r
+  purchasing.group_team            r
   sales.group_all                  r
   sales.group_manager              r
   sales.group_own                  r
@@ -1952,6 +2596,8 @@ mail.cadence.step
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
+  approvals.group_app              -
+  approvals.group_manager          r
   base.group_admin                 crud
   base.group_public                -
   base.group_script                r
@@ -1966,6 +2612,10 @@ mail.cadence.step
   crm.group_own                    r
   crm.group_team                   r
   locale.group_multi_currency      -
+  purchasing.group_all             r
+  purchasing.group_manager         r
+  purchasing.group_own             r
+  purchasing.group_team            r
   sales.group_all                  r
   sales.group_manager              r
   sales.group_own                  r
@@ -1975,6 +2625,8 @@ mail.device
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
+  approvals.group_app              -
+  approvals.group_manager          rd: [('user_id', '=', uid)]
   base.group_admin                 rd
   base.group_public                -
   base.group_script                rd: [('user_id', '=', uid)]
@@ -1989,6 +2641,10 @@ mail.device
   crm.group_own                    rd: [('user_id', '=', uid)]
   crm.group_team                   rd: [('user_id', '=', uid)]
   locale.group_multi_currency      -
+  purchasing.group_all             rd: [('user_id', '=', uid)]
+  purchasing.group_manager         rd: [('user_id', '=', uid)]
+  purchasing.group_own             rd: [('user_id', '=', uid)]
+  purchasing.group_team            rd: [('user_id', '=', uid)]
   sales.group_all                  rd: [('user_id', '=', uid)]
   sales.group_manager              rd: [('user_id', '=', uid)]
   sales.group_own                  rd: [('user_id', '=', uid)]
@@ -1999,6 +2655,8 @@ mail.follower
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
+  approvals.group_app              -
+  approvals.group_manager          -
   base.group_admin                 crud
   base.group_public                -
   base.group_script                -
@@ -2013,6 +2671,10 @@ mail.follower
   crm.group_own                    -
   crm.group_team                   -
   locale.group_multi_currency      -
+  purchasing.group_all             -
+  purchasing.group_manager         -
+  purchasing.group_own             -
+  purchasing.group_team            -
   sales.group_all                  -
   sales.group_manager              -
   sales.group_own                  -
@@ -2022,6 +2684,8 @@ mail.inbox
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
+  approvals.group_app              -
+  approvals.group_manager          r: [('user_id', '=', uid)]
   base.group_admin                 crud
   base.group_public                -
   base.group_script                r: [('user_id', '=', uid)]
@@ -2036,6 +2700,10 @@ mail.inbox
   crm.group_own                    r: [('user_id', '=', uid)]
   crm.group_team                   r: [('user_id', '=', uid)]
   locale.group_multi_currency      -
+  purchasing.group_all             r: [('user_id', '=', uid)]
+  purchasing.group_manager         r: [('user_id', '=', uid)]
+  purchasing.group_own             r: [('user_id', '=', uid)]
+  purchasing.group_team            r: [('user_id', '=', uid)]
   sales.group_all                  r: [('user_id', '=', uid)]
   sales.group_manager              r: [('user_id', '=', uid)]
   sales.group_own                  r: [('user_id', '=', uid)]
@@ -2045,6 +2713,8 @@ mail.link
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
+  approvals.group_app              -
+  approvals.group_manager          r: [('create_uid', '=', uid)]
   base.group_admin                 r
   base.group_public                -
   base.group_script                r: [('create_uid', '=', uid)]
@@ -2059,6 +2729,10 @@ mail.link
   crm.group_own                    r: [('create_uid', '=', uid)]
   crm.group_team                   r: [('create_uid', '=', uid)]
   locale.group_multi_currency      -
+  purchasing.group_all             r: [('create_uid', '=', uid)]
+  purchasing.group_manager         r: [('create_uid', '=', uid)]
+  purchasing.group_own             r: [('create_uid', '=', uid)]
+  purchasing.group_team            r: [('create_uid', '=', uid)]
   sales.group_all                  r: [('create_uid', '=', uid)] | [('res_model', '=', 'sales.order')]
   sales.group_manager              r: [('create_uid', '=', uid)] | [('res_model', '=', 'sales.order')]
   sales.group_own                  r: [('create_uid', '=', uid)]
@@ -2069,6 +2743,8 @@ mail.message
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
+  approvals.group_app              -
+  approvals.group_manager          r: [('author_id', '=', uid)]
   base.group_admin                 crud
   base.group_public                -
   base.group_script                r: [('author_id', '=', uid)]
@@ -2083,6 +2759,10 @@ mail.message
   crm.group_own                    r: [('author_id', '=', uid)]
   crm.group_team                   r: [('author_id', '=', uid)]
   locale.group_multi_currency      -
+  purchasing.group_all             r: [('author_id', '=', uid)]
+  purchasing.group_manager         r: [('author_id', '=', uid)]
+  purchasing.group_own             r: [('author_id', '=', uid)]
+  purchasing.group_team            r: [('author_id', '=', uid)]
   sales.group_all                  r: [('author_id', '=', uid)]
   sales.group_manager              r: [('author_id', '=', uid)]
   sales.group_own                  r: [('author_id', '=', uid)]
@@ -2092,6 +2772,8 @@ mail.message.change
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
+  approvals.group_app              -
+  approvals.group_manager          -
   base.group_admin                 crud
   base.group_public                -
   base.group_script                -
@@ -2106,6 +2788,10 @@ mail.message.change
   crm.group_own                    -
   crm.group_team                   -
   locale.group_multi_currency      -
+  purchasing.group_all             -
+  purchasing.group_manager         -
+  purchasing.group_own             -
+  purchasing.group_team            -
   sales.group_all                  -
   sales.group_manager              -
   sales.group_own                  -
@@ -2115,6 +2801,8 @@ mail.route
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
+  approvals.group_app              -
+  approvals.group_manager          r
   base.group_admin                 crud
   base.group_public                -
   base.group_script                r
@@ -2129,6 +2817,10 @@ mail.route
   crm.group_own                    r
   crm.group_team                   r
   locale.group_multi_currency      -
+  purchasing.group_all             r
+  purchasing.group_manager         r
+  purchasing.group_own             r
+  purchasing.group_team            r
   sales.group_all                  r
   sales.group_manager              r
   sales.group_own                  r
@@ -2138,6 +2830,8 @@ mail.template
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
+  approvals.group_app              -
+  approvals.group_manager          r
   base.group_admin                 crud
   base.group_public                -
   base.group_script                r
@@ -2152,6 +2846,10 @@ mail.template
   crm.group_own                    r
   crm.group_team                   r
   locale.group_multi_currency      -
+  purchasing.group_all             r
+  purchasing.group_manager         r
+  purchasing.group_own             r
+  purchasing.group_team            r
   sales.group_all                  r
   sales.group_manager              r
   sales.group_own                  r
@@ -2161,6 +2859,8 @@ org.company
   (no group)                       r
   ai.group_manager                 r
   ai.group_user                    r
+  approvals.group_app              r
+  approvals.group_manager          r
   base.group_admin                 crud
   base.group_public                r
   base.group_script                r
@@ -2175,6 +2875,10 @@ org.company
   crm.group_own                    r
   crm.group_team                   r
   locale.group_multi_currency      r
+  purchasing.group_all             r
+  purchasing.group_manager         r
+  purchasing.group_own             r
+  purchasing.group_team            r
   sales.group_all                  r
   sales.group_manager              r
   sales.group_own                  r
@@ -2185,6 +2889,8 @@ org.schedule
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
+  approvals.group_app              -
+  approvals.group_manager          r
   base.group_admin                 crud
   base.group_public                -
   base.group_script                r
@@ -2199,6 +2905,10 @@ org.schedule
   crm.group_own                    r
   crm.group_team                   r
   locale.group_multi_currency      -
+  purchasing.group_all             r
+  purchasing.group_manager         r
+  purchasing.group_own             r
+  purchasing.group_team            r
   sales.group_all                  r
   sales.group_manager              r
   sales.group_own                  r
@@ -2208,6 +2918,8 @@ org.schedule.holiday
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
+  approvals.group_app              -
+  approvals.group_manager          r
   base.group_admin                 crud
   base.group_public                -
   base.group_script                r
@@ -2222,6 +2934,10 @@ org.schedule.holiday
   crm.group_own                    r
   crm.group_team                   r
   locale.group_multi_currency      -
+  purchasing.group_all             r
+  purchasing.group_manager         r
+  purchasing.group_own             r
+  purchasing.group_team            r
   sales.group_all                  r
   sales.group_manager              r
   sales.group_own                  r
@@ -2231,6 +2947,8 @@ org.schedule.hours
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
+  approvals.group_app              -
+  approvals.group_manager          r
   base.group_admin                 crud
   base.group_public                -
   base.group_script                r
@@ -2245,6 +2963,10 @@ org.schedule.hours
   crm.group_own                    r
   crm.group_team                   r
   locale.group_multi_currency      -
+  purchasing.group_all             r
+  purchasing.group_manager         r
+  purchasing.group_own             r
+  purchasing.group_team            r
   sales.group_all                  r
   sales.group_manager              r
   sales.group_own                  r
@@ -2254,6 +2976,8 @@ org.team
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
+  approvals.group_app              -
+  approvals.group_manager          r
   base.group_admin                 crud
   base.group_public                -
   base.group_script                r
@@ -2268,6 +2992,10 @@ org.team
   crm.group_own                    r
   crm.group_team                   r
   locale.group_multi_currency      -
+  purchasing.group_all             r
+  purchasing.group_manager         r
+  purchasing.group_own             r
+  purchasing.group_team            r
   sales.group_all                  r
   sales.group_manager              r
   sales.group_own                  r
@@ -2278,6 +3006,8 @@ org.team.member
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
+  approvals.group_app              -
+  approvals.group_manager          r
   base.group_admin                 crud
   base.group_public                -
   base.group_script                r
@@ -2292,16 +3022,22 @@ org.team.member
   crm.group_own                    r
   crm.group_team                   r
   locale.group_multi_currency      -
+  purchasing.group_all             r
+  purchasing.group_manager         r
+  purchasing.group_own             r
+  purchasing.group_team            r
   sales.group_all                  r
   sales.group_manager              r
   sales.group_own                  r
   sales.group_team                 r
   studio.group_studio              r
   hidden fields                    custom (private)
-sales.order
+purchasing.order
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
+  approvals.group_app              -
+  approvals.group_manager          -
   base.group_admin                 cru: [('company_id', 'in', company_ids), '|', ('team_id.member_ids.user_id', '=', uid), ('team_id.leader_id', '=', uid)] | [('company_id', 'in', company_ids), ('user_id', '=', uid)] | [('company_id', 'in', company_ids)], d: [('company_id', 'in', company_ids)]
   base.group_public                -
   base.group_script                -
@@ -2316,16 +3052,22 @@ sales.order
   crm.group_own                    -
   crm.group_team                   -
   locale.group_multi_currency      -
-  sales.group_all                  cru: [('company_id', 'in', company_ids), '|', ('team_id.member_ids.user_id', '=', uid), ('team_id.leader_id', '=', uid)] | [('company_id', 'in', company_ids), ('user_id', '=', uid)] | [('company_id', 'in', company_ids)]
-  sales.group_manager              cru: [('company_id', 'in', company_ids), '|', ('team_id.member_ids.user_id', '=', uid), ('team_id.leader_id', '=', uid)] | [('company_id', 'in', company_ids), ('user_id', '=', uid)] | [('company_id', 'in', company_ids)], d: [('company_id', 'in', company_ids)]
-  sales.group_own                  cru: [('company_id', 'in', company_ids), ('user_id', '=', uid)]
-  sales.group_team                 cru: [('company_id', 'in', company_ids), '|', ('team_id.member_ids.user_id', '=', uid), ('team_id.leader_id', '=', uid)] | [('company_id', 'in', company_ids), ('user_id', '=', uid)]
+  purchasing.group_all             cru: [('company_id', 'in', company_ids), '|', ('team_id.member_ids.user_id', '=', uid), ('team_id.leader_id', '=', uid)] | [('company_id', 'in', company_ids), ('user_id', '=', uid)] | [('company_id', 'in', company_ids)]
+  purchasing.group_manager         cru: [('company_id', 'in', company_ids), '|', ('team_id.member_ids.user_id', '=', uid), ('team_id.leader_id', '=', uid)] | [('company_id', 'in', company_ids), ('user_id', '=', uid)] | [('company_id', 'in', company_ids)], d: [('company_id', 'in', company_ids)]
+  purchasing.group_own             cru: [('company_id', 'in', company_ids), ('user_id', '=', uid)]
+  purchasing.group_team            cru: [('company_id', 'in', company_ids), '|', ('team_id.member_ids.user_id', '=', uid), ('team_id.leader_id', '=', uid)] | [('company_id', 'in', company_ids), ('user_id', '=', uid)]
+  sales.group_all                  -
+  sales.group_manager              -
+  sales.group_own                  -
+  sales.group_team                 -
   studio.group_studio              -
-  hidden fields                    company_margin (catalog.group_products), custom (private), margin (catalog.group_products), margin_rate (catalog.group_products), pricelist_id (catalog.group_pricelists)
-sales.order.line
+  hidden fields                    custom (private), pricelist_id (catalog.group_pricelists)
+purchasing.order.line
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
+  approvals.group_app              -
+  approvals.group_manager          -
   base.group_admin                 crud: [('company_id', 'in', company_ids), '|', ('team_id.member_ids.user_id', '=', uid), ('team_id.leader_id', '=', uid)] | [('company_id', 'in', company_ids), ('user_id', '=', uid)] | [('company_id', 'in', company_ids)]
   base.group_public                -
   base.group_script                -
@@ -2340,16 +3082,22 @@ sales.order.line
   crm.group_own                    -
   crm.group_team                   -
   locale.group_multi_currency      -
-  sales.group_all                  crud: [('company_id', 'in', company_ids), '|', ('team_id.member_ids.user_id', '=', uid), ('team_id.leader_id', '=', uid)] | [('company_id', 'in', company_ids), ('user_id', '=', uid)] | [('company_id', 'in', company_ids)]
-  sales.group_manager              crud: [('company_id', 'in', company_ids), '|', ('team_id.member_ids.user_id', '=', uid), ('team_id.leader_id', '=', uid)] | [('company_id', 'in', company_ids), ('user_id', '=', uid)] | [('company_id', 'in', company_ids)]
-  sales.group_own                  crud: [('company_id', 'in', company_ids), ('user_id', '=', uid)]
-  sales.group_team                 crud: [('company_id', 'in', company_ids), '|', ('team_id.member_ids.user_id', '=', uid), ('team_id.leader_id', '=', uid)] | [('company_id', 'in', company_ids), ('user_id', '=', uid)]
+  purchasing.group_all             crud: [('company_id', 'in', company_ids), '|', ('team_id.member_ids.user_id', '=', uid), ('team_id.leader_id', '=', uid)] | [('company_id', 'in', company_ids), ('user_id', '=', uid)] | [('company_id', 'in', company_ids)]
+  purchasing.group_manager         crud: [('company_id', 'in', company_ids), '|', ('team_id.member_ids.user_id', '=', uid), ('team_id.leader_id', '=', uid)] | [('company_id', 'in', company_ids), ('user_id', '=', uid)] | [('company_id', 'in', company_ids)]
+  purchasing.group_own             crud: [('company_id', 'in', company_ids), ('user_id', '=', uid)]
+  purchasing.group_team            crud: [('company_id', 'in', company_ids), '|', ('team_id.member_ids.user_id', '=', uid), ('team_id.leader_id', '=', uid)] | [('company_id', 'in', company_ids), ('user_id', '=', uid)]
+  sales.group_all                  -
+  sales.group_manager              -
+  sales.group_own                  -
+  sales.group_team                 -
   studio.group_studio              -
-  hidden fields                    company_margin (catalog.group_products), cost (catalog.group_products), custom (private), margin (catalog.group_products), option_ids (catalog.group_variants)
-sales.order.version
+  hidden fields                    custom (private), option_ids (catalog.group_variants)
+purchasing.receipt
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
+  approvals.group_app              -
+  approvals.group_manager          -
   base.group_admin                 r: [('order_id.company_id', 'in', company_ids), '|', ('order_id.team_id.member_ids.user_id', '=', uid), ('order_id.team_id.leader_id', '=', uid)] | [('order_id.company_id', 'in', company_ids), ('order_id.user_id', '=', uid)] | [('order_id.company_id', 'in', company_ids)]
   base.group_public                -
   base.group_script                -
@@ -2364,17 +3112,22 @@ sales.order.version
   crm.group_own                    -
   crm.group_team                   -
   locale.group_multi_currency      -
-  sales.group_all                  r: [('order_id.company_id', 'in', company_ids), '|', ('order_id.team_id.member_ids.user_id', '=', uid), ('order_id.team_id.leader_id', '=', uid)] | [('order_id.company_id', 'in', company_ids), ('order_id.user_id', '=', uid)] | [('order_id.company_id', 'in', company_ids)]
-  sales.group_manager              r: [('order_id.company_id', 'in', company_ids), '|', ('order_id.team_id.member_ids.user_id', '=', uid), ('order_id.team_id.leader_id', '=', uid)] | [('order_id.company_id', 'in', company_ids), ('order_id.user_id', '=', uid)] | [('order_id.company_id', 'in', company_ids)]
-  sales.group_own                  r: [('order_id.company_id', 'in', company_ids), ('order_id.user_id', '=', uid)]
-  sales.group_team                 r: [('order_id.company_id', 'in', company_ids), '|', ('order_id.team_id.member_ids.user_id', '=', uid), ('order_id.team_id.leader_id', '=', uid)] | [('order_id.company_id', 'in', company_ids), ('order_id.user_id', '=', uid)]
+  purchasing.group_all             r: [('order_id.company_id', 'in', company_ids), '|', ('order_id.team_id.member_ids.user_id', '=', uid), ('order_id.team_id.leader_id', '=', uid)] | [('order_id.company_id', 'in', company_ids), ('order_id.user_id', '=', uid)] | [('order_id.company_id', 'in', company_ids)]
+  purchasing.group_manager         r: [('order_id.company_id', 'in', company_ids), '|', ('order_id.team_id.member_ids.user_id', '=', uid), ('order_id.team_id.leader_id', '=', uid)] | [('order_id.company_id', 'in', company_ids), ('order_id.user_id', '=', uid)] | [('order_id.company_id', 'in', company_ids)]
+  purchasing.group_own             r: [('order_id.company_id', 'in', company_ids), ('order_id.user_id', '=', uid)]
+  purchasing.group_team            r: [('order_id.company_id', 'in', company_ids), '|', ('order_id.team_id.member_ids.user_id', '=', uid), ('order_id.team_id.leader_id', '=', uid)] | [('order_id.company_id', 'in', company_ids), ('order_id.user_id', '=', uid)]
+  sales.group_all                  -
+  sales.group_manager              -
+  sales.group_own                  -
+  sales.group_team                 -
   studio.group_studio              -
-  hidden fields                    content (private)
-sales.performance
+purchasing.receipt.line
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
-  base.group_admin                 r: [('company_id', 'in', company_ids), '|', ('team_id.member_ids.user_id', '=', uid), ('team_id.leader_id', '=', uid)] | [('company_id', 'in', company_ids), ('user_id', '=', uid)] | [('company_id', 'in', company_ids)]
+  approvals.group_app              -
+  approvals.group_manager          -
+  base.group_admin                 r: [('receipt_id.order_id.company_id', 'in', company_ids), '|', ('receipt_id.order_id.team_id.member_ids.user_id', '=', uid), ('receipt_id.order_id.team_id.leader_id', '=', uid)] | [('receipt_id.order_id.company_id', 'in', company_ids), ('receipt_id.order_id.user_id', '=', uid)] | [('receipt_id.order_id.company_id', 'in', company_ids)]
   base.group_public                -
   base.group_script                -
   base.group_user                  -
@@ -2388,15 +3141,21 @@ sales.performance
   crm.group_own                    -
   crm.group_team                   -
   locale.group_multi_currency      -
-  sales.group_all                  r: [('company_id', 'in', company_ids), '|', ('team_id.member_ids.user_id', '=', uid), ('team_id.leader_id', '=', uid)] | [('company_id', 'in', company_ids), ('user_id', '=', uid)] | [('company_id', 'in', company_ids)]
-  sales.group_manager              r: [('company_id', 'in', company_ids), '|', ('team_id.member_ids.user_id', '=', uid), ('team_id.leader_id', '=', uid)] | [('company_id', 'in', company_ids), ('user_id', '=', uid)] | [('company_id', 'in', company_ids)]
-  sales.group_own                  r: [('company_id', 'in', company_ids), ('user_id', '=', uid)]
-  sales.group_team                 r: [('company_id', 'in', company_ids), '|', ('team_id.member_ids.user_id', '=', uid), ('team_id.leader_id', '=', uid)] | [('company_id', 'in', company_ids), ('user_id', '=', uid)]
+  purchasing.group_all             r: [('receipt_id.order_id.company_id', 'in', company_ids), '|', ('receipt_id.order_id.team_id.member_ids.user_id', '=', uid), ('receipt_id.order_id.team_id.leader_id', '=', uid)] | [('receipt_id.order_id.company_id', 'in', company_ids), ('receipt_id.order_id.user_id', '=', uid)] | [('receipt_id.order_id.company_id', 'in', company_ids)]
+  purchasing.group_manager         r: [('receipt_id.order_id.company_id', 'in', company_ids), '|', ('receipt_id.order_id.team_id.member_ids.user_id', '=', uid), ('receipt_id.order_id.team_id.leader_id', '=', uid)] | [('receipt_id.order_id.company_id', 'in', company_ids), ('receipt_id.order_id.user_id', '=', uid)] | [('receipt_id.order_id.company_id', 'in', company_ids)]
+  purchasing.group_own             r: [('receipt_id.order_id.company_id', 'in', company_ids), ('receipt_id.order_id.user_id', '=', uid)]
+  purchasing.group_team            r: [('receipt_id.order_id.company_id', 'in', company_ids), '|', ('receipt_id.order_id.team_id.member_ids.user_id', '=', uid), ('receipt_id.order_id.team_id.leader_id', '=', uid)] | [('receipt_id.order_id.company_id', 'in', company_ids), ('receipt_id.order_id.user_id', '=', uid)]
+  sales.group_all                  -
+  sales.group_manager              -
+  sales.group_own                  -
+  sales.group_team                 -
   studio.group_studio              -
-sales.send
+purchasing.receive
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
+  approvals.group_app              -
+  approvals.group_manager          -
   base.group_admin                 crud: [('create_uid', '=', uid)]
   base.group_public                -
   base.group_script                -
@@ -2411,15 +3170,198 @@ sales.send
   crm.group_own                    -
   crm.group_team                   -
   locale.group_multi_currency      -
-  sales.group_all                  crud: [('create_uid', '=', uid)]
-  sales.group_manager              crud: [('create_uid', '=', uid)]
-  sales.group_own                  crud: [('create_uid', '=', uid)]
-  sales.group_team                 crud: [('create_uid', '=', uid)]
+  purchasing.group_all             crud: [('create_uid', '=', uid)]
+  purchasing.group_manager         crud: [('create_uid', '=', uid)]
+  purchasing.group_own             crud: [('create_uid', '=', uid)]
+  purchasing.group_team            crud: [('create_uid', '=', uid)]
+  sales.group_all                  -
+  sales.group_manager              -
+  sales.group_own                  -
+  sales.group_team                 -
   studio.group_studio              -
-sales.signature
+purchasing.receive.line
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
+  approvals.group_app              -
+  approvals.group_manager          -
+  base.group_admin                 crud: [('create_uid', '=', uid)]
+  base.group_public                -
+  base.group_script                -
+  base.group_user                  -
+  catalog.group_manager            -
+  catalog.group_packages           -
+  catalog.group_pricelists         -
+  catalog.group_products           -
+  catalog.group_variants           -
+  crm.group_all                    -
+  crm.group_manager                -
+  crm.group_own                    -
+  crm.group_team                   -
+  locale.group_multi_currency      -
+  purchasing.group_all             crud: [('create_uid', '=', uid)]
+  purchasing.group_manager         crud: [('create_uid', '=', uid)]
+  purchasing.group_own             crud: [('create_uid', '=', uid)]
+  purchasing.group_team            crud: [('create_uid', '=', uid)]
+  sales.group_all                  -
+  sales.group_manager              -
+  sales.group_own                  -
+  sales.group_team                 -
+  studio.group_studio              -
+purchasing.request
+  (no group)                       -
+  ai.group_manager                 -
+  ai.group_user                    -
+  approvals.group_app              -
+  approvals.group_manager          -
+  base.group_admin                 cru: [('company_id', 'in', company_ids), '|', ('team_id.member_ids.user_id', '=', uid), ('team_id.leader_id', '=', uid)] | [('company_id', 'in', company_ids), ('user_id', '=', uid)] | [('company_id', 'in', company_ids)], d: [('company_id', 'in', company_ids)]
+  base.group_public                -
+  base.group_script                -
+  base.group_user                  -
+  catalog.group_manager            -
+  catalog.group_packages           -
+  catalog.group_pricelists         -
+  catalog.group_products           -
+  catalog.group_variants           -
+  crm.group_all                    -
+  crm.group_manager                -
+  crm.group_own                    -
+  crm.group_team                   -
+  locale.group_multi_currency      -
+  purchasing.group_all             cru: [('company_id', 'in', company_ids), '|', ('team_id.member_ids.user_id', '=', uid), ('team_id.leader_id', '=', uid)] | [('company_id', 'in', company_ids), ('user_id', '=', uid)] | [('company_id', 'in', company_ids)]
+  purchasing.group_manager         cru: [('company_id', 'in', company_ids), '|', ('team_id.member_ids.user_id', '=', uid), ('team_id.leader_id', '=', uid)] | [('company_id', 'in', company_ids), ('user_id', '=', uid)] | [('company_id', 'in', company_ids)], d: [('company_id', 'in', company_ids)]
+  purchasing.group_own             cru: [('company_id', 'in', company_ids), ('user_id', '=', uid)]
+  purchasing.group_team            cru: [('company_id', 'in', company_ids), '|', ('team_id.member_ids.user_id', '=', uid), ('team_id.leader_id', '=', uid)] | [('company_id', 'in', company_ids), ('user_id', '=', uid)]
+  sales.group_all                  -
+  sales.group_manager              -
+  sales.group_own                  -
+  sales.group_team                 -
+  studio.group_studio              -
+  hidden fields                    custom (private)
+purchasing.request.line
+  (no group)                       -
+  ai.group_manager                 -
+  ai.group_user                    -
+  approvals.group_app              -
+  approvals.group_manager          -
+  base.group_admin                 crud: [('request_id.company_id', 'in', company_ids), '|', ('request_id.team_id.member_ids.user_id', '=', uid), ('request_id.team_id.leader_id', '=', uid)] | [('request_id.company_id', 'in', company_ids), ('request_id.user_id', '=', uid)] | [('request_id.company_id', 'in', company_ids)]
+  base.group_public                -
+  base.group_script                -
+  base.group_user                  -
+  catalog.group_manager            -
+  catalog.group_packages           -
+  catalog.group_pricelists         -
+  catalog.group_products           -
+  catalog.group_variants           -
+  crm.group_all                    -
+  crm.group_manager                -
+  crm.group_own                    -
+  crm.group_team                   -
+  locale.group_multi_currency      -
+  purchasing.group_all             crud: [('request_id.company_id', 'in', company_ids), '|', ('request_id.team_id.member_ids.user_id', '=', uid), ('request_id.team_id.leader_id', '=', uid)] | [('request_id.company_id', 'in', company_ids), ('request_id.user_id', '=', uid)] | [('request_id.company_id', 'in', company_ids)]
+  purchasing.group_manager         crud: [('request_id.company_id', 'in', company_ids), '|', ('request_id.team_id.member_ids.user_id', '=', uid), ('request_id.team_id.leader_id', '=', uid)] | [('request_id.company_id', 'in', company_ids), ('request_id.user_id', '=', uid)] | [('request_id.company_id', 'in', company_ids)]
+  purchasing.group_own             crud: [('request_id.company_id', 'in', company_ids), ('request_id.user_id', '=', uid)]
+  purchasing.group_team            crud: [('request_id.company_id', 'in', company_ids), '|', ('request_id.team_id.member_ids.user_id', '=', uid), ('request_id.team_id.leader_id', '=', uid)] | [('request_id.company_id', 'in', company_ids), ('request_id.user_id', '=', uid)]
+  sales.group_all                  -
+  sales.group_manager              -
+  sales.group_own                  -
+  sales.group_team                 -
+  studio.group_studio              -
+purchasing.send
+  (no group)                       -
+  ai.group_manager                 -
+  ai.group_user                    -
+  approvals.group_app              -
+  approvals.group_manager          -
+  base.group_admin                 crud: [('create_uid', '=', uid)]
+  base.group_public                -
+  base.group_script                -
+  base.group_user                  -
+  catalog.group_manager            -
+  catalog.group_packages           -
+  catalog.group_pricelists         -
+  catalog.group_products           -
+  catalog.group_variants           -
+  crm.group_all                    -
+  crm.group_manager                -
+  crm.group_own                    -
+  crm.group_team                   -
+  locale.group_multi_currency      -
+  purchasing.group_all             crud: [('create_uid', '=', uid)]
+  purchasing.group_manager         crud: [('create_uid', '=', uid)]
+  purchasing.group_own             crud: [('create_uid', '=', uid)]
+  purchasing.group_team            crud: [('create_uid', '=', uid)]
+  sales.group_all                  -
+  sales.group_manager              -
+  sales.group_own                  -
+  sales.group_team                 -
+  studio.group_studio              -
+sales.order
+  (no group)                       -
+  ai.group_manager                 -
+  ai.group_user                    -
+  approvals.group_app              -
+  approvals.group_manager          -
+  base.group_admin                 cru: [('company_id', 'in', company_ids), '|', ('team_id.member_ids.user_id', '=', uid), ('team_id.leader_id', '=', uid)] | [('company_id', 'in', company_ids), ('user_id', '=', uid)] | [('company_id', 'in', company_ids)], d: [('company_id', 'in', company_ids)]
+  base.group_public                -
+  base.group_script                -
+  base.group_user                  -
+  catalog.group_manager            -
+  catalog.group_packages           -
+  catalog.group_pricelists         -
+  catalog.group_products           -
+  catalog.group_variants           -
+  crm.group_all                    -
+  crm.group_manager                -
+  crm.group_own                    -
+  crm.group_team                   -
+  locale.group_multi_currency      -
+  purchasing.group_all             -
+  purchasing.group_manager         -
+  purchasing.group_own             -
+  purchasing.group_team            -
+  sales.group_all                  cru: [('company_id', 'in', company_ids), '|', ('team_id.member_ids.user_id', '=', uid), ('team_id.leader_id', '=', uid)] | [('company_id', 'in', company_ids), ('user_id', '=', uid)] | [('company_id', 'in', company_ids)]
+  sales.group_manager              cru: [('company_id', 'in', company_ids), '|', ('team_id.member_ids.user_id', '=', uid), ('team_id.leader_id', '=', uid)] | [('company_id', 'in', company_ids), ('user_id', '=', uid)] | [('company_id', 'in', company_ids)], d: [('company_id', 'in', company_ids)]
+  sales.group_own                  cru: [('company_id', 'in', company_ids), ('user_id', '=', uid)]
+  sales.group_team                 cru: [('company_id', 'in', company_ids), '|', ('team_id.member_ids.user_id', '=', uid), ('team_id.leader_id', '=', uid)] | [('company_id', 'in', company_ids), ('user_id', '=', uid)]
+  studio.group_studio              -
+  hidden fields                    company_margin (catalog.group_products), custom (private), margin (catalog.group_products), margin_rate (catalog.group_products), pricelist_id (catalog.group_pricelists)
+sales.order.line
+  (no group)                       -
+  ai.group_manager                 -
+  ai.group_user                    -
+  approvals.group_app              -
+  approvals.group_manager          -
+  base.group_admin                 crud: [('company_id', 'in', company_ids), '|', ('team_id.member_ids.user_id', '=', uid), ('team_id.leader_id', '=', uid)] | [('company_id', 'in', company_ids), ('user_id', '=', uid)] | [('company_id', 'in', company_ids)]
+  base.group_public                -
+  base.group_script                -
+  base.group_user                  -
+  catalog.group_manager            -
+  catalog.group_packages           -
+  catalog.group_pricelists         -
+  catalog.group_products           -
+  catalog.group_variants           -
+  crm.group_all                    -
+  crm.group_manager                -
+  crm.group_own                    -
+  crm.group_team                   -
+  locale.group_multi_currency      -
+  purchasing.group_all             -
+  purchasing.group_manager         -
+  purchasing.group_own             -
+  purchasing.group_team            -
+  sales.group_all                  crud: [('company_id', 'in', company_ids), '|', ('team_id.member_ids.user_id', '=', uid), ('team_id.leader_id', '=', uid)] | [('company_id', 'in', company_ids), ('user_id', '=', uid)] | [('company_id', 'in', company_ids)]
+  sales.group_manager              crud: [('company_id', 'in', company_ids), '|', ('team_id.member_ids.user_id', '=', uid), ('team_id.leader_id', '=', uid)] | [('company_id', 'in', company_ids), ('user_id', '=', uid)] | [('company_id', 'in', company_ids)]
+  sales.group_own                  crud: [('company_id', 'in', company_ids), ('user_id', '=', uid)]
+  sales.group_team                 crud: [('company_id', 'in', company_ids), '|', ('team_id.member_ids.user_id', '=', uid), ('team_id.leader_id', '=', uid)] | [('company_id', 'in', company_ids), ('user_id', '=', uid)]
+  studio.group_studio              -
+  hidden fields                    company_margin (catalog.group_products), cost (catalog.group_products), custom (private), margin (catalog.group_products), option_ids (catalog.group_variants)
+sales.order.version
+  (no group)                       -
+  ai.group_manager                 -
+  ai.group_user                    -
+  approvals.group_app              -
+  approvals.group_manager          -
   base.group_admin                 r: [('order_id.company_id', 'in', company_ids), '|', ('order_id.team_id.member_ids.user_id', '=', uid), ('order_id.team_id.leader_id', '=', uid)] | [('order_id.company_id', 'in', company_ids), ('order_id.user_id', '=', uid)] | [('order_id.company_id', 'in', company_ids)]
   base.group_public                -
   base.group_script                -
@@ -2434,6 +3376,98 @@ sales.signature
   crm.group_own                    -
   crm.group_team                   -
   locale.group_multi_currency      -
+  purchasing.group_all             -
+  purchasing.group_manager         -
+  purchasing.group_own             -
+  purchasing.group_team            -
+  sales.group_all                  r: [('order_id.company_id', 'in', company_ids), '|', ('order_id.team_id.member_ids.user_id', '=', uid), ('order_id.team_id.leader_id', '=', uid)] | [('order_id.company_id', 'in', company_ids), ('order_id.user_id', '=', uid)] | [('order_id.company_id', 'in', company_ids)]
+  sales.group_manager              r: [('order_id.company_id', 'in', company_ids), '|', ('order_id.team_id.member_ids.user_id', '=', uid), ('order_id.team_id.leader_id', '=', uid)] | [('order_id.company_id', 'in', company_ids), ('order_id.user_id', '=', uid)] | [('order_id.company_id', 'in', company_ids)]
+  sales.group_own                  r: [('order_id.company_id', 'in', company_ids), ('order_id.user_id', '=', uid)]
+  sales.group_team                 r: [('order_id.company_id', 'in', company_ids), '|', ('order_id.team_id.member_ids.user_id', '=', uid), ('order_id.team_id.leader_id', '=', uid)] | [('order_id.company_id', 'in', company_ids), ('order_id.user_id', '=', uid)]
+  studio.group_studio              -
+  hidden fields                    content (private)
+sales.performance
+  (no group)                       -
+  ai.group_manager                 -
+  ai.group_user                    -
+  approvals.group_app              -
+  approvals.group_manager          -
+  base.group_admin                 r: [('company_id', 'in', company_ids), '|', ('team_id.member_ids.user_id', '=', uid), ('team_id.leader_id', '=', uid)] | [('company_id', 'in', company_ids), ('user_id', '=', uid)] | [('company_id', 'in', company_ids)]
+  base.group_public                -
+  base.group_script                -
+  base.group_user                  -
+  catalog.group_manager            -
+  catalog.group_packages           -
+  catalog.group_pricelists         -
+  catalog.group_products           -
+  catalog.group_variants           -
+  crm.group_all                    -
+  crm.group_manager                -
+  crm.group_own                    -
+  crm.group_team                   -
+  locale.group_multi_currency      -
+  purchasing.group_all             -
+  purchasing.group_manager         -
+  purchasing.group_own             -
+  purchasing.group_team            -
+  sales.group_all                  r: [('company_id', 'in', company_ids), '|', ('team_id.member_ids.user_id', '=', uid), ('team_id.leader_id', '=', uid)] | [('company_id', 'in', company_ids), ('user_id', '=', uid)] | [('company_id', 'in', company_ids)]
+  sales.group_manager              r: [('company_id', 'in', company_ids), '|', ('team_id.member_ids.user_id', '=', uid), ('team_id.leader_id', '=', uid)] | [('company_id', 'in', company_ids), ('user_id', '=', uid)] | [('company_id', 'in', company_ids)]
+  sales.group_own                  r: [('company_id', 'in', company_ids), ('user_id', '=', uid)]
+  sales.group_team                 r: [('company_id', 'in', company_ids), '|', ('team_id.member_ids.user_id', '=', uid), ('team_id.leader_id', '=', uid)] | [('company_id', 'in', company_ids), ('user_id', '=', uid)]
+  studio.group_studio              -
+sales.send
+  (no group)                       -
+  ai.group_manager                 -
+  ai.group_user                    -
+  approvals.group_app              -
+  approvals.group_manager          -
+  base.group_admin                 crud: [('create_uid', '=', uid)]
+  base.group_public                -
+  base.group_script                -
+  base.group_user                  -
+  catalog.group_manager            -
+  catalog.group_packages           -
+  catalog.group_pricelists         -
+  catalog.group_products           -
+  catalog.group_variants           -
+  crm.group_all                    -
+  crm.group_manager                -
+  crm.group_own                    -
+  crm.group_team                   -
+  locale.group_multi_currency      -
+  purchasing.group_all             -
+  purchasing.group_manager         -
+  purchasing.group_own             -
+  purchasing.group_team            -
+  sales.group_all                  crud: [('create_uid', '=', uid)]
+  sales.group_manager              crud: [('create_uid', '=', uid)]
+  sales.group_own                  crud: [('create_uid', '=', uid)]
+  sales.group_team                 crud: [('create_uid', '=', uid)]
+  studio.group_studio              -
+sales.signature
+  (no group)                       -
+  ai.group_manager                 -
+  ai.group_user                    -
+  approvals.group_app              -
+  approvals.group_manager          -
+  base.group_admin                 r: [('order_id.company_id', 'in', company_ids), '|', ('order_id.team_id.member_ids.user_id', '=', uid), ('order_id.team_id.leader_id', '=', uid)] | [('order_id.company_id', 'in', company_ids), ('order_id.user_id', '=', uid)] | [('order_id.company_id', 'in', company_ids)]
+  base.group_public                -
+  base.group_script                -
+  base.group_user                  -
+  catalog.group_manager            -
+  catalog.group_packages           -
+  catalog.group_pricelists         -
+  catalog.group_products           -
+  catalog.group_variants           -
+  crm.group_all                    -
+  crm.group_manager                -
+  crm.group_own                    -
+  crm.group_team                   -
+  locale.group_multi_currency      -
+  purchasing.group_all             -
+  purchasing.group_manager         -
+  purchasing.group_own             -
+  purchasing.group_team            -
   sales.group_all                  r: [('order_id.company_id', 'in', company_ids), '|', ('order_id.team_id.member_ids.user_id', '=', uid), ('order_id.team_id.leader_id', '=', uid)] | [('order_id.company_id', 'in', company_ids), ('order_id.user_id', '=', uid)] | [('order_id.company_id', 'in', company_ids)]
   sales.group_manager              r: [('order_id.company_id', 'in', company_ids), '|', ('order_id.team_id.member_ids.user_id', '=', uid), ('order_id.team_id.leader_id', '=', uid)] | [('order_id.company_id', 'in', company_ids), ('order_id.user_id', '=', uid)] | [('order_id.company_id', 'in', company_ids)]
   sales.group_own                  r: [('order_id.company_id', 'in', company_ids), ('order_id.user_id', '=', uid)]
@@ -2443,6 +3477,8 @@ sales.target
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
+  approvals.group_app              -
+  approvals.group_manager          -
   base.group_admin                 cud: [('company_id', 'in', company_ids)], r: [('company_id', 'in', company_ids), '|', ('team_id.member_ids.user_id', '=', uid), ('team_id.leader_id', '=', uid)] | [('company_id', 'in', company_ids), ('user_id', '=', uid)] | [('company_id', 'in', company_ids)]
   base.group_public                -
   base.group_script                -
@@ -2457,6 +3493,10 @@ sales.target
   crm.group_own                    -
   crm.group_team                   -
   locale.group_multi_currency      -
+  purchasing.group_all             -
+  purchasing.group_manager         -
+  purchasing.group_own             -
+  purchasing.group_team            -
   sales.group_all                  r: [('company_id', 'in', company_ids), '|', ('team_id.member_ids.user_id', '=', uid), ('team_id.leader_id', '=', uid)] | [('company_id', 'in', company_ids), ('user_id', '=', uid)] | [('company_id', 'in', company_ids)]
   sales.group_manager              cud: [('company_id', 'in', company_ids)], r: [('company_id', 'in', company_ids), '|', ('team_id.member_ids.user_id', '=', uid), ('team_id.leader_id', '=', uid)] | [('company_id', 'in', company_ids), ('user_id', '=', uid)] | [('company_id', 'in', company_ids)]
   sales.group_own                  r: [('company_id', 'in', company_ids), ('user_id', '=', uid)]
@@ -2467,6 +3507,8 @@ sales.target.month
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
+  approvals.group_app              -
+  approvals.group_manager          -
   base.group_admin                 r: [('company_id', 'in', company_ids), '|', ('team_id.member_ids.user_id', '=', uid), ('team_id.leader_id', '=', uid)] | [('company_id', 'in', company_ids), ('user_id', '=', uid)] | [('company_id', 'in', company_ids)]
   base.group_public                -
   base.group_script                -
@@ -2481,6 +3523,10 @@ sales.target.month
   crm.group_own                    -
   crm.group_team                   -
   locale.group_multi_currency      -
+  purchasing.group_all             -
+  purchasing.group_manager         -
+  purchasing.group_own             -
+  purchasing.group_team            -
   sales.group_all                  r: [('company_id', 'in', company_ids), '|', ('team_id.member_ids.user_id', '=', uid), ('team_id.leader_id', '=', uid)] | [('company_id', 'in', company_ids), ('user_id', '=', uid)] | [('company_id', 'in', company_ids)]
   sales.group_manager              r: [('company_id', 'in', company_ids), '|', ('team_id.member_ids.user_id', '=', uid), ('team_id.leader_id', '=', uid)] | [('company_id', 'in', company_ids), ('user_id', '=', uid)] | [('company_id', 'in', company_ids)]
   sales.group_own                  r: [('company_id', 'in', company_ids), ('user_id', '=', uid)]
@@ -2490,6 +3536,8 @@ sales.template
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
+  approvals.group_app              -
+  approvals.group_manager          -
   base.group_admin                 crud: ['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]
   base.group_public                -
   base.group_script                -
@@ -2504,6 +3552,10 @@ sales.template
   crm.group_own                    -
   crm.group_team                   -
   locale.group_multi_currency      -
+  purchasing.group_all             -
+  purchasing.group_manager         -
+  purchasing.group_own             -
+  purchasing.group_team            -
   sales.group_all                  r: ['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]
   sales.group_manager              crud: ['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]
   sales.group_own                  r: ['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]
@@ -2514,6 +3566,8 @@ sales.template.line
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
+  approvals.group_app              -
+  approvals.group_manager          -
   base.group_admin                 crud: ['|', ('template_id.company_id', '=', False), ('template_id.company_id', 'in', company_ids)]
   base.group_public                -
   base.group_script                -
@@ -2528,6 +3582,10 @@ sales.template.line
   crm.group_own                    -
   crm.group_team                   -
   locale.group_multi_currency      -
+  purchasing.group_all             -
+  purchasing.group_manager         -
+  purchasing.group_own             -
+  purchasing.group_team            -
   sales.group_all                  r: ['|', ('template_id.company_id', '=', False), ('template_id.company_id', 'in', company_ids)]
   sales.group_manager              crud: ['|', ('template_id.company_id', '=', False), ('template_id.company_id', 'in', company_ids)]
   sales.group_own                  r: ['|', ('template_id.company_id', '=', False), ('template_id.company_id', 'in', company_ids)]
@@ -2537,6 +3595,8 @@ studio.customization
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
+  approvals.group_app              -
+  approvals.group_manager          -
   base.group_admin                 r
   base.group_public                -
   base.group_script                -
@@ -2551,6 +3611,10 @@ studio.customization
   crm.group_own                    -
   crm.group_team                   -
   locale.group_multi_currency      -
+  purchasing.group_all             -
+  purchasing.group_manager         -
+  purchasing.group_own             -
+  purchasing.group_team            -
   sales.group_all                  -
   sales.group_manager              -
   sales.group_own                  -
@@ -2560,6 +3624,8 @@ studio.export
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
+  approvals.group_app              -
+  approvals.group_manager          -
   base.group_admin                 crud
   base.group_public                -
   base.group_script                -
@@ -2574,6 +3640,10 @@ studio.export
   crm.group_own                    -
   crm.group_team                   -
   locale.group_multi_currency      -
+  purchasing.group_all             -
+  purchasing.group_manager         -
+  purchasing.group_own             -
+  purchasing.group_team            -
   sales.group_all                  -
   sales.group_manager              -
   sales.group_own                  -
@@ -2583,6 +3653,8 @@ studio.menu
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
+  approvals.group_app              -
+  approvals.group_manager          -
   base.group_admin                 r
   base.group_public                -
   base.group_script                -
@@ -2597,6 +3669,10 @@ studio.menu
   crm.group_own                    -
   crm.group_team                   -
   locale.group_multi_currency      -
+  purchasing.group_all             -
+  purchasing.group_manager         -
+  purchasing.group_own             -
+  purchasing.group_team            -
   sales.group_all                  -
   sales.group_manager              -
   sales.group_own                  -
@@ -2606,6 +3682,8 @@ studio.version
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
+  approvals.group_app              -
+  approvals.group_manager          -
   base.group_admin                 r
   base.group_public                -
   base.group_script                -
@@ -2620,6 +3698,10 @@ studio.version
   crm.group_own                    -
   crm.group_team                   -
   locale.group_multi_currency      -
+  purchasing.group_all             -
+  purchasing.group_manager         -
+  purchasing.group_own             -
+  purchasing.group_team            -
   sales.group_all                  -
   sales.group_manager              -
   sales.group_own                  -
@@ -2629,6 +3711,8 @@ sys.access
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
+  approvals.group_app              -
+  approvals.group_manager          -
   base.group_admin                 crud
   base.group_public                -
   base.group_script                -
@@ -2643,6 +3727,10 @@ sys.access
   crm.group_own                    -
   crm.group_team                   -
   locale.group_multi_currency      -
+  purchasing.group_all             -
+  purchasing.group_manager         -
+  purchasing.group_own             -
+  purchasing.group_team            -
   sales.group_all                  -
   sales.group_manager              -
   sales.group_own                  -
@@ -2652,6 +3740,8 @@ sys.action
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
+  approvals.group_app              -
+  approvals.group_manager          r: ['|', ('group_ids', '=', False), ('group_ids', 'in', group_ids)]
   base.group_admin                 crud
   base.group_public                -
   base.group_script                r: ['|', ('group_ids', '=', False), ('group_ids', 'in', group_ids)]
@@ -2666,6 +3756,10 @@ sys.action
   crm.group_own                    r: ['|', ('group_ids', '=', False), ('group_ids', 'in', group_ids)]
   crm.group_team                   r: ['|', ('group_ids', '=', False), ('group_ids', 'in', group_ids)]
   locale.group_multi_currency      -
+  purchasing.group_all             r: ['|', ('group_ids', '=', False), ('group_ids', 'in', group_ids)]
+  purchasing.group_manager         r: ['|', ('group_ids', '=', False), ('group_ids', 'in', group_ids)]
+  purchasing.group_own             r: ['|', ('group_ids', '=', False), ('group_ids', 'in', group_ids)]
+  purchasing.group_team            r: ['|', ('group_ids', '=', False), ('group_ids', 'in', group_ids)]
   sales.group_all                  r: ['|', ('group_ids', '=', False), ('group_ids', 'in', group_ids)]
   sales.group_manager              r: ['|', ('group_ids', '=', False), ('group_ids', 'in', group_ids)]
   sales.group_own                  r: ['|', ('group_ids', '=', False), ('group_ids', 'in', group_ids)]
@@ -2675,6 +3769,8 @@ sys.api_key
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
+  approvals.group_app              -
+  approvals.group_manager          crud: [('user_id', '=', uid)]
   base.group_admin                 crud
   base.group_public                -
   base.group_script                crud: [('user_id', '=', uid)]
@@ -2689,6 +3785,10 @@ sys.api_key
   crm.group_own                    crud: [('user_id', '=', uid)]
   crm.group_team                   crud: [('user_id', '=', uid)]
   locale.group_multi_currency      -
+  purchasing.group_all             crud: [('user_id', '=', uid)]
+  purchasing.group_manager         crud: [('user_id', '=', uid)]
+  purchasing.group_own             crud: [('user_id', '=', uid)]
+  purchasing.group_team            crud: [('user_id', '=', uid)]
   sales.group_all                  crud: [('user_id', '=', uid)]
   sales.group_manager              crud: [('user_id', '=', uid)]
   sales.group_own                  crud: [('user_id', '=', uid)]
@@ -2699,6 +3799,8 @@ sys.attachment
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
+  approvals.group_app              -
+  approvals.group_manager          cud: [('create_uid', '=', uid)], r
   base.group_admin                 crud
   base.group_public                -
   base.group_script                cud: [('create_uid', '=', uid)], r
@@ -2713,6 +3815,10 @@ sys.attachment
   crm.group_own                    cud: [('create_uid', '=', uid)], r
   crm.group_team                   cud: [('create_uid', '=', uid)], r
   locale.group_multi_currency      -
+  purchasing.group_all             cud: [('create_uid', '=', uid)], r
+  purchasing.group_manager         cud: [('create_uid', '=', uid)], r
+  purchasing.group_own             cud: [('create_uid', '=', uid)], r
+  purchasing.group_team            cud: [('create_uid', '=', uid)], r
   sales.group_all                  cud: [('create_uid', '=', uid)], r
   sales.group_manager              cud: [('create_uid', '=', uid)], r
   sales.group_own                  cud: [('create_uid', '=', uid)], r
@@ -2722,6 +3828,8 @@ sys.audit
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
+  approvals.group_app              -
+  approvals.group_manager          -
   base.group_admin                 r
   base.group_public                -
   base.group_script                -
@@ -2736,6 +3844,10 @@ sys.audit
   crm.group_own                    -
   crm.group_team                   -
   locale.group_multi_currency      -
+  purchasing.group_all             -
+  purchasing.group_manager         -
+  purchasing.group_own             -
+  purchasing.group_team            -
   sales.group_all                  -
   sales.group_manager              -
   sales.group_own                  -
@@ -2745,6 +3857,8 @@ sys.automation_action
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
+  approvals.group_app              -
+  approvals.group_manager          -
   base.group_admin                 crud
   base.group_public                -
   base.group_script                -
@@ -2759,6 +3873,10 @@ sys.automation_action
   crm.group_own                    -
   crm.group_team                   -
   locale.group_multi_currency      -
+  purchasing.group_all             -
+  purchasing.group_manager         -
+  purchasing.group_own             -
+  purchasing.group_team            -
   sales.group_all                  -
   sales.group_manager              -
   sales.group_own                  -
@@ -2768,6 +3886,8 @@ sys.automation_rule
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
+  approvals.group_app              -
+  approvals.group_manager          -
   base.group_admin                 crud
   base.group_public                -
   base.group_script                -
@@ -2782,6 +3902,10 @@ sys.automation_rule
   crm.group_own                    -
   crm.group_team                   -
   locale.group_multi_currency      -
+  purchasing.group_all             -
+  purchasing.group_manager         -
+  purchasing.group_own             -
+  purchasing.group_team            -
   sales.group_all                  -
   sales.group_manager              -
   sales.group_own                  -
@@ -2792,6 +3916,8 @@ sys.automation_run
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
+  approvals.group_app              -
+  approvals.group_manager          -
   base.group_admin                 crud
   base.group_public                -
   base.group_script                -
@@ -2806,6 +3932,10 @@ sys.automation_run
   crm.group_own                    -
   crm.group_team                   -
   locale.group_multi_currency      -
+  purchasing.group_all             -
+  purchasing.group_manager         -
+  purchasing.group_own             -
+  purchasing.group_team            -
   sales.group_all                  -
   sales.group_manager              -
   sales.group_own                  -
@@ -2815,6 +3945,8 @@ sys.backup
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
+  approvals.group_app              -
+  approvals.group_manager          -
   base.group_admin                 r
   base.group_public                -
   base.group_script                -
@@ -2829,6 +3961,10 @@ sys.backup
   crm.group_own                    -
   crm.group_team                   -
   locale.group_multi_currency      -
+  purchasing.group_all             -
+  purchasing.group_manager         -
+  purchasing.group_own             -
+  purchasing.group_team            -
   sales.group_all                  -
   sales.group_manager              -
   sales.group_own                  -
@@ -2838,6 +3974,8 @@ sys.bus
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
+  approvals.group_app              -
+  approvals.group_manager          -
   base.group_admin                 -
   base.group_public                -
   base.group_script                -
@@ -2852,6 +3990,10 @@ sys.bus
   crm.group_own                    -
   crm.group_team                   -
   locale.group_multi_currency      -
+  purchasing.group_all             -
+  purchasing.group_manager         -
+  purchasing.group_own             -
+  purchasing.group_team            -
   sales.group_all                  -
   sales.group_manager              -
   sales.group_own                  -
@@ -2861,6 +4003,8 @@ sys.config
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
+  approvals.group_app              -
+  approvals.group_manager          -
   base.group_admin                 crud
   base.group_public                -
   base.group_script                -
@@ -2875,6 +4019,10 @@ sys.config
   crm.group_own                    -
   crm.group_team                   -
   locale.group_multi_currency      -
+  purchasing.group_all             -
+  purchasing.group_manager         -
+  purchasing.group_own             -
+  purchasing.group_team            -
   sales.group_all                  -
   sales.group_manager              -
   sales.group_own                  -
@@ -2884,6 +4032,8 @@ sys.cron
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
+  approvals.group_app              -
+  approvals.group_manager          -
   base.group_admin                 crud
   base.group_public                -
   base.group_script                -
@@ -2898,6 +4048,10 @@ sys.cron
   crm.group_own                    -
   crm.group_team                   -
   locale.group_multi_currency      -
+  purchasing.group_all             -
+  purchasing.group_manager         -
+  purchasing.group_own             -
+  purchasing.group_team            -
   sales.group_all                  -
   sales.group_manager              -
   sales.group_own                  -
@@ -2907,6 +4061,8 @@ sys.custom_field
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
+  approvals.group_app              -
+  approvals.group_manager          r
   base.group_admin                 crud
   base.group_public                -
   base.group_script                r
@@ -2921,6 +4077,10 @@ sys.custom_field
   crm.group_own                    r
   crm.group_team                   r
   locale.group_multi_currency      -
+  purchasing.group_all             r
+  purchasing.group_manager         r
+  purchasing.group_own             r
+  purchasing.group_team            r
   sales.group_all                  r
   sales.group_manager              r
   sales.group_own                  r
@@ -2931,6 +4091,8 @@ sys.error
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
+  approvals.group_app              -
+  approvals.group_manager          -
   base.group_admin                 r
   base.group_public                -
   base.group_script                -
@@ -2945,6 +4107,10 @@ sys.error
   crm.group_own                    -
   crm.group_team                   -
   locale.group_multi_currency      -
+  purchasing.group_all             -
+  purchasing.group_manager         -
+  purchasing.group_own             -
+  purchasing.group_team            -
   sales.group_all                  -
   sales.group_manager              -
   sales.group_own                  -
@@ -2954,6 +4120,8 @@ sys.event
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
+  approvals.group_app              -
+  approvals.group_manager          -
   base.group_admin                 crud
   base.group_public                -
   base.group_script                -
@@ -2968,6 +4136,10 @@ sys.event
   crm.group_own                    -
   crm.group_team                   -
   locale.group_multi_currency      -
+  purchasing.group_all             -
+  purchasing.group_manager         -
+  purchasing.group_own             -
+  purchasing.group_team            -
   sales.group_all                  -
   sales.group_manager              -
   sales.group_own                  -
@@ -2977,6 +4149,8 @@ sys.external_id
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
+  approvals.group_app              -
+  approvals.group_manager          r
   base.group_admin                 crud
   base.group_public                -
   base.group_script                r
@@ -2991,6 +4165,10 @@ sys.external_id
   crm.group_own                    r
   crm.group_team                   r
   locale.group_multi_currency      -
+  purchasing.group_all             r
+  purchasing.group_manager         r
+  purchasing.group_own             r
+  purchasing.group_team            r
   sales.group_all                  r
   sales.group_manager              r
   sales.group_own                  r
@@ -3000,6 +4178,8 @@ sys.field_default
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
+  approvals.group_app              -
+  approvals.group_manager          crud: [('user_id', '=', uid)]
   base.group_admin                 crud
   base.group_public                -
   base.group_script                crud: [('user_id', '=', uid)]
@@ -3014,6 +4194,10 @@ sys.field_default
   crm.group_own                    crud: [('user_id', '=', uid)]
   crm.group_team                   crud: [('user_id', '=', uid)]
   locale.group_multi_currency      -
+  purchasing.group_all             crud: [('user_id', '=', uid)]
+  purchasing.group_manager         crud: [('user_id', '=', uid)]
+  purchasing.group_own             crud: [('user_id', '=', uid)]
+  purchasing.group_team            crud: [('user_id', '=', uid)]
   sales.group_all                  crud: [('user_id', '=', uid)]
   sales.group_manager              crud: [('user_id', '=', uid)]
   sales.group_own                  crud: [('user_id', '=', uid)]
@@ -3023,6 +4207,8 @@ sys.import
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
+  approvals.group_app              -
+  approvals.group_manager          crud: [('create_uid', '=', uid)]
   base.group_admin                 crud: [('create_uid', '=', uid)]
   base.group_public                -
   base.group_script                crud: [('create_uid', '=', uid)]
@@ -3037,6 +4223,10 @@ sys.import
   crm.group_own                    crud: [('create_uid', '=', uid)]
   crm.group_team                   crud: [('create_uid', '=', uid)]
   locale.group_multi_currency      -
+  purchasing.group_all             crud: [('create_uid', '=', uid)]
+  purchasing.group_manager         crud: [('create_uid', '=', uid)]
+  purchasing.group_own             crud: [('create_uid', '=', uid)]
+  purchasing.group_team            crud: [('create_uid', '=', uid)]
   sales.group_all                  crud: [('create_uid', '=', uid)]
   sales.group_manager              crud: [('create_uid', '=', uid)]
   sales.group_own                  crud: [('create_uid', '=', uid)]
@@ -3046,6 +4236,8 @@ sys.job
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
+  approvals.group_app              -
+  approvals.group_manager          r: [('user_id', '=', uid)]
   base.group_admin                 crud
   base.group_public                -
   base.group_script                r: [('user_id', '=', uid)]
@@ -3060,6 +4252,10 @@ sys.job
   crm.group_own                    r: [('user_id', '=', uid)]
   crm.group_team                   r: [('user_id', '=', uid)]
   locale.group_multi_currency      -
+  purchasing.group_all             r: [('user_id', '=', uid)]
+  purchasing.group_manager         r: [('user_id', '=', uid)]
+  purchasing.group_own             r: [('user_id', '=', uid)]
+  purchasing.group_team            r: [('user_id', '=', uid)]
   sales.group_all                  r: [('user_id', '=', uid)]
   sales.group_manager              r: [('user_id', '=', uid)]
   sales.group_own                  r: [('user_id', '=', uid)]
@@ -3069,6 +4265,8 @@ sys.lang
   (no group)                       r
   ai.group_manager                 r
   ai.group_user                    r
+  approvals.group_app              r
+  approvals.group_manager          r
   base.group_admin                 crud
   base.group_public                r
   base.group_script                r
@@ -3083,6 +4281,10 @@ sys.lang
   crm.group_own                    r
   crm.group_team                   r
   locale.group_multi_currency      r
+  purchasing.group_all             r
+  purchasing.group_manager         r
+  purchasing.group_own             r
+  purchasing.group_team            r
   sales.group_all                  r
   sales.group_manager              r
   sales.group_own                  r
@@ -3092,6 +4294,8 @@ sys.menu
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
+  approvals.group_app              -
+  approvals.group_manager          r
   base.group_admin                 crud
   base.group_public                -
   base.group_script                r
@@ -3106,6 +4310,10 @@ sys.menu
   crm.group_own                    r
   crm.group_team                   r
   locale.group_multi_currency      -
+  purchasing.group_all             r
+  purchasing.group_manager         r
+  purchasing.group_own             r
+  purchasing.group_team            r
   sales.group_all                  r
   sales.group_manager              r
   sales.group_own                  r
@@ -3115,6 +4323,8 @@ sys.model
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
+  approvals.group_app              -
+  approvals.group_manager          r
   base.group_admin                 r
   base.group_public                -
   base.group_script                r
@@ -3129,6 +4339,10 @@ sys.model
   crm.group_own                    r
   crm.group_team                   r
   locale.group_multi_currency      -
+  purchasing.group_all             r
+  purchasing.group_manager         r
+  purchasing.group_own             r
+  purchasing.group_team            r
   sales.group_all                  r
   sales.group_manager              r
   sales.group_own                  r
@@ -3139,6 +4353,8 @@ sys.model.field
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
+  approvals.group_app              -
+  approvals.group_manager          r
   base.group_admin                 r
   base.group_public                -
   base.group_script                r
@@ -3153,6 +4369,10 @@ sys.model.field
   crm.group_own                    r
   crm.group_team                   r
   locale.group_multi_currency      -
+  purchasing.group_all             r
+  purchasing.group_manager         r
+  purchasing.group_own             r
+  purchasing.group_team            r
   sales.group_all                  r
   sales.group_manager              r
   sales.group_own                  r
@@ -3162,6 +4382,8 @@ sys.module
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
+  approvals.group_app              -
+  approvals.group_manager          -
   base.group_admin                 crud
   base.group_public                -
   base.group_script                -
@@ -3176,6 +4398,10 @@ sys.module
   crm.group_own                    -
   crm.group_team                   -
   locale.group_multi_currency      -
+  purchasing.group_all             -
+  purchasing.group_manager         -
+  purchasing.group_own             -
+  purchasing.group_team            -
   sales.group_all                  -
   sales.group_manager              -
   sales.group_own                  -
@@ -3186,6 +4412,8 @@ sys.module.dependency
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
+  approvals.group_app              -
+  approvals.group_manager          -
   base.group_admin                 crud
   base.group_public                -
   base.group_script                -
@@ -3200,6 +4428,10 @@ sys.module.dependency
   crm.group_own                    -
   crm.group_team                   -
   locale.group_multi_currency      -
+  purchasing.group_all             -
+  purchasing.group_manager         -
+  purchasing.group_own             -
+  purchasing.group_team            -
   sales.group_all                  -
   sales.group_manager              -
   sales.group_own                  -
@@ -3209,6 +4441,8 @@ sys.presence
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
+  approvals.group_app              -
+  approvals.group_manager          r
   base.group_admin                 r
   base.group_public                -
   base.group_script                r
@@ -3223,6 +4457,10 @@ sys.presence
   crm.group_own                    r
   crm.group_team                   r
   locale.group_multi_currency      -
+  purchasing.group_all             r
+  purchasing.group_manager         r
+  purchasing.group_own             r
+  purchasing.group_team            r
   sales.group_all                  r
   sales.group_manager              r
   sales.group_own                  r
@@ -3232,6 +4470,8 @@ sys.saved_search
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
+  approvals.group_app              -
+  approvals.group_manager          cud: [('user_id', '=', uid)], r: ['|', ('user_id', '=', uid), ('user_id', '=', False)]
   base.group_admin                 crud
   base.group_public                -
   base.group_script                cud: [('user_id', '=', uid)], r: ['|', ('user_id', '=', uid), ('user_id', '=', False)]
@@ -3246,6 +4486,10 @@ sys.saved_search
   crm.group_own                    cud: [('user_id', '=', uid)], r: ['|', ('user_id', '=', uid), ('user_id', '=', False)]
   crm.group_team                   cud: [('user_id', '=', uid)], r: ['|', ('user_id', '=', uid), ('user_id', '=', False)]
   locale.group_multi_currency      -
+  purchasing.group_all             cud: [('user_id', '=', uid)], r: ['|', ('user_id', '=', uid), ('user_id', '=', False)]
+  purchasing.group_manager         cud: [('user_id', '=', uid)], r: ['|', ('user_id', '=', uid), ('user_id', '=', False)]
+  purchasing.group_own             cud: [('user_id', '=', uid)], r: ['|', ('user_id', '=', uid), ('user_id', '=', False)]
+  purchasing.group_team            cud: [('user_id', '=', uid)], r: ['|', ('user_id', '=', uid), ('user_id', '=', False)]
   sales.group_all                  cud: [('user_id', '=', uid)], r: ['|', ('user_id', '=', uid), ('user_id', '=', False)]
   sales.group_manager              cud: [('user_id', '=', uid)], r: ['|', ('user_id', '=', uid), ('user_id', '=', False)]
   sales.group_own                  cud: [('user_id', '=', uid)], r: ['|', ('user_id', '=', uid), ('user_id', '=', False)]
@@ -3255,6 +4499,8 @@ sys.script
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
+  approvals.group_app              -
+  approvals.group_manager          -
   base.group_admin                 r
   base.group_public                -
   base.group_script                cru
@@ -3269,6 +4515,10 @@ sys.script
   crm.group_own                    -
   crm.group_team                   -
   locale.group_multi_currency      -
+  purchasing.group_all             -
+  purchasing.group_manager         -
+  purchasing.group_own             -
+  purchasing.group_team            -
   sales.group_all                  -
   sales.group_manager              -
   sales.group_own                  -
@@ -3278,6 +4528,8 @@ sys.script_version
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
+  approvals.group_app              -
+  approvals.group_manager          -
   base.group_admin                 r
   base.group_public                -
   base.group_script                r
@@ -3292,6 +4544,10 @@ sys.script_version
   crm.group_own                    -
   crm.group_team                   -
   locale.group_multi_currency      -
+  purchasing.group_all             -
+  purchasing.group_manager         -
+  purchasing.group_own             -
+  purchasing.group_team            -
   sales.group_all                  -
   sales.group_manager              -
   sales.group_own                  -
@@ -3301,6 +4557,8 @@ sys.sequence
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
+  approvals.group_app              -
+  approvals.group_manager          r
   base.group_admin                 crud
   base.group_public                -
   base.group_script                r
@@ -3315,6 +4573,10 @@ sys.sequence
   crm.group_own                    r
   crm.group_team                   r
   locale.group_multi_currency      -
+  purchasing.group_all             r
+  purchasing.group_manager         r
+  purchasing.group_own             r
+  purchasing.group_team            r
   sales.group_all                  r
   sales.group_manager              r
   sales.group_own                  r
@@ -3324,6 +4586,8 @@ sys.session
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
+  approvals.group_app              -
+  approvals.group_manager          rd: [('user_id', '=', uid)]
   base.group_admin                 crud
   base.group_public                -
   base.group_script                rd: [('user_id', '=', uid)]
@@ -3338,6 +4602,10 @@ sys.session
   crm.group_own                    rd: [('user_id', '=', uid)]
   crm.group_team                   rd: [('user_id', '=', uid)]
   locale.group_multi_currency      -
+  purchasing.group_all             rd: [('user_id', '=', uid)]
+  purchasing.group_manager         rd: [('user_id', '=', uid)]
+  purchasing.group_own             rd: [('user_id', '=', uid)]
+  purchasing.group_team            rd: [('user_id', '=', uid)]
   sales.group_all                  rd: [('user_id', '=', uid)]
   sales.group_manager              rd: [('user_id', '=', uid)]
   sales.group_own                  rd: [('user_id', '=', uid)]
@@ -3348,6 +4616,8 @@ sys.settings
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
+  approvals.group_app              -
+  approvals.group_manager          -
   base.group_admin                 crud
   base.group_public                -
   base.group_script                -
@@ -3362,6 +4632,10 @@ sys.settings
   crm.group_own                    -
   crm.group_team                   -
   locale.group_multi_currency      -
+  purchasing.group_all             -
+  purchasing.group_manager         -
+  purchasing.group_own             -
+  purchasing.group_team            -
   sales.group_all                  -
   sales.group_manager              -
   sales.group_own                  -
@@ -3371,6 +4645,8 @@ sys.user_setting
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
+  approvals.group_app              -
+  approvals.group_manager          crud: [('user_id', '=', uid)]
   base.group_admin                 crud: [('user_id', '=', uid)]
   base.group_public                -
   base.group_script                crud: [('user_id', '=', uid)]
@@ -3385,6 +4661,10 @@ sys.user_setting
   crm.group_own                    crud: [('user_id', '=', uid)]
   crm.group_team                   crud: [('user_id', '=', uid)]
   locale.group_multi_currency      -
+  purchasing.group_all             crud: [('user_id', '=', uid)]
+  purchasing.group_manager         crud: [('user_id', '=', uid)]
+  purchasing.group_own             crud: [('user_id', '=', uid)]
+  purchasing.group_team            crud: [('user_id', '=', uid)]
   sales.group_all                  crud: [('user_id', '=', uid)]
   sales.group_manager              crud: [('user_id', '=', uid)]
   sales.group_own                  crud: [('user_id', '=', uid)]
@@ -3394,6 +4674,8 @@ sys.view
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
+  approvals.group_app              -
+  approvals.group_manager          r
   base.group_admin                 crud
   base.group_public                -
   base.group_script                r
@@ -3408,6 +4690,10 @@ sys.view
   crm.group_own                    r
   crm.group_team                   r
   locale.group_multi_currency      -
+  purchasing.group_all             r
+  purchasing.group_manager         r
+  purchasing.group_own             r
+  purchasing.group_team            r
   sales.group_all                  r
   sales.group_manager              r
   sales.group_own                  r
@@ -3417,6 +4703,8 @@ sys.webhook
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
+  approvals.group_app              -
+  approvals.group_manager          -
   base.group_admin                 crud
   base.group_public                -
   base.group_script                -
@@ -3431,6 +4719,10 @@ sys.webhook
   crm.group_own                    -
   crm.group_team                   -
   locale.group_multi_currency      -
+  purchasing.group_all             -
+  purchasing.group_manager         -
+  purchasing.group_own             -
+  purchasing.group_team            -
   sales.group_all                  -
   sales.group_manager              -
   sales.group_own                  -
@@ -3441,6 +4733,8 @@ sys.webhook.delivery
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
+  approvals.group_app              -
+  approvals.group_manager          -
   base.group_admin                 crud
   base.group_public                -
   base.group_script                -
@@ -3455,6 +4749,10 @@ sys.webhook.delivery
   crm.group_own                    -
   crm.group_team                   -
   locale.group_multi_currency      -
+  purchasing.group_all             -
+  purchasing.group_manager         -
+  purchasing.group_own             -
+  purchasing.group_team            -
   sales.group_all                  -
   sales.group_manager              -
   sales.group_own                  -
@@ -3464,6 +4762,8 @@ sys.webhook.inbound
   (no group)                       -
   ai.group_manager                 -
   ai.group_user                    -
+  approvals.group_app              -
+  approvals.group_manager          -
   base.group_admin                 crud
   base.group_public                -
   base.group_script                -
@@ -3478,6 +4778,10 @@ sys.webhook.inbound
   crm.group_own                    -
   crm.group_team                   -
   locale.group_multi_currency      -
+  purchasing.group_all             -
+  purchasing.group_manager         -
+  purchasing.group_own             -
+  purchasing.group_team            -
   sales.group_all                  -
   sales.group_manager              -
   sales.group_own                  -

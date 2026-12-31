@@ -14,10 +14,10 @@ from datetime import timedelta
 from typing import Any
 
 from modora import _, report, ui, view
+from modora.addons.catalog.models.document import progress
 from modora.exceptions import UserError
 from modora.orm import Command, api, fields, models
 from modora.tools import amounts
-from modora.tools.formatting import format_amount
 
 from .order_line import COSTS, SEEN_BY
 
@@ -41,11 +41,14 @@ def _valid_until(model: Any) -> Any:
 
 class SalesOrder(models.Model):
     _name = "sales.order"
-    _inherit = ["catalog.document.mixin", "mail.link.mixin", "mail.thread"]  # noqa: RUF012
+    _inherit = [  # noqa: RUF012
+        "catalog.document.mixin", "approval.mixin", "mail.link.mixin", "mail.thread",
+    ]  # fmt: skip
     _description = "Order"
     _order = "date desc, id desc"
     _search_fields = ("name", "customer_reference")
     _custom_fields = True
+    _approval_actions = frozenset({"action_confirm", "action_mark_sent"})
 
     name = fields.Char(string="Number", required=True, default="New", index=True, copy=False)
     state = fields.Selection(STATES, string="Status", default="draft", required=True, index=True,
@@ -107,6 +110,10 @@ class SalesOrder(models.Model):
     _date_id_idx = models.Index("date", "id")  # the list order: read, never sorted
     _seen_idx = models.Index("company_id", "user_id", "team_id", "state")
 
+    @api.private
+    def _rate_date(self) -> Any:
+        return self.date_confirmed or self.date
+
     # ------------------------------------------------------------ computes
     def _compute_display_name(self) -> None:
         for order in self:
@@ -133,8 +140,8 @@ class SalesOrder(models.Model):
     def _compute_progress(self) -> None:
         for order in self:
             lines = order.line_ids.filtered("counts")
-            order.delivery_state = _progress(lines, "quantity_delivered")
-            order.invoice_state = _progress(lines, "quantity_invoiced")
+            order.delivery_state = progress(lines, "quantity_delivered")
+            order.invoice_state = progress(lines, "quantity_invoiced")
 
     @api.depends("line_ids.margin", "line_ids.counts")
     def _compute_margin(self) -> None:
@@ -162,17 +169,6 @@ class SalesOrder(models.Model):
 
     # ------------------------------------------------------------ writing
     @api.private
-    def _by_server(self) -> bool:
-        """Only code of the server changes what is locked, with ``sales_open=True`` in the
-        context as superuser: a client sends a context too."""
-        return self.env.su and bool(self.env.context.get("sales_open"))
-
-    @api.private
-    def _open(self) -> Any:
-        """These orders for code that changes what is locked: a button, the customer's link."""
-        return self.sudo().with_context(sales_open=True)
-
-    @api.private
     def _check_open(self) -> None:
         if self._by_server():
             return
@@ -180,6 +176,7 @@ class SalesOrder(models.Model):
         if closed:
             raise UserError(_("{order} is not a draft any more. Use “Change” to make a new "
                               "version of it.", order=closed[0].name))  # fmt: skip
+        self._check_not_waiting()
 
     def create(self, vals_list: Any) -> Any:
         rows = [dict(vals) for vals in vals_list]
@@ -194,6 +191,11 @@ class SalesOrder(models.Model):
         for order, vals in zip(orders, rows, strict=True):
             if vals.get("template_id") and not vals.get("line_ids"):
                 order._use_template(given=vals.keys())
+        outside = orders.browse([
+            order.id for order, (state, _day) in zip(orders, states, strict=True)
+            if state in ("sent", "confirmed")
+        ])  # fmt: skip
+        outside._approval_check_made()
         groups: dict[Any, list[int]] = {}
         for order, (state, day) in zip(orders, states, strict=True):
             if state != "draft":
@@ -219,11 +221,6 @@ class SalesOrder(models.Model):
             for order in self.filtered(lambda order: not order.line_ids):
                 order._use_template(given=vals.keys())
         return result
-
-    @api.private
-    def _put(self, vals: dict[str, Any]) -> None:
-        """Write what only the actions of an order write."""
-        self._open().write(vals)
 
     def unlink(self) -> bool:
         kept = self.filtered(lambda order: order.state not in ("draft", "cancelled"))
@@ -306,29 +303,44 @@ class SalesOrder(models.Model):
         return {**action, "views": ["form"], "res_id": template.id}
 
     # ------------------------------------------------------------ the way of an order
-    @api.private
-    def _enter(
-        self, state: str, sources: Iterable[str], values: dict[str, Any] | None = None
-    ) -> None:
-        """Take the orders from one of ``sources`` to ``state``, for who may write them."""
-        self.check_access("write")
-        wrong = self.filtered(lambda order: order.state not in sources)
-        if wrong:
-            labels = dict(self._fields["state"]._description_selection(self.env))  # type: ignore[attr-defined]
-            raise UserError(_("{order}: this cannot be done now, its status is “{state}”.",
-                              order=wrong[0].name, state=labels[wrong[0].state]))  # fmt: skip
-        self._put({"state": state, **(values or {})})
-
     @api.tool(confirm=True)
     @api.batch_action("Confirm", icon="check", sequence=1)
     def action_confirm(self) -> bool:
         """The customer has said yes: quotations become orders."""
+        self = self._cleared("action_confirm")
         self._enter("confirmed", ("draft", "sent", "declined"), {
             "date_confirmed": fields.Date.today(self), "decline_reason": False,
         })  # fmt: skip
         self._subscribe({order.id: order.contact_id.ids for order in self})
         self._confirmed(self.env.user.name)
         return True
+
+    @api.private
+    def _cleared(self, action: str) -> Any:
+        """Those of these orders that may go out: a draft a rule fits needs an approval first.
+        What a customer has in hand was approved before they got it."""
+        drafts = self.filtered(lambda order: order.state == "draft")
+        return (self - drafts) | drafts._approved(action)
+
+    @api.private
+    def _approval_kind(self) -> str:
+        return _("Quotation")
+
+    @api.private
+    def _approval_lines(self) -> Any:
+        """Optional items too: the customer may take them."""
+        return self.line_ids.filtered(lambda line: line.kind == "product")
+
+    @api.private
+    def _approval_discounts(self, lines: Any) -> list[float]:
+        """Below what the price list asks, whether as a discount or as a lower price."""
+        usual = self._prices_of(lines) if lines else []
+        found = []
+        for line, (price, discount, _rule) in zip(lines, usual, strict=True):
+            full = (price or 0.0) * (100.0 - (discount or 0.0)) / 100.0
+            asked = (line.price or 0.0) * (100.0 - (line.discount or 0.0)) / 100.0
+            found.append(100.0 * (full - asked) / full if full > 0 else line.discount or 0.0)
+        return found
 
     @api.private
     def _confirmed(self, who: str) -> None:
@@ -339,6 +351,7 @@ class SalesOrder(models.Model):
     @api.batch_action("Mark as sent", icon="mail", sequence=2)
     def action_mark_sent(self) -> bool:
         """The customer has the quotation, by another way than this app."""
+        self = self._cleared("action_mark_sent")
         self._enter("sent", ("draft",))
         return True
 
@@ -424,32 +437,6 @@ class SalesOrder(models.Model):
         """The lines of the offer, and the optional items nobody has taken yet."""
         extra = self.line_ids.filtered(lambda line: line.optional and not line.chosen)
         return self.line_ids - extra, extra
-
-    @api.private
-    def _money(self, amount: float) -> str:
-        """An amount of this order as text, in the language of the context."""
-        return format_amount(amount, self.currency_id.sudo(), self.env.lang)
-
-    @api.private
-    def _span(self, line: Any) -> Any:
-        """A section with what its lines come to, or a note, across the table."""
-        if line.kind == "product":
-            return None
-        total = ""
-        if line.kind == "section":
-            total = self._money(self._section_total(line))
-        return report.span(line.description or "", total, bold=line.kind == "section")
-
-    @api.private
-    def _section_total(self, section: Any) -> float:
-        """What the lines between ``section`` and the next one come to, without taxes."""
-        found, inside = [], False
-        for line in self.line_ids:
-            if line.kind == "section":
-                inside = line == section
-            elif inside and line.counts:
-                found.append(line.untaxed)
-        return amounts.add(found)
 
     @report(id="report_order", name="Quotation or order",
             filename=lambda orders: f"{orders.name}.pdf")  # fmt: skip
@@ -549,6 +536,14 @@ class SalesOrder(models.Model):
             ),
             ui.sheet(
                 ui.field("can_make_template", invisible=True),
+                ui.field("approval_state", invisible=True),
+                ui.group(
+                    ui.field("approval_note", nolabel=True),
+                    ui.button("action_approval_open", string="Open the request"),
+                    ui.button("action_approval_take_back", string="Take the request back",
+                              invisible="approval_state != 'waiting'"),
+                    name="approval", string="Approval", invisible="not approval_note",
+                ),
                 ui.stat_buttons(
                     ui.stat_button("sales.action_order_links", type="action",
                                    string="Private links", icon="link",
@@ -738,6 +733,8 @@ class SalesOrder(models.Model):
             ui.filter("quotations", "Quotations", domain=[("state", "in", ["draft", "sent"])]),
             ui.filter("orders", "Orders", domain=[("state", "=", "confirmed")]),
             ui.filter("expired", "Expired", domain=[("is_expired", "=", True)]),
+            ui.filter("to_approve", "Wait for approval",
+                      domain=[("approval_state", "=", "waiting")]),
             ui.filter("declined", "Declined", domain=[("state", "=", "declined")]),
             ui.separator(),
             ui.filter("to_deliver", "To deliver",
@@ -749,11 +746,3 @@ class SalesOrder(models.Model):
             ui.group_by("state"), ui.group_by("contact_id"), ui.group_by("user_id"),
             ui.group_by("team_id"), ui.group_by("date"),
         )  # fmt: skip
-
-
-def _progress(lines: Any, name: str) -> str:
-    """How much of ``lines`` is done, by the quantities in field ``name``."""
-    todo = [line for line in lines if (line.quantity or 0.0) > 0]
-    if not any(line[name] for line in todo):
-        return "nothing"
-    return "all" if all((line[name] or 0.0) >= line.quantity for line in todo) else "part"

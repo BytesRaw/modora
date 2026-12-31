@@ -14,8 +14,10 @@ known when the link is made and in the email it goes out with: until that is sen
 
 from __future__ import annotations
 
+import base64
 import secrets
 from datetime import datetime, timedelta
+from email.utils import formataddr
 from html import escape
 from typing import Any
 
@@ -24,7 +26,11 @@ from modora.addons.base.models.auth_account import database_suffix
 from modora.addons.base.models.sys_session import token_hash
 from modora.exceptions import UserError
 from modora.orm import api, fields, models
+from modora.tools.html import text_to_html
+from modora.tools.images import image_info
 
+MAX_TEXT = 4000
+"""Of what somebody types on a page."""
 LIFETIME = timedelta(days=30)
 """How long a link works when nobody says until when."""
 KEPT = timedelta(days=365)
@@ -245,6 +251,66 @@ class MailLinkMixin(models.AbstractModel):
         links.unlink()
         return result
 
+    # ------------------------------------------------------------ parts of a page
+    @api.private
+    def _link_head(self) -> str:
+        """The logo and the name of the company, on top of a page."""
+        company, logo = self.company_id, ""  # type: ignore[attr-defined]
+        if company.logo and (info := image_info(company.logo)):
+            data = base64.b64encode(company.logo).decode()
+            logo = f'<img src="data:{info.mimetype};base64,{data}" alt="">'
+        return (
+            f'<div class="head"><div>{logo or f"<b>{escape(company.name)}</b>"}</div>'
+            f'<div class="soft">{escape(company.name) if logo else ""}</div></div>'
+        )
+
+    @api.private
+    def _link_ask_form(self, visit: Any) -> str:
+        """The part of the page where somebody asks a question (action ``ask``)."""
+        message = escape(visit.values.get("message", "")[:MAX_TEXT])
+        return (
+            f'<div class="sheet"><h2>{escape(_("Questions?"))}</h2>'
+            f'<form method="post" action="{escape(visit.address)}">'
+            '<input type="hidden" name="action" value="ask">'
+            f'<label for="message">{escape(_("Your message"))}</label>'
+            f'<textarea id="message" name="message" maxlength="{MAX_TEXT}" required>{message}'
+            f'</textarea><button class="quiet">{escape(_("Send"))}</button></form></div>'
+        )
+
+    @api.private
+    def _link_staff(self) -> Any:
+        """The user who looks after this record: told what happens on its page."""
+        users = self.env["auth.user"]
+        return self["user_id"] if "user_id" in self._fields else users
+
+    @api.private
+    def _link_lang(self) -> str | None:
+        """The language of who reads the record here, not that of the visitor."""
+        return self._link_staff().lang or None
+
+    @api.private
+    def _link_sender(self) -> str | None:
+        """Emails about a record come from who looks after it."""
+        user = self._link_staff().sudo()
+        return formataddr((user.name or "", user.email)) if user.email else None
+
+    @api.private
+    def _link_tell(self, text: str, visit: Any, attachments: Any = ()) -> None:
+        """Log what a visitor did, and tell who looks after the record."""
+        who = visit.link.contact_id.name or _("Somebody with the private link")
+        self._message_post(  # type: ignore[attr-defined]
+            body_html=f"<p><strong>{escape(who)}</strong></p>{text}", message_type="notification",
+            mention_ids=self._link_staff().ids, attachments=attachments,
+        )  # fmt: skip
+
+    @api.private
+    def _link_asked(self, message: str, visit: Any) -> str:
+        message = message.strip()[:MAX_TEXT]
+        if not message:
+            raise UserError(_("Write your question first."))
+        self._link_tell(text_to_html(message), visit)
+        return _("Thank you. We have your message and will answer you soon.")
+
     # ------------------------------------------------------------ hooks
     @api.private
     def _link_page(self, visit: Any) -> str:
@@ -266,7 +332,17 @@ class MailLinkMixin(models.AbstractModel):
     def _link_action(self, name: str, values: dict[str, str], visit: Any) -> str:
         """Do what somebody sent from the page and return what to tell them. A
         :class:`~modora.exceptions.UserError` is shown on the page with nothing done."""
+        if name == "ask":
+            return self._link_asked(values.get("message", ""), visit)
         raise UserError(_("This cannot be done."))
+
+
+def html_lines(text: Any) -> str:
+    return escape(text or "").replace("\n", "<br>")
+
+
+def html_paragraph(text: Any) -> str:
+    return f'<p class="text">{escape(text)}</p>' if text else ""
 
 
 def withdrawn_text(lang: str | None) -> tuple[str, str]:

@@ -44,6 +44,10 @@ msgstr "يبقى التوقيع كما أُعطي."
 msgid "A version stays as it was."
 msgstr "يبقى الإصدار كما كان."
 
+#: field:sales.order.approval_note
+msgid "About the approval"
+msgstr "عن الموافقة"
+
 #: field:sales.template.active
 msgid "Active"
 msgstr "مفعّل"
@@ -83,6 +87,14 @@ msgstr "الخيار المسموح"
 #: code:models/order.py code:models/order_online.py field:sales.target.month.amount
 msgid "Amount"
 msgstr "مبلغ"
+
+#: field:sales.order.approval_state view:sales.order_form
+msgid "Approval"
+msgstr "الموافقة"
+
+#: field:sales.order.approval_state
+msgid "Approved"
+msgstr "تمت الموافقة"
 
 #: view:sales.template_search
 msgid "Archived"
@@ -493,6 +505,10 @@ msgstr "فتح كملف PDF"
 msgid "Open quotations"
 msgstr "عروض الأسعار المفتوحة"
 
+#: view:sales.order_form
+msgid "Open the request"
+msgstr "فتح الطلب"
+
 #: field:sales.order.line.optional field:sales.template.line.optional
 msgid "Optional"
 msgstr "اختياري"
@@ -614,11 +630,7 @@ msgstr "الكمية"
 msgid "Quarter"
 msgstr "ربع سنة"
 
-#: code:models/order_online.py
-msgid "Questions?"
-msgstr "هل لديك أسئلة؟"
-
-#: field:sales.order.line.state field:sales.order.state
+#: code:models/order.py field:sales.order.line.state field:sales.order.state
 msgid "Quotation"
 msgstr "عرض سعر"
 
@@ -647,6 +659,10 @@ msgstr "عروض أسعار بانتظار الرد"
 #: code:models/order_send.py
 msgid "Read it online"
 msgstr "اقرأه عبر الإنترنت"
+
+#: field:sales.order.approval_state
+msgid "Refused"
+msgstr "مرفوض"
 
 #: model:sys.menu,name:sales.menu_reports
 msgid "Reports"
@@ -690,8 +706,7 @@ msgstr "حدّد إلى متى يعمل الرابط."
 msgid "Section"
 msgstr "قسم"
 
-#: code:models/order_online.py model:sys.action,name:sales.action_send view:sales.order_form
-#: view:sales.send_form
+#: model:sys.action,name:sales.action_send view:sales.order_form view:sales.send_form
 msgid "Send"
 msgstr "إرسال"
 
@@ -780,6 +795,10 @@ msgstr "الحالة"
 msgid "Subject"
 msgstr "الموضوع"
 
+#: view:sales.order_form
+msgid "Take the request back"
+msgstr "سحب الطلب"
+
 #: field:sales.order.line.chosen
 msgid "Taken"
 msgstr "مأخوذ"
@@ -853,14 +872,6 @@ msgstr "شكرًا لطلبك."
 #: code:models/order_online.py
 msgid "Thank you for your order. This is what you signed."
 msgstr "شكرًا لطلبك. هذا ما وقّعته."
-
-#: code:models/order_online.py
-msgid "Thank you. We have your message and will answer you soon."
-msgstr "شكرًا لك. وصلتنا رسالتك وسنرد عليك قريبًا."
-
-#: code:models/order_online.py
-msgid "The customer"
-msgstr "العميل"
 
 #: field:sales.order.valid_until
 msgid "The customer can sign until the end of this day."
@@ -993,6 +1004,14 @@ msgstr "الإصدار {number}"
 msgid "Versions"
 msgstr "الإصدارات"
 
+#: view:sales.order_search
+msgid "Wait for approval"
+msgstr "بانتظار الموافقة"
+
+#: field:sales.order.approval_state
+msgid "Waits for approval"
+msgstr "ينتظر الموافقة"
+
 #: code:models/order_online.py
 msgid "What did not suit you? (optional)"
 msgstr "ما الذي لم يناسبك؟ (اختياري)"
@@ -1037,10 +1056,6 @@ msgstr "دون الضرائب، بعملة الشركة وبسعر صرف ذلك
 msgid "Write your full name to sign."
 msgstr "اكتب اسمك الكامل للتوقيع."
 
-#: code:models/order_online.py
-msgid "Write your question first."
-msgstr "اكتب سؤالك أولًا."
-
 #: field:sales.target.period
 msgid "Year"
 msgstr "سنة"
@@ -1056,10 +1071,6 @@ msgstr "جهة الاتصال لديك"
 #: code:models/order_online.py
 msgid "Your full name"
 msgstr "اسمك الكامل"
-
-#: code:models/order_online.py
-msgid "Your message"
-msgstr "رسالتك"
 
 #: code:models/order_online.py
 msgid "Your reference"
@@ -1093,9 +1104,4 @@ msgstr "لم يعد {order} مسودة. استخدم «تغيير» لإنشاء
 #, python-brace-format
 msgid "{order} was signed by the customer and stays."
 msgstr "وقّع العميل {order} ويبقى كما هو."
-
-#: code:models/order.py
-#, python-brace-format
-msgid "{order}: this cannot be done now, its status is “{state}”."
-msgstr "{order}: لا يمكن فعل ذلك الآن، حالته «{state}»."
 

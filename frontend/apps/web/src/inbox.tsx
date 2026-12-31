@@ -25,9 +25,20 @@ import { useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { newScreenId, routeOf } from "./trail";
 
+/** What can be done about an item where it is, without opening it. */
+interface InboxButton {
+  label: string;
+  model: string;
+  method: string;
+  ids: number[];
+  primary?: boolean;
+  /** The question whose answer the method takes. */
+  ask?: string;
+}
+
 interface InboxItem {
   id: number;
-  kind: "mention" | "assignment" | "message" | "activity";
+  kind: string;
   date: string | null;
   summary: string;
   /** Sanitized by the server. */
@@ -36,6 +47,7 @@ interface InboxItem {
   url: string | null;
   author: string | null;
   is_read: boolean;
+  buttons?: InboxButton[];
 }
 
 interface InboxData {
@@ -163,7 +175,8 @@ export function useInbox(enabled = true) {
     for (const item of fresh.slice(0, 3).reverse()) {
       banner.show({
         title: item.summary,
-        body: [item.record_name, textOf(item.body)].filter(Boolean).join(" · "),
+        // a question says itself what it is about
+        body: [item.buttons?.length ? "" : item.record_name, textOf(item.body)].filter(Boolean).join(" · "),
         leading: item.author ? <Avatar name={item.author} size={36} /> : <BellIcon />,
         actions: [
           { label: t("Open"), onClick: () => openItemRef.current(item) },
@@ -277,15 +290,80 @@ function InboxList({ data, loading, onOpen }: { data?: InboxData; loading: boole
                   <strong>{item.summary}</strong>
                   <time>{ago(item.date)}</time>
                 </span>
-                {item.record_name ? <span className="md-notify-record">{item.record_name}</span> : null}
+                {item.record_name && !item.buttons?.length ? <span className="md-notify-record">{item.record_name}</span> : null}
                 {/* sanitized by the server (modora.tools.html) */}
                 {item.body ? <span className="md-notify-body" dir="auto" dangerouslySetInnerHTML={{ __html: item.body }} /> : null}
               </span>
             </button>
+            {item.buttons?.length ? <InboxButtons item={item} buttons={item.buttons} /> : null}
           </li>
         ))}
       </ul>
     </>
+  );
+}
+
+/** The buttons of an item; one that asks something first shows a field for the answer. */
+function InboxButtons({ item, buttons }: { item: InboxItem; buttons: InboxButton[] }) {
+  const client = useQueryClient();
+  const toast = useToast();
+  const [asking, setAsking] = useState<InboxButton | null>(null);
+  const [answer, setAnswer] = useState("");
+  const [busy, setBusy] = useState(false);
+  const run = async (button: InboxButton, args: unknown[] = []) => {
+    setBusy(true);
+    try {
+      await call(button.model, button.method, { ids: button.ids, args });
+      setAsking(null);
+    } catch (error) {
+      toast.show({ message: error instanceof Error ? error.message : String(error), tone: "danger" });
+    } finally {
+      setBusy(false);
+      // the record may be on the screen behind the panel
+      client.invalidateQueries();
+    }
+  };
+  if (asking) {
+    return (
+      <form
+        className="md-inbox-ask"
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (answer.trim()) run(asking, [answer]);
+        }}
+      >
+        <input
+          className="md-input"
+          autoFocus
+          aria-label={asking.ask}
+          placeholder={asking.ask}
+          value={answer}
+          onChange={(event) => setAnswer(event.target.value)}
+        />
+        <Button size="sm" type="submit" disabled={busy || !answer.trim()}>
+          {asking.label}
+        </Button>
+        <Button size="sm" variant="quiet" onClick={() => setAsking(null)}>
+          {t("Cancel")}
+        </Button>
+      </form>
+    );
+  }
+  return (
+    <span className="md-notify-actions">
+      {buttons.map((button) => (
+        <Button
+          key={button.method}
+          size="sm"
+          variant={button.primary ? "primary" : "quiet"}
+          disabled={busy}
+          aria-label={`${button.label}: ${item.summary}`}
+          onClick={() => (button.ask ? setAsking(button) : run(button))}
+        >
+          {button.label}
+        </Button>
+      ))}
+    </span>
   );
 }
 

@@ -532,3 +532,21 @@ What it took, against the first version (5.2 s):
 - **Access rules look at columns of the line itself.** They named the salesperson of the order, and
   joined it for every line.
 - **A tile asks for the rows it shows**, and does not count the others.
+
+## Purchasing (PLAN P29.3)
+
+```bash
+uv run --group bench python tools/bench/run.py --only pgpurchasing --pg-url postgresql://…/modora_bench
+```
+
+250,000 orders with 1,000,000 lines on PostgreSQL 18, one in fifty still to come, measured on 2026-12-31 on the
+server described above, as somebody who sees all orders: every request the overview sends, one after the other.
+
+| Case | Result | Target |
+|---|---:|---:|
+| the overview of Purchasing | 0.76 s | 1 s |
+| the first page of orders | 23 ms | 100 ms |
+| the first page of what is still to come | 40 ms | 100 ms |
+
+**What is still to come has an index of its own.** Compared as a quantity above zero, it read every line (0.3 s
+with a fifth of them); a yes/no column with a partial index finds the few that wait.

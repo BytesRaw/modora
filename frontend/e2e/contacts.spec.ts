@@ -26,7 +26,7 @@ test.beforeEach(async ({ page }) => {
 test("search, filter and group contacts", async ({ page }) => {
   await openContacts(page);
   const rows = page.locator("tr.md-record");
-  await expect(rows).toHaveCount(9); // the demo's seven, and the two users who hold its meetings
+  await expect(rows).toHaveCount(11); // the demo's nine, and the two users who hold its meetings
 
   // search a field: the facet narrows the list
   await page.getByLabel("Search", { exact: true }).fill("dune");
@@ -34,13 +34,13 @@ test("search, filter and group contacts", async ({ page }) => {
   await expect(page.locator(".md-facet")).toContainText("dune");
   await expect(rows).toHaveCount(2);
   await page.getByRole("button", { name: "Remove facet" }).click();
-  await expect(rows).toHaveCount(9);
+  await expect(rows).toHaveCount(11);
 
   // a predefined filter
   await page.getByRole("button", { name: "Filters and grouping" }).click();
   await page.getByRole("checkbox", { name: "Companies" }).click();
   await page.keyboard.press("Escape");
-  await expect(rows).toHaveCount(3);
+  await expect(rows).toHaveCount(5);
   await page.getByRole("button", { name: "Remove facet" }).click();
 
   // group by country: groups with counts, expanded on click

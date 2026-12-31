@@ -50,7 +50,7 @@ def bench_sales(url: str, suite_name: str) -> None:
         start = time.perf_counter()
         populate(registry)
         print(f"{suite_name}: filled in {time.perf_counter() - start:.0f} s")
-        measure(registry)
+        measure(registry, screens, "s1")
 
 
 def populate(registry: Any) -> None:
@@ -136,12 +136,13 @@ def populate(registry: Any) -> None:
             conn.execute(sql(f"VACUUM ANALYZE {name}"))
 
 
-def measure(registry: Any) -> None:
+def measure(registry: Any, screens: Callable[[Any], list[Any]], login: str) -> None:
+    """Time the ``screens`` as the user ``login`` opens them (Purchasing measures so too)."""
     above: list[str] = []
     failed: list[str] = []
     with registry.cursor() as cr:
         root = Environment(cr, SUPERUSER_ID, {}, su=True)
-        seller = root["auth.user"].search([("login", "=", "s1")])
+        seller = root["auth.user"].search([("login", "=", login)])
         env = Environment(  # the context the client sends
             cr, seller.id, {"lang": "en_US", "tz": "UTC", "uid": seller.id,
                             "allowed_company_ids": seller.company_ids.ids},

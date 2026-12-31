@@ -76,6 +76,15 @@ public APIs and a patch version (0.x.y) only fixes bugs.
   with a footer. `report.page(…, company=…)` gives it to any document; `report.span` and `report.block` are new.
 - **Sales overview** (P28.3): sales by product, customer, person and month, margins, and targets of people and
   teams; under a second with a million order lines. `org.target.mixin` gives other apps targets.
+- **Purchasing** (P29.1), a built-in app: ask several suppliers, each in their language, see their answers side by
+  side, and order from one or several. Suppliers answer and confirm behind a private link, without an account.
+  Prices and delivery times are remembered for each supplier.
+- **Approvals** (P29.2): rules by amount, discount, category and team say who approves quotations and purchases,
+  with substitutes. Approve or refuse in the notifications or on a phone; the document then goes on by itself. Nobody approves their own request, and a changed document is asked for again. `approval.mixin` gives it
+  to any document.
+- **Received and expected** (P29.3): parts of an order come in receipts, what is missing or late is listed, and
+  spending is shown by supplier, category and product; under a second with a million lines.
+- Notifications can have buttons (`_buttons` of `mail.inbox`), and `widget="comparison"` shows answers side by side.
 - **Connections** (P28.5): modules that join two apps (`connects` in the manifest) are switched on and off in
   *Settings > Connections* or with `modora module on|off`, and lose nothing. The first is `crm_sales` (P28.4):
   a deal makes quotations, is worth what they come to, and is won by the order.
@@ -108,6 +117,13 @@ public APIs and a patch version (0.x.y) only fixes bugs.
   own are not affected.
 
 ### Fixed
+- A change in the form of a new record keeps the starting value of read-only fields, such as its status, and what
+  is computed from them. It was taken away as soon as another field changed.
+- A button of a quotation in the wrong status says so. It failed with an error of the server.
+- Stored computed fields that read the same field of a parent record are computed in any order. On PostgreSQL this
+  could end in endless recursion.
+- The names of choices, and yes and no, are translated in messages and on pages for customers.
+- Lines of documents made without a price keep the discount and the taxes that were given with them.
 - A yes/no field that an upgrade adds gets its default in the records that were there. It stayed empty,
   which reads as no: after an upgrade to 0.3, buttons and reports made in Settings were missing from lists
   and forms. An upgrade repairs them.

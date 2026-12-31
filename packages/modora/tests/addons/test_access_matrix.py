@@ -155,6 +155,34 @@ def test_matrix_follows_the_real_checks(registry):
 
 # ---------------------------------------------------------------- reviewed elevation
 REVIEWED: dict[str, str] = {
+    "addons/approvals/models/mixin.py:ApprovalMixin.unlink": "unlink is checked by the deletion "
+    "between; what was asked about the deleted records is closed",
+    "addons/approvals/models/request.py:ApprovalRequest.action_take_back": "read is checked, and "
+    "only who asked may; the request is closed, nothing else is written",
+    "addons/approvals/models/rule.py:ApprovalRule.create": "create is checked first; the first "
+    "rule shows the app to the internal users",
+    "addons/approvals/models/rule.py:ApprovalRule.write": "write is checked first; sudo reads the "
+    "names of who approves, for the log",
+    "addons/approvals/models/substitute.py:ApprovalSubstitute.create": "create is checked first; "
+    "sudo tells the substitute",
+    "addons/purchasing/models/order.py:PurchasingOrder.create": "create is checked; sudo takes "
+    "the next numbers of the orders",
+    "addons/purchasing/models/order_send.py:PurchasingOrderSend.action_open_online": "write is "
+    "checked first; sudo reads the language of the supplier",
+    "addons/purchasing/models/request.py:PurchasingRequest.action_order": "write is checked "
+    "first; sudo marks what was chosen, the orders go out with the rights of the user",
+    "addons/purchasing/models/request.py:PurchasingRequest.action_pick": "write is checked first; "
+    "only answers to this request can be chosen",
+    "addons/purchasing/models/request.py:PurchasingRequest.action_pick_best": "write is checked "
+    "first; sudo reads and marks the answers to this request",
+    "addons/purchasing/models/request.py:PurchasingRequest.create": "create is checked; sudo "
+    "takes the next numbers of the requests",
+    "addons/purchasing/models/request.py:PurchasingRequest.unlink": "unlink is checked first; the "
+    "answers that were not ordered go with the request",
+    "addons/purchasing/models/request.py:PurchasingRequestLine.create": "create is checked first; "
+    "sudo reads the unit of the product",
+    "addons/purchasing/models/request.py:PurchasingRequestLine.unlink": "unlink is checked first; "
+    "the lines of open answers about it go with it",
     "addons/base/models/sys_ui.py:SysAction.load_action": "sudo only sees whether the action is "
     "switched off, which answers like one that does not exist",
     "addons/mail/models/link.py:MailLink.action_withdraw": "read is checked: who sees a link may "

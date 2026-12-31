@@ -93,6 +93,27 @@ const quotationOnline = async (page: Page) => {
   await page.goto(`/link/${url.split("/link/")[1]}`);
   await expect(page.getByRole("button", { name: "Sign and order" })).toBeVisible();
 };
+/** The request of the demo data that three suppliers answered. */
+const compare = async (page: Page) => {
+  const id = await idOf(page, "purchasing.request", [["subject", "=", "New meeting rooms"]]);
+  await rpc(page.request, "purchasing.request", "write", [{ answer_until: "2099-01-31" }], [id]); // the demo's follows the day
+  await page.goto(`/web/purchase-requests/${id}`);
+  await expect(page.getByRole("region", { name: "Compare the answers" }).getByText("Cheapest").nth(1)).toBeVisible();
+};
+/** What a supplier sees of a request: prices to fill in. */
+const answerOnline = async (page: Page) => {
+  const known = await rpc(page.request, "purchasing.order", "search", [[["supplier_reference", "=", "P-ONLINE"]], 0, 1]);
+  let id = known[0];
+  if (!id) {
+    const line = { product_id: await idOf(page, "catalog.product", [["code", "=", "CHAIR-01"]]), quantity: 12 };
+    const values = { name: "P-ONLINE", supplier_reference: "P-ONLINE", date: "2026-06-15", answer_until: "2099-01-31", contact_id: await idOf(page, "contact.contact", [["name", "=", "Jonas Weber"]]) };
+    [id] = await rpc(page.request, "purchasing.order", "create", [[{ ...values, line_ids: [["create", 0, line]] }]]);
+    await rpc(page.request, "purchasing.order", "action_mark_asked", [], [id]);
+  }
+  const { url } = await rpc(page.request, "purchasing.order", "action_open_online", [], [id]);
+  await page.goto(`/link/${url.split("/link/")[1]}`);
+  await expect(page.getByRole("button", { name: "Send the answer" })).toBeVisible();
+};
 const room = async (page: Page) => {
   const [{ id }] = (await rpc(page.request, "discuss.room", "overview")).filter((known: { name: string }) => known.name === "General");
   await page.goto(`/web/discuss/${id}`);
@@ -344,6 +365,8 @@ const SCREENS: Screen[] = [
   { name: "price-check", open: priceCheck },
   { name: "quotation-form", open: quotationForm, mask: dates },
   { name: "quotation-online", open: quotationOnline },
+  { name: "purchase-compare", open: compare, mask: dates },
+  { name: "purchase-online", open: answerOnline },
   {
     name: "connections",
     open: async (page) => {
@@ -358,6 +381,8 @@ const SCREENS: Screen[] = [
   { name: "phone-price-check", phone: true, open: priceCheck },
   { name: "phone-quotation-form", phone: true, open: quotationForm, mask: dates },
   { name: "phone-quotation-online", phone: true, open: quotationOnline },
+  { name: "phone-purchase-compare", phone: true, open: compare, mask: dates },
+  { name: "phone-purchase-online", phone: true, open: answerOnline },
 ];
 
 for (const theme of ["light", "dark"] as const) {

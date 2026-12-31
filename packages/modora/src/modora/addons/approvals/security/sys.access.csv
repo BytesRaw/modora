@@ -1,0 +1,10 @@
+id,name,model,group_id,operations,domain
+access_rule_manage,Approval rules: manage,approval.rule,group_manager,crud,"[('company_id', 'in', company_ids)]"
+access_request_own,"Approval requests: asked by the user, about theirs, or for them to decide",approval.request,base.group_user,r,"['|', '|', ('requester_id', '=', uid), ('owner_ids', '=', uid), ('is_for_me', '=', True)]"
+access_request_all,Approval requests: all,approval.request,group_manager,r,"[('company_id', 'in', company_ids)]"
+access_step_own,Steps of approval requests,approval.step,base.group_user,r,"['|', '|', ('request_id.requester_id', '=', uid), ('request_id.owner_ids', '=', uid), ('request_id.is_for_me', '=', True)]"
+access_step_all,Steps of approval requests: all,approval.step,group_manager,r,"[('request_id.company_id', 'in', company_ids)]"
+access_substitute_own,Substitutes: one's own,approval.substitute,base.group_user,crud,"[('user_id', '=', uid)]"
+access_substitute_for,Substitutes: for whom the user decides,approval.substitute,base.group_user,r,"[('substitute_id', '=', uid)]"
+access_substitute_all,Substitutes: manage,approval.substitute,group_manager,crud,
+access_refuse,Refuse a request,approval.refuse,base.group_user,crud,"[('create_uid', '=', uid)]"

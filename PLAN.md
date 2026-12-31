@@ -10,7 +10,7 @@
 
 | Release | Theme | Phases | Status |
 |---|---|---|---|
-| **0.4.0** | Sell and buy | P25 Platform · P26 Fields without code · P27 Catalogue · P28 Sales · P29 Purchasing · P30 Release | P25 to P28 done, P29 next |
+| **0.4.0** | Sell and buy | P25 Platform · P26 Fields without code · P27 Catalogue · P28 Sales · P29 Purchasing · P30 Release | P25 to P29 done, P30 next |
 | **0.5.0** | Money | P31 Ledger · P32 Invoices and payments · P33 Reports and closing · P34 Countries and connections · P35 Release | |
 | **0.6.0** | Goods and the counter | P36 Inventory · P37 Connections of stock · P38 Point of sale · P39 Release | |
 | **0.7.0** | Online | P40 Portal · P41 Website · P42 Online shop · P43 Release | |
@@ -71,9 +71,9 @@ Custom fields had six types, only on contacts and deals, and computed nothing. D
 - [x] **P28.5 Connections in Settings.** The page and the way modules declare a join (see above). *Done when:* `crm_sales` is switched on, off and on again without losing data.
 
 ### P29: Purchasing
-- [ ] **P29.1 Requests and orders.** Ask several suppliers, compare their answers, order; prices and delivery times per supplier are remembered. *Done when:* three answers side by side become one order or two.
-- [ ] **P29.2 Approval.** By amount, category and team, with substitutes; from the inbox and the phone. Made as a general service, so that sales discounts and payments use it too. *Done when:* nobody approves their own request, and a changed order is asked for again.
-- [ ] **P29.3 Received and expected.** Receiving by hand without inventory, late deliveries, and spending by supplier. *Done when:* a partly received order shows what is missing.
+- [x] **P29.1 Requests and orders.** Ask several suppliers, compare their answers, order; prices and delivery times per supplier are remembered. *Done when:* three answers side by side become one order or two.
+- [x] **P29.2 Approval.** By amount, category and team, with substitutes; from the inbox and the phone. Made as a general service, so that sales discounts and payments use it too. *Done when:* nobody approves their own request, and a changed order is asked for again.
+- [x] **P29.3 Received and expected.** Receiving by hand without inventory, late deliveries, and spending by supplier. *Done when:* a partly received order shows what is missing.
 
 ### P30: Release 0.4.0
 - [ ] **P30.1** Upgrade from 0.3 checked record by record in CI, guides with new pictures, a security review of what is new (host names, links for customers, formulas), then PyPI and the container image. The same steps end every release.

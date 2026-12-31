@@ -102,6 +102,10 @@ msgstr "مقتطف من الرسالة بعد تنقيته."
 msgid "Another route has this address."
 msgstr "لمسار آخر هذا العنوان."
 
+#: field:mail.inbox.kind
+msgid "Approval"
+msgstr "الموافقة"
+
 #: field:mail.activity.user_id field:sys.automation_action.activity_user_id
 msgid "Assigned to"
 msgstr "مُسند إلى"
@@ -794,6 +798,10 @@ msgstr "انشر تعليقًا أو ملاحظة."
 msgid "Private links"
 msgstr "الروابط الخاصة"
 
+#: code:models/link.py
+msgid "Questions?"
+msgstr "هل لديك أسئلة؟"
+
 #: field:auth.user.quiet_from
 msgid "Quiet from"
 msgstr "الهدوء من"
@@ -898,6 +906,10 @@ msgstr "SSL/TLS"
 msgid "STARTTLS"
 msgstr "STARTTLS"
 
+#: code:models/link.py
+msgid "Send"
+msgstr "إرسال"
+
 #: view:mail.settings_form_mail
 msgid "Send a test email"
 msgstr "إرسال رسالة اختبار"
@@ -951,6 +963,10 @@ msgstr "التسلسل"
 msgid "Session"
 msgstr "الجلسة"
 
+#: code:models/link.py
+msgid "Somebody with the private link"
+msgstr "شخص لديه الرابط الخاص"
+
 #: code:models/inbox.py
 msgid "Someone"
 msgstr "شخص ما"
@@ -995,6 +1011,10 @@ msgstr "رسالة اختبار"
 #: code:models/message.py
 msgid "Test email from Modora"
 msgstr "رسالة تجريبية من Modora"
+
+#: code:models/link.py
+msgid "Thank you. We have your message and will answer you soon."
+msgstr "شكرًا لك. وصلتنا رسالتك وسنرد عليك قريبًا."
 
 #: field:sys.settings.mail_default_from
 msgid "The From address of emails whose author has no address."
@@ -1218,10 +1238,18 @@ msgstr "يعمل حتى"
 msgid "Write the message to post."
 msgstr "اكتب الرسالة المراد نشرها."
 
+#: code:models/link.py
+msgid "Write your question first."
+msgstr "اكتب سؤالك أولًا."
+
 #: code:models/settings.py
 #, python-brace-format
 msgid "Written to a file in the data folder at {when}."
 msgstr "كُتبت في ملف داخل مجلد البيانات في {when}."
+
+#: code:models/link.py
+msgid "Your message"
+msgstr "رسالتك"
 
 #: code:models/settings.py
 msgid "Your user has no email address to send it to. Add one first."
@@ -1234,6 +1262,11 @@ msgstr "قالب minijinja لنص HTML."
 #: field:mail.template.subject
 msgid "minijinja template, e.g. Order {{ object.name }}"
 msgstr "قالب minijinja، مثل Order {{ object.name }}"
+
+#: code:models/inbox.py
+#, python-brace-format
+msgid "{author} asks for your approval"
+msgstr "يطلب {author} موافقتك"
 
 #: code:models/inbox.py
 #, python-brace-format

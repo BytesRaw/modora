@@ -64,6 +64,8 @@ class SalesSend(models.TransientModel):
             raise UserError(_("Say until when the link works."))
         if order.state == "draft":
             order.action_mark_sent()
+            if order.state == "draft":  # a rule was made since this was opened
+                return {"type": "close"}
         order._subscribe({order.id: self.contact_ids.ids})
         documents: dict[str | None, list[tuple[bytes, str]]] = {}
         for contact in self.contact_ids:
@@ -129,13 +131,15 @@ class SalesOrderSend(models.Model):
                          f"<p>{escape(regards)}<br>{escape(me)}</p>",
         }  # fmt: skip
 
-    def action_send(self) -> dict[str, Any]:
+    def action_send(self) -> dict[str, Any] | bool:
         """Write to the customer, with the quotation."""
         self.ensure_one()
         self.check_access("write")
         if self.state not in ("draft", "sent", "confirmed"):
             raise UserError(_("Use “Change” to make a new version first."))
         self._check_lines()
+        if not self._cleared("action_send"):
+            return True
         action = self.env["sys.action"].load_action("sales.action_send")
         return {**action, "context": {"active_id": self.id}}
 

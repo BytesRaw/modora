@@ -7,7 +7,6 @@ and what it brought in the company's currency. Sums over years of orders then re
 
 from __future__ import annotations
 
-from collections import defaultdict
 from decimal import Decimal
 from typing import Any
 
@@ -16,7 +15,6 @@ from modora.exceptions import UserError
 from modora.orm import api, fields, models
 from modora.tools import amounts
 
-KINDS = [("product", "Product"), ("section", "Section"), ("note", "Note")]
 AFTERWARDS = {"quantity_delivered", "quantity_invoiced"}
 """What is written on the lines of an order after it is sent."""
 SEEN_BY = ("company_id", "user_id", "team_id")
@@ -33,12 +31,10 @@ class SalesOrderLine(models.Model):
 
     order_id = fields.Many2one("sales.order", string="Order", required=True, ondelete="cascade",
                                index=True)  # fmt: skip
-    kind = fields.Selection(KINDS, string="Kind of line", default="product", required=True)
     optional = fields.Boolean(help="Offered beside the rest: in the total once the customer "
                                    "takes it.")  # fmt: skip
     chosen = fields.Boolean(string="Taken", copy=False,
                             help="The customer takes this optional item.")  # fmt: skip
-    label = fields.Text(string="Description of the line", compute="_compute_label")
     quantity_delivered = fields.Float(string="Delivered", digits=(16, 6), copy=False)
     quantity_invoiced = fields.Float(string="Invoiced", digits=(16, 6), copy=False)
     cost = fields.Monetary(string="Unit cost", compute="_compute_cost", store=True, groups=COSTS,
@@ -75,12 +71,6 @@ class SalesOrderLine(models.Model):
         for line in self:
             line.counts = line.kind == "product" and (not line.optional or bool(line.chosen))
 
-    @api.depends("product_id", "description")
-    def _compute_label(self) -> None:
-        for line in self:
-            name = line.product_id.sudo().name if line.product_id else ""
-            line.label = "\n".join(part for part in (name, line.description) if part) or False
-
     @api.depends("product_id", "unit_id", "order_id.currency_id")
     def _compute_cost(self) -> None:
         """A product's cost in the unit and the currency of the line. It stays as it was when
@@ -111,37 +101,24 @@ class SalesOrderLine(models.Model):
     @api.depends("untaxed", "margin", "order_id.currency_id", "order_id.company_id.currency_id",
                  "order_id.date", "order_id.date_confirmed")  # fmt: skip
     def _compute_revenue(self) -> None:
-        """One query for the rates of all the orders of a company and a day."""
-        abroad: dict[tuple[Any, Any], list[Any]] = defaultdict(list)
-        for line in self:
-            order = line.order_id
-            if not order.currency_id or order.currency_id == order.company_id.currency_id:
-                line.revenue, line.company_margin = line.untaxed, line.sudo().margin
-            else:
-                abroad[order.company_id, order.date_confirmed or order.date].append(line)
-        for (company, day), lines in abroad.items():
-            target = company.currency_id
-            currencies = target.browse(
-                sorted({target.id, *(line.order_id.currency_id.id for line in lines)})
-            )
-            rates = currencies.sudo()._rates(company, day)
-            for line in lines:
-                rate = rates.get(target.id, 1.0) / rates.get(line.order_id.currency_id.id, 1.0)
-                line.revenue = target.round((line.untaxed or 0.0) * rate)
-                line.company_margin = target.round((line.sudo().margin or 0.0) * rate)
+        for line, rate in zip(self, self._company_rates(), strict=True):
+            revenue, margin = line.untaxed, line.sudo().margin
+            if rate is not None:
+                target = line.order_id.company_id.currency_id
+                revenue = target.round((revenue or 0.0) * rate)
+                margin = target.round((margin or 0.0) * rate)
+            line.revenue, line.company_margin = revenue, margin
 
     # ------------------------------------------------------------ writing
     @api.private
     def _normal(self, vals: dict[str, Any]) -> dict[str, Any]:
-        """A section or a note has a text and nothing else."""
+        vals = super()._normal(vals)  # type: ignore[misc]
         if vals.get("kind", "product") == "product":
             return vals
-        return {**vals, "product_id": False, "unit_id": False, "quantity": 0.0, "price": 0.0,
-                "discount": 0.0, "optional": False, "chosen": False,
-                "tax_ids": [("set", 0, [])]}  # fmt: skip
+        return {**vals, "optional": False, "chosen": False}
 
     def create(self, vals_list: Any) -> Any:
-        rows = [self._normal(dict(vals)) for vals in vals_list]
+        rows = [dict(vals) for vals in vals_list]
         bare = [vals for vals in rows if vals.get("product_id") and "description" not in vals]
         products = self.env["catalog.product"].browse([vals["product_id"] for vals in bare])
         for vals, product in zip(bare, products, strict=True):  # read together
@@ -151,7 +128,6 @@ class SalesOrderLine(models.Model):
         return lines
 
     def write(self, vals: Any) -> bool:
-        vals = self._normal(dict(vals))
         if not vals.keys() <= AFTERWARDS:
             self.mapped("order_id")._check_open()
         result = super().write(vals)
@@ -168,12 +144,6 @@ class SalesOrderLine(models.Model):
         for line in self:
             if min(line.quantity_delivered or 0.0, line.quantity_invoiced or 0.0) < 0:
                 raise UserError(_("Nothing is delivered or invoiced less than zero times."))
-
-    @api.onchange("kind")
-    def _onchange_kind(self) -> None:
-        if self.kind != "product":
-            self.product_id = self.product_id.browse()
-            self.quantity = self.price = 0.0
 
     # ------------------------------------------------------------ views
     @view(id="order_line_form", type="form")

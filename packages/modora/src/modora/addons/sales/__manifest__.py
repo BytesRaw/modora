@@ -9,7 +9,7 @@
     "website": "https://bytesraw.com",
     "license": "Apache-2.0",
     "application": True,
-    "depends": ["catalog", "mail"],
+    "depends": ["catalog", "mail", "approvals"],
     "data": [
         "security/groups.py",
         "security/sys.access.csv",

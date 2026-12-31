@@ -104,6 +104,14 @@ def format_datetime(
     )
 
 
+def _label(record: BaseModel, label: Any) -> str:
+    """The label of a value in the language of the record's environment, as the client shows it."""
+    from modora.tools.i18n import registry_catalog
+
+    text = str(label)
+    return registry_catalog(record.env.registry, record.env.lang).get(text, text)
+
+
 def format_field(record: BaseModel, name: str) -> str:
     """The value of field ``name`` of one record, as text for people (``""`` when empty)."""
     record.ensure_one()
@@ -112,13 +120,13 @@ def format_field(record: BaseModel, name: str) -> str:
     lang = record.env.lang
     kind = field.type
     if kind == "boolean":
-        return "Yes" if value else "No"
+        return _label(record, "Yes" if value else "No")
     if _is_empty(value):
         return ""
     if kind in ("many2one", "one2many", "many2many"):
         return ", ".join(value.mapped("display_name"))
     if kind == "selection":
-        return str(dict(field.get_values(record)).get(value, value))
+        return _label(record, dict(field.get_values(record)).get(value, value))
     if kind == "monetary":
         currency_field = getattr(field, "currency_field", None) or "currency_id"
         currency = record[currency_field] if currency_field in record._fields else None

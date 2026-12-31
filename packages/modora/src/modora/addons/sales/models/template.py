@@ -6,9 +6,8 @@ from __future__ import annotations
 from typing import Any
 
 from modora import ui, view
+from modora.addons.catalog.models.document import KINDS
 from modora.orm import api, fields, models
-
-from .order_line import KINDS
 
 
 class SalesTemplate(models.Model):

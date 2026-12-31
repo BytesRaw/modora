@@ -363,6 +363,10 @@ msgstr "قائمة الأسعار الافتراضية"
 msgid "Description"
 msgstr "الوصف"
 
+#: field:catalog.line.mixin.label field:catalog.price_check.line.label
+msgid "Description of the line"
+msgstr "وصف السطر"
+
 #: field:catalog.line.mixin.discount field:catalog.price_check.line.discount
 msgid "Discount (%)"
 msgstr "الخصم (%)"
@@ -387,6 +391,10 @@ msgstr "فارغ: قائمة الشركة التي تتبعها جهة الات�
 #: field:catalog.unit.base_id
 msgid "Empty: this is a base unit itself."
 msgstr "فارغ: هذه وحدة أساسية بذاتها."
+
+#: model:catalog.tax.rule,note:catalog.rule_export
+msgid "Export, not subject to VAT"
+msgstr "تصدير، غير خاضع لضريبة القيمة المضافة"
 
 #: view:catalog.tax_rule_form
 msgid "Export: no tax"
@@ -509,6 +517,10 @@ msgstr "كيلومتر"
 msgid "Kind"
 msgstr "النوع"
 
+#: field:catalog.line.mixin.kind field:catalog.price_check.line.kind
+msgid "Kind of line"
+msgstr "نوع السطر"
+
 #: field:catalog.tax.rule.kind
 msgid "Kind of product"
 msgstr "نوع المنتج"
@@ -542,6 +554,10 @@ msgstr "دون ضريبة"
 #: view:catalog.price_check_form
 msgid "None"
 msgstr "لا شيء"
+
+#: field:catalog.line.mixin.kind field:catalog.price_check.line.kind
+msgid "Note"
+msgstr "ملاحظة"
 
 #: field:catalog.line.mixin.option_ids field:catalog.price_check.line.option_ids
 msgid "Of a product with variants."
@@ -685,8 +701,9 @@ msgstr "تُطبع باسم"
 msgid "Printed on quotations, orders and invoices."
 msgstr "يُطبع على عروض الأسعار والطلبات والفواتير."
 
-#: field:catalog.bundle.item.product_id field:catalog.line.mixin.product_id
-#: field:catalog.package.product_id field:catalog.price.rule.product_id
+#: field:catalog.bundle.item.product_id field:catalog.line.mixin.kind
+#: field:catalog.line.mixin.product_id field:catalog.package.product_id
+#: field:catalog.price.rule.product_id field:catalog.price_check.line.kind
 #: field:catalog.price_check.line.product_id field:catalog.product.attribute.product_id
 #: field:catalog.product.extra.product_id field:catalog.supplier.product_id
 #: field:catalog.tax.rule.product_id field:catalog.variant.choice.product_id
@@ -741,6 +758,10 @@ msgstr "المبيعات"
 #: field:catalog.tax.use
 msgid "Sales and purchases"
 msgstr "المبيعات والمشتريات"
+
+#: field:catalog.line.mixin.kind field:catalog.price_check.line.kind
+msgid "Section"
+msgstr "قسم"
 
 #: field:catalog.attribute.sequence field:catalog.attribute.value.sequence
 #: field:catalog.bundle.item.sequence field:catalog.line.mixin.sequence
@@ -1023,6 +1044,11 @@ msgstr "مثل: احتساب عكسي"
 msgid "e.g. VAT 15%"
 msgstr "مثل: ضريبة القيمة المضافة 15%"
 
+#: code:models/document.py
+#, python-brace-format
+msgid "{document}: this cannot be done now, its status is “{state}”."
+msgstr "{document}: لا يمكن فعل هذا الآن، فحالته «{state}»."
+
 #: code:models/product.py
 #, python-brace-format
 msgid "{fields} of {variant}: change the product it is a variant of."
@@ -1053,7 +1079,3 @@ msgstr "{rule}، خصم {percent}%"
 msgid "{unit} cannot be converted into {other}."
 msgstr "لا يمكن تحويل {unit} إلى {other}."
 
-
-#: model:catalog.tax.rule,note:catalog.rule_export
-msgid "Export, not subject to VAT"
-msgstr "تصدير، غير خاضع لضريبة القيمة المضافة"

@@ -1055,6 +1055,15 @@ a.md-trail-app:hover {
   background: var(--md-warning-bg);
   color: var(--md-warning);
 }
+.md-inbox-ask {
+  display: flex;
+  gap: 6px;
+  padding-block: 0 8px; padding-inline: 52px 10px;
+}
+.md-inbox-ask .md-input {
+  flex: 1;
+  min-width: 0;
+}
 .md-notify-actions {
   display: flex;
   gap: 6px;

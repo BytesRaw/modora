@@ -88,6 +88,8 @@ guide/discuss
 guide/crm
 guide/catalogue
 guide/sales
+guide/purchasing
+guide/approvals
 guide/services
 guide/ai
 guide/testing

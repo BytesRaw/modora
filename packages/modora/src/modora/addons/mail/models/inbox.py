@@ -32,13 +32,14 @@ KINDS = [
     ("activity", "Activity due"),
     ("reminder", "Reminder"),
     ("call", "Missed call"),
+    ("approval", "Approval"),
     ("warning", "Warning"),
 ]
-PRIORITY = {"warning": 0, "mention": 1, "assignment": 2, "activity": 3, "reminder": 4, "call": 5,
+PRIORITY = {"warning": 0, "approval": 0, "mention": 1, "assignment": 2, "activity": 3, "reminder": 4, "call": 5,
             "message": 6}  # fmt: skip
 """When one message gives a user several items, the first of these kinds is kept."""
 PUSHED = {"mention": "mention", "assignment": "activity", "activity": "activity",
-          "reminder": "reminder", "warning": "reminder"}  # fmt: skip
+          "reminder": "reminder", "warning": "reminder", "approval": "approval"}  # fmt: skip
 """The kinds the user's devices are told of, as what users choose from (``mail.device``)."""
 EMAIL_STATES = [("none", "Not emailed"), ("pending", "To send"), ("sent", "Sent")]
 NOTIFY_CHOICES = [("inbox", "In the app"), ("email", "By email"), ("digest", "Daily digest")]
@@ -163,6 +164,7 @@ class MailInbox(models.Model):
             "mention": _for(lang, "{author} mentioned you", author=author),
             "assignment": _for(lang, "{author} gave you an activity", author=author),
             "reminder": _for(lang, "Something begins soon"),
+            "approval": _for(lang, "{author} asks for your approval", author=author),
         }.get(self.kind) or _for(lang, "An activity is due")
 
     @api.private
@@ -193,6 +195,7 @@ class MailInbox(models.Model):
         su = self.sudo()
         items = su.search(domain, limit=max(1, min(int(limit), 200)))
         unread = [("user_id", "=", self.env.uid), ("is_read", "=", False)]
+        buttons = items._buttons()
         return {
             "unread": su.search_count(unread),
             "unread_due": su.search_count(
@@ -211,10 +214,18 @@ class MailInbox(models.Model):
                     "url": item.url or None,
                     "author": item.author_id.name or None,
                     "is_read": item.is_read,
+                    "buttons": buttons.get(item.id, []),
                 }
                 for item in items
             ],
         }
+
+    @api.private
+    def _buttons(self) -> dict[int, list[dict[str, Any]]]:
+        """What can be done about these items without opening them, by their id: buttons with
+        ``label``, ``model``, ``method`` and ``ids``; ``primary``: the first choice; ``ask``: the
+        question whose answer the method takes. Modules add theirs."""
+        return {}
 
     @api.model
     @api.readonly

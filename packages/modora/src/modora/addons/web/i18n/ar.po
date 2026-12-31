@@ -50,6 +50,17 @@ msgstr[3] "{count} أنشطة مستحقة"
 msgstr[4] "{count} نشاطًا مستحقًا"
 msgstr[5] "{count} نشاط مستحق"
 
+#: client/packages/views/src/comparison.tsx
+#, python-brace-format
+msgid "1 day"
+msgid_plural "{count} days"
+msgstr[0] "{count} يوم"
+msgstr[1] "يوم واحد"
+msgstr[2] "يومان"
+msgstr[3] "{count} أيام"
+msgstr[4] "{count} يومًا"
+msgstr[5] "{count} يوم"
+
 #: client/packages/views/src/studio/draft.tsx
 #, python-brace-format
 msgid "1 earlier change no longer fits here and is off:"
@@ -396,6 +407,10 @@ msgstr "طوال اليوم عندما"
 msgid "All messages"
 msgstr "كل الرسائل"
 
+#: client/packages/views/src/comparison.tsx
+msgid "All of it"
+msgstr "الكل"
+
 #: client/packages/views/src/studio/button.tsx client/packages/views/src/studio/tiles.tsx
 msgid "All of them"
 msgstr "كلها"
@@ -721,13 +736,14 @@ msgid "Camera"
 msgstr "كاميرا"
 
 #: client/apps/web/src/discuss/call/setup.tsx client/apps/web/src/discuss/details.tsx
-#: client/apps/web/src/discuss/rooms.tsx client/apps/web/src/menu-studio.tsx
-#: client/apps/web/src/profile.tsx client/packages/ui/src/confirm.tsx
-#: client/packages/ui/src/richtext.tsx client/packages/views/src/activity-composer.tsx
-#: client/packages/views/src/chatter.tsx client/packages/views/src/custom-filter.tsx
-#: client/packages/views/src/line.tsx client/packages/views/src/list-edit.tsx
-#: client/packages/views/src/services.tsx client/packages/views/src/studio/button.tsx
-#: client/packages/views/src/studio/new-field.tsx client/packages/views/src/studio/tiles.tsx
+#: client/apps/web/src/discuss/rooms.tsx client/apps/web/src/inbox.tsx
+#: client/apps/web/src/menu-studio.tsx client/apps/web/src/profile.tsx
+#: client/packages/ui/src/confirm.tsx client/packages/ui/src/richtext.tsx
+#: client/packages/views/src/activity-composer.tsx client/packages/views/src/chatter.tsx
+#: client/packages/views/src/custom-filter.tsx client/packages/views/src/line.tsx
+#: client/packages/views/src/list-edit.tsx client/packages/views/src/services.tsx
+#: client/packages/views/src/studio/button.tsx client/packages/views/src/studio/new-field.tsx
+#: client/packages/views/src/studio/tiles.tsx
 msgid "Cancel"
 msgstr "إلغاء"
 
@@ -821,6 +837,10 @@ msgstr "الدردشة، {total} غير مقروءة"
 #: client/apps/web/src/ora-panel.tsx
 msgid "Chats"
 msgstr "الدردشات"
+
+#: client/packages/views/src/comparison.tsx
+msgid "Cheapest"
+msgstr "الأرخص"
 
 #: client/packages/views/src/studio/button.tsx
 msgid "Check in a circle"
@@ -1013,6 +1033,10 @@ msgstr "الشركات:"
 #: client/apps/web/src/companies.tsx
 msgid "Company"
 msgstr "الشركة"
+
+#: client/packages/views/src/comparison.tsx
+msgid "Compare the answers"
+msgstr "مقارنة الردود"
 
 #: client/packages/views/src/studio/new-field.tsx
 msgid "Compute it when it is read"
@@ -1378,6 +1402,10 @@ msgstr "مستند"
 msgid "Does"
 msgstr "يفعل"
 
+#: client/packages/views/src/comparison.tsx
+msgid "Does not have it"
+msgstr "غير متوفر لديه"
+
 #: client/apps/web/src/discuss/call/setup.tsx client/apps/web/src/inbox.tsx
 #: client/apps/web/src/ora-panel.tsx client/packages/views/src/activity.tsx
 #: client/packages/views/src/chatter.tsx client/packages/views/src/line.tsx
@@ -1603,6 +1631,10 @@ msgstr "المعرّف الخارجي"
 #: client/apps/web/src/ora-panel.tsx
 msgid "Failed"
 msgstr "فشل"
+
+#: client/packages/views/src/comparison.tsx
+msgid "Fastest"
+msgstr "الأسرع"
 
 #: client/packages/views/src/search.tsx
 msgid "Favourites"
@@ -2744,6 +2776,10 @@ msgstr "لم يُختر أي مفتاح مرور."
 msgid "No passkey was created."
 msgstr "لم يُنشأ أي مفتاح مرور."
 
+#: client/packages/views/src/comparison.tsx
+msgid "No price yet"
+msgstr "لا سعر بعد"
+
 #: client/packages/views/src/kanban.tsx client/packages/views/src/list.tsx
 #: client/packages/views/src/pivot.tsx
 msgid "No records"
@@ -2982,6 +3018,11 @@ msgstr "يُعرض بجانب القائمة"
 msgid "Offered: each user can show it with the columns button."
 msgstr "معروض للاختيار: يمكن لكل مستخدم إظهاره بزر الأعمدة."
 
+#: client/packages/views/src/comparison.tsx
+#, python-brace-format
+msgid "Offers {offers}"
+msgstr "يعرض {offers}"
+
 #: client/apps/web/src/discuss/screen.tsx
 msgid "Offline"
 msgstr "غير متصل"
@@ -3025,6 +3066,10 @@ msgstr "مفعّل: يطلب تسجيل الدخول رمزًا من تطبيق 
 #: client/packages/views/src/studio/new-field.tsx
 msgid "One per line"
 msgstr "واحد في كل سطر"
+
+#: client/packages/views/src/comparison.tsx
+msgid "One supplier"
+msgstr "مورد واحد"
 
 #: client/apps/web/src/discuss/rooms.tsx client/apps/web/src/discuss/screen.tsx
 msgid "Online"
@@ -3183,6 +3228,14 @@ msgstr "أورا"
 #: client/packages/ui/src/table.tsx
 msgid "Order"
 msgstr "الترتيب"
+
+#: client/packages/views/src/comparison.tsx
+msgid "Order what is chosen"
+msgstr "طلب ما اختير"
+
+#: client/packages/views/src/comparison.tsx
+msgid "Ordered"
+msgstr "تم الطلب"
 
 #: client/packages/views/src/graph-data.ts
 #, python-brace-format
@@ -4312,6 +4365,10 @@ msgstr "يُعرض {what} للاختيار"
 msgid "The {what} is used by another program."
 msgstr "يستخدم برنامج آخر {what}."
 
+#: client/packages/views/src/comparison.tsx
+msgid "Their last price"
+msgstr "آخر سعر لديه"
+
 #: client/apps/web/src/app.tsx client/apps/web/src/profile.tsx client/apps/web/src/you.tsx
 msgid "Theme"
 msgstr "السمة"
@@ -4753,6 +4810,10 @@ msgstr "ما يمكن أن يأتي بعد ذلك"
 #: client/apps/web/src/discuss/details.tsx client/apps/web/src/discuss/rooms.tsx
 msgid "What is it for?"
 msgstr "ما الغرض منها؟"
+
+#: client/packages/views/src/comparison.tsx
+msgid "What is needed"
+msgstr "المطلوب"
 
 #: client/packages/views/src/studio/button.tsx
 msgid "What it counts"
@@ -5453,6 +5514,11 @@ msgstr "نُقل {part} إلى أعلى"
 msgid "{part} removed"
 msgstr "أُزيل {part}"
 
+#: client/packages/views/src/comparison.tsx
+#, python-brace-format
+msgid "{price} each"
+msgstr "{price} للواحد"
+
 #: client/packages/views/src/kanban.tsx
 #, python-brace-format
 msgid "{record} stays in {from}."
@@ -5512,6 +5578,11 @@ msgstr "{unread} غير مقروءة"
 #, python-brace-format
 msgid "{url} works."
 msgstr "{url} يعمل."
+
+#: client/packages/views/src/comparison.tsx
+#, python-brace-format
+msgid "{what} from {supplier}:"
+msgstr "{what} من {supplier}:"
 
 #: client/apps/web/src/discuss/live.tsx
 #, python-brace-format

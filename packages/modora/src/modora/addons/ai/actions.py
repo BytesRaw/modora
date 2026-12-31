@@ -50,11 +50,12 @@ from modora.views import expressions
 #: Records an action is run on at once.
 MAX_ACTION_RECORDS = 500
 #: What the user does without Ora: deciding what Ora may do, and what lets someone sign in or
-#: runs code, and which devices are told of news. (``model``: every action of its records; ``model.method``: that one.)
+#: runs code, which devices are told of news, and what waits for their approval. (``model``: every action of its records; ``model.method``: that one.)
 OWN_HANDS = frozenset({
     "ai.action", "auth.passkey", "sys.api_key", "sys.session", "sys.script", "sys.script_version",
     "agenda.feed.link", "mail.device", "auth.user.action_totp_reset", "sys.webhook.action_new_secret",
     "sys.module.action_switch_on", "sys.module.action_switch_off",
+    "approval.request", "approval.refuse",
 })  # fmt: skip
 _KEPT = "This is left to the user: they do it in the web client themselves."
 

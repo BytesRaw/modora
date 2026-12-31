@@ -20,16 +20,18 @@ totals then follow from the customer, the products and the quantities::
 from __future__ import annotations
 
 from collections import defaultdict
+from collections.abc import Iterable
 from typing import Any, ClassVar
 
-from modora import _
+from modora import _, report
 from modora.exceptions import UserError
 from modora.orm import Command, api, fields, models
 from modora.tools import amounts
-from modora.tools.formatting import format_amount
+from modora.tools.formatting import format_amount, format_field
 
 from .pricelist import PriceRequest
 
+KINDS = [("product", "Product"), ("section", "Section"), ("note", "Note")]
 REPRICED = ("product_id", "option_ids", "quantity", "unit_id")
 """A change of these gives a line its price again."""
 
@@ -103,7 +105,68 @@ class CatalogDocumentMixin(models.AbstractModel):
                                       line.discount or 0.0, exact[key]))  # fmt: skip
         return amounts.compute_taxes(lines, currency._step() if currency else amounts.CENT)
 
+    # ------------------------------------------------------------ what is locked
+    @api.private
+    def _by_server(self) -> bool:
+        """Only code of the server changes what is locked, with ``document_open=True`` in the
+        context as superuser: a client sends a context too."""
+        return self.env.su and bool(self.env.context.get("document_open"))
+
+    @api.private
+    def _open(self) -> Any:
+        """These documents for code that changes what is locked: a button, a private link."""
+        return self.sudo().with_context(document_open=True)
+
+    @api.private
+    def _put(self, vals: dict[str, Any]) -> None:
+        """Write what only the actions of a document write."""
+        self._open().write(vals)
+
+    @api.private
+    def _enter(
+        self, state: str, sources: Iterable[str], values: dict[str, Any] | None = None
+    ) -> None:
+        """Take the documents from one of ``sources`` to ``state``, for who may write them."""
+        self.check_access("write")
+        wrong = self.filtered(lambda document: document.state not in sources)
+        if wrong:
+            raise UserError(_("{document}: this cannot be done now, its status is “{state}”.",
+                              document=wrong[0].name, state=format_field(wrong[0], "state")))  # fmt: skip
+        self._put({"state": state, **(values or {})})
+
+    # ------------------------------------------------------------ on paper
+    @api.private
+    def _money(self, amount: float) -> str:
+        """An amount of this document as text, in the language of the context."""
+        return format_amount(amount, self.currency_id.sudo(), self.env.lang)
+
+    @api.private
+    def _span(self, line: Any) -> Any:
+        """A section with what its lines come to, or a note, across the table."""
+        if line.kind == "product":
+            return None
+        total = ""
+        if line.kind == "section":
+            total = self._money(self._section_total(line))
+        return report.span(line.description or "", total, bold=line.kind == "section")
+
+    @api.private
+    def _section_total(self, section: Any) -> float:
+        """What the lines between ``section`` and the next one come to, without taxes."""
+        found, inside = [], False
+        for line in self.line_ids:
+            if line.kind == "section":
+                inside = line == section
+            elif inside and line.counts:
+                found.append(line.untaxed)
+        return amounts.add(found)
+
     # ------------------------------------------------------------ prices
+    @api.private
+    def _rate_date(self) -> Any:
+        """The day whose rates the amounts of the reports are converted at."""
+        return self.date
+
     @api.private
     def _fill_lines(self, lines: Any, again: bool = False) -> None:
         """Give ``lines`` of this document their unit, price, discount and taxes. Prices typed
@@ -190,10 +253,16 @@ class CatalogDocumentMixin(models.AbstractModel):
     @api.private
     def _take_pricelist(self) -> None:
         """The price list of the customer, and its currency."""
-        pricelist = self.env["catalog.pricelist"]._of(self.contact_id, self.company_id)
+        pricelist = self._own_pricelist()
         self.sudo().pricelist_id = pricelist
         if pricelist:
             self.currency_id = pricelist.sudo().currency_id
+
+    @api.private
+    def _own_pricelist(self) -> Any:
+        """The price list of whom the document is for. Purchases have none."""
+        lists = self.env["catalog.pricelist"]
+        return lists if self._tax_use == "purchase" else lists._of(self.contact_id, self.company_id)
 
     def create(self, vals_list: Any) -> Any:
         """A document that names a customer and no price list takes that of the customer."""
@@ -201,9 +270,7 @@ class CatalogDocumentMixin(models.AbstractModel):
         documents = super().create(rows)
         for document, vals in zip(documents, rows, strict=True):
             if document.contact_id and "pricelist_id" not in vals:
-                pricelist = self.env["catalog.pricelist"]._of(
-                    document.contact_id, document.company_id
-                )
+                pricelist = document._own_pricelist()
                 if pricelist and pricelist != document.sudo().pricelist_id:
                     values: dict[str, Any] = {"pricelist_id": pricelist.id}
                     if "currency_id" not in vals:
@@ -237,6 +304,8 @@ class CatalogLineMixin(models.AbstractModel):
     _document_field: ClassVar[str] = "document_id"
 
     sequence = fields.Integer(default=10)
+    kind = fields.Selection(KINDS, string="Kind of line", default="product", required=True)
+    label = fields.Text(string="Description of the line", compute="_compute_label")
     product_id = fields.Many2one("catalog.product", string="Product", ondelete="restrict",
                                  index=True)  # fmt: skip
     option_ids = fields.Many2many("catalog.attribute.value", string="Options",
@@ -276,11 +345,18 @@ class CatalogLineMixin(models.AbstractModel):
         for line in self:
             line.currency_id = line._document().currency_id
 
+    @api.depends("kind")
     def _compute_counts(self) -> None:
-        """Whether a line adds to the total of its document. Documents with other lines, such
-        as headings and options nobody has chosen, say here which ones do."""
+        """Whether a line adds to the total of its document. Documents with lines that may be
+        left out, such as options nobody has chosen, say here which ones do."""
         for line in self:
-            line.counts = True
+            line.counts = line.kind not in ("section", "note")  # a line being edited has none yet
+
+    @api.depends("product_id", "description")
+    def _compute_label(self) -> None:
+        for line in self:
+            name = line.product_id.sudo().name if line.product_id else ""
+            line.label = "\n".join(part for part in (name, line.description) if part) or False
 
     @api.depends("product_id")
     def _compute_allowed_option_ids(self) -> None:
@@ -334,15 +410,49 @@ class CatalogLineMixin(models.AbstractModel):
         if document:
             document._fill_lines(self)
 
+    @api.onchange("kind")
+    def _onchange_kind(self) -> None:
+        if self.kind != "product":
+            self.product_id = self.product_id.browse()
+            self.quantity = self.price = 0.0
+
     @api.onchange("price")
     def _onchange_price(self) -> None:
         self.price_manual = True
         self.price_rule_id = self.price_rule_id.browse()
 
+    @api.private
+    def _company_rates(self) -> list[float | None]:
+        """By what the amounts of each line are multiplied to be in the currency of its company,
+        on the day of its document; ``None``: they are in it. One query for each company and
+        day."""
+        found: list[float | None] = [None] * len(self)
+        abroad: dict[tuple[Any, Any], list[tuple[int, int]]] = defaultdict(list)
+        for index, line in enumerate(self):
+            document = line._document()
+            currency, company = document.currency_id, document.company_id
+            if currency and currency != company.currency_id:
+                abroad[company, document._rate_date()].append((index, currency.id))
+        for (company, day), rows in abroad.items():
+            target = company.currency_id
+            currencies = target.browse(sorted({target.id, *(own for _index, own in rows)}))
+            rates = currencies.sudo()._rates(company, day)
+            for index, own in rows:
+                found[index] = rates.get(target.id, 1.0) / rates.get(own, 1.0)
+        return found
+
     # ------------------------------------------------------------ writing
+    @api.private
+    def _normal(self, vals: dict[str, Any]) -> dict[str, Any]:
+        """A section or a note has a text and nothing else."""
+        if vals.get("kind", "product") == "product":
+            return vals
+        return {**vals, "product_id": False, "unit_id": False, "quantity": 0.0, "price": 0.0,
+                "discount": 0.0, "tax_ids": [Command.set([])]}  # fmt: skip
+
     def create(self, vals_list: Any) -> Any:
         """Lines without a price get theirs; those that choose options get their variant."""
-        rows = [dict(vals) for vals in vals_list]
+        rows = [self._normal(dict(vals)) for vals in vals_list]
         for vals in rows:
             if vals.get("price") is not None and "price_manual" not in vals:
                 vals["price_manual"] = not vals.get("price_rule_id")
@@ -353,9 +463,18 @@ class CatalogLineMixin(models.AbstractModel):
             if line.product_id and ("price" not in vals or "tax_ids" not in vals)
         ])  # fmt: skip
         waiting._fill()
+        # what was given without a price stays: a discount, other taxes
+        given = {
+            line.id: {name: vals[name] for name in ("discount", "tax_ids") if vals.get(name)}
+            for line, vals in zip(lines, rows, strict=True)
+            if "price" not in vals and not line.price_manual
+        }
+        for line in waiting.filtered(lambda line: given.get(line.id)):
+            line._write_each([given[line.id]])
         return lines
 
     def write(self, vals: dict[str, Any]) -> bool:
+        vals = self._normal(dict(vals))
         if vals.get("price") is not None and "price_manual" not in vals:
             vals = {**vals, "price_manual": True, "price_rule_id": False}
         result = super().write(vals)
@@ -395,3 +514,11 @@ class CatalogLineMixin(models.AbstractModel):
                     _("{product} belongs to {company}.",
                       product=line.product_id.name, company=company.name)
                 )  # fmt: skip
+
+
+def progress(lines: Any, name: str) -> str:
+    """How much of ``lines`` is done, by the quantities in field ``name``."""
+    todo = [line for line in lines if (line.quantity or 0.0) > 0]
+    if not any(line[name] for line in todo):
+        return "nothing"
+    return "all" if all((line[name] or 0.0) >= line.quantity for line in todo) else "part"

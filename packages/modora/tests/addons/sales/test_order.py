@@ -73,7 +73,7 @@ def test_what_is_sent_does_not_change(env, quote, shop):
         order.write({"state": "confirmed"})
     order.write({"customer_reference": "PO-7", "state": "sent"})  # as a form sends it
     # a context a client sends opens nothing
-    seller = env(su=False)["sales.order"].browse(order.id).with_context(sales_open=True)
+    seller = env(su=False)["sales.order"].browse(order.id).with_context(document_open=True)
     with pytest.raises(UserError, match="not a draft any more"):
         seller.write({"contact_id": shop.bob.id})
 
@@ -221,3 +221,19 @@ def test_confirming_many_orders_takes_as_many_statements_as_few(env, quote):
 
     many = env["sales.order"].browse([quote().id for _i in range(12)])
     assert ran(many[:10]) <= ran(many[10:]) < 45
+
+
+def test_a_discount_without_a_price_stays(env, quote, shop):
+    order = quote()
+    line = env["sales.order.line"].create({
+        "order_id": order.id, "product_id": shop.lamp.id, "discount": 10,
+        "tax_ids": [Command.set([])],
+    })  # fmt: skip
+    assert (line.price, line.discount, line.price_manual) == (shop.lamp.price, 10, False)
+
+
+def test_a_button_in_the_wrong_status_says_so(quote):
+    order = quote()
+    order.action_confirm()
+    with pytest.raises(UserError, match="this cannot be done now, its status is “Order”"):
+        order.action_mark_sent()

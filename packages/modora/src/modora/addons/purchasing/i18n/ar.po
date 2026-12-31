@@ -1,0 +1,1098 @@
+# Translations of the purchasing module (ar).
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: purchasing VERSION\n"
+"Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
+"Language: ar\n"
+"Plural-Forms: nplurals=6; plural=(n == 0 ? 0 : n == 1 ? 1 : n == 2 ? 2 : n % 100 >= 3 && n % 100 "
+"<= 10 ? 3 : n % 100 >= 11 && n % 100 <= 99 ? 4 : 5);\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Generated-By: Babel 2.19.0\n"
+
+#: field:org.company.purchasing_answer_days field:sys.settings.purchasing_answer_days
+msgid "0: no day is named."
+msgstr "0: لا يُحدَّد يوم."
+
+#: field:purchasing.send.about
+msgid "About"
+msgstr "حول"
+
+#: field:purchasing.order.approval_note
+msgid "About the approval"
+msgstr "عن الموافقة"
+
+#: field:purchasing.order.activity_user_ids field:purchasing.request.activity_user_ids
+msgid "Activities of"
+msgstr "أنشطة"
+
+#: field:purchasing.order.activity_state field:purchasing.request.activity_state
+msgid "Activity state"
+msgstr "حالة النشاط"
+
+#: field:purchasing.order.bill_state field:purchasing.order.receipt_state
+msgid "All"
+msgstr "الكل"
+
+#: view:purchasing.order_form
+msgid "All is billed"
+msgstr "فُوتر كل شيء"
+
+#: view:purchasing.order_form
+msgid "All is here"
+msgstr "وصل كل شيء"
+
+#: field:purchasing.order.line.allowed_option_ids
+msgid "Allowed option"
+msgstr "الخيار المسموح"
+
+#: code:models/order.py code:models/order_online.py
+msgid "Amount"
+msgstr "مبلغ"
+
+#: code:models/order_online.py field:purchasing.order.answer_until
+#: field:purchasing.request.answer_until
+msgid "Answer by"
+msgstr "الرد قبل"
+
+#: view:purchasing.order_form
+msgid "Answer is in"
+msgstr "وصل الرد"
+
+#: code:models/order_send.py
+msgid "Answer online"
+msgstr "الرد عبر الإنترنت"
+
+#: field:purchasing.order.state field:purchasing.request.answers
+msgid "Answered"
+msgstr "تم الرد"
+
+#: code:models/order_online.py
+#, python-brace-format
+msgid "Answered the request: {total} without taxes."
+msgstr "رد على الطلب: {total} بدون ضرائب."
+
+#: field:purchasing.request.order_ids model:sys.action,name:purchasing.action_request_orders
+#: view:purchasing.request_form
+msgid "Answers"
+msgstr "رد على"
+
+#: code:models/request.py
+msgid "Answers are chosen while the request is open."
+msgstr "تُختار الردود ما دام الطلب مفتوحًا."
+
+#: view:purchasing.purchasing_dashboard
+msgid "Answers to compare"
+msgstr "ردود للمقارنة"
+
+#: field:purchasing.order.approval_state view:purchasing.order_form
+msgid "Approval"
+msgstr "الموافقة"
+
+#: field:purchasing.order.approval_state
+msgid "Approved"
+msgstr "تمت الموافقة"
+
+#: view:purchasing.order_form
+msgid "Ask about it"
+msgstr "السؤال عنه"
+
+#: view:purchasing.request_form
+msgid "Ask the suppliers"
+msgstr "سؤال الموردين"
+
+#: field:purchasing.order.state field:purchasing.request.state
+msgid "Asked"
+msgstr "تم السؤال"
+
+#: field:purchasing.order.line.request_line_id
+msgid "Asked as"
+msgstr "سُئل باسم"
+
+#: field:purchasing.send.with_document
+msgid "Attach the PDF"
+msgstr "إرفاق ملف PDF"
+
+#: field:purchasing.order.line.days_late
+msgid "Between the day it was expected and the day it came."
+msgstr "بين اليوم المتوقع ويوم الوصول."
+
+#: field:purchasing.order.bill_state field:purchasing.order.line.quantity_billed
+msgid "Billed"
+msgstr "المفوتر"
+
+#: field:purchasing.order.line.user_id field:purchasing.order.user_id field:purchasing.request.user_id
+msgid "Buyer"
+msgstr "المشتري"
+
+#: field:purchasing.receive.line.quantity
+msgid "Came"
+msgstr "وصل"
+
+#: view:purchasing.order_form view:purchasing.request_form
+msgid "Cancel"
+msgstr "إلغاء"
+
+#: view:purchasing.order_form
+msgid "Cancel this order?"
+msgstr "هل تلغي هذا الطلب؟"
+
+#: view:purchasing.request_form
+msgid "Cancel this request?"
+msgstr "إلغاء هذا الطلب؟"
+
+#: code:models/order.py
+#, python-brace-format
+msgid "Cancel {order} before you delete it."
+msgstr "ألغِ {order} قبل حذفه."
+
+#: field:purchasing.order.state field:purchasing.request.state
+msgid "Cancelled"
+msgstr "ملغى"
+
+#: view:purchasing.purchasing_dashboard
+msgid "Categories"
+msgstr "الفئات"
+
+#: view:purchasing.order_form view:purchasing.request_form
+msgid "Change"
+msgstr "تغيير"
+
+#: view:purchasing.request_form
+msgid "Change what is needed? The suppliers are then asked again."
+msgstr "تغيير المطلوب؟ سيُسأل الموردون من جديد."
+
+#: code:models/request.py
+msgid "Choose a product, or describe what you need."
+msgstr "اختر منتجًا، أو صف ما تحتاجه."
+
+#: code:models/request.py
+msgid "Choose by cheapest, fastest or single."
+msgstr "اختر حسب cheapest أو fastest أو single."
+
+#: code:models/request.py
+msgid "Choose the answers to order first."
+msgstr "اختر أولًا الردود التي ستُطلب."
+
+#: code:models/request.py
+msgid "Choose the suppliers to ask."
+msgstr "اختر الموردين الذين ستسألهم."
+
+#: code:models/order_send.py
+msgid "Choose who gets it."
+msgstr "اختر من يستلمه."
+
+#: field:purchasing.order.line.picked
+msgid "Chosen in the comparison."
+msgstr "اختير في المقارنة."
+
+#: view:purchasing.request_form
+msgid "Close the request? Answers that are not ordered count as not chosen."
+msgstr "إغلاق الطلب؟ الردود التي لم تُطلب تُعد غير مختارة."
+
+#: code:models/order_online.py field:purchasing.order.expected_date
+msgid "Comes on"
+msgstr "يصل في"
+
+#: field:purchasing.order.company_id field:purchasing.order.line.company_id
+#: field:purchasing.request.company_id
+msgid "Company"
+msgstr "الشركة"
+
+#: field:purchasing.order.company_currency_id field:purchasing.order.line.company_currency_id
+msgid "Company currency"
+msgstr "عملة الشركة"
+
+#: view:purchasing.request_form
+msgid "Compare again"
+msgstr "المقارنة من جديد"
+
+#: view:purchasing.request_form
+msgid "Compare without asking"
+msgstr "المقارنة بدون سؤال"
+
+#: field:purchasing.request.comparison
+msgid "Comparison"
+msgstr "المقارنة"
+
+#: code:models/order_online.py
+msgid "Confirm"
+msgstr "تأكيد"
+
+#: code:models/order_online.py
+msgid "Confirm the order"
+msgstr "تأكيد الأمر"
+
+#: code:models/order_online.py
+#, python-brace-format
+msgid "Confirmed the order. It comes on {day}."
+msgstr "أكّد الأمر. يصل في {day}."
+
+#: field:purchasing.order.currency_id field:purchasing.order.line.currency_id
+msgid "Currency"
+msgstr "العملة"
+
+#: field:purchasing.order.custom field:purchasing.order.line.custom field:purchasing.request.custom
+msgid "Custom fields"
+msgstr "الحقول المخصصة"
+
+#: code:models/order_online.py field:purchasing.order.date
+msgid "Date"
+msgstr "التاريخ"
+
+#: field:purchasing.order.line.days_late
+msgid "Days late"
+msgstr "أيام التأخير"
+
+#: code:models/order_online.py field:purchasing.order.line.days
+msgid "Days to deliver"
+msgstr "أيام التسليم"
+
+#: code:models/order_send.py
+#, python-brace-format
+msgid "Dear {name},"
+msgstr "مرحبًا {name}،"
+
+#: field:purchasing.receipt.reference field:purchasing.receive.reference
+msgid "Delivery note"
+msgstr "إشعار التسليم"
+
+#: code:models/order.py code:models/order_online.py field:purchasing.order.line.description
+#: field:purchasing.request.line.description
+msgid "Description"
+msgstr "الوصف"
+
+#: field:purchasing.order.line.label
+msgid "Description of the line"
+msgstr "وصف السطر"
+
+#: code:models/order.py field:purchasing.order.line.discount
+msgid "Discount (%)"
+msgstr "الخصم (%)"
+
+#: field:purchasing.order.state field:purchasing.request.state
+msgid "Draft"
+msgstr "مسودة"
+
+#: field:purchasing.request.supplier_ids
+msgid "Each is asked on their own and sees nothing of the others."
+msgstr "يُسأل كل مورد على حدة ولا يرى شيئًا عن الآخرين."
+
+#: field:purchasing.send.body
+msgid "Empty: each supplier gets a short text in their language."
+msgstr "فارغ: يتلقى كل مورد نصًا قصيرًا بلغته."
+
+#: code:models/request.py
+msgid "Every supplier is asked already."
+msgstr "سُئل كل الموردين من قبل."
+
+#: code:models/order_online.py
+msgid "Everything is here. Thank you."
+msgstr "وصل كل شيء. شكرًا لك."
+
+#: field:purchasing.order.line.expected_date
+msgid "Expected on"
+msgstr "متوقع في"
+
+#: field:purchasing.order.bill_state field:purchasing.order.receipt_state
+msgid "In part"
+msgstr "جزئيًا"
+
+#: field:purchasing.order.line.counts
+msgid "In the total"
+msgstr "ضمن الإجمالي"
+
+#: field:purchasing.order.intro field:purchasing.request.intro
+msgid "Introduction"
+msgstr "المقدمة"
+
+#: field:purchasing.order.line.kind
+msgid "Kind of line"
+msgstr "نوع السطر"
+
+#: code:models/order_send.py
+msgid "Kind regards,"
+msgstr "مع أطيب التحيات،"
+
+#: field:purchasing.order.line.date_received
+msgid "Last received on"
+msgstr "آخر استلام في"
+
+#: field:purchasing.order.is_late field:purchasing.order.line.is_late view:purchasing.order_line_search
+msgid "Late"
+msgstr "متأخر"
+
+#: view:purchasing.order_search
+msgid "Late activities"
+msgstr "الأنشطة المتأخرة"
+
+#: view:purchasing.order_search view:purchasing.purchasing_dashboard
+msgid "Late deliveries"
+msgstr "توريدات متأخرة"
+
+#: field:purchasing.order.line.left_out
+msgid "Left out"
+msgstr "مستبعد"
+
+#: code:models/receipt.py
+msgid "Less than nothing does not come. Correct what is received on the order itself."
+msgstr "لا يصل أقل من لا شيء. صحّح المستلَم في الأمر نفسه."
+
+#: field:purchasing.receive.line.line_id view:purchasing.order_line_form
+msgid "Line"
+msgstr "سطر"
+
+#: field:purchasing.receipt.line.line_id
+msgid "Line of the order"
+msgstr "سطر الأمر"
+
+#: field:purchasing.order.line_ids view:purchasing.order_form
+msgid "Lines"
+msgstr "السطور"
+
+#: view:purchasing.order_form
+msgid "Make a new version? The printed order stays in the messages."
+msgstr "إنشاء إصدار جديد؟ يبقى الأمر المطبوع في الرسائل."
+
+#: field:purchasing.send.many
+msgid "Many"
+msgstr "عدة أوامر"
+
+#: view:purchasing.order_form
+msgid "Mark as asked"
+msgstr "تحديد: تم السؤال"
+
+#: code:models/order_send.py
+msgid "Mark it as asked first: a supplier sees no drafts."
+msgstr "اختر «تحديد: تم السؤال» أولًا: لا يرى المورد المسودات."
+
+#: field:purchasing.send.body
+msgid "Message"
+msgstr "الرسالة"
+
+#: view:purchasing.order_line_search view:purchasing.order_search view:purchasing.request_search
+msgid "Mine"
+msgstr "طلباتي"
+
+#: view:purchasing.order_search
+msgid "My team"
+msgstr "فريقي"
+
+#: field:purchasing.order.activity_date field:purchasing.request.activity_date
+msgid "Next activity"
+msgstr "النشاط التالي"
+
+#: view:purchasing.purchasing_dashboard
+msgid "Next deliveries"
+msgstr "التوريدات القادمة"
+
+#: field:purchasing.order.due_date
+msgid "Next delivery"
+msgstr "التوريد القادم"
+
+#: field:purchasing.order.line.waiting
+msgid "Not all here"
+msgstr "لم يصل كله"
+
+#: field:purchasing.order.state
+msgid "Not chosen"
+msgstr "غير مختار"
+
+#: field:purchasing.order.line.no_offer
+msgid "Not offered"
+msgstr "غير معروض"
+
+#: field:purchasing.order.line.kind
+msgid "Note"
+msgstr "ملاحظة"
+
+#: field:purchasing.order.bill_state field:purchasing.order.receipt_state
+msgid "Nothing"
+msgstr "لا شيء"
+
+#: code:models/order_line.py
+msgid "Nothing is received or billed less than zero times."
+msgstr "لا يمكن أن يقل المستلَم أو المفوتر عن صفر."
+
+#: code:models/order_send.py
+msgid "Nothing is still to come."
+msgstr "لا شيء منتظر."
+
+#: view:purchasing.request_form
+msgid "Nothing more to order"
+msgstr "لا شيء آخر للطلب"
+
+#: field:purchasing.order.name field:purchasing.request.name
+msgid "Number"
+msgstr "رقم"
+
+#: code:models/order_online.py
+msgid "Number of your offer (optional)"
+msgstr "رقم عرضك (اختياري)"
+
+#: field:purchasing.order.line.option_ids
+msgid "Of a product with variants."
+msgstr "لمنتج له متغيرات."
+
+#: field:purchasing.order.line.ordered
+msgid "Of an order that went out, and in its total."
+msgstr "من أمر صدر، ومحتسب في إجماليه."
+
+#: field:purchasing.order.activity_state field:purchasing.request.activity_state
+msgid "Of the next activity: late, for today or planned."
+msgstr "للنشاط التالي: متأخر أو لليوم أو مخطط له."
+
+#: code:models/order.py
+msgid "Only what is ordered is billed."
+msgstr "لا يُفوتر إلا ما طُلب."
+
+#: view:purchasing.request_search
+msgid "Open"
+msgstr "مفتوح"
+
+#: code:models/order_online.py
+msgid "Open as PDF"
+msgstr "فتح كملف PDF"
+
+#: view:purchasing.order_form
+msgid "Open the request"
+msgstr "فتح الطلب"
+
+#: field:purchasing.order.line.option_ids
+msgid "Options"
+msgstr "الخيارات"
+
+#: field:purchasing.order.line.order_id field:purchasing.receipt.order_id
+#: field:purchasing.receive.order_id view:purchasing.order_form
+msgid "Order"
+msgstr "الطلب"
+
+#: code:models/order.py
+#, python-brace-format
+msgid "Order {name}"
+msgstr "الطلب {name}"
+
+#: field:purchasing.order.line.ordered field:purchasing.order.state field:purchasing.request.state
+#: view:purchasing.request_search
+msgid "Ordered"
+msgstr "تم الطلب"
+
+#: field:purchasing.order.line.left_out
+msgid "Ordered from somebody else."
+msgstr "طُلب من جهة أخرى."
+
+#: code:models/order_online.py field:purchasing.order.date_ordered field:purchasing.order.line.date
+msgid "Ordered on"
+msgstr "تاريخ الطلب"
+
+#: field:purchasing.send.order_ids model:sys.action,name:purchasing.action_orders
+#: model:sys.menu,name:purchasing.menu_orders view:purchasing.order_search
+msgid "Orders"
+msgstr "الطلبات"
+
+#: view:purchasing.purchasing_dashboard
+msgid "Orders this month"
+msgstr "طلبات هذا الشهر"
+
+#: view:purchasing.order_form
+msgid "Other"
+msgstr "أخرى"
+
+#: field:purchasing.order.activity_state field:purchasing.request.activity_state
+msgid "Overdue"
+msgstr "متأخر"
+
+#: model:sys.action,name:purchasing.action_dashboard model:sys.menu,name:purchasing.menu_dashboard
+msgid "Overview"
+msgstr "نظرة عامة"
+
+#: view:purchasing.request_form
+msgid "Paper for the autumn"
+msgstr "ورق للخريف"
+
+#: field:purchasing.order.line.picked
+msgid "Picked"
+msgstr "مختار"
+
+#: field:purchasing.order.activity_state field:purchasing.request.activity_state
+msgid "Planned"
+msgstr "مخطط له"
+
+#: code:models/order_send.py
+#, python-brace-format
+msgid "Please answer by {day}."
+msgstr "يرجى الرد قبل {day}."
+
+#: code:models/order_send.py
+#, python-brace-format
+msgid "Please find our order {name} of {total}. Tell us when it will come."
+msgstr "تجدون أمرنا {name} بقيمة {total}. أخبرونا متى سيصل."
+
+#: code:models/order.py
+msgid "Please tell us your prices without taxes and how soon you deliver."
+msgstr "يرجى إخبارنا بأسعاركم بدون ضرائب وبمدة التوريد."
+
+#: code:models/order.py code:models/order_online.py
+msgid "Price"
+msgstr "السعر"
+
+#: field:purchasing.order.pricelist_id
+msgid "Price list"
+msgstr "قائمة الأسعار"
+
+#: code:models/order_online.py
+#, python-brace-format
+msgid "Price of one ({currency})"
+msgstr "سعر الواحد ({currency})"
+
+#: field:purchasing.order.line.price_rule_id
+msgid "Price rule"
+msgstr "قاعدة السعر"
+
+#: field:purchasing.order.line.price_manual
+msgid "Price typed by hand"
+msgstr "سعر مكتوب يدويًا"
+
+#: code:models/order_online.py
+msgid "Prices are for one, without taxes."
+msgstr "الأسعار للواحد، بدون ضرائب."
+
+#: field:purchasing.order.intro field:purchasing.request.intro
+msgid "Printed above the lines."
+msgstr "يُطبع فوق السطور."
+
+#: field:org.company.purchasing_terms field:sys.settings.purchasing_terms
+msgid "Printed at the end."
+msgstr "يُطبع في النهاية."
+
+#: field:purchasing.send.with_link
+msgid "Private link"
+msgstr "الرابط الخاص"
+
+#: field:purchasing.order.link_count model:sys.action,name:purchasing.action_order_links
+#: view:purchasing.order_form
+msgid "Private links"
+msgstr "الروابط الخاصة"
+
+#: field:purchasing.order.line.kind field:purchasing.order.line.product_id
+#: field:purchasing.request.line.product_id view:purchasing.order_search view:purchasing.request_search
+msgid "Product"
+msgstr "المنتج"
+
+#: field:purchasing.order.line.category_id
+msgid "Product category"
+msgstr "فئة المنتج"
+
+#: view:purchasing.purchasing_dashboard
+msgid "Products"
+msgstr "المنتجات"
+
+#: code:models/order.py
+msgid "Purchase order"
+msgstr "أمر شراء"
+
+#: model:sys.action,name:purchasing.action_contact_orders view:purchasing.contact_form_purchasing
+msgid "Purchases"
+msgstr "المشتريات"
+
+#: model:sys.menu,name:purchasing.menu_purchasing view:purchasing.settings_form_purchasing
+msgid "Purchasing"
+msgstr "المشتريات"
+
+#: code:models/order.py code:models/order_online.py field:purchasing.order.line.quantity
+#: field:purchasing.receipt.line.quantity field:purchasing.request.line.quantity
+msgid "Quantity"
+msgstr "الكمية"
+
+#: code:models/order_send.py
+msgid "Read it online"
+msgstr "اقرأه عبر الإنترنت"
+
+#: field:purchasing.receipt.line.receipt_id
+msgid "Receipt"
+msgstr "استلام"
+
+#: field:purchasing.order.receipt_ids model:sys.action,name:purchasing.action_receipts
+#: model:sys.menu,name:purchasing.menu_receipts
+msgid "Receipts"
+msgstr "الاستلامات"
+
+#: field:purchasing.receive.line.receive_id model:sys.action,name:purchasing.action_receive
+#: view:purchasing.order_form view:purchasing.receive_form
+msgid "Receive"
+msgstr "استلام"
+
+#: code:models/receipt.py
+#, python-brace-format
+msgid "Receive {order}"
+msgstr "استلام {order}"
+
+#: field:purchasing.order.line.quantity_received field:purchasing.order.receipt_state
+msgid "Received"
+msgstr "المستلَم"
+
+#: field:purchasing.order.ordered_ids view:purchasing.order_form
+msgid "Received and billed"
+msgstr "المستلَم والمفوتر"
+
+#: field:purchasing.receipt.user_id
+msgid "Received by"
+msgstr "استلمه"
+
+#: field:purchasing.receipt.date field:purchasing.receive.date
+msgid "Received on"
+msgstr "تاريخ الاستلام"
+
+#: code:models/receipt.py
+msgid "Received:"
+msgstr "استُلم:"
+
+#: field:purchasing.order.approval_state
+msgid "Refused"
+msgstr "مرفوض"
+
+#: code:models/order_online.py field:purchasing.order.line.remark
+msgid "Remark"
+msgstr "ملاحظة"
+
+#: field:purchasing.order.line.supplier_price_id
+msgid "Remembered as"
+msgstr "محفوظ باسم"
+
+#: model:sys.menu,name:purchasing.menu_reports
+msgid "Reports"
+msgstr "التقارير"
+
+#: field:purchasing.order.request_id field:purchasing.request.line.request_id
+msgid "Request"
+msgstr "الطلب"
+
+#: model:sys.action,name:purchasing.report_order
+msgid "Request or purchase order"
+msgstr "طلب أو أمر شراء"
+
+#: code:models/order.py
+#, python-brace-format
+msgid "Request {name}"
+msgstr "الطلب {name}"
+
+#: model:sys.action,name:purchasing.action_requests model:sys.menu,name:purchasing.menu_requests
+#: view:purchasing.order_search
+msgid "Requests"
+msgstr "الطلبات"
+
+#: code:models/order_online.py
+msgid "Say on which day it will come."
+msgstr "حدّد يوم الوصول."
+
+#: code:models/order_send.py
+msgid "Say until when the link works."
+msgstr "حدّد إلى متى يعمل الرابط."
+
+#: code:models/receipt.py
+msgid "Say what came."
+msgstr "حدّد ما وصل."
+
+#: code:models/request.py
+msgid "Say what you need first."
+msgstr "حدّد أولًا ما تحتاجه."
+
+#: field:purchasing.order.line.kind
+msgid "Section"
+msgstr "قسم"
+
+#: model:sys.action,name:purchasing.action_send view:purchasing.order_form view:purchasing.send_form
+msgid "Send"
+msgstr "إرسال"
+
+#: code:models/order_online.py
+msgid "Send the answer"
+msgstr "إرسال الرد"
+
+#: code:models/order_send.py
+#, python-brace-format
+msgid "Send {order}"
+msgstr "إرسال {order}"
+
+#: field:purchasing.order.line.sequence field:purchasing.request.line.sequence
+msgid "Sequence"
+msgstr "التسلسل"
+
+#: field:purchasing.request.somebody_to_ask
+msgid "Somebody to ask"
+msgstr "يوجد من يُسأل"
+
+#: code:models/order.py
+#, python-brace-format
+msgid "Something of {order} is received or billed already."
+msgstr "استُلم أو فُوتر شيء من {order} من قبل."
+
+#: code:models/request.py
+msgid "Something was ordered for this request: it stays."
+msgstr "طُلب شيء لهذا الطلب، لذا يبقى."
+
+#: model:sys.action,name:purchasing.action_spending model:sys.menu,name:purchasing.menu_spending
+msgid "Spending"
+msgstr "الإنفاق"
+
+#: field:purchasing.order.line.spent field:purchasing.order.spent
+msgid "Spent"
+msgstr "المنفَق"
+
+#: view:purchasing.purchasing_dashboard
+msgid "Spent by month"
+msgstr "الإنفاق حسب الشهر"
+
+#: view:purchasing.purchasing_dashboard
+msgid "Spent this month"
+msgstr "إنفاق هذا الشهر"
+
+#: field:purchasing.order.state field:purchasing.request.state
+msgid "Status"
+msgstr "الحالة"
+
+#: field:purchasing.order.line.quantity_missing field:purchasing.receive.line.missing
+#: model:sys.action,name:purchasing.action_expected model:sys.menu,name:purchasing.menu_expected
+#: view:purchasing.order_line_search
+msgid "Still to come"
+msgstr "لم يصل بعد"
+
+#: field:purchasing.send.subject
+msgid "Subject"
+msgstr "الموضوع"
+
+#: field:purchasing.order.contact_id field:purchasing.order.line.contact_id
+#: field:purchasing.receipt.contact_id
+msgid "Supplier"
+msgstr "المورد"
+
+#: view:purchasing.order_form
+msgid "Supplier's page"
+msgstr "صفحة المورد"
+
+#: field:purchasing.order.supplier_reference
+msgid "Supplier's reference"
+msgstr "مرجع المورد"
+
+#: field:purchasing.request.supplier_ids view:purchasing.purchasing_dashboard
+msgid "Suppliers"
+msgstr "الموردون"
+
+#: field:org.company.purchasing_answer_days field:sys.settings.purchasing_answer_days
+msgid "Suppliers answer within (days)"
+msgstr "مهلة رد الموردين (أيام)"
+
+#: view:purchasing.order_form
+msgid "Take the request back"
+msgstr "سحب الطلب"
+
+#: field:purchasing.order.line.tax_amount
+msgid "Tax"
+msgstr "الضريبة"
+
+#: field:purchasing.order.line.tax_rule_id
+msgid "Tax rule"
+msgstr "قاعدة ضريبية"
+
+#: code:models/order_online.py field:purchasing.order.line.tax_ids field:purchasing.order.tax_amount
+msgid "Taxes"
+msgstr "الضرائب"
+
+#: field:purchasing.order.line.team_id field:purchasing.order.team_id field:purchasing.request.team_id
+msgid "Team"
+msgstr "الفريق"
+
+#: field:purchasing.order.terms
+msgid "Terms"
+msgstr "الشروط"
+
+#: field:org.company.purchasing_terms field:sys.settings.purchasing_terms
+msgid "Terms of purchase orders"
+msgstr "شروط أوامر الشراء"
+
+#: view:purchasing.request_form
+msgid "Text"
+msgstr "نص"
+
+#: view:purchasing.order_form
+msgid "Texts"
+msgstr "النصوص"
+
+#: code:models/order_online.py
+msgid "Thank you for your answer. This time we ordered from somebody else."
+msgstr "شكرًا لردكم. طلبنا هذه المرة من جهة أخرى."
+
+#: code:models/order_online.py
+msgid "Thank you, we are expecting it."
+msgstr "شكرًا لكم، نحن بانتظاره."
+
+#: code:models/order_online.py
+msgid "Thank you, we have your answer."
+msgstr "شكرًا لكم، وصلنا ردكم."
+
+#: code:models/order_line.py
+msgid "The cost of the product: this supplier has no price yet"
+msgstr "تكلفة المنتج: لا سعر لدى هذا المورد بعد"
+
+#: field:purchasing.order.expected_date
+msgid ""
+"The day the supplier names, for all of it. Without one, each line counts its days from the day of"
+" the order."
+msgstr "اليوم الذي يحدده المورد لكل الأمر. بدونه يحسب كل سطر أيامه من يوم الأمر."
+
+#: code:models/order_line.py
+msgid "The last price of this supplier"
+msgstr "آخر سعر لهذا المورد"
+
+#: field:purchasing.send.link_until
+msgid "The link works until"
+msgstr "يعمل الرابط حتى"
+
+#: field:purchasing.order.supplier_reference
+msgid "The number of their offer or order."
+msgstr "رقم عرضهم أو أمرهم."
+
+#: field:purchasing.send.about
+msgid "The request or the order"
+msgstr "الطلب أو الأمر"
+
+#: code:models/order.py
+msgid "The status, the version and the day of an order follow from its buttons."
+msgstr "حالة الطلب وإصداره وتاريخه تتبع أزراره."
+
+#: field:purchasing.order.line.no_offer
+msgid "The supplier does not have it."
+msgstr "غير متوفر لدى المورد."
+
+#: field:purchasing.order.line.supplier_code
+msgid "Their reference"
+msgstr "مرجعه لديهم"
+
+#: field:purchasing.send.with_link
+msgid "They answer online, without an account."
+msgstr "يردون عبر الإنترنت، بدون حساب."
+
+#: code:models/request.py
+msgid "This answer cannot be chosen (any more)."
+msgstr "لا يمكن اختيار هذا الرد (أو لم يعد ممكنًا)."
+
+#: code:models/order_online.py
+msgid "This changed in the meantime. Look at it again."
+msgstr "تغيّر هذا في الأثناء. راجعه من جديد."
+
+#: code:models/order_online.py
+msgid "This request is being changed. You will hear from us."
+msgstr "يجري تغيير هذا الطلب. سنتواصل معكم."
+
+#: code:models/order_online.py
+msgid "This request was withdrawn."
+msgstr "سُحب هذا الطلب."
+
+#: field:purchasing.send.contact_ids
+msgid "To"
+msgstr "إلى"
+
+#: view:purchasing.order_search
+msgid "To bill"
+msgstr "للفوترة"
+
+#: view:purchasing.order_search
+msgid "To receive"
+msgstr "للاستلام"
+
+#: field:purchasing.order.activity_state field:purchasing.request.activity_state
+msgid "Today"
+msgstr "اليوم"
+
+#: code:models/order_online.py field:purchasing.order.line.total field:purchasing.order.total
+msgid "Total"
+msgstr "الإجمالي"
+
+#: code:models/order_line.py
+msgid "Typed by hand, or the answer of the supplier"
+msgstr "مكتوب يدويًا، أو رد المورد"
+
+#: code:models/order.py field:purchasing.order.line.unit_id field:purchasing.receipt.line.unit_id
+#: field:purchasing.receive.line.unit_id field:purchasing.request.line.unit_id
+msgid "Unit"
+msgstr "الوحدة"
+
+#: field:purchasing.order.line.price
+msgid "Unit price"
+msgstr "سعر الوحدة"
+
+#: code:models/order_send.py
+msgid "Use “Change” to make a new version first."
+msgstr "استخدم «تغيير» لإنشاء إصدار جديد أولًا."
+
+#: field:purchasing.order.custom field:purchasing.order.line.custom field:purchasing.request.custom
+msgid "Values of the custom fields (sys.custom_field)."
+msgstr "قيم الحقول المخصصة (sys.custom_field)."
+
+#: field:purchasing.order.version
+msgid "Version"
+msgstr "الإصدار"
+
+#: code:models/order.py
+#, python-brace-format
+msgid "Version {number}, as it was ordered."
+msgstr "الإصدار {number}، كما طُلب."
+
+#: view:purchasing.order_search
+msgid "Wait for approval"
+msgstr "بانتظار الموافقة"
+
+#: view:purchasing.purchasing_dashboard
+msgid "Waiting for an answer"
+msgstr "بانتظار الرد"
+
+#: field:purchasing.order.approval_state
+msgid "Waits for approval"
+msgstr "ينتظر الموافقة"
+
+#: code:models/order_send.py
+#, python-brace-format
+msgid "We are still waiting for this from our order {name}. When will it come?"
+msgstr "ما زلنا ننتظر هذا من أمرنا {name}. متى سيصل؟"
+
+#: code:models/order_online.py
+msgid "We do not have it"
+msgstr "غير متوفر لدينا"
+
+#: code:models/order_online.py
+msgid "We have your answer. You can still change it."
+msgstr "وصلنا ردكم. ما زال بإمكانكم تغييره."
+
+#: field:purchasing.receipt.line.name field:purchasing.receive.line.label
+msgid "What"
+msgstr "ماذا"
+
+#: field:purchasing.receipt.line_ids field:purchasing.receive.line_ids
+msgid "What came"
+msgstr "ما وصل"
+
+#: code:models/order_send.py
+#, python-brace-format
+msgid "What do you ask for what is on our request {name}, and how soon can you deliver it?"
+msgstr "كم تطلبون مقابل ما في طلبنا {name}، ومتى يمكنكم توريده؟"
+
+#: field:purchasing.request.subject
+msgid "What for"
+msgstr "الغرض"
+
+#: field:purchasing.send.about
+msgid "What is late"
+msgstr "المتأخر"
+
+#: field:purchasing.request.line_ids view:purchasing.request_form
+msgid "What is needed"
+msgstr "المطلوب"
+
+#: field:purchasing.order.activity_summary field:purchasing.request.activity_summary
+msgid "What is next"
+msgstr "ما التالي"
+
+#: field:purchasing.order.line.remark
+msgid "What the supplier says about it."
+msgstr "ما يقوله المورد عنه."
+
+#: field:purchasing.order.due_date
+msgid "When the first of what is still to come is expected."
+msgstr "متى يُتوقع أول ما لم يصل بعد."
+
+#: code:models/order_online.py
+msgid "When will it come?"
+msgstr "متى سيصل؟"
+
+#: field:purchasing.order.tax_summary
+msgid "Which taxes"
+msgstr "أي ضرائب"
+
+#: field:purchasing.order.activity_user_ids field:purchasing.request.activity_user_ids
+msgid "Who has something to do about the record."
+msgstr "من لديه ما يفعله بشأن السجل."
+
+#: field:purchasing.order.line.price_note
+msgid "Why this price"
+msgstr "سبب هذا السعر"
+
+#: code:models/order_online.py field:purchasing.order.line.untaxed field:purchasing.order.untaxed
+msgid "Without taxes"
+msgstr "دون الضرائب"
+
+#: field:purchasing.order.line.spent field:purchasing.order.spent
+msgid "Without taxes, in the company's currency at the rate of the day."
+msgstr "دون الضرائب، بعملة الشركة وبسعر صرف ذلك اليوم."
+
+#: code:models/order_online.py
+msgid "Your answer"
+msgstr "ردكم"
+
+#: code:models/order_online.py
+msgid "Your answer is being looked at and cannot be changed now."
+msgstr "ردكم قيد المراجعة ولا يمكن تغييره الآن."
+
+#: code:models/order_online.py
+msgid "Your contact"
+msgstr "جهة الاتصال لديك"
+
+#: code:models/order_online.py
+msgid "Your order number (optional)"
+msgstr "رقم الأمر لديكم (اختياري)"
+
+#: code:models/order.py code:models/order_online.py
+msgid "Your reference"
+msgstr "مرجعك"
+
+#: code:models/order.py
+#, python-brace-format
+msgid "version {number}"
+msgstr "الإصدار {number}"
+
+#: code:models/request.py
+#, python-brace-format
+msgid "{count} of {total}"
+msgstr "{count} من {total}"
+
+#: code:models/request.py
+#, python-brace-format
+msgid "{count} of {total} chosen, {amount}"
+msgstr "اختير {count} من {total}، {amount}"
+
+#: code:models/order_send.py
+#, python-brace-format
+msgid "{name} has no email address. Add one, or mark the request as asked."
+msgstr "لا بريد إلكتروني لدى {name}. أضف واحدًا، أو اختر «تحديد: تم السؤال»."
+
+#: code:models/order.py code:models/order_send.py
+#, python-brace-format
+msgid "{order} has no products."
+msgstr "لا توجد منتجات في {order}."
+
+#: code:models/order.py
+#, python-brace-format
+msgid "{order} is not open any more. Use “Change” to make a new version of it."
+msgstr "لم يعد {order} مفتوحًا. استخدم «تغيير» لإنشاء إصدار جديد منه."
+
+#: code:models/receipt.py
+#, python-brace-format
+msgid "{order} is not ordered yet."
+msgstr "لم يُطلب {order} بعد."
+
+#: code:models/request.py
+#, python-brace-format
+msgid "{request} is asked already. Use “Change” first: the suppliers are then asked again."
+msgstr "سُئل الموردون عن {request} من قبل. استخدم «تغيير» أولًا: سيُسألون من جديد."
+
+#: code:models/order_online.py
+#, python-brace-format
+msgid "{what}: write your price, or that you do not have it."
+msgstr "{what}: اكتبوا سعركم، أو أنه غير متوفر لديكم."
+
+#: code:models/order_online.py
+#, python-brace-format
+msgid "{what}: “{text}” is not a number we can use."
+msgstr "{what}: «{text}» ليس رقمًا يمكننا استخدامه."
+

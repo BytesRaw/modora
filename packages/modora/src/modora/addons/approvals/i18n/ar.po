@@ -1,0 +1,538 @@
+# Translations of the approvals module (ar).
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: approvals VERSION\n"
+"Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
+"Language: ar\n"
+"Plural-Forms: nplurals=6; plural=(n == 0 ? 0 : n == 1 ? 1 : n == 2 ? 2 : n % 100 >= 3 && n % 100 "
+"<= 10 ? 3 : n % 100 >= 11 && n % 100 <= 99 ? 4 : 5);\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Generated-By: Babel 2.19.0\n"
+
+#: field:approval.mixin.approval_note
+msgid "About the approval"
+msgstr "عن الموافقة"
+
+#: field:approval.request.action
+msgid "Action"
+msgstr "الإجراء"
+
+#: field:approval.rule.active
+msgid "Active"
+msgstr "مفعّل"
+
+#: field:approval.rule.activity_user_ids
+msgid "Activities of"
+msgstr "أنشطة"
+
+#: field:approval.rule.activity_state
+msgid "Activity state"
+msgstr "حالة النشاط"
+
+#: code:models/rule.py
+msgid "Always"
+msgstr "دائمًا"
+
+#: code:models/mixin.py field:approval.request.amount
+msgid "Amount"
+msgstr "مبلغ"
+
+#: field:approval.rule.user_ids
+msgid "Any one of them decides. For a leader: who is asked when the leader asks, or the team has none."
+msgstr "يقرّر أي واحد منهم. مع القائد: من يُسأل حين يكون القائد هو الطالب، أو لا قائد للفريق."
+
+#: field:approval.mixin.approval_state
+msgid "Approval"
+msgstr "الموافقة"
+
+#: code:models/mixin.py
+#, python-brace-format
+msgid "Approval asked of {names}."
+msgstr "طُلبت الموافقة من {names}."
+
+#: model:sys.action,name:approvals.action_rules model:sys.menu,name:approvals.menu_settings_rules
+msgid "Approval rules"
+msgstr "قواعد الموافقة"
+
+#: model:sys.action,name:approvals.action_requests model:sys.menu,name:approvals.menu_approvals
+#: model:sys.menu,name:approvals.menu_requests
+msgid "Approvals"
+msgstr "الموافقات"
+
+#: code:models/inbox.py
+msgid "Approvals you are asked for"
+msgstr "موافقات مطلوبة منك"
+
+#: code:models/inbox.py view:approvals.request_form view:approvals.request_list
+msgid "Approve"
+msgstr "موافقة"
+
+#: code:models/request.py
+#, python-brace-format
+msgid "Approve {what} for {amount}?"
+msgstr "الموافقة على {what} بمبلغ {amount}؟"
+
+#: field:approval.mixin.approval_state field:approval.request.state field:approval.step.state
+#: view:approvals.request_search
+msgid "Approved"
+msgstr "تمت الموافقة"
+
+#: field:approval.rule.who
+msgid "Approved by"
+msgstr "وافق عليه"
+
+#: code:models/request.py
+#, python-brace-format
+msgid "Approved by {name}."
+msgstr "وافق عليه {name}."
+
+#: code:models/rule.py
+#, python-brace-format
+msgid "Approved by: {names}"
+msgstr "يوافق عليه: {names}"
+
+#: code:models/request.py
+#, python-brace-format
+msgid "Approved: {what}"
+msgstr "تمت الموافقة: {what}"
+
+#: view:approvals.rule_search
+msgid "Archived"
+msgstr "مؤرشف"
+
+#: field:approval.request.content
+msgid "As it was asked"
+msgstr "كما طُلب"
+
+#: field:approval.request.requester_id
+msgid "Asked by"
+msgstr "الطالب"
+
+#: field:approval.step.approver_ids
+msgid "Asked of"
+msgstr "مطلوب من"
+
+#: field:approval.request.is_for_me
+msgid "Asked of me"
+msgstr "مطلوب مني"
+
+#: field:approval.request.date
+msgid "Asked on"
+msgstr "تاريخ الطلب"
+
+#: field:approval.request.owner_ids
+msgid "Belongs to"
+msgstr "يخص"
+
+#: field:approval.request.can_open
+msgid "Can open"
+msgstr "يمكن فتحه"
+
+#: field:approval.request.can_take_back
+msgid "Can take back"
+msgstr "يمكن سحبه"
+
+#: field:approval.request.checksum
+msgid "Checksum"
+msgstr "المجموع الاختباري"
+
+#: code:models/substitute.py
+msgid "Choose somebody else than the person who is away."
+msgstr "اختر شخصًا غير الغائب نفسه."
+
+#: field:approval.request.company_id field:approval.rule.company_id
+msgid "Company"
+msgstr "الشركة"
+
+#: field:approval.request.currency_id field:approval.rule.currency_id
+msgid "Currency"
+msgstr "العملة"
+
+#: field:approval.step.decided_by
+msgid "Decided by"
+msgstr "قرّره"
+
+#: field:approval.request.date_done
+msgid "Decided on"
+msgstr "تاريخ القرار"
+
+#: field:approval.substitute.substitute_id
+msgid "Decides beside them, not instead of them."
+msgstr "يقرّر إلى جانبه، لا بدلًا منه."
+
+#: code:models/mixin.py
+msgid "Description"
+msgstr "الوصف"
+
+#: field:approval.rule.team_ids
+msgid "Empty: all teams."
+msgstr "فارغ: كل الفرق."
+
+#: field:approval.rule.model
+msgid "For"
+msgstr "لـ"
+
+#: view:approvals.request_search
+msgid "For me to decide"
+msgstr "بانتظار قراري"
+
+#: field:approval.substitute.date_from view:approvals.rule_form
+msgid "From"
+msgstr "من"
+
+#: field:approval.rule.amount_from
+msgid "From amount"
+msgstr "من مبلغ"
+
+#: field:approval.rule.discount_from
+msgid "From discount (%)"
+msgstr "من خصم (%)"
+
+#: field:approval.step.decided_for
+msgid "In place of"
+msgstr "نيابة عن"
+
+#: code:models/request.py
+#, python-brace-format
+msgid "It could not go on by itself: {why}"
+msgstr "تعذّر أن يكمل من تلقاء نفسه: {why}"
+
+#: field:approval.request.kind
+msgid "Kind"
+msgstr "النوع"
+
+#: field:approval.step.state
+msgid "Later"
+msgstr "أحدث"
+
+#: field:approval.request.res_model
+msgid "Model"
+msgstr "النموذج"
+
+#: model:sys.action,name:approvals.action_mine model:sys.menu,name:approvals.menu_mine
+msgid "My requests"
+msgstr "طلباتي"
+
+#: field:approval.rule.name field:approval.step.name
+msgid "Name"
+msgstr "الاسم"
+
+#: field:approval.rule.activity_date
+msgid "Next activity"
+msgstr "النشاط التالي"
+
+#: code:models/mixin.py
+msgid "No approval was asked for."
+msgstr "لم تُطلب أي موافقة."
+
+#: code:models/request.py
+msgid "Nobody approves their own request."
+msgstr "لا أحد يوافق على طلبه بنفسه."
+
+#: field:approval.rule.activity_state
+msgid "Of the next activity: late, for today or planned."
+msgstr "للنشاط التالي: متأخر أو لليوم أو مخطط له."
+
+#: field:approval.step.date
+msgid "On"
+msgstr "مشغّل"
+
+#: field:approval.rule.discount_from
+msgid "On any line, also as a lower price typed by hand. 0: with or without one."
+msgstr "على أي سطر، وكذلك السعر الأقل المكتوب يدويًا. 0: بخصم أو بدونه."
+
+#: field:approval.rule.who
+msgid "One of these people"
+msgstr "أحد هؤلاء الأشخاص"
+
+#: view:approvals.rule_form
+msgid "Only for"
+msgstr "لـ فقط"
+
+#: field:approval.rule.category_ids
+msgid "Only what is bought or sold of these, and of those below them, counts. Empty: everything."
+msgstr "لا يُحتسب إلا ما يُشترى أو يُباع من هذه الفئات وما تحتها. فارغ: كل شيء."
+
+#: code:models/request.py
+msgid "Only who asked takes a request back, while it waits."
+msgstr "لا يسحب الطلب إلا من قدّمه، ما دام ينتظر."
+
+#: view:approvals.request_form
+msgid "Open the document"
+msgstr "فتح المستند"
+
+#: view:approvals.rule_form
+msgid "Orders over 1,000"
+msgstr "الطلبات فوق 1,000"
+
+#: field:approval.rule.activity_state
+msgid "Overdue"
+msgstr "متأخر"
+
+#: field:approval.rule.user_ids
+msgid "People"
+msgstr "أشخاص"
+
+#: field:approval.rule.activity_state
+msgid "Planned"
+msgstr "مخطط له"
+
+#: code:models/mixin.py
+msgid "Price"
+msgstr "السعر"
+
+#: field:approval.rule.category_ids
+msgid "Product categories"
+msgstr "فئات المنتجات"
+
+#: code:models/mixin.py
+msgid "Quantity"
+msgstr "الكمية"
+
+#: field:approval.step.reason
+msgid "Reason"
+msgstr "السبب"
+
+#: field:approval.request.res_id
+msgid "Record id"
+msgstr "معرّف السجل"
+
+#: code:models/inbox.py model:sys.action,name:approvals.action_refuse view:approvals.refuse_form
+#: view:approvals.request_form
+msgid "Refuse"
+msgstr "رفض"
+
+#: code:models/request.py
+#, python-brace-format
+msgid "Refuse {what}"
+msgstr "رفض {what}"
+
+#: field:approval.mixin.approval_state field:approval.request.state field:approval.step.state
+#: view:approvals.request_search
+msgid "Refused"
+msgstr "مرفوض"
+
+#: code:models/mixin.py code:models/request.py
+#, python-brace-format
+msgid "Refused by {name}: {reason}"
+msgstr "رفضه {name}: {reason}"
+
+#: code:models/request.py
+#, python-brace-format
+msgid "Refused: {what}"
+msgstr "رُفض: {what}"
+
+#: field:approval.refuse.request_id field:approval.step.request_id
+msgid "Request"
+msgstr "الطلب"
+
+#: field:approval.step.rule_id
+msgid "Rule"
+msgstr "القاعدة"
+
+#: model:sys.menu,name:approvals.menu_rules
+msgid "Rules"
+msgstr "القواعد"
+
+#: code:models/request.py
+msgid "Say why not: they have to know what to change."
+msgstr "اذكر السبب: عليهم أن يعرفوا ما يجب تغييره."
+
+#: field:approval.rule.sequence field:approval.step.sequence
+msgid "Sequence"
+msgstr "التسلسل"
+
+#: field:approval.rule.name
+msgid "Shown to whoever has to wait for it."
+msgstr "يظهر لمن عليه الانتظار."
+
+#: field:approval.request.state field:approval.step.state
+msgid "Status"
+msgstr "الحالة"
+
+#: field:approval.request.step_ids
+msgid "Steps"
+msgstr "الخطوات"
+
+#: field:approval.substitute.substitute_id
+msgid "Substitute"
+msgstr "البديل"
+
+#: model:sys.action,name:approvals.action_substitutes model:sys.menu,name:approvals.menu_substitutes
+msgid "Substitutes"
+msgstr "البدلاء"
+
+#: view:approvals.request_form
+msgid "Take back"
+msgstr "سحب"
+
+#: view:approvals.request_form
+msgid "Take the request back?"
+msgstr "سحب الطلب؟"
+
+#: field:approval.request.state field:approval.step.state
+msgid "Taken back"
+msgstr "مسحوب"
+
+#: field:approval.rule.team_ids
+msgid "Teams"
+msgstr "الفرق"
+
+#: field:approval.rule.who
+msgid "The leader of the team"
+msgstr "قائد الفريق"
+
+#: code:models/mixin.py code:models/request.py
+msgid "The request was taken back."
+msgstr "سُحب الطلب."
+
+#: field:approval.refuse.reason
+msgid "They read it."
+msgstr "سيقرؤونه."
+
+#: field:approval.substitute.date_to
+msgid "This day included."
+msgstr "بما فيه هذا اليوم."
+
+#: code:models/request.py
+#, python-brace-format
+msgid "This is for {names} to decide."
+msgstr "القرار في هذا لـ {names}."
+
+#: field:approval.substitute.date_to
+msgid "To"
+msgstr "إلى"
+
+#: field:approval.request.can_decide
+msgid "To decide"
+msgstr "بانتظار القرار"
+
+#: field:approval.rule.activity_state
+msgid "Today"
+msgstr "اليوم"
+
+#: field:approval.request.state field:approval.step.state view:approvals.request_search
+msgid "Waiting"
+msgstr "قيد الانتظار"
+
+#: field:approval.request.waits_for
+msgid "Waits for"
+msgstr "ينتظر"
+
+#: field:approval.mixin.approval_state
+msgid "Waits for approval"
+msgstr "ينتظر الموافقة"
+
+#: code:models/mixin.py
+#, python-brace-format
+msgid "Waits for {names}"
+msgstr "ينتظر {names}"
+
+#: field:approval.request.record_name
+msgid "What"
+msgstr "ماذا"
+
+#: field:approval.rule.activity_summary
+msgid "What is next"
+msgstr "ما التالي"
+
+#: field:approval.request.kind
+msgid "What kind of document it is."
+msgstr "نوع المستند."
+
+#: field:approval.rule.summary
+msgid "When"
+msgstr "متى"
+
+#: view:approvals.rule_form
+msgid "Who approves"
+msgstr "من يوافق"
+
+#: view:approvals.request_form
+msgid "Who decides"
+msgstr "من يقرّر"
+
+#: field:approval.rule.activity_user_ids
+msgid "Who has something to do about the record."
+msgstr "من لديه ما يفعله بشأن السجل."
+
+#: field:approval.rule.sequence
+msgid "Who is asked first, when several rules fit."
+msgstr "من يُسأل أولًا حين تنطبق عدة قواعد."
+
+#: field:approval.substitute.user_id
+msgid "Who is away"
+msgstr "الغائب"
+
+#: code:models/inbox.py field:approval.refuse.reason
+msgid "Why not?"
+msgstr "لماذا لا؟"
+
+#: field:approval.request.amount
+msgid "Without taxes, in the company's currency."
+msgstr "بدون ضرائب، بعملة الشركة."
+
+#: field:approval.rule.amount_from
+msgid "Without taxes. 0: any amount."
+msgstr "بدون ضرائب. 0: أي مبلغ."
+
+#: code:models/substitute.py
+#, python-brace-format
+msgid "You approve for {user} from {start} to {end}"
+msgstr "توافق نيابة عن {user} من {start} إلى {end}"
+
+#: code:models/rule.py
+#, python-brace-format
+msgid "from {amount}"
+msgstr "من {amount}"
+
+#: code:models/rule.py
+#, python-brace-format, python-format
+msgid "from {percent}% discount"
+msgstr "من خصم {percent}%"
+
+#: code:models/rule.py
+#, python-brace-format
+msgid ""
+"{record} needs an approval by the rule “{rule}”, and nobody else than who asks is left to give "
+"it. Ask an administrator to add somebody to the rule."
+msgstr "يحتاج {record} إلى موافقة حسب القاعدة «{rule}»، ولم يبقَ من يمنحها غير الطالب نفسه. اطلب من المسؤول إضافة شخص إلى القاعدة."
+
+#: code:models/mixin.py
+#, python-brace-format
+msgid "{record} needs an approval by the rule “{rule}”: bring it in as a draft."
+msgstr "يحتاج {record} إلى موافقة حسب القاعدة «{rule}»: أدخله كمسودة."
+
+#: code:models/mixin.py
+#, python-brace-format
+msgid "{record} waits for approval by {names}. Take the request back to change it."
+msgstr "ينتظر {record} موافقة {names}. اسحب الطلب لتغييره."
+
+#: code:models/rule.py
+#, python-brace-format
+msgid "{rule}: say who approves."
+msgstr "{rule}: حدّد من يوافق."
+
+#: code:models/substitute.py
+#, python-brace-format
+msgid "{substitute} for {user}"
+msgstr "{substitute} نيابة عن {user}"
+
+#: code:models/mixin.py
+#, python-brace-format
+msgid "{untaxed} without taxes, {total} in all"
+msgstr "{untaxed} بدون ضرائب، {total} إجمالًا"
+
+#: code:models/request.py
+#, python-brace-format
+msgid "{what} changed since it was asked. It has to be taken back and asked for again."
+msgstr "تغيّر {what} منذ طلب الموافقة. يجب سحب الطلب وتقديمه من جديد."
+
+#: code:models/request.py
+#, python-brace-format
+msgid "{what} is decided already: {state}."
+msgstr "تقرّر أمر {what} من قبل: {state}."
+
