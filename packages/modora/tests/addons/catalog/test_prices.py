@@ -161,6 +161,19 @@ def test_typed_prices_stay(env, shop):
     assert typed.price == 4
 
 
+def test_a_price_that_comes_with_a_line_is_never_replaced(env, shop, taxes):
+    """A form sends whether the price was typed; one that says no still means its price."""
+    paper, _shirt = shop
+    paper.sale_tax_ids = taxes.vat
+    check = env["catalog.price_check"].create({"line_ids": [
+        Command.create({"product_id": paper.id, "price": 3, "discount": 10, "price_manual": False}),
+        Command.create({"product_id": paper.id, "price": 0, "price_manual": False}),
+    ]})  # fmt: skip
+    given, empty = check.line_ids
+    assert (given.price, given.discount, given.tax_ids) == (3, 10, taxes.vat)
+    assert empty.price == paper.price  # a new line starts with 0
+
+
 def test_a_line_chooses_a_variant(env, shop):
     _paper, shirt = shop
     product = shirt.product

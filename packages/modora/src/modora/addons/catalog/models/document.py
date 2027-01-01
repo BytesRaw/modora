@@ -463,12 +463,16 @@ class CatalogLineMixin(models.AbstractModel):
             if line.product_id and ("price" not in vals or "tax_ids" not in vals)
         ])  # fmt: skip
         waiting._fill()
-        # what was given without a price stays: a discount, other taxes
-        given = {
-            line.id: {name: vals[name] for name in ("discount", "tax_ids") if vals.get(name)}
-            for line, vals in zip(lines, rows, strict=True)
-            if "price" not in vals and not line.price_manual
-        }
+        # what was given stays: a discount or other taxes without a price, and a price
+        given: dict[int, dict[str, Any]] = {}
+        for line, vals in zip(lines, rows, strict=True):
+            if line.price_manual:
+                continue
+            if "price" not in vals:
+                given[line.id] = {n: vals[n] for n in ("discount", "tax_ids") if vals.get(n)}
+            elif vals["price"]:
+                given[line.id] = {"price": vals["price"], "discount": vals.get("discount") or 0.0,
+                                  "price_rule_id": vals.get("price_rule_id") or False}  # fmt: skip
         for line in waiting.filtered(lambda line: given.get(line.id)):
             line._write_each([given[line.id]])
         return lines

@@ -18,6 +18,7 @@ vi.mock("@modora/core", async (original) => ({
   useUserSetting: (_name: string, fallback: unknown) => [fallback, () => undefined],
 }));
 
+const { call } = await import("@modora/core");
 const { lineViews, readSpec, toWrite, unsavedValues } = await import("../src/arch");
 const { askChange, missingFields } = await import("../src/record");
 const { changedRow, useLineRecord } = await import("../src/line-record");
@@ -320,5 +321,73 @@ describe("answers that arrive while the user types", () => {
     await answer({ note: "computed", subtotal: 10 });
     expect(result.current.values).toMatchObject({ note: "n", subtotal: 10 });
     act(() => result.current.typing(false));
+  });
+
+  /** A question of the form of a line or a record, answered when the test says so. */
+  const questions = () => {
+    const open: { changed: string[]; values: Values; come: (value: Values) => Promise<void> }[] = [];
+    vi.mocked(call).mockImplementation(((_model: string, method: string, { args = [] }: { args?: any[] } = {}) => {
+      if (method !== "onchange") return Promise.resolve(answers[method]);
+      return new Promise<unknown>((resolve) => open.push({ values: args[0], changed: args[1], come: (value) => act(async () => resolve({ value })) }));
+    }) as typeof call);
+    return open;
+  };
+
+  it("asks about one change after the other, so an old answer undoes nothing newer", async () => {
+    const before = vi.mocked(call).getMockImplementation()!;
+    const asked = questions();
+    try {
+      const list = node("list", { editable: "bottom" }, [field("product"), field("quantity"), field("price"), field("typed")]);
+      const lines: Fields = { product: info("text", { on_change: true }), quantity: info("float", { on_change: true }), price: info("float", { on_change: true }), typed: info("char") };
+      const order: Fields = { line_ids: info("one2many", { relation: "x.line", relation_field: "order_id" }) };
+      let rows: Row[] = [];
+      function Order() {
+        const [value, setValue] = useState<Row[]>([]);
+        rows = value;
+        const props = { name: "line_ids", value, field: order.line_ids, attrs: { name: "line_ids" }, readonly: false, required: false, invalid: false, mode: "form", subviews: { list }, domain: [], context: {}, models: { "x.order": order, "x.line": lines }, record: { model: "x.order", id: null, values: { line_ids: value }, scope: { values: {} } }, onChange: setValue };
+        return <LinesField {...(props as any)} />;
+      }
+      render(<Order />);
+      fireEvent.click(screen.getByRole("button", { name: "Add a line" }));
+      const [quantity, price] = await screen.findAllByLabelText("float");
+      const enter = (input: HTMLElement, value: string) => {
+        fireEvent.input(input, { target: { value } });
+        fireEvent.blur(input);
+      };
+      enter(quantity, "2");
+      enter(quantity, "3");
+      enter(price, "400");
+      expect(asked.map((one) => one.changed)).toEqual([[]]); // the defaults are still on their way
+      await asked[0].come({ quantity: 1, price: 0, typed: "no" });
+      // asked with what was answered, and not for a quantity that is not there any more
+      expect(asked[1]).toMatchObject({ changed: ["quantity"], values: { quantity: 3, typed: "no" } });
+      expect(asked).toHaveLength(2);
+      await asked[1].come({ price: 420, typed: "no" });
+      expect(asked[2]).toMatchObject({ changed: ["price"], values: { quantity: 3, price: 400 } });
+      await asked[2].come({ typed: "yes" });
+      expect(rows[0]).toMatchObject({ quantity: 3, price: 400, typed: "yes" });
+      expect(asked).toHaveLength(3);
+    } finally {
+      vi.mocked(call).mockImplementation(before);
+    }
+  });
+
+  it("does the same in the form of a line", async () => {
+    answers.read_spec = [{ id: 4, product: "Pen", quantity: 1, subtotal: 5, note: "n", part_ids: [] }];
+    const before = vi.mocked(call).getMockImplementation()!;
+    const { result } = open({ id: 4, product: "Pen", quantity: 1, subtotal: 5 });
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    const asked = questions();
+    try {
+      act(() => result.current.update("quantity", 2));
+      act(() => result.current.update("quantity", 3));
+      expect(asked).toHaveLength(1);
+      await asked[0].come({ subtotal: 10, note: "two" });
+      expect(asked[1]).toMatchObject({ values: { quantity: 3, note: "two" } });
+      await asked[1].come({ subtotal: 15 });
+      expect(result.current.values).toMatchObject({ quantity: 3, subtotal: 15, note: "two" });
+    } finally {
+      vi.mocked(call).mockImplementation(before);
+    }
   });
 });

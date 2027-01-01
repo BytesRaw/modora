@@ -15,6 +15,7 @@ import { CardLayout } from "./kanban";
 import { type LineAnswer, LineDialog } from "./line";
 import { changedRow, editedNames, sameLine } from "./line-record";
 import { isEmpty, Pager } from "./list";
+import { Turns } from "./turns";
 import { askChange, blanks, onchangeNames, type Values } from "./record";
 import { RowButton, RowButtons, rowButtons } from "./row-button";
 
@@ -83,6 +84,9 @@ function useLines(props: FieldProps, views: ArchNode[]): Lines {
   const edits = useRef(new Map<string, number>()); // "line field" → the count of its last edit
   const count = useRef(0);
   const typingIn = useRef<string | null>(null); // the "line field" typed in, before it is entered
+  const turns = useRef(new Map<string, Turns>()); // of each line: one question after the other
+  const holder = useRef(record); // a question asked later is about the record as it is then
+  holder.current = record;
   const parentValues = record.scope.values ?? {};
   const totals = (record.values.__totals?.[name] ?? {}) as Record<string, number | null>;
 
@@ -129,6 +133,7 @@ function useLines(props: FieldProps, views: ArchNode[]): Lines {
     onChange(lines);
   };
   const parentFor = (row: Row): LineParent | undefined => {
+    const { current: record } = holder;
     const own = models[record.model];
     if (!field.relation_field || !own) return undefined;
     // a line that exists takes its place among the others; a new one joins them
@@ -141,11 +146,23 @@ function useLines(props: FieldProps, views: ArchNode[]): Lines {
   /** Asks what a change of `row` (or being new) brings with it, and enters it. */
   const follow = (row: Row, changed: string[]) => {
     const started = count.current;
-    const given = changed.length ? unsavedValues(row.id || null, row, names, fields, models, changed[0]) : writeValues(row, editedNames(row, fields), fields, models);
-    const line = { model, id: row.id || null, fields, models, spec, context, parent: parentFor(row) };
-    const work = askChange(line, given, changed, changed.length ? row : {}).then((found) => {
+    /** The line as it is by now; undefined when it is gone, or no longer edited. */
+    const edited = () => {
       const now = latest.current.find((other) => isLine(other, row));
-      if (!now || typeof now === "number" || now.__state === "removed") return;
+      return !now || typeof now === "number" || !now.__state || now.__state === "removed" ? undefined : now;
+    };
+    const own = String(row.id || row.__key);
+    const queue = turns.current.get(own) ?? new Turns();
+    turns.current.set(own, queue);
+    const work = queue.ask(changed.join(), async () => {
+      const then = edited();
+      if (!then) return;
+      const asked = whole(then) ?? { ...row, ...then };
+      const given = changed.length ? unsavedValues(row.id || null, asked, names, fields, models, changed[0]) : writeValues(asked, editedNames(asked, fields), fields, models);
+      const line = { model, id: row.id || null, fields, models, spec, context, parent: parentFor(asked) };
+      const found = await askChange(line, given, changed, changed.length ? asked : {});
+      const now = edited();
+      if (!now) return;
       for (const column of Object.keys(found)) {
         // what was entered while it computed stays, and so does what is being typed
         const cell = key(row, column);

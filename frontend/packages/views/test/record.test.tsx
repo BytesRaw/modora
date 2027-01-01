@@ -194,6 +194,23 @@ describe("useFormRecord", () => {
     expect(result.current.values).toMatchObject({ phone: "suggested", email: "mine@example.com", city: false });
   });
 
+  it("asks about one change after the other, and forgets those of a form that is discarded", async () => {
+    const fields = { ...makeFields(), name: info("char", { on_change: true }), phone: info("char", { on_change: true }) };
+    const { result } = mount(8, fields);
+    await answer("read_spec", [row()]);
+    act(() => result.current.update("name", "Nadia R"));
+    act(() => result.current.update("phone", "1"));
+    expect(calls.map((c) => c.options.args?.[1])).toEqual([["name"]]);
+    await answer("onchange", { value: {} });
+    expect(calls.map((c) => c.options.args?.[1])).toEqual([["phone"]]);
+    act(() => result.current.update("name", "Nadia K"));
+    act(() => result.current.discard());
+    await answer("onchange", { value: { name: "Computed" } });
+    expect(calls).toHaveLength(0);
+    expect(result.current.values.name).toBe("Nadia");
+    expect(result.current.dirty).toBe(false);
+  });
+
   it("a save waits for the onchange of an edit made just before, and sends its result", async () => {
     const fields = { ...makeFields(), name: info("char", { on_change: true }) };
     const { result } = mount(8, fields);

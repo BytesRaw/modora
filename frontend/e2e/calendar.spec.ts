@@ -79,7 +79,7 @@ test("orders move to other days and are made from a day", async ({ page }) => {
   await order.click();
   await expect(page.getByRole("dialog", { name })).toContainText("Customer");
   await page.keyboard.press("Escape");
-  await page.getByRole("button", { name: `New on ${label(other)}` }).click();
+  await page.getByRole("button", { name: `New on ${label(other)}`, exact: true }).click();
   const customer = page.getByRole("combobox", { name: "Customer" });
   await customer.fill("Alice");
   await page.getByRole("option", { name: "Bluefin Logistics, Alice Martin" }).click();

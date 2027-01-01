@@ -117,6 +117,9 @@ public APIs and a patch version (0.x.y) only fixes bugs.
   own are not affected.
 
 ### Fixed
+- A price typed into a line stays when the server is slow. The answer about an earlier change could arrive after
+  that of a later one and undo it: the price list's price came back, or a total was that of before. A form asks
+  about one change after the other, and a price that comes with a new line is never replaced.
 - A change in the form of a new record keeps the starting value of read-only fields, such as its status, and what
   is computed from them. It was taken away as soon as another field changed.
 - A button of a quotation in the wrong status says so. It failed with an error of the server.

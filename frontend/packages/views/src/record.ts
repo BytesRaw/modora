@@ -7,6 +7,7 @@ import { evalFlag, type Scope } from "@modora/expr";
 import { type LineParent, normalize, type RecordLink, type Row } from "@modora/fields";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { fieldNodes, readSpec, type Spec, unsavedValues, writeValues } from "./arch";
+import { Turns } from "./turns";
 
 export type Values = Record<string, any>;
 
@@ -245,6 +246,7 @@ export function useFormRecord(options: {
   const editedAt = useRef(new Map<string, number>());
   const loads = useRef(0); // only the latest load applies
   const changes = useRef(new Set<Promise<unknown>>()); // onchange calls in flight: save waits
+  const turns = useRef(new Turns()); // one of them after the other
   const version = useRef<string | null>(null); // of the record as the form knows it
   const [reads, setReads] = useState(0);
   const [stale, setStale] = useState(false);
@@ -291,6 +293,7 @@ export function useFormRecord(options: {
   /** Read a record (the form's own; `null`: the defaults of a new one). */
   const load = useCallback(async (id: number | null) => {
     const seq = ++loads.current;
+    if (shown.current !== id) turns.current = new Turns(); // those of another record
     shown.current = id;
     if (id && given.current) {
       given.current = undefined;
@@ -327,14 +330,18 @@ export function useFormRecord(options: {
         setSaved(row);
       } else {
         const names = onchangeNames(spec, fields);
-        const defaults = await askChange({ model, id: null, fields, models, spec, context }, {}, []);
+        await turns.current.ask("", async () => {
+          const defaults = await askChange({ model, id: null, fields, models, spec, context }, {}, []);
+          if (seq !== loads.current) return;
+          blanks(defaults, names, fields);
+          // what was typed before the defaults arrived stays, and asks its questions now
+          valuesRef.current = keepEdits(defaults, editedAt.current.keys());
+          setValues(valuesRef.current);
+          setSaved({});
+          dirtyRef.current = new Set(Object.keys(defaults).filter((name) => name !== TOTALS));
+          setDirty(dirtyRef.current);
+        });
         if (seq !== loads.current) return;
-        blanks(defaults, names, fields);
-        // what was typed before the defaults arrived stays
-        setValues(keepEdits(defaults, editedAt.current.keys()));
-        setSaved({});
-        dirtyRef.current = new Set(Object.keys(defaults).filter((name) => name !== TOTALS));
-        setDirty(dirtyRef.current);
       }
       setRecordId(id);
     } catch (err) {
@@ -386,14 +393,19 @@ export function useFormRecord(options: {
       setDirty(dirtyRef.current);
       if (!asksChange(name, fields, spec)) return;
       const started = edits.current;
-      const given = unsavedValues(recordId, next, onchangeNames(spec, fields), fields, models, name);
-      if (fields[name].type === "one2many") {
-        const lines = JSON.stringify(given[name] ?? null);
-        if (sent.current.get(name) === lines) return;
-        sent.current.set(name, lines);
-      }
-      const change = askChange({ model, id: recordId, fields, models, spec, context }, given, [name], next)
-        .then((changed) => {
+      const { current: queue } = turns;
+      const change = queue
+        .ask(name, async () => {
+          if (turns.current !== queue) return; // discarded, or another record
+          const now = valuesRef.current;
+          const given = unsavedValues(recordId, now, onchangeNames(spec, fields), fields, models, name);
+          if (fields[name].type === "one2many") {
+            const lines = JSON.stringify(given[name] ?? null);
+            if (sent.current.get(name) === lines) return;
+            sent.current.set(name, lines);
+          }
+          const changed = await askChange({ model, id: recordId, fields, models, spec, context }, given, [name], now);
+          if (turns.current !== queue) return;
           delete changed[name];
           // what was entered while it computed stays, and so does what is being typed
           for (const other of Object.keys(changed)) {
@@ -511,11 +523,13 @@ export function useFormRecord(options: {
 
   const discard = useCallback(() => {
     if (!recordId || stale) {
+      turns.current = new Turns();
       dirtyRef.current = new Set();
       setDirty(dirtyRef.current);
       reload();
       return;
     }
+    turns.current = new Turns();
     setValues(saved);
     valuesRef.current = saved;
     sent.current.clear();

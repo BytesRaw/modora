@@ -9,6 +9,7 @@ import { type LineParent, normalize, type RecordLink, type Row } from "@modora/f
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { readSpec, type Spec, unsavedValues, writeValues } from "./arch";
 import { askChange, asksChange, blanks, type FormRecord, onchangeNames, TOTALS, type Values } from "./record";
+import { Turns } from "./turns";
 
 /** Whether two rows are the same line (the row itself changes with every edit). */
 export function sameLine(a: Row, b: Row): boolean {
@@ -67,6 +68,7 @@ export function useLineRecord(options: {
   const editedAt = useRef(new Map<string, number>()); // an answer never undoes a later edit
   const typingIn = useRef<string | null>(null); // the field typed in, before it is entered
   const changes = useRef(new Set<Promise<unknown>>());
+  const turns = useRef(new Turns());
   const contextKey = JSON.stringify(context);
   const line = { model, id, fields, models, spec, context, parent };
   const names = onchangeNames(spec, fields);
@@ -120,10 +122,11 @@ export function useLineRecord(options: {
     editedAt.current.set(name, ++count.current);
     if (!asksChange(name, fields, spec)) return;
     const started = count.current;
-    const next = valuesRef.current;
     pending(
-      askChange(line, unsavedValues(id, next, names, fields, models, name), [name], next)
-        .then((changed) => {
+      turns.current
+        .ask(name, async () => {
+          const now = valuesRef.current;
+          const changed = await askChange(line, unsavedValues(id, now, names, fields, models, name), [name], now);
           delete changed[name];
           for (const other of Object.keys(changed)) if ((editedAt.current.get(other) ?? 0) > started || other === typingIn.current) delete changed[other];
           if (Object.keys(changed).length) apply(changed);

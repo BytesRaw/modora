@@ -213,6 +213,37 @@ test("the overview is the home, and the forecast stands beside the targets", asy
   expect(places).toEqual([...places].sort((a, b) => a - b));
 });
 
+test("a price typed while the server is slow is the price", async ({ page }) => {
+  await login(page);
+  // the defaults of the new line come long after the product, the quantity and the price
+  await page.route(/sales\.order\.line\/onchange/, async (route) => {
+    const answer = await route.fetch();
+    if ((route.request().postData() ?? "").includes("[],[")) await new Promise((done) => setTimeout(done, 2500));
+    await route.fulfill({ response: answer });
+  });
+  const [customer] = await rpc(page.request, "contact.contact", "search", [[["name", "=", "Cedar & Stone"]]]);
+  await page.goto("/web/quotations/new");
+  await page.getByRole("combobox", { name: "Customer" }).fill("Cedar");
+  await page.getByRole("option", { name: /Cedar & Stone/ }).first().click();
+  await page.getByRole("button", { name: "Add a line" }).click();
+  const row = page.locator(".md-record-table tbody tr").last();
+  await row.getByRole("combobox", { name: "Product" }).fill("DESK-01");
+  await page.getByRole("option", { name: /Standing desk/ }).click();
+  await row.getByRole("textbox", { name: "Quantity" }).fill("3");
+  await row.getByRole("textbox", { name: "Price" }).fill("400");
+  await page.keyboard.press("Tab");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.locator(".md-form-title")).toHaveText(/^S\d{5}$/, { timeout: 15_000 });
+  const number = await page.locator(".md-form-title").innerText();
+  const [order] = await rpc(page.request, "sales.order", "search_read", [[["name", "=", number]], ["untaxed", "contact_id"]]);
+  expect(order.untaxed).toBe(1200);
+  expect(JSON.stringify(order.contact_id)).toContain(String(customer));
+  const [line] = await rpc(page.request, "sales.order.line", "search_read", [[["order_id", "=", order.id]], ["price", "price_manual", "unit_id", "tax_ids"]]);
+  expect(line).toMatchObject({ price: 400, price_manual: true });
+  expect(line.unit_id).toBeTruthy(); // the late defaults took nothing away
+  await rpc(page.request, "sales.order", "unlink", [], [order.id]);
+});
+
 test("a deal is quoted, and confirming the order wins it", async ({ page }) => {
   await login(page);
   const stamp = Date.now().toString(36);
