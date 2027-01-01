@@ -9,8 +9,9 @@ It installs the released package from PyPI (with the test addons of its tag) in 
 environment of its own, creates a database with contacts, messages, files and orders, upgrades
 it with this checkout's ``modora module upgrade``, and compares every record it wrote. From 0.2
 on, that is every column of every table, read from the database itself (``EXPECTED`` lists what an
-upgrade changes on purpose), with deals, chats, meetings and screens changed in the studio. On
-PostgreSQL it works in a schema of its own, dropped at the end.
+upgrade changes on purpose), with deals, chats, meetings and screens changed in the studio. Then it
+installs the apps that are new since (``NEW_APPS``) beside them, compares again, and sells to a
+contact of before. On PostgreSQL it works in a schema of its own, dropped at the end.
 """
 
 from __future__ import annotations
@@ -41,6 +42,8 @@ MODULES = {
     "0.3.0": ("contact", "mail", "crm", "agenda", "discuss", "studio", "ai", "attribution",
               "discuss_ai", "discuss_agenda", "shop", "shop_discount"),
 }  # fmt: skip
+# the apps that came after these releases
+NEW_APPS = ("sales", "purchasing", "crm_sales")
 
 FILL = """
 import json
@@ -160,6 +163,26 @@ env.cr.rollback()
 print("WORKS=yes")
 """
 
+NEW_WORKS = """
+contact = env["contact.contact"].search([("name", "=", "Upgrade Ltd")])
+desk = env["catalog.product"].create({"name": "Desk", "price": 400})
+deal = env["crm.deal"].search([("name", "=", "Upgrade: open")])
+order = env["sales.order"].create({"contact_id": contact.id, "deal_id": deal.id or False,
+    "line_ids": [("create", 0, {"product_id": desk.id, "quantity": 2})]})
+assert order.untaxed == 800, order.untaxed
+order.action_confirm()
+assert order.state == "confirmed", order.state
+if deal:
+    assert (deal.kind, deal.value) == ("won", 800), (deal.kind, deal.value)
+bought = env["purchasing.order"].create({"contact_id": contact.id,
+    "line_ids": [("create", 0, {"product_id": desk.id, "quantity": 2, "price": 250})]})
+bought.action_order()
+assert bought.state == "ordered", bought.state
+assert not registry.sync_schema()
+env.cr.rollback()
+print("WORKS=yes")
+"""
+
 # columns an upgrade changes on purpose, by table ("*": rows may go too)
 EXPECTED: dict[str, set[str]] = {
     "crm_deal": {"date_closed"},  # an open deal has none any more (AFTER_02 looks at the others)
@@ -171,6 +194,13 @@ EXPECTED: dict[str, set[str]] = {
     "sys_registry_signal": {"sequence"},
     "sys_view": {"arch"},  # SCREENS compares the ones changed in the studio
     "sys_action": {"path"},  # the shop's orders gave `orders` to those of Sales (0.4)
+}
+# and what installing other modules does: the books of the modules, never a record of the user
+INSTALLED = {
+    "sys_module": {"state", "version"},
+    "sys_model": {"modules"},
+    "sys_registry_signal": {"sequence"},
+    "sys_cron": {"nextcall"},
 }
 # fields that a screen shows since a release
 NEW_FIELDS = {"contact.contact form": {"lang_id"}}
@@ -306,11 +336,12 @@ def _translated(before: str, after: str) -> bool:
     return False
 
 
-def differences(before: Tables, after: Tables) -> list[str]:
-    """What is gone or changed, except for what is ``EXPECTED``: each kind once, with how often."""
+def differences(before: Tables, after: Tables, expect: dict[str, set[str]] = EXPECTED) -> list[str]:
+    """What is gone or changed, except for what ``expect`` names: each kind once, with how
+    often."""
     found: dict[tuple[str, str], list[str]] = {}
     for table, rows in before.items():
-        expected = {"write_date", "write_uid", *EXPECTED.get(table, ())}
+        expected = {"write_date", "write_uid", *expect.get(table, ())}
         for key, values in rows.items():
             now = after.get(table, {}).get(key)
             if now is None:
@@ -384,7 +415,13 @@ def check(version: str, folder: Path, url: str) -> None:
     again = checker.run(checker.new, "module", "upgrade", "--dry-run", "-d", url)
     if "creates:" in again or "drops: nothing" not in again:
         sys.exit(f"a second upgrade would change something:\n{again}")
-    print("upgraded: every record kept, sign-in, API key and orders work")
+    upgraded = read_tables(url)
+    checker.run(checker.new, "module", "install", "-d", url, *NEW_APPS)
+    problems = differences(upgraded, read_tables(url), INSTALLED)
+    if problems:
+        sys.exit(f"changed by installing {', '.join(NEW_APPS)}:\n" + "\n".join(problems))
+    checker.shell(checker.new, NEW_WORKS, "WORKS=")
+    print("upgraded: every record kept; sign-in, API key, orders and the new apps work")
 
 
 def main() -> None:

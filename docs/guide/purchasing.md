@@ -29,6 +29,10 @@ terms printed on orders.
    *Fastest* choose.
 4. **Order what is chosen** makes one order for each supplier. The answers you did not choose are closed.
 
+```{image} ../_static/screens/purchase-compare-light.png
+:alt: A request with the answers of three suppliers side by side; the cheapest and the fastest of each row are marked.
+```
+
 Amounts are compared without taxes and in the currency of your company. A supplier who has not answered yet
 shows *Their last price*, when there is one.
 

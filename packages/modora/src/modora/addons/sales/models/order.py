@@ -317,10 +317,11 @@ class SalesOrder(models.Model):
 
     @api.private
     def _cleared(self, action: str) -> Any:
-        """Those of these orders that may go out: a draft a rule fits needs an approval first.
-        What a customer has in hand was approved before they got it."""
-        drafts = self.filtered(lambda order: order.state == "draft")
-        return (self - drafts) | drafts._approved(action)
+        """Those of these orders that may go out: one a rule fits needs an approval first. What
+        a customer has in hand was approved before they got it; a declined quotation may have
+        been brought in as such, so it is asked about unless what was approved is unchanged."""
+        unsent = self.filtered(lambda order: order.state in ("draft", "declined"))
+        return (self - unsent) | unsent._approved(action)
 
     @api.private
     def _approval_kind(self) -> str:
@@ -358,7 +359,7 @@ class SalesOrder(models.Model):
     @api.tool(confirm=True)
     def action_decline(self, reason: str = "") -> bool:
         """The customer has said no."""
-        self._enter("declined", OPEN, {"decline_reason": reason or False})
+        self._enter("declined", ("sent",), {"decline_reason": reason or False})
         return True
 
     @api.tool(confirm=True)

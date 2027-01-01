@@ -30,10 +30,11 @@ export function comparedPeriods(unit: Unit, now = new Date()): { current: Span; 
   return { current: [iso(start), iso(days(now, 1))], previous: [iso(before), iso(until < start ? until : start)] };
 }
 
-/** `"12 months"`: the first day of the twelve, the running one included. */
-export function lastStart(last: string, now = new Date()): string {
+/** `"12 months"`: the twelve up to the end of the running one. */
+export function lastSpan(last: string, now = new Date()): Span {
   const [count, word] = last.split(" ");
-  return iso(periodStart(now, word.replace(/s$/, "") as Unit, 1 - Number(count)));
+  const unit = word.replace(/s$/, "") as Unit;
+  return [iso(periodStart(now, unit, 1 - Number(count))), iso(periodStart(now, unit, 1))];
 }
 
 /** A day as the server compares it with a date, or with a datetime (UTC). */

@@ -26,6 +26,10 @@ printed on them and the text of the email.
 2. **Send** emails it with the printed document and a private link.
 3. **Confirm** makes it an order. A customer who signs online does this step for you.
 
+```{image} ../_static/screens/quotation-form-light.png
+:alt: A quotation that was sent: customer, lines under two headings, an optional item, taxes, margin and total.
+```
+
 *Section* and *Note* add headings and texts among the lines. A section shows the total of what follows it.
 A line marked **Optional** is offered beside the rest: it counts once the customer takes it.
 
@@ -39,6 +43,11 @@ a new version of it. The old one stays under *Versions*, with its printed docume
 you send the new version, the customer's page says that one is on its way.
 
 A signed order cannot be deleted. Cancel it instead.
+
+### Approvals
+
+A large amount or discount can wait for somebody's approval before it goes to the customer: see
+[Approvals](approvals.md). The customer never sees that a quotation waits.
 
 ### Delivered and invoiced
 
@@ -54,6 +63,11 @@ without scripts. The customer can
 - tick optional items, which updates the total,
 - ask a question, which arrives in the discussion of the quotation,
 - sign with their name and, if they like, a drawn signature, or decline and say why.
+
+```{image} ../_static/screens/phone-quotation-online-light.png
+:alt: The page of the customer on a phone: the quotation with its lines and amounts.
+:width: 320px
+```
 
 A link works until the quotation expires, or until the day you choose. **Private links** on the quotation
 lists them, with when each was opened, and **Withdraw** ends one at once. An address is shown once: only a
@@ -74,6 +88,10 @@ too. Documents are printed in the language of the customer.
 *Overview* shows what was sold this month and its margin, open quotations, those that wait for an answer, and
 sales by month, product, customer and salesperson. *Products sold* and *Sales and targets* are tables you
 can turn, filter and export. A manager sets the **targets** of people and teams, by month, quarter or year.
+
+```{image} ../_static/screens/sales-overview-light.png
+:alt: The sales overview: sold this month, margin, sales by month beside the targets, products and customers.
+```
 
 Amounts are without taxes, in the currency of the company, at the rate of the day of the order. The dashboard
 opens in under a second with a million order lines ([benchmarks](../benchmarks.md)).

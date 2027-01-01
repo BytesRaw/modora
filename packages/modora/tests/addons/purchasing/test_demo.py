@@ -48,7 +48,9 @@ def test_what_is_late_and_what_waits(env):
     late = orders.search([("is_late", "=", True)])
     assert late and all(order.receipt_state != "all" for order in late)
     assert orders.search([("state", "=", "ordered"), ("receipt_state", "=", "part")])
-    # the demo rule asks the administrator from 5,000
+    # the demo rule asks the administrator from 5,000: for one already
+    waiting = env.ref("purchasing.order_waiting")
+    assert (waiting.state, waiting.approval_state) == ("draft", "waiting")
     order = orders.create({"contact_id": late[0].contact_id.id, "line_ids": [
         ("create", 0, {"product_id": late[0].line_ids[0].product_id.id, "quantity": 90,
                        "price": 100})]})  # fmt: skip

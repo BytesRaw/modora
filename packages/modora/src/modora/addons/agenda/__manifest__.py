@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 {
     "name": "Calendar",
-    "version": "0.3.0",
+    "version": "0.4.0",
     "summary": "Meetings about any record: attendees with replies, repeated events, invitations "
     "by email that calendar programs understand, and a personal calendar feed",
     "category": "Productivity",

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 {
     "name": "Shop",
-    "version": "0.3.0",
+    "version": "0.4.0",
     "summary": "Orders and order lines: confirm, print and email them",
     "category": "Sales",
     "author": "Bytesraw",

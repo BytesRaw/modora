@@ -16,5 +16,5 @@
         "data/sequence.py",
         "data/menus.py",
     ],
-    "demo": ["demo/users.py", "demo/orders.py"],
+    "demo": ["demo/users.py", "demo/companies.py", "demo/orders.py"],
 }

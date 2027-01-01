@@ -5,9 +5,28 @@ You declare models as Python classes, extend them from other modules without for
 work with whole recordsets at a time. Modora handles caching, batch fetching, computed fields,
 access control and the database schema for you.
 
-> **Status: pre-alpha.** The framework, its web client and the built-in apps
-> (contacts, CRM, calendar, team chat, the assistant Ora, and the studio for changes made in the
-> browser) run on SQLite and PostgreSQL. APIs may still change between minor releases; see [`PLAN.md`](PLAN.md) and [`CHANGELOG.md`](CHANGELOG.md).
+![The sales overview: sold this month, sales by month beside the targets, products and customers](https://raw.githubusercontent.com/BytesRaw/modora/main/docs/_static/screens/sales-overview-light.png)
+
+> **Status: pre-alpha.** The framework, its web client and the built-in apps run on SQLite and
+> PostgreSQL. APIs may still change between minor releases; see [`PLAN.md`](PLAN.md) and [`CHANGELOG.md`](CHANGELOG.md).
+
+## The apps that come with it
+
+| App | What it does |
+|---|---|
+| Contacts | people and companies, addresses, duplicates and merging |
+| CRM | deals on a board, web forms, assignment, cadences, forecast |
+| Catalogue | products with variants, units, taxes and price lists |
+| Sales | quotations that customers read and sign online, orders, targets |
+| Purchasing | asking several suppliers, comparing their answers, receipts |
+| Approvals | who approves what, with substitutes, from a phone too |
+| Calendar · Discuss | meetings with invitations · team chat with calls |
+| Ora | an assistant that finds, explains and proposes, and changes only what you approve |
+| Studio | fields, formulas, screens, buttons and dashboards made in the browser |
+
+Each is installed by itself, and [connections](docs/guide/modules.md#connections) join them. English and
+Arabic (right to left) are included. With `modora db init demo -i crm_sales -i purchasing --with-demo` you
+get most of them with sample data.
 
 ## Install
 
@@ -45,7 +64,7 @@ one class, its access rule, a menu, tests and a README. `run -i` creates the SQL
 - **Computed fields with declared dependencies.** `@api.depends("line_ids.subtotal")`
   recomputes exactly the records that changed, across relations, in batches.
 - **One database, no extra services.** PostgreSQL in production, SQLite for development and
-  tests. Jobs, cron, sessions and the notification bus will live in the database too.
+  tests. Jobs, scheduled actions, sessions and the notification bus live in the database too.
 - **Fast runtime.** SQLAlchemy Core (never its ORM), orjson, Granian, Typst. Performance
   contracts (`assert_query_count`, CI benchmarks) keep it that way; the numbers are in
   [docs/benchmarks.md](docs/benchmarks.md).

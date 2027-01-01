@@ -47,6 +47,8 @@ class MailLink(models.Model):
     record_name = fields.Char(string="Record", readonly=True)
     contact_id = fields.Many2one("contact.contact", string="For", ondelete="cascade", index=True,
                                  readonly=True)  # fmt: skip
+    company_id = fields.Many2one("org.company", string="Company", ondelete="cascade",
+                                 readonly=True, help="That of the record.")  # fmt: skip
     lang = fields.Char(string="Language", readonly=True)
     token_hash = fields.Char(private=True, required=True, copy=False)
     pending = fields.Json(private=True, copy=False)
@@ -91,6 +93,7 @@ class MailLink(models.Model):
         link = self.sudo().create({
             "res_model": record._name, "res_id": record.id, "record_name": record.display_name,
             "contact_id": contact.id if contact else False, "token_hash": token_hash(token),
+            "company_id": record.company_id.id if "company_id" in record._fields else False,
             "lang": lang or self.env.lang or False,
             "expires": expires or fields.Datetime.now() + LIFETIME,
         })  # fmt: skip
@@ -242,6 +245,15 @@ class MailLinkMixin(models.AbstractModel):
         self.check_access("write")
         self._links().action_withdraw()
         return True
+
+    def write(self, vals: Any) -> bool:
+        result = super().write(vals)
+        if "company_id" in vals:  # who sees the records of that company sees their links
+            links = self.env["mail.link"].sudo()
+            links.search(
+                [("res_model", "=", self._name), ("res_id", "in", self.ids)]
+            ).write({"company_id": vals["company_id"]})  # fmt: skip
+        return result
 
     def unlink(self) -> bool:
         links = self.env["mail.link"].sudo().search(

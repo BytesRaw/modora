@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 {
     "name": "Mail",
-    "version": "0.3.0",
+    "version": "0.4.0",
     "summary": "Messages, followers and activities on records, email templates and outgoing "
     "email sent by job workers",
     "category": "Productivity",

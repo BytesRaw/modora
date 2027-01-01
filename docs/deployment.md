@@ -439,6 +439,23 @@ server {
 
 The web client's files are served by Modora itself, precompressed (Brotli and gzip) and with
 long cache lifetimes for hashed files, so the proxy needs no static file configuration.
+**Private links in the proxy's log.** Customers and suppliers open their documents at `/link/<token>`, and
+whoever has the address can open it. Modora's own log hides the token; a proxy writes the whole address
+into its access log. Keep that log as safe as the documents, or leave these addresses out. With nginx, in
+the `http` block and the `server` block:
+
+```nginx
+map $uri $keep_log { ~^/link/ 0; default 1; }
+access_log /var/log/nginx/access.log combined if=$keep_log;
+```
+
+With Caddy, inside the site:
+
+```text
+@private path /link/*
+log_skip @private
+```
+
 For health checks, `GET /web/health` answers while the process works, whatever the state of its
 databases: use it to decide on a restart. `GET /web/ready` answers `503` while the database
 cannot be reached or has not been upgraded: use it to decide whether to send requests.
@@ -760,6 +777,7 @@ separate environments.
 * [ ] `list_db = false`, and a `dbfilter` matching only your databases or their
   [host names](#several-databases-and-host-names) listed.
 * [ ] The `admin` password changed; users in the groups they need, no more.
+* [ ] The proxy's access log without [private links](#reverse-proxy), or readable by few.
 * [ ] At least one job worker running.
 * [ ] A relay for calls between networks, checked in Settings ([Calls](#calls)).
 * [ ] `data_dir` on persistent storage, or the bucket of `file_store`.

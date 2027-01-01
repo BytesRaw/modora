@@ -12,7 +12,7 @@ Contents: [reference flows](#reference-flows-plan-p92) · [framework suites](#fr
 [request overhead](#request-overhead-plan-p97) · [native speedups](#native-speedups-plan-p93-p94) ·
 [free-threaded Python](#free-threaded-python-plan-p95) ·
 [Discuss](#discuss-plan-p178) · [CRM](#crm-plan-p1412) ·
-[Catalogue](#catalogue-plan-p272-p274)
+[Catalogue](#catalogue-plan-p272-p274) · [Sales](#sales-plan-p283) · [Purchasing](#purchasing-plan-p293)
 
 ## Reproducing
 

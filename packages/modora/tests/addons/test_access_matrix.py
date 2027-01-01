@@ -187,6 +187,8 @@ REVIEWED: dict[str, str] = {
     "switched off, which answers like one that does not exist",
     "addons/mail/models/link.py:MailLink.action_withdraw": "read is checked: who sees a link may "
     "end it; nothing else is written",
+    "addons/mail/models/link.py:MailLinkMixin.write": "the links of records take their company, "
+    "after the checked write of it",
     "addons/mail/models/link.py:MailLinkMixin.unlink": "unlink is checked by the deletion between; "
     "the links of the deleted records go with them",
     "addons/sales/models/order.py:SalesOrder.create": "create is checked; sudo takes the next "

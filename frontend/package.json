@@ -10,7 +10,8 @@
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "e2e": "playwright test",
     "gallery-test": "playwright test -c playwright.gallery.config.ts",
-    "screens": "playwright test -c playwright.screens.config.ts"
+    "screens": "playwright test -c playwright.screens.config.ts",
+    "guides": "playwright test -c playwright.guides.config.ts"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.1",

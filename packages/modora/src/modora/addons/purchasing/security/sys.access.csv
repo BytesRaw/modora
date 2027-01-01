@@ -23,3 +23,4 @@ access_supplier_read,Prices of suppliers,catalog.supplier,group_own,r,"['|', ('p
 access_send,Send to suppliers,purchasing.send,group_own,crud,"[('create_uid', '=', uid)]"
 access_receive,Receive,purchasing.receive,group_own,crud,"[('create_uid', '=', uid)]"
 access_receive_line,Receive: lines,purchasing.receive.line,group_own,crud,"[('create_uid', '=', uid)]"
+access_link_all,Private links to purchase orders,mail.link,group_all,r,"[('res_model', '=', 'purchasing.order'), ('company_id', 'in', company_ids)]"

@@ -319,3 +319,20 @@ def test_an_order_made_as_confirmed_is_not_a_way_around(env, shop, rule, people)
     ):
         with pytest.raises(UserError, match="approv"):
             orders.create({"contact_id": shop.customer.id, "state": "confirmed", **given})
+
+
+def test_declining_a_draft_is_not_a_way_around(env, quote, rule, people, shop):
+    """A declined quotation may still become an order, but nobody approved this one."""
+    rule(amount_from=1000)
+    order = quote()
+    with pytest.raises(UserError, match="status"), env.cr.savepoint():
+        order.action_decline()
+    brought = env(user=people.anna.id, su=False)["sales.order"].create({
+        "contact_id": shop.customer.id, "state": "declined",
+        "line_ids": [Command.create({"product_id": shop.desk.id, "quantity": 5})],
+    })  # fmt: skip
+    brought.action_confirm()
+    assert brought.state == "declined"
+    assert last(brought).state == "waiting"
+    as_user(last(brought), people.max).action_approve()
+    assert brought.state == "confirmed"

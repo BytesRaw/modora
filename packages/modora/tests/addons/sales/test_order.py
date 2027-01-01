@@ -237,3 +237,15 @@ def test_a_button_in_the_wrong_status_says_so(quote):
     order.action_confirm()
     with pytest.raises(UserError, match="this cannot be done now, its status is “Order”"):
         order.action_mark_sent()
+
+
+def test_links_to_orders_of_other_companies_stay_theirs(env, quote, people, shop):
+    """Who sees all orders sees those of their companies, and so their links."""
+    other = env["org.company"].create({"name": "Elsewhere"})
+    here, there = quote(), quote(company_id=other.id)
+    for order in (here, there):
+        order._link_issue(shop.alice)
+    links = env(user=people.carla.id, su=False)["mail.link"]
+    assert links.search([]).mapped("res_id") == [here.id]
+    there.company_id = here.company_id
+    assert set(links.search([]).mapped("res_id")) == {here.id, there.id}

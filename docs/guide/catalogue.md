@@ -43,6 +43,10 @@ or the reference of a supplier. What has exactly the code you typed comes first.
 A shirt in three colours and four sizes is one product with two **attributes**. On *Variants*, choose
 which values it comes in and, where some cost more, an extra price.
 
+```{image} ../_static/screens/product-form-light.png
+:alt: A T-shirt with the attributes colour and size.
+```
+
 The twelve combinations are not made in advance. A variant is made **when it is first used**, for
 example on the line of an order. *Choose a variant* on the product makes one earlier, to give it a
 barcode or a picture. The name, category, unit, taxes and price come from the product and follow it. The
@@ -90,6 +94,10 @@ converted at the rate of the day.
 
 **Price check** in the menu shows what a customer pays for some products, and *why*: which rule gave the
 price and which tax rule applied. A price you type yourself stays until *Update prices*.
+
+```{image} ../_static/screens/price-check-light.png
+:alt: Price check: two products for a customer, with the price, the discount, the taxes and the rule behind them.
+```
 
 Ora, the assistant, answers the same: "What does Bluefin pay for ten boxes of paper?"
 

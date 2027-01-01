@@ -6,11 +6,36 @@ public APIs and a patch version (0.x.y) only fixes bugs.
 
 ## [Unreleased]
 
+## [0.4.0] - 2027-01-01
+
+Sell and buy: a catalogue with prices and taxes, quotations that customers sign online, purchasing that
+compares suppliers, and approvals. Fields and formulas of every kind are made without code, Modora
+speaks Arabic from right to left, and one server serves many databases by name, with jobs, services and
+backups for all of them.
+
+**Upgrading from 0.3:** back up, install 0.4, look at `modora module upgrade --dry-run`, run
+`modora module upgrade`, restart. Servers answer 503 until the upgrade ran. Upgrading from 0.1 and 0.2
+works the same way. Worth knowing:
+
+- The new apps are not installed by an upgrade. Install what you need under *Settings > Modules*, or with
+  `modora module install sales purchasing`, and `crm_sales` to join the CRM and Sales.
+- Modules written for 0.3 install unchanged. Add `"modora": ">=0.4"` to the manifest of one that uses
+  what is new here.
+- The new apps use the paths `products`, `quotations`, `orders`, `purchase-orders`, `approvals` and a few
+  more. A module of yours with an action of the same path cannot be installed beside them: give it another.
+- One `modora jobs` serves every database now. If you ran one for each, keep one.
+- With `%h` or `%d` in `dbfilter`, a host without a database gets a 404 where it got a sign-in page.
+- The `custom` column is no longer read or written over the APIs. Use the names of its fields
+  (`custom_…`), as before.
+- The names of countries and currencies have a text per language. SQL of your own that reads
+  `locale_country.name` or `locale_currency.full_name` finds JSON there; the ORM and the APIs give the text.
+- Private links to quotations and orders stand in the access log of your reverse proxy. The deployment
+  guide shows how to leave them out.
+
 ### Added
 - **Host names for databases** (P25.2): `modora host add acme.example.com acme` shows a database at a
   name, several names per database, without a restart. The main name is used in links. A proxy asks
   `/web/database/host?domain=…` before it gets a certificate.
-
 - **`modora service`** (P25.4): `install`, `uninstall`, `start`, `stop`, `restart`, `status` and `logs`
   for the web server and the job workers, with systemd, launchd or as Windows services, under an account
   without special rights. `python -m modora` works like `modora`.
@@ -65,7 +90,10 @@ public APIs and a patch version (0.x.y) only fixes bugs.
   pages learn of it without a reload.
 - **More demo data**: two companies with branches in three currencies, each with its own deals, prices and
   taxes; exchange rates, holidays, addresses, bank accounts, campaigns, web form entries, email templates
-  and shared searches.
+  and shared searches. Sales, purchasing and the CRM come with quotations and orders of every company, a
+  signed one, one in its second version, two that wait for an approval, answers of suppliers to compare, and
+  custom fields with a formula.
+- Data files can call a method on one record, as a user: `call(ref("…"), "method", as_user=ref("…"))`.
 - **Sales** (P28.1), a built-in app: quotations with sections, notes and optional items, templates, days of
   validity, versions, and orders. What is delivered and invoiced is noted by hand until other apps do it.
 - **Quotations online** (P28.2): the customer reads, asks, ticks optional items, signs or declines behind a
@@ -80,8 +108,9 @@ public APIs and a patch version (0.x.y) only fixes bugs.
   side, and order from one or several. Suppliers answer and confirm behind a private link, without an account.
   Prices and delivery times are remembered for each supplier.
 - **Approvals** (P29.2): rules by amount, discount, category and team say who approves quotations and purchases,
-  with substitutes. Approve or refuse in the notifications or on a phone; the document then goes on by itself. Nobody approves their own request, and a changed document is asked for again. `approval.mixin` gives it
-  to any document.
+  with substitutes. Approve or refuse in the notifications or on a phone; the document then goes on by
+  itself. Nobody approves their own request, and a changed document is asked for again. `approval.mixin`
+  gives it to any document.
 - **Received and expected** (P29.3): parts of an order come in receipts, what is missing or late is listed, and
   spending is shown by supplier, category and product; under a second with a million lines.
 - Notifications can have buttons (`_buttons` of `mail.inbox`), and `widget="comparison"` shows answers side by side.
@@ -117,6 +146,9 @@ public APIs and a patch version (0.x.y) only fixes bugs.
   own are not affected.
 
 ### Fixed
+- A chart or table of a dashboard with "last 6 months" ends with the running month. Targets and other records
+  of later months were in it too.
+- Tables in formatted texts have space between their columns.
 - A price typed into a line stays when the server is slow. The answer about an earlier change could arrive after
   that of a later one and undo it: the price list's price came back, or a total was that of before. A form asks
   about one change after the other, and a price that comes with a new line is never replaced.
@@ -981,7 +1013,8 @@ First public release: the framework and its built-in addons in one package.
   `config`.
 - **Databases:** PostgreSQL in production, SQLite for development and tests.
 
-[Unreleased]: https://github.com/BytesRaw/modora/compare/v0.3.0...main
+[Unreleased]: https://github.com/BytesRaw/modora/compare/v0.4.0...main
+[0.4.0]: https://github.com/BytesRaw/modora/releases/tag/v0.4.0
 [0.3.0]: https://github.com/BytesRaw/modora/releases/tag/v0.3.0
 [0.2.0]: https://github.com/BytesRaw/modora/releases/tag/v0.2.0
 [0.1.0]: https://github.com/BytesRaw/modora/releases/tag/v0.1.0

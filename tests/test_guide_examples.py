@@ -154,10 +154,13 @@ class Visit(models.Model):
     all_day = fields.Boolean()
 
 
-class ShopOrder(models.Model):
-    _inherit = "shop.order"
+class RentalOrder(models.Model):
+    _name = "rental.order"
+    _description = "Rental order"
 
     deal_id = fields.Many2one("crm.deal")
+    currency_id = fields.Many2one("locale.currency")
+    total = fields.Monetary()
 """,
 }
 
@@ -193,7 +196,7 @@ MODELS: list[tuple[str, str | None]] = [
     ("ai.md: def action_send_reminder", None),
     ("ai.md: class Toolbox", None),
     ("discuss.md: def action_confirm", None),
-    ("crm.md: class DealOrders", None),
+    ("crm.md: class DealRentals", None),
     ("crm.md: class Ticket", None),
     ("ui.md: def _view_list", None),
     ("ui.md: ui.stat_button(\"library.action_book_loans\", type=\"action\", string=\"Loans\",\n"

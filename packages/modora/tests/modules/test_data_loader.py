@@ -210,6 +210,34 @@ def test_call_and_delete(make_loader, write_addon):
         assert env.ref("catalog.shelf_tmp", raise_if_not_found=False) is None
 
 
+def test_calls_on_a_record_as_a_user(make_loader, write_addon):
+    """A button of a record is pressed while it loads; again only when an upgrade makes the
+    record anew."""
+    calls = """
+        from modora.data import call, record, ref
+
+        NOUPDATE = True
+        RECORDS = [
+            record("access_shelf", "sys.access", name="Shelves", model="catalog.shelf",
+                   group_id=ref("base.group_user"), operations="crud"),
+            record("shelf_a", "catalog.shelf", name="A"),
+            call(ref("shelf_a"), "write", {"code": "CALLED"}, as_user=ref("base.user_admin")),
+        ]
+        """
+    catalog(write_addon, data={"data/calls.py": calls})
+    loader = make_loader()
+    loader.init()
+    with loader.install(["catalog"]).environment() as env:
+        shelf = env.ref("catalog.shelf_a")
+        assert (shelf.code, shelf.write_uid) == ("CALLED", env.ref("base.user_admin"))
+        shelf.code = "edited"
+    with make_loader().upgrade(["catalog"]).environment() as env:
+        assert env.ref("catalog.shelf_a").code == "edited"
+        env.ref("catalog.shelf_a").unlink()
+    with make_loader().upgrade(["catalog"]).environment() as env:
+        assert env.ref("catalog.shelf_a").code == "CALLED"
+
+
 def test_demo_data(make_loader, write_addon):
     demo = 'from modora.data import record\nRECORDS = [record("demo_shelf", "catalog.shelf", name="Demo")]\n'
     catalog(write_addon, demo={"demo/shelves.py": demo})

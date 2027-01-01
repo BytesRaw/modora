@@ -195,7 +195,9 @@ class DataLoader:
         if not isinstance(noupdate, bool):
             raise DataError("NOUPDATE must be True or False")
         if self.mode == "update" and noupdate:
-            # only mark the records as still wanted; create the ones that are missing
+            # only mark the records as still wanted; create the ones that are missing, with what
+            # is called on them
+            made: set[tuple[str, str]] = set()
             for operation in operations:
                 if isinstance(operation, Record):
                     module, name = self._split(operation.xml_id)
@@ -203,6 +205,13 @@ class DataLoader:
                         self.seen.add(name)
                     if self.lookup(operation.xml_id) is None:
                         self.apply(operation, noupdate)
+                        made.add((module, name))
+                elif (
+                    isinstance(operation, Call)
+                    and isinstance(operation.model, Ref)
+                    and self._split(operation.model.xml_id) in made
+                ):
+                    self.apply(operation, noupdate)
             return
         for operation in operations:
             self.apply(operation, noupdate)
@@ -214,7 +223,7 @@ class DataLoader:
                 self._record(operation, noupdate)
             elif isinstance(operation, Call):
                 self.flush()
-                model = self._model(operation.model)
+                model = self._target(operation)
                 method = getattr(model, operation.method)
                 method(*self.resolve(operation.args), **self.resolve(dict(operation.kwargs)))
             elif isinstance(operation, Delete):
@@ -226,6 +235,18 @@ class DataLoader:
             raise DataError(f"{_label(operation)}: {exc}") from exc.__cause__
         except Exception as exc:
             raise DataError(f"{_label(operation)}: {type(exc).__name__}: {exc}") from exc
+
+    def _target(self, operation: Call) -> BaseModel:
+        """What a call is made on: a model, or one record."""
+        if isinstance(operation.model, Ref):
+            module, name = self._split(operation.model.xml_id)
+            res_id, xid = self.resolve(operation.model), self._module_xids(module)[name]
+            found = self._model(xid.model).browse(res_id)
+        else:
+            found = self._model(operation.model)
+        if operation.as_user is None:
+            return found
+        return found.with_user(self.resolve(operation.as_user))
 
     def _model(self, model_name: str) -> BaseModel:
         if model_name not in self.env.registry:
@@ -386,7 +407,8 @@ def _label(operation: Any) -> str:
     if isinstance(operation, Record | Delete):
         return operation.xml_id
     if isinstance(operation, Call):
-        return f"call {operation.model}.{operation.method}"
+        target = operation.model
+        return f"call {target.xml_id if isinstance(target, Ref) else target}.{operation.method}"
     return repr(operation)
 
 

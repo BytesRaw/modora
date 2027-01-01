@@ -10,6 +10,7 @@ import pytest
 from modora.exceptions import ValidationError
 from modora.orm import Environment
 from modora.tests import assert_query_count
+from modora.tools import amounts
 
 
 def rows(env, model: str, by: str, *measures: str, domain=()):
@@ -98,4 +99,28 @@ def test_the_sample_data(install_modules):
         assert offices._section_total(offices.line_ids[0]) > 0
         assert offices._print()[0].startswith(b"%PDF")
         demo = env(user=env.ref("base.user_demo").id, su=False)
-        assert demo["sales.order"].search_count([]) == len(orders)
+        theirs = orders.filtered(lambda order: "Harbour" not in order.company_id.name)
+        assert demo["sales.order"].search_count([]) == len(theirs) < len(orders)
+        signature = env["sales.signature"].search([])
+        assert len(signature) == 1 and signature._is_intact()
+        assert signature.total == signature.order_id.total and signature.order_id.is_signed
+        changed = env.ref("sales.order_changed")
+        assert (changed.version, changed.state) == (2, "sent")
+        assert changed.version_ids.total < changed.total
+        waiting = env.ref("sales.order_waiting")
+        assert (waiting.state, waiting.approval_state) == ("draft", "waiting")
+        asked = env["approval.request"].search([])
+        assert asked.requester_id == env.ref("base.user_demo")
+        assert asked.waits_for == env.ref("base.user_admin").name
+        assert waiting.custom_deposit == amounts.multiply(waiting.total, 0.3)
+        money = {order.company_id.name: order.currency_id.name for order in orders}
+        assert money == {
+            "My Company": "USD", "North Branch": "USD", "South Branch": "USD",
+            "Harbour Trading": "EUR", "Harbour Jeddah": "SAR",
+        }  # fmt: skip
+        worth = {deal.name: (deal.kind, deal.value)
+                 for deal in env["crm.deal"].search([("order_ids", "!=", False)])}  # fmt: skip
+        assert worth == {
+            "Meeting room": ("open", 3191.8), "Sample room": ("won", 5153.0),
+            "Office move": ("lost", 7500.0),
+        }  # fmt: skip

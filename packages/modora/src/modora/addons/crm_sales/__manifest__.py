@@ -11,4 +11,5 @@
     "connects": "A deal makes quotations, is worth what they come to, and is won by the order.",
     "switched_on": "switched_on",
     "data": ["data/actions.py"],
+    "demo": ["demo/quotations.py"],
 }

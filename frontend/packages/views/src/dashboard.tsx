@@ -12,7 +12,7 @@ import { type ReactNode, useEffect, useMemo } from "react";
 import { type Aggregate, COUNT, formatMeasure, measure, measuresOf } from "./analysis";
 import { WideTable } from "./analysis-bar";
 import { andDomains, fieldNodes, readSpec } from "./arch";
-import { bound, changeOf, comparedPeriods, lastStart, spanLabel, type Unit } from "./dashboard-data";
+import { bound, changeOf, comparedPeriods, lastSpan, spanLabel, type Unit } from "./dashboard-data";
 import { Field } from "./field";
 import { drawnMeasures, GraphFigure, graphStart, useGraph } from "./graph";
 import { PivotView } from "./pivot";
@@ -135,10 +135,11 @@ function Kpi(props: TileProps) {
 function ViewTile(props: TileProps) {
   const { node, model, fields, opens, onDrill } = props;
   const { string: title, date, last, width = 1 } = node.attrs;
-  const domain = useMemo(
-    () => (date && last ? andDomains(props.domain, [[date, ">=", bound(lastStart(last), fields[date]?.type ?? "")]]) : props.domain),
-    [props.domain, date, last, fields],
-  );
+  const domain = useMemo(() => {
+    if (!date || !last) return props.domain;
+    const [from, until] = lastSpan(last).map((day) => bound(day, fields[date]?.type ?? ""));
+    return andDomains(props.domain, [[date, ">=", from], [date, "<", until]]);
+  }, [props.domain, date, last, fields]);
   const view = node.children[0];
   const inner: ReactNode =
     view.tag === "graph" ? (

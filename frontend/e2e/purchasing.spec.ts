@@ -148,8 +148,9 @@ test("an approval is given in the notifications, and on a phone", async ({ page,
 
   await page.getByRole("button", { name: /^Inbox/ }).click();
   const inbox = page.getByRole("dialog", { name: "Notifications" });
-  await inbox.getByRole("button", { name: /^Approve: / }).first().click();
-  await expect(inbox.getByRole("button", { name: /^Approve: / })).toHaveCount(0);
+  const approve = inbox.getByRole("button", { name: /^Approve: .*Jonas Weber/ }); // the demo data has others
+  await approve.click();
+  await expect(approve).toHaveCount(0);
   await demo.reload();
   await expect(step(demo, "Ordered")).toBeVisible();
 

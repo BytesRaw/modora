@@ -7,8 +7,8 @@ access control and the database schema for you, and serves it all over HTTP (ses
 a REST API with OpenAPI) with a built-in web client.
 
 > **Status: pre-alpha.** APIs may change between minor releases. The framework, its web client and
-> the built-in apps (contacts, CRM, calendar, team chat, the assistant Ora, the studio) run on
-> SQLite and PostgreSQL. See the [plan](https://github.com/BytesRaw/modora/blob/main/PLAN.md) for
+> the built-in apps (contacts, CRM, catalogue, sales, purchasing, approvals, calendar, team chat, the
+> assistant Ora, the studio) run on SQLite and PostgreSQL. See the [plan](https://github.com/BytesRaw/modora/blob/main/PLAN.md) for
 > what is next.
 
 ## Install
@@ -83,7 +83,7 @@ with registry.environment() as env:  # one transaction, committed on exit
 ## Command line
 
 ```bash
-modora db init --with-demo -i locale   # ./modora.db with base, locale and demo data
+modora db init --with-demo -i crm_sales   # ./modora.db with CRM, catalogue, sales and demo data
 modora module list                     # available and installed modules
 modora shell                           # Python shell with `env`
 modora run                             # serve it at http://127.0.0.1:8069

@@ -172,7 +172,7 @@ RECORDS = [
 | `Command.*` | One2many and Many2many values, as in [the ORM](orm.md#creating-reading-writing-deleting). |
 | `action(xml_id, name, model, views=…, domain=…, context=…, path=…)` | A window action: opens a model in some views. `path` names it in web addresses (`/web/<path>`). `target="new"` opens it in a dialog over the page, for assistants and quick entry; a button there answers `{"type": "close"}` to close it. |
 | `menu(xml_id, name, parent=…, action=…, sequence=…, groups=…, icon=…)` | A menu entry. A root menu is an app on the home screen; `icon` is an SVG of a module's `static/` folder (`library/icons/app.svg`). |
-| `call(model, method, *args)` | Call a model method as superuser while loading. |
+| `call(model, method, *args)` | Call a model method as superuser while loading. With `ref(…)` for the model, the method is that record's, and `as_user=ref(…)` runs it as that user: `call(ref("order_1"), "action_confirm", as_user=ref("base.user_demo"))`. |
 | `delete(xml_id)` | Delete a record an earlier version created. |
 
 External ids are `name` (in the current module) or `module.name` (in another one). Code finds
@@ -180,7 +180,7 @@ records by external id with `env.ref("library.book_earthsea")`.
 
 On **install** every record is created. On **upgrade**, records are updated to the values in
 the files, records the files no longer mention are deleted, and files with `NOUPDATE = True`
-are skipped (their missing records are created again). The `password` of a user in a data file is only
+are skipped (their missing records are created again, and what is called on those runs again). The `password` of a user in a data file is only
 used to create them. Use `NOUPDATE` for records that users
 are expected to edit afterwards.
 

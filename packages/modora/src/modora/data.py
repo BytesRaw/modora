@@ -68,12 +68,14 @@ class Record:
 
 @dataclass(frozen=True, slots=True)
 class Call:
-    """Call ``env[model].<method>(*args, **kwargs)`` (superuser) when the file is loaded."""
+    """Call ``env[model].<method>(*args, **kwargs)`` when the file is loaded, as superuser or
+    ``as_user``. With a reference for ``model`` the method is that record's."""
 
-    model: str
+    model: str | Ref
     method: str
     args: tuple[Any, ...] = ()
     kwargs: Mapping[str, Any] = field(default_factory=dict)
+    as_user: Ref | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -98,9 +100,16 @@ def ref(xml_id: str) -> Ref:
     return Ref(xml_id)
 
 
-def call(model: str, method: str, /, *args: Any, **kwargs: Any) -> Call:
-    """Call a model method while loading: ``call("sys.config", "set_param", "key", "value")``."""
-    return Call(model, method, args, kwargs)
+def call(
+    model: str | Ref, method: str, /, *args: Any, as_user: Ref | None = None, **kwargs: Any
+) -> Call:
+    """Call a model method while loading: ``call("sys.config", "set_param", "key", "value")``,
+    or press a button of a record, as the user who would:
+    ``call(ref("order_1"), "action_confirm", as_user=ref("base.user_demo"))``.
+
+    An upgrade skips the calls of files with ``NOUPDATE``, except those on a record it has just
+    created because it was missing."""
+    return Call(model, method, args, kwargs, as_user)
 
 
 def delete(xml_id: str) -> Delete:

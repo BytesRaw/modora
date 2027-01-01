@@ -21,6 +21,10 @@ You do not ask yourself: press **Order**, or **Send** or **Confirm** in Sales, a
 waits, and whoever decides gets a notification with **Approve** and **Refuse**, in the bell and on the phone; an email links to it. Once
 approved, the document goes on by itself. A refusal needs a reason, which you see on the document.
 
+```{image} ../_static/screens/approval-light.png
+:alt: A purchase order that waits for an approval: its content, who decides, and the buttons Approve and Refuse.
+```
+
 - **Nobody approves their own request**, neither as an approver, nor as a substitute, nor as an administrator.
 - **What waits is locked.** *Take the request back* to change it.
 - **A change is asked for again.** The approval is for the content that was shown: another price, quantity or supplier

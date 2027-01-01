@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { describe, expect, it } from "vitest";
-import { bound, changeOf, comparedPeriods, lastStart, periodStart } from "../src/dashboard-data";
+import { bound, changeOf, comparedPeriods, lastSpan, periodStart } from "../src/dashboard-data";
 
 const day = (text: string) => new Date(`${text}T15:30:00`);
 const iso = (date: Date) => `${date.getFullYear()}-${date.getMonth() + 1}-${date.getDate()}`;
@@ -27,10 +27,10 @@ describe("the periods of a dashboard", () => {
 
   it("count the running period among the last ones", () => {
     const now = day("2026-12-22");
-    expect(lastStart("12 months", now)).toBe("2026-01-01");
-    expect(lastStart("1 month", now)).toBe("2026-12-01");
-    expect(lastStart("30 days", now)).toBe("2026-11-23");
-    expect(lastStart("8 weeks", now)).toBe("2026-11-02");
+    expect(lastSpan("12 months", now)).toEqual(["2026-01-01", "2027-01-01"]);
+    expect(lastSpan("1 month", now)).toEqual(["2026-12-01", "2027-01-01"]);
+    expect(lastSpan("30 days", now)).toEqual(["2026-11-23", "2026-12-23"]);
+    expect(lastSpan("8 weeks", now)).toEqual(["2026-11-02", "2026-12-28"]);
   });
 
   it("compare days with dates, and with datetimes in UTC", () => {

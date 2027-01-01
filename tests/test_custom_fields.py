@@ -287,6 +287,11 @@ FORMULAS = [
     ("datetime", "date + 0.5", datetime(2026, 5, 6, 20, 0)),
     ("date", "customer_id.country_id.create_date + 1 if customer_id.country_id else None", None),
     ("integer", "sum(line_ids.price) / 2", 8),
+    # a number that is none (infinity minus infinity) gives no result, and saving goes on
+    ("number", "floor(1e308 * 10 - 1e308 * 10)", 0.0),
+    ("char", "text(1e308 * 10 - 1e308 * 10)", None),
+    ("date", "date + (1e308 * 10 - 1e308 * 10)", None),
+    ("number", "count(floor(l.price * 1e308 * 10 - 1e308 * 100) for l in line_ids)", 0),
 ]  # fmt: skip
 
 

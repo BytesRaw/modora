@@ -1008,7 +1008,7 @@ wheels = [
 
 [[package]]
 name = "modora"
-version = "0.3.0"
+version = "0.4.0"
 source = { editable = "packages/modora" }
 dependencies = [
     { name = "argon2-cffi" },
@@ -1072,7 +1072,7 @@ provides-extras = ["postgresql"]
 
 [[package]]
 name = "modora-shop"
-version = "0.3.0"
+version = "0.4.0"
 source = { editable = "tests/addons/shop" }
 dependencies = [
     { name = "modora" },
@@ -1083,7 +1083,7 @@ requires-dist = [{ name = "modora", editable = "packages/modora" }]
 
 [[package]]
 name = "modora-shop-discount"
-version = "0.3.0"
+version = "0.4.0"
 source = { editable = "tests/addons/shop_discount" }
 dependencies = [
     { name = "modora" },
@@ -1098,7 +1098,7 @@ requires-dist = [
 
 [[package]]
 name = "modora-widget-example"
-version = "0.3.0"
+version = "0.4.0"
 source = { editable = "tests/addons/widget_example" }
 dependencies = [
     { name = "modora" },

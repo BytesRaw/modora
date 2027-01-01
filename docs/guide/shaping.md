@@ -48,6 +48,10 @@ everybody: in forms, lists, filters, groups, totals, import and export, rules an
 
 ### Formulas
 
+```{image} ../_static/screens/formula-light.png
+:alt: A custom field of orders with the formula round(total * 0.3, 2), its result for a real order, and the help below.
+```
+
 Text, number, amount, yes/no, selection, date, contact detail and link fields can be **computed**.
 Switch on *Computed by a formula* where the field is made, and write it there: names are completed while you type (<kbd>Ctrl</kbd>+<kbd>Space</kbd>
 shows them all), by their label or their technical name, and below stands the result for a real

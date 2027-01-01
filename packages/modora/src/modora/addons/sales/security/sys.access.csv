@@ -27,4 +27,4 @@ access_template_manage,Quotation templates: manage,sales.template,group_manager,
 access_template_line_read,Lines of templates: read,sales.template.line,group_own,r,"['|', ('template_id.company_id', '=', False), ('template_id.company_id', 'in', company_ids)]"
 access_template_line_manage,Lines of templates: manage,sales.template.line,group_manager,crud,"['|', ('template_id.company_id', '=', False), ('template_id.company_id', 'in', company_ids)]"
 access_send_user,Send quotations,sales.send,group_own,crud,"[('create_uid', '=', uid)]"
-access_link_all,Private links to orders,mail.link,group_all,r,"[('res_model', '=', 'sales.order')]"
+access_link_all,Private links to orders,mail.link,group_all,r,"[('res_model', '=', 'sales.order'), ('company_id', 'in', company_ids)]"

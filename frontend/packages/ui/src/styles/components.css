@@ -2025,6 +2025,19 @@ textarea.md-input-control {
   margin: 0.6em 0 0.3em;
   font-size: var(--md-text-lg);
 }
+.md-richtext table {
+  margin: 0.3em 0 0.8em;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.md-richtext th,
+.md-richtext td {
+  padding-block: 6px;
+  padding-inline: 0 20px;
+  border-block-end: 1px solid var(--md-line);
+  text-align: start;
+  vertical-align: top;
+}
 .md-richtext blockquote {
   margin: 0 0 0.6em;
   padding-inline-start: 12px;

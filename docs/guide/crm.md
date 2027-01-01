@@ -25,6 +25,10 @@ open.
 
 ## Working on deals
 
+```{image} ../_static/screens/deals-light.png
+:alt: The board of deals: a column for each stage with its value and its weighted value.
+```
+
 - **Pipelines** have their own board, stages, currency and team. The board shows the open deals and
   those closed in the last 30 days; take the filter *Current* away to see all. Drag a deal to
   another stage, or use the status bar of its form. A stage may ask for fields or a condition
@@ -96,24 +100,25 @@ moves on.
 A module extends the CRM like any other model. The built-in `crm_sales` is a complete example: it
 makes quotations from deals.
 
-**What a deal is worth** is the sum of `_amounts()`. Change it, and name what it depends on:
+**What a deal is worth** is the sum of `_amounts()`. Change it, and name what it depends on. Here the rental
+orders of the [catalogue guide](catalogue.md) have a `deal_id`:
 
 ```python
-class DealOrders(models.Model):
+class DealRentals(models.Model):
     _inherit = "crm.deal"
 
-    order_ids = fields.One2many("shop.order", "deal_id")
+    rental_ids = fields.One2many("rental.order", "deal_id")
 
     @api.depends("amount", "recurring_amount", "recurring_period", "currency_id",
-                 "company_id.currency_id", "order_ids.amount_total")
+                 "company_id.currency_id", "rental_ids.total")
     def _compute_value(self):
         super()._compute_value()
 
     @api.private
     def _amounts(self):
         once, *others = super()._amounts()
-        orders = [(order.amount_total, order.currency_id) for order in self.sudo().order_ids]
-        return [*(orders or [once]), *others]
+        rentals = [(order.total, order.currency_id) for order in self.sudo().rental_ids]
+        return [*(rentals or [once]), *others]
 ```
 
 **Move a deal** by writing its `stage_id`; everything that follows (history, probability, cadence,

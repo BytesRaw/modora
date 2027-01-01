@@ -1,10 +1,11 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Half a year of purchases up to the day of the installation, answers to compare, and a rule
-for approvals."""
+"""Half a year of purchases up to the day of the installation, answers to compare, a rule for
+approvals and an order that waits for one, and what the other companies buy."""
 
 from datetime import date, timedelta
+from typing import Any
 
-from modora.data import Command, record, ref
+from modora.data import Command, call, record, ref
 from modora.orm import fields
 
 NOUPDATE = True  # an upgrade would move the orders to its own week
@@ -32,22 +33,32 @@ ORDERS = [
     (NORDLICHT, "demo", 2, 4, None, 0, 0, [("coffee", 30, 8.1), ("pen", 400, 0.55)]),
 ]
 
+OTHER_ORDERS = {
+    "north": ("USD", [(CEDAR, "demo", 88, 14, 15, 1, 1, [("desk", 8, 257), ("lamp", 8, 21)])]),
+    "harbour": ("EUR", [
+        (ATLAS, "admin", 69, 21, 19, 1, 1, [("rope", 80, 49), ("chair", 6, 108)]),
+        (ATLAS, "admin", 11, 21, None, 0, 0, [("rope", 60, 48.5)]),
+    ]),
+    "harbour_jeddah": ("SAR", [(CEDAR, "admin", 46, 14, 17, 1, 1, [("desk", 8, 970)])]),
+}  # fmt: skip
+
 
 def _line(key: str, quantity: float, price: float, **values):  # type: ignore[no-untyped-def]
     return Command.create({"product_id": ref(f"catalog.product_{key}"), "quantity": quantity,
                            "price": price, **values})  # fmt: skip
 
 
-def _order(number: int, supplier: str, user: str, ago: int, days: int, came: int | None,
-           received: float, billed: float, lines: list[tuple[str, float, float]]):  # type: ignore[no-untyped-def]  # fmt: skip
+def _order(number: int | str, supplier: str, user: str, ago: int, days: int, came: int | None,
+           received: float, billed: float, lines: list[tuple[str, float, float]],
+           taxes: dict[str, Any] | None = None, **values):  # type: ignore[no-untyped-def]  # fmt: skip
     there = {"date_received": _ago(ago - came)} if came is not None else {}
     return record(
         f"order_{number}", "purchasing.order", contact_id=ref(supplier), state="ordered",
         user_id=ref(f"base.user_{user}"), date=_ago(ago), date_ordered=_ago(ago),
         answer_until=False,
         line_ids=[_line(key, quantity, price, days=days, sequence=10 * i, **there,
-                        quantity_received=quantity * received, quantity_billed=quantity * billed)
-                  for i, (key, quantity, price) in enumerate(lines, 1)],
+                        quantity_received=quantity * received, quantity_billed=quantity * billed, **(taxes or {}))
+                  for i, (key, quantity, price) in enumerate(lines, 1)], **values,
     )  # fmt: skip
 
 
@@ -83,6 +94,17 @@ RECORDS = [
            amount_from=5000, company_id=ref("base.main_company"),
            user_ids=[Command.set([ref("base.user_admin")])]),
     *[_order(number, *order) for number, order in enumerate(ORDERS, 1)],
+    *[_order(f"{company}_{number}", *order, company_id=ref(f"base.company_{company}"),
+             currency_id=ref(f"locale.currency_{currency}"),
+             taxes={"tax_ids": [Command.set([ref("catalog.tax_harbour")])]}
+             if company == "harbour" else None)
+      for company, (currency, orders) in OTHER_ORDERS.items()
+      for number, order in enumerate(orders, 1)],
+    # above 5,000: the administrator finds it in the notifications
+    record("order_waiting", "purchasing.order", contact_id=ref(CEDAR),
+           user_id=ref("base.user_demo"), date=_ago(1), answer_until=False,
+           line_ids=[_line("desk", 24, 255, days=14)]),
+    call(ref("order_waiting"), "action_order", as_user=ref("base.user_demo")),
     record("request_rooms", "purchasing.request", subject="New meeting rooms",
            user_id=ref("base.user_demo"), answer_until=_ago(-3)),
     *(record(f"needed_{name}", "purchasing.request.line", request_id=ref("request_rooms"),

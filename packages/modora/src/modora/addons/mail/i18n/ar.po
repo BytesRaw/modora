@@ -259,6 +259,10 @@ msgstr "اختر ملفًا أولًا."
 msgid "Choose an email template of {model_name} records."
 msgstr "اختر قالب بريد لسجلات {model_name}."
 
+#: field:mail.link.company_id
+msgid "Company"
+msgstr "الشركة"
+
 #: field:auth.user.contact_id field:mail.follower.contact_id
 msgid "Contact"
 msgstr "جهة الاتصال"
@@ -1015,6 +1019,10 @@ msgstr "رسالة تجريبية من Modora"
 #: code:models/link.py
 msgid "Thank you. We have your message and will answer you soon."
 msgstr "شكرًا لك. وصلتنا رسالتك وسنرد عليك قريبًا."
+
+#: field:mail.link.company_id
+msgid "That of the record."
+msgstr "شركة السجل."
 
 #: field:sys.settings.mail_default_from
 msgid "The From address of emails whose author has no address."

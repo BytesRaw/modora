@@ -6,11 +6,11 @@
 
 ## Now
 
-0.3.0 is released (2026-12-28). **P25** to **P28**, the first phases of 0.4.0, are done; **P29** is next.
+0.4.0 is ready (2027-01-01) and waits for its GitHub release, which publishes it. **P31**, the ledger of 0.5.0, is next.
 
 | Release | Theme | Phases | Status |
 |---|---|---|---|
-| **0.4.0** | Sell and buy | P25 Platform · P26 Fields without code · P27 Catalogue · P28 Sales · P29 Purchasing · P30 Release | P25 to P29 done, P30 next |
+| **0.4.0** | Sell and buy | P25 Platform · P26 Fields without code · P27 Catalogue · P28 Sales · P29 Purchasing · P30 Release | ready, to be published |
 | **0.5.0** | Money | P31 Ledger · P32 Invoices and payments · P33 Reports and closing · P34 Countries and connections · P35 Release | |
 | **0.6.0** | Goods and the counter | P36 Inventory · P37 Connections of stock · P38 Point of sale · P39 Release | |
 | **0.7.0** | Online | P40 Portal · P41 Website · P42 Online shop · P43 Release | |
@@ -76,7 +76,7 @@ Custom fields had six types, only on contacts and deals, and computed nothing. D
 - [x] **P29.3 Received and expected.** Receiving by hand without inventory, late deliveries, and spending by supplier. *Done when:* a partly received order shows what is missing.
 
 ### P30: Release 0.4.0
-- [ ] **P30.1** Upgrade from 0.3 checked record by record in CI, guides with new pictures, a security review of what is new (host names, links for customers, formulas), then PyPI and the container image. The same steps end every release.
+- [~] **P30.1** Upgrade from 0.3 checked record by record in CI, guides with new pictures, a security review of what is new (host names, links for customers, formulas), then PyPI and the container image. The same steps end every release.
 
 ## Release 0.5.0: money
 
@@ -168,3 +168,4 @@ Every task with its *Done when* line and result: `git show 524b3cb:PLAN.md` (0.3
 | **0.1.0** (2026-11-30) | P0 Decisions · P1 Tooling · P2 ORM · P3 Modules · P4 `base` and shell · P5 Server · P6 Views and client · P7 Services · P8 Reference apps · P9 Performance · P10 Release |
 | **0.2.0** (2026-12-24) | P11 Platform foundations · P12 Ora · P13 Analysis and productivity · P14 CRM · P15 Release · P16 The glass look · P17 Discuss · P18 Shape it from the app |
 | **0.3.0** (2026-12-28) | P19 Lines with views · P20 Scale out · P21 Phones · P22 Studio · P23 Calls · P24 Release |
+| **0.4.0** (2027-01-01) | P25 Platform · P26 Fields without code · P27 Catalogue · P28 Sales · P29 Purchasing · P30 Release |

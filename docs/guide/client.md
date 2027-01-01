@@ -3,8 +3,7 @@
 Every Modora database comes with a web client at `/web`. It needs no build step on your
 side: the client is built into the `modora` wheel, and the views you write in Python
 (`ui.list`, `ui.form`, `ui.kanban`, …) are shown by it. This page shows what users see.
-The pictures are the screenshots the client's own tests compare against, so they match the
-current release.
+The pictures are taken anew from the demo data for every release.
 
 ## The look
 
@@ -144,11 +143,19 @@ holds the user's name, language, timezone, theme, password and sign-in security 
 codes and passkeys).
 
 ```{image} ../_static/screens/notifications-dark.png
-:alt: The notifications panel with its Inbox and Activities tabs.
+:alt: The notifications panel with its Inbox and Activities tabs, and two approvals to decide.
 ```
 
 ```{image} ../_static/screens/profile-light.png
 :alt: The profile dialog.
+```
+
+The language is each user's own. **Arabic** comes with Modora, and everything is mirrored for it: an
+administrator activates it under *Settings*, and who wants it chooses it in the profile. Messages,
+emails, notifications and PDFs follow.
+
+```{image} ../_static/screens/arabic-light.png
+:alt: A quotation in Arabic, with the page from right to left.
 ```
 
 ## Import and export

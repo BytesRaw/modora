@@ -84,6 +84,9 @@ FIELD_KINDS = {
     "datetime": DATETIME,
 }
 
+_NO_RESULT = (_Null, OverflowError, ValueError)
+"""What a calculation without a result raises: an empty value, or a number no number can hold."""
+
 Value = Callable[[Any, Mapping[str, Any]], Any]
 """``value(record, names)``: ``names`` holds the records of the ``for`` around the part."""
 
@@ -121,7 +124,7 @@ class Formula:
         """The result for ``record``; one compiled ``alone`` takes any records, also none."""
         try:
             result = self.value(record, {})
-        except (_Null, OverflowError):
+        except _NO_RESULT:
             return None
         if isinstance(result, float):
             return round(result, 9) if math.isfinite(result) else None
@@ -389,7 +392,7 @@ class _Compiler:
                 try:
                     if all(_true(test(r, scope)) for test in tests):
                         found.append(value(r, scope))
-                except _Null:
+                except _NO_RESULT:
                     continue  # a line without a result
             return found
 
