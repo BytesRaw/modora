@@ -33,7 +33,11 @@ test("an activity due today counts in the bell and is done from the activity vie
   try {
     const bell = page.getByRole("button", { name: /^Inbox/ });
     const badge = page.getByTestId("inbox-unread");
-    const before = (await badge.count()) ? Number(await badge.textContent()) : 0;
+    // as the server counts: the counter itself comes a moment after the page
+    const inbox = await rpc(page, "mail.inbox", "load");
+    const due = (await rpc(page, "mail.activity", "load_mine")).filter((activity: { state: string }) => activity.state !== "planned");
+    const before = inbox.unread - inbox.unread_due + due.length;
+    if (before) await expect(badge).toHaveText(String(before));
     // planned elsewhere: the counter follows without a reload
     const [kind] = await rpc(page, "mail.activity.kind", "search", [[["name", "=", "Call"]]]);
     await rpc(page, "contact.contact", "activity_schedule", [], { summary: "Call them", kind, date_deadline: today() }, [contact]);

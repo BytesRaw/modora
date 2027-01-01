@@ -45,7 +45,8 @@ test("three suppliers are asked, compared and ordered from", async ({ page }) =>
   const suppliers = page.getByRole("combobox", { name: "Suppliers" });
   for (const name of ["Atlas Furniture", "Cedar & Stone", "Nordlicht Papier"]) {
     await suppliers.fill(name);
-    await page.getByRole("option", { name }).first().click();
+    await page.getByRole("option", { name, exact: true }).click();
+    await expect(page.getByRole("button", { name: `Remove ${name}` })).toBeVisible();
   }
   await page.getByRole("button", { name: "Add a line" }).click();
   const lines = page.locator(".md-record-table tbody tr");
@@ -61,6 +62,7 @@ test("three suppliers are asked, compared and ordered from", async ({ page }) =>
   const id = Number(page.url().split("/").pop());
   const cedar = await one(page, "contact.contact", "name", "Cedar & Stone");
   const answered = await rpc(page.request, "purchasing.order.line", "search", [[["order_id.request_id", "=", id], ["order_id.contact_id", "=", cedar]]]);
+  expect(answered).toHaveLength(1);
   await rpc(page.request, "purchasing.order.line", "write", [{ price: 12, days: 9 }], answered);
   await page.reload();
   await expect(table.getByRole("button", { name: /from Cedar & Stone/ })).toContainText("Cheapest");
