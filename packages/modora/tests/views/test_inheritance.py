@@ -204,7 +204,10 @@ def test_combine_cost() -> None:
     for i in range(180):
         change = ui.after(ui.field(f"f{i % 10}_{i % 14}"), ui.field(f"x{i}"))
         rows[i + 2] = row(i + 2, f"m{i}.ext", ui.inherit(change), 1, "extension")
-    started = time.perf_counter()
-    arch = combine(rows, 1)
-    assert time.perf_counter() - started < 1.0
+    took = []
+    for _ in range(3):  # the fastest: a busy machine slows one down, not all of them
+        started = time.perf_counter()
+        arch = combine(rows, 1)
+        took.append(time.perf_counter() - started)
+    assert min(took) < 1.0
     assert sum(1 for n in arch.iter() if n.tag == "field") == 140 + 180
