@@ -6,12 +6,12 @@
 
 ## Now
 
-0.4.0 is ready (2027-01-01) and waits for its GitHub release, which publishes it. **P31**, the ledger of 0.5.0, is next.
+0.4.0 is published (2027-01-01). **P31**, the ledger of 0.5.0, is being built; its design is ARCHITECTURE §5.14.
 
 | Release | Theme | Phases | Status |
 |---|---|---|---|
-| **0.4.0** | Sell and buy | P25 Platform · P26 Fields without code · P27 Catalogue · P28 Sales · P29 Purchasing · P30 Release | ready, to be published |
-| **0.5.0** | Money | P31 Ledger · P32 Invoices and payments · P33 Reports and closing · P34 Countries and connections · P35 Release | |
+| **0.4.0** | Sell and buy | P25 Platform · P26 Fields without code · P27 Catalogue · P28 Sales · P29 Purchasing · P30 Release | published 2027-01-01 |
+| **0.5.0** | Money | P31 Ledger · P32 Invoices and payments · P33 Reports and closing · P34 Countries and connections · P35 Release | P31 in progress |
 | **0.6.0** | Goods and the counter | P36 Inventory · P37 Connections of stock · P38 Point of sale · P39 Release | |
 | **0.7.0** | Online | P40 Portal · P41 Website · P42 Online shop · P43 Release | |
 
@@ -76,7 +76,7 @@ Custom fields had six types, only on contacts and deals, and computed nothing. D
 - [x] **P29.3 Received and expected.** Receiving by hand without inventory, late deliveries, and spending by supplier. *Done when:* a partly received order shows what is missing.
 
 ### P30: Release 0.4.0
-- [~] **P30.1** Upgrade from 0.3 checked record by record in CI, guides with new pictures, a security review of what is new (host names, links for customers, formulas), then PyPI and the container image. The same steps end every release.
+- [x] **P30.1** Upgrade from 0.3 checked record by record in CI, guides with new pictures, a security review of what is new (host names, links for customers, formulas), then PyPI and the container image. The same steps end every release.
 
 ## Release 0.5.0: money
 
