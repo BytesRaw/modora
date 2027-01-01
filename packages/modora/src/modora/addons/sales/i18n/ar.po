@@ -142,6 +142,14 @@ msgstr "يمكنه إنشاء قالب"
 msgid "Cancel"
 msgstr "إلغاء"
 
+#: code:models/order.py
+msgid "Cancel orders"
+msgstr "إلغاء الطلبات"
+
+#: code:models/order.py
+msgid "Cancel these orders?"
+msgstr "هل تريد إلغاء هذه الطلبات؟"
+
 #: view:sales.order_form
 msgid "Cancel this order?"
 msgstr "هل تلغي هذا الطلب؟"
@@ -192,7 +200,7 @@ msgstr "عملة الشركة"
 msgid "Configuration"
 msgstr "الإعدادات والتهيئة"
 
-#: view:sales.order_form
+#: code:models/order.py view:sales.order_form
 msgid "Confirm"
 msgstr "تأكيد"
 
@@ -230,6 +238,10 @@ msgstr "العملاء"
 #: code:models/order_online.py field:sales.order.date
 msgid "Date"
 msgstr "التاريخ"
+
+#: code:models/company.py code:models/template.py
+msgid "Days of validity are 0 or more."
+msgstr "أيام الصلاحية 0 أو أكثر."
 
 #: code:models/order_send.py
 #, python-brace-format
@@ -413,7 +425,15 @@ msgstr "الهامش بعملة الشركة"
 msgid "Margin this month"
 msgstr "هامش هذا الشهر"
 
-#: view:sales.order_form
+#: code:models/order.py
+msgid "Mark as delivered"
+msgstr "تحديد كمُسلّم"
+
+#: code:models/order.py
+msgid "Mark as invoiced"
+msgstr "تحديد كمُفوتر"
+
+#: code:models/order.py view:sales.order_form
 msgid "Mark as sent"
 msgstr "تحديد كمُرسل"
 
@@ -583,6 +603,10 @@ msgstr "قاعدة السعر"
 #: field:sales.order.line.price_manual
 msgid "Price typed by hand"
 msgstr "سعر مكتوب يدويًا"
+
+#: code:models/order.py
+msgid "Print"
+msgstr "طباعة"
 
 #: field:sales.order.intro
 msgid "Printed above the lines."

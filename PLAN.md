@@ -81,7 +81,7 @@ Custom fields had six types, only on contacts and deals, and computed nothing. D
 ## Release 0.5.0: money
 
 ### P31: Ledger
-- [ ] **P31.1 Accounts, journals, entries.** The database itself refuses an entry that does not balance. Posted entries cannot be changed or deleted, only reversed; numbers have no gaps; a chain of hashes shows any change made around the application. *Done when:* attempts through RPC, REST, import, scripts and merging all fail to change a posted entry.
+- [x] **P31.1 Accounts, journals, entries.** The database itself refuses an entry that does not balance. Posted entries cannot be changed or deleted, only reversed; numbers have no gaps; a chain of hashes shows any change made around the application. *Done when:* attempts through RPC, REST, import, scripts and merging all fail to change a posted entry.
 - [ ] **P31.2 Currencies and dimensions.** Rates by day, differences when paid and at the end of a period; projects, departments or cost centres on any line, with shares. *Done when:* an invoice in one currency paid in another leaves nothing open.
 - [ ] **P31.3 Starting.** A guided start: country, year, chart of accounts, taxes, banks, opening balances and open invoices from a file. *Done when:* a company moves over from CSV files and its trial balance agrees with the old one.
 

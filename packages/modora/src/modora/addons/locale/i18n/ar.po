@@ -25,6 +25,14 @@ msgstr "للعملة سعر واحد لكل يوم وشركة."
 msgid "A day of the period."
 msgstr "يوم من الفترة."
 
+#: code:models/org_target.py
+msgid "A target cannot be negative."
+msgstr "لا يمكن أن يكون الهدف سالبًا."
+
+#: code:models/org_target.py
+msgid "A target is somebody's or a team's."
+msgstr "الهدف لشخص أو لفريق."
+
 #: field:locale.country.active field:locale.currency.active view:locale.currency_search
 msgid "Active"
 msgstr "مفعّل"

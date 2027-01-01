@@ -43,7 +43,7 @@ MODULES = {
               "discuss_ai", "discuss_agenda", "shop", "shop_discount"),
 }  # fmt: skip
 # the apps that came after these releases
-NEW_APPS = ("sales", "purchasing", "crm_sales")
+NEW_APPS = ("sales", "purchasing", "crm_sales", "accounting")
 
 FILL = """
 import json
@@ -178,6 +178,14 @@ bought = env["purchasing.order"].create({"contact_id": contact.id,
     "line_ids": [("create", 0, {"product_id": desk.id, "quantity": 2, "price": 250})]})
 bought.action_order()
 assert bought.state == "ordered", bought.state
+bank, rent = env["accounting.account"].create([
+    {"code": "1200", "name": "Bank", "kind": "bank"}, {"code": "6100", "name": "Rent"}])
+journal = env["accounting.journal"].create({"code": "GEN", "name": "General"})
+entry = env["accounting.entry"].create({"journal_id": journal.id, "line_ids": [
+    ("create", 0, {"account_id": rent.id, "debit": 5}),
+    ("create", 0, {"account_id": bank.id, "credit": 5})]})
+entry.action_post()
+assert entry.number.endswith("/00001"), entry.number
 assert not registry.sync_schema()
 env.cr.rollback()
 print("WORKS=yes")

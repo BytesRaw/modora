@@ -67,11 +67,15 @@ msgstr "%s: اختر الدول."
 msgid "A bundle does not hold another: %s."
 msgstr "لا تضم الحزمة حزمة أخرى: %s."
 
+#: code:models/supply.py
+msgid "A bundle holds some of each part."
+msgstr "تحتوي الحزمة على كمية من كل جزء."
+
 #: field:catalog.price.rule.method
 msgid "A discount"
 msgstr "خصمًا"
 
-#: code:models/pricelist.py
+#: code:models/document.py code:models/pricelist.py
 msgid "A discount is between 0 and 100%."
 msgstr "الخصم بين 0 و100%."
 
@@ -83,9 +87,17 @@ msgstr "يظهر الخصم في البند ولا يُقرَّب."
 msgid "A margin is not less than -100%."
 msgstr "لا يقل الهامش عن -100%."
 
+#: code:models/supply.py
+msgid "A package holds something."
+msgstr "تحتوي العبوة على شيء ما."
+
 #: field:catalog.price.rule.method
 msgid "A price"
 msgstr "سعرًا"
+
+#: code:models/pricelist.py code:models/product.py code:models/supply.py
+msgid "A price is not less than zero."
+msgstr "السعر لا يقل عن الصفر."
 
 #: code:models/attribute.py
 msgid "A product has each attribute once."
@@ -94,6 +106,14 @@ msgstr "لكل منتج كل خاصية مرة واحدة."
 #: code:models/product.py
 msgid "A product has one variant for the same options."
 msgstr "للمنتج متغير واحد للخيارات نفسها."
+
+#: code:models/tax.py
+msgid "A rate is -100 to 1000%."
+msgstr "النسبة من ‎-100 إلى 1000%."
+
+#: code:models/unit.py
+msgid "A unit is more than nothing."
+msgstr "الوحدة أكبر من الصفر."
 
 #: code:models/unit.py
 msgid "A unit that others are based on is a base unit."
@@ -685,6 +705,10 @@ msgstr "سعر مكتوب يدويًا"
 msgid "Prices"
 msgstr "الأسعار"
 
+#: code:models/pricelist.py
+msgid "Prices are rounded to more than zero."
+msgstr "تُقرّب الأسعار إلى أكثر من الصفر."
+
 #: field:sys.settings.group_pricelists
 msgid "Prices by customer, quantity, period and currency."
 msgstr "أسعار حسب العميل والكمية والفترة والعملة."
@@ -729,6 +753,10 @@ msgstr "منتجات بألوان ومقاسات عدة …"
 #: field:catalog.tax.rule.use field:catalog.tax.use view:catalog.tax_search
 msgid "Purchases"
 msgstr "المشتريات"
+
+#: code:models/unit.py
+msgid "Quantities have 0 to 6 decimals."
+msgstr "للكميات من 0 إلى 6 منازل عشرية."
 
 #: field:catalog.bundle.item.quantity field:catalog.line.mixin.quantity field:catalog.package.quantity
 #: field:catalog.price_check.line.quantity
@@ -881,6 +909,10 @@ msgstr "الدولة التي تذهب إليها السلع أو الخدمة."
 #: view:catalog.tax_form
 msgid "The name"
 msgstr "الاسم"
+
+#: code:models/pricelist.py
+msgid "The period of a price ends before it begins."
+msgstr "تنتهي فترة السعر قبل أن تبدأ."
 
 #: code:models/document.py
 msgid "The price of the product"

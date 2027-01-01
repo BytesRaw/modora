@@ -27,7 +27,7 @@ from typing import TYPE_CHECKING, Any
 import sqlalchemy as sa
 
 from modora.db import Cursor, Database
-from modora.orm import custom_fields, events
+from modora.orm import custom_fields, events, guards
 from modora.orm import fields as f
 from modora.orm.duplicates import INDEXED, key_index
 from modora.orm.environment import SUPERUSER_ID, Environment
@@ -37,6 +37,7 @@ from modora.orm.models import (
     AbstractModel,
     BaseModel,
     Constraint,
+    Guard,
     Index,
     Model,
     TransientModel,
@@ -487,14 +488,25 @@ class Registry(Mapping[str, type[BaseModel]]):
                     (ident(f"{table_name}__{field.name}_index"), [field.name], False, None)
                 )
         constraints: list[Any] = []
+        guarded: list[guards.Spec] = []
         seen: set[str] = set()
         for klass in cls.__mro__:
             for attr, value in klass.__dict__.items():
-                if attr in seen or not isinstance(value, Constraint | Index):
+                if attr in seen or not isinstance(value, Constraint | Guard | Index):
                     continue
                 seen.add(attr)
                 name = ident(f"{table_name}_{attr.lstrip('_')}")
-                if isinstance(value, Constraint):
+                if isinstance(value, Guard):
+                    name = ident(f"{table_name}_{attr.lstrip('_')}_guard")
+                    condition, named = guards.expand(value.condition)
+                    for column_name in named:
+                        if column_name not in cls._fields or not cls._fields[column_name].column:
+                            raise TypeError(
+                                f"{cls._name}.{attr}: {column_name!r} is not a stored column"
+                            )
+                    guarded.append(guards.Spec(name, value.operations, condition))
+                    self.constraint_messages[name] = value.message
+                elif isinstance(value, Constraint):
                     constraints.append(sa.CheckConstraint(value.check, name=name))
                     if value.message:
                         self.constraint_messages[name] = value.message
@@ -535,6 +547,8 @@ class Registry(Mapping[str, type[BaseModel]]):
                 )
         if searched:
             table.info[INFO] = searched
+        if guarded:
+            table.info[guards.INFO] = tuple(guarded)
         cls._sa_table = table
 
     def _setup_methods(self, cls: type[BaseModel]) -> None:

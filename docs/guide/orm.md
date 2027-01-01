@@ -102,6 +102,24 @@ PostgreSQL uses a partial index only for searches whose condition it recognises,
 They are named `<table>_<attribute>` (without the leading underscore). When the database
 rejects a row, the `message` is raised as a `ValidationError`.
 
+### Guards
+
+A constraint looks at one row as it will be. A `Guard` also sees the row as it was, and other tables. The database
+refuses the change, whether it comes from the ORM or not:
+
+```python
+_final = models.Guard(
+    "update", "OLD.state = 'returned' AND {changed:book_id}", "A returned loan keeps its book."
+)
+_kept = models.Guard("delete", "OLD.state = 'returned'", "A returned loan is not deleted.")
+```
+
+The first argument is `"insert"`, `"update"` or `"delete"`, the second the condition under which the change is
+refused: `OLD` is the row before, `NEW` the row after, and `{changed:a,b}` holds when one of these columns is
+different. Write conditions that PostgreSQL and SQLite both understand. Guards are triggers. They are created and
+changed with the schema, and put aside while an upgrade fills new columns and an archive is loaded. Use them for what
+must never happen, and tell people earlier and in more detail in your methods.
+
 ## Fields
 
 | Field | Python value | Notes |

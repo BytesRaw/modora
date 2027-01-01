@@ -116,6 +116,10 @@ msgstr ""
 msgid "23:00"
 msgstr ""
 
+#: code:models/org_team.py
+msgid "A capacity cannot be negative."
+msgstr "لا يمكن أن تكون السعة سالبة."
+
 #: field:sys.access.domain
 msgid ""
 "A condition that may use user, uid, group_ids, company_ids and company_id, e.g. [('create_uid', "
@@ -1041,8 +1045,8 @@ msgstr ""
 "نطاق يُطبَّق على السجلات المعروضة: قائمة، أو نص تعبير يمكنه استخدام active_id (السجل الذي فُتح "
 "منه الإجراء) وuid."
 
-#: field:sys.automation_run.state field:sys.backup.state field:sys.event.state field:sys.job.state
-#: view:base.error_form view:base.error_search view:base.job_search
+#: code:models/sys_error.py field:sys.automation_run.state field:sys.backup.state field:sys.event.state
+#: field:sys.job.state view:base.error_form view:base.error_search view:base.job_search
 msgid "Done"
 msgstr "تم"
 

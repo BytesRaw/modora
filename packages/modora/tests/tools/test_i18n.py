@@ -35,10 +35,11 @@ ADDON = {
     """,
     "__init__.py": "from . import models\n",
     "models.py": """\
-        from modora import _, _for, _lt, fields, models, ui, view
+        from modora import _, _for, _lt, api, fields, models, ui, view
         from modora.exceptions import UserError
 
         GREETING = _lt("Good morning")
+        KEPT = "A note that is done stays."
 
 
         class Note(models.Model):
@@ -47,7 +48,13 @@ ADDON = {
 
             name = fields.Char(string="Title", required=True, help="What the note is about")
             _once = models.UniqueIndex("name", message="There is a note of this title.")
+            _named = models.Constraint("name <> ''", "A note has a title.")
+            _kept = models.Guard("delete", "OLD.state = 'done'", KEPT)
             state = fields.Selection([("draft", "Draft"), ("done", "Done")], default="draft")
+
+            @api.batch_action("Finish", confirm="Finish these notes?")
+            def action_finish(self):
+                self.write({"state": "done"})
 
             def greet(self, name):
                 return _("Hello %s", name)
@@ -103,6 +110,15 @@ ADDON = {
         msgid_plural "{count} pins"
         msgstr[0] "{count} épingle"
         msgstr[1] "{count} épingles"
+
+        msgid "Finish"
+        msgstr "Terminer"
+
+        msgid "Finish these notes?"
+        msgstr "Terminer ces notes ?"
+
+        msgid "A note that is done stays."
+        msgstr "Une note terminée reste."
 
         msgid "Good morning"
         msgstr "Bonjour (matin)"
@@ -190,6 +206,25 @@ def test_messages_of_constraints(env):
     env["tx.note"].create({"name": "One"})
     with pytest.raises(ValidationError, match=r"Une note a déjà ce titre\."):
         env["tx.note"].with_context(lang="fr_FR").create({"name": "One"})
+
+
+def test_messages_of_guards_and_bulk_actions(env):
+    from modora.exceptions import ValidationError
+
+    notes = env["tx.note"].with_context(lang="fr_FR")
+    note = notes.create({"name": "Two", "state": "done"})
+    with pytest.raises(ValidationError, match=r"Une note terminée reste\."), env.cr.savepoint():
+        note.unlink()
+    [action] = notes.get_views([[None, "list"]])["models"]["tx.note"]["batch_actions"]
+    assert (action["string"], action["confirm"]) == ("Terminer", "Terminer ces notes ?")
+    terms = extract_terms(env, "txtest")
+    for text in (
+        "Finish",
+        "Finish these notes?",
+        "A note has a title.",
+        "A note that is done stays.",
+    ):
+        assert terms[text] == ["code:models.py"]
 
 
 def test_client_texts(env):

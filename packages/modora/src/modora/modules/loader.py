@@ -45,6 +45,7 @@ from modora.modules.migrations import STAGES, migration_scripts, run_scripts
 from modora.orm import live
 from modora.orm.environment import SUPERUSER_ID, Environment
 from modora.orm.fields import Datetime
+from modora.orm.guards import sync_guards
 from modora.orm.registry import Registry, module_of
 from modora.orm.schema import (
     drop_columns,
@@ -835,6 +836,7 @@ class Loader:
                 env.cr.execute(sa.text("PRAGMA defer_foreign_keys = ON"))
             statements += drop_tables(env.cr, tables)
         if statements:
+            sync_guards(env.cr, registry.metadata.tables.values())
             _logger.info("dropped obsolete schema: %s", "; ".join(statements))
         return statements
 

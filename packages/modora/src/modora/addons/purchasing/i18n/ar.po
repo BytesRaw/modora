@@ -99,6 +99,14 @@ msgstr "تمت الموافقة"
 msgid "Ask about it"
 msgstr "السؤال عنه"
 
+#: code:models/order_send.py
+msgid "Ask about late deliveries"
+msgstr "السؤال عن التسليمات المتأخرة"
+
+#: code:models/request.py
+msgid "Ask for more than nothing."
+msgstr "اطلب أكثر من الصفر."
+
 #: view:purchasing.request_form
 msgid "Ask the suppliers"
 msgstr "سؤال الموردين"
@@ -134,6 +142,14 @@ msgstr "وصل"
 #: view:purchasing.order_form view:purchasing.request_form
 msgid "Cancel"
 msgstr "إلغاء"
+
+#: code:models/order.py
+msgid "Cancel orders"
+msgstr "إلغاء الطلبات"
+
+#: code:models/order.py
+msgid "Cancel these orders?"
+msgstr "هل تريد إلغاء هذه الطلبات؟"
 
 #: view:purchasing.order_form
 msgid "Cancel this order?"
@@ -246,9 +262,17 @@ msgstr "التاريخ"
 msgid "Days late"
 msgstr "أيام التأخير"
 
+#: code:models/company.py
+msgid "Days to answer are 0 or more."
+msgstr "أيام الرد 0 أو أكثر."
+
 #: code:models/order_online.py field:purchasing.order.line.days
 msgid "Days to deliver"
 msgstr "أيام التسليم"
+
+#: code:models/order_line.py
+msgid "Days to deliver are 0 or more."
+msgstr "أيام التسليم 0 أو أكثر."
 
 #: code:models/order_send.py
 #, python-brace-format
@@ -308,6 +332,10 @@ msgstr "ضمن الإجمالي"
 msgid "Introduction"
 msgstr "المقدمة"
 
+#: code:models/receipt.py
+msgid "Is everything of these orders here?"
+msgstr "هل وصل كل ما في هذه الطلبات؟"
+
 #: field:purchasing.order.line.kind
 msgid "Kind of line"
 msgstr "نوع السطر"
@@ -360,9 +388,13 @@ msgstr "إنشاء إصدار جديد؟ يبقى الأمر المطبوع في
 msgid "Many"
 msgstr "عدة أوامر"
 
-#: view:purchasing.order_form
+#: code:models/order.py view:purchasing.order_form
 msgid "Mark as asked"
 msgstr "تحديد: تم السؤال"
+
+#: code:models/order.py
+msgid "Mark as billed"
+msgstr "تحديد كمُفوتر"
 
 #: code:models/order_send.py
 msgid "Mark it as asked first: a supplier sees no drafts."
@@ -464,7 +496,7 @@ msgstr "فتح الطلب"
 msgid "Options"
 msgstr "الخيارات"
 
-#: field:purchasing.order.line.order_id field:purchasing.receipt.order_id
+#: code:models/order.py field:purchasing.order.line.order_id field:purchasing.receipt.order_id
 #: field:purchasing.receive.order_id view:purchasing.order_form
 msgid "Order"
 msgstr "الطلب"
@@ -559,6 +591,10 @@ msgstr "سعر مكتوب يدويًا"
 msgid "Prices are for one, without taxes."
 msgstr "الأسعار للواحد، بدون ضرائب."
 
+#: code:models/order.py
+msgid "Print"
+msgstr "طباعة"
+
 #: field:purchasing.order.intro field:purchasing.request.intro
 msgid "Printed above the lines."
 msgstr "يُطبع فوق السطور."
@@ -623,6 +659,10 @@ msgstr "الاستلامات"
 #: view:purchasing.order_form view:purchasing.receive_form
 msgid "Receive"
 msgstr "استلام"
+
+#: code:models/receipt.py
+msgid "Receive all"
+msgstr "استلام الكل"
 
 #: code:models/receipt.py
 #, python-brace-format
@@ -703,7 +743,8 @@ msgstr "حدّد أولًا ما تحتاجه."
 msgid "Section"
 msgstr "قسم"
 
-#: model:sys.action,name:purchasing.action_send view:purchasing.order_form view:purchasing.send_form
+#: code:models/order_send.py model:sys.action,name:purchasing.action_send view:purchasing.order_form
+#: view:purchasing.send_form
 msgid "Send"
 msgstr "إرسال"
 

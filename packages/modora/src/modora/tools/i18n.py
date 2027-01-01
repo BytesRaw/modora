@@ -307,6 +307,12 @@ def translate_arch(node: Any, terms: Mapping[str, str]) -> Any:
 # ---------------------------------------------------------------- extraction
 
 
+# calls with a text for people: its place among the arguments, and the keywords of others
+_CALLS: dict[str, tuple[int, tuple[str, ...]]] = {
+    "Constraint": (1, ()), "Guard": (2, ()), "batch_action": (0, ("string", "confirm")),
+}  # fmt: skip
+
+
 def _code_terms(folder: Path, skipped: str = "tests") -> dict[Term, list[str]]:
     terms: dict[Term, list[str]] = {}
     for path in sorted(folder.rglob("*.py")):
@@ -318,11 +324,22 @@ def _code_terms(folder: Path, skipped: str = "tests") -> dict[Term, list[str]]:
         except (SyntaxError, UnicodeDecodeError):
             continue
         where = f"code:{path.relative_to(folder).as_posix()}"
+        constants = {
+            target.id: node.value
+            for node in tree.body if isinstance(node, ast.Assign)
+            for target in node.targets if isinstance(target, ast.Name)
+        }  # fmt: skip
         for node in ast.walk(tree):
-            if isinstance(node, ast.Call):  # the message of a constraint
-                for given in node.keywords:
-                    value = getattr(given.value, "value", None)
-                    if given.arg == "message" and isinstance(value, str):
+            if isinstance(node, ast.Call):  # the message of a constraint, the name of an action
+                called = getattr(node.func, "attr", getattr(node.func, "id", ""))
+                texts = [given.value for given in node.keywords if given.arg in
+                         ("message", *_CALLS.get(called, (0, ()))[1])]  # fmt: skip
+                if called in _CALLS:
+                    texts += node.args[_CALLS[called][0] :][:1]
+                for text in texts:
+                    text = constants.get(text.id, text) if isinstance(text, ast.Name) else text
+                    value = getattr(text, "value", None)
+                    if isinstance(value, str):
                         terms.setdefault(value, []).append(where)
             if isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
                 at = {"_": 0, "_lt": 0, "_for": 1}.get(node.func.id)

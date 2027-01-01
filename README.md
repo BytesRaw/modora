@@ -20,6 +20,7 @@ access control and the database schema for you.
 | Sales | quotations that customers read and sign online, orders, targets |
 | Purchasing | asking several suppliers, comparing their answers, receipts |
 | Approvals | who approves what, with substitutes, from a phone too |
+| Accounting | accounts, journals, and entries that stay as they were posted |
 | Calendar · Discuss | meetings with invitations · team chat with calls |
 | Ora | an assistant that finds, explains and proposes, and changes only what you approve |
 | Studio | fields, formulas, screens, buttons and dashboards made in the browser |

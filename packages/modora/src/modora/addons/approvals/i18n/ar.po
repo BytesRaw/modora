@@ -12,6 +12,10 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Generated-By: Babel 2.19.0\n"
 
+#: code:models/rule.py
+msgid "A discount is between 0 and 100%."
+msgstr "الخصم بين 0 و100%."
+
 #: field:approval.mixin.approval_note
 msgid "About the approval"
 msgstr "عن الموافقة"
@@ -24,11 +28,11 @@ msgstr "الإجراء"
 msgid "Active"
 msgstr "مفعّل"
 
-#: field:approval.rule.activity_user_ids
+#: field:approval.mixin.activity_user_ids field:approval.rule.activity_user_ids
 msgid "Activities of"
 msgstr "أنشطة"
 
-#: field:approval.rule.activity_state
+#: field:approval.mixin.activity_state field:approval.rule.activity_state
 msgid "Activity state"
 msgstr "حالة النشاط"
 
@@ -39,6 +43,10 @@ msgstr "دائمًا"
 #: code:models/mixin.py field:approval.request.amount
 msgid "Amount"
 msgstr "مبلغ"
+
+#: code:models/rule.py
+msgid "An amount is not less than zero."
+msgstr "المبلغ لا يقل عن الصفر."
 
 #: field:approval.rule.user_ids
 msgid "Any one of them decides. For a leader: who is asked when the leader asks, or the team has none."
@@ -220,7 +228,7 @@ msgstr "طلباتي"
 msgid "Name"
 msgstr "الاسم"
 
-#: field:approval.rule.activity_date
+#: field:approval.mixin.activity_date field:approval.rule.activity_date
 msgid "Next activity"
 msgstr "النشاط التالي"
 
@@ -232,7 +240,7 @@ msgstr "لم تُطلب أي موافقة."
 msgid "Nobody approves their own request."
 msgstr "لا أحد يوافق على طلبه بنفسه."
 
-#: field:approval.rule.activity_state
+#: field:approval.mixin.activity_state field:approval.rule.activity_state
 msgid "Of the next activity: late, for today or planned."
 msgstr "للنشاط التالي: متأخر أو لليوم أو مخطط له."
 
@@ -268,7 +276,7 @@ msgstr "فتح المستند"
 msgid "Orders over 1,000"
 msgstr "الطلبات فوق 1,000"
 
-#: field:approval.rule.activity_state
+#: field:approval.mixin.activity_state field:approval.rule.activity_state
 msgid "Overdue"
 msgstr "متأخر"
 
@@ -276,7 +284,7 @@ msgstr "متأخر"
 msgid "People"
 msgstr "أشخاص"
 
-#: field:approval.rule.activity_state
+#: field:approval.mixin.activity_state field:approval.rule.activity_state
 msgid "Planned"
 msgstr "مخطط له"
 
@@ -381,6 +389,10 @@ msgstr "مسحوب"
 msgid "Teams"
 msgstr "الفرق"
 
+#: code:models/substitute.py
+msgid "The last day is before the first one."
+msgstr "اليوم الأخير قبل اليوم الأول."
+
 #: field:approval.rule.who
 msgid "The leader of the team"
 msgstr "قائد الفريق"
@@ -410,7 +422,7 @@ msgstr "إلى"
 msgid "To decide"
 msgstr "بانتظار القرار"
 
-#: field:approval.rule.activity_state
+#: field:approval.mixin.activity_state field:approval.rule.activity_state
 msgid "Today"
 msgstr "اليوم"
 
@@ -435,7 +447,7 @@ msgstr "ينتظر {names}"
 msgid "What"
 msgstr "ماذا"
 
-#: field:approval.rule.activity_summary
+#: field:approval.mixin.activity_summary field:approval.rule.activity_summary
 msgid "What is next"
 msgstr "ما التالي"
 
@@ -455,7 +467,7 @@ msgstr "من يوافق"
 msgid "Who decides"
 msgstr "من يقرّر"
 
-#: field:approval.rule.activity_user_ids
+#: field:approval.mixin.activity_user_ids field:approval.rule.activity_user_ids
 msgid "Who has something to do about the record."
 msgstr "من لديه ما يفعله بشأن السجل."
 
@@ -499,7 +511,9 @@ msgstr "من خصم {percent}%"
 msgid ""
 "{record} needs an approval by the rule “{rule}”, and nobody else than who asks is left to give "
 "it. Ask an administrator to add somebody to the rule."
-msgstr "يحتاج {record} إلى موافقة حسب القاعدة «{rule}»، ولم يبقَ من يمنحها غير الطالب نفسه. اطلب من المسؤول إضافة شخص إلى القاعدة."
+msgstr ""
+"يحتاج {record} إلى موافقة حسب القاعدة «{rule}»، ولم يبقَ من يمنحها غير الطالب نفسه. اطلب من "
+"المسؤول إضافة شخص إلى القاعدة."
 
 #: code:models/mixin.py
 #, python-brace-format

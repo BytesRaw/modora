@@ -26,6 +26,7 @@ The classes and decorators of `from modora import models, fields, api, Command`.
              invalidate_model, invalidate_recordset, flush_model, flush_recordset
 
 .. autoclass:: modora.orm.models.Constraint
+.. autoclass:: modora.orm.models.Guard
 .. autoclass:: modora.orm.models.Index
 .. autoclass:: modora.orm.models.UniqueIndex
 ```

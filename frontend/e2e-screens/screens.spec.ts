@@ -114,6 +114,19 @@ const answerOnline = async (page: Page) => {
   await page.goto(`/link/${url.split("/link/")[1]}`);
   await expect(page.getByRole("button", { name: "Send the answer" })).toBeVisible();
 };
+/** An entry of the books, posted in a year of its own so that its number is always the same. */
+const entry = async (page: Page) => {
+  const known = await rpc(page.request, "accounting.entry", "search", [[["memo", "=", "Chairs for the office"]], 0, 1]);
+  let id = known[0];
+  if (!id) {
+    const line = async (code: string, side: "debit" | "credit") => ["create", 0, { account_id: await idOf(page, "accounting.account", [["code", "=", code]]), [side]: 640 }];
+    const values = { memo: "Chairs for the office", reference: "CH-118", date: "2020-06-15", journal_id: await idOf(page, "accounting.journal", [["code", "=", "GEN"]]) };
+    [id] = await rpc(page.request, "accounting.entry", "create", [[{ ...values, line_ids: [await line("1800", "debit"), await line("1200", "credit")] }]]);
+    await rpc(page.request, "accounting.entry", "action_post", [], [id]);
+  }
+  await page.goto(`/web/journal-entries/${id}`);
+  await expect(page.getByText("1800 Office equipment")).toBeVisible();
+};
 const room = async (page: Page) => {
   const [{ id }] = (await rpc(page.request, "discuss.room", "overview")).filter((known: { name: string }) => known.name === "General");
   await page.goto(`/web/discuss/${id}`);
@@ -367,6 +380,7 @@ const SCREENS: Screen[] = [
   { name: "quotation-online", open: quotationOnline },
   { name: "purchase-compare", open: compare, mask: dates },
   { name: "purchase-online", open: answerOnline },
+  { name: "entry-form", open: entry },
   {
     name: "connections",
     open: async (page) => {
@@ -383,6 +397,7 @@ const SCREENS: Screen[] = [
   { name: "phone-quotation-online", phone: true, open: quotationOnline },
   { name: "phone-purchase-compare", phone: true, open: compare, mask: dates },
   { name: "phone-purchase-online", phone: true, open: answerOnline },
+  { name: "phone-entry-form", phone: true, open: entry },
 ];
 
 for (const theme of ["light", "dark"] as const) {

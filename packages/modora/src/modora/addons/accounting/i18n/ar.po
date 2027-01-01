@@ -1,0 +1,779 @@
+# Translations of the accounting module (ar).
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: accounting VERSION\n"
+"Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
+"Language: ar\n"
+"Plural-Forms: nplurals=6; plural=(n == 0 ? 0 : n == 1 ? 1 : n == 2 ? 2 : n % 100 >= 3 && n % 100 "
+"<= 10 ? 3 : n % 100 >= 11 && n % 100 <= 99 ? 4 : 5);\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Generated-By: Babel 2.19.0\n"
+
+#: view:accounting.account_form
+msgid "1200"
+msgstr "1200"
+
+#: field:accounting.reverse.correct
+msgid "A copy of each entry, to change and post."
+msgstr "نسخة من كل قيد لتعديلها وترحيلها."
+
+#: code:models/entry_line.py
+msgid "A line has a debit or a credit, above zero. For the opposite use the other side."
+msgstr "في السطر مبلغ مدين أو دائن أكبر من الصفر. وللعكس استخدم الجانب الآخر."
+
+#: code:models/entry.py
+msgid "A posted entry does not change. Reverse it instead."
+msgstr "القيد المُرحّل لا يتغيّر. اعكسه بدلاً من ذلك."
+
+#: code:models/entry.py
+msgid "A posted entry is not deleted. Reverse it instead."
+msgstr "القيد المُرحّل لا يُحذف. اعكسه بدلاً من ذلك."
+
+#: field:accounting.entry.line.account_id field:accounting.journal.account_id
+#: view:accounting.account_search view:accounting.entry_search
+msgid "Account"
+msgstr "الحساب"
+
+#: model:sys.menu,name:accounting.menu_accounting view:accounting.settings_form_accounting
+msgid "Accounting"
+msgstr "المحاسبة"
+
+#: model:sys.action,name:accounting.action_accounts model:sys.menu,name:accounting.menu_accounts
+msgid "Accounts"
+msgstr "الحسابات"
+
+#: field:accounting.account.active field:accounting.journal.active
+msgid "Active"
+msgstr "مفعّل"
+
+#: field:accounting.entry.activity_user_ids
+msgid "Activities of"
+msgstr "أنشطة"
+
+#: field:accounting.entry.activity_state
+msgid "Activity state"
+msgstr "حالة النشاط"
+
+#: field:accounting.entry.amount
+msgid "Amount"
+msgstr "مبلغ"
+
+#: code:models/entry.py
+msgid "An entry begins as a draft, and is posted afterwards."
+msgstr "يبدأ القيد كمسودة، ثم يُرحّل."
+
+#: code:models/entry.py
+msgid "An entry begins as a draft. Post it afterwards."
+msgstr "يبدأ القيد كمسودة. رحّله بعد ذلك."
+
+#: code:models/entry.py
+msgid "An entry is posted and reversed with its buttons."
+msgstr "يُرحّل القيد ويُعكس بأزراره."
+
+#: code:models/entry.py
+msgid "An entry is posted with a number, and with lines whose debit and credit are equal."
+msgstr "يُرحّل القيد برقم وبأسطر يتساوى مدينها ودائنها."
+
+#: code:models/entry.py
+msgid "An entry is reversed once."
+msgstr "يُعكس القيد مرة واحدة."
+
+#: code:models/entry.py
+msgid "Another entry has this number."
+msgstr "هذا الرقم لقيد آخر."
+
+#: code:models/entry.py
+msgid "Another entry has this place."
+msgstr "هذا الموضع لقيد آخر."
+
+#: field:org.company.fiscal_month field:sys.settings.fiscal_month
+msgid "April"
+msgstr "أبريل"
+
+#: view:accounting.account_search view:accounting.journal_search
+msgid "Archived"
+msgstr "مؤرشف"
+
+#: field:accounting.check.state
+msgid "As posted"
+msgstr "كما رُحّل"
+
+#: field:accounting.account.nature view:accounting.account_search
+msgid "Assets"
+msgstr "الأصول"
+
+#: field:org.company.fiscal_month field:sys.settings.fiscal_month
+msgid "August"
+msgstr "أغسطس"
+
+#: field:accounting.account.balance field:accounting.entry.line.balance
+msgid "Balance"
+msgstr "الرصيد"
+
+#: view:accounting.line_search
+msgid "Balance sheet"
+msgstr "الميزانية العمومية"
+
+#: field:accounting.journal.kind view:accounting.account_form
+msgid "Bank"
+msgstr "البنك"
+
+#: field:accounting.account.kind view:accounting.entry_dashboard
+msgid "Bank and cash"
+msgstr "البنوك والنقد"
+
+#: field:accounting.journal.code
+msgid "Begins the numbers of its entries, e.g. GEN."
+msgstr "تبدأ به أرقام قيودها، مثل GEN."
+
+#: view:accounting.reverse_form
+msgid "Booked twice"
+msgstr "سُجّل مرتين"
+
+#: field:accounting.journal.kind
+msgid "Cash"
+msgstr "النقد"
+
+#: field:accounting.check.state view:accounting.check_search
+msgid "Changed"
+msgstr "تغيّر"
+
+#: view:accounting.journal_form
+msgid "Check the entries"
+msgstr "افحص القيود"
+
+#: field:accounting.check.user_id
+msgid "Checked by"
+msgstr "فحصه"
+
+#: field:accounting.check.date
+msgid "Checked on"
+msgstr "تاريخ الفحص"
+
+#: model:sys.action,name:accounting.action_checks model:sys.menu,name:accounting.menu_checks
+msgid "Checks"
+msgstr "الفحوص"
+
+#: code:models/reverse.py
+msgid "Choose the entries to take back."
+msgstr "اختر القيود المراد عكسها."
+
+#: field:accounting.account.code field:accounting.journal.code
+msgid "Code"
+msgstr "الرمز"
+
+#: field:accounting.account.company_id field:accounting.check.company_id
+#: field:accounting.entry.company_id field:accounting.entry.line.company_id
+#: field:accounting.journal.company_id
+msgid "Company"
+msgstr "الشركة"
+
+#: model:sys.menu,name:accounting.menu_configuration
+msgid "Configuration"
+msgstr "الإعدادات والتهيئة"
+
+#: field:accounting.entry.contact_id field:accounting.entry.line.contact_id
+msgid "Contact"
+msgstr "جهة الاتصال"
+
+#: field:accounting.account.kind
+msgid "Cost of what was sold"
+msgstr "تكلفة المبيعات"
+
+#: view:accounting.entry_dashboard
+msgid "Costs of the last 12 months"
+msgstr "تكاليف آخر 12 شهرًا"
+
+#: field:accounting.entry.line.credit
+msgid "Credit"
+msgstr "دائن"
+
+#: field:accounting.account.currency_id field:accounting.entry.currency_id
+#: field:accounting.entry.line.currency_id
+msgid "Currency"
+msgstr "العملة"
+
+#: field:accounting.account.custom field:accounting.entry.custom field:accounting.entry.line.custom
+#: field:accounting.journal.custom
+msgid "Custom fields"
+msgstr "الحقول المخصصة"
+
+#: field:accounting.entry.date field:accounting.entry.line.date
+msgid "Date"
+msgstr "التاريخ"
+
+#: field:accounting.entry.line.debit
+msgid "Debit"
+msgstr "مدين"
+
+#: field:accounting.account.balance
+msgid "Debit less credit of the posted entries."
+msgstr "المدين ناقص الدائن في القيود المُرحّلة."
+
+#: field:accounting.entry.line.balance
+msgid "Debit less credit."
+msgstr "المدين ناقص الدائن."
+
+#: field:accounting.entry.difference
+msgid "Debit less credit. An entry is posted when it is zero."
+msgstr "المدين ناقص الدائن. يُرحّل القيد عندما يكون صفرًا."
+
+#: field:org.company.fiscal_month field:sys.settings.fiscal_month
+msgid "December"
+msgstr "ديسمبر"
+
+#: field:accounting.account.kind
+msgid "Depreciation"
+msgstr "الإهلاك"
+
+#: field:accounting.entry.difference
+msgid "Difference"
+msgstr "الفرق"
+
+#: view:accounting.entry_search
+msgid "Do not balance"
+msgstr "غير متوازنة"
+
+#: code:models/entry.py field:accounting.entry.line.state field:accounting.entry.state
+msgid "Draft"
+msgstr "مسودة"
+
+#: code:models/entry.py
+#, python-brace-format
+msgid "Draft: {what}"
+msgstr "مسودة: {what}"
+
+#: view:accounting.entry_dashboard view:accounting.entry_search view:accounting.line_search
+msgid "Drafts"
+msgstr "المسودات"
+
+#: view:accounting.entry_dashboard
+msgid "Drafts to post"
+msgstr "مسودات للترحيل"
+
+#: field:accounting.check.user_id
+msgid "Empty: by the schedule."
+msgstr "فارغ: حسب الجدول."
+
+#: field:accounting.check.entries field:accounting.reverse.entry_ids
+#: model:sys.action,name:accounting.action_entries
+#: model:sys.action,name:accounting.action_journal_entries model:sys.menu,name:accounting.menu_entries
+#: view:accounting.journal_form
+msgid "Entries"
+msgstr "القيود"
+
+#: view:accounting.entry_dashboard
+msgid "Entries by month"
+msgstr "القيود حسب الشهر"
+
+#: code:models/account.py
+msgid "Entries use this account: it stays with its company."
+msgstr "تستخدم قيود هذا الحساب، فيبقى مع شركته."
+
+#: field:accounting.entry.line.entry_id
+msgid "Entry"
+msgstr "القيد"
+
+#: field:accounting.account.kind field:accounting.account.nature view:accounting.account_search
+msgid "Equity"
+msgstr "حقوق الملكية"
+
+#: field:accounting.account.nature view:accounting.account_search
+msgid "Expenses"
+msgstr "المصروفات"
+
+#: field:org.company.fiscal_month field:sys.settings.fiscal_month
+msgid "February"
+msgstr "فبراير"
+
+#: field:accounting.entry.fiscal_year
+msgid "Fiscal year"
+msgstr "السنة المالية"
+
+#: field:org.company.fiscal_month field:sys.settings.fiscal_month
+msgid "Fiscal year begins in"
+msgstr "تبدأ السنة المالية في"
+
+#: field:accounting.account.kind
+msgid "Fixed assets"
+msgstr "الأصول الثابتة"
+
+#: view:accounting.journal_form
+msgid "GEN"
+msgstr "GEN"
+
+#: field:accounting.journal.kind view:accounting.journal_form
+msgid "General"
+msgstr "عام"
+
+#: field:accounting.entry.number
+msgid "Given when the entry is posted."
+msgstr "يُعطى عند ترحيل القيد."
+
+#: field:accounting.entry.hash
+msgid "Hash"
+msgstr "البصمة"
+
+#: field:accounting.account.nature view:accounting.account_search
+msgid "Income"
+msgstr "الإيرادات"
+
+#: field:org.company.fiscal_month field:sys.settings.fiscal_month
+msgid "January"
+msgstr "يناير"
+
+#: field:accounting.check.journal_id field:accounting.entry.journal_id
+#: field:accounting.entry.line.journal_id
+msgid "Journal"
+msgstr "دفتر اليومية"
+
+#: model:sys.action,name:accounting.action_journals model:sys.menu,name:accounting.menu_journals
+msgid "Journals"
+msgstr "دفاتر اليومية"
+
+#: field:org.company.fiscal_month field:sys.settings.fiscal_month
+msgid "July"
+msgstr "يوليو"
+
+#: field:org.company.fiscal_month field:sys.settings.fiscal_month
+msgid "June"
+msgstr "يونيو"
+
+#: field:accounting.account.kind field:accounting.journal.kind
+msgid "Kind"
+msgstr "النوع"
+
+#: field:accounting.check.last_number
+msgid "Last entry"
+msgstr "آخر قيد"
+
+#: field:accounting.check.last_hash field:accounting.journal.last_hash
+msgid "Last hash"
+msgstr "آخر بصمة"
+
+#: model:sys.action,name:accounting.action_contact_lines model:sys.action,name:accounting.action_lines
+#: model:sys.menu,name:accounting.menu_lines view:accounting.contact_form_accounting
+msgid "Ledger"
+msgstr "دفتر الأستاذ"
+
+#: field:accounting.account.nature view:accounting.account_search
+msgid "Liabilities"
+msgstr "الالتزامات"
+
+#: field:accounting.entry.line_ids model:sys.action,name:accounting.action_account_lines
+#: view:accounting.account_form view:accounting.entry_form
+msgid "Lines"
+msgstr "الأسطر"
+
+#: field:accounting.account.kind
+msgid "Long-term debts"
+msgstr "ديون طويلة الأجل"
+
+#: field:accounting.reverse.correct
+msgid "Make a draft to correct"
+msgstr "إنشاء مسودة للتصحيح"
+
+#: field:org.company.fiscal_month field:sys.settings.fiscal_month
+msgid "March"
+msgstr "مارس"
+
+#: field:org.company.fiscal_month field:sys.settings.fiscal_month
+msgid "May"
+msgstr "مايو"
+
+#: field:accounting.account.name field:accounting.journal.name
+msgid "Name"
+msgstr "الاسم"
+
+#: field:accounting.account.nature
+msgid "Nature"
+msgstr "الطبيعة"
+
+#: field:accounting.entry.activity_date
+msgid "Next activity"
+msgstr "النشاط التالي"
+
+#: field:org.company.fiscal_month field:sys.settings.fiscal_month
+msgid "November"
+msgstr "نوفمبر"
+
+#: field:accounting.entry.number
+msgid "Number"
+msgstr "الرقم"
+
+#: field:accounting.entry.number_in_year
+msgid "Number in year"
+msgstr "الرقم في السنة"
+
+#: view:accounting.line_search
+msgid "Number or text"
+msgstr "الرقم أو النص"
+
+#: view:accounting.entry_search
+msgid "Number, reference or text"
+msgstr "الرقم أو المرجع أو النص"
+
+#: field:org.company.fiscal_month field:sys.settings.fiscal_month
+msgid "October"
+msgstr "أكتوبر"
+
+#: field:accounting.journal.last_hash
+msgid "Of the entry posted last: it stands for all entries of the journal as they are."
+msgstr "للقيد المُرحّل أخيرًا: تمثّل جميع قيود الدفتر كما هي."
+
+#: field:accounting.entry.activity_state
+msgid "Of the next activity: late, for today or planned."
+msgstr "للنشاط التالي: متأخر أو لليوم أو مخطط له."
+
+#: field:accounting.journal.account_id
+msgid "Of this bank account or cash box."
+msgstr "لهذا الحساب البنكي أو الصندوق."
+
+#: field:accounting.entry.hash
+msgid "Of what was booked and of the entry before it in the journal."
+msgstr "لما سُجّل وللقيد الذي يسبقه في الدفتر."
+
+#: view:accounting.entry_form
+msgid "Office rent for May"
+msgstr "إيجار المكتب لشهر مايو"
+
+#: field:accounting.reverse.date
+msgid "On"
+msgstr "في"
+
+#: view:accounting.line_form
+msgid "Open the entry"
+msgstr "فتح القيد"
+
+#: field:accounting.account.kind
+msgid "Other current assets"
+msgstr "أصول متداولة أخرى"
+
+#: field:accounting.account.kind
+msgid "Other income"
+msgstr "إيرادات أخرى"
+
+#: field:accounting.account.kind
+msgid "Other short-term debts"
+msgstr "ديون قصيرة الأجل أخرى"
+
+#: field:accounting.entry.activity_state
+msgid "Overdue"
+msgstr "متأخر"
+
+#: model:sys.action,name:accounting.action_dashboard model:sys.menu,name:accounting.menu_dashboard
+msgid "Overview"
+msgstr "نظرة عامة"
+
+#: field:accounting.account.kind
+msgid "Owed by customers"
+msgstr "مستحق على العملاء"
+
+#: field:accounting.account.kind
+msgid "Owed to suppliers"
+msgstr "مستحق للموردين"
+
+#: field:accounting.entry.position
+msgid "Place in the chain"
+msgstr "الموضع في السلسلة"
+
+#: field:accounting.entry.activity_state
+msgid "Planned"
+msgstr "مخطط له"
+
+#: code:models/entry.py view:accounting.entry_form
+msgid "Post"
+msgstr "ترحيل"
+
+#: code:models/entry.py
+msgid "Post these entries? They cannot be changed afterwards."
+msgstr "هل تريد ترحيل هذه القيود؟ لا يمكن تغييرها بعد ذلك."
+
+#: view:accounting.entry_form
+msgid "Post this entry? It cannot be changed afterwards."
+msgstr "هل تريد ترحيل هذا القيد؟ لا يمكن تغييره بعد ذلك."
+
+#: field:accounting.entry.line.state field:accounting.entry.state view:accounting.entry_search
+#: view:accounting.line_search
+msgid "Posted"
+msgstr "مُرحّل"
+
+#: field:accounting.entry.posted_by
+msgid "Posted by"
+msgstr "رحّله"
+
+#: field:accounting.journal.last_position
+msgid "Posted entries"
+msgstr "القيود المُرحّلة"
+
+#: code:models/entry.py
+#, python-brace-format
+msgid ""
+"Posted entries name {record}, and they do not change. Archive it instead of merging it into "
+"another, or keep it and merge the other way round."
+msgstr ""
+"تذكر قيودٌ مُرحّلة {record}، وهي لا تتغيّر. أرشفه بدلاً من دمجه في غيره، أو أبقه وادمج في الاتجاه"
+" الآخر."
+
+#: code:models/check.py
+#, python-brace-format
+msgid "Posted entries of {journal} were changed"
+msgstr "تغيّرت قيود مُرحّلة في {journal}"
+
+#: field:accounting.entry.posted_on
+msgid "Posted on"
+msgstr "تاريخ الترحيل"
+
+#: view:accounting.entry_dashboard
+msgid "Posted this month"
+msgstr "رُحّل هذا الشهر"
+
+#: view:accounting.line_search
+msgid "Profit and loss"
+msgstr "الأرباح والخسائر"
+
+#: view:accounting.entry_form
+msgid "Proof"
+msgstr "الإثبات"
+
+#: field:accounting.journal.kind
+msgid "Purchases"
+msgstr "المشتريات"
+
+#: field:accounting.reverse.reason
+msgid "Reason"
+msgstr "السبب"
+
+#: field:accounting.entry.reference
+msgid "Reference"
+msgstr "المرجع"
+
+#: field:accounting.check.state
+msgid "Result"
+msgstr "النتيجة"
+
+#: code:models/entry.py
+#, python-brace-format
+msgid "Reversal of {entry}"
+msgstr "عكس {entry}"
+
+#: view:accounting.entry_search
+msgid "Reversals"
+msgstr "القيود العكسية"
+
+#: code:models/entry.py code:models/reverse.py model:sys.action,name:accounting.action_reverse
+#: view:accounting.entry_form view:accounting.reverse_form
+msgid "Reverse"
+msgstr "عكس"
+
+#: view:accounting.entry_search
+msgid "Reversed"
+msgstr "معكوسة"
+
+#: field:accounting.account.kind
+msgid "Running costs"
+msgstr "التكاليف التشغيلية"
+
+#: field:accounting.account.kind field:accounting.journal.kind
+msgid "Sales"
+msgstr "المبيعات"
+
+#: field:org.company.fiscal_month field:sys.settings.fiscal_month
+msgid "September"
+msgstr "سبتمبر"
+
+#: field:accounting.entry.line.sequence field:accounting.journal.sequence
+msgid "Sequence"
+msgstr "التسلسل"
+
+#: field:accounting.account.code
+msgid "Sorts the accounts, e.g. 1200."
+msgstr "يرتّب الحسابات، مثل 1200."
+
+#: field:accounting.reverse.reason
+msgid "Stands in the text of the opposite entry."
+msgstr "يظهر في نص القيد العكسي."
+
+#: field:accounting.entry.line.state field:accounting.entry.state
+msgid "Status"
+msgstr "الحالة"
+
+#: field:accounting.entry.reversed_by_ids
+msgid "Taken back by"
+msgstr "عُكس بواسطة"
+
+#: field:accounting.entry.reverses_id
+msgid "Takes back"
+msgstr "يعكس"
+
+#: field:accounting.entry.line.text
+msgid "Text"
+msgstr "النص"
+
+#: code:models/entry.py
+#, python-brace-format
+msgid "The account {account} is archived."
+msgstr "الحساب {account} مؤرشف."
+
+#: code:models/company.py
+#, python-brace-format
+msgid "The books of {company} are kept in {currency}: with posted entries its currency stays."
+msgstr "تُمسك دفاتر {company} بعملة {currency}: وبوجود قيود مُرحّلة تبقى عملتها."
+
+#: code:models/journal.py
+msgid "The code of a journal is 1 to 8 capital letters and digits."
+msgstr "رمز الدفتر من 1 إلى 8 أحرف لاتينية كبيرة وأرقام."
+
+#: code:models/journal.py
+msgid "The company has a journal with this code."
+msgstr "لدى الشركة دفتر بهذا الرمز."
+
+#: code:models/account.py
+msgid "The company has an account with this code."
+msgstr "لدى الشركة حساب بهذا الرمز."
+
+#: field:accounting.reverse.date
+msgid "The day the opposite entry is booked on."
+msgstr "اليوم الذي يُسجّل فيه القيد العكسي."
+
+#: code:models/entry.py
+#, python-brace-format
+msgid "The journal {journal} is archived."
+msgstr "الدفتر {journal} مؤرشف."
+
+#: code:models/check.py
+#, python-brace-format
+msgid "The last entries are missing: {number} were posted."
+msgstr "القيود الأخيرة مفقودة: رُحّل منها {number}."
+
+#: code:models/entry_line.py
+msgid "The lines of a posted entry do not change. Reverse the entry instead."
+msgstr "أسطر القيد المُرحّل لا تتغيّر. اعكس القيد بدلاً من ذلك."
+
+#: field:accounting.entry.reference
+msgid "The number on the paper it is about."
+msgstr "الرقم على المستند المتعلق به."
+
+#: code:models/check.py
+msgid "The result of a check stays as it is."
+msgstr "تبقى نتيجة الفحص كما هي."
+
+#: field:accounting.entry.line.what
+msgid "The text of the line, or else that of the entry."
+msgstr "نص السطر، وإلا فنص القيد."
+
+#: field:accounting.entry.activity_state
+msgid "Today"
+msgstr "اليوم"
+
+#: field:accounting.account.custom field:accounting.entry.custom field:accounting.entry.line.custom
+#: field:accounting.journal.custom
+msgid "Values of the custom fields (sys.custom_field)."
+msgstr "قيم الحقول المخصصة (sys.custom_field)."
+
+#: field:accounting.check.state
+msgid "Waits"
+msgstr "بالانتظار"
+
+#: field:accounting.check.problems
+msgid "What does not fit"
+msgstr "ما لا يتطابق"
+
+#: field:accounting.entry.line.what field:accounting.entry.memo
+msgid "What for"
+msgstr "لأجل ماذا"
+
+#: field:accounting.entry.activity_summary
+msgid "What is next"
+msgstr "ما التالي"
+
+#: field:accounting.account.note
+msgid "What it is for"
+msgstr "الغرض منه"
+
+#: field:accounting.entry.amount
+msgid "What the debits come to."
+msgstr "مجموع المدين."
+
+#: field:accounting.account.kind
+msgid "Where the account stands in the reports."
+msgstr "موضع الحساب في التقارير."
+
+#: field:accounting.entry.activity_user_ids
+msgid "Who has something to do about the record."
+msgstr "من لديه ما يفعله بشأن السجل."
+
+#: field:accounting.check.last_hash
+msgid ""
+"Write it down outside the system: as long as it is the one of this entry, nothing before it was "
+"changed."
+msgstr "دوّنها خارج النظام: ما دامت هي بصمة هذا القيد فلم يتغيّر شيء قبله."
+
+#: code:models/entry.py
+#, python-brace-format
+msgid "{account}: say whose it is, on the line or for the whole entry."
+msgstr "{account}: حدّد لمن هو، في السطر أو للقيد كله."
+
+#: code:models/entry.py
+#, python-brace-format
+msgid "{entry} does not balance: debit and credit differ by {amount}."
+msgstr "{entry} غير متوازن: الفرق بين المدين والدائن {amount}."
+
+#: code:models/entry.py
+#, python-brace-format
+msgid "{entry} has no lines."
+msgstr "لا أسطر في {entry}."
+
+#: code:models/entry.py
+#, python-brace-format
+msgid "{entry} is a draft: change or delete it."
+msgstr "{entry} مسودة: عدّلها أو احذفها."
+
+#: code:models/entry.py
+#, python-brace-format
+msgid "{entry} is of {date}: it cannot be taken back before."
+msgstr "{entry} بتاريخ {date}: لا يمكن عكسه قبل ذلك."
+
+#: code:models/entry.py
+#, python-brace-format
+msgid "{entry} is posted and does not change. Reverse it, and make a new one."
+msgstr "{entry} مُرحّل ولا يتغيّر. اعكسه وأنشئ قيدًا جديدًا."
+
+#: code:models/entry.py
+#, python-brace-format
+msgid "{entry} is reversed already, by {other}."
+msgstr "{entry} معكوس من قبل، بواسطة {other}."
+
+#: code:models/check.py
+#, python-brace-format
+msgid "{entry}: a line says another day, journal, company or status."
+msgstr "{entry}: في أحد الأسطر يوم أو دفتر أو شركة أو حالة أخرى."
+
+#: code:models/check.py
+#, python-brace-format
+msgid "{entry}: an entry before it is missing."
+msgstr "{entry}: قيد قبله مفقود."
+
+#: code:models/check.py
+#, python-brace-format
+msgid "{entry}: debit and credit are not equal."
+msgstr "{entry}: المدين والدائن غير متساويين."
+
+#: code:models/check.py
+#, python-brace-format
+msgid "{entry}: what was booked is not what was posted."
+msgstr "{entry}: ما هو مسجّل ليس ما رُحّل."
+
+#: code:models/journal.py
+#, python-brace-format
+msgid "{journal} has posted entries: its code and its company stay. Its name can change."
+msgstr "في {journal} قيود مُرحّلة: يبقى رمزه وشركته، ويمكن تغيير اسمه."
+
+#: code:models/entry.py
+#, python-brace-format
+msgid "“{field}” is filled when an entry is posted."
+msgstr "يُملأ «{field}» عند ترحيل القيد."
+

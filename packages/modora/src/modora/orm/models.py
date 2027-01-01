@@ -27,7 +27,7 @@ from modora.db.functions import (
     update_rows,
 )
 from modora.exceptions import AccessError, MissingError, UserError, ValidationError
-from modora.orm import api, custom_fields, duplicates, events
+from modora.orm import api, custom_fields, duplicates, events, guards
 from modora.orm import fields as f
 from modora.orm.client import ClientMethods
 from modora.orm.commands import normalize_commands
@@ -55,6 +55,7 @@ __all__ = [
     "AbstractModel",
     "BaseModel",
     "Constraint",
+    "Guard",
     "Index",
     "Model",
     "TransientModel",
@@ -92,6 +93,31 @@ class Constraint:
 
     def __init__(self, check: str, message: str | None = None) -> None:
         self.check = check
+        self.message = message
+
+
+class Guard:
+    """A change the database refuses, whoever makes it (:mod:`modora.orm.guards`)::
+
+        _final = models.Guard(
+            "update delete", "OLD.state = 'posted'", "A posted entry does not change."
+        )
+
+    ``operations`` are ``insert``, ``update`` and ``delete``, one or several with spaces between.
+    A row is refused when ``condition`` holds: SQL that both databases understand, over ``OLD``
+    (not for an insert) and ``NEW`` (not for a deletion), which may look at other tables in a
+    subquery. ``{changed:name,date}`` stands for "one of these columns changes". Code of the
+    ORM is refused like any other, and gets ``message`` as a :class:`ValidationError`.
+
+    Look before you write, too: a guard cannot say which record it is about, and on PostgreSQL
+    the transaction has to be rolled back.
+    """
+
+    def __init__(self, operations: str, condition: str, message: str) -> None:
+        self.operations = tuple(operations.split())
+        if not self.operations or set(self.operations) - set(guards.OPERATIONS):
+            raise TypeError(f"a guard is for {', '.join(guards.OPERATIONS)}, not {operations!r}")
+        self.condition = condition
         self.message = message
 
 

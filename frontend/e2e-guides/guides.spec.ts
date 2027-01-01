@@ -37,6 +37,10 @@ const contactList = async (page: Page) => {
   await page.goto("/web/contacts?view=list");
   await expect(page.locator("tr.md-record").first()).toBeVisible();
 };
+const lastSale = async (page: Page): Promise<string> => {
+  const [entry] = await rpc(page, "accounting.entry", "search_read", [[["journal_id.code", "=", "SAL"], ["state", "=", "posted"]], ["number"], 0, 1]);
+  return entry.number;
+};
 const offices = (page: Page) => idOf(page, "sales.order", "customer_reference", "Second floor");
 
 const PICTURES: Record<string, (page: Page) => Promise<void>> = {
@@ -128,6 +132,10 @@ const PICTURES: Record<string, (page: Page) => Promise<void>> = {
     await page.goto(`/web/approvals/${await idOf(page, "approval.request", "res_model", "purchasing.order")}`);
     await expect(page.getByRole("button", { name: "Approve" }).first()).toBeVisible();
   },
+  "entry-form-light": async (page) => {
+    await page.goto(`/web/journal-entries/${await idOf(page, "accounting.entry", "number", await lastSale(page))}`);
+    await expect(page.getByText("4000 Sales of goods")).toBeVisible();
+  },
   "deals-light": async (page) => {
     await page.goto("/web/deals?view=kanban");
     await expect(page.locator(".md-card").first()).toBeVisible();
@@ -144,6 +152,7 @@ const SIZES: Record<string, [number, number]> = {
   "arabic-light": [1600, 1260],
   "purchase-compare-light": [1440, 1200],
   "product-form-light": [1440, 1060],
+  "entry-form-light": [1440, 1160],
 };
 
 for (const [name, open] of Object.entries(PICTURES)) {

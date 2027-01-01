@@ -458,8 +458,16 @@ class ClientMethods:
     def _client_batch_actions(self) -> list[dict[str, Any]]:
         """The methods marked with ``@api.batch_action`` that lists offer the user."""
         user = self.env.user
+        from modora.tools.i18n import registry_catalog
+
+        terms: Any = registry_catalog(self.pool, self.env.context.get("lang"))
         return [
-            {"name": name, **{key: options[key] for key in ("string", "icon", "confirm")}}
+            {
+                "name": name,
+                "string": terms.get(options["string"], options["string"]),
+                "icon": options["icon"],
+                "confirm": terms.get(options["confirm"], options["confirm"]),
+            }
             for name, options in api.batch_actions(type(self)).items()
             if self._access_info(options["access"])[0]
             and (

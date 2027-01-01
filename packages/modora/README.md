@@ -7,8 +7,8 @@ access control and the database schema for you, and serves it all over HTTP (ses
 a REST API with OpenAPI) with a built-in web client.
 
 > **Status: pre-alpha.** APIs may change between minor releases. The framework, its web client and
-> the built-in apps (contacts, CRM, catalogue, sales, purchasing, approvals, calendar, team chat, the
-> assistant Ora, the studio) run on SQLite and PostgreSQL. See the [plan](https://github.com/BytesRaw/modora/blob/main/PLAN.md) for
+> the built-in apps (contacts, CRM, catalogue, sales, purchasing, approvals, accounting, calendar, team chat,
+> the assistant Ora, the studio) run on SQLite and PostgreSQL. See the [plan](https://github.com/BytesRaw/modora/blob/main/PLAN.md) for
 > what is next.
 
 ## Install

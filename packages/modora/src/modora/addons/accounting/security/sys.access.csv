@@ -1,0 +1,12 @@
+id,name,model,group_id,operations,domain
+access_account_read,Accounts: read,accounting.account,group_reader,r,"[('company_id', 'in', company_ids)]"
+access_account_manage,Accounts: manage,accounting.account,group_manager,crud,"[('company_id', 'in', company_ids)]"
+access_journal_read,Journals: read,accounting.journal,group_reader,r,"[('company_id', 'in', company_ids)]"
+access_journal_manage,Journals: manage,accounting.journal,group_manager,crud,"[('company_id', 'in', company_ids)]"
+access_entry_read,Entries: read,accounting.entry,group_reader,r,"[('company_id', 'in', company_ids)]"
+access_entry_write,Entries: write and post,accounting.entry,group_bookkeeper,cru,"[('company_id', 'in', company_ids)]"
+access_entry_delete,Drafts of entries: delete,accounting.entry,group_bookkeeper,d,"[('company_id', 'in', company_ids), ('state', '=', 'draft')]"
+access_line_read,Lines of entries: read,accounting.entry.line,group_reader,r,"[('company_id', 'in', company_ids)]"
+access_line_write,Lines of entries: write,accounting.entry.line,group_bookkeeper,crud,"[('company_id', 'in', company_ids)]"
+access_check_read,Checks of journals,accounting.check,group_reader,r,"[('company_id', 'in', company_ids)]"
+access_reverse,Reverse entries,accounting.reverse,group_bookkeeper,crud,"[('create_uid', '=', uid)]"

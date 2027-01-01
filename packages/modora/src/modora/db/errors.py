@@ -131,6 +131,8 @@ _SA_FALLBACK: tuple[tuple[type[Exception], type[DatabaseError]], ...] = (
     (sa_exc.DataError, DataError),
 )
 _SQLITE_CHECK_NAME = re.compile(r"CHECK constraint failed: (\w+)")
+GUARD = "refused by "
+"""How the message of a guard begins (:mod:`modora.orm.guards`); its name follows."""
 
 
 def translate(exc: sa_exc.DBAPIError) -> DatabaseError:
@@ -155,6 +157,8 @@ def translate(exc: sa_exc.DBAPIError) -> DatabaseError:
                 constraint = match.group(1)
             elif "FOREIGN KEY constraint failed" in message:  # RESTRICT reports a trigger error
                 cls = ForeignKeyViolation
+            elif name == "SQLITE_CONSTRAINT_TRIGGER" and message.startswith(GUARD):
+                cls, constraint = CheckViolation, message.removeprefix(GUARD)
 
     if exc.connection_invalidated:
         cls = ConnectionLost

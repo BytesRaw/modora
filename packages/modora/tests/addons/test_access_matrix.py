@@ -155,6 +155,20 @@ def test_matrix_follows_the_real_checks(registry):
 
 # ---------------------------------------------------------------- reviewed elevation
 REVIEWED: dict[str, str] = {
+    "addons/accounting/models/account.py:AccountingAccount.write": "write is checked first; sudo "
+    "sees whether entries use the account",
+    "addons/accounting/models/check.py:AccountingCheck.write": "nobody may write a check but the "
+    "server; sudo only reads whether it is finished",
+    "addons/accounting/models/company.py:Company.write": "write is checked first; sudo sees "
+    "whether the company has posted entries",
+    "addons/accounting/models/entry.py:AccountingEntry.write": "write is checked first; sudo "
+    "compares with what is there",
+    "addons/accounting/models/entry_line.py:AccountingEntryLine.unlink": "unlink is checked first; "
+    "sudo reads whether the entry is posted",
+    "addons/accounting/models/entry_line.py:AccountingEntryLine.write": "write is checked first; "
+    "sudo reads whether the entry is posted",
+    "addons/accounting/models/journal.py:AccountingJournal.write": "write is checked first; sudo "
+    "reads how many entries were posted",
     "addons/approvals/models/mixin.py:ApprovalMixin.unlink": "unlink is checked by the deletion "
     "between; what was asked about the deleted records is closed",
     "addons/approvals/models/request.py:ApprovalRequest.action_take_back": "read is checked, and "

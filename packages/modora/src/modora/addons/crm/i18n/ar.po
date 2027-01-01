@@ -61,6 +61,22 @@ msgstr "%s: اختر حقولًا من الصفقات."
 msgid "A day of the period."
 msgstr "يوم من الفترة."
 
+#: code:models/assignment.py
+msgid "A limit cannot be negative."
+msgstr "لا يمكن أن يكون الحد سالبًا."
+
+#: code:models/stage.py
+msgid "A number of days cannot be negative."
+msgstr "لا يمكن أن يكون عدد الأيام سالبًا."
+
+#: code:models/assignment.py
+msgid "A number of hours cannot be negative."
+msgstr "لا يمكن أن يكون عدد الساعات سالبًا."
+
+#: code:models/deal.py code:models/stage.py
+msgid "A probability is between 0 and 100."
+msgstr "الاحتمال بين 0 و100."
+
 #: field:crm.capture_entry.via
 msgid "API"
 msgstr "API"
@@ -175,6 +191,10 @@ msgstr "حتى تاريخ"
 #: field:crm.capture_field.asks
 msgid "Asks for"
 msgstr "يطلب"
+
+#: code:models/assignment.py
+msgid "Assign"
+msgstr "إسناد"
 
 #: field:crm.deal.assignment_rule_id
 msgid "Assigned by"
@@ -669,9 +689,10 @@ msgstr "تسجيل تواصل"
 msgid "Longer in its stage than the stage allows."
 msgstr "أطول في مرحلتها مما تسمح به المرحلة."
 
-#: field:crm.deal.close.outcome field:crm.deal.kind field:crm.label_win_rate.lost_value
-#: field:crm.pipeline.stage.kind field:crm.score_model.lost_count field:crm.win_rate.lost_value
-#: model:crm.pipeline.stage,name:crm.stage_lost view:crm.deal_form view:crm.deal_search
+#: code:models/deal.py field:crm.deal.close.outcome field:crm.deal.kind
+#: field:crm.label_win_rate.lost_value field:crm.pipeline.stage.kind field:crm.score_model.lost_count
+#: field:crm.win_rate.lost_value model:crm.pipeline.stage,name:crm.stage_lost view:crm.deal_form
+#: view:crm.deal_search
 msgid "Lost"
 msgstr "خاسرة"
 
@@ -992,6 +1013,10 @@ msgstr "يرجى وضع علامة في هذا المربع."
 #: field:crm.score_rule.points
 msgid "Points"
 msgstr "النقاط"
+
+#: code:models/score.py
+msgid "Points are between -100 and 100."
+msgstr "النقاط بين -100 و100."
 
 #: model:crm.close_reason,name:crm.reason_price_won
 msgid "Price"
@@ -1488,9 +1513,10 @@ msgstr "نسبة الفوز هذا الربع (%)"
 msgid "Window"
 msgstr "نافذة"
 
-#: field:crm.deal.close.outcome field:crm.deal.kind field:crm.label_win_rate.won_value
-#: field:crm.pipeline.stage.kind field:crm.score_model.won_count field:crm.win_rate.won_value
-#: model:crm.pipeline.stage,name:crm.stage_won view:crm.deal_form view:crm.deal_search
+#: code:models/deal.py field:crm.deal.close.outcome field:crm.deal.kind
+#: field:crm.label_win_rate.won_value field:crm.pipeline.stage.kind field:crm.score_model.won_count
+#: field:crm.win_rate.won_value model:crm.pipeline.stage,name:crm.stage_won view:crm.deal_form
+#: view:crm.deal_search
 msgid "Won"
 msgstr "رابحة"
 

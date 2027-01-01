@@ -65,6 +65,7 @@ modora = "modora.cli:main"
 
 [project.entry-points."modora.addons"]
 agenda = "modora.addons.agenda"
+accounting = "modora.addons.accounting"
 approvals = "modora.addons.approvals"
 attribution = "modora.addons.attribution"
 catalog = "modora.addons.catalog"

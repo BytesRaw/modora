@@ -169,6 +169,7 @@ class RentalOrder(models.Model):
 MODELS: list[tuple[str, str | None]] = [
     ("orm.md: class LibraryAuthor", None),
     ("orm.md: _title_author_idx", "library.index_sample"),
+    ("orm.md: _kept = models.Guard", "library.index_sample"),
     ("orm.md: subtotal = fields.Monetary", "library.purchase"),
     ("orm.md: class Supply", None),
     ("orm.md: class LibraryLoan(models.Model)", None),

@@ -33,8 +33,9 @@ from modora.db import Cursor
 from modora.db.functions import sync_id_sequence
 from modora.modules.discovery import ModuleError
 from modora.modules.loader import _SIGNAL, OFF, Loader, _bump_sequence
+from modora.orm.guards import sync_guards
 from modora.orm.registry import Registry
-from modora.orm.schema import relax_columns
+from modora.orm.schema import relax_columns, sync_schema
 from modora.tools import json as fast_json
 
 __all__ = ["FORMAT", "ArchiveError", "dump", "load", "read_manifest", "table_lines"]
@@ -168,9 +169,10 @@ def load(loader: Loader, source: str | Path) -> Registry:
         raise ArchiveError(f"database {loader.database.name!r} is not empty")
     registry = loader.build_registry(modules)
     with zipfile.ZipFile(source) as archive, registry.cursor() as cr:
-        registry.sync_schema(cr)
+        sync_schema(registry, cr, guards=False)  # rows that are final come in as they are
         if off := set(manifest.get("off", ())):
-            relax_columns(registry, loader.build_registry(set(modules) - off), cr)
+            running = loader.build_registry(set(modules) - off)
+            relax_columns(registry, running, cr, guards=False)
         _SIGNAL.create(cr.connection, checkfirst=True)
         tables = registry.metadata.tables
         foreign_keys = [fk for table in tables.values() for fk in table.foreign_key_constraints]
@@ -191,6 +193,7 @@ def load(loader: Loader, source: str | Path) -> Registry:
         for table in tables.values():
             if "id" in table.c and table.c.id.primary_key and table.c.id.autoincrement is True:
                 sync_id_sequence(cr, table)
+        sync_guards(cr, tables.values())
         _bump_sequence(cr)
         store = loader.storage.store(loader.database)
         if store is not None:

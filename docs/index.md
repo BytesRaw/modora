@@ -53,7 +53,8 @@ modora scaffold library && modora run -d demo --addons-path addons -i library
 * **Platform services in the database.** Jobs, scheduled actions, reports (PDF via Typst),
   email with templates, translations, import and export: no Redis, no message broker.
 * **Business apps to start from.** [CRM](guide/crm.md), [catalogue](guide/catalogue.md),
-  [sales](guide/sales.md), [purchasing](guide/purchasing.md), [approvals](guide/approvals.md), a calendar,
+  [sales](guide/sales.md), [purchasing](guide/purchasing.md), [approvals](guide/approvals.md),
+  [accounting](guide/accounting.md), a calendar,
   [team chat](guide/discuss.md) and the assistant [Ora](guide/ai.md): each installed by itself, joined by
   small modules, in English and Arabic, and extended like any module of yours.
 * **Changed in the browser.** [Fields, formulas, screens and dashboards](guide/shaping.md) without code.
@@ -68,7 +69,8 @@ modora scaffold library && modora run -d demo --addons-path addons -i library
   agents.
 * Building modules: the [ORM](guide/orm.md), [module](guide/modules.md) and
   [view](reference/ui.md) guides, and [what users see](guide/client.md) in the web client.
-* Selling and buying: [sales](guide/sales.md) and [purchasing](guide/purchasing.md).
+* Selling, buying and the books: [sales](guide/sales.md), [purchasing](guide/purchasing.md) and
+  [accounting](guide/accounting.md).
 * Running it: [deployment](deployment.md), or [Docker](docker.md).
 
 ```{toctree}
@@ -96,6 +98,7 @@ guide/catalogue
 guide/sales
 guide/purchasing
 guide/approvals
+guide/accounting
 guide/services
 guide/ai
 guide/testing

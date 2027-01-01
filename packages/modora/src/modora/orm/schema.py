@@ -5,6 +5,8 @@
 and check constraints, and adapts changed ones:
 
 * PostgreSQL alters columns in place (type, ``NOT NULL``, foreign keys, checks);
+* guards (:mod:`modora.orm.guards`) are lifted while rows are filled or moved, and put back at
+  the end;
 * SQLite cannot alter columns, so a table whose nullability, foreign keys or checks changed is
   rebuilt (copy into a new table, swap), with foreign key enforcement paused during the swap.
   SQLite columns are dynamically typed, so a type change alone needs no rebuild.
@@ -27,6 +29,7 @@ from sqlalchemy.schema import AddConstraint, CreateColumn, CreateIndex, DropCons
 
 from modora.db import Cursor
 from modora.db import errors as db_errors
+from modora.orm.guards import lift_guards, sync_guards
 from modora.orm.search_index import drop_search, sync_search
 from modora.tools.i18n import SOURCE_LANG
 
@@ -89,8 +92,9 @@ class _Recorder:
             self.statements.append(text)
 
 
-def sync_schema(registry: Registry, cr: Cursor) -> list[str]:
-    """Create or alter the tables of ``registry`` on ``cr``; returns the DDL that ran."""
+def sync_schema(registry: Registry, cr: Cursor, *, guards: bool = True) -> list[str]:
+    """Create or alter the tables of ``registry`` on ``cr``; returns the DDL that ran.
+    Without ``guards`` the tables take any rows, until a sync with them."""
     if cr.transaction is not None:
         cr.transaction.flush()
     connection = cr.connection
@@ -116,6 +120,8 @@ def sync_schema(registry: Registry, cr: Cursor) -> list[str]:
                 if column.info.get("per_company"):  # converts only values still plain
                     _company_column(cr, table, column, dialect.name)
         sync_search(cr, tables)
+        if guards:
+            sync_guards(cr, tables)
     if recorder.statements:
         _logger.info("schema sync ran %d DDL statements", len(recorder.statements))
     return recorder.statements
@@ -173,7 +179,7 @@ def _constant(field: Any, empty: Any) -> Any:
     return field.convert_to_column(field.convert_to_cache(given, empty, validate=False))
 
 
-def relax_columns(stored: Registry, running: Registry, cr: Cursor) -> None:
+def relax_columns(stored: Registry, running: Registry, cr: Cursor, *, guards: bool = True) -> None:
     """Let the required columns that ``running`` does not know, on tables it writes, be empty:
     those of modules that are switched off (``stored`` is the registry with them)."""
     relaxed = False
@@ -182,13 +188,14 @@ def relax_columns(stored: Registry, running: Registry, cr: Cursor) -> None:
             if column.name not in table.c and not column.nullable:
                 column.nullable = relaxed = True
     if relaxed:
-        sync_schema(stored, cr)
+        sync_schema(stored, cr, guards=guards)
 
 
 def fill_since(registry: Registry, cr: Cursor, modules: Iterable[str], since: Any) -> None:
     """Give the records of other modules made since ``since``, while ``modules`` were off, the
-    defaults of the fields these add to them."""
+    defaults of the fields these add to them. The schema sync that follows puts the guards back."""
     names = set(modules)
+    lift_guards(cr)
     for model in registry.models.values():
         if model._abstract or model._virtual or model._module in names:
             continue
@@ -427,6 +434,7 @@ def _add_column(
         )
     cr.execute(sa.text(f"ALTER TABLE {quoted} ADD COLUMN {spec}"))
     if default is not None:  # existing rows get the field's default
+        lift_guards(cr)
         cr.execute(
             sa.update(table).where(table.c[column.name].is_(None)).values({column.name: default})
         )
@@ -472,6 +480,7 @@ def _create_table_sql(
 
 def _sqlite_rebuild(cr: Cursor, table: sa.Table, inspector: Any, drop: Iterable[str] = ()) -> None:
     """Recreate ``table`` from its declaration, keeping the data of the common columns."""
+    lift_guards(cr)  # those of other tables may name this one, which is away for a moment
     connection = cr.connection
     dropped = set(drop)
     current = {column["name"] for column in inspector.get_columns(table.name)}
@@ -572,8 +581,9 @@ def drop_columns(cr: Cursor, table_name: str, columns: Iterable[str]) -> list[st
             cr.execute(sa.text(statement))
             statements.append(statement)
         return statements
-    # its triggers may name the columns; the next `sync_search` makes it again
+    # triggers may name the columns; the next `sync_search` and `sync_guards` make them again
     drop_search(cr, table_name)
+    lift_guards(cr)
     referenced = {fk["constrained_columns"][0] for fk in inspector.get_foreign_keys(table_name)}
     # SQLite cannot drop a column a CHECK constraint uses either
     for check in inspector.get_check_constraints(table_name):
@@ -608,22 +618,12 @@ def _company_column(cr: Cursor, table: sa.Table, column: sa.Column[Any], dialect
             f"ALTER TABLE {quoted} ALTER COLUMN {name} TYPE jsonb USING "
             f"CASE WHEN {name} IS NULL THEN NULL ELSE jsonb_build_object('{key}', {name}) END"
         )
+        lift_guards(cr)
         _try(cr, sa.text(statement))
         return
     values = sa.table(table.name, sa.column(column.name))
     value = values.c[column.name]
-    _try(
-        cr,
-        sa.update(values)
-        .where(
-            value.is_not(None),
-            sa.or_(
-                sa.func.json_valid(sa.cast(value, sa.Text())) == 0,
-                sa.func.json_type(sa.cast(value, sa.Text())) != "object",
-            ),
-        )
-        .values({column.name: sa.func.json_object(key, value)}),
-    )
+    _convert(cr, value, sa.cast(value, sa.Text()), key)
 
 
 def _translate_column(cr: Cursor, table: sa.Table, column: sa.Column[Any], dialect: str) -> None:
@@ -636,16 +636,23 @@ def _translate_column(cr: Cursor, table: sa.Table, column: sa.Column[Any], diale
             f"ALTER TABLE {quoted} ALTER COLUMN {name} TYPE jsonb USING "
             f"CASE WHEN {name} IS NULL THEN NULL ELSE jsonb_build_object('en_US', {name}) END"
         )
+        lift_guards(cr)
         _try(cr, sa.text(statement))
         return
     texts = sa.table(table.name, sa.column(column.name, sa.Text()))
     value = texts.c[column.name]
-    _try(
-        cr,
-        sa.update(texts)
-        .where(
-            value.is_not(None),
-            sa.or_(sa.func.json_valid(value) == 0, sa.func.json_type(value) != "object"),
-        )
-        .values({column.name: sa.func.json_object("en_US", value)}),
+    _convert(cr, value, value, "en_US")
+
+
+def _convert(cr: Cursor, column: Any, text: Any, key: str) -> None:
+    """Turn the values of ``column`` (``text``: as texts) that are not objects yet into
+    ``{key: value}`` (SQLite). Every sync looks for some, and mostly nothing is written."""
+    left = sa.and_(
+        column.is_not(None),
+        sa.or_(sa.func.json_valid(text) == 0, sa.func.json_type(text) != "object"),
     )
+    if cr.execute(sa.select(sa.literal(1)).where(left).limit(1)).first() is None:
+        return
+    lift_guards(cr)
+    values = {column.name: sa.func.json_object(key, column)}
+    _try(cr, sa.update(column.table).where(left).values(values))

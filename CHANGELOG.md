@@ -6,6 +6,20 @@ public APIs and a patch version (0.x.y) only fixes bugs.
 
 ## [Unreleased]
 
+### Added
+- **Accounting** (P31.1), a new app: accounts, journals and entries. A posted entry has a number without gaps
+  (`GEN/2027/00001`) and is never changed or deleted, only reversed: the app refuses it over every way in,
+  and the database refuses it too, as it refuses an entry that does not balance. A chain of hashes shows
+  changes made around both; it is checked every week and with a button. The guide
+  *Accounting* tells more.
+- **Guards** (P31.1): `models.Guard("update", "OLD.state = 'closed' AND {changed:amount}", "…")` has the
+  database refuse a change by what a row was before, on PostgreSQL and SQLite.
+
+### Fixed
+- The actions for selected records in lists (*Cancel orders*, *Mark as sent* …), the questions they ask,
+  and the messages of some constraints were always in English. `modora i18n export` and `check` find them
+  now, in your modules too, and the Arabic ones are there.
+
 ## [0.4.0] - 2027-01-01
 
 Sell and buy: a catalogue with prices and taxes, quotations that customers sign online, purchasing that
