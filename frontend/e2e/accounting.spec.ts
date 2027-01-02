@@ -105,15 +105,16 @@ for (const phone of [false, true]) {
   test(`a payment settles an invoice, and it can be undone${phone ? ", on a phone" : ""}`, async ({ page }) => {
     if (phone) await page.setViewportSize({ width: 390, height: 844 });
     await login(page, "demo");
-    const name = `Settled ${phone ? "on a phone" : "at a desk"} ${Date.now()}`;
-    const [contact] = await rpc(page.request, "contact.contact", "create", [[{ name }]]);
-    await posted(page, "Advice", "1400", "4100", 200, contact);
-    await posted(page, "Money for it", "1200", "1400", 150, contact);
+    const mark = `Advice ${phone ? "on a phone" : "at a desk"} ${Date.now()}`;
+    // a contact that is there: one with posted entries stays, and other tests count them
+    const contact = await one(page, "contact.contact", "name", "Bluefin Logistics");
+    await posted(page, mark, "1400", "4100", 200, contact);
+    await posted(page, `${mark}, paid`, "1200", "1400", 150, contact);
 
     await page.goto("/web/open-items");
-    await page.getByRole("searchbox").or(page.getByPlaceholder("Search…")).first().fill(name);
+    await page.getByRole("searchbox").or(page.getByPlaceholder("Search…")).first().fill(mark);
     await page.keyboard.press("Enter");
-    const rows = page.getByRole("row").filter({ hasText: name });
+    const rows = page.getByRole("row").filter({ hasText: mark });
     await expect(rows).toHaveCount(2);
     if (phone) {
       expect(await fits(page)).toBe(true);
