@@ -28,15 +28,23 @@ WriteAddon = Callable[..., Path]
 @pytest.fixture(autouse=True)
 def isolate_addons() -> Iterator[None]:
     path = list(modora.addons.__path__)
-    before = set(sys.modules)
+    before = {name: module for name, module in sys.modules.items()
+              if name.startswith("modora.addons.")}  # fmt: skip
     yield
     modora.addons.__path__[:] = path  # type: ignore[index]
-    new = {
+    changed = {
         name.split(".")[2]
-        for name in set(sys.modules) - before
-        if name.startswith("modora.addons.") and name.split(".")[2] != "base"
-    }
-    forget_addons(sorted(new))
+        for name, module in sys.modules.items()
+        if name.startswith("modora.addons.") and before.get(name) is not module
+    } - {"base"}
+    forget_addons(sorted(changed))
+    # an addon of a test may have the name of a built-in one, which others have loaded
+    for name, module in before.items():
+        if name.split(".")[2] in changed:
+            sys.modules[name] = module
+            parent, _, child = name.rpartition(".")
+            if parent in sys.modules:
+                setattr(sys.modules[parent], child, module)
 
 
 @pytest.fixture

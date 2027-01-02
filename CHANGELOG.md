@@ -8,10 +8,13 @@ public APIs and a patch version (0.x.y) only fixes bugs.
 
 ## [0.4.1] - 2027-01-02
 
-Three bugs of 0.4.0. Nothing to do after installing it: restart the servers. If `modora module upgrade`
+Four bugs of 0.4.0. Nothing to do after installing it: restart the servers. If `modora module upgrade`
 failed before, run it again.
 
 ### Fixed
+- Removing a line, for example from a quotation or an order, could leave the old total on the order: what
+  depends on deleted records was computed before they were gone. A total that is wrong already is corrected
+  by the next change of a line.
 - Once a connection had been switched off and on again, the next switch, installation or
   `modora module upgrade` failed (`'bool' object has no attribute 'items'`). Databases where this happened
   work again with this version.

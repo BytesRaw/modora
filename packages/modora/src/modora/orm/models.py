@@ -1842,7 +1842,9 @@ class BaseModel(ClientMethods):
             events.record_change(self)
         transaction = env.transaction
         fields = self._fields
-        # dependents of these records must be recomputed; o2m caches of parents fixed
+        env.flush_all()
+        # dependents of these records must be recomputed, once the records are gone: nothing
+        # between here and the deletion may flush; o2m caches of parents fixed
         self._modified([name for name, field in fields.items() if field.column or field.compute])
         for field in fields.values():
             if field.type == "many2one" and field.store and self.pool.inverse_one2many.get(field):
@@ -1857,7 +1859,6 @@ class BaseModel(ClientMethods):
             pending = transaction.tocompute.get(field)
             if pending:
                 pending.difference_update(ids)
-        env.flush_all()
         table = self._sa_table
         with self._sql_errors():
             for chunk in itertools.batched(self._ids, 10_000, strict=False):
@@ -1870,13 +1871,12 @@ class BaseModel(ClientMethods):
         # references to the deleted records: drop stale cached values
         for field in self.pool.fields_referencing.get(self._name, ()):
             transaction.invalidate([field])
-            if field.type == "many2one" and field.ondelete == "cascade":
-                dependent = env[field.model_name]
-                for other in dependent._fields.values():
-                    pending = transaction.tocompute.get(other)
-                    if pending:
-                        alive = set(dependent.browse(pending).exists()._ids)
-                        pending.intersection_update(alive)
+        for name in self._cascading():  # what the database deleted with them is not computed
+            dependent = env[name]
+            for other in dependent._fields.values():
+                pending = transaction.tocompute.get(other)
+                if pending:
+                    pending.intersection_update(dependent.browse(pending).exists()._ids)
         # values of Binary(attachment=True) fields go with their records
         stored_in_attachments = [
             name for name, field in fields.items() if getattr(field, "attachment", False)
@@ -1887,6 +1887,20 @@ class BaseModel(ClientMethods):
                  ("res_id", "in", list(ids))]
             ).unlink()  # fmt: skip
         return True
+
+    def _cascading(self) -> list[str]:
+        """The models whose records the database deletes with records of this one, and with
+        those in turn."""
+        found: list[str] = []
+        todo = [self._name]
+        while todo:
+            fields = self.pool.fields_referencing.get(todo.pop(), ())
+            models = {field.model_name for field in fields
+                      if field.type == "many2one" and field.store and field.ondelete == "cascade"}  # fmt: skip
+            new = sorted(models.difference(found))
+            found += new
+            todo += new
+        return found
 
     # ================================================================ read
     def _readable_fields(self) -> list[str]:
