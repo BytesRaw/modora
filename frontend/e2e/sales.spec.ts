@@ -163,8 +163,10 @@ test("the connection with the CRM is switched off and on in Settings", async ({ 
   await expect(card).toContainText("A deal makes quotations");
   await card.getByRole("button", { name: "Switch off" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Switch off" }).click();
-  await expect.poll(joined, { timeout: 30_000 }).toBe(false);
-  await page.goto("/web/connections");
+  // the page loads itself again once it is done
+  await expect(card.getByRole("button", { name: "Switch on" })).toBeVisible({ timeout: 30_000 });
+  expect(await joined()).toBe(false);
   await card.getByRole("button", { name: "Switch on" }).click();
-  await expect.poll(joined, { timeout: 30_000 }).toBe(true);
+  await expect(card.getByRole("button", { name: "Switch off" })).toBeVisible({ timeout: 30_000 });
+  expect(await joined()).toBe(true);
 });

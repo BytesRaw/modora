@@ -4,7 +4,10 @@ without losing what they made."""
 
 from __future__ import annotations
 
+import threading
+
 import pytest
+import sqlalchemy as sa
 
 from modora.modules import Loader, ModuleError
 from modora.modules.archive import dump, load
@@ -238,3 +241,41 @@ def test_the_page_offers_what_is_possible(loader):
         env["sys.module"].search([("name", "=", "join")]).action_switch_off()
         env.cr.commit()
     assert loader.installed()["join"].off
+
+
+@pytest.mark.sqlite_only
+def test_switching_waits_for_who_writes_meanwhile(loader, monkeypatch):
+    """Somebody else's write between what switching reads and what it writes does not end it."""
+    loader.install(["join"])
+    read = Loader.installed
+    others = []
+
+    def installed(self, cr=None):
+        rows = read(self, cr)
+        if cr is not None and not others:
+            others.append(threading.Thread(target=write))
+            others[0].start()
+            others[0].join(1)  # done by then, or waiting for its turn
+        return rows
+
+    def write():
+        with loader.database.cursor(immediate=True) as cr:
+            cr.execute(sa.text("UPDATE sys_module SET summary = 'Busy' WHERE name = 'left'"))
+
+    monkeypatch.setattr(Loader, "installed", installed)
+    for switch in (loader.switch_off, loader.install, loader.upgrade, loader.uninstall):
+        others.clear()
+        switch(["join"])
+        others[0].join()
+
+
+def test_switched_off_and_on_more_than_once(loader):
+    loader.install(["join"])
+    for _ in range(2):
+        loader.switch_off(["join"])
+        with loader.install(["join"]).environment() as env:
+            assert shown(env) == (True, True, True)
+            assert not env["sys.module"].search([("aside", "!=", False)])
+            env["sys.module"].search([("name", "=", "join")]).aside = False  # as 0.4.0 left it
+            env.cr.commit()
+    loader.upgrade(["join"])

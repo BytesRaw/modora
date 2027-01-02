@@ -6,6 +6,20 @@ public APIs and a patch version (0.x.y) only fixes bugs.
 
 ## [Unreleased]
 
+## [0.4.1] - 2027-01-02
+
+Three bugs of 0.4.0. Nothing to do after installing it: restart the servers. If `modora module upgrade`
+failed before, run it again.
+
+### Fixed
+- Once a connection had been switched off and on again, the next switch, installation or
+  `modora module upgrade` failed (`'bool' object has no attribute 'items'`). Databases where this happened
+  work again with this version.
+- On SQLite, switching a connection, and installing, upgrading or uninstalling a module, failed when
+  somebody saved something at the same moment. It waits for them now.
+- The bell missed what arrived in the moment between opening a page and its live connection, until the
+  next news or a reload.
+
 ## [0.4.0] - 2027-01-01
 
 Sell and buy: a catalogue with prices and taxes, quotations that customers sign online, purchasing that
@@ -1013,7 +1027,8 @@ First public release: the framework and its built-in addons in one package.
   `config`.
 - **Databases:** PostgreSQL in production, SQLite for development and tests.
 
-[Unreleased]: https://github.com/BytesRaw/modora/compare/v0.4.0...main
+[Unreleased]: https://github.com/BytesRaw/modora/compare/v0.4.1...main
+[0.4.1]: https://github.com/BytesRaw/modora/releases/tag/v0.4.1
 [0.4.0]: https://github.com/BytesRaw/modora/releases/tag/v0.4.0
 [0.3.0]: https://github.com/BytesRaw/modora/releases/tag/v0.3.0
 [0.2.0]: https://github.com/BytesRaw/modora/releases/tag/v0.2.0

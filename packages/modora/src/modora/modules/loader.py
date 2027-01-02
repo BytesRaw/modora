@@ -325,7 +325,7 @@ class Loader:
         """Install modules (and their dependencies), and switch on those that are off; returns
         the new registry."""
         demo = self.with_demo if with_demo is None else with_demo
-        with self.database.cursor() as cr:
+        with self.database.cursor(immediate=True) as cr:  # it reads, then writes
             rows = self.installed(cr)
             for name in names:
                 if name not in self.addons:
@@ -348,7 +348,7 @@ class Loader:
     def switch_off(self, names: Sequence[str]) -> Registry:
         """Switch connections off: nothing they do happens any more, and all they made stays.
         :meth:`install` switches them on again."""
-        with self.database.cursor() as cr:
+        with self.database.cursor(immediate=True) as cr:  # it reads, then writes
             rows = self.installed(cr)
             for name in names:
                 if name not in rows:
@@ -378,7 +378,7 @@ class Loader:
         """Upgrade installed modules (all when ``names`` is None): migrations, schema, data.
         The modules that depend on them are upgraded too: they may change the same records,
         and what they say comes last."""
-        with self.database.cursor() as cr:
+        with self.database.cursor(immediate=True) as cr:  # it reads, then writes
             rows = self.installed(cr)
             targets, final, new = self._upgrade_set(rows, names)
             registry = self._apply(
@@ -435,7 +435,7 @@ class Loader:
 
     def uninstall(self, names: Sequence[str]) -> Registry:
         """Uninstall modules and every installed module depending on them."""
-        with self.database.cursor() as cr:
+        with self.database.cursor(immediate=True) as cr:  # it reads, then writes
             rows = self.installed(cr)
             for name in names:
                 if name not in rows:
@@ -588,9 +588,10 @@ class Loader:
     def _take_back(env: Environment) -> None:
         """Make active again what was put aside, for an operation on all installed modules."""
         for module in env["sys.module"].search([("aside", "!=", False)]):
-            for model, ids in module.aside.items():
+            # 0.4.0 left the JSON value ``false`` behind, which is not an empty field
+            for model, ids in (module.aside or {}).items():
                 env[model].browse(ids).exists().write({"active": True})
-            module.aside = False
+            module.aside = None
         env.flush_all()
 
     @staticmethod

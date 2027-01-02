@@ -85,6 +85,34 @@ test("a mention reaches the user's inbox live", async ({ browser }) => {
   await expect(demo.getByRole("button", { name: "Following" })).toBeVisible();
 });
 
+test("what comes while the page connects is there too", async ({ browser }) => {
+  const admin = await (await browser.newContext()).newPage();
+  await login(admin, "admin", "admin");
+  const [[demoId]] = await rpc(admin.request, "auth.user", "name_search", ["Demo User"]);
+
+  const demo = await (await browser.newContext()).newPage();
+  await login(demo, "demo", "demo");
+  let connect = () => {};
+  const told = new Promise<void>((resolve) => (connect = resolve));
+  await demo.routeWebSocket(/\/websocket/, (page) => {
+    const server = page.connectToServer();
+    page.onMessage(async (frame) => {
+      await told; // the server hears late which channels the page follows
+      server.send(frame);
+    });
+  });
+  await demo.goto("/web");
+  await demo.getByRole("button", { name: /^Inbox/ }).click();
+  const panel = demo.getByRole("dialog", { name: "Notifications" });
+  await expect(panel.locator(".md-inbox-item").first()).toBeVisible(); // loaded
+  const summary = `Look at this ${Date.now().toString(36)}`;
+  await rpc(admin.request, "mail.activity", "create", [{ res_model: "contact.contact", res_id: 1, user_id: demoId, summary }]);
+  await demo.waitForTimeout(1_500); // longer than the bus needs to read it
+  await expect(panel.locator(".md-inbox-item", { hasText: summary })).toHaveCount(0);
+  connect();
+  await expect(panel.locator(".md-inbox-item", { hasText: summary })).toBeVisible();
+});
+
 test("an email route is set up in Settings", async ({ page }) => {
   await login(page, "admin", "admin");
   await page.goto("/web/email-routes/new");
