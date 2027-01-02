@@ -19,6 +19,13 @@ public APIs and a patch version (0.x.y) only fixes bugs.
 - The actions for selected records in lists (*Cancel orders*, *Mark as sent* …), the questions they ask,
   and the messages of some constraints were always in English. `modora i18n export` and `check` find them
   now, in your modules too, and the Arabic ones are there.
+- Once a connection had been switched off and on again, the next switch, installation or
+  `modora module upgrade` failed (`'bool' object has no attribute 'items'`). Databases where this happened
+  work again with this version.
+- On SQLite, switching a connection, and installing, upgrading or uninstalling a module, failed when
+  somebody saved something at the same moment. It waits for them now.
+- The bell missed what arrived in the moment between opening a page and its live connection, until the
+  next news or a reload.
 
 ## [0.4.0] - 2027-01-01
 

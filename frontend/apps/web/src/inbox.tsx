@@ -137,6 +137,17 @@ export function useInbox(enabled = true) {
     [client, session.uid],
   );
 
+  // what came after the first load and before the server followed the channel was told to nobody
+  useEffect(() => {
+    if (!enabled) return;
+    return bus.whenFollowing(`user:${session.uid}`, async () => {
+      const again = () => Promise.all([KEY, ACTIVITIES].map((queryKey) => client.invalidateQueries({ queryKey })));
+      // a load under way may have read before: this waits for it, and the next one reads anew
+      if (client.isFetching({ queryKey: KEY })) await again();
+      await again();
+    });
+  }, [client, enabled, session.uid]);
+
   const go = (url: string | null) => {
     if (url?.startsWith("/web/")) navigate(routeOf(url));
   };

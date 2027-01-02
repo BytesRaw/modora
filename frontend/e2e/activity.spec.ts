@@ -23,8 +23,8 @@ async function rpc(page: Page, model: string, method: string, args: unknown[] = 
   return response.json();
 }
 
-/** Today for the server: date fields go by UTC. */
-const today = () => new Date().toISOString().slice(0, 10);
+/** Today where the user is, as the server counts it (the page tells it the time zone). */
+const today = () => new Date().toLocaleDateString("sv");
 
 test("an activity due today counts in the bell and is done from the activity view", async ({ page }) => {
   await login(page);
