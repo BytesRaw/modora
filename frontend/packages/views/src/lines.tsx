@@ -338,7 +338,7 @@ export function LinesField(props: FieldProps) {
     const node = { ...textNode, attrs: { ...textNode.attrs, ...(texts.headings?.includes(kind) ? { widget: "char" } : {}), placeholder: labels[kind] ?? kind } };
     return { heading: texts.headings?.includes(kind) ?? false, content: <LineCell node={node} row={row} lines={lines} field={props} editable={editable} /> };
   };
-  const allColumns = fieldNodes(view).filter((one) => lines.fields[one.attrs.name] && one.attrs.widget !== "handle" && !evalFlag(one.attrs.column_invisible, record.scope));
+  const allColumns = fieldNodes(view).filter((one) => lines.fields[one.attrs.name] && one.attrs.widget !== "handle" && !evalFlag(one.attrs.column_invisible, { ...record.scope, parent: record.scope.values ?? {} }));
   // a list that names optional columns lets everybody choose theirs
   const choosable = view.tag === "list" && allColumns.some((column) => column.attrs.optional);
   const columns = choosable ? chosenColumns(allColumns, choice) : allColumns;

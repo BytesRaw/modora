@@ -12,6 +12,12 @@ public APIs and a patch version (0.x.y) only fixes bugs.
   and the database refuses it too, as it refuses an entry that does not balance. A chain of hashes shows
   changes made around both; it is checked every week and with a button. The guide
   *Accounting* tells more.
+- **Other currencies and open items** in Accounting (P31.2): lines in any currency at the rate of their day,
+  payments that settle invoices in full or in part, also in another currency than the invoice, and the gain
+  or loss of the exchange booked by itself, when something is paid and at the end of a period.
+- **Projects, departments and cost centres** (P31.2): dimensions of your own on any line, shared out in
+  percent to the last cent, needed where you say so, with a report. `amounts.convert()` converts by two
+  rates exactly.
 - **Guards** (P31.1): `models.Guard("update", "OLD.state = 'closed' AND {changed:amount}", "…")` has the
   database refuse a change by what a row was before, on PostgreSQL and SQLite.
 
@@ -19,6 +25,18 @@ public APIs and a patch version (0.x.y) only fixes bugs.
 - The actions for selected records in lists (*Cancel orders*, *Mark as sent* …), the questions they ask,
   and the messages of some constraints were always in English. `modora i18n export` and `check` find them
   now, in your modules too, and the Arabic ones are there.
+- `column_invisible` of a list of lines may ask the form it is in (`not parent.uses_currencies`): the server
+  took it, and the browser always hid the column.
+
+## [0.4.1] - 2027-01-02
+
+Four bugs of 0.4.0. Nothing to do after installing it: restart the servers. If `modora module upgrade`
+failed before, run it again.
+
+### Fixed
+- Removing a line, for example from a quotation or an order, could leave the old total on the order: what
+  depends on deleted records was computed before they were gone. A total that is wrong already is corrected
+  by the next change of a line.
 - Once a connection had been switched off and on again, the next switch, installation or
   `modora module upgrade` failed (`'bool' object has no attribute 'items'`). Databases where this happened
   work again with this version.
@@ -1034,7 +1052,8 @@ First public release: the framework and its built-in addons in one package.
   `config`.
 - **Databases:** PostgreSQL in production, SQLite for development and tests.
 
-[Unreleased]: https://github.com/BytesRaw/modora/compare/v0.4.0...main
+[Unreleased]: https://github.com/BytesRaw/modora/compare/v0.4.1...main
+[0.4.1]: https://github.com/BytesRaw/modora/releases/tag/v0.4.1
 [0.4.0]: https://github.com/BytesRaw/modora/releases/tag/v0.4.0
 [0.3.0]: https://github.com/BytesRaw/modora/releases/tag/v0.3.0
 [0.2.0]: https://github.com/BytesRaw/modora/releases/tag/v0.2.0

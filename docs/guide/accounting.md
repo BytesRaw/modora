@@ -17,7 +17,7 @@ modora module install accounting -d postgresql://…/mycompany
 | Accounting / Manager | also change accounts and journals, and check the entries |
 
 Set them in **Settings > Users**. Everybody sees the books of the companies they may use, and nobody else sees any.
-**Settings > Accounting** holds the month the fiscal year begins in.
+**Settings > Accounting** holds the month the fiscal year begins in, and where exchange differences are booked.
 
 ## Begin
 
@@ -47,6 +47,56 @@ correct* you also get a copy to change and post. Each entry is reversed once, an
 
 You can still write in the discussion of a posted entry, attach files, and rename accounts and journals.
 
+## What is open, and what is settled
+
+What customers owe, and what you owe suppliers, stays *open* until something settles it. **Open items** lists it, and
+the overview adds it up by contact. An account says itself whether its lines are followed like this (*Lines are
+settled*): on for customers and suppliers, and useful for an account where money is under way.
+
+To settle an invoice, select it and its payment in *Open items* and choose **Actions > Settle**. You see first what
+happens: how much of each line is settled and what stays open. The oldest invoice is paid first, so one payment can
+settle several invoices, and several payments one.
+
+**Settled** lists what was settled. Open one to see its parts, or **Undo** it: the lines are open again. An entry with
+settled lines can be reversed after that. Reversing an entry settles it with its opposite.
+
+## Other currencies
+
+Activate the currencies and enter their rates in **Settings > Currencies**. Lines then have two more columns: the
+amount *in that currency* (above zero for a debit, below for a credit) and the currency. Debit and credit follow at
+the rate of the day, and you can correct them, for example to what the bank took. A day without a rate is refused,
+never guessed.
+
+Rates change between an invoice and its payment. When you settle the two, Modora books the difference to *Exchange
+gains* or *Exchange losses* by itself. Choose these accounts once in **Settings > Accounting**. It also works when an
+invoice in one currency is paid in another:
+
+| | In dollars | In the books (euros) |
+|---|---:|---:|
+| Invoice in May, 1 € = 1.25 $ | 1,000.00 | 800.00 |
+| Payment in June in euros, 1 € = 1.20 $ | | -833.33 |
+| Exchange gain, booked by *Settle* | | 33.33 |
+| **Open** | **0.00** | **0.00** |
+
+If the bank used another rate than yours, a little is left over. Choose *Is an exchange difference* in the dialog, and
+it is booked as one too.
+
+**Value other currencies** is for the end of a month or year: it values what is open, and your bank accounts in other
+currencies, at the rate of that day. It shows the differences first, then books them on that day and takes them back
+on the next. Running it twice books nothing twice.
+
+## Projects, departments, cost centres
+
+Create a *dimension* in **Configuration > Dimensions**, such as *Project*, with its values. Entries then have a column
+for them. Several values of one dimension share a line equally; open the line to enter other percentages. The parts
+always add up to the line, to the last cent.
+
+A dimension can be *needed* on lines of income and costs, so nobody forgets it. **By project** shows the amounts of
+each value by account.
+
+Who a cost belongs to may be corrected on a posted line: it changes nothing of what was booked. Each change is
+recorded.
+
 ## Is everything as it was posted?
 
 Three things keep entries as they are:
@@ -66,9 +116,9 @@ finds that entry with that hash, nothing before it was changed.
 
 *Ledger* lists the lines of all entries. Filter it by account, contact or period, turn it into a table, or export it.
 An account and a contact have a button to their own lines. *Overview* shows drafts, the balances of bank and cash,
-entries by month and the largest costs.
+what customers owe and suppliers wait for, entries by month and the largest costs.
 
-Ora can look up balances and prepare drafts. Posting and reversing stay in your hands.
+Ora can look up balances and what is open, and prepare drafts. Posting, reversing and settling stay in your hands.
 
 ## Building on it
 
@@ -119,6 +169,9 @@ class Takings(models.Model):
             )),
         )
 ```
+
+When the module knows what a payment is for, `entries._settle_with(payments)` lets their open lines settle each
+other, account by account and contact by contact.
 
 `_post()` takes many entries in a constant number of statements. To do something whenever an entry is posted, extend
 `_posted()` of `accounting.entry`: it runs in the same transaction, with the entries just posted. To protect rows of

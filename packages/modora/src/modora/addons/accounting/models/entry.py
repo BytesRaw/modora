@@ -21,6 +21,8 @@ from modora.orm import Command, api, fields, models
 from modora.tools import amounts
 
 from . import chain
+from .account import OWED
+from .rates import Rates
 
 STATES = [("draft", "Draft"), ("posted", "Posted")]
 BY_POSTING = (
@@ -30,7 +32,6 @@ BY_POSTING = (
 """What only posting and reversing write."""
 SEALED = tuple(name for name in chain.ENTRY if name not in BY_POSTING)
 """What people write in a draft, and nobody afterwards."""
-OWED = ("receivable", "payable")
 _ALL = ",".join(("state", "hash", *chain.ENTRY))
 
 
@@ -88,6 +89,12 @@ class AccountingEntry(models.Model):
     reversed_by_ids = fields.One2many("accounting.entry", "reverses_id", string="Taken back by",
                                       readonly=True, copy=False)  # fmt: skip
 
+    match_ids = fields.One2many("accounting.match", "entry_id", string="Difference of",
+                                readonly=True, copy=False)  # fmt: skip
+    match_count = fields.Integer(compute="_compute_match_count")
+    uses_currencies = fields.Boolean(compute="_compute_uses")
+    uses_dimensions = fields.Boolean(compute="_compute_uses")
+
     _number_unique = models.UniqueIndex("company_id", "number",
                                         message="Another entry has this number.")  # fmt: skip
     _year_unique = models.UniqueIndex("journal_id", "fiscal_year", "number_in_year",
@@ -133,6 +140,23 @@ class AccountingEntry(models.Model):
             entry.difference = amounts.add(
                 [*debits, *(-x for x in entry.line_ids.mapped("credit"))]
             )
+
+    @api.depends("match_ids", "line_ids.part_ids.match_id")
+    def _compute_match_count(self) -> None:
+        for entry in self:
+            entry.match_count = len(entry.match_ids | entry.line_ids.mapped("part_ids.match_id"))
+
+    @api.depends("company_id", "line_ids.foreign_currency_id")
+    def _compute_uses(self) -> None:
+        """Which columns the lines have: those of what the company works with."""
+        several = self.env.user.has_group("locale.group_multi_currency")
+        dimensions = self.env["accounting.dimension"].sudo().search(
+            [("company_id", "in", self.mapped("company_id").ids)]
+        )  # fmt: skip
+        sharing = set(dimensions.mapped("company_id").ids)
+        for entry in self:
+            entry.uses_currencies = several or bool(entry.line_ids.mapped("foreign_currency_id"))
+            entry.uses_dimensions = entry.company_id.id in sharing
 
     @api.depends("number", "reference", "memo")
     def _compute_display_name(self) -> None:
@@ -192,6 +216,16 @@ class AccountingEntry(models.Model):
         if self.journal_id.company_id != self.company_id:
             self.journal_id = self.with_company(self.company_id)._default_journal()
 
+    @api.onchange("date")
+    def _onchange_date(self) -> None:
+        """Lines in another currency follow the rate of the new day."""
+        foreign = self.line_ids.filtered(lambda x: x.foreign_currency_id and x.foreign_amount)
+        if self.date and foreign:
+            company = self.company_id or self.env.company
+            rates = Rates(company, foreign.mapped("foreign_currency_id").ids, self.date)
+            for line in foreign:
+                line._at_rate(company, self.date, rates)
+
     # ------------------------------------------------------------ posting
     @api.batch_action("Post", icon="check", sequence=1,
                       confirm="Post these entries? They cannot be changed afterwards.")  # fmt: skip
@@ -203,13 +237,16 @@ class AccountingEntry(models.Model):
         return True
 
     @api.private
-    def _post(self) -> None:
+    def _post(self, by_itself: bool = False) -> None:
         """Post these drafts, by date, in a constant number of statements. Who calls it has
-        checked that the user may."""
+        checked that the user may. ``by_itself``: nobody typed them, so nobody is asked for a
+        project or department."""
         entries = self.sudo().sorted(lambda entry: (entry.date, entry.id))
         if not entries:
             return
         entries._check_complete()
+        if not by_itself:
+            entries.mapped("line_ids")._check_shares()
         whose = entries.mapped("line_ids").filtered(
             lambda line: not line.contact_id and line.entry_id.contact_id
         )  # the lines are what a person's ledger is read from
@@ -309,31 +346,67 @@ class AccountingEntry(models.Model):
             if entry.reversed_by_ids:
                 raise UserError(_("{entry} is reversed already, by {other}.", entry=entry.number,
                                   other=entry.reversed_by_ids[0].display_name))  # fmt: skip
+            if entry.match_ids or entry.line_ids.mapped("part_ids"):
+                raise UserError(_("Lines of {entry} are settled. Undo that first, with the button "
+                                  "Settled.", entry=entry.number))  # fmt: skip
 
     @api.private
-    def _reverse(self, day: date, reason: str = "") -> Any:
-        """Post the opposite of each of these entries on ``day``; returns what was posted."""
+    def _reverse(self, day: date | None, reason: str = "") -> Any:
+        """Post the opposite of each of these entries on ``day``, or on its own; returns what was
+        posted. Open lines and their opposites settle each other."""
         self.check_access("write")
         self._check_reversible()
-        early = self.filtered(lambda entry: entry.date > day)[:1]
+        early = self.filtered(lambda entry: day is not None and entry.date > day)[:1]
         if early:
             raise UserError(_("{entry} is of {date}: it cannot be taken back before.",
                               entry=early.number, date=early.date))  # fmt: skip
         reversals = self.create([
-            {"date": day, "journal_id": entry.journal_id.id, "company_id": entry.company_id.id,
+            {"date": day or entry.date, "journal_id": entry.journal_id.id, "company_id": entry.company_id.id,
              "contact_id": entry.contact_id.id, "reference": entry.reference,
              "memo": ": ".join(part for part in (
                  _("Reversal of {entry}", entry=entry.number), reason.strip()) if part),
              "line_ids": [Command.create({
                  "account_id": line.account_id.id, "contact_id": line.contact_id.id,
                  "text": line.text, "debit": line.credit, "credit": line.debit,
-                 "sequence": line.sequence,
+                 "sequence": line.sequence, "foreign_currency_id": line.foreign_currency_id.id,
+                 "foreign_amount": -(line.foreign_amount or 0.0),
+                 "share_ids": [Command.create({"value_id": share.value_id.id,
+                                               "percent": share.percent})
+                               for share in line.share_ids],
              }) for line in entry.line_ids]}
             for entry in self
         ])  # fmt: skip
         reversals.sudo()._write_each([{"reverses_id": entry.id} for entry in self])
-        reversals._post()
+        reversals._post(by_itself=True)
+        groups: dict[Any, Any] = {}
+        for line in (self | reversals).mapped("line_ids").filtered("is_open"):
+            first = line.entry_id.reverses_id or line.entry_id
+            key = (first.id, line.account_id.id, line.contact_id.id)
+            groups[key] = groups.get(key, line) | line
+        self.env["accounting.match"]._make([g for g in groups.values() if len(g) > 1], full=True)
         return reversals
+
+    @api.private
+    def _settle_with(self, *others: Any) -> Any:
+        """Let the open lines of these entries and ``others`` settle each other, account by
+        account and contact by contact: for a module that knows what a payment is for."""
+        entries = self.browse([*self.ids, *(one if isinstance(one, int) else one.id
+                                            for one in others)])  # fmt: skip
+        groups: dict[Any, Any] = {}
+        for line in entries.sudo().mapped("line_ids").filtered("is_open"):
+            key = (line.account_id.id, line.contact_id.id)
+            groups[key] = groups.get(key, line.browse()) | line
+        return self.env["accounting.match"]._make([
+            lines for lines in groups.values()
+            if len({(line.open_foreign or line.open_amount) > 0 for line in lines}) > 1
+        ])  # fmt: skip
+
+    def action_open_matches(self) -> dict[str, Any]:
+        """What settled the lines of this entry, or what it is the difference of."""
+        self.ensure_one()
+        action = self.env["sys.action"].load_action("accounting.action_matches")
+        found = self.match_ids | self.line_ids.mapped("part_ids.match_id")
+        return {**action, "domain": [("id", "in", found.ids)], "context": {}}
 
     # ------------------------------------------------------------ views
     @view(id="entry_list", type="list")
@@ -359,6 +432,10 @@ class AccountingEntry(models.Model):
                 ui.field("state", widget="statusbar"),
             ),
             ui.sheet(
+                ui.stat_buttons(ui.stat_button(
+                    "action_open_matches", string="Settled", count="match_count",
+                    icon="link", invisible="not match_count",
+                )),
                 ui.group(
                     ui.group(
                         ui.field("number", invisible="not number"),
@@ -374,7 +451,8 @@ class AccountingEntry(models.Model):
                         ui.field("reverses_id", invisible="not reverses_id"),
                         ui.field("reversed_by_ids", widget="many2many_tags", readonly=True,
                                  invisible="not reversed_by_ids"),
-                        name="where",
+                        ui.field("uses_currencies", invisible=True),
+                        ui.field("uses_dimensions", invisible=True), name="where",
                     ),
                 ),
                 ui.notebook(
@@ -382,8 +460,15 @@ class AccountingEntry(models.Model):
                         ui.field("line_ids", ui.list(
                             ui.field("sequence", widget="handle"),
                             ui.field("account_id"), ui.field("contact_id", optional="show"),
-                            ui.field("text"), ui.field("debit", sum="Debit"),
-                            ui.field("credit", sum="Credit"), ui.custom_fields(),
+                            ui.field("text"),
+                            ui.field("foreign_amount",
+                                     column_invisible="not parent.uses_currencies"),
+                            ui.field("foreign_currency_id",
+                                     column_invisible="not parent.uses_currencies"),
+                            ui.field("debit", sum="Debit"), ui.field("credit", sum="Credit"),
+                            ui.field("value_ids", string="Projects", widget="many2many_tags",
+                                     column_invisible="not parent.uses_dimensions"),
+                            ui.custom_fields(),
                             editable="bottom",
                         ), readonly=final, nolabel=True),
                         ui.group(ui.group(name="room"),
@@ -426,6 +511,16 @@ class AccountingEntry(models.Model):
                     ui.pivot(ui.field("account_id"), ui.field("balance", role="measure")),
                     domain=[*posted, ("account_id.kind", "=", "bank")], name="bank", width=2,
                     **lines),
+            ui.tile("Customers owe",
+                    ui.pivot(ui.field("contact_id"), ui.field("open_amount", role="measure"),
+                             default_order="open_amount desc", limit=6),
+                    domain=[("is_open", "=", True), ("account_id.kind", "=", "receivable")],
+                    width=2, name="customers", **lines),
+            ui.tile("Owed to suppliers",
+                    ui.pivot(ui.field("contact_id"), ui.field("open_amount", role="measure"),
+                             default_order="open_amount", limit=6),
+                    domain=[("is_open", "=", True), ("account_id.kind", "=", "payable")],
+                    width=2, name="suppliers", **lines),
             ui.tile("Entries by month",
                     ui.graph(ui.field("date"), ui.field("amount", role="measure")),
                     domain=posted, date="date", last="12 months", width=2, name="by_month"),

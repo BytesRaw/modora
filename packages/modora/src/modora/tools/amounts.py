@@ -29,6 +29,7 @@ __all__ = [
     "add",
     "amount",
     "compute_taxes",
+    "convert",
     "exact",
     "multiply",
     "ordered",
@@ -86,6 +87,19 @@ def round_amount(value: Number, step: Decimal = CENT) -> float:
 def multiply(*factors: Number, step: Decimal = CENT) -> float:
     """The product of ``factors`` rounded once: ``multiply(quantity, price, step=step)``."""
     return amount(units(step, *factors), step)
+
+
+def convert(value: Number, source: Number, target: Number, step: Decimal = CENT) -> float:
+    """``value`` of one currency in another, by the rate of each against a third:
+    ``value / source * target``, rounded once to ``step`` of the other."""
+    top, bottom = exact(value).as_integer_ratio()
+    for rate, up in ((target, True), (source, False)):
+        n, d = exact(rate).as_integer_ratio()
+        if n <= 0:
+            raise ValueError("a rate is more than zero")
+        top, bottom = (top * n, bottom * d) if up else (top * d, bottom * n)
+    n, d = step.as_integer_ratio()
+    return amount(_nearest(top * d, bottom * n), step)
 
 
 def add(values: Iterable[Number]) -> float:

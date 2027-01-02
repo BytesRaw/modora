@@ -29,12 +29,17 @@ def env(demo):
 def test_the_books_balance(env):
     entries = env["accounting.entry"]
     posted = entries.search([("state", "=", "posted")])
-    assert len(posted) == 38 and entries.search_count([("state", "=", "draft")]) == 1
+    assert len(posted) == 42 and entries.search_count([("state", "=", "draft")]) == 1
     assert not posted.filtered("difference")
     balances = {row["code"]: row["balance"] for row in env["accounting.account"].balances()}
     assert abs(sum(balances.values())) < 0.005
     assert balances["1200"] > 0 and balances["1400"] > 0 and balances["2000"] < 0
     assert env.ref("accounting.entry_twice").reversed_by_ids
+    # each payment settles its invoice, one of them with a difference of the exchange
+    assert env["accounting.match"].search_count([]) == 11
+    lines = env["accounting.entry.line"].search([("is_open", "=", True)])
+    assert sorted(lines.mapped("entry_id.memo")) == [
+        "Goods and services", "Goods from Cedar & Stone", "Plans and drawings"]  # fmt: skip
     env["accounting.check"].sudo()._cron_check()
     assert set(env["accounting.check"].search([]).mapped("state")) == {"fine"}
 

@@ -236,10 +236,10 @@ describe("headings and notes among the lines", () => {
 
 describe("optional columns of lines", () => {
   const list = node("list", {}, [field("product"), field("quantity"), field("note", { optional: "hide" }), field("subtotal", { optional: "show" })]);
-  const show = (view: ArchNode) => {
+  const show = (view: ArchNode, values: Record<string, unknown> = {}) => {
     const props = {
       name: "line_ids", value: [{ id: 1, product: "Pen", quantity: 1, note: "blue", subtotal: 3 }], field: info("one2many", { relation: "x.line" }), attrs: { name: "line_ids" },
-      readonly: true, required: false, invalid: false, mode: "form", record: { model: "x.order", id: 3, values: {}, scope: { values: {} } }, models: MODELS, subviews: { list: view }, domain: [], context: {}, onChange: () => undefined,
+      readonly: true, required: false, invalid: false, mode: "form", record: { model: "x.order", id: 3, values, scope: { values } }, models: MODELS, subviews: { list: view }, domain: [], context: {}, onChange: () => undefined,
     };
     render(<LinesField {...(props as any)} />);
     return screen.getAllByRole("columnheader").map((header) => header.textContent);
@@ -255,6 +255,11 @@ describe("optional columns of lines", () => {
     show(node("list", {}, [field("product"), field("note")]));
     expect(screen.getByText("blue")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Columns" })).toBeNull();
+  });
+
+  it.each([[true, "blue"], [false, null]])("are hidden by what the record says: %s", (noted, text) => {
+    show(node("list", {}, [field("product"), field("note", { column_invisible: { op: "not", args: [{ var: "parent.noted" }] } })]), { noted });
+    expect(screen.queryByText("blue")?.textContent ?? null).toBe(text);
   });
 });
 

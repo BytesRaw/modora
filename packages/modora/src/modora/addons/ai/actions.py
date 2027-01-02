@@ -57,6 +57,7 @@ OWN_HANDS = frozenset({
     "agenda.feed.link", "mail.device", "auth.user.action_totp_reset", "sys.webhook.action_new_secret",
     "sys.module.action_switch_on", "sys.module.action_switch_off",
     "approval.request", "approval.refuse", "accounting.entry.action_post", "accounting.reverse",
+    "accounting.settle", "accounting.match.action_undo", "accounting.valuation",
 })  # fmt: skip
 _KEPT = "This is left to the user: they do it in the web client themselves."
 

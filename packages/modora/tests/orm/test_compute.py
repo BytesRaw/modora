@@ -166,6 +166,40 @@ def test_recompute_through_x2many(genv, world):
     assert stored(genv, "geo.customer", "total_invoiced", customer) == pytest.approx(49.5)
 
 
+@pytest.mark.parametrize("known", [True, False])
+@pytest.mark.parametrize("alone", [True, False])
+def test_deleted_records_no_longer_count(genv, world, known, alone):
+    """Also when nothing was read before, as in a request that only deletes a line, alone or by
+    saving the form of its invoice."""
+    _north, customer, invoice = world
+    invoice.write({"line_ids": [Command.create({"price": 100})]})
+    genv.flush_all()
+    line = invoice.line_ids[-1]
+    if not known:
+        genv.invalidate_all()
+    if alone:
+        genv["geo.invoice.line"].browse(line.id).unlink()
+    else:
+        invoice.write({"line_ids": [Command.delete(line.id)]})
+    genv.flush_all()
+    genv.invalidate_all()
+    assert invoice.untaxed == 25
+    assert customer.total_invoiced == pytest.approx(27.5)
+
+
+def test_what_goes_with_a_deleted_record_is_not_computed(genv, world):
+    """The lines go with their invoice, and the total of the customer is that of the others."""
+    _north, customer, invoice = world
+    other = invoice.copy()
+    genv.flush_all()
+    genv.invalidate_all()
+    invoice.line_ids[0].quantity = 9  # pending, on a record that goes away
+    invoice.unlink()
+    genv.flush_all()
+    genv.invalidate_all()
+    assert customer.total_invoiced == pytest.approx(other.total)
+
+
 def test_recompute_through_many2one_path(genv, world):
     north, customer, invoice = world
     north.tax_rate = 0.5  # region -> customers -> invoices (reverse lookups)

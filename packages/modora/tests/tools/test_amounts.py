@@ -23,6 +23,8 @@ VECTORS = json.loads(docs.FILE.read_text(encoding="utf-8"))
 def test_rounding_is_half_away_from_zero_and_ignores_the_noise_of_floats():
     assert amounts.round_amount(1.005) == 1.01 and amounts.round_amount(-1.005) == -1.01
     assert amounts.multiply(3, 1.005) == 3.02  # 3.0149999999999997 in floats
+    assert amounts.convert(123.45, 1.2, 1) == 102.88  # 102.875, and a rate of 1/1.2 loses it
+    assert amounts.convert(-1001, 160, 1) == -6.26
     assert amounts.add([0.1, 0.2]) == 0.3 and amounts.add([]) == 0
     assert amounts.round_amount(2.5, Decimal(1)) == 3
     assert amounts.round_amount(0.0005, Decimal("0.001")) == 0.001

@@ -114,6 +114,10 @@ Versions follow [Semantic Versioning](https://semver.org/).
    with the version (`0.1.0`), its minor series (`0.1`) and `latest`. After the very first
    push, make the `modora` package public in the organization's package settings.
 
+Fixes for a version that is out (`0.4.1`) go on a branch of that series, `release/0.4`, made from its tag. CI runs
+there too. Steps 1 to 3 are the same, with that branch as the target of the GitHub release, and `main` takes over the
+changelog section.
+
 To check the build (and the image) without publishing, run the workflow by hand (Actions > Release > Run
 workflow).
 

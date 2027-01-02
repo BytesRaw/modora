@@ -20,9 +20,26 @@ msgstr "1200"
 msgid "A copy of each entry, to change and post."
 msgstr "نسخة من كل قيد لتعديلها وترحيلها."
 
+#: code:models/dimension.py
+msgid "A dimension with values stays with its company."
+msgstr "البُعد الذي له قيم يبقى مع شركته."
+
 #: code:models/entry_line.py
 msgid "A line has a debit or a credit, above zero. For the opposite use the other side."
 msgstr "في السطر مبلغ مدين أو دائن أكبر من الصفر. وللعكس استخدم الجانب الآخر."
+
+#: code:models/dimension.py
+msgid "A line is shared out to a value once."
+msgstr "يُوزّع السطر على القيمة مرة واحدة."
+
+#: code:models/match.py
+#, python-brace-format
+msgid "A line of {entry} is settled already."
+msgstr "سُوّي سطر من {entry} من قبل."
+
+#: code:models/match.py
+msgid "A match takes a line once."
+msgstr "تأخذ التسوية السطر مرة واحدة."
 
 #: code:models/entry.py
 msgid "A posted entry does not change. Reverse it instead."
@@ -32,8 +49,21 @@ msgstr "القيد المُرحّل لا يتغيّر. اعكسه بدلاً م�
 msgid "A posted entry is not deleted. Reverse it instead."
 msgstr "القيد المُرحّل لا يُحذف. اعكسه بدلاً من ذلك."
 
-#: field:accounting.entry.line.account_id field:accounting.journal.account_id
-#: view:accounting.account_search view:accounting.entry_search
+#: code:models/dimension.py
+msgid "A share is above 0 and up to 100 %."
+msgstr "الحصة أكبر من 0 وحتى 100 %."
+
+#: field:accounting.entry.line.foreign_amount
+msgid ""
+"Above zero for a debit, below zero for a credit. Debit and credit follow at the rate of the day; "
+"type them when the bank took another one."
+msgstr ""
+"أكبر من الصفر للمدين، وأقل منه للدائن. يتبعه المدين والدائن بسعر اليوم، واكتبهما بنفسك إذا أخذ "
+"البنك سعرًا آخر."
+
+#: field:accounting.dimension.share.account_id field:accounting.entry.line.account_id
+#: field:accounting.journal.account_id field:accounting.match.account_id view:accounting.account_search
+#: view:accounting.entry_search
 msgid "Account"
 msgstr "الحساب"
 
@@ -45,7 +75,8 @@ msgstr "المحاسبة"
 msgid "Accounts"
 msgstr "الحسابات"
 
-#: field:accounting.account.active field:accounting.journal.active
+#: field:accounting.account.active field:accounting.dimension.active
+#: field:accounting.dimension.value.active field:accounting.journal.active
 msgid "Active"
 msgstr "مفعّل"
 
@@ -57,7 +88,12 @@ msgstr "أنشطة"
 msgid "Activity state"
 msgstr "حالة النشاط"
 
-#: field:accounting.entry.amount
+#: code:models/settle.py
+msgid "All of this is in the currency of the company: what is left over is no exchange difference."
+msgstr "كل هذا بعملة الشركة: ما تبقّى ليس فرق صرف."
+
+#: field:accounting.dimension.share.amount field:accounting.entry.amount field:accounting.match.amount
+#: field:accounting.match.part.amount
 msgid "Amount"
 msgstr "مبلغ"
 
@@ -89,6 +125,10 @@ msgstr "هذا الرقم لقيد آخر."
 msgid "Another entry has this place."
 msgstr "هذا الموضع لقيد آخر."
 
+#: code:models/dimension.py
+msgid "Another value has this code."
+msgstr "هذا الرمز لقيمة أخرى."
+
 #: field:org.company.fiscal_month field:sys.settings.fiscal_month
 msgid "April"
 msgstr "أبريل"
@@ -104,6 +144,10 @@ msgstr "كما رُحّل"
 #: field:accounting.account.nature view:accounting.account_search
 msgid "Assets"
 msgstr "الأصول"
+
+#: field:accounting.valuation.date
+msgid "At the end of"
+msgstr "في نهاية"
 
 #: field:org.company.fiscal_month field:sys.settings.fiscal_month
 msgid "August"
@@ -129,9 +173,17 @@ msgstr "البنوك والنقد"
 msgid "Begins the numbers of its entries, e.g. GEN."
 msgstr "تبدأ به أرقام قيودها، مثل GEN."
 
+#: view:accounting.valuation_form
+msgid "Book it"
+msgstr "تسجيل"
+
 #: view:accounting.reverse_form
 msgid "Booked twice"
 msgstr "سُجّل مرتين"
+
+#: model:sys.action,name:accounting.action_shares model:sys.menu,name:accounting.menu_shares
+msgid "By project"
+msgstr "حسب المشروع"
 
 #: field:accounting.journal.kind
 msgid "Cash"
@@ -157,17 +209,44 @@ msgstr "تاريخ الفحص"
 msgid "Checks"
 msgstr "الفحوص"
 
+#: code:models/valuation.py
+msgid "Choose a company you work for."
+msgstr "اختر شركة تعمل لديها."
+
+#: code:models/match.py
+msgid "Choose a debit and a credit: lines of one side do not settle each other."
+msgstr "اختر مدينًا ودائنًا: أسطر الجانب الواحد لا يسوّي بعضها بعضًا."
+
+#: code:models/match.py
+msgid "Choose lines of one account: what is on two accounts does not settle each other."
+msgstr "اختر أسطر حساب واحد: ما على حسابين لا يسوّي بعضه بعضًا."
+
+#: code:models/match.py
+msgid "Choose lines of one contact."
+msgstr "اختر أسطر جهة اتصال واحدة."
+
 #: code:models/reverse.py
 msgid "Choose the entries to take back."
 msgstr "اختر القيود المراد عكسها."
 
-#: field:accounting.account.code field:accounting.journal.code
+#: field:accounting.settle.rest
+msgid "Choose the exchange when everything was paid, but at another rate than that of the day."
+msgstr "اختر فرق الصرف عندما يُدفع كل شيء ولكن بسعر غير سعر اليوم."
+
+#: code:models/settle.py
+msgid "Choose the lines that settle each other."
+msgstr "اختر الأسطر التي يسوّي بعضها بعضًا."
+
+#: field:accounting.account.code field:accounting.dimension.value.code field:accounting.journal.code
 msgid "Code"
 msgstr "الرمز"
 
 #: field:accounting.account.company_id field:accounting.check.company_id
-#: field:accounting.entry.company_id field:accounting.entry.line.company_id
-#: field:accounting.journal.company_id
+#: field:accounting.dimension.company_id field:accounting.dimension.share.company_id
+#: field:accounting.dimension.value.company_id field:accounting.entry.company_id
+#: field:accounting.entry.line.company_id field:accounting.journal.company_id
+#: field:accounting.match.company_id field:accounting.match.part.company_id
+#: field:accounting.valuation.company_id
 msgid "Company"
 msgstr "الشركة"
 
@@ -175,13 +254,18 @@ msgstr "الشركة"
 msgid "Configuration"
 msgstr "الإعدادات والتهيئة"
 
-#: field:accounting.entry.contact_id field:accounting.entry.line.contact_id
+#: field:accounting.dimension.share.contact_id field:accounting.entry.contact_id
+#: field:accounting.entry.line.contact_id field:accounting.match.contact_id
 msgid "Contact"
 msgstr "جهة الاتصال"
 
 #: field:accounting.account.kind
 msgid "Cost of what was sold"
 msgstr "تكلفة المبيعات"
+
+#: view:accounting.share_search
+msgid "Costs"
+msgstr "التكاليف"
 
 #: view:accounting.entry_dashboard
 msgid "Costs of the last 12 months"
@@ -191,8 +275,9 @@ msgstr "تكاليف آخر 12 شهرًا"
 msgid "Credit"
 msgstr "دائن"
 
-#: field:accounting.account.currency_id field:accounting.entry.currency_id
-#: field:accounting.entry.line.currency_id
+#: field:accounting.account.currency_id field:accounting.dimension.share.currency_id
+#: field:accounting.entry.currency_id field:accounting.entry.line.currency_id
+#: field:accounting.match.currency_id field:accounting.match.part.currency_id
 msgid "Currency"
 msgstr "العملة"
 
@@ -201,9 +286,22 @@ msgstr "العملة"
 msgid "Custom fields"
 msgstr "الحقول المخصصة"
 
-#: field:accounting.entry.date field:accounting.entry.line.date
+#: view:accounting.line_search
+msgid "Customers"
+msgstr "العملاء"
+
+#: view:accounting.entry_dashboard
+msgid "Customers owe"
+msgstr "المستحق على العملاء"
+
+#: field:accounting.dimension.share.date field:accounting.entry.date field:accounting.entry.line.date
+#: field:accounting.match.date
 msgid "Date"
 msgstr "التاريخ"
+
+#: field:accounting.match.part.date
+msgid "Day of the line"
+msgstr "تاريخ السطر"
 
 #: field:accounting.entry.line.debit
 msgid "Debit"
@@ -213,7 +311,11 @@ msgstr "مدين"
 msgid "Debit less credit of the posted entries."
 msgstr "المدين ناقص الدائن في القيود المُرحّلة."
 
-#: field:accounting.entry.line.balance
+#: field:accounting.entry.line.open_amount
+msgid "Debit less credit that nothing settles yet."
+msgstr "المدين ناقص الدائن الذي لم يسوّه شيء بعد."
+
+#: field:accounting.dimension.share.amount field:accounting.entry.line.balance
 msgid "Debit less credit."
 msgstr "المدين ناقص الدائن."
 
@@ -233,11 +335,24 @@ msgstr "الإهلاك"
 msgid "Difference"
 msgstr "الفرق"
 
+#: field:accounting.entry.match_ids
+msgid "Difference of"
+msgstr "فرق"
+
+#: field:accounting.dimension.share.dimension_id field:accounting.dimension.value.dimension_id
+msgid "Dimension"
+msgstr "البُعد"
+
+#: model:sys.action,name:accounting.action_dimensions model:sys.menu,name:accounting.menu_dimensions
+msgid "Dimensions"
+msgstr "الأبعاد"
+
 #: view:accounting.entry_search
 msgid "Do not balance"
 msgstr "غير متوازنة"
 
-#: code:models/entry.py field:accounting.entry.line.state field:accounting.entry.state
+#: code:models/entry.py field:accounting.dimension.share.state field:accounting.entry.line.state
+#: field:accounting.entry.state
 msgid "Draft"
 msgstr "مسودة"
 
@@ -253,6 +368,10 @@ msgstr "المسودات"
 #: view:accounting.entry_dashboard
 msgid "Drafts to post"
 msgstr "مسودات للترحيل"
+
+#: field:accounting.account.open_items
+msgid "Each line stays open until others settle it, like invoices and their payments."
+msgstr "يبقى كل سطر مفتوحًا حتى تسوّيه أسطر أخرى، مثل الفواتير ودفعاتها."
 
 #: field:accounting.check.user_id
 msgid "Empty: by the schedule."
@@ -273,13 +392,41 @@ msgstr "القيود حسب الشهر"
 msgid "Entries use this account: it stays with its company."
 msgstr "تستخدم قيود هذا الحساب، فيبقى مع شركته."
 
-#: field:accounting.entry.line.entry_id
+#: field:accounting.dimension.share.entry_id field:accounting.entry.line.entry_id
+#: field:accounting.match.part.entry_id
 msgid "Entry"
 msgstr "القيد"
 
 #: field:accounting.account.kind field:accounting.account.nature view:accounting.account_search
 msgid "Equity"
 msgstr "حقوق الملكية"
+
+#: code:models/valuation.py
+msgid "Everything is worth what the books say."
+msgstr "كل شيء يساوي ما تقوله الدفاتر."
+
+#: code:models/valuation.py
+msgid "Everything is worth what the books say: there is nothing to book."
+msgstr "كل شيء يساوي ما تقوله الدفاتر: لا شيء لتسجيله."
+
+#: code:models/match.py field:accounting.match.entry_id
+msgid "Exchange difference"
+msgstr "فرق الصرف"
+
+#: field:org.company.exchange_gain_account_id field:sys.settings.exchange_gain_account_id
+msgid "Exchange gains"
+msgstr "أرباح الصرف"
+
+#: field:org.company.exchange_loss_account_id field:sys.settings.exchange_loss_account_id
+msgid "Exchange losses"
+msgstr "خسائر الصرف"
+
+#: code:models/company.py
+#, python-brace-format
+msgid ""
+"Exchange rates left a difference. Say in Settings > Accounting which accounts take the gains and "
+"losses of {company}."
+msgstr "تركت أسعار الصرف فرقًا. حدّد في الإعدادات > المحاسبة الحسابات التي تأخذ أرباح {company} وخسائرها."
 
 #: field:accounting.account.nature view:accounting.account_search
 msgid "Expenses"
@@ -301,9 +448,18 @@ msgstr "تبدأ السنة المالية في"
 msgid "Fixed assets"
 msgstr "الأصول الثابتة"
 
+#: field:accounting.settle.foreign
+msgid "Foreign"
+msgstr "عملة أخرى"
+
 #: view:accounting.journal_form
 msgid "GEN"
 msgstr "GEN"
+
+#: code:models/settle.py
+#, python-brace-format
+msgid "Gain of the exchange: {amount}"
+msgstr "ربح الصرف: {amount}"
 
 #: field:accounting.journal.kind view:accounting.journal_form
 msgid "General"
@@ -317,9 +473,29 @@ msgstr "يُعطى عند ترحيل القيد."
 msgid "Hash"
 msgstr "البصمة"
 
-#: field:accounting.account.nature view:accounting.account_search
+#: view:accounting.line_search
+msgid "In another currency"
+msgstr "بعملة أخرى"
+
+#: field:accounting.match.part.foreign_amount
+msgid "In its currency"
+msgstr "بعملته"
+
+#: field:accounting.entry.line.foreign_amount
+msgid "In that currency"
+msgstr "بتلك العملة"
+
+#: field:accounting.account.nature view:accounting.account_search view:accounting.share_search
 msgid "Income"
 msgstr "الإيرادات"
+
+#: field:accounting.settle.rest
+msgid "Is an exchange difference"
+msgstr "هو فرق صرف"
+
+#: field:accounting.entry.line.is_open
+msgid "Is open"
+msgstr "مفتوح"
 
 #: field:org.company.fiscal_month field:sys.settings.fiscal_month
 msgid "January"
@@ -329,6 +505,10 @@ msgstr "يناير"
 #: field:accounting.entry.line.journal_id
 msgid "Journal"
 msgstr "دفتر اليومية"
+
+#: field:org.company.exchange_journal_id field:sys.settings.exchange_journal_id
+msgid "Journal of exchange differences"
+msgstr "دفتر فروق الصرف"
 
 #: model:sys.action,name:accounting.action_journals model:sys.menu,name:accounting.menu_journals
 msgid "Journals"
@@ -363,14 +543,37 @@ msgstr "دفتر الأستاذ"
 msgid "Liabilities"
 msgstr "الالتزامات"
 
-#: field:accounting.entry.line_ids model:sys.action,name:accounting.action_account_lines
-#: view:accounting.account_form view:accounting.entry_form
+#: field:accounting.dimension.share.line_id field:accounting.match.part.line_id
+msgid "Line"
+msgstr "سطر"
+
+#: field:accounting.entry.line_ids field:accounting.settle.line_ids
+#: model:sys.action,name:accounting.action_account_lines view:accounting.account_form
+#: view:accounting.entry_form
 msgid "Lines"
 msgstr "الأسطر"
+
+#: field:accounting.account.open_items
+msgid "Lines are settled"
+msgstr "تُسوّى الأسطر"
+
+#: code:models/dimension.py
+msgid "Lines are shared out to this value: it stays where it is."
+msgstr "وُزّعت أسطر على هذه القيمة، فتبقى في مكانها."
+
+#: code:models/entry.py
+#, python-brace-format
+msgid "Lines of {entry} are settled. Undo that first, with the button Settled."
+msgstr "سُوّيت أسطر من {entry}. تراجع عن ذلك أولًا بزر «المُسوّى»."
 
 #: field:accounting.account.kind
 msgid "Long-term debts"
 msgstr "ديون طويلة الأجل"
+
+#: code:models/settle.py
+#, python-brace-format
+msgid "Loss of the exchange: {amount}"
+msgstr "خسارة الصرف: {amount}"
 
 #: field:accounting.reverse.correct
 msgid "Make a draft to correct"
@@ -380,17 +583,34 @@ msgstr "إنشاء مسودة للتصحيح"
 msgid "March"
 msgstr "مارس"
 
+#: field:accounting.match.part.match_id
+msgid "Match"
+msgstr "تسوية"
+
+#: field:accounting.entry.match_count
+msgid "Match count"
+msgstr "عدد التسويات"
+
 #: field:org.company.fiscal_month field:sys.settings.fiscal_month
 msgid "May"
 msgstr "مايو"
 
-#: field:accounting.account.name field:accounting.journal.name
+#: field:accounting.dimension.need
+msgid "May be given"
+msgstr "اختياري"
+
+#: field:accounting.account.name field:accounting.dimension.name field:accounting.dimension.value.name
+#: field:accounting.journal.name
 msgid "Name"
 msgstr "الاسم"
 
 #: field:accounting.account.nature
 msgid "Nature"
 msgstr "الطبيعة"
+
+#: field:accounting.dimension.need
+msgid "Needed on income and costs"
+msgstr "مطلوب على الإيرادات والتكاليف"
 
 #: field:accounting.entry.activity_date
 msgid "Next activity"
@@ -408,17 +628,21 @@ msgstr "الرقم"
 msgid "Number in year"
 msgstr "الرقم في السنة"
 
-#: view:accounting.line_search
-msgid "Number or text"
-msgstr "الرقم أو النص"
-
 #: view:accounting.entry_search
 msgid "Number, reference or text"
 msgstr "الرقم أو المرجع أو النص"
 
+#: view:accounting.line_search
+msgid "Number, text or contact"
+msgstr "الرقم أو النص أو جهة الاتصال"
+
 #: field:org.company.fiscal_month field:sys.settings.fiscal_month
 msgid "October"
 msgstr "أكتوبر"
+
+#: field:accounting.match.part.amount
+msgid "Of a debit above zero, of a credit below."
+msgstr "أكبر من الصفر للمدين، وأقل منه للدائن."
 
 #: field:accounting.journal.last_hash
 msgid "Of the entry posted last: it stands for all entries of the journal as they are."
@@ -444,9 +668,42 @@ msgstr "إيجار المكتب لشهر مايو"
 msgid "On"
 msgstr "في"
 
+#: field:accounting.dimension.need
+msgid "On a line"
+msgstr "على السطر"
+
+#: field:accounting.dimension.name
+msgid "One of them, e.g. Project."
+msgstr "واحد منها، مثل: مشروع."
+
+#: code:models/match.py
+#, python-brace-format
+msgid "Only posted lines settle each other. Post {entry} first."
+msgstr "الأسطر المُرحّلة فقط يسوّي بعضها بعضًا. رحّل {entry} أولًا."
+
+#: field:accounting.entry.line.open_amount view:accounting.line_search
+msgid "Open"
+msgstr "فتح"
+
+#: field:accounting.entry.line.open_foreign
+msgid "Open in that currency"
+msgstr "المفتوح بتلك العملة"
+
+#: model:sys.action,name:accounting.action_open_lines model:sys.menu,name:accounting.menu_open
+msgid "Open items"
+msgstr "البنود المفتوحة"
+
 #: view:accounting.line_form
 msgid "Open the entry"
 msgstr "فتح القيد"
+
+#: view:accounting.match_form
+msgid "Open these lines again? An exchange difference is taken back."
+msgstr "هل تريد فتح هذه الأسطر من جديد؟ يُعكس فرق الصرف."
+
+#: field:accounting.entry.line.foreign_currency_id field:accounting.match.part.foreign_currency_id
+msgid "Other currency"
+msgstr "عملة أخرى"
 
 #: field:accounting.account.kind
 msgid "Other current assets"
@@ -472,9 +729,17 @@ msgstr "نظرة عامة"
 msgid "Owed by customers"
 msgstr "مستحق على العملاء"
 
-#: field:accounting.account.kind
+#: field:accounting.account.kind view:accounting.entry_dashboard
 msgid "Owed to suppliers"
 msgstr "مستحق للموردين"
+
+#: field:accounting.match.part_ids
+msgid "Parts"
+msgstr "الأجزاء"
+
+#: field:accounting.dimension.share.percent
+msgid "Percent"
+msgstr "النسبة المئوية"
 
 #: field:accounting.entry.position
 msgid "Place in the chain"
@@ -496,8 +761,9 @@ msgstr "هل تريد ترحيل هذه القيود؟ لا يمكن تغيير�
 msgid "Post this entry? It cannot be changed afterwards."
 msgstr "هل تريد ترحيل هذا القيد؟ لا يمكن تغييره بعد ذلك."
 
-#: field:accounting.entry.line.state field:accounting.entry.state view:accounting.entry_search
-#: view:accounting.line_search
+#: field:accounting.dimension.share.state field:accounting.entry.line.state
+#: field:accounting.entry.state view:accounting.entry_search view:accounting.line_search
+#: view:accounting.share_search
 msgid "Posted"
 msgstr "مُرحّل"
 
@@ -534,6 +800,22 @@ msgstr "رُحّل هذا الشهر"
 #: view:accounting.line_search
 msgid "Profit and loss"
 msgstr "الأرباح والخسائر"
+
+#: model:accounting.dimension,name:accounting.dimension_project view:accounting.dimension_form
+msgid "Project"
+msgstr "المشروع"
+
+#: field:accounting.dimension.share.value_id
+msgid "Project or department"
+msgstr "المشروع أو القسم"
+
+#: view:accounting.entry_form
+msgid "Projects"
+msgstr "المشاريع"
+
+#: field:accounting.entry.line.value_ids view:accounting.line_form
+msgid "Projects and departments"
+msgstr "المشاريع والأقسام"
 
 #: view:accounting.entry_form
 msgid "Proof"
@@ -581,13 +863,40 @@ msgstr "التكاليف التشغيلية"
 msgid "Sales"
 msgstr "المبيعات"
 
+#: code:models/entry_line.py
+msgid "Say which currency the amount is in."
+msgstr "حدّد عملة المبلغ."
+
 #: field:org.company.fiscal_month field:sys.settings.fiscal_month
 msgid "September"
 msgstr "سبتمبر"
 
-#: field:accounting.entry.line.sequence field:accounting.journal.sequence
+#: field:accounting.dimension.sequence field:accounting.entry.line.sequence
+#: field:accounting.journal.sequence
 msgid "Sequence"
 msgstr "التسلسل"
+
+#: code:models/entry_line.py code:models/settle.py model:sys.action,name:accounting.action_settle
+#: view:accounting.settle_form
+msgid "Settle"
+msgstr "تسوية"
+
+#: field:accounting.entry.line.part_ids model:sys.action,name:accounting.action_matches
+#: model:sys.menu,name:accounting.menu_matches view:accounting.entry_form view:accounting.line_form
+msgid "Settled"
+msgstr "المُسوّى"
+
+#: field:accounting.match.part.settled_on
+msgid "Settled on"
+msgstr "تاريخ التسوية"
+
+#: field:accounting.entry.line.value_ids
+msgid "Several of one dimension share the line equally. Open the line for other shares."
+msgstr "تتقاسم قيم البُعد الواحد السطر بالتساوي. افتح السطر لحصص أخرى."
+
+#: field:accounting.entry.line.share_ids
+msgid "Shares"
+msgstr "الحصص"
 
 #: field:accounting.account.code
 msgid "Sorts the accounts, e.g. 1200."
@@ -597,9 +906,18 @@ msgstr "يرتّب الحسابات، مثل 1200."
 msgid "Stands in the text of the opposite entry."
 msgstr "يظهر في نص القيد العكسي."
 
-#: field:accounting.entry.line.state field:accounting.entry.state
+#: field:accounting.dimension.share.state field:accounting.entry.line.state
+#: field:accounting.entry.state
 msgid "Status"
 msgstr "الحالة"
+
+#: field:accounting.settle.rest
+msgid "Stays open"
+msgstr "يبقى مفتوحًا"
+
+#: view:accounting.line_search
+msgid "Suppliers"
+msgstr "الموردون"
 
 #: field:accounting.entry.reversed_by_ids
 msgid "Taken back by"
@@ -618,6 +936,10 @@ msgstr "النص"
 msgid "The account {account} is archived."
 msgstr "الحساب {account} مؤرشف."
 
+#: code:models/entry_line.py
+msgid "The amount in another currency is above zero for a debit and below zero for a credit."
+msgstr "المبلغ بالعملة الأخرى أكبر من الصفر للمدين وأقل من الصفر للدائن."
+
 #: code:models/company.py
 #, python-brace-format
 msgid "The books of {company} are kept in {currency}: with posted entries its currency stays."
@@ -635,6 +957,10 @@ msgstr "لدى الشركة دفتر بهذا الرمز."
 msgid "The company has an account with this code."
 msgstr "لدى الشركة حساب بهذا الرمز."
 
+#: field:accounting.match.date field:accounting.match.part.settled_on
+msgid "The day of the last line: from then on they are settled."
+msgstr "يوم آخر سطر: تكون مُسوّاة ابتداءً منه."
+
 #: field:accounting.reverse.date
 msgid "The day the opposite entry is booked on."
 msgstr "اليوم الذي يُسجّل فيه القيد العكسي."
@@ -649,9 +975,18 @@ msgstr "الدفتر {journal} مؤرشف."
 msgid "The last entries are missing: {number} were posted."
 msgstr "القيود الأخيرة مفقودة: رُحّل منها {number}."
 
+#: code:models/match.py
+msgid "The lines are open again"
+msgstr "الأسطر مفتوحة من جديد"
+
 #: code:models/entry_line.py
 msgid "The lines of a posted entry do not change. Reverse the entry instead."
 msgstr "أسطر القيد المُرحّل لا تتغيّر. اعكس القيد بدلاً من ذلك."
+
+#: code:models/match.py
+#, python-brace-format
+msgid "The lines of {account} are not settled. Its form has a switch for that."
+msgstr "أسطر {account} لا تُسوّى. في نموذجه خيار لذلك."
 
 #: field:accounting.entry.reference
 msgid "The number on the paper it is about."
@@ -661,13 +996,48 @@ msgstr "الرقم على المستند المتعلق به."
 msgid "The result of a check stays as it is."
 msgstr "تبقى نتيجة الفحص كما هي."
 
-#: field:accounting.entry.line.what
+#: field:accounting.dimension.share.what field:accounting.entry.line.what
 msgid "The text of the line, or else that of the entry."
 msgstr "نص السطر، وإلا فنص القيد."
+
+#: code:models/rates.py
+#, python-brace-format
+msgid "There is no exchange rate of {currency} for {date}. Add it in Settings > Currencies."
+msgstr "لا يوجد سعر صرف لـ {currency} بتاريخ {date}. أضفه في الإعدادات > العملات."
 
 #: field:accounting.entry.activity_state
 msgid "Today"
 msgstr "اليوم"
+
+#: view:accounting.match_form
+msgid "Undo"
+msgstr "تراجع"
+
+#: field:accounting.entry.uses_currencies
+msgid "Uses currencies"
+msgstr "يستخدم العملات"
+
+#: field:accounting.entry.uses_dimensions
+msgid "Uses dimensions"
+msgstr "يستخدم الأبعاد"
+
+#: code:models/valuation.py model:sys.action,name:accounting.action_valuation
+#: view:accounting.valuation_form
+msgid "Value at the rate of a day"
+msgstr "التقييم بسعر يوم"
+
+#: code:models/valuation.py
+#, python-brace-format
+msgid "Value of other currencies on {date}"
+msgstr "قيمة العملات الأخرى في {date}"
+
+#: model:sys.menu,name:accounting.menu_valuation
+msgid "Value other currencies"
+msgstr "تقييم العملات الأخرى"
+
+#: field:accounting.dimension.value_ids
+msgid "Values"
+msgstr "القيم"
 
 #: field:accounting.account.custom field:accounting.entry.custom field:accounting.entry.line.custom
 #: field:accounting.journal.custom
@@ -682,9 +1052,21 @@ msgstr "بالانتظار"
 msgid "What does not fit"
 msgstr "ما لا يتطابق"
 
-#: field:accounting.entry.line.what field:accounting.entry.memo
+#: field:accounting.dimension.share.what field:accounting.entry.line.what field:accounting.entry.memo
 msgid "What for"
 msgstr "لأجل ماذا"
+
+#: field:accounting.settle.preview
+msgid "What happens"
+msgstr "ما يحدث"
+
+#: field:accounting.valuation.preview
+msgid "What is booked"
+msgstr "ما يُسجّل"
+
+#: field:accounting.settle.rest
+msgid "What is left over"
+msgstr "ما يتبقّى"
 
 #: field:accounting.entry.activity_summary
 msgid "What is next"
@@ -698,6 +1080,18 @@ msgstr "الغرض منه"
 msgid "What the debits come to."
 msgstr "مجموع المدين."
 
+#: field:accounting.match.entry_id
+msgid "What the rates made of it between the days."
+msgstr "ما أحدثته الأسعار بين اليومين."
+
+#: field:accounting.match.amount
+msgid "What was settled, as the debits say."
+msgstr "ما سُوّي حسب المبالغ المدينة."
+
+#: field:accounting.entry.line.foreign_currency_id field:accounting.match.part.foreign_currency_id
+msgid "When the line is not in the currency of the company."
+msgstr "عندما لا يكون السطر بعملة الشركة."
+
 #: field:accounting.account.kind
 msgid "Where the account stands in the reports."
 msgstr "موضع الحساب في التقارير."
@@ -706,16 +1100,34 @@ msgstr "موضع الحساب في التقارير."
 msgid "Who has something to do about the record."
 msgstr "من لديه ما يفعله بشأن السجل."
 
+#: view:accounting.match_search
+msgid "With an exchange difference"
+msgstr "بفرق صرف"
+
+#: field:org.company.exchange_journal_id field:sys.settings.exchange_journal_id
+msgid "Without one, the first general journal."
+msgstr "بدونه، أول دفتر عام."
+
 #: field:accounting.check.last_hash
 msgid ""
 "Write it down outside the system: as long as it is the one of this entry, nothing before it was "
 "changed."
 msgstr "دوّنها خارج النظام: ما دامت هي بصمة هذا القيد فلم يتغيّر شيء قبله."
 
+#: code:models/entry_line.py
+#, python-brace-format
+msgid "{account}: choose a {dimension}."
+msgstr "{account}: اختر {dimension}."
+
 #: code:models/entry.py
 #, python-brace-format
 msgid "{account}: say whose it is, on the line or for the whole entry."
 msgstr "{account}: حدّد لمن هو، في السطر أو للقيد كله."
+
+#: code:models/entry_line.py
+#, python-brace-format, python-format
+msgid "{account}: the shares of {dimension} are {percent} % in all. They have to be 100 %."
+msgstr "{account}: مجموع حصص {dimension} هو {percent} %. يجب أن يكون 100 %."
 
 #: code:models/entry.py
 #, python-brace-format
@@ -767,10 +1179,30 @@ msgstr "{entry}: المدين والدائن غير متساويين."
 msgid "{entry}: what was booked is not what was posted."
 msgstr "{entry}: ما هو مسجّل ليس ما رُحّل."
 
+#: code:models/settle.py
+#, python-brace-format
+msgid "{entry}: {amount} settled"
+msgstr "{entry}: سُوّي {amount}"
+
+#: code:models/settle.py
+#, python-brace-format
+msgid "{entry}: {amount} settled, {left} stays open"
+msgstr "{entry}: سُوّي {amount}، ويبقى {left} مفتوحًا"
+
 #: code:models/journal.py
 #, python-brace-format
 msgid "{journal} has posted entries: its code and its company stay. Its name can change."
 msgstr "في {journal} قيود مُرحّلة: يبقى رمزه وشركته، ويمكن تغيير اسمه."
+
+#: code:models/company.py code:models/dimension.py
+#, python-brace-format
+msgid "{record} belongs to another company."
+msgstr "{record} تابع لشركة أخرى."
+
+#: code:models/valuation.py
+#, python-brace-format
+msgid "{what}: {own} is {worth}, and {booked} in the books"
+msgstr "{what}: {own} يساوي {worth}، وفي الدفاتر {booked}"
 
 #: code:models/entry.py
 #, python-brace-format

@@ -483,6 +483,7 @@ function useFormButtons(props: FormViewProps, record: FormRecord, save: () => Pr
     }
     const context = evalAttr(node.attrs.context, record.scope);
     let failure: string | null = null;
+    let left = false; // the page starts anew somewhere else: this record may be gone
     try {
       const result = await call<unknown>(props.model, node.attrs.name, {
         ids: [id],
@@ -490,11 +491,12 @@ function useFormButtons(props: FormViewProps, record: FormRecord, save: () => Pr
       });
       if (result && typeof result === "object" && "type" in (result as object)) {
         await props.onAction?.(result as Action);
+        left = (result as Action).target === "main";
       }
     } catch (err) {
       failure = err instanceof Error ? err.message : String(err);
     } finally {
-      await record.reload();
+      if (!left) await record.reload();
     }
     setNotice(failure); // after the reload, which clears the record's own error
   };

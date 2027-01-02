@@ -20,6 +20,10 @@ KINDS = [
     ("cost", "Cost of what was sold"), ("expense", "Running costs"),
     ("depreciation", "Depreciation"),
 ]  # fmt: skip
+OWED = ("receivable", "payable")
+"""Kinds whose lines are somebody's, and open until they are settled."""
+MONETARY = ("bank", "receivable", "payable", "current_debt", "long_debt")
+"""Kinds that are money, and worth another amount when a rate changes."""
 NATURES = [("asset", "Assets"), ("liability", "Liabilities"), ("equity", "Equity"),
            ("income", "Income"), ("expense", "Expenses")]  # fmt: skip
 NATURE_OF = {
@@ -43,6 +47,10 @@ class AccountingAccount(models.Model):
     kind = fields.Selection(KINDS, string="Kind", required=True, default="expense",
                             help="Where the account stands in the reports.")  # fmt: skip
     nature = fields.Selection(NATURES, compute="_compute_nature", store=True)
+    open_items = fields.Boolean(
+        string="Lines are settled", compute="_compute_open_items", store=True, readonly=False,
+        help="Each line stays open until others settle it, like invoices and their payments.",
+    )  # fmt: skip
     company_id = fields.Many2one("org.company", string="Company", required=True, index=True,
                                  default=lambda self: self.env.company.id or False,
                                  ondelete="restrict")  # fmt: skip
@@ -90,6 +98,11 @@ class AccountingAccount(models.Model):
     def _compute_nature(self) -> None:
         for account in self:
             account.nature = NATURE_OF.get(account.kind or "", False)
+
+    @api.depends("kind")
+    def _compute_open_items(self) -> None:
+        for account in self:
+            account.open_items = account.kind in OWED
 
     def _compute_balance(self) -> None:
         found = {row["account_id"]: row for row in self._sums()}
@@ -161,7 +174,8 @@ class AccountingAccount(models.Model):
             )),
             ui.group(
                 ui.group(ui.field("code", placeholder="1200"),
-                         ui.field("name", placeholder="Bank"), ui.field("kind"), name="main"),
+                         ui.field("name", placeholder="Bank"), ui.field("kind"),
+                         ui.field("open_items"), name="main"),
                 ui.group(ui.field("balance"), ui.field("company_id"), ui.field("active"),
                          ui.custom_fields(), name="details"),
             ),

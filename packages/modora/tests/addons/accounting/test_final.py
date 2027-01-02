@@ -70,7 +70,7 @@ def test_journal_and_reversed_entry(env, entry, posted, books):
 
 
 @pytest.mark.parametrize(("name", "value"), [
-    ("debit", 101), ("credit", 1), ("text", "Other"), ("contact_id", False),
+    ("debit", 101), ("credit", 1), ("text", "Other"), ("contact_id", False), ("foreign_amount", 5),
 ])  # fmt: skip
 def test_fields_of_a_line(env, entry, name, value):
     line = entry.line_ids[0]

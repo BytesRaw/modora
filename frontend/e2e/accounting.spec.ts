@@ -90,3 +90,62 @@ test("an entry is posted on a phone, where every screen fits", async ({ browser 
   await page.getByRole("alertdialog").getByRole("button").last().click();
   await expect(form(page)).toContainText(/GEN\/20\d\d\/\d{5}/);
 });
+
+/** An entry posted over the API: its first line of the contact on `account`, in euros. */
+async function posted(page: Page, memo: string, account: string, other: string, euros: number, contact: number): Promise<number> {
+  const euro = await one(page, "locale.currency", "name", "EUR");
+  const line = async (code: string, amount: number) => ["create", 0, { account_id: await one(page, "accounting.account", "code", code), foreign_currency_id: euro, foreign_amount: amount }];
+  const values = { memo, contact_id: contact, journal_id: await one(page, "accounting.journal", "code", "GEN"), line_ids: [await line(account, euros), await line(other, -euros)] };
+  const [id] = await rpc(page.request, "accounting.entry", "create", [[values]]);
+  await rpc(page.request, "accounting.entry", "action_post", [], [id]);
+  return id;
+}
+
+for (const phone of [false, true]) {
+  test(`a payment settles an invoice, and it can be undone${phone ? ", on a phone" : ""}`, async ({ page }) => {
+    if (phone) await page.setViewportSize({ width: 390, height: 844 });
+    await login(page, "demo");
+    const name = `Settled ${phone ? "on a phone" : "at a desk"} ${Date.now()}`;
+    const [contact] = await rpc(page.request, "contact.contact", "create", [[{ name }]]);
+    await posted(page, "Advice", "1400", "4100", 200, contact);
+    await posted(page, "Money for it", "1200", "1400", 150, contact);
+
+    await page.goto("/web/open-items");
+    await page.getByRole("searchbox").or(page.getByPlaceholder("Search…")).first().fill(name);
+    await page.keyboard.press("Enter");
+    const rows = page.getByRole("row").filter({ hasText: name });
+    await expect(rows).toHaveCount(2);
+    if (phone) {
+      expect(await fits(page)).toBe(true);
+      return;
+    }
+    for (const row of await rows.all()) await row.getByRole("checkbox").click();
+    await page.getByRole("button", { name: "Actions" }).last().click();
+    await page.getByRole("menuitem", { name: "Settle" }).click();
+    const dialog = page.getByRole("dialog", { name: "Settle" });
+    await expect(dialog).toContainText(/150\.00 settled, .*50\.00 stays open/);
+    await dialog.getByRole("button", { name: "Settle", exact: true }).click();
+    await expect(form(page)).toContainText("In its currency");
+    await expect(form(page)).toContainText("150.00");
+
+    await page.getByRole("button", { name: "Undo", exact: true }).click();
+    await page.getByRole("alertdialog").getByRole("button").last().click();
+    await expect(page.getByRole("heading", { name: "Open items" })).toBeVisible();
+    await expect(rows).toHaveCount(2); // also the payment, which had nothing left
+    await expect(page.getByRole("alert")).toHaveCount(0);
+  });
+}
+
+test("costs of a posted line go to another project", async ({ page }) => {
+  await login(page, "demo");
+  const line = (await rpc(page.request, "accounting.dimension.share", "search_read", [[["line_id.entry_id.memo", "=", "Plans and drawings"]], ["line_id"]]))[0].line_id;
+  await page.goto(`/web/ledger/${Array.isArray(line) ? line[0] : (line.id ?? line)}`);
+  const shares = page.locator(".md-record-table tbody tr");
+  await expect(shares.first()).toBeVisible();
+  await shares.first().getByRole("combobox").first().fill("Rooftop");
+  await page.getByRole("option", { name: /Rooftop garden/ }).click();
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByRole("button", { name: "Save" })).toBeHidden();
+  await page.reload();
+  await expect(shares.first().getByRole("combobox").first()).toHaveValue(/Rooftop garden/);
+});

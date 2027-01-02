@@ -131,7 +131,7 @@ web client agree to the last digit:
 
 | In | Use |
 |---|---|
-| Python | `modora.tools.amounts`: `multiply`, `add`, `split`, `compute_taxes` |
+| Python | `modora.tools.amounts`: `multiply`, `add`, `split`, `convert`, `compute_taxes` |
 | SQL | `modora.db.amounts`: `units`, `split_select`, `taxes_select` |
 | The web client | `@modora/core`: `multiplyAmounts`, `addAmounts`, `splitAmount`, `computeTaxes` |
 
@@ -140,4 +140,7 @@ from modora.tools import amounts
 
 amounts.split(100, [1, 1, 1])     # [33.34, 33.33, 33.33]
 amounts.multiply(3, 1.005)        # 3.02
+amounts.convert(123.45, 1.2, 1)   # 102.88
 ```
+
+`convert` takes the rate of the amount's own currency, then that of the other.

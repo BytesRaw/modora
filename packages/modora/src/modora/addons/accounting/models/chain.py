@@ -31,7 +31,8 @@ ENTRY = (
     "contact_id", "reference", "memo", "reverses_id", "posted_by", "posted_on",
 )  # fmt: skip
 """What is sealed of an entry, besides its state."""
-LINE = ("account_id", "contact_id", "text", "debit", "credit")
+LINE = ("account_id", "contact_id", "text", "debit", "credit", "foreign_currency_id",
+        "foreign_amount")  # fmt: skip
 """What is sealed of a line."""
 COPIES = ("date", "state", "journal_id", "company_id")
 """What a line repeats of its entry."""

@@ -66,6 +66,102 @@ accounting.check
   sales.group_own                  -
   sales.group_team                 -
   studio.group_studio              -
+accounting.dimension
+  (no group)                       -
+  accounting.group_bookkeeper      r: [('company_id', 'in', company_ids)]
+  accounting.group_manager         crud: [('company_id', 'in', company_ids)]
+  accounting.group_reader          r: [('company_id', 'in', company_ids)]
+  ai.group_manager                 -
+  ai.group_user                    -
+  approvals.group_app              -
+  approvals.group_manager          -
+  base.group_admin                 crud: [('company_id', 'in', company_ids)]
+  base.group_public                -
+  base.group_script                -
+  base.group_user                  -
+  catalog.group_manager            -
+  catalog.group_packages           -
+  catalog.group_pricelists         -
+  catalog.group_products           -
+  catalog.group_variants           -
+  crm.group_all                    -
+  crm.group_manager                -
+  crm.group_own                    -
+  crm.group_team                   -
+  locale.group_multi_currency      -
+  purchasing.group_all             -
+  purchasing.group_manager         -
+  purchasing.group_own             -
+  purchasing.group_team            -
+  sales.group_all                  -
+  sales.group_manager              -
+  sales.group_own                  -
+  sales.group_team                 -
+  studio.group_studio              -
+accounting.dimension.share
+  (no group)                       -
+  accounting.group_bookkeeper      crud: [('company_id', 'in', company_ids)]
+  accounting.group_manager         crud: [('company_id', 'in', company_ids)]
+  accounting.group_reader          r: [('company_id', 'in', company_ids)]
+  ai.group_manager                 -
+  ai.group_user                    -
+  approvals.group_app              -
+  approvals.group_manager          -
+  base.group_admin                 crud: [('company_id', 'in', company_ids)]
+  base.group_public                -
+  base.group_script                -
+  base.group_user                  -
+  catalog.group_manager            -
+  catalog.group_packages           -
+  catalog.group_pricelists         -
+  catalog.group_products           -
+  catalog.group_variants           -
+  crm.group_all                    -
+  crm.group_manager                -
+  crm.group_own                    -
+  crm.group_team                   -
+  locale.group_multi_currency      -
+  purchasing.group_all             -
+  purchasing.group_manager         -
+  purchasing.group_own             -
+  purchasing.group_team            -
+  sales.group_all                  -
+  sales.group_manager              -
+  sales.group_own                  -
+  sales.group_team                 -
+  studio.group_studio              -
+accounting.dimension.value
+  (no group)                       -
+  accounting.group_bookkeeper      cru: [('company_id', 'in', company_ids)]
+  accounting.group_manager         crud: [('company_id', 'in', company_ids)]
+  accounting.group_reader          r: [('company_id', 'in', company_ids)]
+  ai.group_manager                 -
+  ai.group_user                    -
+  approvals.group_app              -
+  approvals.group_manager          -
+  base.group_admin                 crud: [('company_id', 'in', company_ids)]
+  base.group_public                -
+  base.group_script                -
+  base.group_user                  -
+  catalog.group_manager            -
+  catalog.group_packages           -
+  catalog.group_pricelists         -
+  catalog.group_products           -
+  catalog.group_variants           -
+  crm.group_all                    -
+  crm.group_manager                -
+  crm.group_own                    -
+  crm.group_team                   -
+  locale.group_multi_currency      -
+  purchasing.group_all             -
+  purchasing.group_manager         -
+  purchasing.group_own             -
+  purchasing.group_team            -
+  sales.group_all                  -
+  sales.group_manager              -
+  sales.group_own                  -
+  sales.group_team                 -
+  studio.group_studio              -
 accounting.entry
   (no group)                       -
   accounting.group_bookkeeper      cru: [('company_id', 'in', company_ids)], d: [('company_id', 'in', company_ids), ('state', '=', 'draft')]
@@ -165,7 +261,135 @@ accounting.journal
   sales.group_team                 -
   studio.group_studio              -
   hidden fields                    custom (private)
+accounting.match
+  (no group)                       -
+  accounting.group_bookkeeper      r: [('company_id', 'in', company_ids)]
+  accounting.group_manager         r: [('company_id', 'in', company_ids)]
+  accounting.group_reader          r: [('company_id', 'in', company_ids)]
+  ai.group_manager                 -
+  ai.group_user                    -
+  approvals.group_app              -
+  approvals.group_manager          -
+  base.group_admin                 r: [('company_id', 'in', company_ids)]
+  base.group_public                -
+  base.group_script                -
+  base.group_user                  -
+  catalog.group_manager            -
+  catalog.group_packages           -
+  catalog.group_pricelists         -
+  catalog.group_products           -
+  catalog.group_variants           -
+  crm.group_all                    -
+  crm.group_manager                -
+  crm.group_own                    -
+  crm.group_team                   -
+  locale.group_multi_currency      -
+  purchasing.group_all             -
+  purchasing.group_manager         -
+  purchasing.group_own             -
+  purchasing.group_team            -
+  sales.group_all                  -
+  sales.group_manager              -
+  sales.group_own                  -
+  sales.group_team                 -
+  studio.group_studio              -
+accounting.match.part
+  (no group)                       -
+  accounting.group_bookkeeper      r: [('company_id', 'in', company_ids)]
+  accounting.group_manager         r: [('company_id', 'in', company_ids)]
+  accounting.group_reader          r: [('company_id', 'in', company_ids)]
+  ai.group_manager                 -
+  ai.group_user                    -
+  approvals.group_app              -
+  approvals.group_manager          -
+  base.group_admin                 r: [('company_id', 'in', company_ids)]
+  base.group_public                -
+  base.group_script                -
+  base.group_user                  -
+  catalog.group_manager            -
+  catalog.group_packages           -
+  catalog.group_pricelists         -
+  catalog.group_products           -
+  catalog.group_variants           -
+  crm.group_all                    -
+  crm.group_manager                -
+  crm.group_own                    -
+  crm.group_team                   -
+  locale.group_multi_currency      -
+  purchasing.group_all             -
+  purchasing.group_manager         -
+  purchasing.group_own             -
+  purchasing.group_team            -
+  sales.group_all                  -
+  sales.group_manager              -
+  sales.group_own                  -
+  sales.group_team                 -
+  studio.group_studio              -
 accounting.reverse
+  (no group)                       -
+  accounting.group_bookkeeper      crud: [('create_uid', '=', uid)]
+  accounting.group_manager         crud: [('create_uid', '=', uid)]
+  accounting.group_reader          -
+  ai.group_manager                 -
+  ai.group_user                    -
+  approvals.group_app              -
+  approvals.group_manager          -
+  base.group_admin                 crud: [('create_uid', '=', uid)]
+  base.group_public                -
+  base.group_script                -
+  base.group_user                  -
+  catalog.group_manager            -
+  catalog.group_packages           -
+  catalog.group_pricelists         -
+  catalog.group_products           -
+  catalog.group_variants           -
+  crm.group_all                    -
+  crm.group_manager                -
+  crm.group_own                    -
+  crm.group_team                   -
+  locale.group_multi_currency      -
+  purchasing.group_all             -
+  purchasing.group_manager         -
+  purchasing.group_own             -
+  purchasing.group_team            -
+  sales.group_all                  -
+  sales.group_manager              -
+  sales.group_own                  -
+  sales.group_team                 -
+  studio.group_studio              -
+accounting.settle
+  (no group)                       -
+  accounting.group_bookkeeper      crud: [('create_uid', '=', uid)]
+  accounting.group_manager         crud: [('create_uid', '=', uid)]
+  accounting.group_reader          -
+  ai.group_manager                 -
+  ai.group_user                    -
+  approvals.group_app              -
+  approvals.group_manager          -
+  base.group_admin                 crud: [('create_uid', '=', uid)]
+  base.group_public                -
+  base.group_script                -
+  base.group_user                  -
+  catalog.group_manager            -
+  catalog.group_packages           -
+  catalog.group_pricelists         -
+  catalog.group_products           -
+  catalog.group_variants           -
+  crm.group_all                    -
+  crm.group_manager                -
+  crm.group_own                    -
+  crm.group_team                   -
+  locale.group_multi_currency      -
+  purchasing.group_all             -
+  purchasing.group_manager         -
+  purchasing.group_own             -
+  purchasing.group_team            -
+  sales.group_all                  -
+  sales.group_manager              -
+  sales.group_own                  -
+  sales.group_team                 -
+  studio.group_studio              -
+accounting.valuation
   (no group)                       -
   accounting.group_bookkeeper      crud: [('create_uid', '=', uid)]
   accounting.group_manager         crud: [('create_uid', '=', uid)]

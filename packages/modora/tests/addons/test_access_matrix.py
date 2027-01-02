@@ -161,6 +161,8 @@ REVIEWED: dict[str, str] = {
     "server; sudo only reads whether it is finished",
     "addons/accounting/models/company.py:Company.write": "write is checked first; sudo sees "
     "whether the company has posted entries",
+    "addons/accounting/models/dimension.py:AccountingDimension.write": "write is checked first; sudo reads the values of other people",
+    "addons/accounting/models/dimension.py:AccountingDimensionValue.write": "write is checked first; sudo sees whether lines use it",
     "addons/accounting/models/entry.py:AccountingEntry.write": "write is checked first; sudo "
     "compares with what is there",
     "addons/accounting/models/entry_line.py:AccountingEntryLine.unlink": "unlink is checked first; "
@@ -169,6 +171,9 @@ REVIEWED: dict[str, str] = {
     "sudo reads whether the entry is posted",
     "addons/accounting/models/journal.py:AccountingJournal.write": "write is checked first; sudo "
     "reads how many entries were posted",
+    "addons/accounting/models/match.py:AccountingMatch.action_undo": "reading the match and writing entries are checked first; nobody writes matches directly",
+    "addons/accounting/models/settle.py:AccountingSettle.action_settle": "writing the lines is checked first; sudo reads their currencies",
+    "addons/accounting/models/valuation.py:AccountingValuation.action_book": "the dialog, writing entries and the company are checked first",
     "addons/approvals/models/mixin.py:ApprovalMixin.unlink": "unlink is checked by the deletion "
     "between; what was asked about the deleted records is closed",
     "addons/approvals/models/request.py:ApprovalRequest.action_take_back": "read is checked, and "
